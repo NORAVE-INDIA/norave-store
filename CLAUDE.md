@@ -66,7 +66,7 @@ The store renders content, it never contains content. Every product, price, imag
 
 ## Testing
 
-- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the Neon development project `norave-dev` (branch `test`, set in `TEST_DATABASE_URL`). Never the production project `norave`.
+- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the Neon development project `norave-dev`, branch `dev` (the one development database; run with `NORAVE_DB_TESTS=1`, see `backend/db/migrations/README.md`). Database tests create only `test-` named rows and remove them, except the few orders the order lifecycle test leaves behind (orders are never deleted). Never the production project `norave`.
 - Frontend: Vitest and Testing Library for components, Playwright e2e in headed Chrome for flows (browse, cart, checkout in Razorpay test mode).
 - Reproduce before patching: run the exact failing input through the real code path first. If it does not reproduce, say so.
 

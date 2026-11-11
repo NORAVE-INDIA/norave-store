@@ -10,5 +10,5 @@ import "embed"
 var Migrations embed.FS
 
 // VersionTable is goose's bookkeeping table for this repo. Both apps share
-// one database, so each keeps its own table.
-const VersionTable = "store_goose_db_version"
+// one database, so each keeps its own table, inside its own schema.
+const VersionTable = "commerce.store_goose_db_version"

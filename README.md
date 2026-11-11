@@ -62,7 +62,7 @@ This is the **official NORAVE online store**, the brand's own shop next to its l
 | | Local | Staging | Production |
 |---|---|---|---|
 | 🌿 **Branch** | any branch off `dev` | `dev`, deployed automatically | `main`, moved only when the owner asks |
-| 🗄️ **Database** | Neon project `norave-dev`, branch `dev` (tests use branch `test`) | Neon project `norave-dev`, branch `staging` | Neon project `norave` |
+| 🗄️ **Database** | Neon project `norave-dev`, branch `dev` (tests too) | Neon project `norave-dev`, branch `dev` | Neon project `norave` |
 | ☁️ **Google Cloud** | none, runs on your machine | project `norave-staging`, region `asia-southeast1` (Singapore) | not created yet |
 | 🌐 **Address** | web `localhost:3100`, API `localhost:8100` | Cloudflare Worker `norave-store-staging`, behind Cloudflare Access | no domain yet |
 | 🚦 **Status** | works today | works today | **not live** |
