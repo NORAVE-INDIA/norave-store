@@ -1,22 +1,10 @@
-"use client";
+import { cn } from "@/lib/utils";
 
-import { motion, useReducedMotion } from "motion/react";
-
-import { duration, ease, fadeUp } from "@/lib/motion";
-
-/** One slow, soft entrance for an opening section. Nothing moves with reduced motion. */
-export function FadeUp({ children, delay = 0, className }: { children: React.ReactNode; delay?: number; className?: string }) {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
-  return (
-    <motion.div
-      className={className}
-      variants={fadeUp}
-      initial="hidden"
-      animate="show"
-      transition={{ duration: duration.slow, ease, delay }}
-    >
-      {children}
-    </motion.div>
-  );
+/**
+ * One slow, soft entrance for an opening section. Pure CSS, so it starts at
+ * first paint even before JavaScript loads (no invisible text on a slow
+ * phone), and it does not move at all with reduced motion.
+ */
+export function FadeUp({ children, delay = false, className }: { children: React.ReactNode; delay?: boolean; className?: string }) {
+  return <div className={cn("animate-fade-up", delay && "animate-delay-short", className)}>{children}</div>;
 }

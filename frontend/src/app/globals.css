@@ -67,6 +67,24 @@
   padding-inline: var(--gutter);
 }
 
+/* Opening entrance, timed by the motion tokens (zero with reduced motion). */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@utility animate-fade-up {
+  animation: fade-up var(--duration-slow) var(--ease-soft) both;
+}
+@utility animate-delay-short {
+  animation-delay: calc(var(--duration-base) * 0.8);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

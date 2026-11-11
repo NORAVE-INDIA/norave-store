@@ -18,7 +18,7 @@ export function HomeIntro({ home }: { home: Site["home"] }) {
           {home.headline}
         </h1>
       </FadeUp>
-      <FadeUp delay={0.25} className="mt-10 flex flex-col items-center gap-8">
+      <FadeUp delay className="mt-10 flex flex-col items-center gap-8">
         <Ornament />
         {home.body ? <p className="max-w-md text-base leading-relaxed text-pretty text-muted-foreground">{home.body}</p> : null}
         {home.cta ? (
