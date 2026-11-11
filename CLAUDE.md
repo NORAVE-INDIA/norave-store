@@ -66,7 +66,7 @@ The store renders content, it never contains content. Every product, price, imag
 
 ## Testing
 
-- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the local Homebrew Postgres database `norave_test` (never Neon).
+- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the local Homebrew Postgres 18 database `norave_test` on port 5433 (never Neon).
 - Frontend: Vitest and Testing Library for components, Playwright e2e in headed Chrome for flows (browse, cart, checkout in Razorpay test mode).
 - Reproduce before patching: run the exact failing input through the real code path first. If it does not reproduce, say so.
 
