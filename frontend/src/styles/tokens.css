@@ -1,0 +1,106 @@
+/*
+ * NORAVE design tokens. The only place colours, type and motion values live.
+ * Exactly two themes: light and dark. The theme script in <head> sets
+ * data-theme on <html> before the first paint from the saved choice (Light,
+ * Dark or Device); without JavaScript the device setting is used.
+ * Components use these through Tailwind (bg-background, text-foreground...),
+ * never hex values.
+ */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ink: #000000;              /* wordmark */
+  --badge: #1a1a1a;            /* badge and solid fills */
+  --brand-grey: #7a7a7a;       /* logo subtext grey, large or decorative text only */
+
+  --background: #ffffff;
+  --foreground: #111111;
+  --surface: #f7f7f7;          /* quiet panels, skeletons */
+  --surface-strong: #eeeeee;
+  --muted-foreground: #6b6b6b; /* small text, 5.3:1 on white (AA) */
+  --border: #e5e5e5;
+  --border-strong: #cfcfcf;
+  --ring: #111111;
+  --overlay: rgb(0 0 0 / 0.4);
+  --danger: #b42318;
+  --success: #1f7a3f;
+
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ffffff;
+  --badge: #f2f2f2;
+  --brand-grey: #8f8f8f;
+
+  --background: #0a0a0a;
+  --foreground: #f2f2f2;
+  --surface: #141414;
+  --surface-strong: #1f1f1f;
+  --muted-foreground: #a3a3a3; /* 7.9:1 on #0a0a0a */
+  --border: #262626;
+  --border-strong: #3a3a3a;
+  --ring: #f2f2f2;
+  --overlay: rgb(0 0 0 / 0.65);
+  --danger: #f97066;
+  --success: #47cd89;
+
+  --primary: #f2f2f2;
+  --primary-foreground: #0a0a0a;
+}
+
+/* No JavaScript and no saved choice: follow the device. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ink: #ffffff;
+    --badge: #f2f2f2;
+    --brand-grey: #8f8f8f;
+    --background: #0a0a0a;
+    --foreground: #f2f2f2;
+    --surface: #141414;
+    --surface-strong: #1f1f1f;
+    --muted-foreground: #a3a3a3;
+    --border: #262626;
+    --border-strong: #3a3a3a;
+    --ring: #f2f2f2;
+    --overlay: rgb(0 0 0 / 0.65);
+    --danger: #f97066;
+    --success: #47cd89;
+    --primary: #f2f2f2;
+    --primary-foreground: #0a0a0a;
+  }
+}
+
+:root {
+  /* Type. Fonts are bundled by next/font and passed in as variables. */
+  --font-display: var(--font-gelasio), Georgia, "Times New Roman", serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tracking-wordmark: 0.42em;
+  --tracking-label: 0.22em;
+
+  /* Shape */
+  --radius: 0px;
+  --radius-sm: 2px;
+
+  /* Motion: slow, soft, rare. Mirrored in src/lib/motion.ts. */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-base: 320ms;
+  --duration-slow: 700ms;
+
+  /* Layout */
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --content-max: 90rem;
+  --header-h: 4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
