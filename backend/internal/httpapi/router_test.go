@@ -57,13 +57,18 @@ func TestHealthAndReadiness(t *testing.T) {
 		body string
 	}{
 		{"live without db", nil, "/healthz", 200, `"status":"ok"`},
+		{"live answers HEAD", nil, "HEAD /healthz", 200, ``},
 		{"ready without db", nil, "/readyz", 503, `"not_configured"`},
 		{"ready db down", fakeDB{errors.New("down")}, "/readyz", 503, `"unreachable"`},
 		{"ready db up", fakeDB{}, "/readyz", 200, `"ready"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := do(newTestRouter(tc.db, 100), "GET", tc.path, "", nil)
+			method, path := "GET", tc.path
+			if m, p, ok := strings.Cut(tc.path, " "); ok {
+				method, path = m, p
+			}
+			rec := do(newTestRouter(tc.db, 100), method, path, "", nil)
 			if rec.Code != tc.want || !strings.Contains(rec.Body.String(), tc.body) {
 				t.Fatalf("got %d %s", rec.Code, rec.Body.String())
 			}

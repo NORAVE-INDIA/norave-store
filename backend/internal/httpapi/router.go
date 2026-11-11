@@ -48,6 +48,7 @@ func NewRouter(d Deps) http.Handler {
 
 	h := health{db: d.DB, version: d.Version, started: d.Started}
 	r.Get("/healthz", h.live)
+	r.Head("/healthz", h.live)
 	r.Get("/readyz", h.ready)
 
 	r.Group(func(r chi.Router) {

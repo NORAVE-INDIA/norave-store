@@ -31,6 +31,9 @@ func newPrettyHandler(w io.Writer, level slog.Leveler, color bool, service, colo
 	if colour == "" {
 		colour = "36"
 	}
+	if service != "" {
+		service = fmt.Sprintf("%-5s", service) // same width for STORE and MC so lines align
+	}
 	return &prettyHandler{mu: &sync.Mutex{}, w: w, level: level, color: color, service: service, colour: colour}
 }
 
