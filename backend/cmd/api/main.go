@@ -69,7 +69,7 @@ func run() error {
 	handler := httpapi.NewRouter(httpapi.Deps{
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
-		DB: pinger, Started: time.Now(),
+		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
 		Mount: func(r chi.Router) { site.Routes(r, src) },
 	})
 

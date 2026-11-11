@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { env } from "@/lib/env";
+import { originHeaders } from "@/lib/origin-lock";
 
 /** The error envelope every store API endpoint returns. */
 export const apiErrorSchema = z.object({
@@ -34,7 +35,7 @@ export async function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> 
   let res: Response;
   try {
     res = await fetch(new URL(path, env.API_URL_INTERNAL), {
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", ...originHeaders(env.ORIGIN_SECRET) },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });
