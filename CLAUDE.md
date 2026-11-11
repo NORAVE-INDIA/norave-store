@@ -19,7 +19,7 @@ The store renders content, it never contains content. Every product, price, imag
 - From the root folder: `npm run store` starts backend and frontend together (ports 8100 and 3100, freed first).
 - Backend, from `backend/`: `air` (hot reload), `go build ./...`, `go test ./...`, `golangci-lint run`, `govulncheck ./...`, `go run ./cmd/migrate up|down|status`, `sqlc generate`.
 - Frontend, from `frontend/`: `npm run dev`, `npm run build`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run e2e`.
-- Local runs use the Neon development project `norave-staging` (branch `dev`) in `backend/.env`. Agents never point a local run at the production project `norave` or production keys.
+- Local runs use the Neon development project `norave-dev` (branch `dev`) in `backend/.env`. Agents never point a local run at the production project `norave` or production keys.
 
 ## Layout
 
@@ -66,7 +66,7 @@ The store renders content, it never contains content. Every product, price, imag
 
 ## Testing
 
-- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the Neon development project `norave-staging` (branch `test`, set in `TEST_DATABASE_URL`). Never the production project `norave`.
+- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the Neon development project `norave-dev` (branch `test`, set in `TEST_DATABASE_URL`). Never the production project `norave`.
 - Frontend: Vitest and Testing Library for components, Playwright e2e in headed Chrome for flows (browse, cart, checkout in Razorpay test mode).
 - Reproduce before patching: run the exact failing input through the real code path first. If it does not reproduce, say so.
 
