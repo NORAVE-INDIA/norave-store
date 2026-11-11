@@ -1,23 +1,87 @@
-# CLAUDE.md: NORAVE website
+# CLAUDE.md: NORAVE Store
 
-The public website for NORAVE. Read the root `../CLAUDE.md` first for the shared rules, and `../norave-workspace/CLAUDE.md` for brand facts and tokens.
+The official NORAVE online store for shoppers. Go API (`backend/`, :8100) plus Next.js website (`frontend/`, :3100). Read before any task:
 
-## Status
+1. `../CLAUDE.md` (root rules for every NORAVE project)
+2. `../norave-workspace/CLAUDE.md` (brand facts and tokens) and `../norave-workspace/decisions/DECISIONS.md`
+3. `../norave-workspace/08-strategy/tech/ARCHITECTURE.md` (the whole system) and `BLUEPRINT.md` (which step we are on)
 
-Repo started 2026-11-11. Stack, hosting, domain and page list are still to decide. Fill in the sections below as each decision is made, and log the decision in `../norave-workspace/decisions/DECISIONS.md`.
+## Stakes
 
-## Stack
+This is a luxury brand's shop window and it takes real money. No experiments, no speculative refactors, no new library because it seems nicer. Every change is scoped to what was asked, verified, and any regression risk is said out loud before it is made.
 
-Not chosen yet.
+## The golden rule: nothing hardcoded
 
-## Running
+The store renders content, it never contains content. Every product, price, image, headline, menu, link (social, Amazon, WhatsApp), policy text, SEO title and email comes from the API, which reads what Mission Control published. No product images or brand copy in `public/` or in components. The only allowed literals are UI micro copy that is part of a component's function (for example an "Add to bag" fallback label when content is missing) and must still be overridable from Mission Control. If you catch yourself typing a price, a product name or a URL to an outside site, stop.
 
-Not set up yet. Once it is, add a matching `npm run web` script in the root `package.json`.
+## Commands
 
-## Deploy
+- From the root folder: `npm run store` starts backend and frontend together (ports 8100 and 3100, freed first).
+- Backend, from `backend/`: `air` (hot reload), `go build ./...`, `go test ./...`, `golangci-lint run`, `govulncheck ./...`, `go run ./cmd/migrate up|down|status`, `sqlc generate`.
+- Frontend, from `frontend/`: `npm run dev`, `npm run build`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run e2e`.
+- Agents never point a local run at the production database or production keys.
 
-Not set up yet. Branch `dev` is for work in progress. `main` is touched only when asked.
+## Layout
 
-## Docs
+- `backend/cmd/{api,worker,migrate}`, `backend/internal/{config,http,<domain>,platform}`, `backend/db/{migrations,queries}`. One domain per folder: `handler.go`, `service.go`, `repo.go` (sqlc), `types.go`, tests beside them.
+- This repo owns DB schemas `commerce` and `analytics` only. It reads `catalog` and `content` (published views) and changes stock only through the stock functions. Never write a migration that touches a Mission Control schema.
+- `frontend/src/app` (routes), `src/components/ui` (primitives), `src/components/shared` (reused blocks), `src/components/sections` (one renderer per Mission Control section type), `src/features/<domain>`, `src/lib/{api,env,format}`, `src/styles/tokens.css`.
 
-Feature and architecture notes go in `docs/`.
+## Backend rules
+
+- **Router and chain:** chi. Order: request ID, logger, recover, security headers, CORS, body limit, timeout, rate limit, auth. Register every route on the main router so logging covers it.
+- **SQL:** sqlc only. No string built SQL, ever. Every list query has an index behind its filter and sort, checked with `EXPLAIN` when added. Cursor pagination for shopper facing lists.
+- **Validation:** every body and query param through `validator` tags plus service rules. Reject unknown JSON fields. 1 MB body limit.
+- **Errors:** one envelope `{"error":{"code","message","fields","request_id"}}`, correct status codes (400, 401, 403, 404, 409, 422, 429, 500, 503). Never 200 with an error. Never leak internals; log them.
+- **Money:** integer paise, never floats. Prices shown as Rs 1,299. GST math in one package with tests.
+- **Payments:** an order is paid only after Razorpay signature verification (webhook or server check). Idempotency key on order and payment creation. Stock reserved with row locks, released on failure or after 15 minutes.
+- **Timeouts:** context deadline on every DB call and outside call (10s), retries with backoff, circuit breaker for Razorpay, Shiprocket, Resend. Graceful shutdown on SIGTERM.
+- **Secrets:** read once into config. Integration keys come from `vault.store_secrets`, written by Mission Control and decrypted with `STORE_SECRETS_KEY` (in memory, cached briefly); the store never holds the Vault master key. `.env` values are local fallbacks only. Never log or return a secret.
+- **Internal endpoints** (`/internal/v1/*`) accept only HMAC signed, timestamped requests from Mission Control (5 minute window, replay rejected).
+
+## Logging (every change ships its logs, like it ships a commit message)
+
+- `log/slog` only. Never `log.Printf` or `fmt.Printf`. Use `InfoContext`, `WarnContext`, `ErrorContext` with the request `ctx` so request ID and user follow.
+- Dev output is the pretty terminal view: 12 hour time, coloured level, emoji per event kind, one plain sentence, details on an indented line, this service in its own colour. Production is JSON. Set by `LOG_FORMAT`.
+- A good line reads like a sentence to a non developer: "Order NRV-1042 paid, Rs 2,499 by UPI". Message is a fixed phrase, details go in fields (`order`, `amount_paise`, `duration_ms`). Names over raw IDs.
+- Levels: ERROR someone must act, WARN handled problem or user mistake, INFO worth knowing, DEBUG noise.
+- Already automatic, do not duplicate: every request, outside HTTP call, failed or slow query, panic, job run. New goroutines and jobs go through the logging job helpers.
+- Never log secrets, tokens, request bodies, card data, OTP codes, full addresses or phone numbers.
+- A new frequent event kind gets its own pretty layout and emoji, with a test.
+
+## Frontend rules
+
+- **Fully responsive, always.** Phone first. Every page and component works at 360, 390, 768, 1024, 1280 and 1536 px with no horizontal scroll, touch targets at least 44 px, images sized per breakpoint. Built in from the start, never "fixed later".
+- **Themes:** only light and dark, from CSS variables in `styles/tokens.css`. Never hex or Tailwind palette colours in components, never `style={{}}` for colour or layout. Both themes checked for every change.
+- **Look:** black and white, quietly luxurious, generous space, serif uppercase wordmark with wide tracking. Components pulled from shadcn, Bklit, motion.dev or animejs.com are restyled to tokens; nothing ships with a library's default look.
+- **Motion:** Motion (`motion/react`) with shared tokens in one file (durations, easings). Slow, soft, rare. Respect `prefers-reduced-motion`. No `motion.div` per item in lists of 10 or more (use CSS). `will-change` only while animating.
+- **Loading:** every loading state is a skeleton that mirrors the real layout with varied widths `W = [55, 70, 48, 65, 58, 72]`, exported beside the view. Never a spinner or blank space.
+- **Shared components first.** Search `components/` before building. If a pattern appears twice, extract it. Never a native `<select>`, `window.confirm()` or `alert()`.
+- **Data:** server fetch parsed with Zod. TanStack Query for cart and account. One API client in `lib/api`.
+- **Images:** `next/image` with real width and height, AVIF and WebP, `sizes` set, alt text from Mission Control.
+- **SEO and accessibility:** metadata from the API, structured data, semantic HTML, labelled controls, visible focus, contrast AA in both themes.
+- **Performance:** Lighthouse mobile 90 plus on home, collection and product pages. Server Components by default, client components only where needed.
+- **Code:** TypeScript strict, no `any`. Never define a component inside another's body. `React.memo` list items. No file over 700 lines, plan a split past 500.
+- **Copy:** no em dashes or double dashes on screen. Prices like Rs 499. Times 12 hour with uppercase AM/PM.
+
+## Testing
+
+- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the local Homebrew Postgres database `norave_test` (never Neon).
+- Frontend: Vitest and Testing Library for components, Playwright e2e in headed Chrome for flows (browse, cart, checkout in Razorpay test mode).
+- Reproduce before patching: run the exact failing input through the real code path first. If it does not reproduce, say so.
+
+## QA like a user
+
+A green build is not done. Open the real page through the real entry point, screenshot every state (rest, hover, focus, loading, empty, error) at all six widths in light and dark, and look at them. Measure claims (sizes, positions) instead of eyeballing. Check content is right (real names, not IDs) and nothing overlaps or runs off screen. Say exactly what was checked.
+
+## Skills to use
+
+Plan with `ecc:plan` and `ecc:blueprint`. Build with `ecc:golang-patterns`, `ecc:backend-patterns`, `ecc:api-design`, `ecc:postgres-patterns`, `ecc:database-migrations`, `ecc:frontend-design-direction`, `ui-ux-pro-max`, `impeccable`, `ecc:make-interfaces-feel-better`, `ecc:motion-patterns`, `ecc:seo`. Test with `ecc:tdd-workflow`, `ecc:golang-testing`, `ecc:react-testing`, `ecc:e2e-testing`, `ecc:browser-qa`. Review with `ecc:go-review`, `ecc:react-review`, `ecc:security-review`, `ecc:database-reviewer`. Close with `ecc:verification-loop`.
+
+## Git and docs
+
+- Work on `dev`. Never touch `main` unless asked by name. Commit and push only when asked. No force push, hard reset or branch deletion without asking.
+- After every task give a one line commit message: `FEATURE:`, `ENHANCEMENT:`, `BUG:`, `REFACTOR:`, `STYLE:`, `CHORE:`. Written for users, plain words, no internal names, no em dashes. Never mention Claude or AI.
+- `.env` and `.env.local` are gitignored; never print or commit them, back them up before any reset. Keep `.env.example` in step with every new setting.
+- Scratch scripts and debug logging stay local and are removed when done.
+- After a significant feature or a fix with non obvious context, ask whether to note it here (a rule) or in `docs/` (feature detail). Log final decisions in `../norave-workspace/decisions/DECISIONS.md`.
