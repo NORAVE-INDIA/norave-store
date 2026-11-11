@@ -47,3 +47,7 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /e2e/.screens/
+
+# Browser tests and QA notes are local only (kept in ../qa at the root folder)
+/e2e/
+/playwright.config.ts
