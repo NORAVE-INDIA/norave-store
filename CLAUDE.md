@@ -19,11 +19,11 @@ The store renders content, it never contains content. Every product, price, imag
 - From the root folder: `npm run store` starts backend and frontend together (ports 8100 and 3100, freed first).
 - Backend, from `backend/`: `air` (hot reload), `go build ./...`, `go test ./...`, `golangci-lint run`, `govulncheck ./...`, `go run ./cmd/migrate up|down|status`, `sqlc generate`.
 - Frontend, from `frontend/`: `npm run dev`, `npm run build`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run e2e`.
-- Agents never point a local run at the production database or production keys.
+- Local runs use the Neon development project `norave-staging` (branch `dev`) in `backend/.env`. Agents never point a local run at the production project `norave` or production keys.
 
 ## Layout
 
-- `backend/cmd/{api,worker,migrate}`, `backend/internal/{config,http,<domain>,platform}`, `backend/db/{migrations,queries}`. One domain per folder: `handler.go`, `service.go`, `repo.go` (sqlc), `types.go`, tests beside them.
+- `backend/cmd/{api,worker,migrate}`, `backend/internal/{config,httpapi,<domain>,platform}`, `backend/db/{migrations,queries}`. One domain per folder: `handler.go`, `service.go`, `repo.go` (sqlc), `types.go`, tests beside them.
 - This repo owns DB schemas `commerce` and `analytics` only. It reads `catalog` and `content` (published views) and changes stock only through the stock functions. Never write a migration that touches a Mission Control schema.
 - `frontend/src/app` (routes), `src/components/ui` (primitives), `src/components/shared` (reused blocks), `src/components/sections` (one renderer per Mission Control section type), `src/features/<domain>`, `src/lib/{api,env,format}`, `src/styles/tokens.css`.
 
@@ -66,9 +66,18 @@ The store renders content, it never contains content. Every product, price, imag
 
 ## Testing
 
-- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the local Homebrew Postgres 18 database `norave_test` on port 5433 (never Neon).
+- Tests first for backend logic (`ecc:tdd-workflow`): table driven Go tests, integration tests against the Neon development project `norave-staging` (branch `test`, set in `TEST_DATABASE_URL`). Never the production project `norave`.
 - Frontend: Vitest and Testing Library for components, Playwright e2e in headed Chrome for flows (browse, cart, checkout in Razorpay test mode).
 - Reproduce before patching: run the exact failing input through the real code path first. If it does not reproduce, say so.
+
+## Simulate real users and regression test (after every step)
+
+A step is not done until it has been used the way real people will use it, and everything built before it still works.
+
+1. **Act out every kind of user** in the real browser through the real entry point, following `docs/USER-JOURNEYS.md`. Shopper types: a first time visitor on a phone, a returning shopper with an account, someone on a slow 3G connection, someone using only a keyboard or a screen reader, and (from S9) a shopper whose payment fails.
+2. **Each person does what they would really do,** including mistakes: wrong input, double clicks, back button, slow or lost connection, an expired session, a phone held sideways. Check what they see at every point is right and kind.
+3. **Regression:** after the new journeys pass, run every journey already in `docs/USER-JOURNEYS.md` from earlier steps (Playwright for the ones that are automated, by hand for the rest), plus all unit and e2e tests. Anything that used to work and now does not is fixed before the step is closed.
+4. **Write it down:** add the new journeys to `docs/USER-JOURNEYS.md` with the step that added them, and record the result of the run (date, what passed, what was fixed) in the run log at the bottom of that file.
 
 ## QA like a user
 
