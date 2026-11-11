@@ -1,0 +1,45 @@
+{
+  "brand": { "name": "NORAVÉ", "tagline": "ESTD 2026" },
+  "announcement": { "text": "Development preview. Real content arrives from Mission Control." },
+  "nav": [
+    { "label": "Hats", "href": "/collections/hats" },
+    { "label": "Belts", "href": "/collections/belts" },
+    { "label": "Boots", "href": "/collections/boots" },
+    { "label": "Wallets", "href": "/collections/wallets" }
+  ],
+  "footer": {
+    "columns": [
+      { "title": "Shop", "links": [
+        { "label": "Hats", "href": "/collections/hats" },
+        { "label": "Belts", "href": "/collections/belts" },
+        { "label": "Boots", "href": "/collections/boots" },
+        { "label": "Wallets", "href": "/collections/wallets" }
+      ] },
+      { "title": "Help", "links": [
+        { "label": "Track your order", "href": "/track" },
+        { "label": "Shipping", "href": "/pages/shipping" },
+        { "label": "Returns", "href": "/pages/returns" },
+        { "label": "Contact", "href": "/pages/contact" }
+      ] },
+      { "title": "House", "links": [
+        { "label": "Our story", "href": "/pages/our-story" },
+        { "label": "Privacy", "href": "/pages/privacy" },
+        { "label": "Terms", "href": "/pages/terms" }
+      ] }
+    ],
+    "social": [],
+    "note": "Preview content for local development"
+  },
+  "home": {
+    "eyebrow": "ESTD 2026",
+    "headline": "The House of Western Couture",
+    "body": "Hats, belts, boots and wallets. Made with care, built to last.",
+    "cta": null
+  },
+  "seo": {
+    "title": "NORAVÉ",
+    "title_template": "%s · NORAVÉ",
+    "description": "Development preview of the NORAVÉ store."
+  },
+  "preview": true
+}
