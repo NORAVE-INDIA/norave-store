@@ -1,0 +1,84 @@
+"use client";
+
+import { Menu, X } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+
+import { ThemeSwitch } from "@/components/shared/theme-switch";
+import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import type { SiteLink } from "@/lib/api/site";
+
+type MobileMenuProps = {
+  brandName: string;
+  nav: SiteLink[];
+  secondary: SiteLink[];
+};
+
+/** Phone and small tablet menu: a full height panel from the left. */
+export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        aria-label="Open menu"
+        className="-ml-3 inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+      >
+        <Menu aria-hidden className="size-5" strokeWidth={1.5} />
+      </SheetTrigger>
+      <SheetContent
+        side="left"
+        showCloseButton={false}
+        className="w-full gap-0 border-border p-0 data-[side=left]:w-full data-[side=left]:sm:max-w-sm"
+      >
+        <div className="flex h-16 items-center justify-between px-5">
+          <SheetTitle className="tracking-wordmark font-display text-sm uppercase text-ink">{brandName}</SheetTitle>
+          <SheetClose
+            aria-label="Close menu"
+            className="-mr-3 inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X aria-hidden className="size-5" strokeWidth={1.5} />
+          </SheetClose>
+        </div>
+        <Separator />
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-5 py-6">
+          <ul className="flex flex-col">
+            {nav.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  onClick={close}
+                  className="flex min-h-14 items-center border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {secondary.length > 0 ? (
+            <ul className="mt-8 flex flex-col">
+              {secondary.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={close}
+                    className="tracking-label flex min-h-11 items-center text-xs uppercase text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </nav>
+        <Separator />
+        <div className="flex flex-col gap-3 px-5 py-5">
+          <span className="tracking-label text-[0.65rem] uppercase text-muted-foreground">Theme</span>
+          <ThemeSwitch withLabels stretch />
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
