@@ -15,12 +15,12 @@ describe("size picker in the purchase block", () => {
   it("starts on the first size in stock", () => {
     render(<ProductPurchase product={fixtureProduct()} />);
     expect(screen.getByRole("radio", { name: "32" })).toBeChecked();
-    expect(screen.getByText("Rs 3,499")).toBeInTheDocument();
+    expect(screen.getByText("₹3,499")).toBeInTheDocument();
   });
   it("updates the price and shows how many are left", async () => {
     render(<ProductPurchase product={fixtureProduct()} />);
     await userEvent.click(screen.getByRole("radio", { name: "34" }));
-    expect(screen.getByText("Rs 3,599")).toBeInTheDocument();
+    expect(screen.getByText("₹3,599")).toBeInTheDocument();
     expect(screen.getByText("Only 2 left")).toBeInTheDocument();
   });
   it("shows Sold out and no selection when every size is gone", () => {

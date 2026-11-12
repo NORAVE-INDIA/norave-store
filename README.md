@@ -310,7 +310,7 @@ The plan docs live in the private `norave-workspace` repo.
 |---|---|
 | 🔀 | Work on `dev`. `main` is production and moves only when the owner asks. Commit and push only when asked. |
 | 💬 | One line commit messages with a type prefix: `FEATURE:`, `ENHANCEMENT:`, `BUG:`, `REFACTOR:`, `STYLE:`, `CHORE:`. |
-| 💰 | Money is whole paise in the code and shown as Rs 1,299. Never floats. |
+| 💰 | Money is whole paise in the code and shown as ₹1,299. Never floats. |
 | 🧾 | Logging is `log/slog` only. Messages read like plain sentences, details go in fields, secrets never appear. |
 | 🧩 | Queries are sqlc only, never built from strings. Every body is validated and unknown fields are rejected. |
 | 📱 | Phone first at 360, 390, 768, 1024, 1280 and 1536 px, with no sideways scroll and touch targets of at least 44 px. |
