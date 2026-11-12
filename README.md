@@ -1,8 +1,8 @@
 <a id="top"></a>
 
-<p align="center"><img src="docs/images/banner.svg" alt="NORAVE, the official store. Western wear from Ludhiana. ESTD 2026." width="100%"></p>
+<p align="center"><img src="docs/images/banner.svg" alt="NORAVE, the official store. Western wear. ESTD 2026." width="100%"></p>
 
-<h3 align="center">The shop window of a western wear house from Ludhiana.</h3>
+<h3 align="center">The shop window of a western wear house.</h3>
 
 <p align="center">
   <sub>Hats, belts, boots and wallets, shown exactly as the team publishes them. Nothing on the page is typed into the code.</sub>
@@ -323,7 +323,7 @@ The plan docs live in the private `norave-workspace` repo.
 <p align="center">
   <img src="docs/images/norave-diamond.svg" alt="" width="44"><br>
   <sub><b>QUIET · CLEAN · CRAFTED</b></sub><br>
-  <sub>Built by Simran Dhindsa, Ludhiana, Punjab. ESTD 2026.</sub>
+  <sub>Built by Simran Dhindsa. ESTD 2026.</sub>
 </p>
 
 <p align="center">

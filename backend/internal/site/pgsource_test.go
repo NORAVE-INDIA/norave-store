@@ -35,7 +35,7 @@ func (f *fakeReader) GetPublishedSite(context.Context) (dbq.ContentPublicSiteV1,
 
 const fullPayload = `{"brand":{"name":"NORAVE","tagline":"Western wear"},"announcement":{"text":"Free shipping"},
 "nav":[{"label":"Hats","href":"/hats"}],"footer":{"columns":[{"title":"Help","links":[{"label":"Returns","href":"/returns"}]}],
-"social":[{"network":"instagram","label":"Instagram","href":"https://instagram.com/norave"}],"note":"Made in India"},
+"social":[{"network":"instagram","label":"Instagram","href":"https://instagram.com/norave"}],"note":"Made with care"},
 "home":{"eyebrow":"New","headline":"Ride in style","body":"Hats and belts.","cta":{"label":"Shop","href":"/products"},
 "hero":{"image":"https://media.example/h.webp","alt":"A hat","focus":"50% 60%"}},
 "seo":{"title":"NORAVE","title_template":"%s | NORAVE","description":"Western wear"},"later_key":{"x":1}}`

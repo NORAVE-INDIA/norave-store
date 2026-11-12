@@ -66,6 +66,8 @@ The store renders content, it never contains content. Every product, price, imag
 - **SEO and accessibility:** metadata from the API, structured data, semantic HTML, labelled controls, visible focus, contrast AA in both themes.
 - **Performance:** Lighthouse mobile 90 plus on home, collection and product pages. Server Components by default, client components only where needed.
 - **Code:** TypeScript strict, no `any`. Never define a component inside another's body. `React.memo` list items. No file over 700 lines, plan a split past 500.
+- **No location, ever (owner rule, 2026-11-12):** never write where NORAVE or its owner is based (Ludhiana, Patiala, Punjab, or India as a place) in code, copy, READMEs, banners, docs, commits or posts. It reads cheap for a luxury house. Write Amazon.in for the marketplace and IST for the time zone. Only where the exact word is needed to work: real handles and emails (@norave.india, norave.india@gmail.com), the GitHub organisation NORAVE-INDIA, official bodies (IP India, GS1 India), and country of origin on product data (a legal field).
+- **No technical details on screen:** copy never shows pixel sizes, file sizes in KB or MB, formats or other internals (for example "Saved as 512 by 512 pixels"). Say only what the person needs, in plain words.
 - **Copy:** no em dashes or double dashes on screen. Prices like ₹499. Times 12 hour with uppercase AM/PM.
 
 ## Testing

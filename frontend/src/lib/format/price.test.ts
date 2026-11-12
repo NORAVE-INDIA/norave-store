@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { formatPrice, formatSaving } from "./price";
 
 describe("formatPrice", () => {
-  it("writes rupees with Indian grouping", () => {
+  it("writes rupees with lakh and crore grouping", () => {
     expect(formatPrice(349900)).toBe("₹3,499");
     expect(formatPrice(49900)).toBe("₹499");
     expect(formatPrice(10000000)).toBe("₹1,00,000");
