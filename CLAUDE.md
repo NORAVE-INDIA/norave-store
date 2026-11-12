@@ -57,6 +57,9 @@ The store renders content, it never contains content. Every product, price, imag
 - **Motion:** Motion (`motion/react`) with shared tokens in one file (durations, easings). Slow, soft, rare. Respect `prefers-reduced-motion`. No `motion.div` per item in lists of 10 or more (use CSS). `will-change` only while animating.
 - **Loading:** every loading state is a skeleton that mirrors the real layout with varied widths `W = [55, 70, 48, 65, 58, 72]`, exported beside the view. Never a spinner or blank space.
 - **Shared components first.** Search `components/` before building. If a pattern appears twice, extract it. Never a native `<select>`, `window.confirm()` or `alert()`.
+- **Dropdowns:** every dropdown, now and later, is the shared Pixel Select style, the same in the store and Mission Control. Pick one lists use `components/shared/px-select.tsx`; action menus use `components/ui/dropdown-menu.tsx`; both use the pieces in `components/shared/dropdown/`. A button that grows into a panel uses `dropdown/expanding-popup.tsx`. Never build another dropdown.
+- **Fonts:** only Gelasio (`--font-display`) and Inter (`--font-body`). Components brought in from 21st.dev, shadcn or elsewhere lose their own fonts, canvas text included.
+- **Animation:** always Motion (`motion/react`), never hand written CSS keyframes. Heavy content (WebGL, canvas) starts after the motion finishes.
 - **Data:** server fetch parsed with Zod. TanStack Query for cart and account. One API client in `lib/api`.
 - **Images:** `next/image` with real width and height, AVIF and WebP, `sizes` set, alt text from Mission Control.
 - **SEO and accessibility:** metadata from the API, structured data, semantic HTML, labelled controls, visible focus, contrast AA in both themes.
