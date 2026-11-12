@@ -70,38 +70,39 @@ function Studio() {
   return <primitive attach="environment" object={env} />;
 }
 
-// Real leather, scanned (Poly Haven, CC0, see public/textures/leather/LICENCE.txt). White, so the theme tints it.
-const LEATHER = ["/textures/leather/diff.jpg", "/textures/leather/nor_gl.jpg", "/textures/leather/rough.jpg", "/textures/leather/ao.jpg"];
+// Real pebbled leather, scanned (Poly Haven, CC0, see public/textures/leather/LICENCE.txt): relief only, the colour is the theme's.
+const LEATHER = ["/textures/leather/nor_gl.jpg", "/textures/leather/rough.jpg", "/textures/leather/ao.jpg"];
 
 /** The scanned leather maps, tiled around the hat. */
 function useLeather(repeatU: number, repeatV: number) {
-  const [diff, normal, rough, ao] = useLoader(TextureLoader, LEATHER);
+  const [normal, rough, ao] = useLoader(TextureLoader, LEATHER);
   return useMemo(() => {
-    const prep = (t: Texture, srgb = false) => {
+    const prep = (t: Texture) => {
       const c = t.clone();
       c.wrapS = c.wrapT = RepeatWrapping;
       c.repeat.set(repeatU, repeatV);
       c.anisotropy = 8;
-      if (srgb) c.colorSpace = SRGBColorSpace;
       c.needsUpdate = true;
       return c;
     };
-    return { map: prep(diff, true), normalMap: prep(normal), roughnessMap: prep(rough), aoMap: prep(ao) };
-  }, [diff, normal, rough, ao, repeatU, repeatV]);
+    return { normalMap: prep(normal), roughnessMap: prep(rough), aoMap: prep(ao) };
+  }, [normal, rough, ao, repeatU, repeatV]);
 }
 
 const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The hat itself: rises in once, turns slowly, leans with the pointer and tips as the page scrolls. */
-function Hat({ felt, band, grey, mark, still }: { felt: string; band: string; grey: string; mark: string; still: boolean }) {
+function Hat({ felt, band, grey, mark, dark, still }: { felt: string; band: string; grey: string; mark: string; dark: boolean; still: boolean }) {
   const tilt = useRef<Group>(null);
   const spin = useRef<Group>(null);
   const geo = useMemo(() => buildHat(), []);
   const logo = useMemo(() => houseMark(mark), [mark]);
-  const skin = useLeather(6, 1.6);
-  const brimSkin = useLeather(14, 1);
-  const bandSkin = useLeather(12, 0.6);
+  const skin = useLeather(5, 1.3);
+  const brimSkin = useLeather(11, 0.8);
+  const bandSkin = useLeather(10, 0.5);
+  // Black leather in daylight is polished; pale leather at night is matte.
+  const gloss = dark ? 0.86 : 0.5;
   useEffect(() => () => disposeHat(geo), [geo]);
   useEffect(() => () => logo.dispose(), [logo]);
 
@@ -148,10 +149,10 @@ function Hat({ felt, band, grey, mark, still }: { felt: string; band: string; gr
     <group ref={tilt} position={[0, -0.3, 0]} scale={0.78}>
       <group ref={spin} position={[0, -0.34, 0]}>
         <mesh geometry={geo.crown}>
-          <meshPhysicalMaterial color={felt} {...skin} normalScale={[1.1, 1.1]} roughness={0.85} metalness={0} sheen={0.35} sheenRoughness={0.6} sheenColor={felt} envMapIntensity={0.8} />
+          <meshPhysicalMaterial color={felt} {...skin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
         </mesh>
         <mesh geometry={geo.brim}>
-          <meshPhysicalMaterial color={felt} {...brimSkin} normalScale={[1.1, 1.1]} roughness={0.85} metalness={0} sheen={0.35} sheenRoughness={0.6} sheenColor={felt} envMapIntensity={0.8} />
+          <meshPhysicalMaterial color={felt} {...brimSkin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
         </mesh>
         <mesh geometry={geo.binding}>
           <meshPhysicalMaterial color={band} {...bandSkin} roughness={0.55} metalness={0} envMapIntensity={0.8} />
@@ -207,7 +208,7 @@ export function HatScene({ still, className }: Props) {
         <directionalLight position={[-2.5, 3, -3]} intensity={dark ? 1.2 : 2.2} />
         <Studio />
         <Suspense fallback={null}>
-          <Hat felt={felt} band={band} grey={grey} mark={grey} still={still} />
+          <Hat felt={felt} band={band} grey={grey} mark={grey} dark={dark} still={still} />
         </Suspense>
         <ContactShadows position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={ink} frames={160} />
       </Canvas>

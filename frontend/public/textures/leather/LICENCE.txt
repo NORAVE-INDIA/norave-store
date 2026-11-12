@@ -1,2 +1,2 @@
-Leather White texture by Rob Tuytel, Poly Haven (https://polyhaven.com/a/leather_white).
-Released under CC0 1.0 (public domain). Resized to 1K JPEG for the store's 3D hat.
+Leather Red 02 relief maps (normal, roughness, ambient occlusion) by Rob Tuytel, Poly Haven (https://polyhaven.com/a/leather_red_02).
+Released under CC0 1.0 (public domain). Resized to 1K JPEG for the store's 3D hat. The colour comes from the theme, not from the scan.
