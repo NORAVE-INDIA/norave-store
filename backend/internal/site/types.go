@@ -58,6 +58,16 @@ type Home struct {
 	Headline string `json:"headline"`
 	Body     string `json:"body"`
 	CTA      *Link  `json:"cta"`
+	// Hero is the opening photograph, chosen in Mission Control from its media library. Optional.
+	Hero *Hero `json:"hero,omitempty"`
+}
+
+// Hero is a published photograph: its address in the media bucket, its description
+// for people who cannot see it, and which part stays in frame (a CSS object position).
+type Hero struct {
+	Image string `json:"image"`
+	Alt   string `json:"alt"`
+	Focus string `json:"focus,omitempty"`
 }
 
 // SEO holds the default title and description.
