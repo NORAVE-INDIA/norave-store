@@ -22,6 +22,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/site"
 )
 
@@ -52,9 +53,13 @@ func run() error {
 		slog.Warn("INTERNAL_HMAC_KEYS is not set, Mission Control change notices will be refused")
 	}
 
+	cache := readcache.New(cfg.ReadCache, nil)
+	slog.Info("Store read cache ready", "ttl_seconds", int(readcache.DefaultTTL.Seconds()), "max_entries", readcache.MaxEntries, "enabled", cfg.ReadCache)
+
 	var pinger httpapi.Pinger
 	var products *catalog.Service
 	var events internalcall.Recorder
+	var siteDB site.Reader
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -67,18 +72,17 @@ func run() error {
 		if cfg.MediaBaseURL == "" {
 			slog.Warn("MEDIA_PUBLIC_BASE_URL is empty, product pictures will not be shown")
 		}
-		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL)
+		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL).WithCache(cache)
+		siteDB = dbq.New(pool)
 		events = internalcall.NewPGStore(pool)
 		if cfg.IsDev() {
 			go checkDatabase(pool, db.Name(pool))
 		}
 	}
 
-	var src site.Source = site.Unpublished{}
-	if cfg.IsDev() {
-		if src, err = site.NewDevPreview(); err != nil {
-			return err
-		}
+	src, err := site.PickSource(cfg.IsDev(), siteDB)
+	if err != nil {
+		return err
 	}
 
 	handler := httpapi.NewRouter(httpapi.Deps{
@@ -86,10 +90,10 @@ func run() error {
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
 		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
 		MountInternal: func(r chi.Router) {
-			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events})
+			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache})
 		},
 		Mount: func(r chi.Router) {
-			site.Routes(r, src)
+			site.Routes(r, src, cache)
 			if products != nil {
 				catalog.Routes(r, products)
 			}

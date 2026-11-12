@@ -101,3 +101,23 @@ func TestLoadInternalKeys(t *testing.T) {
 		t.Fatalf("development without keys: %v", err)
 	}
 }
+
+func TestReadCacheIsOnUnlessOff(t *testing.T) {
+	for _, tc := range []struct {
+		val  string
+		want bool
+	}{{"", true}, {"on", true}, {"off", false}, {" OFF ", false}, {"no", true}} {
+		c, err := Load(func(k string) string {
+			if k == "READ_CACHE" {
+				return tc.val
+			}
+			return ""
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.ReadCache != tc.want {
+			t.Errorf("READ_CACHE=%q gave %v", tc.val, tc.want)
+		}
+	}
+}

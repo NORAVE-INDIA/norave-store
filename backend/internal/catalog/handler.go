@@ -14,7 +14,9 @@ import (
 const (
 	defaultLimit = 24
 	maxLimit     = 48
-	cacheControl = "public, max-age=30, stale-while-revalidate=120"
+	// cacheControl lets a browser or the website keep a page of products for 5 seconds only, so a published price
+	// shows quickly. The server side copy is cleared by Mission Control's change notice.
+	cacheControl = "public, max-age=5"
 )
 
 // Routes registers GET /products and GET /products/{slug}.

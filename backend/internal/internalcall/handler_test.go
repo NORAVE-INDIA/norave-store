@@ -228,13 +228,46 @@ func TestMethodAndContentType(t *testing.T) {
 func TestDuplicateEventIDAnsweredOnce(t *testing.T) {
 	r := newRig(t)
 	wantStatus(t, r.send(call{nonce: "AAAAAAAAAAAAAAAAAAAAAA"}), 200, `"duplicate":false`)
-	rec := r.send(call{nonce: "BBBBBBBBBBBBBBBBBBBBBB"})
-	wantStatus(t, rec, 200, `"received":true,"duplicate":true`)
-	if strings.Contains(rec.Body.String(), "purged") {
-		t.Fatal("a duplicate must do nothing else")
-	}
+	wantStatus(t, r.send(call{nonce: "BBBBBBBBBBBBBBBBBBBBBB"}), 200, `"received":true,"duplicate":true,"purged":0`)
 	if len(r.store.events) != 1 {
 		t.Fatalf("events stored: %d", len(r.store.events))
+	}
+}
+
+type fakePurger struct{ calls [][]string }
+
+func (f *fakePurger) PurgeTags(tags []string) int {
+	f.calls = append(f.calls, tags)
+	return len(tags)
+}
+
+// The cache is cleared with the event's own tags on a new event and again on a repeat (a retry may reach another
+// instance), never on a replayed request.
+func TestPurgeFollowsTheEvent(t *testing.T) {
+	r := newRig(t)
+	p := &fakePurger{}
+	h := &Handler{Keys: r.keys, Store: r.store, Cache: p, Now: func() time.Time { return r.now }}
+	router := chi.NewRouter()
+	router.Route("/internal/v1", func(cr chi.Router) { Routes(cr, h) })
+	r.srv = router
+
+	ev, err := ParseEvent([]byte(vectorBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(ev.Tags)
+	wantStatus(t, r.send(call{nonce: "AAAAAAAAAAAAAAAAAAAAAA"}), 200, `"duplicate":false,"purged":`+strconv.Itoa(n))
+	wantStatus(t, r.send(call{nonce: "BBBBBBBBBBBBBBBBBBBBBB"}), 200, `"duplicate":true,"purged":`+strconv.Itoa(n))
+	if rec := r.send(call{nonce: "BBBBBBBBBBBBBBBBBBBBBB"}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("replay got %d", rec.Code)
+	}
+	if len(p.calls) != 2 {
+		t.Fatalf("purges: %d, want 2 (new and repeat, not replay)", len(p.calls))
+	}
+	for _, c := range p.calls {
+		if strings.Join(c, ",") != strings.Join(ev.Tags, ",") {
+			t.Fatalf("purged %v, want the event tags %v", c, ev.Tags)
+		}
 	}
 }
 

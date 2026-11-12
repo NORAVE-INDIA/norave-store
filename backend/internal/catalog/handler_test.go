@@ -87,7 +87,7 @@ func TestListPagesWithCursor(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	if cc := rec.Header().Get("Cache-Control"); cc != "public, max-age=30, stale-while-revalidate=120" {
+	if cc := rec.Header().Get("Cache-Control"); cc != "public, max-age=5" {
 		t.Errorf("cache-control %q", cc)
 	}
 	var page ListResponse

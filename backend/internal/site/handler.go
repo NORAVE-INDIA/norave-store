@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 )
 
 // ErrNotPublished means Mission Control has not published the site yet.
@@ -44,16 +45,20 @@ func NewDevPreview() (*DevPreview, error) {
 // Site returns the preview.
 func (d *DevPreview) Site(context.Context) (Site, error) { return d.site, nil }
 
-// Unpublished is the source outside development until S5c: nothing yet.
+// Unpublished is the source outside development when there is no database: nothing to show.
 type Unpublished struct{}
 
 // Site always reports that nothing is published.
 func (Unpublished) Site(context.Context) (Site, error) { return Site{}, ErrNotPublished }
 
-// Routes registers GET /site.
-func Routes(r chi.Router, src Source) {
+// PublishedCacheControl lets a browser or the website keep the published site for 5 seconds only, so a change
+// shows quickly. The server side copy is cleared by Mission Control's change notice.
+const PublishedCacheControl = "public, max-age=5"
+
+// Routes registers GET /site. cache may be nil (no caching).
+func Routes(r chi.Router, src Source, cache *readcache.Cache) {
 	r.Get("/site", func(w http.ResponseWriter, r *http.Request) {
-		s, err := src.Site(r.Context())
+		s, err := readcache.Load(r.Context(), cache, readcache.SiteKey, readcache.Fixed[Site](readcache.SiteTag), readcache.DefaultTTL, src.Site)
 		switch {
 		case errors.Is(err, ErrNotPublished):
 			httpapi.Error(w, r, http.StatusNotFound, "SITE_NOT_PUBLISHED", "The store has not been published yet.", nil)
@@ -65,7 +70,7 @@ func Routes(r chi.Router, src Source) {
 		if s.Preview {
 			w.Header().Set("Cache-Control", "no-store")
 		} else {
-			w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
+			w.Header().Set("Cache-Control", PublishedCacheControl)
 		}
 		httpapi.JSON(w, http.StatusOK, s)
 	})
