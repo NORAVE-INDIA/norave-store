@@ -1,0 +1,45 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { Look } from "@/lib/api/products";
+import { fixtureImage } from "@/test/fixtures";
+
+import { Lookbook } from "./lookbook";
+
+const looks: Look[] = [
+  { image: fixtureImage({ alt: "Model in the hat" }), pieces: [] },
+  { image: fixtureImage({ alt: "Model in the hat and belt" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: 199900, image: fixtureImage() }] },
+  { image: fixtureImage({ alt: "Model walking" }), pieces: [] },
+];
+
+describe("Lookbook", () => {
+  it("renders nothing without looks", () => {
+    const { container } = render(<Lookbook looks={[]} name="Test Hat" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("walks through the looks with the arrows and shows the pieces of the active look", () => {
+    render(<Lookbook looks={looks} name="Test Hat" />);
+    expect(screen.getByText("Look 1 of 3")).toBeInTheDocument();
+    expect(screen.queryByText("West Belt")).toBeNull();
+    expect(screen.getByRole("button", { name: "Previous look" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next look" }));
+    expect(screen.getByText("Look 2 of 3")).toBeInTheDocument();
+    expect(screen.getByText("West Belt")).toBeInTheDocument();
+    expect(screen.getByText("₹1,499")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Shop the look" })).toHaveAttribute("href", "/products/west-belt");
+  });
+
+  it("moves with the arrow keys, Home and End", () => {
+    render(<Lookbook looks={looks} name="Test Hat" />);
+    const stage = screen.getByRole("group", { name: "Test Hat lookbook" });
+    fireEvent.keyDown(stage, { key: "End" });
+    expect(screen.getByText("Look 3 of 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next look" })).toBeDisabled();
+    fireEvent.keyDown(stage, { key: "ArrowLeft" });
+    expect(screen.getByText("Look 2 of 3")).toBeInTheDocument();
+    fireEvent.keyDown(stage, { key: "Home" });
+    expect(screen.getByText("Look 1 of 3")).toBeInTheDocument();
+  });
+});

@@ -67,6 +67,30 @@ func (fakeStore) ListCatalogImages(context.Context, []pgtype.UUID) ([]dbq.ListCa
 	return []dbq.ListCatalogImagesRow{img(uid(1), 0), img(uid(1), 1), img(uid(2), 0)}, nil
 }
 
+// Alpha has a lookbook of two looks; the second look wears Beta.
+func (fakeStore) ListCatalogLooks(_ context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogLooksRow, error) {
+	look := func(pos int32, pieces []pgtype.UUID) dbq.ListCatalogLooksRow {
+		return dbq.ListCatalogLooksRow{ProductID: uid(1), Position: ip(pos), AltText: sp("Model in the hat"), Width: ip(1600), Height: ip(2400),
+			Variants: []byte(`[{"ratio":"orig","width":640,"height":960,"key":"media/l/orig/640.webp"},{"ratio":"4x5","width":640,"height":800,"key":"media/l/4x5/640.webp"}]`), PieceProductIds: pieces}
+	}
+	for _, id := range ids {
+		if id == uid(1) {
+			return []dbq.ListCatalogLooksRow{look(0, nil), look(1, []pgtype.UUID{uid(2)})}, nil
+		}
+	}
+	return []dbq.ListCatalogLooksRow{}, nil
+}
+
+func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogProductsByIDsRow, error) {
+	var out []dbq.ListCatalogProductsByIDsRow
+	for _, id := range ids {
+		if id == uid(2) {
+			out = append(out, dbq.ListCatalogProductsByIDsRow{ID: uid(2), Slug: sp("beta"), Name: sp("Beta")})
+		}
+	}
+	return out, nil
+}
+
 func testRouter() http.Handler {
 	svc := NewService(fakeStore{}, "https://cdn.test")
 	return httpapi.NewRouter(httpapi.Deps{
@@ -138,6 +162,16 @@ func TestProductDetail(t *testing.T) {
 	}
 	if p.Images[0].Sources[0].Src != "https://cdn.test/media/x/4x5/640.webp" {
 		t.Errorf("src %s", p.Images[0].Sources[0].Src)
+	}
+	// The lookbook: looks use the original cut-out shape, pieces carry name, price and first photo.
+	if len(p.Lookbook) != 2 || p.Lookbook[0].Image.Sources[0].Src != "https://cdn.test/media/l/orig/640.webp" || p.Lookbook[0].Image.Height != 960 {
+		t.Errorf("lookbook: %+v", p.Lookbook)
+	}
+	if len(p.Lookbook[0].Pieces) != 0 || len(p.Lookbook[1].Pieces) != 1 || p.Lookbook[1].Pieces[0].Slug != "beta" || p.Lookbook[1].Pieces[0].PricePaise != 60000 || p.Lookbook[1].Pieces[0].Image == nil {
+		t.Errorf("pieces: %+v", p.Lookbook[1].Pieces)
+	}
+	if !strings.Contains(get(t, "/v1/products/beta").Body.String(), `"lookbook":[]`) {
+		t.Error("a product without a lookbook must say an empty list, not null")
 	}
 	// Exact stock must never leak for a healthy variant.
 	if !strings.Contains(get(t, "/v1/products/beta").Body.String(), `"left":null`) {

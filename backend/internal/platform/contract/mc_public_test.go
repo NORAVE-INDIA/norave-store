@@ -27,6 +27,9 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "product_images_v1",
 		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb")
+	add("catalog_public", "product_looks_v1",
+		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
+		"width", "integer", "height", "integer", "variants", "jsonb", "piece_product_ids", "uuid[]")
 	add("content_public", "site_v1",
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
 	add("vault", "store_secrets",

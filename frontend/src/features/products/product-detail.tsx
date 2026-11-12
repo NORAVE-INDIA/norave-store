@@ -5,6 +5,7 @@ import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { Product } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
+import { Lookbook } from "./lookbook";
 import { ProductGallery } from "./product-gallery";
 import { ProductPurchase } from "./product-purchase";
 
@@ -13,6 +14,15 @@ const LAYOUT = "container-page grid gap-8 py-8 lg:grid-cols-2 lg:gap-16 lg:py-12
 /** The product page body: gallery on one side, the details on the other. */
 export function ProductDetail({ product }: { product: Product }) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
+  return (
+    <>
+      <ProductBody product={product} paragraphs={paragraphs} />
+      <Lookbook looks={product.lookbook} name={product.name} />
+    </>
+  );
+}
+
+function ProductBody({ product, paragraphs }: { product: Product; paragraphs: string[] }) {
   return (
     <article className={LAYOUT}>
       <ProductGallery images={product.images} name={product.name} />

@@ -47,6 +47,7 @@ export function fixtureProduct(over: Partial<Product> = {}): Product {
     name: "Test Belt",
     description: "Full grain leather.",
     images: [fixtureImage()],
+    lookbook: [],
     variants: [
       fixtureVariant(),
       fixtureVariant({ id: "v2", sku: "TB-34", size: "34", stock: "low", left: 2, price_paise: 359900 }),

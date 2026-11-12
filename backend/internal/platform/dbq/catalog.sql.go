@@ -81,6 +81,52 @@ func (q *Queries) ListCatalogImages(ctx context.Context, productIds []pgtype.UUI
 	return items, nil
 }
 
+const listCatalogLooks = `-- name: ListCatalogLooks :many
+SELECT product_id, position, alt_text, width, height, variants, piece_product_ids
+FROM catalog_public.product_looks_v1
+WHERE product_id = ANY($1::uuid[])
+ORDER BY product_id, position
+`
+
+type ListCatalogLooksRow struct {
+	ProductID       pgtype.UUID   `json:"product_id"`
+	Position        *int32        `json:"position"`
+	AltText         *string       `json:"alt_text"`
+	Width           *int32        `json:"width"`
+	Height          *int32        `json:"height"`
+	Variants        []byte        `json:"variants"`
+	PieceProductIds []pgtype.UUID `json:"piece_product_ids"`
+}
+
+// The runway lookbook of live products with the switch on, in runway order.
+func (q *Queries) ListCatalogLooks(ctx context.Context, productIds []pgtype.UUID) ([]ListCatalogLooksRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogLooks, productIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCatalogLooksRow{}
+	for rows.Next() {
+		var i ListCatalogLooksRow
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.Position,
+			&i.AltText,
+			&i.Width,
+			&i.Height,
+			&i.Variants,
+			&i.PieceProductIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCatalogProducts = `-- name: ListCatalogProducts :many
 SELECT id, slug, name, description
 FROM catalog_public.products_v1
@@ -120,6 +166,40 @@ func (q *Queries) ListCatalogProducts(ctx context.Context, arg ListCatalogProduc
 			&i.Name,
 			&i.Description,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCatalogProductsByIDs = `-- name: ListCatalogProductsByIDs :many
+SELECT id, slug, name
+FROM catalog_public.products_v1
+WHERE id = ANY($1::uuid[])
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+`
+
+type ListCatalogProductsByIDsRow struct {
+	ID   pgtype.UUID `json:"id"`
+	Slug *string     `json:"slug"`
+	Name *string     `json:"name"`
+}
+
+// Live products by id, for the pieces worn in a look.
+func (q *Queries) ListCatalogProductsByIDs(ctx context.Context, ids []pgtype.UUID) ([]ListCatalogProductsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogProductsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCatalogProductsByIDsRow{}
+	for rows.Next() {
+		var i ListCatalogProductsByIDsRow
+		if err := rows.Scan(&i.ID, &i.Slug, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

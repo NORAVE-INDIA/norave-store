@@ -26,3 +26,17 @@ SELECT product_id, position, alt_text, width, height, variants
 FROM catalog_public.product_images_v1
 WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
 ORDER BY product_id, position;
+
+-- name: ListCatalogLooks :many
+-- The runway lookbook of live products with the switch on, in runway order.
+SELECT product_id, position, alt_text, width, height, variants, piece_product_ids
+FROM catalog_public.product_looks_v1
+WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
+ORDER BY product_id, position;
+
+-- name: ListCatalogProductsByIDs :many
+-- Live products by id, for the pieces worn in a look.
+SELECT id, slug, name
+FROM catalog_public.products_v1
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id);
