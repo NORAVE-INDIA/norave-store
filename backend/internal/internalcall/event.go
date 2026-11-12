@@ -27,10 +27,10 @@ var allowedEvents = map[string]bool{
 	"product.published": true, "product.unpublished": true, "product.archived": true,
 	"product.changed": true, "product.deleted": true,
 	"collection.published": true, "collection.unpublished": true, "collection.archived": true,
-	"collection.changed": true, "price.changed": true, "site.published": true,
+	"collection.changed": true, "price.changed": true, "site.published": true, "trending.changed": true,
 }
 
-var allowedEntities = map[string]bool{"product": true, "collection": true, "site": true}
+var allowedEntities = map[string]bool{"product": true, "collection": true, "site": true, "trending": true}
 
 var (
 	tagPattern      = regexp.MustCompile(`^[a-z_]+(:[a-z0-9-]{1,120})?$`)

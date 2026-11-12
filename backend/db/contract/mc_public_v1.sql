@@ -37,6 +37,11 @@ CREATE TABLE catalog_public.products_v1 (
   updated_at timestamp with time zone
 );
 
+CREATE TABLE catalog_public.trending_v1 (
+  product_id uuid,
+  position integer
+);
+
 CREATE TABLE catalog_public.variants_v1 (
   id uuid,
   product_id uuid,
@@ -66,6 +71,12 @@ CREATE TABLE content_public.site_v1 (
   version integer,
   payload jsonb,
   published_at timestamp with time zone
+);
+
+CREATE TABLE content_public.trending_rail_v1 (
+  enabled boolean,
+  eyebrow text,
+  heading text
 );
 
 CREATE TABLE vault.store_secrets (

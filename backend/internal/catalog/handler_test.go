@@ -91,6 +91,16 @@ func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) 
 	return out, nil
 }
 
+// The rail is on with Beta and a product the store no longer shows (not returned by id), in that order.
+func (fakeStore) GetTrendingRail(context.Context) (dbq.ContentPublicTrendingRailV1, error) {
+	on := true
+	return dbq.ContentPublicTrendingRailV1{Enabled: &on, Eyebrow: sp("Trending"), Heading: sp("On the rail")}, nil
+}
+
+func (fakeStore) ListTrendingIDs(context.Context) ([]pgtype.UUID, error) {
+	return []pgtype.UUID{uid(7), uid(2)}, nil
+}
+
 func testRouter() http.Handler {
 	svc := NewService(fakeStore{}, "https://cdn.test")
 	return httpapi.NewRouter(httpapi.Deps{
@@ -185,5 +195,23 @@ func TestProductNotFound(t *testing.T) {
 		if rec.Code != 404 || !strings.Contains(rec.Body.String(), `"PRODUCT_NOT_FOUND"`) {
 			t.Errorf("%s: status %d body %s", slug, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestTrendingRail(t *testing.T) {
+	rec := get(t, "/v1/trending")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	var got Trending
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Enabled || got.Heading != "On the rail" || len(got.Items) != 1 {
+		t.Fatalf("rail: %+v", got)
+	}
+	b := got.Items[0]
+	if b.Slug != "beta" || b.PricePaise != 60000 || len(b.Sizes) != 1 || b.Sizes[0] != "M" || b.Image == nil {
+		t.Fatalf("item: %+v", b)
 	}
 }

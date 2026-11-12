@@ -53,6 +53,11 @@ type CatalogPublicProductsV1 struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type CatalogPublicTrendingV1 struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	Position  *int32      `json:"position"`
+}
+
 type CatalogPublicVariantsV1 struct {
 	ID         pgtype.UUID `json:"id"`
 	ProductID  pgtype.UUID `json:"product_id"`
@@ -157,6 +162,12 @@ type ContentPublicSiteV1 struct {
 	Version     *int32             `json:"version"`
 	Payload     []byte             `json:"payload"`
 	PublishedAt pgtype.Timestamptz `json:"published_at"`
+}
+
+type ContentPublicTrendingRailV1 struct {
+	Enabled *bool   `json:"enabled"`
+	Eyebrow *string `json:"eyebrow"`
+	Heading *string `json:"heading"`
 }
 
 type VaultStoreSecret struct {

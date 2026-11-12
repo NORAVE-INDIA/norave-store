@@ -38,6 +38,18 @@ func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (Ge
 	return i, err
 }
 
+const getTrendingRail = `-- name: GetTrendingRail :one
+SELECT enabled, eyebrow, heading FROM content_public.trending_rail_v1
+`
+
+// The trending rail's switch and words (one row).
+func (q *Queries) GetTrendingRail(ctx context.Context) (ContentPublicTrendingRailV1, error) {
+	row := q.db.QueryRow(ctx, getTrendingRail)
+	var i ContentPublicTrendingRailV1
+	err := row.Scan(&i.Enabled, &i.Eyebrow, &i.Heading)
+	return i, err
+}
+
 const listCatalogImages = `-- name: ListCatalogImages :many
 SELECT product_id, position, alt_text, width, height, variants
 FROM catalog_public.product_images_v1
@@ -241,6 +253,31 @@ func (q *Queries) ListCatalogVariants(ctx context.Context, productIds []pgtype.U
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTrendingIDs = `-- name: ListTrendingIDs :many
+SELECT product_id FROM catalog_public.trending_v1 ORDER BY position
+`
+
+// Starred live products in rail order. Empty while the rail is switched off.
+func (q *Queries) ListTrendingIDs(ctx context.Context) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listTrendingIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var product_id pgtype.UUID
+		if err := rows.Scan(&product_id); err != nil {
+			return nil, err
+		}
+		items = append(items, product_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
