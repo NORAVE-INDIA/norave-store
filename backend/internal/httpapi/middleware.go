@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"crypto/subtle"
+	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/cors"
@@ -17,7 +19,9 @@ const OriginHeader = "X-Norave-Origin"
 
 // originLock refuses any request that did not come through our Cloudflare
 // Worker, so the public run.app address cannot bypass Cloudflare. It is off
-// when no secret is set (local development).
+// when no secret is set (local development). Mission Control's calls to
+// /internal/v1/ come straight to this address and are let through here: each
+// one must carry a valid HMAC signature, checked by the internal handler.
 func originLock(secret string) func(http.Handler) http.Handler {
 	want := []byte(secret)
 	return func(next http.Handler) http.Handler {
@@ -25,6 +29,10 @@ func originLock(secret string) func(http.Handler) http.Handler {
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, internalPrefix) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			got := []byte(r.Header.Get(OriginHeader))
 			if subtle.ConstantTimeCompare(got, want) != 1 {
 				Error(w, r, http.StatusForbidden, "DIRECT_ACCESS_REFUSED", "This address only answers through the NORAVE website.", nil)
@@ -82,8 +90,24 @@ func bodyLimit(next http.Handler) http.Handler {
 // rateLimit is the general per IP limit. Login, codes and checkout get their
 // own tighter limits on their routes (Redis backed from S5c on).
 func rateLimit(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string { return logging.ClientIP(r) })
+}
+
+// internalRateLimit is the limit on /internal/v1. These calls skip the origin lock, so the forwarding
+// headers cannot be trusted there: the limit is keyed on the connection's own address.
+func internalRateLimit(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			return r.RemoteAddr
+		}
+		return host
+	})
+}
+
+func limitBy(perMin int, key func(r *http.Request) string) func(http.Handler) http.Handler {
 	return httprate.LimitBy(perMin, time.Minute,
-		func(r *http.Request) (string, error) { return logging.ClientIP(r), nil },
+		func(r *http.Request) (string, error) { return key(r), nil },
 		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
 			if w.Header().Get("Retry-After") == "" {
 				w.Header().Set("Retry-After", strconv.Itoa(60))

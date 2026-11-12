@@ -1,0 +1,237 @@
+// Package catalog serves the product list and product pages from what Mission
+// Control published (the catalog_public views). Nothing here is hardcoded:
+// names, prices, pictures and stock all come from those views.
+package catalog
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Stock states shoppers see. Exact counts are never exposed.
+const (
+	InStock  = "in_stock"
+	Low      = "low"
+	SoldOut  = "sold_out"
+	maxSlug  = 120
+	ratioOrg = "orig"
+	ratio4x5 = "4x5"
+)
+
+// Source is one picture size as published by Mission Control.
+type Source struct {
+	Width int    `json:"width"`
+	Src   string `json:"src"`
+}
+
+// Image is one product picture with its sizes, smallest first.
+type Image struct {
+	Alt     string   `json:"alt"`
+	Width   int      `json:"width"`
+	Height  int      `json:"height"`
+	Sources []Source `json:"sources"`
+}
+
+// Card is one product in the list.
+type Card struct {
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	PricePaise int64  `json:"price_paise"`
+	MRPPaise   *int64 `json:"mrp_paise"`
+	Image      *Image `json:"image"`
+	HoverImage *Image `json:"hover_image"`
+	Stock      string `json:"stock"`
+}
+
+// Variant is one size and colour of a product.
+type Variant struct {
+	ID         string  `json:"id"`
+	SKU        string  `json:"sku"`
+	Size       string  `json:"size"`
+	Colour     *string `json:"colour"`
+	PricePaise int64   `json:"price_paise"`
+	MRPPaise   *int64  `json:"mrp_paise"`
+	Stock      string  `json:"stock"`
+	// Left is the remaining count, shown only when stock is low.
+	Left *int `json:"left"`
+}
+
+// Piece is a product worn in a look, shown beside it with its price.
+type Piece struct {
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	PricePaise int64  `json:"price_paise"`
+	MRPPaise   *int64 `json:"mrp_paise"`
+	Image      *Image `json:"image"`
+}
+
+// Look is one look of the runway lookbook: a see-through picture of the model and the pieces worn.
+type Look struct {
+	Image  Image   `json:"image"`
+	Pieces []Piece `json:"pieces"`
+}
+
+// Product is the full product page payload.
+type Product struct {
+	Slug        string  `json:"slug"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	Images      []Image `json:"images"`
+	// Lookbook is empty when Mission Control has the switch off.
+	Lookbook   []Look    `json:"lookbook"`
+	Variants   []Variant `json:"variants"`
+	PricePaise int64     `json:"price_paise"`
+	MRPPaise   *int64    `json:"mrp_paise"`
+	Stock      string    `json:"stock"`
+}
+
+// ListResponse is the payload of GET /v1/products.
+type ListResponse struct {
+	Products   []Card `json:"products"`
+	NextCursor string `json:"next_cursor"`
+}
+
+// ProductResponse is the payload of GET /v1/products/{slug}.
+type ProductResponse struct {
+	Product Product `json:"product"`
+}
+
+var slugRe = regexp.MustCompile(`^[a-z0-9-]+$`)
+
+// ValidSlug reports whether s is a legal product slug.
+func ValidSlug(s string) bool { return s != "" && len(s) <= maxSlug && slugRe.MatchString(s) }
+
+// variantStock is the state of one variant.
+func variantStock(available, threshold int) string {
+	switch {
+	case available <= 0:
+		return SoldOut
+	case available <= threshold:
+		return Low
+	}
+	return InStock
+}
+
+// productStock rolls variant states up: sold out only when all are, low when any is.
+func productStock(variants []Variant) string {
+	soldOut, low := 0, false
+	for _, v := range variants {
+		switch v.Stock {
+		case SoldOut:
+			soldOut++
+		case Low:
+			low = true
+		}
+	}
+	switch {
+	case len(variants) == 0 || soldOut == len(variants):
+		return SoldOut
+	case low:
+		return Low
+	}
+	return InStock
+}
+
+// startingPrice is the lowest variant price, and its crossed out price only
+// when that is higher than the price. Variants must not be empty.
+func startingPrice(variants []Variant) (price int64, mrp *int64) {
+	price = variants[0].PricePaise
+	for _, v := range variants {
+		if v.PricePaise < price {
+			price = v.PricePaise
+		}
+	}
+	for _, v := range variants {
+		if v.PricePaise == price && v.MRPPaise != nil && *v.MRPPaise > price && (mrp == nil || *v.MRPPaise > *mrp) {
+			m := *v.MRPPaise
+			mrp = &m
+		}
+	}
+	return price, mrp
+}
+
+// publishedSize mirrors one entry of the product_images_v1.variants list.
+type publishedSize struct {
+	Ratio  string `json:"ratio"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	Key    string `json:"key"`
+}
+
+// buildImage turns a published picture into an Image. It uses the 4x5 sizes,
+// or the original when there are none. It returns nil when nothing is usable.
+func buildImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Image {
+	return buildImageOf(mediaBase, alt, width, height, sizesJSON, ratio4x5)
+}
+
+// buildLookImage is buildImage for a look: the original shape first, since a cut-out is never cropped.
+func buildLookImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Image {
+	return buildImageOf(mediaBase, alt, width, height, sizesJSON, ratioOrg)
+}
+
+func buildImageOf(mediaBase, alt string, width, height int, sizesJSON []byte, preferred string) *Image {
+	if strings.TrimSpace(mediaBase) == "" {
+		return nil // no public base, so any URL would be relative and unusable
+	}
+	var sizes []publishedSize
+	if err := json.Unmarshal(sizesJSON, &sizes); err != nil {
+		return nil
+	}
+	pick := func(ratio string) []Source {
+		var out []Source
+		for _, s := range sizes {
+			if s.Ratio == ratio && s.Key != "" && s.Width > 0 {
+				out = append(out, Source{Width: s.Width, Src: strings.TrimRight(mediaBase, "/") + "/" + strings.TrimLeft(s.Key, "/")})
+			}
+		}
+		return out
+	}
+	src := pick(preferred)
+	if len(src) == 0 {
+		src = pick(ratioOrg)
+	}
+	if len(src) == 0 {
+		src = pick(ratio4x5)
+	}
+	if len(src) == 0 {
+		return nil
+	}
+	sort.Slice(src, func(i, j int) bool { return src[i].Width < src[j].Width })
+	// Width and height describe the largest source in the same ratio.
+	for _, s := range sizes {
+		if s.Width == src[len(src)-1].Width && s.Height > 0 && (s.Ratio == ratio4x5 || s.Ratio == ratioOrg) {
+			width, height = s.Width, s.Height
+			break
+		}
+	}
+	return &Image{Alt: alt, Width: width, Height: height, Sources: src}
+}
+
+// errBadCursor means the cursor text was not made by this API.
+var errBadCursor = errors.New("bad cursor")
+
+type cursorBody struct {
+	Name string `json:"n"`
+	ID   string `json:"i"`
+}
+
+func encodeCursor(name, id string) string {
+	b, _ := json.Marshal(cursorBody{Name: name, ID: id})
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func decodeCursor(s string) (name, id string, err error) {
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return "", "", errBadCursor
+	}
+	var c cursorBody
+	if err := json.Unmarshal(raw, &c); err != nil || c.Name == "" || c.ID == "" {
+		return "", "", errBadCursor
+	}
+	return c.Name, c.ID, nil
+}

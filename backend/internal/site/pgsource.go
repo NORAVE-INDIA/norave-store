@@ -1,0 +1,103 @@
+package site
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+)
+
+// Reader is what PGSource reads. *dbq.Queries satisfies it.
+type Reader interface {
+	GetPublishedSite(ctx context.Context) (dbq.ContentPublicSiteV1, error)
+}
+
+// PGSource reads the site Mission Control published (content_public.site_v1).
+type PGSource struct{ Q Reader }
+
+// Site returns the published site, or ErrNotPublished when there is none (or its brand name is blank).
+func (p PGSource) Site(ctx context.Context) (Site, error) {
+	row, err := p.Q.GetPublishedSite(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Site{}, ErrNotPublished
+	}
+	if err != nil {
+		return Site{}, fmt.Errorf("read published site: %w", err)
+	}
+	s, err := Decode(row.Payload)
+	if err != nil {
+		v := 0
+		if row.Version != nil {
+			v = int(*row.Version)
+		}
+		slog.ErrorContext(ctx, "Published site could not be read", "error", err, "version", v)
+		return Site{}, err
+	}
+	if s.Brand.Name == "" {
+		slog.WarnContext(ctx, "Published site is empty")
+		return Site{}, ErrNotPublished
+	}
+	return s, nil
+}
+
+// Decode turns a published payload into a Site. Unknown keys are ignored so Mission Control can add new ones
+// first. Lists are never null in the answer.
+func Decode(payload []byte) (Site, error) {
+	var s Site
+	if err := json.Unmarshal(payload, &s); err != nil {
+		return Site{}, fmt.Errorf("decode published site: %w", err)
+	}
+	s.Preview = false
+	if s.Nav == nil {
+		s.Nav = []Link{}
+	}
+	if s.Footer.Columns == nil {
+		s.Footer.Columns = []FooterColumn{}
+	}
+	if s.Footer.Social == nil {
+		s.Footer.Social = []SocialLink{}
+	}
+	for i := range s.Footer.Columns {
+		if s.Footer.Columns[i].Links == nil {
+			s.Footer.Columns[i].Links = []Link{}
+		}
+	}
+	return s, nil
+}
+
+// Fallback serves First, and Second only when First has nothing published. Used in development so local work
+// shows what was published there, and the preview before anything is.
+type Fallback struct{ First, Second Source }
+
+// Site tries First, then Second.
+func (f Fallback) Site(ctx context.Context) (Site, error) {
+	s, err := f.First.Site(ctx)
+	if errors.Is(err, ErrNotPublished) {
+		return f.Second.Site(ctx)
+	}
+	return s, err
+}
+
+// PickSource chooses where the site comes from: the database outside development, the database with the preview
+// behind it in development, the preview alone in development without a database, and nothing elsewhere.
+func PickSource(dev bool, q Reader) (Source, error) {
+	switch {
+	case q != nil && !dev:
+		return PGSource{Q: q}, nil
+	case q == nil && !dev:
+		return Unpublished{}, nil
+	}
+	preview, err := NewDevPreview()
+	if err != nil {
+		return nil, err
+	}
+	if q == nil {
+		return preview, nil
+	}
+	return Fallback{First: PGSource{Q: q}, Second: preview}, nil
+}

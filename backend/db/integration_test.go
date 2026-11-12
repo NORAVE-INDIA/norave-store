@@ -28,10 +28,13 @@ import (
 // Off unless NORAVE_DB_TESTS=1. NORAVE_DB_MIGRATION_CYCLE=1 also runs the
 // up, down to zero, up cycle, which wipes the store's tables on dev.
 //
-// Cleanup limits: the store migrator owns commerce, so it removes orders. The
-// peer role (mc_api) removes catalog fixtures but can never delete stock
-// movements. So the paid path of transition_order (which writes a movement)
-// is not run here. The full stock lifecycle is tested in Mission Control.
+// Cleanup limits: the store migrator owns commerce, so it removes orders.
+// Catalog fixtures (products and variants with stock) are made and removed
+// with Mission Control's migrator, PEER_MIGRATION_DATABASE_URL, because the
+// peer app role mc_api may not write stock or delete them. When that variable
+// is unset, the tests that need a fixture skip. The paid path of
+// transition_order is not run here. The full stock lifecycle is tested in
+// Mission Control.
 
 const (
 	opTimeout = 30 * time.Second
@@ -44,6 +47,9 @@ type dbEnv struct {
 	api      *pgx.Conn // store_api, the app role
 	migrator *pgx.Conn // store_migrator, owns commerce and analytics
 	peer     *pgx.Conn // mc_api, the other app's role
+	// peerMig is Mission Control's migrator, which owns catalog. It makes and removes test products and variants,
+	// because mc_api may not write stock or delete them. Nil when PEER_MIGRATION_DATABASE_URL is not set.
+	peerMig *pgx.Conn
 }
 
 func TestDatabase(t *testing.T) {
@@ -79,6 +85,9 @@ func connectAll(t *testing.T) dbEnv {
 	open := func(name string) *pgx.Conn {
 		url := os.Getenv(name)
 		if url == "" {
+			if name == "PEER_MIGRATION_DATABASE_URL" {
+				return nil // optional, the tests that need it skip
+			}
 			t.Fatalf("%s is empty: it is needed when NORAVE_DB_TESTS=1", name)
 		}
 		cfg, err := pgx.ParseConfig(url)
@@ -95,7 +104,7 @@ func connectAll(t *testing.T) dbEnv {
 		t.Cleanup(func() { _ = conn.Close(context.Background()) })
 		return conn
 	}
-	return dbEnv{api: open("DATABASE_URL"), migrator: open("MIGRATION_DATABASE_URL"), peer: open("PEER_DATABASE_URL")}
+	return dbEnv{api: open("DATABASE_URL"), migrator: open("MIGRATION_DATABASE_URL"), peer: open("PEER_DATABASE_URL"), peerMig: open("PEER_MIGRATION_DATABASE_URL")}
 }
 
 func tctx(t *testing.T) context.Context {
@@ -306,20 +315,24 @@ func testAppendOnly(t *testing.T, env dbEnv) {
 	}
 }
 
-// catalogFixture is an active product with one variant, made through the peer role.
+// catalogFixture is an active product with one variant, made through Mission Control's migrator, because the
+// peer app role may not write stock or delete products and variants.
 type catalogFixture struct{ productID, variantID string }
 
 func newCatalogFixture(t *testing.T, env dbEnv, stock int) catalogFixture {
 	t.Helper()
+	if env.peerMig == nil {
+		t.Skip("PEER_MIGRATION_DATABASE_URL is not set: it is Mission Control's migrator url, needed to create and remove test products with stock")
+	}
 	r := randHex(t, 6)
 	var f catalogFixture
-	err := env.peer.QueryRow(tctx(t),
+	err := env.peerMig.QueryRow(tctx(t),
 		"INSERT INTO catalog.products (slug, name, status) VALUES ($1, $2, 'active') RETURNING id::text",
 		"test-"+r, "Test product "+r).Scan(&f.productID)
 	if err != nil {
 		t.Fatalf("create test product: %v", err)
 	}
-	err = env.peer.QueryRow(tctx(t),
+	err = env.peerMig.QueryRow(tctx(t),
 		"INSERT INTO catalog.variants (product_id, sku, price_paise, stock_on_hand) VALUES ($1::uuid, $2, 149900, $3) RETURNING id::text",
 		f.productID, "TEST-"+strings.ToUpper(r), stock).Scan(&f.variantID)
 	if err != nil {
@@ -329,14 +342,15 @@ func newCatalogFixture(t *testing.T, env dbEnv, stock int) catalogFixture {
 		ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 		defer cancel()
 		for _, q := range []string{
+			"DELETE FROM catalog.stock_movements WHERE variant_id = $1::uuid",
 			"DELETE FROM catalog.stock_reservations WHERE variant_id = $1::uuid",
 			"DELETE FROM catalog.variants WHERE id = $1::uuid",
 		} {
-			if _, err := env.peer.Exec(ctx, q, f.variantID); err != nil {
+			if _, err := env.peerMig.Exec(ctx, q, f.variantID); err != nil {
 				t.Errorf("clean up test variant (%s): %v", q, err)
 			}
 		}
-		if _, err := env.peer.Exec(ctx, "DELETE FROM catalog.products WHERE id = $1::uuid", f.productID); err != nil {
+		if _, err := env.peerMig.Exec(ctx, "DELETE FROM catalog.products WHERE id = $1::uuid", f.productID); err != nil {
 			t.Errorf("clean up test product: %v", err)
 		}
 	})

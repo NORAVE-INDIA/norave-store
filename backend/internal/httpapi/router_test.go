@@ -195,3 +195,36 @@ func TestOriginLockOffWhenNoSecret(t *testing.T) {
 		t.Fatalf("got %d", rec.Code)
 	}
 }
+
+func TestInternalRoutesHaveTheirOwnRateLimitAndSkipTheOriginLock(t *testing.T) {
+	secret := strings.Repeat("s", 40)
+	h := NewRouter(Deps{
+		Env: "staging", RequestTimeout: time.Second, RateLimitPerMin: 1000, Started: time.Now(), OriginSecret: secret,
+		MountInternal: func(r chi.Router) {
+			r.Post("/events", func(w http.ResponseWriter, r *http.Request) { JSON(w, http.StatusOK, map[string]bool{"ok": true}) })
+		},
+	})
+	hdr := map[string]string{OriginHeader: secret, "X-Forwarded-For": "203.0.113.9"}
+	// Mission Control calls the store directly, so internal calls skip the origin lock; the HMAC check guards them.
+	if rec := do(h, "POST", "/internal/v1/events", "{}", map[string]string{"X-Forwarded-For": "203.0.113.8"}); rec.Code != http.StatusOK {
+		t.Fatalf("internal call without the origin header: got %d", rec.Code)
+	}
+	// Everything else still needs it, including a look alike path.
+	for _, p := range []string{"/v1/products", "/internal/v2/events", "/internalx/v1/events"} {
+		if rec := do(h, "GET", p, "", nil); rec.Code != http.StatusForbidden {
+			t.Fatalf("%s without the origin header: got %d", p, rec.Code)
+		}
+	}
+	if rec := do(h, "GET", "/internal/v1/events", "", hdr); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET: got %d", rec.Code)
+	}
+	var limited int
+	for i := 0; i < internalRatePerMin+5; i++ {
+		if do(h, "POST", "/internal/v1/events", "{}", hdr).Code == http.StatusTooManyRequests {
+			limited++
+		}
+	}
+	if limited == 0 {
+		t.Fatal("the internal bucket never limited, despite 1000 per minute on the shopper bucket")
+	}
+}

@@ -24,6 +24,27 @@ type AnalyticsEvent struct {
 	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
 }
 
+type CatalogPublicProductImagesV1 struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	Position  *int32      `json:"position"`
+	AssetID   pgtype.UUID `json:"asset_id"`
+	AltText   *string     `json:"alt_text"`
+	Width     *int32      `json:"width"`
+	Height    *int32      `json:"height"`
+	Variants  []byte      `json:"variants"`
+}
+
+type CatalogPublicProductLooksV1 struct {
+	ProductID       pgtype.UUID   `json:"product_id"`
+	Position        *int32        `json:"position"`
+	AssetID         pgtype.UUID   `json:"asset_id"`
+	AltText         *string       `json:"alt_text"`
+	Width           *int32        `json:"width"`
+	Height          *int32        `json:"height"`
+	Variants        []byte        `json:"variants"`
+	PieceProductIds []pgtype.UUID `json:"piece_product_ids"`
+}
+
 type CatalogPublicProductsV1 struct {
 	ID          pgtype.UUID        `json:"id"`
 	Slug        *string            `json:"slug"`
@@ -44,6 +65,19 @@ type CatalogPublicVariantsV1 struct {
 	Available  *int32      `json:"available"`
 }
 
+type CatalogPublicVariantsV2 struct {
+	ID                pgtype.UUID `json:"id"`
+	ProductID         pgtype.UUID `json:"product_id"`
+	Sku               *string     `json:"sku"`
+	Size              *string     `json:"size"`
+	Colour            *string     `json:"colour"`
+	PricePaise        *int64      `json:"price_paise"`
+	MrpPaise          *int64      `json:"mrp_paise"`
+	Position          *int32      `json:"position"`
+	Available         *int32      `json:"available"`
+	LowStockThreshold *int32      `json:"low_stock_threshold"`
+}
+
 type CommerceCustomer struct {
 	ID           pgtype.UUID        `json:"id"`
 	Email        interface{}        `json:"email"`
@@ -52,6 +86,22 @@ type CommerceCustomer struct {
 	AnonymisedAt pgtype.Timestamptz `json:"anonymised_at"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CommerceInternalEvent struct {
+	EventID       pgtype.UUID        `json:"event_id"`
+	Event         string             `json:"event"`
+	Entity        string             `json:"entity"`
+	EntityID      string             `json:"entity_id"`
+	EntityVersion *int32             `json:"entity_version"`
+	Tags          []string           `json:"tags"`
+	ReceivedAt    pgtype.Timestamptz `json:"received_at"`
+}
+
+type CommerceInternalNonce struct {
+	Nonce     string             `json:"nonce"`
+	KeyID     string             `json:"key_id"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
 type CommerceOrder struct {

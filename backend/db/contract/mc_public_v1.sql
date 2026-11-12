@@ -8,6 +8,27 @@ CREATE SCHEMA catalog_public;
 CREATE SCHEMA content_public;
 CREATE SCHEMA vault;
 
+CREATE TABLE catalog_public.product_images_v1 (
+  product_id uuid,
+  position integer,
+  asset_id uuid,
+  alt_text text,
+  width integer,
+  height integer,
+  variants jsonb
+);
+
+CREATE TABLE catalog_public.product_looks_v1 (
+  product_id uuid,
+  position integer,
+  asset_id uuid,
+  alt_text text,
+  width integer,
+  height integer,
+  variants jsonb,
+  piece_product_ids uuid[]
+);
+
 CREATE TABLE catalog_public.products_v1 (
   id uuid,
   slug text,
@@ -26,6 +47,19 @@ CREATE TABLE catalog_public.variants_v1 (
   mrp_paise bigint,
   position integer,
   available integer
+);
+
+CREATE TABLE catalog_public.variants_v2 (
+  id uuid,
+  product_id uuid,
+  sku text,
+  size text,
+  colour text,
+  price_paise bigint,
+  mrp_paise bigint,
+  position integer,
+  available integer,
+  low_stock_threshold integer
 );
 
 CREATE TABLE content_public.site_v1 (

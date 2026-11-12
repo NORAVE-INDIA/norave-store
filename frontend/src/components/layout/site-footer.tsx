@@ -55,7 +55,7 @@ export function SiteFooter({ site }: { site: Site }) {
       <div className="border-t border-border">
         <div className="container-page flex flex-col-reverse items-start gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground">{footer.note}</p>
-          <ThemeSwitch />
+          <ThemeSwitch side="top" align="end" />
         </div>
       </div>
     </footer>

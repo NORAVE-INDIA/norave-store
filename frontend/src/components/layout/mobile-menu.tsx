@@ -75,8 +75,7 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
         </nav>
         <Separator />
         <div className="flex flex-col gap-3 px-5 py-5">
-          <span className="tracking-label text-[0.65rem] uppercase text-muted-foreground">Theme</span>
-          <ThemeSwitch withLabels stretch />
+          <ThemeSwitch withLabels stretch side="top" align="start" />
         </div>
       </SheetContent>
     </Sheet>

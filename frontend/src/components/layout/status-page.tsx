@@ -26,7 +26,7 @@ export function StatusPage({ eyebrow, title, body, action, reference }: StatusPa
         {reference ? <p className="mt-8 font-mono text-[0.7rem] text-muted-foreground">Reference {reference}</p> : null}
       </div>
       <div className="container-page flex justify-center pb-8">
-        <ThemeSwitch />
+        <ThemeSwitch side="top" align="center" />
       </div>
     </main>
   );

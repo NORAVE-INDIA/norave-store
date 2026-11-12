@@ -4,7 +4,30 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync"
 )
+
+// secretValues are exact secrets the app loaded at start up (for example the
+// internal signing keys). Any line containing one has it replaced, whatever
+// shape it has.
+var (
+	secretMu     sync.RWMutex
+	secretValues []string
+)
+
+// minSecretLen keeps a short or empty value from blanking ordinary text.
+const minSecretLen = 8
+
+// RegisterSecrets hides these exact values in every log line from now on.
+func RegisterSecrets(values ...string) {
+	secretMu.Lock()
+	defer secretMu.Unlock()
+	for _, v := range values {
+		if len(v) >= minSecretLen {
+			secretValues = append(secretValues, v)
+		}
+	}
+}
 
 // Secrets can reach a log line by accident: a Go network error prints the full
 // URL, an upstream 500 body can echo a key, and a library may print whatever
@@ -32,6 +55,13 @@ var scrubHints = []string{"=", "://", "earer", "rzp_", "re_", "AIza", "sk-", "sk
 // Scrub removes credentials from s. Exported so other packages can clean text
 // they put in an API response or a stored record.
 func Scrub(s string) string {
+	secretMu.RLock()
+	for _, v := range secretValues {
+		if strings.Contains(s, v) {
+			s = strings.ReplaceAll(s, v, "[redacted]")
+		}
+	}
+	secretMu.RUnlock()
 	hit := false
 	for _, h := range scrubHints {
 		if strings.Contains(s, h) {
