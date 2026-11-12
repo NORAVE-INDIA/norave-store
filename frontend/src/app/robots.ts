@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 
-// Read when asked, so a staging run (APP_ENV=staging) never lets search engines in.
-export const dynamic = "force-dynamic";
-
-/** Search engines may crawl only the production store; local and staging are closed to them. */
-export default function robots(): MetadataRoute.Robots {
+/**
+ * Search engines may crawl only the production store; local and staging are closed to them.
+ * Read on each request (connection), so a staging run (APP_ENV=staging) never lets them in.
+ */
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  await connection();
   if (process.env.APP_ENV !== "production") {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
