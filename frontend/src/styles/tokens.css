@@ -27,6 +27,10 @@
 
   --primary: #111111;
   --primary-foreground: #ffffff;
+
+  /* The house hat in 3D: dark tan felt with a darker leather band. */
+  --hat-felt: #5a3b22;
+  --hat-band: #2b1a10;
 }
 
 :root[data-theme="dark"] {
@@ -49,6 +53,10 @@
 
   --primary: #f2f2f2;
   --primary-foreground: #0a0a0a;
+
+  /* Light brown felt at night, with a darker band. */
+  --hat-felt: #b08458;
+  --hat-band: #4a2f1c;
 }
 
 /* No JavaScript and no saved choice: follow the device. */
@@ -71,6 +79,8 @@
     --success: #47cd89;
     --primary: #f2f2f2;
     --primary-foreground: #0a0a0a;
+    --hat-felt: #b08458;
+    --hat-band: #4a2f1c;
   }
 }
 

@@ -4,7 +4,6 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { SiteLink } from "@/lib/api/site";
@@ -73,10 +72,6 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
             </ul>
           ) : null}
         </nav>
-        <Separator />
-        <div className="flex flex-col gap-3 px-5 py-5">
-          <ThemeSwitch withLabels stretch side="top" align="start" />
-        </div>
       </SheetContent>
     </Sheet>
   );
