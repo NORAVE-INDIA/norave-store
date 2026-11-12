@@ -1,27 +1,17 @@
 "use client";
 
 import { ContactShadows } from "@react-three/drei";
-import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { CanvasTexture, type Group, PMREMGenerator, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { CanvasTexture, type Group, SRGBColorSpace } from "three";
 
 import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
+import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
 
 const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey"] as const;
 
 type Props = { still: boolean; className?: string };
-
-/** The family the display token resolves to, as a real name the canvas can use. */
-function displayFontFamily(): string {
-  const probe = document.createElement("span");
-  probe.style.fontFamily = "var(--font-display)";
-  document.body.appendChild(probe);
-  const family = getComputedStyle(probe).fontFamily;
-  probe.remove();
-  return family || "serif";
-}
 
 /** The house mark, diamond over the wordmark, drawn for the plate on the band. Transparent around the letters. */
 function houseMark(colour: string): CanvasTexture {
@@ -55,38 +45,6 @@ function houseMark(colour: string): CanvasTexture {
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
-}
-
-/** Soft studio light from every side, built in memory, so the felt and leather shade like a real still life. */
-function Studio() {
-  const gl = useThree((s) => s.gl);
-  const env = useMemo(() => {
-    const pmrem = new PMREMGenerator(gl);
-    const texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-    return texture;
-  }, [gl]);
-  useEffect(() => () => env.dispose(), [env]);
-  return <primitive attach="environment" object={env} />;
-}
-
-// Real pebbled leather, scanned (Poly Haven, CC0, see public/textures/leather/LICENCE.txt): relief only, the colour is the theme's.
-const LEATHER = ["/textures/leather/nor_gl.jpg", "/textures/leather/rough.jpg", "/textures/leather/ao.jpg"];
-
-/** The scanned leather maps, tiled around the hat. */
-function useLeather(repeatU: number, repeatV: number) {
-  const [normal, rough, ao] = useLoader(TextureLoader, LEATHER);
-  return useMemo(() => {
-    const prep = (t: Texture) => {
-      const c = t.clone();
-      c.wrapS = c.wrapT = RepeatWrapping;
-      c.repeat.set(repeatU, repeatV);
-      c.anisotropy = 8;
-      c.needsUpdate = true;
-      return c;
-    };
-    return { normalMap: prep(normal), roughnessMap: prep(rough), aoMap: prep(ao) };
-  }, [normal, rough, ao, repeatU, repeatV]);
 }
 
 const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));

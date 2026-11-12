@@ -30,8 +30,10 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "product_looks_v1",
 		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb", "piece_product_ids", "uuid[]")
+	add("catalog_public", "trending_v1", "product_id", "uuid", "position", "integer")
 	add("content_public", "site_v1",
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
+	add("content_public", "trending_rail_v1", "enabled", "boolean", "eyebrow", "text", "heading", "text")
 	add("vault", "store_secrets",
 		"id", "uuid", "name", "text", "ciphertext", "bytea", "nonce", "bytea",
 		"key_version", "integer", "updated_by", "uuid",
