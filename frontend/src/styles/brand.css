@@ -99,13 +99,14 @@
   width: calc(var(--r) * 80%);
   aspect-ratio: 1 / var(--oval, 1);
   border: 1px solid color-mix(in oklab, currentColor 55%, transparent);
-  transform: translateY(calc((0.42 - var(--h)) * 70cqmin * var(--spread))) rotateX(90deg);
+  transform: translateY(calc((0.42 - var(--h)) * 70cqmin * var(--tall, 1) * var(--spread))) rotateX(90deg);
 }
-.slice-square { transform: translateY(calc((0.5 - var(--h)) * 70cqmin * var(--spread))) rotateX(90deg) rotateZ(45deg); }
+.slice-square { transform: translateY(calc((0.5 - var(--h)) * 70cqmin * var(--tall, 1) * var(--spread))) rotateX(90deg) rotateZ(45deg); }
 .stitch-dot {
-  width: 3px;
-  height: 3px;
+  /* Stitches scale with the sculpture: fine on a small mark, bolder on a large one. */
+  width: clamp(1px, 0.7cqmin, 3px);
+  height: clamp(1px, 0.7cqmin, 3px);
   background: currentColor;
-  transform: translateY(calc((0.42 - var(--h)) * 70cqmin * var(--spread))) translateX(calc(var(--x) * 40cqmin)) translateZ(calc(var(--z) * 40cqmin));
+  transform: translateY(calc((0.42 - var(--h)) * 70cqmin * var(--tall, 1) * var(--spread))) translateX(calc(var(--x) * 40cqmin)) translateZ(calc(var(--z) * 40cqmin));
 }
 .sculpture { container-type: size; }
