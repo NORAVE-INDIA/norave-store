@@ -1,0 +1,68 @@
+// Package site serves the store shell: brand, menus, footer, home intro and
+// SEO defaults. From S5c this is read from what Mission Control published;
+// until then a development preview is served locally only.
+package site
+
+// Link is one menu or footer entry.
+type Link struct {
+	Label string `json:"label"`
+	Href  string `json:"href"`
+}
+
+// Site is the payload of GET /v1/site.
+type Site struct {
+	Brand        Brand         `json:"brand"`
+	Announcement *Announcement `json:"announcement"`
+	Nav          []Link        `json:"nav"`
+	Footer       Footer        `json:"footer"`
+	Home         Home          `json:"home"`
+	SEO          SEO           `json:"seo"`
+	Preview      bool          `json:"preview"`
+}
+
+// Brand is the wordmark and its small line underneath.
+type Brand struct {
+	Name    string `json:"name"`
+	Tagline string `json:"tagline"`
+}
+
+// Announcement is the thin bar above the header.
+type Announcement struct {
+	Text string `json:"text"`
+	Href string `json:"href,omitempty"`
+}
+
+// Footer holds link columns, social links and the closing note.
+type Footer struct {
+	Columns []FooterColumn `json:"columns"`
+	Social  []SocialLink   `json:"social"`
+	Note    string         `json:"note"`
+}
+
+// FooterColumn is a titled group of links.
+type FooterColumn struct {
+	Title string `json:"title"`
+	Links []Link `json:"links"`
+}
+
+// SocialLink is an outside profile such as Instagram or the Amazon store.
+type SocialLink struct {
+	Network string `json:"network"`
+	Label   string `json:"label"`
+	Href    string `json:"href"`
+}
+
+// Home is the opening statement on the home page until sections arrive in S7.
+type Home struct {
+	Eyebrow  string `json:"eyebrow"`
+	Headline string `json:"headline"`
+	Body     string `json:"body"`
+	CTA      *Link  `json:"cta"`
+}
+
+// SEO holds the default title and description.
+type SEO struct {
+	Title         string `json:"title"`
+	TitleTemplate string `json:"title_template"`
+	Description   string `json:"description"`
+}

@@ -1,0 +1,128 @@
+// Command api runs the NORAVE store API.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/site"
+)
+
+// version is set at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("store API could not start", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	if err := config.LoadDotEnv(".env"); err != nil {
+		return err
+	}
+	logging.Init(logging.OptionsFromEnv("STORE", "36", os.Getenv))
+	logging.InstallHTTPTransport()
+
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("settings: %w", err)
+	}
+
+	var pinger httpapi.Pinger
+	if cfg.DatabaseURL == "" {
+		slog.Warn("database not configured")
+	} else {
+		pool, err := db.Open(cfg.DatabaseURL, "norave-store-api")
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		pinger = pool
+		if cfg.IsDev() {
+			go checkDatabase(pool, db.Name(pool))
+		}
+	}
+
+	var src site.Source = site.Unpublished{}
+	if cfg.IsDev() {
+		if src, err = site.NewDevPreview(); err != nil {
+			return err
+		}
+	}
+
+	handler := httpapi.NewRouter(httpapi.Deps{
+		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
+		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
+		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
+		Mount: func(r chi.Router) { site.Routes(r, src) },
+	})
+
+	srv := &http.Server{
+		Addr:              ":" + strconv.Itoa(cfg.Port),
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 16,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("server started", "name", "Store API", "addr", "http://localhost:"+strconv.Itoa(cfg.Port), "env", cfg.Env, "version", version)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case err := <-errCh:
+		if err != nil {
+			return fmt.Errorf("listen on port %d: %w", cfg.Port, err)
+		}
+	case <-ctx.Done():
+	}
+
+	start := time.Now()
+	slog.Info("server stopping")
+	shutCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	slog.Info("server stopped", "duration_ms", time.Since(start).Milliseconds())
+	return nil
+}
+
+// checkDatabase pings once at start up in development so a wrong
+// DATABASE_URL shows up straight away in the terminal.
+func checkDatabase(pool httpapi.Pinger, name string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	start := time.Now()
+	if err := pool.Ping(ctx); err != nil {
+		slog.Warn("database unreachable", "error", err)
+		return
+	}
+	slog.Info("database ready", "database", name, "duration_ms", time.Since(start).Milliseconds())
+}

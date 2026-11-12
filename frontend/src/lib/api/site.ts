@@ -1,0 +1,61 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { z } from "zod";
+
+import { ApiError, apiGet } from "./client";
+
+/** Internal paths start with one slash; outside links must be https. */
+const href = z.string().refine((v) => (v.startsWith("/") && !v.startsWith("//")) || v.startsWith("https://"), {
+  message: "Links must be a site path or an https address",
+});
+
+const link = z.object({ label: z.string().min(1), href });
+
+export const siteSchema = z.object({
+  brand: z.object({ name: z.string().min(1), tagline: z.string() }),
+  announcement: z.object({ text: z.string().min(1), href: href.optional() }).nullable(),
+  nav: z.array(link),
+  footer: z.object({
+    columns: z.array(z.object({ title: z.string(), links: z.array(link) })),
+    social: z.array(z.object({ network: z.string(), label: z.string(), href })),
+    note: z.string(),
+  }),
+  home: z.object({
+    eyebrow: z.string(),
+    headline: z.string().min(1),
+    body: z.string(),
+    cta: link.nullable(),
+  }),
+  seo: z.object({ title: z.string(), title_template: z.string(), description: z.string() }),
+  preview: z.boolean(),
+});
+
+export type Site = z.infer<typeof siteSchema>;
+export type SiteLink = z.infer<typeof link>;
+
+/** Result of loading the site: the content, or why it is not available. */
+export type SiteResult =
+  | { state: "ready"; site: Site }
+  | { state: "unpublished" }
+  | { state: "unavailable"; requestId?: string };
+
+/**
+ * Cached for a minute and tagged "site", so a publish in Mission Control can
+ * refresh it at once (from S5c). An outage gets a zero lifetime instead: it is
+ * never kept, never baked into a prebuilt page, and the next visit asks again.
+ */
+export async function loadSite(): Promise<SiteResult> {
+  "use cache";
+  cacheTag("site");
+  try {
+    const site = await apiGet("/v1/site", siteSchema);
+    cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+    return { state: "ready", site };
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "SITE_NOT_PUBLISHED") {
+      cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+      return { state: "unpublished" };
+    }
+    cacheLife({ stale: 0, revalidate: 0, expire: 0 });
+    return { state: "unavailable", requestId: e instanceof ApiError ? e.requestId : undefined };
+  }
+}

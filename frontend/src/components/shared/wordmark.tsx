@@ -1,0 +1,43 @@
+import Link from "next/link";
+
+import { cn } from "@/lib/utils";
+
+type WordmarkProps = {
+  name: string;
+  tagline?: string;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+  href?: string;
+};
+
+const sizes = {
+  sm: { mark: "size-1.5", name: "text-[0.95rem]", tag: "text-[0.55rem]" },
+  md: { mark: "size-2", name: "text-[1.15rem] sm:text-[1.35rem]", tag: "text-[0.6rem]" },
+  lg: { mark: "size-2.5", name: "text-3xl sm:text-4xl", tag: "text-[0.7rem]" },
+} as const;
+
+/** The brand lockup: a small solid diamond above the serif wordmark. */
+export function Wordmark({ name, tagline, size = "md", className, href = "/" }: WordmarkProps) {
+  const s = sizes[size];
+  return (
+    <Link
+      href={href}
+      aria-label={`${name}, home`}
+      className={cn(
+        "group inline-flex flex-col items-center gap-1.5 text-ink outline-none",
+        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
+        className,
+      )}
+    >
+      <span aria-hidden className={cn("rotate-45 bg-ink", s.mark)} />
+      <span className={cn("tracking-wordmark font-display uppercase leading-none", s.name)}>
+        {name}
+      </span>
+      {tagline ? (
+        <span className={cn("tracking-label uppercase leading-none text-muted-foreground", s.tag)}>
+          {tagline}
+        </span>
+      ) : null}
+    </Link>
+  );
+}

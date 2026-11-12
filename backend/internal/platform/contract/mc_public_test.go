@@ -1,0 +1,84 @@
+package contract
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// mcPublicColumns is Mission Control's _v1 contract, column order as agreed.
+func mcPublicColumns() []Column {
+	var cols []Column
+	add := func(schema, table string, pairs ...string) {
+		for i := 0; i < len(pairs); i += 2 {
+			cols = append(cols, Column{Schema: schema, Table: table, Name: pairs[i], Type: pairs[i+1]})
+		}
+	}
+	add("catalog_public", "products_v1",
+		"id", "uuid", "slug", "text", "name", "text", "description", "text",
+		"updated_at", "timestamp with time zone")
+	add("catalog_public", "variants_v1",
+		"id", "uuid", "product_id", "uuid", "sku", "text", "size", "text", "colour", "text",
+		"price_paise", "bigint", "mrp_paise", "bigint", "position", "integer", "available", "integer")
+	add("content_public", "site_v1",
+		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
+	return cols
+}
+
+// The committed snapshot must be exactly what the generator prints for the
+// agreed contract. The database test checks it against the live database.
+func TestCommittedSnapshotMatchesRender(t *testing.T) {
+	want := Render(mcPublicColumns(), MCPublicSchemas, MCPublicHeader)
+	got, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(MCPublicFile)))
+	if err != nil {
+		t.Fatalf("read snapshot: %v", err)
+	}
+	if string(got) != want {
+		t.Fatalf("snapshot file differs from the generator output.\nwant:\n%s\ngot:\n%s", want, got)
+	}
+}
+
+func TestQualifyType(t *testing.T) {
+	tests := []struct{ name, formatted, schema, want string }{
+		{"builtin", "text", "pg_catalog", "text"},
+		{"extension", "citext", "public", "public.citext"},
+		{"already qualified", "public.citext", "public", "public.citext"},
+		{"array of extension", "citext[]", "public", "public.citext[]"},
+		{"no schema", "uuid", "", "uuid"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := qualifyType(tt.formatted, tt.schema); got != tt.want {
+				t.Errorf("qualifyType(%q, %q) = %q, want %q", tt.formatted, tt.schema, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIdentQuotesOnlyWhenNeeded(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"position", "position"},
+		{"price_paise", "price_paise"},
+		{"Mixed", `"Mixed"`},
+		{"has space", `"has space"`},
+		{`q"uote`, `"q""uote"`},
+	}
+	for _, tt := range tests {
+		if got := ident(tt.in); got != tt.want {
+			t.Errorf("ident(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestRenderIsSortedAndStable(t *testing.T) {
+	cols := []Column{
+		{Schema: "b", Table: "t2", Name: "x", Type: "text"},
+		{Schema: "a", Table: "t1", Name: "y", Type: "uuid"},
+		{Schema: "a", Table: "t1", Name: "x", Type: "text"},
+	}
+	got := Render(cols, []string{"b", "a"}, "-- h\n")
+	want := "-- h\n\nCREATE SCHEMA a;\nCREATE SCHEMA b;\n\nCREATE TABLE a.t1 (\n  y uuid,\n  x text\n);\n\nCREATE TABLE b.t2 (\n  x text\n);\n"
+	if got != want {
+		t.Errorf("got:\n%q\nwant:\n%q", got, want)
+	}
+}
