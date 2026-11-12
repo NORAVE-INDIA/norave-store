@@ -60,16 +60,33 @@ type Variant struct {
 	Left *int `json:"left"`
 }
 
+// Piece is a product worn in a look, shown beside it with its price.
+type Piece struct {
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	PricePaise int64  `json:"price_paise"`
+	MRPPaise   *int64 `json:"mrp_paise"`
+	Image      *Image `json:"image"`
+}
+
+// Look is one look of the runway lookbook: a see-through picture of the model and the pieces worn.
+type Look struct {
+	Image  Image   `json:"image"`
+	Pieces []Piece `json:"pieces"`
+}
+
 // Product is the full product page payload.
 type Product struct {
-	Slug        string    `json:"slug"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Images      []Image   `json:"images"`
-	Variants    []Variant `json:"variants"`
-	PricePaise  int64     `json:"price_paise"`
-	MRPPaise    *int64    `json:"mrp_paise"`
-	Stock       string    `json:"stock"`
+	Slug        string  `json:"slug"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	Images      []Image `json:"images"`
+	// Lookbook is empty when Mission Control has the switch off.
+	Lookbook   []Look    `json:"lookbook"`
+	Variants   []Variant `json:"variants"`
+	PricePaise int64     `json:"price_paise"`
+	MRPPaise   *int64    `json:"mrp_paise"`
+	Stock      string    `json:"stock"`
 }
 
 // ListResponse is the payload of GET /v1/products.
@@ -148,6 +165,15 @@ type publishedSize struct {
 // buildImage turns a published picture into an Image. It uses the 4x5 sizes,
 // or the original when there are none. It returns nil when nothing is usable.
 func buildImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Image {
+	return buildImageOf(mediaBase, alt, width, height, sizesJSON, ratio4x5)
+}
+
+// buildLookImage is buildImage for a look: the original shape first, since a cut-out is never cropped.
+func buildLookImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Image {
+	return buildImageOf(mediaBase, alt, width, height, sizesJSON, ratioOrg)
+}
+
+func buildImageOf(mediaBase, alt string, width, height int, sizesJSON []byte, preferred string) *Image {
 	if strings.TrimSpace(mediaBase) == "" {
 		return nil // no public base, so any URL would be relative and unusable
 	}
@@ -164,9 +190,12 @@ func buildImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Ima
 		}
 		return out
 	}
-	src := pick(ratio4x5)
+	src := pick(preferred)
 	if len(src) == 0 {
 		src = pick(ratioOrg)
+	}
+	if len(src) == 0 {
+		src = pick(ratio4x5)
 	}
 	if len(src) == 0 {
 		return nil

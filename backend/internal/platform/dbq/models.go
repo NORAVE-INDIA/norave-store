@@ -34,6 +34,17 @@ type CatalogPublicProductImagesV1 struct {
 	Variants  []byte      `json:"variants"`
 }
 
+type CatalogPublicProductLooksV1 struct {
+	ProductID       pgtype.UUID   `json:"product_id"`
+	Position        *int32        `json:"position"`
+	AssetID         pgtype.UUID   `json:"asset_id"`
+	AltText         *string       `json:"alt_text"`
+	Width           *int32        `json:"width"`
+	Height          *int32        `json:"height"`
+	Variants        []byte        `json:"variants"`
+	PieceProductIds []pgtype.UUID `json:"piece_product_ids"`
+}
+
 type CatalogPublicProductsV1 struct {
 	ID          pgtype.UUID        `json:"id"`
 	Slug        *string            `json:"slug"`

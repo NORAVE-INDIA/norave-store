@@ -18,6 +18,17 @@ CREATE TABLE catalog_public.product_images_v1 (
   variants jsonb
 );
 
+CREATE TABLE catalog_public.product_looks_v1 (
+  product_id uuid,
+  position integer,
+  asset_id uuid,
+  alt_text text,
+  width integer,
+  height integer,
+  variants jsonb,
+  piece_product_ids uuid[]
+);
+
 CREATE TABLE catalog_public.products_v1 (
   id uuid,
   slug text,
