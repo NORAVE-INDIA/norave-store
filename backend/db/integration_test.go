@@ -62,6 +62,7 @@ func TestDatabase(t *testing.T) {
 	}
 
 	t.Run("store_api_privileges", func(t *testing.T) { testAPIPrivileges(t, env) })
+	t.Run("store_api_cannot_read_vault_items", func(t *testing.T) { testVaultItemsDenied(t, env) })
 	t.Run("store_migrator_privileges", func(t *testing.T) { testMigratorPrivileges(t, env) })
 	t.Run("append_only", func(t *testing.T) { testAppendOnly(t, env) })
 	t.Run("transition_order", func(t *testing.T) { testTransitionOrder(t, env) })
@@ -254,6 +255,26 @@ func testAPIPrivileges(t *testing.T, env dbEnv) {
 	wantCode(t, err, "42501")
 
 	noSchemaCreate(t, env.api, allSchemas(t, env.api))
+}
+
+// testVaultItemsDenied checks the business records table directly. The generic
+// check above would also catch it, but this one names the table and says why.
+func testVaultItemsDenied(t *testing.T, env dbEnv) {
+	if !relationExists(t, env.api, "vault", "items") {
+		t.Skip("vault.items does not exist yet: run Mission Control's migrations (step S4b) and rerun")
+	}
+	_, err := env.api.Exec(tctx(t), "SELECT 1 FROM vault.items LIMIT 1")
+	wantCode(t, err, "42501")
+	_, err = env.api.Exec(tctx(t), "SELECT value_ciphertext, wrapped_key FROM vault.items LIMIT 1")
+	wantCode(t, err, "42501")
+	var can bool
+	if err := env.api.QueryRow(tctx(t),
+		"SELECT has_table_privilege(current_user, 'vault.items', 'SELECT')").Scan(&can); err != nil {
+		t.Fatalf("privilege check: %v", err)
+	}
+	if can {
+		t.Error("store_api must not hold SELECT on vault.items")
+	}
 }
 
 func testMigratorPrivileges(t *testing.T, env dbEnv) {

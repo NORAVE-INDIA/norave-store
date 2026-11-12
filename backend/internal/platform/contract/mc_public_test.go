@@ -22,6 +22,10 @@ func mcPublicColumns() []Column {
 		"price_paise", "bigint", "mrp_paise", "bigint", "position", "integer", "available", "integer")
 	add("content_public", "site_v1",
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
+	add("vault", "store_secrets",
+		"id", "uuid", "name", "text", "ciphertext", "bytea", "nonce", "bytea",
+		"key_version", "integer", "updated_by", "uuid",
+		"created_at", "timestamp with time zone", "updated_at", "timestamp with time zone")
 	return cols
 }
 

@@ -108,3 +108,14 @@ type ContentPublicSiteV1 struct {
 	Payload     []byte             `json:"payload"`
 	PublishedAt pgtype.Timestamptz `json:"published_at"`
 }
+
+type VaultStoreSecret struct {
+	ID         pgtype.UUID        `json:"id"`
+	Name       *string            `json:"name"`
+	Ciphertext []byte             `json:"ciphertext"`
+	Nonce      []byte             `json:"nonce"`
+	KeyVersion *int32             `json:"key_version"`
+	UpdatedBy  pgtype.UUID        `json:"updated_by"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
