@@ -30,3 +30,15 @@ func TestScrubPatterns(t *testing.T) {
 		}
 	}
 }
+
+func TestRegisteredSecretsAreHiddenInAnyShape(t *testing.T) {
+	RegisterSecrets("uniqueKeyValue0123456789xyz", "short")
+	out := Scrub("failed with uniqueKeyValue0123456789xyz in a plain sentence")
+	if strings.Contains(out, "uniqueKeyValue0123456789xyz") || !strings.Contains(out, "[redacted]") {
+		t.Fatalf("registered secret survived: %q", out)
+	}
+	// Values under 8 characters are ignored so ordinary words are never blanked.
+	if got := Scrub("a short word"); got != "a short word" {
+		t.Fatalf("short value was applied: %q", got)
+	}
+}
