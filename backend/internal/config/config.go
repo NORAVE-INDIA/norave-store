@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 )
 
 // Environment names.
@@ -36,6 +38,11 @@ type Config struct {
 	// OriginSecret is the value our Cloudflare Worker sends in the origin
 	// header. Empty in development turns the lock off.
 	OriginSecret string
+	// InternalKeys are the signing keys for calls from Mission Control
+	// (INTERNAL_HMAC_KEYS). InternalKeysRaw is the text they came from, kept
+	// only so the log scrubber can hide it.
+	InternalKeys    internalcall.Keys
+	InternalKeysRaw string
 }
 
 // minOriginSecret is the shortest origin secret accepted (a 32 byte random
@@ -105,6 +112,13 @@ func Load(getenv func(string) string) (Config, error) {
 		c.CORSOrigins = append(c.CORSOrigins, o)
 	}
 
+	c.InternalKeysRaw = strings.TrimSpace(getenv("INTERNAL_HMAC_KEYS"))
+	if keys, err := internalcall.ParseKeys(c.InternalKeysRaw); err != nil {
+		errs = append(errs, err)
+	} else {
+		c.InternalKeys = keys
+	}
+
 	if c.OriginSecret != "" && len(c.OriginSecret) < minOriginSecret {
 		errs = append(errs, fmt.Errorf("ORIGIN_SECRET must be at least %d characters", minOriginSecret))
 	}
@@ -114,6 +128,9 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		if c.DatabaseURL == "" {
 			errs = append(errs, fmt.Errorf("DATABASE_URL is required outside development"))
+		}
+		if len(c.InternalKeys) == 0 {
+			errs = append(errs, fmt.Errorf("INTERNAL_HMAC_KEYS is required outside development"))
 		}
 		for _, o := range c.CORSOrigins {
 			if !strings.HasPrefix(o, "https://") {

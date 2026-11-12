@@ -18,6 +18,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -46,8 +47,14 @@ func run() error {
 		return fmt.Errorf("settings: %w", err)
 	}
 
+	logging.RegisterSecrets(internalcall.RawSecrets(cfg.InternalKeysRaw)...)
+	if len(cfg.InternalKeys) == 0 {
+		slog.Warn("INTERNAL_HMAC_KEYS is not set, Mission Control change notices will be refused")
+	}
+
 	var pinger httpapi.Pinger
 	var products *catalog.Service
+	var events internalcall.Recorder
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -61,6 +68,7 @@ func run() error {
 			slog.Warn("MEDIA_PUBLIC_BASE_URL is empty, product pictures will not be shown")
 		}
 		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL)
+		events = internalcall.NewPGStore(pool)
 		if cfg.IsDev() {
 			go checkDatabase(pool, db.Name(pool))
 		}
@@ -77,6 +85,9 @@ func run() error {
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
 		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
+		MountInternal: func(r chi.Router) {
+			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events})
+		},
 		Mount: func(r chi.Router) {
 			site.Routes(r, src)
 			if products != nil {

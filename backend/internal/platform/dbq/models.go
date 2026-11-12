@@ -77,6 +77,22 @@ type CommerceCustomer struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 }
 
+type CommerceInternalEvent struct {
+	EventID       pgtype.UUID        `json:"event_id"`
+	Event         string             `json:"event"`
+	Entity        string             `json:"entity"`
+	EntityID      string             `json:"entity_id"`
+	EntityVersion *int32             `json:"entity_version"`
+	Tags          []string           `json:"tags"`
+	ReceivedAt    pgtype.Timestamptz `json:"received_at"`
+}
+
+type CommerceInternalNonce struct {
+	Nonce     string             `json:"nonce"`
+	KeyID     string             `json:"key_id"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
 type CommerceOrder struct {
 	ID            pgtype.UUID        `json:"id"`
 	Number        string             `json:"number"`
