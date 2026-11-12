@@ -24,6 +24,8 @@ export const siteSchema = z.object({
     headline: z.string().min(1),
     body: z.string(),
     cta: link.nullable(),
+    // The opening photograph, chosen in Mission Control's media library. Optional.
+    hero: z.object({ image: z.url(), alt: z.string(), focus: z.string().optional() }).optional(),
   }),
   seo: z.object({ title: z.string(), title_template: z.string(), description: z.string() }),
   preview: z.boolean(),
