@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
 import type { Site } from "@/lib/api/site";
 
@@ -53,9 +52,8 @@ export function SiteFooter({ site }: { site: Site }) {
       </div>
 
       <div className="border-t border-border">
-        <div className="container-page flex flex-col-reverse items-start gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-page py-6">
           <p className="text-xs text-muted-foreground">{footer.note}</p>
-          <ThemeSwitch side="top" align="end" />
         </div>
       </div>
     </footer>
