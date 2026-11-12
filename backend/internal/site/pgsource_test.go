@@ -1,0 +1,166 @@
+package site
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
+)
+
+type fakeReader struct {
+	payload string
+	err     error
+	calls   int
+}
+
+func (f *fakeReader) GetPublishedSite(context.Context) (dbq.ContentPublicSiteV1, error) {
+	f.calls++
+	if f.err != nil {
+		return dbq.ContentPublicSiteV1{}, f.err
+	}
+	v := int32(3)
+	return dbq.ContentPublicSiteV1{Version: &v, Payload: []byte(f.payload)}, nil
+}
+
+const fullPayload = `{"brand":{"name":"NORAVE","tagline":"Western wear"},"announcement":{"text":"Free shipping"},
+"nav":[{"label":"Hats","href":"/hats"}],"footer":{"columns":[{"title":"Help","links":[{"label":"Returns","href":"/returns"}]}],
+"social":[{"network":"instagram","label":"Instagram","href":"https://instagram.com/norave"}],"note":"Made in India"},
+"home":{"eyebrow":"New","headline":"Ride in style","body":"Hats and belts.","cta":{"label":"Shop","href":"/products"},
+"hero":{"image":"https://media.example/h.webp","alt":"A hat","focus":"50% 60%"}},
+"seo":{"title":"NORAVE","title_template":"%s | NORAVE","description":"Western wear"},"later_key":{"x":1}}`
+
+func TestDecode(t *testing.T) {
+	cases := []struct {
+		name    string
+		payload string
+		check   func(t *testing.T, s Site)
+		wantErr bool
+	}{
+		{"full payload, unknown key ignored", fullPayload, func(t *testing.T, s Site) {
+			if s.Home.Hero == nil || s.Home.Hero.Focus != "50% 60%" || s.Home.CTA.Href != "/products" || s.Announcement.Text != "Free shipping" ||
+				s.Footer.Columns[0].Links[0].Label != "Returns" || s.SEO.TitleTemplate != "%s | NORAVE" || s.Preview {
+				t.Fatalf("decoded wrong: %+v", s)
+			}
+		}, false},
+		{"starter: null announcement, no hero, empty lists", `{"brand":{"name":"NORAVE","tagline":""},"announcement":null,"nav":[],
+"footer":{"columns":[],"social":[],"note":""},"home":{"eyebrow":"","headline":"","body":"","cta":null},"seo":{"title":"NORAVE","title_template":"%s | NORAVE","description":""}}`,
+			func(t *testing.T, s Site) {
+				if s.Announcement != nil || s.Home.Hero != nil || s.Home.CTA != nil {
+					t.Fatalf("want nils: %+v", s)
+				}
+			}, false},
+		{"missing lists become empty lists", `{"brand":{"name":"NORAVE"},"footer":{"columns":[{"title":"Help"}]}}`, func(t *testing.T, s Site) {
+			if s.Nav == nil || s.Footer.Social == nil || s.Footer.Columns == nil || s.Footer.Columns[0].Links == nil {
+				t.Fatal("lists must not be nil")
+			}
+			b, _ := json.Marshal(s)
+			for _, k := range []string{`"nav":null`, `"social":null`, `"columns":null`, `"links":null`} {
+				if strings.Contains(string(b), k) {
+					t.Fatalf("%s in %s", k, b)
+				}
+			}
+		}, false},
+		{"malformed JSON is an error", `{"brand":`, nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := Decode([]byte(tc.payload))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v", err)
+			}
+			if tc.check != nil {
+				tc.check(t, s)
+			}
+		})
+	}
+}
+
+func TestPGSource(t *testing.T) {
+	ctx := context.Background()
+	if _, err := (PGSource{Q: &fakeReader{err: pgx.ErrNoRows}}).Site(ctx); !errors.Is(err, ErrNotPublished) {
+		t.Fatalf("no row: %v", err)
+	}
+	if _, err := (PGSource{Q: &fakeReader{payload: `{"brand":{"name":""}}`}}).Site(ctx); !errors.Is(err, ErrNotPublished) {
+		t.Fatalf("a blank brand name must count as not published: %v", err)
+	}
+	if _, err := (PGSource{Q: &fakeReader{payload: `nope`}}).Site(ctx); err == nil || errors.Is(err, ErrNotPublished) {
+		t.Fatalf("a broken payload must be an error, never a partial page: %v", err)
+	}
+	if _, err := (PGSource{Q: &fakeReader{err: errors.New("down")}}).Site(ctx); err == nil || errors.Is(err, ErrNotPublished) {
+		t.Fatalf("a database error must not look like not published: %v", err)
+	}
+	s, err := (PGSource{Q: &fakeReader{payload: fullPayload}}).Site(ctx)
+	if err != nil || s.Preview || s.Home.Headline != "Ride in style" {
+		t.Fatalf("published: %+v %v", s, err)
+	}
+}
+
+func TestPickSource(t *testing.T) {
+	ctx := context.Background()
+	published, empty := &fakeReader{payload: fullPayload}, &fakeReader{err: pgx.ErrNoRows}
+	cases := []struct {
+		name        string
+		dev         bool
+		q           Reader
+		wantPreview bool
+		wantErr     error
+	}{
+		{"dev with a published row", true, published, false, nil},
+		{"dev without a row falls back to the preview", true, empty, true, nil},
+		{"dev without a database", true, nil, true, nil},
+		{"staging with a row", false, published, false, nil},
+		{"staging without a row shows opening soon", false, empty, false, ErrNotPublished},
+		{"staging without a database", false, nil, false, ErrNotPublished},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src, err := PickSource(tc.dev, tc.q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, err := src.Site(ctx)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			}
+			if err == nil && s.Preview != tc.wantPreview {
+				t.Fatalf("preview = %v", s.Preview)
+			}
+		})
+	}
+}
+
+func TestPublishedSiteHeaderAndCache(t *testing.T) {
+	q := &fakeReader{payload: fullPayload}
+	cache := readcache.New(true, nil)
+	h := httpapi.NewRouter(httpapi.Deps{
+		Env: "development", RequestTimeout: time.Second, RateLimitPerMin: 100, Started: time.Now(),
+		Mount: func(r chi.Router) { Routes(r, PGSource{Q: q}, cache) },
+	})
+	for i := 0; i < 2; i++ {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/site", nil))
+		if rec.Code != 200 || rec.Header().Get("Cache-Control") != PublishedCacheControl || !strings.Contains(rec.Body.String(), `"preview":false`) {
+			t.Fatalf("got %d %q %s", rec.Code, rec.Header().Get("Cache-Control"), rec.Body.String())
+		}
+	}
+	if q.calls != 1 {
+		t.Fatalf("the second read must come from the cache, database calls = %d", q.calls)
+	}
+	cache.PurgeTags([]string{readcache.SiteTag})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/site", nil))
+	if q.calls != 2 {
+		t.Fatal("after a purge the site is read again")
+	}
+}

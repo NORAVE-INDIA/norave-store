@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 )
 
 // ErrNotFound means no live product has that slug.
@@ -30,11 +31,37 @@ type Store interface {
 type Service struct {
 	store     Store
 	mediaBase string
+	cache     *readcache.Cache // nil means every read goes to the database
 }
 
 // NewService returns a Service. mediaBase is MEDIA_PUBLIC_BASE_URL.
 func NewService(store Store, mediaBase string) *Service {
 	return &Service{store: store, mediaBase: mediaBase}
+}
+
+// WithCache keeps reads in c until Mission Control says they changed (or 30 seconds pass).
+func (s *Service) WithCache(c *readcache.Cache) *Service {
+	s.cache = c
+	return s
+}
+
+// List returns one page of cards after the cursor ("" for the first page), from the cache when it can.
+func (s *Service) List(ctx context.Context, limit int, cursor string) (ListResponse, error) {
+	return readcache.Load(ctx, s.cache, readcache.ProductListKey(limit, cursor), readcache.Fixed[ListResponse](readcache.ProductListTag),
+		readcache.DefaultTTL, func(ctx context.Context) (ListResponse, error) { return s.list(ctx, limit, cursor) })
+}
+
+// cached is a product with its id, which the change notices name it by.
+type cached struct {
+	product Product
+	id      string
+}
+
+// Get returns the full product for a slug, or ErrNotFound, from the cache when it can.
+func (s *Service) Get(ctx context.Context, slug string) (Product, error) {
+	c, err := readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string { return readcache.ProductTags(slug, c.id) },
+		readcache.DefaultTTL, func(ctx context.Context) (cached, error) { return s.get(ctx, slug) })
+	return c.product, err
 }
 
 func str(p *string) string {
@@ -51,8 +78,7 @@ func num(p *int32) int {
 	return int(*p)
 }
 
-// List returns one page of cards after the cursor ("" for the first page).
-func (s *Service) List(ctx context.Context, limit int, cursor string) (ListResponse, error) {
+func (s *Service) list(ctx context.Context, limit int, cursor string) (ListResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 
@@ -104,35 +130,34 @@ func (s *Service) List(ctx context.Context, limit int, cursor string) (ListRespo
 	return out, nil
 }
 
-// Get returns the full product for a slug, or ErrNotFound.
-func (s *Service) Get(ctx context.Context, slug string) (Product, error) {
+func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 
 	row, err := s.store.GetCatalogProductBySlug(ctx, &slug)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Product{}, ErrNotFound
+		return cached{}, ErrNotFound
 	}
 	if err != nil {
-		return Product{}, fmt.Errorf("get product: %w", err)
+		return cached{}, fmt.Errorf("get product: %w", err)
 	}
 	variants, images, err := s.load(ctx, []pgtype.UUID{row.ID})
 	if err != nil {
-		return Product{}, err
+		return cached{}, err
 	}
 	vs := variants[row.ID]
 	if len(vs) == 0 {
-		return Product{}, ErrNotFound
+		return cached{}, ErrNotFound
 	}
 	imgs := images[row.ID]
 	if imgs == nil {
 		imgs = []Image{}
 	}
 	price, mrp := startingPrice(vs)
-	return Product{
+	return cached{id: uuidString(row.ID), product: Product{
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
 		Images: imgs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
-	}, nil
+	}}, nil
 }
 
 // load reads variants and images for the products, grouped by product id.

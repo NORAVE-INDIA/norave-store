@@ -16,10 +16,17 @@ import (
 // MaxBodyBytes is the largest change notice accepted.
 const MaxBodyBytes = 64 << 10
 
+// Purger clears cached reads by tag. *readcache.Cache satisfies it.
+type Purger interface {
+	PurgeTags(tags []string) int
+}
+
 // Handler answers POST /internal/v1/events.
 type Handler struct {
 	Keys  Keys
 	Store Recorder
+	// Cache is cleared by the event's tags; nil means nothing is cached.
+	Cache Purger
 	// Now is the clock; nil means time.Now. Tests set it.
 	Now func() time.Time
 }
@@ -31,11 +38,6 @@ type acceptedBody struct {
 	Received  bool `json:"received"`
 	Duplicate bool `json:"duplicate"`
 	Purged    int  `json:"purged"`
-}
-
-type duplicateBody struct {
-	Received  bool `json:"received"`
-	Duplicate bool `json:"duplicate"`
 }
 
 func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
@@ -88,16 +90,17 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		httpapi.Internal(w, r, err)
 		return
 	}
-	switch out {
-	case Replay:
+	if out == Replay {
 		refuse(w, r, ReasonReplay)
-	case Duplicate:
-		httpapi.JSON(w, http.StatusOK, duplicateBody{Received: true, Duplicate: true})
-	default:
-		// Nothing is cached yet (S5c adds the real purge), so this only records and logs.
-		slog.InfoContext(r.Context(), "Store told about a change", "event", ev.Event, "entity", ev.Entity, "tags", ev.Tags)
-		httpapi.JSON(w, http.StatusOK, acceptedBody{Received: true})
+		return
 	}
+	// A repeat is purged again too: a retry may reach another or a restarted instance, and purging twice is harmless.
+	purged := 0
+	if h.Cache != nil {
+		purged = h.Cache.PurgeTags(ev.Tags)
+	}
+	slog.InfoContext(r.Context(), "Store cache cleared", "event", ev.Event, "tags", ev.Tags, "entries_removed", purged)
+	httpapi.JSON(w, http.StatusOK, acceptedBody{Received: true, Duplicate: out == Duplicate, Purged: purged})
 }
 
 // refuse answers the one 401 for every cause. The real reason is only logged.

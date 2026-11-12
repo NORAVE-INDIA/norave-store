@@ -43,6 +43,8 @@ type Config struct {
 	// only so the log scrubber can hide it.
 	InternalKeys    internalcall.Keys
 	InternalKeysRaw string
+	// ReadCache keeps the site and product reads in memory (READ_CACHE, on unless set to "off").
+	ReadCache bool
 }
 
 // minOriginSecret is the shortest origin secret accepted (a 32 byte random
@@ -76,6 +78,7 @@ func Load(getenv func(string) string) (Config, error) {
 		RequestTimeout:  15 * time.Second,
 		ShutdownTimeout: 20 * time.Second,
 		RateLimitPerMin: 120,
+		ReadCache:       !strings.EqualFold(strings.TrimSpace(getenv("READ_CACHE")), "off"),
 	}
 	if c.Env == "" {
 		c.Env = EnvDevelopment
