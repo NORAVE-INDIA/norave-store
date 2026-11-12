@@ -1,0 +1,28 @@
+-- name: ListCatalogProducts :many
+-- One page of live products, ordered by name then id. The first page passes an
+-- empty name and the nil uuid, which sort before every real product.
+SELECT id, slug, name, description
+FROM catalog_public.products_v1
+WHERE (name, id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::uuid)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+ORDER BY name, id
+LIMIT sqlc.arg(page_size)::int;
+
+-- name: GetCatalogProductBySlug :one
+-- Products with no variants have no price, so the store does not show them.
+SELECT id, slug, name, description
+FROM catalog_public.products_v1
+WHERE slug = $1
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id);
+
+-- name: ListCatalogVariants :many
+SELECT id, product_id, sku, size, colour, price_paise, mrp_paise, position, available, low_stock_threshold
+FROM catalog_public.variants_v2
+WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
+ORDER BY product_id, position, id;
+
+-- name: ListCatalogImages :many
+SELECT product_id, position, alt_text, width, height, variants
+FROM catalog_public.product_images_v1
+WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
+ORDER BY product_id, position;

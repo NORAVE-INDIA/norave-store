@@ -23,11 +23,13 @@ const (
 
 // Config is the store API's settings.
 type Config struct {
-	Env             string
-	Port            int
-	PublicBaseURL   string
-	CORSOrigins     []string
-	DatabaseURL     string
+	Env           string
+	Port          int
+	PublicBaseURL string
+	CORSOrigins   []string
+	DatabaseURL   string
+	// MediaBaseURL is where published pictures live (MEDIA_PUBLIC_BASE_URL), no trailing slash.
+	MediaBaseURL    string
 	RequestTimeout  time.Duration
 	ShutdownTimeout time.Duration
 	RateLimitPerMin int
@@ -62,6 +64,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Env:             strings.ToLower(strings.TrimSpace(getenv("APP_ENV"))),
 		PublicBaseURL:   strings.TrimRight(strings.TrimSpace(getenv("PUBLIC_BASE_URL")), "/"),
 		DatabaseURL:     strings.TrimSpace(getenv("DATABASE_URL")),
+		MediaBaseURL:    strings.TrimRight(strings.TrimSpace(getenv("MEDIA_PUBLIC_BASE_URL")), "/"),
 		OriginSecret:    strings.TrimSpace(getenv("ORIGIN_SECRET")),
 		RequestTimeout:  15 * time.Second,
 		ShutdownTimeout: 20 * time.Second,
@@ -121,6 +124,11 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.DatabaseURL != "" {
 		if u, err := url.Parse(c.DatabaseURL); err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
 			errs = append(errs, fmt.Errorf("DATABASE_URL must be a postgres:// URL"))
+		}
+	}
+	if c.MediaBaseURL != "" {
+		if u, err := url.Parse(c.MediaBaseURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			errs = append(errs, fmt.Errorf("MEDIA_PUBLIC_BASE_URL must be an http(s) URL"))
 		}
 	}
 	return c, errors.Join(errs...)

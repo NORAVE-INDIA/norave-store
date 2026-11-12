@@ -15,9 +15,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/site"
 )
@@ -45,6 +47,7 @@ func run() error {
 	}
 
 	var pinger httpapi.Pinger
+	var products *catalog.Service
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -54,6 +57,10 @@ func run() error {
 		}
 		defer pool.Close()
 		pinger = pool
+		if cfg.MediaBaseURL == "" {
+			slog.Warn("MEDIA_PUBLIC_BASE_URL is empty, product pictures will not be shown")
+		}
+		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL)
 		if cfg.IsDev() {
 			go checkDatabase(pool, db.Name(pool))
 		}
@@ -70,7 +77,12 @@ func run() error {
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
 		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
-		Mount: func(r chi.Router) { site.Routes(r, src) },
+		Mount: func(r chi.Router) {
+			site.Routes(r, src)
+			if products != nil {
+				catalog.Routes(r, products)
+			}
+		},
 	})
 
 	srv := &http.Server{

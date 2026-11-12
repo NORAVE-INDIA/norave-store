@@ -24,6 +24,16 @@ type AnalyticsEvent struct {
 	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
 }
 
+type CatalogPublicProductImagesV1 struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	Position  *int32      `json:"position"`
+	AssetID   pgtype.UUID `json:"asset_id"`
+	AltText   *string     `json:"alt_text"`
+	Width     *int32      `json:"width"`
+	Height    *int32      `json:"height"`
+	Variants  []byte      `json:"variants"`
+}
+
 type CatalogPublicProductsV1 struct {
 	ID          pgtype.UUID        `json:"id"`
 	Slug        *string            `json:"slug"`
@@ -42,6 +52,19 @@ type CatalogPublicVariantsV1 struct {
 	MrpPaise   *int64      `json:"mrp_paise"`
 	Position   *int32      `json:"position"`
 	Available  *int32      `json:"available"`
+}
+
+type CatalogPublicVariantsV2 struct {
+	ID                pgtype.UUID `json:"id"`
+	ProductID         pgtype.UUID `json:"product_id"`
+	Sku               *string     `json:"sku"`
+	Size              *string     `json:"size"`
+	Colour            *string     `json:"colour"`
+	PricePaise        *int64      `json:"price_paise"`
+	MrpPaise          *int64      `json:"mrp_paise"`
+	Position          *int32      `json:"position"`
+	Available         *int32      `json:"available"`
+	LowStockThreshold *int32      `json:"low_stock_threshold"`
 }
 
 type CommerceCustomer struct {
