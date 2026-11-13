@@ -53,6 +53,15 @@ func TestDecode(t *testing.T) {
 				t.Fatalf("decoded wrong: %+v", s)
 			}
 		}, false},
+		{"switched off footer links are left out, and a column with none left", `{"brand":{"name":"NORAVE"},"footer":{"columns":[
+{"title":"Shop","links":[{"label":"Home","href":"/"},{"label":"Cowboy hats","href":"/collections/cowboy-hats","hidden":true}]},
+{"title":"Legal","links":[{"label":"Privacy","href":"/privacy","hidden":true}]}],"social":[],"note":""}}`,
+			func(t *testing.T, s Site) {
+				c := s.Footer.Columns
+				if len(c) != 1 || c[0].Title != "Shop" || len(c[0].Links) != 1 || c[0].Links[0].Label != "Home" {
+					t.Fatalf("hidden links shown: %+v", c)
+				}
+			}, false},
 		{"starter: null announcement, no hero, empty lists", `{"brand":{"name":"NORAVE","tagline":""},"announcement":null,"nav":[],
 "footer":{"columns":[],"social":[],"note":""},"home":{"eyebrow":"","headline":"","body":"","cta":null},"seo":{"title":"NORAVE","title_template":"%s | NORAVE","description":""}}`,
 			func(t *testing.T, s Site) {

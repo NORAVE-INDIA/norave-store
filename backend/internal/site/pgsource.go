@@ -62,11 +62,22 @@ func Decode(payload []byte) (Site, error) {
 	if s.Footer.Social == nil {
 		s.Footer.Social = []SocialLink{}
 	}
-	for i := range s.Footer.Columns {
-		if s.Footer.Columns[i].Links == nil {
-			s.Footer.Columns[i].Links = []Link{}
+	// Links switched off in Mission Control are left out, and so is a column whose links are all switched off.
+	columns := make([]FooterColumn, 0, len(s.Footer.Columns))
+	for _, c := range s.Footer.Columns {
+		links := make([]Link, 0, len(c.Links))
+		for _, l := range c.Links {
+			if !l.Hidden {
+				links = append(links, l)
+			}
 		}
+		if len(links) == 0 && len(c.Links) > 0 {
+			continue
+		}
+		c.Links = links
+		columns = append(columns, c)
 	}
+	s.Footer.Columns = columns
 	return s, nil
 }
 
