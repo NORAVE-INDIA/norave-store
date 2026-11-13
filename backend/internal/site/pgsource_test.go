@@ -196,3 +196,17 @@ func TestPublishedSiteHeaderAndCache(t *testing.T) {
 		t.Fatal("after a purge the site is read again")
 	}
 }
+
+func TestDecodeContact(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":"ESTD 2026"},"contact":{"email":"care@example.com","phone":"","hours":"","grievance":{"name":"Asha Rao","designation":"Proprietor","email":"g@example.com","phone":""}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Contact.Email != "care@example.com" || s.Contact.Grievance.Name != "Asha Rao" || s.Brand.Tagline != "ESTD 2026" {
+		t.Errorf("decoded %+v", s)
+	}
+	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || old.Contact != (Contact{}) {
+		t.Errorf("a site published before contact details should read as empty: %+v %v", old.Contact, err)
+	}
+}
