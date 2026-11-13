@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { JsonLd } from "@/components/shared/json-ld";
 import { RetryButton } from "@/components/layout/retry-button";
 import { loadSite, type Site } from "@/lib/api/site";
+import { env } from "@/lib/env";
+import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { socialMetadata } from "@/lib/seo/meta";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -83,6 +86,7 @@ export default async function ContactPage() {
   if (!contact || (!contact.email && !contact.grievance.name)) notFound();
   return (
     <section className="container-page flex-1 py-16 md:py-24">
+      <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Contact", path: "/contact" }], env.NEXT_PUBLIC_SITE_URL)} />
       <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Contact</h1>
       <div className="mt-10 max-w-4xl md:mt-14">
         <Details contact={contact} />
