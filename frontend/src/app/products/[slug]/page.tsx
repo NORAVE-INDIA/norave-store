@@ -10,7 +10,7 @@ import { plainDescription, shareImages, socialMetadata } from "@/lib/seo/meta";
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const result = await loadProduct(slug);
-  if (result.state !== "ready") return { title: "Product", robots: { index: false } };
+  if (result.state !== "ready") return { title: "Product", robots: { index: false }, openGraph: null, twitter: null };
   const { product } = result;
   const site = await loadSite();
   const description = plainDescription(product.description);
