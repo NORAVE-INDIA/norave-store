@@ -3,10 +3,12 @@
 // until then a development preview is served locally only.
 package site
 
-// Link is one menu or footer entry.
+// Link is one menu or footer entry. Hidden marks a footer link switched off in Mission Control until its page
+// is on the store; such links are dropped when the site is read, so shoppers never see them.
 type Link struct {
-	Label string `json:"label"`
-	Href  string `json:"href"`
+	Label  string `json:"label"`
+	Href   string `json:"href"`
+	Hidden bool   `json:"hidden,omitempty"`
 }
 
 // Site is the payload of GET /v1/site.
