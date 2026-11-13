@@ -14,10 +14,12 @@ import {
 // house fonts load first; the others are bundled too but only downloaded when a shopper's page uses them.
 // To add a font, add its loader and its line here and in Mission Control's two lists.
 
+// All of Gelasio's weights and its italic, since it can also be picked for headlines.
 const gelasio = Gelasio({
   variable: "--font-gelasio",
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 const inter = Inter({

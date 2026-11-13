@@ -4,23 +4,15 @@ import { z } from "zod";
 import { ApiError, apiGet } from "./client";
 
 /** Internal paths start with one slash; outside links must be https. */
-const href = z
-  .string()
-  .refine(
-    (v) =>
-      (v.startsWith("/") && !v.startsWith("//")) || v.startsWith("https://"),
-    {
-      message: "Links must be a site path or an https address",
-    },
-  );
+const href = z.string().refine((v) => (v.startsWith("/") && !v.startsWith("//")) || v.startsWith("https://"), {
+  message: "Links must be a site path or an https address",
+});
 
 const link = z.object({ label: z.string().min(1), href });
 
 export const siteSchema = z.object({
   brand: z.object({ name: z.string().min(1), tagline: z.string() }),
-  announcement: z
-    .object({ text: z.string().min(1), href: href.optional() })
-    .nullable(),
+  announcement: z.object({ text: z.string().min(1), href: href.optional() }).nullable(),
   nav: z.array(link),
   footer: z.object({
     columns: z.array(z.object({ title: z.string(), links: z.array(link) })),
@@ -33,38 +25,20 @@ export const siteSchema = z.object({
       email: z.string(),
       phone: z.string(),
       hours: z.string(),
-      grievance: z.object({
-        name: z.string(),
-        designation: z.string(),
-        email: z.string(),
-        phone: z.string(),
-      }),
+      grievance: z.object({ name: z.string(), designation: z.string(), email: z.string(), phone: z.string() }),
     })
-    .default({
-      email: "",
-      phone: "",
-      hours: "",
-      grievance: { name: "", designation: "", email: "", phone: "" },
-    }),
+    .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
   // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
-  fonts: z
-    .object({ heading: z.string(), body: z.string() })
-    .default({ heading: "", body: "" }),
+  fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
   home: z.object({
     eyebrow: z.string(),
     headline: z.string().min(1),
     body: z.string(),
     cta: link.nullable(),
     // The opening photograph, chosen in Mission Control's media library. Optional.
-    hero: z
-      .object({ image: z.url(), alt: z.string(), focus: z.string().optional() })
-      .optional(),
+    hero: z.object({ image: z.url(), alt: z.string(), focus: z.string().optional() }).optional(),
   }),
-  seo: z.object({
-    title: z.string(),
-    title_template: z.string(),
-    description: z.string(),
-  }),
+  seo: z.object({ title: z.string(), title_template: z.string(), description: z.string() }),
   preview: z.boolean(),
 });
 
@@ -95,9 +69,6 @@ export async function loadSite(): Promise<SiteResult> {
       return { state: "unpublished" };
     }
     cacheLife({ stale: 0, revalidate: 0, expire: 0 });
-    return {
-      state: "unavailable",
-      requestId: e instanceof ApiError ? e.requestId : undefined,
-    };
+    return { state: "unavailable", requestId: e instanceof ApiError ? e.requestId : undefined };
   }
 }

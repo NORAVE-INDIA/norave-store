@@ -43,9 +43,7 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      {site.announcement ? (
-        <AnnouncementBar announcement={site.announcement} />
-      ) : null}
+      {site.announcement ? <AnnouncementBar announcement={site.announcement} /> : null}
       <SiteHeader site={site} />
       <main id="main" className="flex flex-1 flex-col">
         {children}
