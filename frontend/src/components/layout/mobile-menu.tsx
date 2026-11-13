@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -55,9 +55,10 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
                   href={item.href}
                   onClick={close}
                   {...outside(item)}
-                  className="flex min-h-14 items-center border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
+                  className="flex min-h-14 items-center gap-2 border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
                 >
                   {item.label}
+                  {item.href.startsWith("https://") ? <ArrowUpRight aria-hidden strokeWidth={1.25} className="size-4 text-muted-foreground" /> : null}
                 </Link>
               </li>
             ))}

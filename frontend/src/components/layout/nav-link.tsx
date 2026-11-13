@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ export function NavLink({ href, label, className }: { href: string; label: strin
       )}
     >
       {label}
+      {external ? <ArrowUpRight aria-hidden strokeWidth={1.5} className="ml-1 size-3" /> : null}
       <span
         aria-hidden
         className={cn(
