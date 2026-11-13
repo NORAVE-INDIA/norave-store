@@ -282,7 +282,8 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
             )}
           </group>
         )}
-        <group ref={tag}>
+        {/* A 3D piece has real depth, so its tag hangs in front of it instead of inside it. */}
+        <group ref={tag} position={model ? [0, 0, 34 * u] : undefined}>
           <Tag text={formatPrice(item.price_paise)} u={u} colours={colours} />
         </group>
       </group>
