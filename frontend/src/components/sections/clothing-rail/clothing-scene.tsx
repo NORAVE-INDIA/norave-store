@@ -8,11 +8,12 @@ import type { ProductImage } from "@/lib/api/products";
 import type { TrendingItem } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
 import { canvasURL, modelURL, priceTag } from "@/lib/three/rail-bits";
+import { LoadBoundary } from "@/lib/three/load-boundary";
 import { Studio, useLeather } from "@/lib/three/studio";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 
 import { ASPECT, clamp, type Layout, REST, type Sim, VB_H } from "./clothing-physics";
-import { ModelBoundary, ModelPiece } from "./clothing-model";
+import { ModelPiece } from "./clothing-model";
 
 /**
  * The clothing rail in 3D (S6g), lit like the hat and the hanging rail: a brushed metal rail, and on it each
@@ -159,9 +160,11 @@ function FramedPhoto({ image, u, colour }: { image: ProductImage | null; u: numb
         <meshPhysicalMaterial color={colour} {...skin} roughness={0.62} clearcoat={0.25} clearcoatRoughness={0.55} />
       </mesh>
       {url ? (
-        <Suspense fallback={null}>
-          <BoardPhoto url={url} w={w * 0.88} h={h * 0.9} z={1.6 * u} />
-        </Suspense>
+        <LoadBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <BoardPhoto url={url} w={w * 0.88} h={h * 0.9} z={1.6 * u} />
+          </Suspense>
+        </LoadBoundary>
       ) : null}
     </group>
   );
@@ -200,9 +203,11 @@ function PictureFallback({ item, u, area, colours }: { item: TrendingItem; u: nu
   const none = useRef<Material[]>([]);
   if (!front) return <FramedPhoto image={item.image} u={u} colour={colours.dark} />;
   return (
-    <Suspense fallback={null}>
-      <CutoutFace image={front} u={u} area={area} fades={none} />
-    </Suspense>
+    <LoadBoundary fallback={null}>
+      <Suspense fallback={null}>
+        <CutoutFace image={front} u={u} area={area} fades={none} />
+      </Suspense>
+    </LoadBoundary>
   );
 }
 
@@ -253,30 +258,34 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
         {rail?.side && front && !model ? (
           <group ref={side}>
             {hang === "hanger" ? <LeatherHanger u={u} colour={colours.tan} /> : hang === "strap" ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : null}
-            <Suspense fallback={null}>
-              <CutoutFace image={rail.side} u={u} area={area} fades={resting} />
-            </Suspense>
+            <LoadBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <CutoutFace image={rail.side} u={u} area={area} fades={resting} />
+              </Suspense>
+            </LoadBoundary>
           </group>
         ) : null}
         {model ? (
           <group ref={turn}>
             {hang === "strap" ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : <LeatherHanger u={u} colour={colours.tan} />}
-            <ModelBoundary fallback={<PictureFallback item={item} u={u} area={area} colours={colours} />}>
+            <LoadBoundary fallback={<PictureFallback item={item} u={u} area={area} colours={colours} />}>
               {/* Pictures or the model, never both: while it loads only the hanger shows. Only a model that
                   cannot load at all falls back to the pictures, so the rail never has a gap. */}
               <Suspense fallback={null}>
                 <ModelPiece url={model} u={u} area={modelArea} />
               </Suspense>
-            </ModelBoundary>
+            </LoadBoundary>
           </group>
         ) : (
           <group ref={turn}>
             {hang === "hanger" && front ? <LeatherHanger u={u} colour={colours.tan} /> : hang === "strap" || !front ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : null}
             {front ? (
-              <Suspense fallback={null}>
-                <CutoutFace image={front} u={u} area={area} fades={turning} />
-                {back ? <CutoutFace image={back} u={u} area={area} back fades={turning} /> : null}
-              </Suspense>
+              <LoadBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <CutoutFace image={front} u={u} area={area} fades={turning} />
+                  {back ? <CutoutFace image={back} u={u} area={area} back fades={turning} /> : null}
+                </Suspense>
+              </LoadBoundary>
             ) : (
               <FramedPhoto image={item.image} u={u} colour={colours.dark} />
             )}
@@ -345,9 +354,11 @@ export function ClothingScene({ items, sim, live, railTop, h, className }: Props
         <directionalLight position={[2.5, 4, 5]} intensity={1.7} />
         <directionalLight position={[-3, 2, -2]} intensity={1.2} />
         <Studio />
-        <Suspense fallback={null}>
-          <Rail items={items} sim={sim} live={live} railTop={railTop} h={h} colours={colours} />
-        </Suspense>
+        <LoadBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <Rail items={items} sim={sim} live={live} railTop={railTop} h={h} colours={colours} />
+          </Suspense>
+        </LoadBoundary>
       </Canvas>
     </div>
   );
