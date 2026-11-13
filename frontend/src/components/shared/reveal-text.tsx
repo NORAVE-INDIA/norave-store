@@ -3,10 +3,14 @@
 import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import { Fragment } from "react";
 
+import type { Word } from "@/lib/markdown";
 import { duration, ease, stagger } from "@/lib/motion";
 
+import { WordRuns } from "./word-runs";
+
 type Props = {
-  text: string;
+  /** Plain words, or a Mission Control line already split into words with their bold and italic parts. */
+  text: string | Word[];
   as?: "h1" | "h2" | "p" | "span";
   className?: string;
   /** Seconds before the first word appears. */
@@ -20,11 +24,23 @@ type Props = {
  */
 export function RevealText({ text, as: Tag = "p", className, delay = 0 }: Props) {
   const still = useReducedMotion() ?? false;
-  const words = text.split(/\s+/).filter(Boolean);
-  if (still) return <Tag className={className}>{text}</Tag>;
+  const words: Word[] = typeof text === "string" ? text.split(/\s+/).filter(Boolean).map((w) => [{ text: w, strong: false, em: false }]) : text;
+  const label = words.map((w) => w.map((r) => r.text).join("")).join(" ");
+  if (still) {
+    return (
+      <Tag className={className}>
+        {words.map((word, i) => (
+          <Fragment key={i}>
+            <WordRuns word={word} />
+            {i < words.length - 1 ? " " : null}
+          </Fragment>
+        ))}
+      </Tag>
+    );
+  }
   return (
     <LazyMotion features={domAnimation}>
-      <Tag className={className} aria-label={text}>
+      <Tag className={className} aria-label={label}>
         {words.map((word, i) => (
           <Fragment key={i}>
             <m.span
@@ -34,7 +50,7 @@ export function RevealText({ text, as: Tag = "p", className, delay = 0 }: Props)
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
               transition={{ duration: duration.reveal, ease, delay: delay + i * stagger.word }}
             >
-              {word}
+              <WordRuns word={word} />
             </m.span>
             {i < words.length - 1 ? " " : null}
           </Fragment>

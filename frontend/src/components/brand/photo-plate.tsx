@@ -13,9 +13,9 @@ type Props = {
   alt: string;
   /** Which part of the photo stays in frame, a CSS object position. */
   focus?: string;
-  /** Words laid over the photo, all from Mission Control. */
-  eyebrow?: string;
-  line?: string;
+  /** Words laid over the photo, all from Mission Control, already rendered from their Markdown. */
+  eyebrow?: React.ReactNode;
+  line?: React.ReactNode;
   className?: string;
 };
 
@@ -64,7 +64,7 @@ export function PhotoPlate({ image, alt, focus = "50% 50%", eyebrow, line, class
               style={still ? undefined : { y: wordsY }}
             >
               {eyebrow ? <p className="tracking-label text-[0.65rem] uppercase opacity-80">{eyebrow}</p> : null}
-              {line ? <p className="font-luxe max-w-2xl text-3xl leading-tight font-light text-balance sm:text-5xl">{line}</p> : null}
+              {line ? <div className="font-luxe max-w-2xl text-3xl leading-tight font-light text-balance sm:text-5xl">{line}</div> : null}
               <Ornament className="text-current opacity-80 [&_span]:bg-current" />
             </m.div>
           ) : null}

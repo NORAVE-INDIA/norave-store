@@ -3,11 +3,13 @@ import Link from "next/link";
 import { HatHero } from "@/components/brand/hat-hero";
 import { InkHero } from "@/components/brand/ink-hero";
 import { PhotoPlate } from "@/components/brand/photo-plate";
+import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { Ornament } from "@/components/shared/ornament";
 import { Reveal } from "@/components/shared/reveal";
 import { RevealText } from "@/components/shared/reveal-text";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { Site } from "@/lib/api/site";
+import { lineWords } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 
 const SECTION = "container-page relative grid min-h-[calc(100dvh-10rem)] items-center gap-6 py-14 md:min-h-[calc(100dvh-14rem)] md:grid-cols-[1.05fr_1fr] md:gap-10";
@@ -27,16 +29,18 @@ export function HomeIntro({ home }: { home: Site["home"] }) {
           <div className="order-2 flex flex-col items-center text-center md:order-1 md:items-start md:text-left">
             {home.eyebrow ? (
               <Reveal immediate className="mb-6">
-                <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{home.eyebrow}</p>
+                <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+                  <MarkdownLine text={home.eyebrow} />
+                </p>
               </Reveal>
             ) : null}
-            <RevealText as="h1" text={home.headline} delay={0.15} className="font-luxe text-[clamp(2.75rem,8vw,6.25rem)] leading-[0.98] font-light text-balance text-ink" />
+            <RevealText as="h1" text={lineWords(home.headline)} delay={0.15} className="font-luxe text-[clamp(2.75rem,8vw,6.25rem)] leading-[0.98] font-light text-balance text-ink" />
             <Reveal immediate delay={0.7}>
               <Ornament className="mt-8 md:justify-start" />
             </Reveal>
             {home.body ? (
               <Reveal immediate delay={0.85}>
-                <p className="mt-8 max-w-md text-base leading-relaxed text-pretty text-muted-foreground">{home.body}</p>
+                <Markdown text={home.body} className="mt-8 max-w-md text-base leading-relaxed text-pretty text-muted-foreground" />
               </Reveal>
             ) : null}
             {home.cta ? (
@@ -54,7 +58,7 @@ export function HomeIntro({ home }: { home: Site["home"] }) {
         </div>
       </section>
       {home.hero ? (
-        <PhotoPlate image={home.hero.image} alt={home.hero.alt} focus={home.hero.focus} eyebrow={home.eyebrow} line={home.body || undefined} className="h-[70vh] min-h-96" />
+        <PhotoPlate image={home.hero.image} alt={home.hero.alt} focus={home.hero.focus} eyebrow={home.eyebrow ? <MarkdownLine text={home.eyebrow} /> : undefined} line={home.body.trim() ? <Markdown text={home.body} /> : undefined} className="h-[70vh] min-h-96" />
       ) : null}
     </>
   );

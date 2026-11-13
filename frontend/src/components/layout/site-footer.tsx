@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
+import { Markdown } from "@/components/shared/markdown";
 import { Wordmark } from "@/components/shared/wordmark";
 import type { Site } from "@/lib/api/site";
 
@@ -60,7 +61,7 @@ export function SiteFooter({ site }: { site: Site }) {
 
       <div className="border-t border-border">
         <div className="container-page py-6">
-          <p className="max-w-prose text-xs text-pretty text-muted-foreground">{footer.note}</p>
+          <Markdown text={footer.note} className="max-w-prose text-xs text-pretty text-muted-foreground" />
         </div>
       </div>
     </footer>
