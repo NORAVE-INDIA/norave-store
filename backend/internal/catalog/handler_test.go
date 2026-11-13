@@ -92,9 +92,22 @@ func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) 
 }
 
 // The rail is on with Beta and a product the store no longer shows (not returned by id), in that order.
-func (fakeStore) GetTrendingRail(context.Context) (dbq.ContentPublicTrendingRailV1, error) {
+// fakeRailStyle is the style the fake rail is saved with; a test may change it and put it back.
+var fakeRailStyle = "hanging"
+
+func (fakeStore) GetTrendingRail(context.Context) (dbq.ContentPublicTrendingRailV2, error) {
 	on := true
-	return dbq.ContentPublicTrendingRailV1{Enabled: &on, Eyebrow: sp("Trending"), Heading: sp("On the rail")}, nil
+	return dbq.ContentPublicTrendingRailV2{Enabled: &on, Eyebrow: sp("Trending"), Heading: sp("On the rail"), Style: sp(fakeRailStyle)}, nil
+}
+
+func (fakeStore) ListRailPictures(_ context.Context, ids []pgtype.UUID) ([]dbq.CatalogPublicRailPicturesV1, error) {
+	cut := []byte(`[{"ratio":"orig","width":640,"height":960,"key":"media/r/orig/640.webp"}]`)
+	for _, id := range ids {
+		if id == uid(2) {
+			return []dbq.CatalogPublicRailPicturesV1{{ProductID: uid(2), Hang: sp("hanger"), FrontVariants: cut, FrontWidth: ip(1600), FrontHeight: ip(2400), BackVariants: cut}}, nil
+		}
+	}
+	return nil, nil
 }
 
 func (fakeStore) ListTrendingIDs(context.Context) ([]pgtype.UUID, error) {
@@ -213,5 +226,30 @@ func TestTrendingRail(t *testing.T) {
 	b := got.Items[0]
 	if b.Slug != "beta" || b.PricePaise != 60000 || len(b.Sizes) != 1 || b.Sizes[0] != "M" || b.Image == nil {
 		t.Fatalf("item: %+v", b)
+	}
+}
+
+func TestTrendingClothingRail(t *testing.T) {
+	var got Trending
+	rec := get(t, "/v1/trending")
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Style != "hanging" || got.Items[0].Rail != nil {
+		t.Fatalf("the hanging rail must not carry cut-outs: %+v", got)
+	}
+	fakeRailStyle = "clothing"
+	t.Cleanup(func() { fakeRailStyle = "hanging" })
+	rec = get(t, "/v1/trending")
+	got = Trending{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	r := got.Items[0].Rail
+	if got.Style != "clothing" || r == nil || r.Hang != "hanger" || r.Back == nil || r.Side != nil || len(r.Front.Sources) == 0 {
+		t.Fatalf("clothing rail: %s", rec.Body)
+	}
+	if !strings.Contains(r.Front.Sources[0].Src, "media/r/orig/640.webp") {
+		t.Fatalf("front picture: %+v", r.Front)
 	}
 }

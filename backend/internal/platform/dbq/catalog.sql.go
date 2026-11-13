@@ -39,14 +39,19 @@ func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (Ge
 }
 
 const getTrendingRail = `-- name: GetTrendingRail :one
-SELECT enabled, eyebrow, heading FROM content_public.trending_rail_v1
+SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2
 `
 
-// The trending rail's switch and words (one row).
-func (q *Queries) GetTrendingRail(ctx context.Context) (ContentPublicTrendingRailV1, error) {
+// The trending rail's switch, words and style (one row).
+func (q *Queries) GetTrendingRail(ctx context.Context) (ContentPublicTrendingRailV2, error) {
 	row := q.db.QueryRow(ctx, getTrendingRail)
-	var i ContentPublicTrendingRailV1
-	err := row.Scan(&i.Enabled, &i.Eyebrow, &i.Heading)
+	var i ContentPublicTrendingRailV2
+	err := row.Scan(
+		&i.Enabled,
+		&i.Eyebrow,
+		&i.Heading,
+		&i.Style,
+	)
 	return i, err
 }
 
@@ -249,6 +254,41 @@ func (q *Queries) ListCatalogVariants(ctx context.Context, productIds []pgtype.U
 			&i.Position,
 			&i.Available,
 			&i.LowStockThreshold,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRailPictures = `-- name: ListRailPictures :many
+SELECT product_id, hang, front_variants, front_width, front_height, back_variants, side_variants
+FROM catalog_public.rail_pictures_v1
+WHERE product_id = ANY($1::uuid[])
+`
+
+// The clothing rail cut-outs of the pieces on the live rail.
+func (q *Queries) ListRailPictures(ctx context.Context, productIds []pgtype.UUID) ([]CatalogPublicRailPicturesV1, error) {
+	rows, err := q.db.Query(ctx, listRailPictures, productIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogPublicRailPicturesV1{}
+	for rows.Next() {
+		var i CatalogPublicRailPicturesV1
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.Hang,
+			&i.FrontVariants,
+			&i.FrontWidth,
+			&i.FrontHeight,
+			&i.BackVariants,
+			&i.SideVariants,
 		); err != nil {
 			return nil, err
 		}
