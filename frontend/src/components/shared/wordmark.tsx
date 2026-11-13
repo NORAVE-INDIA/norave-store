@@ -30,7 +30,7 @@ export function Wordmark({ name, tagline, size = "md", className, href = "/" }: 
       )}
     >
       <span aria-hidden className={cn("rotate-45 bg-ink", s.mark)} />
-      <span className={cn("tracking-wordmark font-display uppercase leading-none", s.name)}>
+      <span className={cn("tracking-wordmark font-wordmark uppercase leading-none", s.name)}>
         {name}
       </span>
       {tagline ? (

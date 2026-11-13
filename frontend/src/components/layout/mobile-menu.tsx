@@ -38,7 +38,7 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
         className="w-full gap-0 border-border p-0 data-[side=left]:w-full data-[side=left]:sm:max-w-sm"
       >
         <div className="flex h-16 items-center justify-between px-5">
-          <SheetTitle className="tracking-wordmark font-display text-sm uppercase text-ink">{brandName}</SheetTitle>
+          <SheetTitle className="tracking-wordmark font-wordmark text-sm uppercase text-ink">{brandName}</SheetTitle>
           <SheetClose
             aria-label="Close menu"
             className="-mr-3 inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"

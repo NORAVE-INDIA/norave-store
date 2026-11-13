@@ -3,9 +3,9 @@
  * name. One place to change the brand feel, on top of tokens.css.
  */
 
-/* Cormorant Garamond for headlines and banners. The wordmark keeps Gelasio. */
+/* The headline font (Cormorant Garamond unless Mission Control picks another) for headlines and banners. */
 .font-luxe {
-  font-family: var(--font-cormorant), var(--font-gelasio), Georgia, serif;
+  font-family: var(--font-headline);
   font-feature-settings: "liga" 1, "dlig" 1, "kern" 1;
   letter-spacing: -0.01em;
 }
