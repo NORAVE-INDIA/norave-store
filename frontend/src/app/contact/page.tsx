@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { RetryButton } from "@/components/layout/retry-button";
 import { loadSite, type Site } from "@/lib/api/site";
 
-export const metadata: Metadata = { title: "Contact", description: "Write to customer care, or reach the grievance officer." };
+export const metadata: Metadata = { title: "Contact", description: "Write to customer care, or reach the grievance officer.", alternates: { canonical: "/contact" } };
 
 /** A phone number as a link the phone can dial: digits and a leading plus only. */
 const dial = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;

@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 import { ClothingRail } from "@/components/sections/clothing-rail/clothing-rail";
 import { TrendingRail } from "@/components/sections/trending-rail/trending-rail";
 import { Ticker } from "@/components/shared/ticker";
@@ -7,6 +9,9 @@ import { ProductGrid } from "@/features/products/product-grid";
 import { loadSite } from "@/lib/api/site";
 import { loadProducts } from "@/lib/api/products-load";
 import { loadTrending } from "@/lib/api/trending";
+
+// Set per page: a canonical in the layout would be inherited by every route.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const [result, products, trending] = await Promise.all([loadSite(), loadProducts(), loadTrending()]);

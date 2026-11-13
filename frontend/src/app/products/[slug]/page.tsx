@@ -10,7 +10,11 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
   const result = await loadProduct(slug);
   if (result.state !== "ready") return { title: "Product", robots: { index: false } };
   const { product } = result;
-  return { title: product.name, description: product.description.slice(0, 160) || undefined };
+  return {
+    title: product.name,
+    description: product.description.slice(0, 160) || undefined,
+    alternates: { canonical: `/products/${product.slug}` },
+  };
 }
 
 export default async function ProductPage({ params }: PageProps<"/products/[slug]">) {

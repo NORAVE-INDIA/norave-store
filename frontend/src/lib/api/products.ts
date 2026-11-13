@@ -71,9 +71,11 @@ export const productDetailSchema = z.object({ product: productSchema });
 
 const SLUG = /^[a-z0-9-]{1,120}$/;
 
-/** First page of live products (24). Throws ApiError on any failure. */
-export async function listProducts(): Promise<z.infer<typeof productListSchema>> {
-  return apiGet("/v1/products?limit=24", productListSchema);
+/** One page of live products: the first 24, or the page after the cursor. Throws ApiError on any failure. */
+export async function listProducts(opts: { cursor?: string; limit?: number } = {}): Promise<z.infer<typeof productListSchema>> {
+  const q = new URLSearchParams({ limit: String(opts.limit ?? 24) });
+  if (opts.cursor) q.set("cursor", opts.cursor);
+  return apiGet(`/v1/products?${q}`, productListSchema);
 }
 
 /** One live product, or null when it does not exist. Throws ApiError on other failures. */
