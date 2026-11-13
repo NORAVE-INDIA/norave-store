@@ -63,6 +63,14 @@ func Decode(payload []byte) (Site, error) {
 	if s.Footer.Social == nil {
 		s.Footer.Social = []SocialLink{}
 	}
+	// Menu links switched off in Mission Control are left out.
+	nav := make([]Link, 0, len(s.Nav))
+	for _, l := range s.Nav {
+		if !l.Hidden {
+			nav = append(nav, l)
+		}
+	}
+	s.Nav = nav
 	// A bar switched off in Mission Control, or one with no words, is left out.
 	if a := s.Announcement; a != nil && (a.Hidden || strings.TrimSpace(a.Text) == "") {
 		s.Announcement = nil
