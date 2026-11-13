@@ -43,8 +43,8 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
       {wait ? <InlineScript html={wait} /> : null}
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}
       {wait ? (
-        <div aria-hidden className="fixed inset-0 z-[70] hidden overflow-hidden bg-background [.fonts-wait_&]:block">
-          <ShellSkeleton />
+        <div aria-hidden className="fixed inset-0 z-[70] hidden overflow-hidden bg-background [.fonts-wait_&]:visible [.fonts-wait_&]:block">
+          <ShellSkeleton intro={false} />
         </div>
       ) : null}
       <a

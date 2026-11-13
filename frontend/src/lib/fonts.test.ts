@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // next/font only runs inside a Next.js build; each loader here hands back its variable class.
 vi.mock("next/font/google", () => {
@@ -65,45 +65,70 @@ describe("store fonts", () => {
       expect(fontVariables).toContain(v);
   });
 
-  it("waits only for picked fonts, by their own family name", () => {
+  it("waits only for picked fonts, by their own family name and the faces pages draw", () => {
     expect(fontWaitScript({ heading: "house", body: "inter" })).toBeNull();
     expect(fontWaitScript({ heading: "", body: "" })).toBeNull();
     const script =
       fontWaitScript({ heading: "playfair", body: "manrope" }) ?? "";
-    expect(script).toContain(`["1em 'playfair'","1em 'manrope'"]`);
+    expect(script).toContain(
+      `["1em 'playfair'","300 1em 'playfair'","italic 1em 'playfair'","1em 'manrope'","500 1em 'manrope'"]`,
+    );
     expect(script).not.toContain("Fallback");
-    expect(script).toContain("setTimeout(done,3000)");
     expect(
       fontWaitScript({ heading: 'x"</script>', body: "constructor" }),
     ).toBeNull();
   });
 
-  it("shows the skeleton only while waiting, and lifts it when the fonts are in", async () => {
-    const script = fontWaitScript({ heading: "playfair", body: "" }) ?? "";
+  describe("while the fonts load", () => {
+    const real = Object.getOwnPropertyDescriptor(document, "fonts");
+    const html = document.documentElement.classList;
     let loaded: () => void = () => {};
-    Object.defineProperty(document, "fonts", {
-      configurable: true,
-      value: {
-        check: () => false,
-        load: () => new Promise<void>((r) => (loaded = r)),
-      },
+    const run = (alreadyHere: boolean) => {
+      const arrived = new Promise((r) => (loaded = () => r([])));
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: { load: () => (alreadyHere ? Promise.resolve([]) : arrived) },
+      });
+      new Function(fontWaitScript({ heading: "playfair", body: "" }) ?? "")();
+    };
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      html.remove("fonts-pending", "fonts-wait");
+      document.body.inert = false;
+      if (real) Object.defineProperty(document, "fonts", real);
+      else Reflect.deleteProperty(document, "fonts");
     });
-    new Function(script)();
-    expect(document.documentElement.classList.contains("fonts-wait")).toBe(
-      true,
-    );
-    loaded();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(document.documentElement.classList.contains("fonts-wait")).toBe(
-      false,
-    );
-    Object.defineProperty(document, "fonts", {
-      configurable: true,
-      value: { check: () => true, load: () => Promise.resolve() },
+
+    it("hides the page at once and never shows the skeleton for fonts that are already here", async () => {
+      run(true);
+      expect(html.contains("fonts-pending")).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(html.contains("fonts-pending")).toBe(false);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(html.contains("fonts-wait")).toBe(false);
     });
-    new Function(script)();
-    expect(document.documentElement.classList.contains("fonts-wait")).toBe(
-      false,
-    );
+
+    it("shows the skeleton after a moment, with the page inert, and lifts both when the fonts are in", async () => {
+      run(false);
+      await vi.advanceTimersByTimeAsync(150);
+      expect(html.contains("fonts-wait")).toBe(true);
+      expect(document.body.inert).toBe(true);
+      loaded();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(
+        html.contains("fonts-wait") || html.contains("fonts-pending"),
+      ).toBe(false);
+      expect(document.body.inert).toBe(false);
+    });
+
+    it("gives up after 3 seconds so a stuck font never blocks the page", async () => {
+      run(false);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(
+        html.contains("fonts-wait") || html.contains("fonts-pending"),
+      ).toBe(false);
+      expect(document.body.inert).toBe(false);
+    });
   });
 });

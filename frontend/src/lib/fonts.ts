@@ -84,50 +84,54 @@ export const fontVariables = [
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 
-/** Heading fonts by key. "house" (or anything not listed) is the default look: Cormorant Garamond for big headlines, Gelasio for headings. */
-const HEADING: Record<string, string> = {
-  gelasio: `var(--font-gelasio), ${SERIF}`,
-  cormorant: `var(--font-cormorant), ${SERIF}`,
-  playfair: `var(--font-playfair), ${SERIF}`,
-  "eb-garamond": `var(--font-eb-garamond), ${SERIF}`,
-};
-
-/** Body fonts by key. "inter" (or anything not listed) is the default. */
-const BODY: Record<string, string> = {
-  "dm-sans": `var(--font-dm-sans), ${SANS}`,
-  manrope: `var(--font-manrope), ${SANS}`,
-  "source-sans": `var(--font-source-sans), ${SANS}`,
-};
-
-/** The bundled fonts behind each pickable key, to wait for them before showing the page. */
-const PICKED: Record<string, { style: { fontFamily: string } }> = {
-  gelasio,
-  cormorant,
-  playfair,
-  "eb-garamond": ebGaramond,
-  "dm-sans": dmSans,
-  manrope,
-  "source-sans": sourceSans,
-};
+type Bundled = { style: { fontFamily: string } };
+type Pick = { font: Bundled; cssVar: string };
 
 /**
- * A script that runs before the first paint: while a picked font is still downloading, the page shows its skeleton
- * (class fonts-wait on <html>) instead of text in a stand in font that then jumps. It lifts as soon as the fonts
- * are in, or after 3 seconds at most, and does nothing for the house fonts, for fonts already loaded, or without
- * JavaScript. Only fixed family names from this file go into the script.
+ * The fonts Mission Control can pick, by key: the bundled font and its CSS variable. "house" heading and "inter"
+ * body (or anything not listed) are the default look: Cormorant Garamond for big headlines, Gelasio for headings,
+ * Inter for text. This is the one list to change when a font is added.
+ */
+const HEADING: Record<string, Pick> = {
+  gelasio: { font: gelasio, cssVar: "--font-gelasio" },
+  cormorant: { font: cormorant, cssVar: "--font-cormorant" },
+  playfair: { font: playfair, cssVar: "--font-playfair" },
+  "eb-garamond": { font: ebGaramond, cssVar: "--font-eb-garamond" },
+};
+const BODY: Record<string, Pick> = {
+  "dm-sans": { font: dmSans, cssVar: "--font-dm-sans" },
+  manrope: { font: manrope, cssVar: "--font-manrope" },
+  "source-sans": { font: sourceSans, cssVar: "--font-source-sans" },
+};
+
+const picked = (list: Record<string, Pick>, key: string) =>
+  Object.hasOwn(list, key) ? list[key] : undefined;
+
+/** The font faces pages draw, to wait for: headlines also use the light weight and italics. */
+const HEADING_FACES = ["1em", "300 1em", "italic 1em"];
+const BODY_FACES = ["1em", "500 1em"];
+
+/**
+ * A script that runs as the page arrives, so text never shows in a stand in font that then jumps: while a picked
+ * font downloads the page stays hidden (class fonts-pending on <html>, styles in globals.css), and if it takes more
+ * than a moment the plain skeleton shows (class fonts-wait, the page under it inert). Fonts from the cache arrive
+ * within that moment, so the skeleton never flashes. It lifts as soon as the fonts are in,
+ * or after 3 seconds at most, and does nothing for the house fonts or without JavaScript. Only fixed family names
+ * from this file go into the script.
  */
 export function fontWaitScript(fonts: {
   heading: string;
   body: string;
 }): string | null {
+  const family = (p: Pick) => p.font.style.fontFamily.split(",")[0].trim();
+  const h = picked(HEADING, fonts.heading);
+  const b = picked(BODY, fonts.body);
   const loads = [
-    Object.hasOwn(HEADING, fonts.heading) ? PICKED[fonts.heading] : undefined,
-    Object.hasOwn(BODY, fonts.body) ? PICKED[fonts.body] : undefined,
-  ]
-    .filter((f) => f !== undefined)
-    .map((f) => `1em ${f.style.fontFamily.split(",")[0]}`);
+    ...(h ? HEADING_FACES.map((f) => `${f} ${family(h)}`) : []),
+    ...(b ? BODY_FACES.map((f) => `${f} ${family(b)}`) : []),
+  ];
   if (!loads.length) return null;
-  return `(function(){var d=document.documentElement,f=${JSON.stringify(loads)},s=document.fonts;if(!s||!s.load||f.every(function(x){return s.check(x)}))return;d.classList.add("fonts-wait");var done=function(){d.classList.remove("fonts-wait")};Promise.all(f.map(function(x){return s.load(x)})).then(done,done);setTimeout(done,3000)})()`;
+  return `(function(){var d=document.documentElement,s=document.fonts,f=${JSON.stringify(loads)},c=d.classList,over=false;if(!s||!s.load)return;c.add("fonts-pending");var show=setTimeout(function(){if(!over){c.add("fonts-wait");document.body&&(document.body.inert=true)}},120);var done=function(){if(over)return;over=true;clearTimeout(show);clearTimeout(stop);c.remove("fonts-pending","fonts-wait");document.body&&(document.body.inert=false)};var stop=setTimeout(done,3000);Promise.all(f.map(function(x){return s.load(x)})).then(done,done)})()`;
 }
 
 /**
@@ -140,12 +144,12 @@ export function fontCSS(fonts: {
   body: string;
 }): string | null {
   const rules: string[] = [];
-  const heading = Object.hasOwn(HEADING, fonts.heading)
-    ? HEADING[fonts.heading]
-    : undefined;
-  const body = Object.hasOwn(BODY, fonts.body) ? BODY[fonts.body] : undefined;
-  if (heading)
-    rules.push(`--font-display:${heading}`, `--font-headline:${heading}`);
-  if (body) rules.push(`--font-body:${body}`);
+  const h = picked(HEADING, fonts.heading);
+  const b = picked(BODY, fonts.body);
+  if (h) {
+    const stack = `var(${h.cssVar}), ${SERIF}`;
+    rules.push(`--font-display:${stack}`, `--font-headline:${stack}`);
+  }
+  if (b) rules.push(`--font-body:var(${b.cssVar}), ${SANS}`);
   return rules.length ? `:root{${rules.join(";")}}` : null;
 }
