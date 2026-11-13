@@ -2,10 +2,11 @@
 
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CanvasTexture, ExtrudeGeometry, type Group, Shape, SRGBColorSpace, type Texture, TextureLoader } from "three";
+import { ExtrudeGeometry, type Group, Shape, SRGBColorSpace, type Texture, TextureLoader } from "three";
 
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
-import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
+import { canvasURL, priceTag } from "@/lib/three/rail-bits";
+import { Studio, useLeather } from "@/lib/three/studio";
 import type { TrendingItem } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
 
@@ -36,37 +37,9 @@ function boardGeometry(): ExtrudeGeometry {
   return g;
 }
 
-/** The price, drawn on a small paper tag. */
-function priceTag(text: string, paper: string, ink: string): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 112;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, 256, 112);
-  ctx.fillStyle = ink;
-  ctx.font = `500 46px ${displayFontFamily()}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, 140, 60);
-  ctx.beginPath();
-  ctx.arc(30, 56, 9, 0, Math.PI * 2);
-  ctx.fill();
-  const tex = new CanvasTexture(canvas);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
 /** The product photo, read through the store's own address so the canvas may use it. */
 function photoURL(item: TrendingItem): string | null {
-  const src = item.image?.sources.find((s) => s.width >= 640)?.src ?? item.image?.sources.at(-1)?.src;
-  if (!src) return null;
-  try {
-    return `/media${new URL(src).pathname}`;
-  } catch {
-    return null;
-  }
+  return canvasURL(item.image);
 }
 
 function Photo({ url }: { url: string }) {

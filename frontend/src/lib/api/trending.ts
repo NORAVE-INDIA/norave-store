@@ -9,7 +9,7 @@ import { cardSchema, imageSchema } from "./products";
  * its see-through cut-outs. No front hangs the normal photo in a leather frame.
  */
 export const railCutoutsSchema = z.object({
-  hang: z.enum(["hanger", "strap"]).catch("strap"),
+  hang: z.enum(["hanger", "strap", "photo"]).catch("strap"),
   front: imageSchema.nullable(),
   back: imageSchema.nullable(),
   side: imageSchema.nullable(),

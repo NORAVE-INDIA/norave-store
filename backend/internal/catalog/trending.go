@@ -16,8 +16,9 @@ import (
 
 // The trending rail (S6b): the products starred in Mission Control, hung on a rail on the home page.
 
-// RailCutouts say how a piece hangs on the clothing rail (S6g): from a shoulder hanger (clothes) or a leather
-// strap (anything else), as its see-through cut-outs. A nil front hangs the normal photo in a leather frame.
+// RailCutouts say how a piece hangs on the clothing rail (S6g): from a shoulder hanger (clothes), a leather strap
+// (anything else) or "photo" when the cut-outs show their own hanger and hook. A nil front hangs the normal photo
+// in a leather frame.
 type RailCutouts struct {
 	Hang  string `json:"hang"`
 	Front *Image `json:"front"`
@@ -134,8 +135,8 @@ func (s *Service) railCutouts(rows []dbq.CatalogPublicClothingRailV1, named []db
 	out := map[pgtype.UUID]*RailCutouts{}
 	for _, r := range rows {
 		c := &RailCutouts{Hang: "strap"}
-		if str(r.Hang) == "hanger" {
-			c.Hang = "hanger"
+		if h := str(r.Hang); h == "hanger" || h == "photo" {
+			c.Hang = h
 		}
 		w, h := int(i32(r.FrontWidth)), int(i32(r.FrontHeight))
 		name := names[r.ProductID]

@@ -1,18 +1,25 @@
 "use client";
 
 import { useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Reveal } from "@/components/shared/reveal";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "../trending-rail/rail-detail";
-import { HardwareDefs, MetalRail } from "./clothing-hardware";
-import { emptyParts, type PieceParts, ClothingPiece } from "./clothing-piece";
-import { aim, ASPECT, clamp, footprint, hit, lambert, measure, newSim, PERSPECTIVE, push, REST, settle, SIDE_WIDTH, step, VB_H, type Layout } from "./clothing-physics";
+import type { SceneLive } from "./clothing-scene";
+import { aim, ASPECT, clamp, footprint, hit, measure, newSim, push, settle, SIDE_WIDTH, step, VB_H, type Layout } from "./clothing-physics";
+
+// WebGL only runs in the browser, and only after the page has painted.
+const ClothingScene = dynamic(() => import("./clothing-scene").then((m) => m.ClothingScene), {
+  ssr: false,
+  loading: () => <Skeleton className="size-full opacity-40" />,
+});
 
 /** How long each piece faces you while the rail turns them by itself. */
 const AUTOPLAY_MS = 2600;
@@ -32,7 +39,8 @@ export function ClothingRail({ rail }: { rail: Trending }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const still = useReducedMotion() ?? false;
   const stage = useRef<HTMLDivElement>(null);
-  const parts = useRef<PieceParts[]>([]);
+  /** The invisible buttons over the pieces: what the pointer, keyboard and screen readers use. */
+  const slots = useRef<(HTMLButtonElement | null)[]>([]);
   const sim = useRef(newSim());
   const raf = useRef(0);
   const last = useRef(0);
@@ -48,36 +56,17 @@ export function ClothingRail({ rail }: { rail: Trending }) {
   const [centre, setCentre] = useState(0);
   const sideWidths = useMemo(() => items.map((it) => (it.rail?.side ? SIDE_WIDTH.side : SIDE_WIDTH.turned)), [items]);
   // What the frame loop reads, kept current after each render without re-creating the loop.
-  const live = useRef({ layout, sideWidths, still });
+  const live = useRef<SceneLive>({ layout, sideWidths, still });
   useLayoutEffect(() => {
     live.current = { layout, sideWidths, still };
   }, [layout, sideWidths, still]);
   const tick = useRef<FrameRequestCallback>(() => undefined);
 
-  const register = useCallback((i: number, p: Partial<PieceParts>) => {
-    parts.current[i] = { ...(parts.current[i] ?? emptyParts()), ...p };
-  }, []);
-
+  // The scene draws the pieces from the physics each frame; here only the buttons over them follow.
   const paint = useCallback((i: number) => {
-    const s = sim.current;
-    const p = parts.current[i];
-    const { h } = live.current.layout;
-    if (!p?.slot) return;
-    const angle = s.turn[i] ?? REST;
-    const e = clamp(1 - angle / REST, 0, 1);
-    p.slot.style.transform = `translate3d(${((s.x[i] ?? 0) - (h * ASPECT) / 2).toFixed(2)}px,0,0)`;
-    if (p.swing) p.swing.style.transform = `rotate(${(s.swing[i] ?? 0).toFixed(3)}deg)`;
-    if (p.turn) {
-      p.turn.style.transform = `perspective(${PERSPECTIVE}px) rotateY(${angle.toFixed(2)}deg)`;
-      p.turn.style.setProperty("--shade", lambert(angle).toFixed(3));
-      if (p.side) p.turn.style.opacity = clamp((e - 0.44) / 0.12, 0, 1).toFixed(3);
-    }
-    if (p.side) {
-      p.side.style.opacity = clamp((0.56 - e) / 0.12, 0, 1).toFixed(3);
-      p.side.style.transform = `perspective(${PERSPECTIVE}px) rotateY(${(Math.min(1, e * 2) * -84).toFixed(2)}deg)`;
-      p.side.style.setProperty("--shade", "0.86");
-    }
-    if (p.tag) p.tag.style.transform = `rotate(${(-12 + (s.tag[i] ?? 0)).toFixed(2)}deg)`;
+    const slot = slots.current[i];
+    if (!slot) return;
+    slot.style.transform = `translate3d(${((sim.current.x[i] ?? 0) - (live.current.layout.h * ASPECT) / 2).toFixed(2)}px,0,0)`;
   }, []);
 
   useLayoutEffect(() => {
@@ -276,7 +265,7 @@ export function ClothingRail({ rail }: { rail: Trending }) {
     const from = active ?? 0;
     const next = e.key === "Home" ? 0 : e.key === "End" ? count - 1 : clamp(from + (e.key === "ArrowRight" ? 1 : -1), 0, count - 1);
     choose(next);
-    parts.current[next]?.slot?.focus({ preventScroll: true });
+    slots.current[next]?.focus({ preventScroll: true });
   };
 
   const openPiece = (i: number) => {
@@ -288,13 +277,11 @@ export function ClothingRail({ rail }: { rail: Trending }) {
   const h = layout.h;
   const boxW = h * ASPECT;
   const railTop = Math.round(h * 0.07) + 10;
-  const radius = Math.max(3, Math.round((4.6 / VB_H) * h * 10) / 10);
   const current = active === null ? null : items[active];
   const middle = active ?? centre;
 
   return (
     <section aria-labelledby="clothing-rail-heading" className="py-16 md:py-24">
-      <HardwareDefs uid={uid} />
       <Reveal className="container-page mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
         {rail.eyebrow ? <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{rail.eyebrow}</p> : null}
         <h2 id="clothing-rail-heading" className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink">
@@ -318,11 +305,13 @@ export function ClothingRail({ rail }: { rail: Trending }) {
         className="relative w-full touch-pan-y overflow-x-clip select-none"
         style={{ height: Math.round(railTop + h + h * 0.05 + 12) }}
       >
-        <MetalRail top={railTop} radius={radius} />
+        <ClothingScene items={items} sim={sim} live={live} railTop={railTop} h={h} className="pointer-events-none absolute inset-0" />
         {items.map((it, i) => (
           <button
             key={it.slug}
-            ref={(n) => register(i, { slot: n })}
+            ref={(n) => {
+              slots.current[i] = n;
+            }}
             type="button"
             tabIndex={i === (active ?? 0) ? 0 : -1}
             aria-label={`${it.name}, ${formatPrice(it.price_paise)}`}
@@ -341,7 +330,6 @@ export function ClothingRail({ rail }: { rail: Trending }) {
             className={cn("absolute left-0 cursor-pointer outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground", open === i && "invisible")}
             style={{ top: railTop - (4 / VB_H) * h, width: boxW, height: h, zIndex: active === i ? 30 : 10 + i }}
           >
-            <ClothingPiece item={it} index={i} uid={uid} tag={formatPrice(it.price_paise)} register={register} />
           </button>
         ))}
       </div>

@@ -192,9 +192,3 @@ export function hit(sim: Sim, layout: Layout, sideWidths: readonly number[], x: 
   }
   return best;
 }
-
-/** How much a turned piece is lit: a little darker side-on, full facing you. */
-export function lambert(angle: number): number {
-  const r = (angle * Math.PI) / 180;
-  return 0.66 + 0.34 * Math.max(0, Math.sin(r) * 0.42 + Math.cos(r) * 0.91);
-}
