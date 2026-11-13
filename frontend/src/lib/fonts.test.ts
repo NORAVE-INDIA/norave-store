@@ -1,11 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // next/font only runs inside a Next.js build; each loader here hands back its variable class.
 vi.mock("next/font/google", () => {
   const loader = (opts: { variable: string }) => ({
     variable: opts.variable,
     className: "",
-    style: { fontFamily: "" },
+    // A family named after the variable, like next/font gives: the font, then its fallback.
+    style: {
+      fontFamily: `'${opts.variable.slice(7)}', '${opts.variable.slice(7)} Fallback'`,
+    },
   });
   return {
     Cormorant_Garamond: loader,
@@ -19,7 +22,7 @@ vi.mock("next/font/google", () => {
   };
 });
 
-const { fontCSS, fontVariables } = await import("./fonts");
+const { fontCSS, fontVariables, fontWaitScript } = await import("./fonts");
 
 describe("store fonts", () => {
   it("adds nothing for the house fonts or an empty pick", () => {
@@ -60,5 +63,72 @@ describe("store fonts", () => {
       "--font-source-sans",
     ])
       expect(fontVariables).toContain(v);
+  });
+
+  it("waits only for picked fonts, by their own family name and the faces pages draw", () => {
+    expect(fontWaitScript({ heading: "house", body: "inter" })).toBeNull();
+    expect(fontWaitScript({ heading: "", body: "" })).toBeNull();
+    const script =
+      fontWaitScript({ heading: "playfair", body: "manrope" }) ?? "";
+    expect(script).toContain(
+      `["1em 'playfair'","300 1em 'playfair'","italic 1em 'playfair'","1em 'manrope'","500 1em 'manrope'"]`,
+    );
+    expect(script).not.toContain("Fallback");
+    expect(
+      fontWaitScript({ heading: 'x"</script>', body: "constructor" }),
+    ).toBeNull();
+  });
+
+  describe("while the fonts load", () => {
+    const real = Object.getOwnPropertyDescriptor(document, "fonts");
+    const html = document.documentElement.classList;
+    let loaded: () => void = () => {};
+    const run = (alreadyHere: boolean) => {
+      const arrived = new Promise((r) => (loaded = () => r([])));
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: { load: () => (alreadyHere ? Promise.resolve([]) : arrived) },
+      });
+      new Function(fontWaitScript({ heading: "playfair", body: "" }) ?? "")();
+    };
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      html.remove("fonts-pending", "fonts-wait");
+      document.body.inert = false;
+      if (real) Object.defineProperty(document, "fonts", real);
+      else Reflect.deleteProperty(document, "fonts");
+    });
+
+    it("hides the page at once and never shows the skeleton for fonts that are already here", async () => {
+      run(true);
+      expect(html.contains("fonts-pending")).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(html.contains("fonts-pending")).toBe(false);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(html.contains("fonts-wait")).toBe(false);
+    });
+
+    it("shows the skeleton after a moment, with the page inert, and lifts both when the fonts are in", async () => {
+      run(false);
+      await vi.advanceTimersByTimeAsync(150);
+      expect(html.contains("fonts-wait")).toBe(true);
+      expect(document.body.inert).toBe(true);
+      loaded();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(
+        html.contains("fonts-wait") || html.contains("fonts-pending"),
+      ).toBe(false);
+      expect(document.body.inert).toBe(false);
+    });
+
+    it("gives up after 3 seconds so a stuck font never blocks the page", async () => {
+      run(false);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(
+        html.contains("fonts-wait") || html.contains("fonts-pending"),
+      ).toBe(false);
+      expect(document.body.inert).toBe(false);
+    });
   });
 });

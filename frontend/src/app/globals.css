@@ -110,3 +110,9 @@
     outline-offset: 3px;
   }
 }
+
+/* While a font picked in Mission Control loads (lib/fonts.ts fontWaitScript): the page stays hidden, and after a
+   moment the font wait skeleton (site-shell.tsx) shows on its own. */
+html.fonts-pending body {
+  visibility: hidden;
+}
