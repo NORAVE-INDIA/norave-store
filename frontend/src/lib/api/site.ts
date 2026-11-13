@@ -19,6 +19,15 @@ export const siteSchema = z.object({
     social: z.array(z.object({ network: z.string(), label: z.string(), href })),
     note: z.string(),
   }),
+  // Customer care and the grievance officer, for the contact page. Empty until Mission Control publishes them.
+  contact: z
+    .object({
+      email: z.string(),
+      phone: z.string(),
+      hours: z.string(),
+      grievance: z.object({ name: z.string(), designation: z.string(), email: z.string(), phone: z.string() }),
+    })
+    .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
   home: z.object({
     eyebrow: z.string(),
     headline: z.string().min(1),

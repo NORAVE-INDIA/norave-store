@@ -17,6 +17,7 @@ type Site struct {
 	Announcement *Announcement `json:"announcement"`
 	Nav          []Link        `json:"nav"`
 	Footer       Footer        `json:"footer"`
+	Contact      Contact       `json:"contact"`
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
 	Preview      bool          `json:"preview"`
@@ -34,6 +35,23 @@ type Announcement struct {
 	Text   string `json:"text"`
 	Href   string `json:"href,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
+}
+
+// Contact is how shoppers reach the store, shown on its contact page: customer care and the grievance officer the
+// e-commerce rules ask every online seller to name. Empty until Mission Control publishes it.
+type Contact struct {
+	Email     string    `json:"email"`
+	Phone     string    `json:"phone"`
+	Hours     string    `json:"hours"`
+	Grievance Grievance `json:"grievance"`
+}
+
+// Grievance is the grievance officer: who handles complaints, their role and how to reach them.
+type Grievance struct {
+	Name        string `json:"name"`
+	Designation string `json:"designation"`
+	Email       string `json:"email"`
+	Phone       string `json:"phone"`
 }
 
 // Footer holds link columns, social links and the closing note.
