@@ -8,6 +8,17 @@ CREATE SCHEMA catalog_public;
 CREATE SCHEMA content_public;
 CREATE SCHEMA vault;
 
+CREATE TABLE catalog_public.clothing_rail_v1 (
+  product_id uuid,
+  position integer,
+  hang text,
+  front_variants jsonb,
+  front_width integer,
+  front_height integer,
+  back_variants jsonb,
+  side_variants jsonb
+);
+
 CREATE TABLE catalog_public.product_images_v1 (
   product_id uuid,
   position integer,
@@ -35,16 +46,6 @@ CREATE TABLE catalog_public.products_v1 (
   name text,
   description text,
   updated_at timestamp with time zone
-);
-
-CREATE TABLE catalog_public.rail_pictures_v1 (
-  product_id uuid,
-  hang text,
-  front_variants jsonb,
-  front_width integer,
-  front_height integer,
-  back_variants jsonb,
-  side_variants jsonb
 );
 
 CREATE TABLE catalog_public.trending_v1 (

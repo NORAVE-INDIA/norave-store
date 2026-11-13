@@ -45,11 +45,12 @@ WHERE id = ANY(sqlc.arg(ids)::uuid[])
 -- The trending rail's switch, words and style (one row).
 SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2;
 
--- name: ListRailPictures :many
--- The clothing rail cut-outs of the pieces on the live rail.
-SELECT product_id, hang, front_variants, front_width, front_height, back_variants, side_variants
-FROM catalog_public.rail_pictures_v1
-WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]);
+-- name: ListClothingRail :many
+-- The clothing rail's own live products in rail order, with their cut-outs (none hangs the normal photo). Empty
+-- while the rail is switched off.
+SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants
+FROM catalog_public.clothing_rail_v1
+ORDER BY position;
 
 -- name: ListTrendingIDs :many
 -- Starred live products in rail order. Empty while the rail is switched off.

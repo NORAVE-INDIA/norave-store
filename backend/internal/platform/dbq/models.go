@@ -24,6 +24,17 @@ type AnalyticsEvent struct {
 	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
 }
 
+type CatalogPublicClothingRailV1 struct {
+	ProductID     pgtype.UUID `json:"product_id"`
+	Position      *int32      `json:"position"`
+	Hang          *string     `json:"hang"`
+	FrontVariants []byte      `json:"front_variants"`
+	FrontWidth    *int32      `json:"front_width"`
+	FrontHeight   *int32      `json:"front_height"`
+	BackVariants  []byte      `json:"back_variants"`
+	SideVariants  []byte      `json:"side_variants"`
+}
+
 type CatalogPublicProductImagesV1 struct {
 	ProductID pgtype.UUID `json:"product_id"`
 	Position  *int32      `json:"position"`
@@ -51,16 +62,6 @@ type CatalogPublicProductsV1 struct {
 	Name        *string            `json:"name"`
 	Description *string            `json:"description"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
-type CatalogPublicRailPicturesV1 struct {
-	ProductID     pgtype.UUID `json:"product_id"`
-	Hang          *string     `json:"hang"`
-	FrontVariants []byte      `json:"front_variants"`
-	FrontWidth    *int32      `json:"front_width"`
-	FrontHeight   *int32      `json:"front_height"`
-	BackVariants  []byte      `json:"back_variants"`
-	SideVariants  []byte      `json:"side_variants"`
 }
 
 type CatalogPublicTrendingV1 struct {

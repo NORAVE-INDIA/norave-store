@@ -28,7 +28,7 @@ type Store interface {
 	ListCatalogLooks(ctx context.Context, productIds []pgtype.UUID) ([]dbq.ListCatalogLooksRow, error)
 	ListCatalogProductsByIDs(ctx context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogProductsByIDsRow, error)
 	GetTrendingRail(ctx context.Context) (dbq.ContentPublicTrendingRailV2, error)
-	ListRailPictures(ctx context.Context, productIds []pgtype.UUID) ([]dbq.CatalogPublicRailPicturesV1, error)
+	ListClothingRail(ctx context.Context) ([]dbq.CatalogPublicClothingRailV1, error)
 	ListTrendingIDs(ctx context.Context) ([]pgtype.UUID, error)
 }
 

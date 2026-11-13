@@ -1,3 +1,4 @@
+import { ClothingRail } from "@/components/sections/clothing-rail/clothing-rail";
 import { TrendingRail } from "@/components/sections/trending-rail/trending-rail";
 import { Ticker } from "@/components/shared/ticker";
 import { FeaturedProduct } from "@/features/home/featured-product";
@@ -17,7 +18,8 @@ export default async function HomePage() {
       <Ticker items={products.map((p) => p.name)} />
       {first ? <FeaturedProduct card={first} /> : null}
       <ProductGrid products={first?.image ? rest : products} />
-      {trending?.enabled && trending.items.length > 0 ? <TrendingRail rail={trending} /> : null}
+      {/* Mission Control switches the rail on or off and picks its style: the 3D hanging rail or the clothing rail. */}
+      {trending?.enabled && trending.items.length > 0 ? trending.style === "clothing" ? <ClothingRail rail={trending} /> : <TrendingRail rail={trending} /> : null}
     </>
   );
 }

@@ -21,6 +21,9 @@
   --color-overlay: var(--overlay);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  /* The house leather, from the hat: tan for hangers and tags, dark for straps. */
+  --color-leather: var(--hat-band);
+  --color-leather-dark: var(--hat-felt);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 

@@ -265,24 +265,26 @@ func (q *Queries) ListCatalogVariants(ctx context.Context, productIds []pgtype.U
 	return items, nil
 }
 
-const listRailPictures = `-- name: ListRailPictures :many
-SELECT product_id, hang, front_variants, front_width, front_height, back_variants, side_variants
-FROM catalog_public.rail_pictures_v1
-WHERE product_id = ANY($1::uuid[])
+const listClothingRail = `-- name: ListClothingRail :many
+SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants
+FROM catalog_public.clothing_rail_v1
+ORDER BY position
 `
 
-// The clothing rail cut-outs of the pieces on the live rail.
-func (q *Queries) ListRailPictures(ctx context.Context, productIds []pgtype.UUID) ([]CatalogPublicRailPicturesV1, error) {
-	rows, err := q.db.Query(ctx, listRailPictures, productIds)
+// The clothing rail's own live products in rail order, with their cut-outs (none hangs the normal photo). Empty
+// while the rail is switched off.
+func (q *Queries) ListClothingRail(ctx context.Context) ([]CatalogPublicClothingRailV1, error) {
+	rows, err := q.db.Query(ctx, listClothingRail)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CatalogPublicRailPicturesV1{}
+	items := []CatalogPublicClothingRailV1{}
 	for rows.Next() {
-		var i CatalogPublicRailPicturesV1
+		var i CatalogPublicClothingRailV1
 		if err := rows.Scan(
 			&i.ProductID,
+			&i.Position,
 			&i.Hang,
 			&i.FrontVariants,
 			&i.FrontWidth,

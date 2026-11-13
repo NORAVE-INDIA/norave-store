@@ -14,6 +14,9 @@ func mcPublicColumns() []Column {
 			cols = append(cols, Column{Schema: schema, Table: table, Name: pairs[i], Type: pairs[i+1]})
 		}
 	}
+	add("catalog_public", "clothing_rail_v1",
+		"product_id", "uuid", "position", "integer", "hang", "text", "front_variants", "jsonb", "front_width", "integer",
+		"front_height", "integer", "back_variants", "jsonb", "side_variants", "jsonb")
 	add("catalog_public", "products_v1",
 		"id", "uuid", "slug", "text", "name", "text", "description", "text",
 		"updated_at", "timestamp with time zone")
@@ -30,9 +33,6 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "product_looks_v1",
 		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb", "piece_product_ids", "uuid[]")
-	add("catalog_public", "rail_pictures_v1",
-		"product_id", "uuid", "hang", "text", "front_variants", "jsonb", "front_width", "integer", "front_height", "integer",
-		"back_variants", "jsonb", "side_variants", "jsonb")
 	add("catalog_public", "trending_v1", "product_id", "uuid", "position", "integer")
 	add("content_public", "site_v1",
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")

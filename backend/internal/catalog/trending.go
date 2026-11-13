@@ -16,11 +16,11 @@ import (
 
 // The trending rail (S6b): the products starred in Mission Control, hung on a rail on the home page.
 
-// RailCutouts are the see-through pictures a piece hangs with on the clothing rail (S6g), and what it hangs
-// from: a shoulder hanger (clothes) or a leather strap (anything else). Back and side are optional.
+// RailCutouts say how a piece hangs on the clothing rail (S6g): from a shoulder hanger (clothes) or a leather
+// strap (anything else), as its see-through cut-outs. A nil front hangs the normal photo in a leather frame.
 type RailCutouts struct {
 	Hang  string `json:"hang"`
-	Front Image  `json:"front"`
+	Front *Image `json:"front"`
 	Back  *Image `json:"back"`
 	Side  *Image `json:"side"`
 }
@@ -63,8 +63,17 @@ func (s *Service) trending(ctx context.Context) (Trending, error) {
 	if !out.Enabled {
 		return out, nil
 	}
-	ids, err := s.store.ListTrendingIDs(ctx)
-	if err != nil {
+	// Each rail has its own products: the starred ones on the hanging rail, the clothing rail's own list on it.
+	var ids []pgtype.UUID
+	var clothing []dbq.CatalogPublicClothingRailV1
+	if out.Style == "clothing" {
+		if clothing, err = s.store.ListClothingRail(ctx); err != nil {
+			return Trending{}, fmt.Errorf("list clothing rail: %w", err)
+		}
+		for _, r := range clothing {
+			ids = append(ids, r.ProductID)
+		}
+	} else if ids, err = s.store.ListTrendingIDs(ctx); err != nil {
 		return Trending{}, fmt.Errorf("list trending: %w", err)
 	}
 	if len(ids) == 0 {
@@ -78,12 +87,7 @@ func (s *Service) trending(ctx context.Context) (Trending, error) {
 	if err != nil {
 		return Trending{}, err
 	}
-	cutouts := map[pgtype.UUID]*RailCutouts{}
-	if out.Style == "clothing" {
-		if cutouts, err = s.railCutouts(ctx, ids, named); err != nil {
-			return Trending{}, err
-		}
-	}
+	cutouts := s.railCutouts(clothing, named)
 	byID := map[pgtype.UUID]TrendingItem{}
 	for _, n := range named {
 		vs := variants[n.ID]
@@ -121,39 +125,33 @@ func railStyle(s *string) string {
 	return "hanging"
 }
 
-// railCutouts reads the clothing rail pictures of the pieces on the rail, by product. A piece without a usable
-// front picture has no entry.
-func (s *Service) railCutouts(ctx context.Context, ids []pgtype.UUID, named []dbq.ListCatalogProductsByIDsRow) (map[pgtype.UUID]*RailCutouts, error) {
-	rows, err := s.store.ListRailPictures(ctx, ids)
-	if err != nil {
-		return nil, fmt.Errorf("list rail pictures: %w", err)
-	}
+// railCutouts turns the clothing rail's rows into how each piece hangs, by product.
+func (s *Service) railCutouts(rows []dbq.CatalogPublicClothingRailV1, named []dbq.ListCatalogProductsByIDsRow) map[pgtype.UUID]*RailCutouts {
 	names := map[pgtype.UUID]string{}
 	for _, n := range named {
 		names[n.ID] = str(n.Name)
 	}
 	out := map[pgtype.UUID]*RailCutouts{}
 	for _, r := range rows {
-		w, h := int(i32(r.FrontWidth)), int(i32(r.FrontHeight))
-		name := names[r.ProductID]
-		front := buildLookImage(s.mediaBase, name, w, h, r.FrontVariants)
-		if front == nil {
-			continue
-		}
-		c := &RailCutouts{Hang: "strap", Front: *front}
+		c := &RailCutouts{Hang: "strap"}
 		if str(r.Hang) == "hanger" {
 			c.Hang = "hanger"
 		}
+		w, h := int(i32(r.FrontWidth)), int(i32(r.FrontHeight))
+		name := names[r.ProductID]
+		if len(r.FrontVariants) > 0 {
+			c.Front = buildLookImage(s.mediaBase, name, w, h, r.FrontVariants)
+		}
 		// The back and side share the front's canvas, so they take its size.
-		if len(r.BackVariants) > 0 {
+		if c.Front != nil && len(r.BackVariants) > 0 {
 			c.Back = buildLookImage(s.mediaBase, name+", back", w, h, r.BackVariants)
 		}
-		if len(r.SideVariants) > 0 {
+		if c.Front != nil && len(r.SideVariants) > 0 {
 			c.Side = buildLookImage(s.mediaBase, name+", side", w, h, r.SideVariants)
 		}
 		out[r.ProductID] = c
 	}
-	return out, nil
+	return out
 }
 
 func i32(p *int32) int32 {
