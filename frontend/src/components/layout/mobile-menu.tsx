@@ -1,12 +1,17 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { SiteLink } from "@/lib/api/site";
+
+/** An outside address opens a new tab and says so. */
+function outside(item: SiteLink) {
+  return item.href.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer", "aria-label": `${item.label} (opens in a new tab)` } : {};
+}
 
 type MobileMenuProps = {
   brandName: string;
@@ -49,9 +54,11 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
                 <Link
                   href={item.href}
                   onClick={close}
-                  className="flex min-h-14 items-center border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
+                  {...outside(item)}
+                  className="flex min-h-14 items-center gap-2 border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
                 >
                   {item.label}
+                  {item.href.startsWith("https://") ? <ArrowUpRight aria-hidden strokeWidth={1.25} className="size-4 text-muted-foreground" /> : null}
                 </Link>
               </li>
             ))}
@@ -63,6 +70,7 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
                   <Link
                     href={item.href}
                     onClick={close}
+                    {...outside(item)}
                     className="tracking-label flex min-h-11 items-center text-xs uppercase text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
                   >
                     {item.label}

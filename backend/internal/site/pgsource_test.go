@@ -62,6 +62,16 @@ func TestDecode(t *testing.T) {
 					t.Fatalf("hidden links shown: %+v", c)
 				}
 			}, false},
+		{"switched off menu links are left out", `{"brand":{"name":"NORAVE"},"nav":[{"label":"Home","href":"/"},{"label":"Hats","href":"/collections/hats","hidden":true}]}`,
+			func(t *testing.T, s Site) {
+				if len(s.Nav) != 1 || s.Nav[0].Label != "Home" {
+					t.Fatalf("menu: %+v", s.Nav)
+				}
+				b, _ := json.Marshal(s.Nav)
+				if strings.Contains(string(b), "hidden") {
+					t.Fatalf("hidden sent to shoppers: %s", b)
+				}
+			}, false},
 		{"a switched off announcement is left out, and so is one with no words", `{"brand":{"name":"NORAVE"},"announcement":{"text":"New season","href":"/","hidden":true}}`,
 			func(t *testing.T, s Site) {
 				if s.Announcement != nil {
