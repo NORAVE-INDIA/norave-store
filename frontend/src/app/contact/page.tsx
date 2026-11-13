@@ -3,8 +3,15 @@ import { notFound } from "next/navigation";
 
 import { RetryButton } from "@/components/layout/retry-button";
 import { loadSite, type Site } from "@/lib/api/site";
+import { socialMetadata } from "@/lib/seo/meta";
 
-export const metadata: Metadata = { title: "Contact", description: "Write to customer care, or reach the grievance officer.", alternates: { canonical: "/contact" } };
+export async function generateMetadata(): Promise<Metadata> {
+  const result = await loadSite();
+  const brand = result.state === "ready" ? result.site.brand.name : "";
+  const title = "Contact";
+  const description = brand ? `Write to ${brand} customer care for help with an order, or reach the grievance officer.` : "Write to customer care for help with an order, or reach the grievance officer.";
+  return { title, description, alternates: { canonical: "/contact" }, ...socialMetadata({ siteName: brand || title, title, description, url: "/contact", images: [] }) };
+}
 
 /** A phone number as a link the phone can dial: digits and a leading plus only. */
 const dial = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;

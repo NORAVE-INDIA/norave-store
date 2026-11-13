@@ -4,16 +4,28 @@ import { notFound } from "next/navigation";
 import { RetryButton } from "@/components/layout/retry-button";
 import { ProductDetail } from "@/features/products/product-detail";
 import { loadProduct } from "@/lib/api/products-load";
+import { loadSite } from "@/lib/api/site";
+import { plainDescription, shareImages, socialMetadata } from "@/lib/seo/meta";
 
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const result = await loadProduct(slug);
   if (result.state !== "ready") return { title: "Product", robots: { index: false } };
   const { product } = result;
+  const site = await loadSite();
+  const description = plainDescription(product.description);
+  const url = `/products/${product.slug}`;
   return {
     title: product.name,
-    description: product.description.slice(0, 160) || undefined,
-    alternates: { canonical: `/products/${product.slug}` },
+    description: description || undefined,
+    alternates: { canonical: url },
+    ...socialMetadata({
+      siteName: site.state === "ready" ? site.site.brand.name : product.name,
+      title: product.name,
+      description,
+      url,
+      images: shareImages(product.images),
+    }),
   };
 }
 
