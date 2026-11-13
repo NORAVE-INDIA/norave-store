@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { Wordmark } from "@/components/shared/wordmark";
@@ -18,9 +19,15 @@ export function SiteFooter({ site }: { site: Site }) {
                     href={s.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="tracking-label inline-flex min-h-11 items-center text-[0.7rem] uppercase text-muted-foreground hover:text-foreground"
+                    aria-label={`${s.label} (opens in a new tab)`}
+                    className="group tracking-label inline-flex min-h-11 items-center gap-1.5 text-[0.7rem] uppercase text-muted-foreground transition-colors duration-(--duration-base) hover:text-foreground"
                   >
                     {s.label}
+                    <ArrowUpRight
+                      aria-hidden
+                      strokeWidth={1.5}
+                      className="size-3 transition-transform duration-(--duration-base) ease-(--ease-soft) group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    />
                   </a>
                 </li>
               ))}
@@ -32,10 +39,10 @@ export function SiteFooter({ site }: { site: Site }) {
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
             {footer.columns.map((col) => (
               <nav key={col.title} aria-label={col.title}>
-                <h2 className="tracking-label mb-3 text-[0.65rem] uppercase text-muted-foreground">{col.title}</h2>
+                <h2 className="tracking-label mb-3 text-[0.7rem] uppercase text-muted-foreground">{col.title}</h2>
                 <ul>
-                  {col.links.map((l) => (
-                    <li key={l.href}>
+                  {col.links.map((l, i) => (
+                    <li key={`${i}-${l.href}`}>
                       <Link
                         href={l.href}
                         className="inline-flex min-h-11 items-center text-sm text-foreground underline-offset-4 hover:underline sm:min-h-9"
@@ -53,7 +60,7 @@ export function SiteFooter({ site }: { site: Site }) {
 
       <div className="border-t border-border">
         <div className="container-page py-6">
-          <p className="text-xs text-muted-foreground">{footer.note}</p>
+          <p className="max-w-prose text-xs text-pretty text-muted-foreground">{footer.note}</p>
         </div>
       </div>
     </footer>
