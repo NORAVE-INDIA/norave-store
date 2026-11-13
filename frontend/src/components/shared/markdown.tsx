@@ -33,13 +33,15 @@ const SCHEMA = {
 
 const LINK = "underline decoration-current/40 decoration-1 underline-offset-[0.22em] transition-[text-decoration-color] duration-(--duration-base) hover:decoration-current";
 
+// Lists keep their markers inside the line, so they follow the text around them: centred in the phone hero,
+// left aligned on desktop and in the footer.
 const COMPONENTS: Components = {
   p: ({ children }) => <p>{children}</p>,
   strong: ({ children }) => <strong className="font-medium">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
-  ul: ({ children }) => <ul className="list-disc space-y-1 pl-[1.2em] text-left marker:text-current/50">{children}</ul>,
+  ul: ({ children }) => <ul className="list-inside list-disc space-y-1 marker:text-current/50">{children}</ul>,
   ol: ({ children, start }) => (
-    <ol start={start} className="list-decimal space-y-1 pl-[1.4em] text-left marker:text-current/60">
+    <ol start={start} className="list-inside list-decimal space-y-1 marker:text-current/60">
       {children}
     </ol>
   ),
