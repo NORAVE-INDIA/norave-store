@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,11 +21,22 @@ import (
 // (anything else) or "photo" when the cut-outs show their own hanger and hook. A nil front hangs the normal photo
 // in a leather frame.
 type RailCutouts struct {
-	Hang  string `json:"hang"`
-	Front *Image `json:"front"`
-	Back  *Image `json:"back"`
-	Side  *Image `json:"side"`
+	Hang  string     `json:"hang"`
+	Front *Image     `json:"front"`
+	Back  *Image     `json:"back"`
+	Side  *Image     `json:"side"`
+	Model *RailModel `json:"model"`
 }
+
+// RailModel is a piece's real 3D model (one GLB file), shown instead of the cut-outs. Credit names its maker and
+// licence, and must be shown with it.
+type RailModel struct {
+	URL    string `json:"url"`
+	Credit string `json:"credit"`
+}
+
+// modelKey is the only shape a model key may have; anything else is ignored rather than sent to a browser.
+var modelKey = regexp.MustCompile(`^models/[0-9a-f-]{36}/[0-9a-f]{16}\.glb$`)
 
 // TrendingItem is one piece on the rail: its card, the sizes on sale and, on the clothing rail, its cut-outs
 // (nil hangs the normal photo in a frame).
@@ -149,6 +161,9 @@ func (s *Service) railCutouts(rows []dbq.CatalogPublicClothingRailV1, named []db
 		}
 		if c.Front != nil && len(r.SideVariants) > 0 {
 			c.Side = buildLookImage(s.mediaBase, name+", side", w, h, r.SideVariants)
+		}
+		if k := str(r.ModelKey); modelKey.MatchString(k) && s.mediaBase != "" {
+			c.Model = &RailModel{URL: s.mediaBase + "/" + k, Credit: str(r.ModelCredit)}
 		}
 		out[r.ProductID] = c
 	}

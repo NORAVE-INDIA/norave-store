@@ -54,7 +54,7 @@ export function ClothingRail({ rail }: { rail: Trending }) {
   const [sheetSide, setSheetSide] = useState<"right" | "bottom">("right");
   /** The piece in the middle of the swipe strip on a phone. */
   const [centre, setCentre] = useState(0);
-  const sideWidths = useMemo(() => items.map((it) => (it.rail?.side ? SIDE_WIDTH.side : SIDE_WIDTH.turned)), [items]);
+  const sideWidths = useMemo(() => items.map((it) => (it.rail?.side || it.rail?.model ? SIDE_WIDTH.side : SIDE_WIDTH.turned)), [items]);
   // What the frame loop reads, kept current after each render without re-creating the loop.
   const live = useRef<SceneLive>({ layout, sideWidths, still });
   useLayoutEffect(() => {

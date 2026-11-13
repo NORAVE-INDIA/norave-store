@@ -7,11 +7,12 @@ import { CatmullRomCurve3, DoubleSide, type Group, type Material, PlaneGeometry,
 import type { ProductImage } from "@/lib/api/products";
 import type { TrendingItem } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
-import { canvasURL, priceTag } from "@/lib/three/rail-bits";
+import { canvasURL, modelURL, priceTag } from "@/lib/three/rail-bits";
 import { Studio, useLeather } from "@/lib/three/studio";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 
 import { ASPECT, clamp, type Layout, REST, type Sim, VB_H } from "./clothing-physics";
+import { ModelBoundary, ModelPiece } from "./clothing-model";
 
 /**
  * The clothing rail in 3D (S6g), lit like the hat and the hanging rail: a brushed metal rail, and on it each
@@ -193,6 +194,18 @@ function Tag({ text, u, colours }: { text: string; u: number; colours: Colours }
   );
 }
 
+/** What a model piece shows while its model loads, or if it cannot: its front cut-out, or its photo on a board. */
+function PictureFallback({ item, u, area, colours }: { item: TrendingItem; u: number; area: Area; colours: Colours }) {
+  const front = item.rail?.front ?? null;
+  const none = useRef<Material[]>([]);
+  if (!front) return <FramedPhoto image={item.image} u={u} colour={colours.dark} />;
+  return (
+    <Suspense fallback={null}>
+      <CutoutFace image={front} u={u} area={area} fades={none} />
+    </Suspense>
+  );
+}
+
 type PieceProps = { item: TrendingItem; index: number; u: number; k: number; colours: Colours; sim: React.RefObject<Sim>; live: React.RefObject<SceneLive> };
 
 /** One piece, placed every frame from the rail's physics. */
@@ -209,6 +222,9 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
   const front = rail?.front ?? null;
   const back = rail?.back ?? front;
   const area: Area = hang === "photo" ? { top: 0, height: VB_H } : hang === "hanger" ? { top: 25, height: VB_H - 25 } : { top: 78, height: VB_H - 78 };
+  // A 3D model has no hanger of its own, so it always hangs from ours: clothes just under the shoulder hanger.
+  const model = modelURL(rail?.model?.url);
+  const modelArea: Area = hang === "strap" ? { top: 78, height: VB_H - 78 } : { top: 32, height: VB_H - 32 };
 
   useFrame(() => {
     const s = sim.current;
@@ -233,8 +249,8 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
   return (
     <group ref={slot}>
       <group ref={swing}>
-        {hang !== "photo" || !front ? <Hook u={u} metal={colours.metal} /> : null}
-        {rail?.side && front ? (
+        {hang !== "photo" || !front || model ? <Hook u={u} metal={colours.metal} /> : null}
+        {rail?.side && front && !model ? (
           <group ref={side}>
             {hang === "hanger" ? <LeatherHanger u={u} colour={colours.tan} /> : hang === "strap" ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : null}
             <Suspense fallback={null}>
@@ -242,17 +258,28 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
             </Suspense>
           </group>
         ) : null}
-        <group ref={turn}>
-          {hang === "hanger" && front ? <LeatherHanger u={u} colour={colours.tan} /> : hang === "strap" || !front ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : null}
-          {front ? (
-            <Suspense fallback={null}>
-              <CutoutFace image={front} u={u} area={area} fades={turning} />
-              {back ? <CutoutFace image={back} u={u} area={area} back fades={turning} /> : null}
-            </Suspense>
-          ) : (
-            <FramedPhoto image={item.image} u={u} colour={colours.dark} />
-          )}
-        </group>
+        {model ? (
+          <group ref={turn}>
+            {hang === "strap" ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : <LeatherHanger u={u} colour={colours.tan} />}
+            <ModelBoundary fallback={<PictureFallback item={item} u={u} area={area} colours={colours} />}>
+              <Suspense fallback={<PictureFallback item={item} u={u} area={area} colours={colours} />}>
+                <ModelPiece url={model} u={u} area={modelArea} />
+              </Suspense>
+            </ModelBoundary>
+          </group>
+        ) : (
+          <group ref={turn}>
+            {hang === "hanger" && front ? <LeatherHanger u={u} colour={colours.tan} /> : hang === "strap" || !front ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : null}
+            {front ? (
+              <Suspense fallback={null}>
+                <CutoutFace image={front} u={u} area={area} fades={turning} />
+                {back ? <CutoutFace image={back} u={u} area={area} back fades={turning} /> : null}
+              </Suspense>
+            ) : (
+              <FramedPhoto image={item.image} u={u} colour={colours.dark} />
+            )}
+          </group>
+        )}
         <group ref={tag}>
           <Tag text={formatPrice(item.price_paise)} u={u} colours={colours} />
         </group>

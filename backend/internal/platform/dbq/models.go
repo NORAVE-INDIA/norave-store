@@ -33,6 +33,8 @@ type CatalogPublicClothingRailV1 struct {
 	FrontHeight   *int32      `json:"front_height"`
 	BackVariants  []byte      `json:"back_variants"`
 	SideVariants  []byte      `json:"side_variants"`
+	ModelKey      *string     `json:"model_key"`
+	ModelCredit   *string     `json:"model_credit"`
 }
 
 type CatalogPublicProductImagesV1 struct {

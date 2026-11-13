@@ -107,8 +107,10 @@ func (fakeStore) GetTrendingRail(context.Context) (dbq.ContentPublicTrendingRail
 func (fakeStore) ListClothingRail(context.Context) ([]dbq.CatalogPublicClothingRailV1, error) {
 	cut := []byte(`[{"ratio":"orig","width":640,"height":960,"key":"media/r/orig/640.webp"}]`)
 	return []dbq.CatalogPublicClothingRailV1{
-		{ProductID: uid(3), Position: ip(0), Hang: sp("hanger"), FrontVariants: cut, FrontWidth: ip(1600), FrontHeight: ip(2400), BackVariants: cut},
-		{ProductID: uid(2), Position: ip(1), Hang: sp("strap")},
+		{ProductID: uid(3), Position: ip(0), Hang: sp("hanger"), FrontVariants: cut, FrontWidth: ip(1600), FrontHeight: ip(2400), BackVariants: cut,
+			ModelKey: sp("models/01a1cf29-1747-7000-8000-000000000003/0123456789abcdef.glb"), ModelCredit: sp("3D model by Ann, CC BY 4.0")},
+		// A key of the wrong shape is never sent to a browser.
+		{ProductID: uid(2), Position: ip(1), Hang: sp("strap"), ModelKey: sp("../secrets/x.glb")},
 	}, nil
 }
 
@@ -254,7 +256,10 @@ func TestTrendingClothingRail(t *testing.T) {
 	if g == nil || g.Hang != "hanger" || g.Front == nil || g.Back == nil || g.Side != nil || !strings.Contains(g.Front.Sources[0].Src, "media/r/orig/640.webp") {
 		t.Fatalf("gamma hangs as its cut-outs on a hanger: %+v", g)
 	}
-	if b == nil || b.Hang != "strap" || b.Front != nil {
+	if g.Model == nil || !strings.HasSuffix(g.Model.URL, "/models/01a1cf29-1747-7000-8000-000000000003/0123456789abcdef.glb") || g.Model.Credit != "3D model by Ann, CC BY 4.0" {
+		t.Fatalf("gamma hangs as its 3D model, with its credit: %+v", g.Model)
+	}
+	if b == nil || b.Hang != "strap" || b.Front != nil || b.Model != nil {
 		t.Fatalf("beta hangs as its photo in a frame, on a strap: %+v", b)
 	}
 }

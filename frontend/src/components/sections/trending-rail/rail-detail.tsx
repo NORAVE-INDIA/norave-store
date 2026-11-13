@@ -65,6 +65,7 @@ export function RailDetail({ item, index, total, side, onClose, returnFocus }: P
                 View product
                 <ArrowUpRight aria-hidden className="size-4 transition-transform duration-(--duration-base) ease-(--ease-soft) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
+              {item.rail?.model?.credit ? <p className="text-xs text-muted-foreground">{item.rail.model.credit}</p> : null}
             </div>
           </div>
         ) : null}

@@ -48,7 +48,7 @@ SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2;
 -- name: ListClothingRail :many
 -- The clothing rail's own live products in rail order, with their cut-outs (none hangs the normal photo). Empty
 -- while the rail is switched off.
-SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants
+SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants, model_key, model_credit
 FROM catalog_public.clothing_rail_v1
 ORDER BY position;
 

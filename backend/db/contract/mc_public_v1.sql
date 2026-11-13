@@ -16,7 +16,9 @@ CREATE TABLE catalog_public.clothing_rail_v1 (
   front_width integer,
   front_height integer,
   back_variants jsonb,
-  side_variants jsonb
+  side_variants jsonb,
+  model_key text,
+  model_credit text
 );
 
 CREATE TABLE catalog_public.product_images_v1 (

@@ -28,6 +28,16 @@ export function priceTag(text: string, paper: string, ink: string): CanvasTextur
   return tex;
 }
 
+/** A clothing rail 3D model's address through the store's own media route, for the same reason as photos. */
+export function modelURL(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return `/media${new URL(url).pathname}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A photo's address through the store's own media route, so the canvas may read its pixels (the media host does
  * not allow other sites to). Takes the smallest file at least `width` wide.

@@ -13,6 +13,8 @@ export const railCutoutsSchema = z.object({
   front: imageSchema.nullable(),
   back: imageSchema.nullable(),
   side: imageSchema.nullable(),
+  /** A real 3D model (one GLB file), shown instead of the cut-outs. Its credit must be shown with it. */
+  model: z.object({ url: z.string(), credit: z.string().default("") }).nullable().catch(null).default(null),
 });
 export type RailCutouts = z.infer<typeof railCutoutsSchema>;
 

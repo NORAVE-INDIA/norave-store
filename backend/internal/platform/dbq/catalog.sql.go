@@ -266,7 +266,7 @@ func (q *Queries) ListCatalogVariants(ctx context.Context, productIds []pgtype.U
 }
 
 const listClothingRail = `-- name: ListClothingRail :many
-SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants
+SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants, model_key, model_credit
 FROM catalog_public.clothing_rail_v1
 ORDER BY position
 `
@@ -291,6 +291,8 @@ func (q *Queries) ListClothingRail(ctx context.Context) ([]CatalogPublicClothing
 			&i.FrontHeight,
 			&i.BackVariants,
 			&i.SideVariants,
+			&i.ModelKey,
+			&i.ModelCredit,
 		); err != nil {
 			return nil, err
 		}
