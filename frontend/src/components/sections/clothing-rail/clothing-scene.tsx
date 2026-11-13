@@ -194,7 +194,7 @@ function Tag({ text, u, colours }: { text: string; u: number; colours: Colours }
   );
 }
 
-/** What a model piece shows while its model loads, or if it cannot: its front cut-out, or its photo on a board. */
+/** What a model piece shows if its model cannot load: its front cut-out, or its photo on a board. */
 function PictureFallback({ item, u, area, colours }: { item: TrendingItem; u: number; area: Area; colours: Colours }) {
   const front = item.rail?.front ?? null;
   const none = useRef<Material[]>([]);
@@ -262,7 +262,9 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
           <group ref={turn}>
             {hang === "strap" ? <LeatherStrap u={u} colour={colours.dark} metal={colours.metal} /> : <LeatherHanger u={u} colour={colours.tan} />}
             <ModelBoundary fallback={<PictureFallback item={item} u={u} area={area} colours={colours} />}>
-              <Suspense fallback={<PictureFallback item={item} u={u} area={area} colours={colours} />}>
+              {/* Pictures or the model, never both: while it loads only the hanger shows. Only a model that
+                  cannot load at all falls back to the pictures, so the rail never has a gap. */}
+              <Suspense fallback={null}>
                 <ModelPiece url={model} u={u} area={modelArea} />
               </Suspense>
             </ModelBoundary>
