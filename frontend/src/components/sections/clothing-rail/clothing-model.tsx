@@ -1,7 +1,7 @@
 "use client";
 
 import { useLoader } from "@react-three/fiber";
-import { Component, type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 import { Box3, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -34,17 +34,4 @@ export function ModelPiece({ url, u, area }: { url: string; u: number; area: Mod
       </group>
     </group>
   );
-}
-
-/** Shows the fallback (the piece's pictures) when its model cannot be loaded, instead of losing the whole rail. */
-export class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
 }

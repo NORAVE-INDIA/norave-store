@@ -117,6 +117,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_SITE_URL=${{ env.PUBLIC_URL }}
             NEXT_PUBLIC_API_URL=${{ env.PUBLIC_URL }}
+            NEXT_PUBLIC_MEDIA_BASE_URL=${{ env.MEDIA_URL }}
           cache-from: type=gha,scope=store-web
           cache-to: type=gha,mode=max,scope=store-web
 
@@ -159,3 +160,13 @@ jobs:
             echo "$svc direct: $code"
             test "$code" = 403
           done
+
+      - name: Product photos load through the store
+        run: |
+          # The 3D rails read photos through the store's own media route. If it refuses them, the
+          # home page breaks in the browser while the server still answers 200, so check it here.
+          key=$(curl -s "$PUBLIC_URL/" | grep -oE 'media/[0-9a-f-]{36}/v[0-9]+-[0-9a-f]{8}/[0-9a-z]{2,8}/[0-9]{2,4}\.(webp|jpg)' | head -1)
+          if [ -z "$key" ]; then echo "No product photo on the home page, nothing to check"; exit 0; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/media/$key")
+          echo "photo through the store: $code"
+          test "$code" = 200

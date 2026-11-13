@@ -6,6 +6,7 @@ import { ExtrudeGeometry, type Group, Shape, SRGBColorSpace, type Texture, Textu
 
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 import { canvasURL, priceTag } from "@/lib/three/rail-bits";
+import { LoadBoundary } from "@/lib/three/load-boundary";
 import { Studio, useLeather } from "@/lib/three/studio";
 import type { TrendingItem } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
@@ -109,9 +110,11 @@ const Piece = memo(function Piece({ item, index, colours, board, onPart }: Piece
             <meshStandardMaterial color={colours.band} roughness={0.3} metalness={0.85} envMapIntensity={1.2} />
           </mesh>
           {url ? (
-            <Suspense fallback={null}>
-              <Photo url={url} />
-            </Suspense>
+            <LoadBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <Photo url={url} />
+              </Suspense>
+            </LoadBoundary>
           ) : null}
         </group>
       </group>
@@ -180,9 +183,11 @@ export function RailScene({ items, state, onLayout, className }: { items: Trendi
         <directionalLight position={[2.5, 4, 3]} intensity={1.6} />
         <directionalLight position={[-3, 2, -2]} intensity={1.4} />
         <Studio />
-        <Suspense fallback={null}>
-          <Rail items={items} state={state} colours={colours} onLayout={onLayout} />
-        </Suspense>
+        <LoadBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <Rail items={items} state={state} colours={colours} onLayout={onLayout} />
+          </Suspense>
+        </LoadBoundary>
       </Canvas>
     </div>
   );
