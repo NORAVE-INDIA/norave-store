@@ -28,10 +28,12 @@ type Brand struct {
 	Tagline string `json:"tagline"`
 }
 
-// Announcement is the thin bar above the header.
+// Announcement is the thin bar above the header. Its text is a Markdown line (bold and italic). Hidden marks a bar
+// switched off in Mission Control with its words kept; it is dropped when the site is read.
 type Announcement struct {
-	Text string `json:"text"`
-	Href string `json:"href,omitempty"`
+	Text   string `json:"text"`
+	Href   string `json:"href,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"`
 }
 
 // Footer holds link columns, social links and the closing note.

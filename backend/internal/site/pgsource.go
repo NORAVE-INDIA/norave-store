@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -61,6 +62,10 @@ func Decode(payload []byte) (Site, error) {
 	}
 	if s.Footer.Social == nil {
 		s.Footer.Social = []SocialLink{}
+	}
+	// A bar switched off in Mission Control, or one with no words, is left out.
+	if a := s.Announcement; a != nil && (a.Hidden || strings.TrimSpace(a.Text) == "") {
+		s.Announcement = nil
 	}
 	// Links switched off in Mission Control are left out, and so is a column whose links are all switched off.
 	columns := make([]FooterColumn, 0, len(s.Footer.Columns))
