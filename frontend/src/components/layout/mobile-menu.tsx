@@ -8,6 +8,11 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { SiteLink } from "@/lib/api/site";
 
+/** An outside address opens a new tab and says so. */
+function outside(item: SiteLink) {
+  return item.href.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer", "aria-label": `${item.label} (opens in a new tab)` } : {};
+}
+
 type MobileMenuProps = {
   brandName: string;
   nav: SiteLink[];
@@ -49,6 +54,7 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
                 <Link
                   href={item.href}
                   onClick={close}
+                  {...outside(item)}
                   className="flex min-h-14 items-center border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
                 >
                   {item.label}
@@ -63,6 +69,7 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
                   <Link
                     href={item.href}
                     onClick={close}
+                    {...outside(item)}
                     className="tracking-label flex min-h-11 items-center text-xs uppercase text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
                   >
                     {item.label}
