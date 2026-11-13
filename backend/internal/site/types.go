@@ -18,6 +18,7 @@ type Site struct {
 	Nav          []Link        `json:"nav"`
 	Footer       Footer        `json:"footer"`
 	Contact      Contact       `json:"contact"`
+	Fonts        Fonts         `json:"fonts"`
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
 	Preview      bool          `json:"preview"`
@@ -44,6 +45,13 @@ type Contact struct {
 	Phone     string    `json:"phone"`
 	Hours     string    `json:"hours"`
 	Grievance Grievance `json:"grievance"`
+}
+
+// Fonts is the heading font and body font Mission Control picked, by key from the set the store bundles
+// (frontend src/lib/fonts.ts). Empty or unknown keys mean the house fonts.
+type Fonts struct {
+	Heading string `json:"heading"`
+	Body    string `json:"body"`
 }
 
 // Grievance is the grievance officer: who handles complaints, their role and how to reach them.

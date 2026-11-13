@@ -210,3 +210,14 @@ func TestDecodeContact(t *testing.T) {
 		t.Errorf("a site published before contact details should read as empty: %+v %v", old.Contact, err)
 	}
 }
+
+func TestDecodeFonts(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"fonts":{"heading":"playfair","body":"manrope"}}`))
+	if err != nil || s.Fonts != (Fonts{Heading: "playfair", Body: "manrope"}) {
+		t.Errorf("decoded %+v %v", s.Fonts, err)
+	}
+	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || old.Fonts != (Fonts{}) {
+		t.Errorf("a site published before fonts should read as empty: %+v %v", old.Fonts, err)
+	}
+}

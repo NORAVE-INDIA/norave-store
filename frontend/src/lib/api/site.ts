@@ -28,6 +28,8 @@ export const siteSchema = z.object({
       grievance: z.object({ name: z.string(), designation: z.string(), email: z.string(), phone: z.string() }),
     })
     .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
+  // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
+  fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
   home: z.object({
     eyebrow: z.string(),
     headline: z.string().min(1),

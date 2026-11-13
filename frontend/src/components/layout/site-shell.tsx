@@ -1,4 +1,5 @@
 import { loadSite } from "@/lib/api/site";
+import { fontCSS } from "@/lib/fonts";
 
 import { AnnouncementBar } from "./announcement-bar";
 import { RetryButton } from "./retry-button";
@@ -31,8 +32,11 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
   }
 
   const { site } = result;
+  const fonts = fontCSS(site.fonts);
   return (
     <>
+      {/* The fonts picked in Mission Control, for every page. Built only from the fixed font list. */}
+      {fonts ? <style>{fonts}</style> : null}
       <a
         href="#main"
         className="sr-only z-50 bg-background px-4 py-3 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-2 focus:ring-ring"

@@ -101,6 +101,10 @@
   /* Type. Fonts are bundled by next/font and passed in as variables. */
   --font-display: var(--font-gelasio), Georgia, "Times New Roman", serif;
   --font-body: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Big headlines (class font-luxe) and the wordmark. A font picked in Mission Control replaces the display and
+     headline fonts (src/lib/fonts.ts); the wordmark is the logo and keeps Gelasio. */
+  --font-headline: var(--font-cormorant), var(--font-gelasio), Georgia, serif;
+  --font-wordmark: var(--font-gelasio), Georgia, "Times New Roman", serif;
   --tracking-wordmark: 0.42em;
   --tracking-label: 0.22em;
 
