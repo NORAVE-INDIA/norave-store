@@ -24,6 +24,19 @@ type AnalyticsEvent struct {
 	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
 }
 
+type CatalogPublicClothingRailV1 struct {
+	ProductID     pgtype.UUID `json:"product_id"`
+	Position      *int32      `json:"position"`
+	Hang          *string     `json:"hang"`
+	FrontVariants []byte      `json:"front_variants"`
+	FrontWidth    *int32      `json:"front_width"`
+	FrontHeight   *int32      `json:"front_height"`
+	BackVariants  []byte      `json:"back_variants"`
+	SideVariants  []byte      `json:"side_variants"`
+	ModelKey      *string     `json:"model_key"`
+	ModelCredit   *string     `json:"model_credit"`
+}
+
 type CatalogPublicProductImagesV1 struct {
 	ProductID pgtype.UUID `json:"product_id"`
 	Position  *int32      `json:"position"`
@@ -168,6 +181,13 @@ type ContentPublicTrendingRailV1 struct {
 	Enabled *bool   `json:"enabled"`
 	Eyebrow *string `json:"eyebrow"`
 	Heading *string `json:"heading"`
+}
+
+type ContentPublicTrendingRailV2 struct {
+	Enabled *bool   `json:"enabled"`
+	Eyebrow *string `json:"eyebrow"`
+	Heading *string `json:"heading"`
+	Style   *string `json:"style"`
 }
 
 type VaultStoreSecret struct {

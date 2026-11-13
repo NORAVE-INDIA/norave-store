@@ -8,6 +8,19 @@ CREATE SCHEMA catalog_public;
 CREATE SCHEMA content_public;
 CREATE SCHEMA vault;
 
+CREATE TABLE catalog_public.clothing_rail_v1 (
+  product_id uuid,
+  position integer,
+  hang text,
+  front_variants jsonb,
+  front_width integer,
+  front_height integer,
+  back_variants jsonb,
+  side_variants jsonb,
+  model_key text,
+  model_credit text
+);
+
 CREATE TABLE catalog_public.product_images_v1 (
   product_id uuid,
   position integer,
@@ -77,6 +90,13 @@ CREATE TABLE content_public.trending_rail_v1 (
   enabled boolean,
   eyebrow text,
   heading text
+);
+
+CREATE TABLE content_public.trending_rail_v2 (
+  enabled boolean,
+  eyebrow text,
+  heading text,
+  style text
 );
 
 CREATE TABLE vault.store_secrets (

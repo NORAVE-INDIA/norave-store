@@ -87,14 +87,31 @@ func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) 
 		if id == uid(2) {
 			out = append(out, dbq.ListCatalogProductsByIDsRow{ID: uid(2), Slug: sp("beta"), Name: sp("Beta")})
 		}
+		if id == uid(3) {
+			out = append(out, dbq.ListCatalogProductsByIDsRow{ID: uid(3), Slug: sp("gamma"), Name: sp("Gamma")})
+		}
 	}
 	return out, nil
 }
 
 // The rail is on with Beta and a product the store no longer shows (not returned by id), in that order.
-func (fakeStore) GetTrendingRail(context.Context) (dbq.ContentPublicTrendingRailV1, error) {
+// fakeRailStyle is the style the fake rail is saved with; a test may change it and put it back.
+var fakeRailStyle = "hanging"
+
+func (fakeStore) GetTrendingRail(context.Context) (dbq.ContentPublicTrendingRailV2, error) {
 	on := true
-	return dbq.ContentPublicTrendingRailV1{Enabled: &on, Eyebrow: sp("Trending"), Heading: sp("On the rail")}, nil
+	return dbq.ContentPublicTrendingRailV2{Enabled: &on, Eyebrow: sp("Trending"), Heading: sp("On the rail"), Style: sp(fakeRailStyle)}, nil
+}
+
+// The clothing rail has its own products: gamma with cut-outs on a hanger, then beta framed on a strap.
+func (fakeStore) ListClothingRail(context.Context) ([]dbq.CatalogPublicClothingRailV1, error) {
+	cut := []byte(`[{"ratio":"orig","width":640,"height":960,"key":"media/r/orig/640.webp"}]`)
+	return []dbq.CatalogPublicClothingRailV1{
+		{ProductID: uid(3), Position: ip(0), Hang: sp("hanger"), FrontVariants: cut, FrontWidth: ip(1600), FrontHeight: ip(2400), BackVariants: cut,
+			ModelKey: sp("models/01a1cf29-1747-7000-8000-000000000003/0123456789abcdef.glb"), ModelCredit: sp("3D model by Ann, CC BY 4.0")},
+		// A key of the wrong shape is never sent to a browser.
+		{ProductID: uid(2), Position: ip(1), Hang: sp("strap"), ModelKey: sp("../secrets/x.glb")},
+	}, nil
 }
 
 func (fakeStore) ListTrendingIDs(context.Context) ([]pgtype.UUID, error) {
@@ -213,5 +230,36 @@ func TestTrendingRail(t *testing.T) {
 	b := got.Items[0]
 	if b.Slug != "beta" || b.PricePaise != 60000 || len(b.Sizes) != 1 || b.Sizes[0] != "M" || b.Image == nil {
 		t.Fatalf("item: %+v", b)
+	}
+}
+
+func TestTrendingClothingRail(t *testing.T) {
+	var got Trending
+	rec := get(t, "/v1/trending")
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Style != "hanging" || len(got.Items) != 1 || got.Items[0].Slug != "beta" || got.Items[0].Rail != nil {
+		t.Fatalf("the hanging rail shows the starred pieces without cut-outs: %+v", got)
+	}
+	fakeRailStyle = "clothing"
+	t.Cleanup(func() { fakeRailStyle = "hanging" })
+	rec = get(t, "/v1/trending")
+	got = Trending{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Style != "clothing" || len(got.Items) != 2 || got.Items[0].Slug != "gamma" || got.Items[1].Slug != "beta" {
+		t.Fatalf("the clothing rail shows its own products in its own order: %s", rec.Body)
+	}
+	g, b := got.Items[0].Rail, got.Items[1].Rail
+	if g == nil || g.Hang != "hanger" || g.Front == nil || g.Back == nil || g.Side != nil || !strings.Contains(g.Front.Sources[0].Src, "media/r/orig/640.webp") {
+		t.Fatalf("gamma hangs as its cut-outs on a hanger: %+v", g)
+	}
+	if g.Model == nil || !strings.HasSuffix(g.Model.URL, "/models/01a1cf29-1747-7000-8000-000000000003/0123456789abcdef.glb") || g.Model.Credit != "3D model by Ann, CC BY 4.0" {
+		t.Fatalf("gamma hangs as its 3D model, with its credit: %+v", g.Model)
+	}
+	if b == nil || b.Hang != "strap" || b.Front != nil || b.Model != nil {
+		t.Fatalf("beta hangs as its photo in a frame, on a strap: %+v", b)
 	}
 }

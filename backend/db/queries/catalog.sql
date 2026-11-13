@@ -42,8 +42,15 @@ WHERE id = ANY(sqlc.arg(ids)::uuid[])
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id);
 
 -- name: GetTrendingRail :one
--- The trending rail's switch and words (one row).
-SELECT enabled, eyebrow, heading FROM content_public.trending_rail_v1;
+-- The trending rail's switch, words and style (one row).
+SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2;
+
+-- name: ListClothingRail :many
+-- The clothing rail's own live products in rail order, with their cut-outs (none hangs the normal photo). Empty
+-- while the rail is switched off.
+SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants, model_key, model_credit
+FROM catalog_public.clothing_rail_v1
+ORDER BY position;
 
 -- name: ListTrendingIDs :many
 -- Starred live products in rail order. Empty while the rail is switched off.
