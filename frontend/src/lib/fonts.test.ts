@@ -5,7 +5,10 @@ vi.mock("next/font/google", () => {
   const loader = (opts: { variable: string }) => ({
     variable: opts.variable,
     className: "",
-    style: { fontFamily: "" },
+    // A family named after the variable, like next/font gives: the font, then its fallback.
+    style: {
+      fontFamily: `'${opts.variable.slice(7)}', '${opts.variable.slice(7)} Fallback'`,
+    },
   });
   return {
     Cormorant_Garamond: loader,
@@ -19,7 +22,7 @@ vi.mock("next/font/google", () => {
   };
 });
 
-const { fontCSS, fontVariables } = await import("./fonts");
+const { fontCSS, fontVariables, fontWaitScript } = await import("./fonts");
 
 describe("store fonts", () => {
   it("adds nothing for the house fonts or an empty pick", () => {
@@ -60,5 +63,47 @@ describe("store fonts", () => {
       "--font-source-sans",
     ])
       expect(fontVariables).toContain(v);
+  });
+
+  it("waits only for picked fonts, by their own family name", () => {
+    expect(fontWaitScript({ heading: "house", body: "inter" })).toBeNull();
+    expect(fontWaitScript({ heading: "", body: "" })).toBeNull();
+    const script =
+      fontWaitScript({ heading: "playfair", body: "manrope" }) ?? "";
+    expect(script).toContain(`["1em 'playfair'","1em 'manrope'"]`);
+    expect(script).not.toContain("Fallback");
+    expect(script).toContain("setTimeout(done,3000)");
+    expect(
+      fontWaitScript({ heading: 'x"</script>', body: "constructor" }),
+    ).toBeNull();
+  });
+
+  it("shows the skeleton only while waiting, and lifts it when the fonts are in", async () => {
+    const script = fontWaitScript({ heading: "playfair", body: "" }) ?? "";
+    let loaded: () => void = () => {};
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        check: () => false,
+        load: () => new Promise<void>((r) => (loaded = r)),
+      },
+    });
+    new Function(script)();
+    expect(document.documentElement.classList.contains("fonts-wait")).toBe(
+      true,
+    );
+    loaded();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.documentElement.classList.contains("fonts-wait")).toBe(
+      false,
+    );
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: { check: () => true, load: () => Promise.resolve() },
+    });
+    new Function(script)();
+    expect(document.documentElement.classList.contains("fonts-wait")).toBe(
+      false,
+    );
   });
 });

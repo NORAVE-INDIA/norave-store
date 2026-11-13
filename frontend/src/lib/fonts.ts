@@ -99,6 +99,37 @@ const BODY: Record<string, string> = {
   "source-sans": `var(--font-source-sans), ${SANS}`,
 };
 
+/** The bundled fonts behind each pickable key, to wait for them before showing the page. */
+const PICKED: Record<string, { style: { fontFamily: string } }> = {
+  gelasio,
+  cormorant,
+  playfair,
+  "eb-garamond": ebGaramond,
+  "dm-sans": dmSans,
+  manrope,
+  "source-sans": sourceSans,
+};
+
+/**
+ * A script that runs before the first paint: while a picked font is still downloading, the page shows its skeleton
+ * (class fonts-wait on <html>) instead of text in a stand in font that then jumps. It lifts as soon as the fonts
+ * are in, or after 3 seconds at most, and does nothing for the house fonts, for fonts already loaded, or without
+ * JavaScript. Only fixed family names from this file go into the script.
+ */
+export function fontWaitScript(fonts: {
+  heading: string;
+  body: string;
+}): string | null {
+  const loads = [
+    Object.hasOwn(HEADING, fonts.heading) ? PICKED[fonts.heading] : undefined,
+    Object.hasOwn(BODY, fonts.body) ? PICKED[fonts.body] : undefined,
+  ]
+    .filter((f) => f !== undefined)
+    .map((f) => `1em ${f.style.fontFamily.split(",")[0]}`);
+  if (!loads.length) return null;
+  return `(function(){var d=document.documentElement,f=${JSON.stringify(loads)},s=document.fonts;if(!s||!s.load||f.every(function(x){return s.check(x)}))return;d.classList.add("fonts-wait");var done=function(){d.classList.remove("fonts-wait")};Promise.all(f.map(function(x){return s.load(x)})).then(done,done);setTimeout(done,3000)})()`;
+}
+
 /**
  * The CSS that puts the picked fonts on every page, or null for the house fonts. Only keys from the lists above
  * become CSS, so nothing Mission Control sends is written into the page as is. Headlines and headings take the
