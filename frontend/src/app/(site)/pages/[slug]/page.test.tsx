@@ -46,6 +46,12 @@ describe("content page metadata", () => {
     expect(m.title).toBe("About");
     expect(m.description).toBe("Hello.");
   });
+  it("keeps a published page with no sections out of search", async () => {
+    loadPage.mockResolvedValue({ state: "ready", page: { ...page, sections: [] } });
+    const m = await generateMetadata(props("our-story"));
+    expect(m.robots).toEqual({ index: false });
+    expect(m.alternates).toBeUndefined();
+  });
   it("keeps a missing or unavailable page out of search", async () => {
     for (const state of ["missing", "unavailable"]) {
       loadPage.mockResolvedValue({ state });
@@ -68,10 +74,21 @@ describe("content page", () => {
     expect(notFound).not.toHaveBeenCalled();
     expect(JSON.stringify(out)).toContain("could not load");
   });
+  it("adds a hidden page title when no section shows a heading", async () => {
+    loadPage.mockResolvedValue({ state: "ready", page });
+    const out = (await ContentPage(props("our-story"))) as { props: { children: unknown[] } };
+    expect(out.props.children[1]).toMatchObject({ type: "h1", props: { className: "sr-only", children: "Our story" } });
+  });
+  it("adds no hidden title when a section already has the heading", async () => {
+    const withHeading = { ...page, sections: [{ ...page.sections[0], heading: "Our story" }] };
+    loadPage.mockResolvedValue({ state: "ready", page: withHeading });
+    const out = (await ContentPage(props("our-story"))) as { props: { children: unknown[] } };
+    expect(out.props.children[1]).toBeNull();
+  });
   it("renders the breadcrumb and the sections", async () => {
     loadPage.mockResolvedValue({ state: "ready", page });
     const out = (await ContentPage(props("our-story"))) as { props: { children: { props: Record<string, unknown> }[] } };
-    const [crumb, list] = out.props.children;
+    const [crumb, , list] = out.props.children;
     const data = crumb.props.data as { itemListElement: { name: string; item: string }[] };
     expect(data.itemListElement).toEqual([
       expect.objectContaining({ name: "Home", item: "https://shop.example/" }),

@@ -1,19 +1,20 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 
-import { loadPageList } from "@/lib/api/pages-load";
+import { apiGet } from "@/lib/api/client";
 import { listProducts } from "@/lib/api/products";
+import { pageListSchema } from "@/lib/api/sections";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { buildSitemapEntries, collectSlugs } from "@/lib/seo/sitemap";
 
-/** A product API failure throws on purpose, for the same reason. Built from the store API on each request, so a product published or removed in Mission Control shows up at once. */
+/** A product or page list failure throws on purpose, for the same reason. Built from the store API on each request, so a product published or removed in Mission Control shows up at once. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const [site, slugs, pages] = await Promise.all([
     loadSite(),
     collectSlugs((cursor) => listProducts({ cursor, limit: 48 })),
-    loadPageList(),
+    apiGet("/v1/pages", pageListSchema).then((r) => r.pages),
   ]);
   // An outage must not look like "everything was removed": fail with a 5xx so crawlers keep their last good copy.
   if (site.state === "unavailable") throw new Error("Sitemap: site content is unavailable");
