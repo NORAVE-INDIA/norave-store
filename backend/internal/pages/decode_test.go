@@ -1,0 +1,200 @@
+package pages
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+const media = "https://media.example.com"
+
+func TestDecodeTolerance(t *testing.T) {
+	cases := []struct {
+		name      string
+		raw       string
+		homeTypes []string
+		slugs     []string
+	}{
+		{"empty input", ``, []string{}, []string{}},
+		{"null", `null`, []string{}, []string{}},
+		{"not json", `{oops`, []string{}, []string{}},
+		{"wrong shape", `{"home":5,"list":"x"}`, []string{}, []string{}},
+		{"unknown type dropped alone", `{"home":{"sections":[{"id":"s_1","type":"video"},{"id":"s_2","type":"band"}]}}`, []string{"band"}, []string{}},
+		{"hero without headline dropped", `{"home":{"sections":[{"id":"s_1","type":"hero"},{"id":"s_2","type":"hero","headline":"Ride"}]}}`, []string{"hero"}, []string{}},
+		{"hidden section filtered", `{"home":{"sections":[{"id":"s_1","type":"band","hidden":true},{"id":"s_2","type":"trending"}]}}`, []string{"trending"}, []string{}},
+		{"text needs body", `{"home":{"sections":[{"id":"s_1","type":"text","heading":"Hi"},{"id":"s_2","type":"text","body":"Hi"}]}}`, []string{"text"}, []string{}},
+		{"featured needs a good slug", `{"home":{"sections":[{"id":"s_1","type":"featured","product_slug":"Bad Slug"},{"id":"s_2","type":"featured","product_slug":"boot-1"}]}}`, []string{"featured"}, []string{}},
+		{"hidden page filtered", `{"list":[{"id":"p_1","slug":"story","title":"Story","hidden":true},{"id":"p_2","slug":"care","title":"Care"}]}`, []string{}, []string{"care"}},
+		{"bad slug page dropped", `{"list":[{"id":"p_1","slug":"Bad Slug","title":"x"},{"id":"p_2","slug":"care","title":"Care"}]}`, []string{}, []string{"care"}},
+		{"duplicate slug first wins", `{"list":[{"id":"p_1","slug":"care","title":"A"},{"id":"p_2","slug":"care","title":"B"}]}`, []string{}, []string{"care"}},
+		{"page without title dropped", `{"list":[{"id":"p_1","slug":"care"}]}`, []string{}, []string{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d := Decode([]byte(c.raw), media)
+			got := []string{}
+			for _, s := range d.Home.Sections {
+				got = append(got, s.Type)
+			}
+			if !equal(got, c.homeTypes) {
+				t.Errorf("home types = %v, want %v", got, c.homeTypes)
+			}
+			slugs := []string{}
+			for _, p := range d.List {
+				slugs = append(slugs, p.Slug)
+			}
+			if !equal(slugs, c.slugs) {
+				t.Errorf("slugs = %v, want %v", slugs, c.slugs)
+			}
+			if d.Home.Sections == nil || d.List == nil {
+				t.Error("lists must never be nil")
+			}
+		})
+	}
+}
+
+func equal(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestPhotoImageRule(t *testing.T) {
+	cases := []struct {
+		image string
+		keep  bool
+	}{
+		{"https://media.example.com/a/b.webp", true},
+		{"/media/a/b.webp", true},
+		{"http://media.example.com/a.webp", false},
+		{"https://evil.example.org/a.webp", false},
+		{"https://media.example.com.evil.org/a.webp", false},
+		{"https://media.example.com@evil.org/a.webp", false},
+		{"//media.example.com/a.webp", false},
+		{"/media/../etc", false},
+		{"/\\evil.com", false},
+		{"javascript:alert(1)", false},
+		{"data:image/png;base64,AAAA", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		t.Run(c.image, func(t *testing.T) {
+			raw, _ := json.Marshal(map[string]any{"home": map[string]any{"sections": []any{
+				map[string]any{"id": "s_1", "type": "photo", "image": c.image, "alt": "A hat"},
+			}}})
+			d := Decode(raw, media)
+			if got := len(d.Home.Sections) == 1; got != c.keep {
+				t.Fatalf("kept = %v, want %v", got, c.keep)
+			}
+		})
+	}
+}
+
+func TestPhotoNeedsMediaHostWhenNoneConfigured(t *testing.T) {
+	raw := `{"home":{"sections":[{"id":"s_1","type":"photo","image":"https://media.example.com/a.webp","alt":"x"},{"id":"s_2","type":"photo","image":"/media/a.webp","alt":"x"}]}}`
+	d := Decode([]byte(raw), "")
+	if len(d.Home.Sections) != 1 || d.Home.Sections[0].ID != "s_2" {
+		t.Fatalf("only the /media/ path may stay: %+v", d.Home.Sections)
+	}
+}
+
+func TestCTAHrefRule(t *testing.T) {
+	cases := []struct {
+		href string
+		keep bool
+	}{
+		{"/products", true},
+		{"/pages/our-story", true},
+		{"https://www.amazon.in/dp/X", true},
+		{"mailto:care@norave.example", true},
+		{"//evil.com", false},
+		{"/\\evil.com", false},
+		{"\\\\evil.com", false},
+		{"/\t/evil.com", false},
+		{"/\n/evil.com", false},
+		{"/\r/evil.com", false},
+		{"/pro\x00ducts", false},
+		{"javascript:alert(1)", false},
+		{"data:text/html,x", false},
+		{"http://example.com", false},
+		{"https://", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		t.Run(c.href, func(t *testing.T) {
+			raw, _ := json.Marshal(map[string]any{"home": map[string]any{"sections": []any{
+				map[string]any{"id": "s_1", "type": "hero", "headline": "Ride", "cta": map[string]any{"label": "Shop", "href": c.href}},
+			}}})
+			d := Decode(raw, media)
+			if len(d.Home.Sections) != 1 {
+				t.Fatalf("section must stay, got %d", len(d.Home.Sections))
+			}
+			if got := d.Home.Sections[0].CTA != nil; got != c.keep {
+				t.Fatalf("cta kept = %v, want %v", got, c.keep)
+			}
+		})
+	}
+}
+
+func TestDecodeKeepsFieldsAndOrder(t *testing.T) {
+	raw := `{"home":{"sections":[
+{"id":"s_1","type":"hero","eyebrow":"New","headline":"Ride","body":"Hats","hat":true,"cta":{"label":"Shop","href":"/products"},"extra":1},
+{"id":"s_2","type":"products","heading":"All"},
+{"id":"s_3","type":"photo","image":"/media/a.webp","alt":"A hat","focus":{"x":50,"y":60},"caption":"Fall"}]},
+"list":[{"id":"p_1","slug":"our-story","title":"Our story","seo":{"title":"T","description":"D"},"sections":[{"id":"s_4","type":"text","body":"Words","align":"center"}]}]}`
+	d := Decode([]byte(raw), media)
+	if len(d.Home.Sections) != 3 || d.Home.Sections[0].Eyebrow != "New" || !d.Home.Sections[0].Hat ||
+		d.Home.Sections[1].Heading != "All" || d.Home.Sections[2].Focus != "50% 60%" || d.Home.Sections[2].Caption != "Fall" {
+		t.Fatalf("home wrong: %+v", d.Home.Sections)
+	}
+	p := d.List[0]
+	if p.Title != "Our story" || p.SEO.Description != "D" || len(p.Sections) != 1 || p.Sections[0].Align != "center" {
+		t.Fatalf("page wrong: %+v", p)
+	}
+}
+
+// TestDecodeMissionControlShapes pins the exact field shapes Mission Control publishes (backend internal/site
+// pages_types.go): hat is true or false, focus is {x, y} in percent.
+func TestDecodeMissionControlShapes(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[
+{"id":"s_1","type":"hero","headline":"Boots","hat":true},
+{"id":"s_2","type":"photo","asset_id":"a1","image":"/media/a.webp","alt":"A hat","focus":{"x":20,"y":80}},
+{"id":"s_3","type":"photo","image":"/media/b.webp","alt":"B"},
+{"id":"s_4","type":"photo","image":"/media/c.webp","alt":"C","focus":{"x":140,"y":-3}}]},"list":[]}`)
+	d := Decode(raw, "")
+	if len(d.Home.Sections) != 4 {
+		t.Fatalf("kept %d sections, want 4: %+v", len(d.Home.Sections), d.Home.Sections)
+	}
+	if !d.Home.Sections[0].Hat {
+		t.Error("hero hat should be on")
+	}
+	for i, want := range []string{"", "20% 80%", "50% 50%", "50% 50%"} {
+		if got := d.Home.Sections[i].Focus; got != want {
+			t.Errorf("section %d focus = %q, want %q", i, got, want)
+		}
+	}
+}
+
+func TestMediaImageFollowsTheMediaHostScheme(t *testing.T) {
+	cases := []struct {
+		img, base string
+		want      bool
+	}{
+		{"https://media.example/a.webp", "https://media.example", true},
+		{"http://media.example/a.webp", "https://media.example", false},
+		{"http://localhost:9000/a.webp", "http://localhost:9000", true},
+		{"https://localhost:9000/a.webp", "http://localhost:9000", false},
+		{"http://evil.example/a.webp", "http://localhost:9000", false},
+		{"https://media.example/a.webp", "ftp://media.example", false},
+	}
+	for _, c := range cases {
+		if got := mediaImage(c.img, c.base); got != c.want {
+			t.Errorf("mediaImage(%q, %q) = %v, want %v", c.img, c.base, got, c.want)
+		}
+	}
+}

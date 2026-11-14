@@ -1,0 +1,231 @@
+// Package pages serves the pages of sections Mission Control published: the home page and content pages. The
+// payload is read tolerantly, so one bad section is left out and never takes a page, or the store, down.
+package pages
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+)
+
+// CTA is a button on a section.
+type CTA struct {
+	Label string `json:"label"`
+	Href  string `json:"href"`
+}
+
+// Section is one block of a page. Which fields are filled depends on its type; the rest stay empty and are left
+// out of the answer.
+type Section struct {
+	ID          string `json:"id"`
+	Type        string `json:"type"`
+	Eyebrow     string `json:"eyebrow,omitempty"`
+	Headline    string `json:"headline,omitempty"`
+	Heading     string `json:"heading,omitempty"`
+	Body        string `json:"body,omitempty"`
+	CTA         *CTA   `json:"cta,omitempty"`
+	Hat         bool   `json:"hat,omitempty"`
+	ProductSlug string `json:"product_slug,omitempty"`
+	Image       string `json:"image,omitempty"`
+	Alt         string `json:"alt,omitempty"`
+	Focus       string `json:"focus,omitempty"` // CSS object-position, "x% y%"
+	Caption     string `json:"caption,omitempty"`
+	Align       string `json:"align,omitempty"`
+}
+
+// SEO is a page's own title and description.
+type SEO struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+// Page is a content page, shown at /pages/{slug}.
+type Page struct {
+	ID       string    `json:"id"`
+	Slug     string    `json:"slug"`
+	Title    string    `json:"title"`
+	SEO      SEO       `json:"seo"`
+	Sections []Section `json:"sections"`
+}
+
+// Home is the home page's sections.
+type Home struct {
+	Sections []Section `json:"sections"`
+}
+
+// Doc is the pages the shopper can see: hidden pages and sections are already gone.
+type Doc struct {
+	Home Home
+	List []Page
+}
+
+var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// rawSection is a section as published, with every field Mission Control may send.
+type rawSection struct {
+	Section
+	Hidden bool `json:"hidden"`
+	// Focus is the point of a photo that stays in frame, in percent, as Mission Control keeps it. It shadows
+	// Section.Focus, which the store sends on as a CSS position.
+	Focus *struct {
+		X int `json:"x"`
+		Y int `json:"y"`
+	} `json:"focus"`
+}
+
+// focusCSS turns Mission Control's focus point into a CSS position, the middle when it is missing or out of range.
+func focusCSS(s rawSection) string {
+	if s.Focus == nil || s.Focus.X < 0 || s.Focus.X > 100 || s.Focus.Y < 0 || s.Focus.Y > 100 {
+		return "50% 50%"
+	}
+	return fmt.Sprintf("%d%% %d%%", s.Focus.X, s.Focus.Y)
+}
+
+type rawPage struct {
+	Page
+	Hidden   bool         `json:"hidden"`
+	Sections []rawSection `json:"sections"`
+}
+
+type rawDoc struct {
+	Home struct {
+		Sections []json.RawMessage `json:"sections"`
+	} `json:"home"`
+	List []json.RawMessage `json:"list"`
+}
+
+// Decode reads the raw pages document. Anything missing, broken or unknown is left out; the result is always
+// usable and its lists are never nil. mediaBase is the media host photo images must come from.
+func Decode(raw []byte, mediaBase string) Doc {
+	out := Doc{Home: Home{Sections: []Section{}}, List: []Page{}}
+	var d rawDoc
+	if len(raw) == 0 || json.Unmarshal(raw, &d) != nil {
+		// A wrong shape at the top (for example "home":5) loses only what could not be read.
+		var loose struct {
+			Home json.RawMessage `json:"home"`
+			List json.RawMessage `json:"list"`
+		}
+		if len(raw) == 0 || json.Unmarshal(raw, &loose) != nil {
+			return out
+		}
+		_ = json.Unmarshal(loose.Home, &d.Home)
+		_ = json.Unmarshal(loose.List, &d.List)
+	}
+	out.Home.Sections = cleanSections(d.Home.Sections, mediaBase)
+	seen := map[string]bool{}
+	for _, item := range d.List {
+		var p struct {
+			Page
+			Hidden   bool              `json:"hidden"`
+			Sections []json.RawMessage `json:"sections"`
+		}
+		if json.Unmarshal(item, &p) != nil || p.Hidden || !slugRe.MatchString(p.Slug) || seen[p.Slug] || strings.TrimSpace(p.Title) == "" {
+			continue
+		}
+		seen[p.Slug] = true
+		page := p.Page
+		page.Sections = cleanSections(p.Sections, mediaBase)
+		out.List = append(out.List, page)
+	}
+	return out
+}
+
+func cleanSections(items []json.RawMessage, mediaBase string) []Section {
+	out := []Section{}
+	for _, item := range items {
+		var s rawSection
+		if json.Unmarshal(item, &s) != nil || s.Hidden {
+			continue
+		}
+		s.Section.Focus = focusCSS(s)
+		if clean, ok := cleanSection(s.Section, mediaBase); ok {
+			out = append(out, clean)
+		}
+	}
+	return out
+}
+
+// cleanSection keeps only the fields its type uses. It reports false for an unknown type or a missing required field.
+func cleanSection(s Section, mediaBase string) (Section, bool) {
+	out := Section{ID: s.ID, Type: s.Type}
+	switch s.Type {
+	case "hero":
+		if strings.TrimSpace(s.Headline) == "" {
+			return out, false
+		}
+		out.Eyebrow, out.Headline, out.Body, out.Hat = s.Eyebrow, s.Headline, s.Body, s.Hat
+		out.CTA = cleanCTA(s.CTA)
+	case "band", "trending":
+	case "featured":
+		if !slugRe.MatchString(s.ProductSlug) {
+			return out, false
+		}
+		out.ProductSlug = s.ProductSlug
+	case "products":
+		out.Heading = s.Heading
+	case "photo":
+		if !mediaImage(s.Image, mediaBase) {
+			return out, false
+		}
+		out.Image, out.Alt, out.Focus, out.Caption = s.Image, s.Alt, s.Focus, s.Caption
+	case "text":
+		if strings.TrimSpace(s.Body) == "" {
+			return out, false
+		}
+		out.Eyebrow, out.Heading, out.Body, out.Align = s.Eyebrow, s.Heading, s.Body, s.Align
+		out.CTA = cleanCTA(s.CTA)
+	default:
+		return out, false
+	}
+	return out, true
+}
+
+// cleanCTA drops a button with no label or an unsafe link. The section itself stays.
+func cleanCTA(c *CTA) *CTA {
+	if c == nil || strings.TrimSpace(c.Label) == "" || !safeHref(c.Href) {
+		return nil
+	}
+	clean := *c
+	clean.Href = strings.TrimSpace(c.Href)
+	return &clean
+}
+
+// safeHref is the store's link rule (frontend lib/markdown.ts safeHref): a site path, an https address or a mailto.
+func safeHref(h string) bool {
+	h = strings.TrimSpace(h)
+	// Browsers drop tabs and newlines inside a link, so "/\t/evil.com" would become "//evil.com".
+	if strings.IndexFunc(h, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(h, "/"):
+		return !strings.HasPrefix(h, "//") && !strings.Contains(h, `\`)
+	case strings.HasPrefix(strings.ToLower(h), "https://"):
+		u, err := url.Parse(h)
+		return err == nil && u.Host != ""
+	case strings.HasPrefix(strings.ToLower(h), "mailto:"):
+		return mailtoRe.MatchString(h)
+	}
+	return false
+}
+
+var mailtoRe = regexp.MustCompile(`(?i)^mailto:[^\s@/?]+@[^\s@/?]+$`)
+
+// mediaImage allows a picture from the media host, or a /media/ path on the store itself. The picture's scheme must
+// match the media host's: https everywhere but a development machine, where the media host may be plain http.
+func mediaImage(img, mediaBase string) bool {
+	if strings.ContainsAny(img, "\\ \t\r\n") {
+		return false
+	}
+	if strings.HasPrefix(img, "/media/") {
+		return !strings.Contains(img, "..")
+	}
+	base, err := url.Parse(mediaBase)
+	if mediaBase == "" || err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Host == "" {
+		return false
+	}
+	u, err := url.Parse(img)
+	return err == nil && u.Scheme == base.Scheme && u.User == nil && strings.EqualFold(u.Host, base.Host)
+}

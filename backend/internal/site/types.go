@@ -3,6 +3,8 @@
 // until then a development preview is served locally only.
 package site
 
+import "encoding/json"
+
 // Link is one menu or footer entry. Hidden marks a link switched off in Mission Control until its page is on the
 // store; such links are dropped when the site is read, so shoppers never see them.
 type Link struct {
@@ -25,6 +27,9 @@ type Site struct {
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
 	Preview      bool          `json:"preview"`
+	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
+	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
+	Pages json.RawMessage `json:"-"`
 }
 
 // Brand is the wordmark and its small line underneath.

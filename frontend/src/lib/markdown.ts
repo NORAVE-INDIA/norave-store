@@ -20,6 +20,8 @@ export const TEXT_ELEMENTS = ["p", "strong", "em", "a", "ul", "ol", "li", "br"];
  */
 export function safeHref(url: string): string {
   const u = url.trim();
+  // Browsers drop tabs and newlines inside a link, so "/\t/evil.test" would become "//evil.test".
+  if (/[\u0000-\u001f\u007f]/.test(u)) return "";
   if (u.startsWith("/") && !u.startsWith("//") && !u.includes("\\")) return u;
   if (/^https:\/\/[^\s/?#]+/i.test(u)) return u;
   if (/^mailto:[^\s@/?]+@[^\s@/?]+$/i.test(u)) return u;

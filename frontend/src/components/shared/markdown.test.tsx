@@ -77,6 +77,8 @@ describe("safeHref", () => {
     ["mailto:norave.india@gmail.com", "mailto:norave.india@gmail.com"],
     ["//evil.test", ""],
     ["/\\evil.test", ""],
+    ["/\t/evil.test", ""],
+    ["/\n/evil.test", ""],
     ["http://plain.test", ""],
     ["javascript:alert(1)", ""],
     ["mailto:a@b.test?bcc=c@d.test", ""],
