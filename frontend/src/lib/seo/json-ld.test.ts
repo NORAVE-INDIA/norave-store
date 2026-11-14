@@ -114,6 +114,7 @@ const site = (over: Partial<Site> = {}): Site =>
     footer: { columns: [], social: [{ network: "instagram", label: "Instagram", href: "https://instagram.com/x" }, { network: "x", label: "Local", href: "/local" }], note: "" },
     contact: { email: "care@x.co", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } },
     fonts: { heading: "", body: "" },
+    theme: { greys: "" },
     home: { eyebrow: "", headline: "h", body: "", cta: null },
     seo: { title: "", title_template: "", description: "" },
     preview: false,

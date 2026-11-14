@@ -2,6 +2,7 @@ import { InlineScript } from "@/components/shared/inline-script";
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { loadSite } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
+import { greyCSS } from "@/lib/greys";
 
 import { AnnouncementBar } from "./announcement-bar";
 import { RetryButton } from "./retry-button";
@@ -35,7 +36,8 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
   }
 
   const { site } = result;
-  const fonts = fontCSS(site.fonts);
+  // The fonts and greys picked in Mission Control, for every page. Built only from the fixed lists.
+  const fonts = [fontCSS(site.fonts), greyCSS(site.theme.greys)].filter(Boolean).join("") || null;
   const wait = fontWaitScript(site.fonts);
   if (site.mode.state === "coming_soon" || site.mode.state === "maintenance") {
     // Closed from Mission Control: every address shows only the owner's message (the layout adds noindex).
@@ -52,7 +54,6 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
   }
   return (
     <>
-      {/* The fonts picked in Mission Control, for every page. Built only from the fixed font list. */}
       {fonts ? <style>{fonts}</style> : null}
       {wait ? <InlineScript html={wait} /> : null}
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}
