@@ -1,0 +1,41 @@
+/** The editor address the bar links back to, or null. Only a plain https address is ever offered. */
+export function editorLinks(back: string | null | undefined): { back: string; publish: string } | null {
+  if (!back || !back.startsWith("https://") || /[\s\\]/.test(back)) return null;
+  try {
+    const url = new URL(back);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    const publish = new URL(url);
+    publish.searchParams.set("publish", "1");
+    return { back: url.toString(), publish: publish.toString() };
+  } catch {
+    return null;
+  }
+}
+
+const LINK =
+  "tracking-label inline-flex min-h-11 items-center px-3 text-[0.65rem] uppercase underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:text-[0.7rem]";
+
+/**
+ * The strip above a draft preview. It says plainly that the page is not public, and sends the owner back to the
+ * editor, or straight to Publish there. Without a usable back address it only says the words.
+ */
+export function PreviewBar({ back }: { back?: string | null }) {
+  const links = editorLinks(back);
+  return (
+    <div role="region" aria-label="Preview" className="bg-badge text-background">
+      <div className="container-page flex min-h-11 flex-wrap items-center justify-center gap-x-4 py-1 text-center">
+        <p className="tracking-label text-[0.65rem] uppercase sm:text-[0.7rem]">Preview of your draft. Not public.</p>
+        {links ? (
+          <nav aria-label="Preview actions" className="flex items-center">
+            <a href={links.publish} rel="noreferrer" className={LINK}>
+              Publish
+            </a>
+            <a href={links.back} rel="noreferrer" className={LINK}>
+              Back to editor
+            </a>
+          </nav>
+        ) : null}
+      </div>
+    </div>
+  );
+}

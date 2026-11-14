@@ -37,6 +37,16 @@ async function redirects(): Promise<Redirect[]> {
   return list;
 }
 
+/** The draft preview. It is private and skips every public rule below (redirects, missing page lookups). */
+const PREVIEW_PATH = /^\/preview(\/|$)/;
+
+/** Headers on every preview answer: never kept, never indexed, and the link never leaks in a referrer. */
+export const PREVIEW_HEADERS = {
+  "cache-control": "private, no-store",
+  "x-robots-tag": "noindex, nofollow",
+  "referrer-policy": "no-referrer",
+} as const;
+
 /** Pages and files the store serves itself, never redirected. */
 const OWN_PATHS = /^\/(_next|api|media)\/|\.[a-z0-9]+$/i;
 
@@ -45,6 +55,9 @@ const OWN_PATHS = /^\/(_next|api|media)\/|\.[a-z0-9]+$/i;
  * Cloudflare Worker, so its public run.app address cannot bypass Cloudflare.
  *
  * Redirects: an old address published in Mission Control answers a permanent redirect to where it now leads.
+ *
+ * Preview: /preview answers right after the origin lock, with no redirects and no missing page lookup, and with
+ * headers that keep it private. Public pages never read a preview link.
  *
  * Missing pages: a product that does not exist, or a contact page with nothing
  * published, answers a real 404 instead of a 200 (see lib/seo/missing-page.ts).
@@ -55,6 +68,11 @@ export async function proxy(request: NextRequest) {
       status: 403,
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
     });
+  }
+  if (PREVIEW_PATH.test(request.nextUrl.pathname)) {
+    const res = NextResponse.next();
+    for (const [name, value] of Object.entries(PREVIEW_HEADERS)) res.headers.set(name, value);
+    return res;
   }
   const read = request.method === "GET" || request.method === "HEAD";
   if (read && !OWN_PATHS.test(request.nextUrl.pathname)) {
