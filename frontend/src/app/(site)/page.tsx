@@ -1,34 +1,30 @@
 import type { Metadata } from "next";
 
-import { ClothingRail } from "@/components/sections/clothing-rail/clothing-rail";
-import { TrendingRail } from "@/components/sections/trending-rail/trending-rail";
+import { SectionList } from "@/components/sections/section-list";
 import { JsonLd } from "@/components/shared/json-ld";
-import { Ticker } from "@/components/shared/ticker";
-import { FeaturedProduct } from "@/features/home/featured-product";
-import { HomeIntro } from "@/features/home/home-intro";
-import { ProductGrid } from "@/features/products/product-grid";
 import { env } from "@/lib/env";
 import { loadSite } from "@/lib/api/site";
-import { homeJsonLd } from "@/lib/seo/json-ld";
+import { loadHome } from "@/lib/api/pages-load";
 import { loadProducts } from "@/lib/api/products-load";
-import { loadTrending } from "@/lib/api/trending";
+import { legacyHomeSections } from "@/lib/sections/legacy";
+import { homeJsonLd } from "@/lib/seo/json-ld";
 
 // Set per page: a canonical in the layout would be inherited by every route.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
-  const [result, products, trending] = await Promise.all([loadSite(), loadProducts(), loadTrending()]);
+  const [result, published] = await Promise.all([loadSite(), loadHome()]);
   if (result.state !== "ready") return null; // the shell shows the right message
-  const [first, ...rest] = products;
+  // No sections published: the home page is the old home, built from the old home fields.
+  let sections = published;
+  if (sections.length === 0) {
+    const [first] = await loadProducts();
+    sections = legacyHomeSections(result.site.home, first?.image ? first.slug : undefined, result.site.brand.name);
+  }
   return (
     <>
       <JsonLd data={homeJsonLd(result.site, env.NEXT_PUBLIC_SITE_URL)} />
-      <HomeIntro home={result.site.home} />
-      <Ticker items={products.map((p) => p.name)} />
-      {first ? <FeaturedProduct card={first} /> : null}
-      <ProductGrid products={first?.image ? rest : products} />
-      {/* Mission Control switches the rail on or off and picks its style: the 3D hanging rail or the clothing rail. */}
-      {trending?.enabled && trending.items.length > 0 ? trending.style === "clothing" ? <ClothingRail rail={trending} /> : <TrendingRail rail={trending} /> : null}
+      <SectionList sections={sections} />
     </>
   );
 }

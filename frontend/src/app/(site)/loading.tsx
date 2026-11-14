@@ -1,5 +1,5 @@
-import { HomeIntroSkeleton } from "@/features/home/home-intro";
+import { HeroSkeleton } from "@/components/sections/hero-section";
 
 export default function Loading() {
-  return <HomeIntroSkeleton />;
+  return <HeroSkeleton />;
 }

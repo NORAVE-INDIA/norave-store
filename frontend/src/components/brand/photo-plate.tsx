@@ -16,6 +16,8 @@ type Props = {
   /** Words laid over the photo, all from Mission Control, already rendered from their Markdown. */
   eyebrow?: React.ReactNode;
   line?: React.ReactNode;
+  /** Load the photo at once. Set it when the photo is the first thing on the page. */
+  priority?: boolean;
   className?: string;
 };
 
@@ -26,7 +28,7 @@ const SPRING = { stiffness: 140, damping: 22, mass: 0.6 };
  * scrolls while the words rise away, and the pointer tilts the plate a few
  * degrees. Still for people who ask for less motion.
  */
-export function PhotoPlate({ image, alt, focus = "50% 50%", eyebrow, line, className }: Props) {
+export function PhotoPlate({ image, alt, focus = "50% 50%", eyebrow, line, priority, className }: Props) {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion() ?? false;
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
@@ -55,7 +57,7 @@ export function PhotoPlate({ image, alt, focus = "50% 50%", eyebrow, line, class
       >
         <m.div className="absolute inset-0 [transform-style:preserve-3d]" style={still ? undefined : { rotateX: tiltX, rotateY: tiltY }}>
           <m.div className="absolute -inset-[6%]" style={still ? undefined : { y: photoY, scale: photoScale }}>
-            <Image src={image} alt={alt} fill unoptimized sizes="100vw" className="object-cover" style={{ objectPosition: focus }} />
+            <Image src={image} alt={alt} fill priority={priority} unoptimized sizes="100vw" className="object-cover" style={{ objectPosition: focus }} />
           </m.div>
           <div className="photo-scrim film-grain absolute inset-0" />
           {eyebrow || line ? (
