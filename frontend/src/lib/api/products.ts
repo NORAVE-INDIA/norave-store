@@ -56,6 +56,9 @@ export const productSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   description: z.string(),
+  // The title and description written for search results in Mission Control; empty when none was written.
+  seo_title: z.string().default(""),
+  seo_description: z.string().default(""),
   images: z.array(imageSchema),
   // Empty when Mission Control has the lookbook switched off.
   lookbook: z.array(lookSchema).default([]),

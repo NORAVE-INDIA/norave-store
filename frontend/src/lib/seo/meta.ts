@@ -91,3 +91,17 @@ export function socialMetadata(input: { siteName: string; title: string; descrip
     },
   };
 }
+
+/**
+ * A product's title and description for search results and shared links: what the owner wrote for search in
+ * Mission Control when there is one, else the product name and a plain text cut of its description.
+ */
+export function productSearch(product: { name: string; description: string; seo_title: string; seo_description: string }): {
+  title: string;
+  description: string;
+} {
+  return {
+    title: product.seo_title.trim() || product.name,
+    description: product.seo_description.trim() || plainDescription(product.description),
+  };
+}

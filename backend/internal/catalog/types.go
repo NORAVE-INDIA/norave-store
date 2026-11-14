@@ -77,10 +77,14 @@ type Look struct {
 
 // Product is the full product page payload.
 type Product struct {
-	Slug        string  `json:"slug"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	Images      []Image `json:"images"`
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// SEOTitle and SEODescription are what the owner wrote for search results in Mission Control; empty means
+	// the page uses the product name and a plain text cut of the description.
+	SEOTitle       string  `json:"seo_title"`
+	SEODescription string  `json:"seo_description"`
+	Images         []Image `json:"images"`
 	// Lookbook is empty when Mission Control has the switch off.
 	Lookbook   []Look    `json:"lookbook"`
 	Variants   []Variant `json:"variants"`

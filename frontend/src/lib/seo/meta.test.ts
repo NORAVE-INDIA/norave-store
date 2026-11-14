@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { plainDescription, shareImages, socialMetadata } from "./meta";
+import { plainDescription, productSearch, shareImages, socialMetadata } from "./meta";
 
 describe("plainDescription", () => {
   it("turns Markdown into plain words", () => {
@@ -29,6 +29,18 @@ describe("plainDescription", () => {
   });
   it("drops raw HTML tags and keeps the words", () => {
     expect(plainDescription("Hello <b>there</b>")).toBe("Hello there");
+  });
+});
+
+describe("productSearch", () => {
+  const product = { name: "Classic Leather Belt", description: "A **full grain** belt.", seo_title: "", seo_description: "" };
+
+  it("uses the search title and description written in Mission Control", () => {
+    expect(productSearch({ ...product, seo_title: " Leather belt for men ", seo_description: "Hand burnished edges." })).toEqual({ title: "Leather belt for men", description: "Hand burnished edges." });
+  });
+
+  it("falls back to the name and a plain text description", () => {
+    expect(productSearch(product)).toEqual({ title: "Classic Leather Belt", description: "A full grain belt." });
   });
 });
 

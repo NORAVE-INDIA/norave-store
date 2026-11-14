@@ -26,6 +26,8 @@ const variant = (over: Partial<Product["variants"][number]> = {}) => ({ id: "v",
 const product = (over: Partial<Product> = {}): Product => ({
   slug: "classic-belt",
   name: "Classic Belt",
+  seo_title: "",
+  seo_description: "",
   description: "A **full grain** belt.",
   images: [img(1), img(2)],
   lookbook: [],
