@@ -105,3 +105,11 @@ export function productSearch(product: { name: string; description: string; seo_
     description: product.seo_description.trim() || plainDescription(product.description),
   };
 }
+
+/**
+ * The store's description for search results: what the owner wrote in Mission Control's Search results card,
+ * else the home headline and text in plain words, so the home page is never listed without one.
+ */
+export function siteDescription(site: { seo: { description: string }; home: { headline: string; body: string } }): string {
+  return site.seo.description.trim() || plainDescription(`${site.home.headline}\n\n${site.home.body}`);
+}
