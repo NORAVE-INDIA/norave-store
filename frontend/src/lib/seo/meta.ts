@@ -111,5 +111,7 @@ export function productSearch(product: { name: string; description: string; seo_
  * else the home headline and text in plain words, so the home page is never listed without one.
  */
 export function siteDescription(site: { seo: { description: string }; home: { headline: string; body: string } }): string {
-  return site.seo.description.trim() || plainDescription(`${site.home.headline}\n\n${site.home.body}`);
+  const headline = plainDescription(site.home.headline);
+  const joined = site.home.body.trim() && headline && !/[.!?…]$/.test(headline) ? `${headline}.` : headline;
+  return site.seo.description.trim() || plainDescription(`${joined}\n\n${site.home.body}`);
 }

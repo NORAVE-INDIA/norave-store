@@ -83,9 +83,18 @@ describe("siteDescription", () => {
     expect(siteDescription(site("  Western wear, made with care.  "))).toBe("Western wear, made with care.");
   });
   it("falls back to the home headline and text in plain words", () => {
-    expect(siteDescription(site(""))).toBe("The House of Western Couture Hats, belts and boots.");
+    expect(siteDescription(site(""))).toBe("The House of Western Couture. Hats, belts and boots.");
+  });
+  it("keeps the headline's own ending", () => {
+    expect(siteDescription(site("", "Made with care!", "Hats."))).toBe("Made with care! Hats.");
   });
   it("uses the headline alone when the home text is empty", () => {
     expect(siteDescription(site("", "NORAVE", ""))).toBe("NORAVE");
+  });
+  it("treats a blank search description as empty and cuts a long home text near 155 characters", () => {
+    const out = siteDescription(site("   ", "NORAVE", "word ".repeat(80)));
+    expect(out.startsWith("NORAVE. word word")).toBe(true);
+    expect(out.length).toBeLessThanOrEqual(155);
+    expect(out.endsWith("…")).toBe(true);
   });
 });
