@@ -171,12 +171,18 @@ func cleanCTA(c *CTA) *CTA {
 	if c == nil || strings.TrimSpace(c.Label) == "" || !safeHref(c.Href) {
 		return nil
 	}
-	return c
+	clean := *c
+	clean.Href = strings.TrimSpace(c.Href)
+	return &clean
 }
 
 // safeHref is the store's link rule (frontend lib/markdown.ts safeHref): a site path, an https address or a mailto.
 func safeHref(h string) bool {
 	h = strings.TrimSpace(h)
+	// Browsers drop tabs and newlines inside a link, so "/\t/evil.com" would become "//evil.com".
+	if strings.IndexFunc(h, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return false
+	}
 	switch {
 	case strings.HasPrefix(h, "/"):
 		return !strings.HasPrefix(h, "//") && !strings.Contains(h, `\`)
