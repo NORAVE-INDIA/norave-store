@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { plainDescription, productSearch, shareImages, socialMetadata } from "./meta";
+import { plainDescription, productSearch, shareImages, siteDescription, socialMetadata } from "./meta";
 
 describe("plainDescription", () => {
   it("turns Markdown into plain words", () => {
@@ -74,5 +74,27 @@ describe("socialMetadata", () => {
     const m = socialMetadata({ siteName: "NORAVE", title: "Home", description: "", url: "/", images: [] });
     expect(m.twitter).toMatchObject({ card: "summary" });
     expect(m.openGraph?.description).toBeUndefined();
+  });
+});
+
+describe("siteDescription", () => {
+  const site = (description: string, headline = "The House of **Western** Couture", body = "Hats, belts and boots.") => ({ seo: { description }, home: { headline, body } });
+  it("uses what the owner wrote for search", () => {
+    expect(siteDescription(site("  Western wear, made with care.  "))).toBe("Western wear, made with care.");
+  });
+  it("falls back to the home headline and text in plain words", () => {
+    expect(siteDescription(site(""))).toBe("The House of Western Couture. Hats, belts and boots.");
+  });
+  it("keeps the headline's own ending", () => {
+    expect(siteDescription(site("", "Made with care!", "Hats."))).toBe("Made with care! Hats.");
+  });
+  it("uses the headline alone when the home text is empty", () => {
+    expect(siteDescription(site("", "NORAVE", ""))).toBe("NORAVE");
+  });
+  it("treats a blank search description as empty and cuts a long home text near 155 characters", () => {
+    const out = siteDescription(site("   ", "NORAVE", "word ".repeat(80)));
+    expect(out.startsWith("NORAVE. word word")).toBe(true);
+    expect(out.length).toBeLessThanOrEqual(155);
+    expect(out.endsWith("…")).toBe(true);
   });
 });

@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
   // The Next.js "N" badge sits over the bottom left corner on phones (over the theme button).
   devIndicators: false,
+  // Crawlers get the title, description and share tags inside <head>, where they read them; shoppers keep the
+  // faster streamed page. This replaces Next.js' own list (copied from Next 16.4), adding Googlebot, which Next
+  // streams to because it runs JavaScript. When pages get cached at the edge, keep one copy per user agent.
+  htmlLimitedBots:
+    /Googlebot|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
