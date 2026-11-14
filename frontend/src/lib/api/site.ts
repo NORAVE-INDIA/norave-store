@@ -30,6 +30,8 @@ export const siteSchema = z.object({
     .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
   // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
   fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
+  // The greys picked in Mission Control, by key (lib/greys.ts). Empty or unknown means today's neutral greys.
+  theme: z.object({ greys: z.string() }).default({ greys: "" }),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

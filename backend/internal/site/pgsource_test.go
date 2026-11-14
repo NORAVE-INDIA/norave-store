@@ -222,6 +222,17 @@ func TestDecodeFonts(t *testing.T) {
 	}
 }
 
+func TestDecodeTheme(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"theme":{"greys":"warm"}}`))
+	if err != nil || s.Theme != (Theme{Greys: "warm"}) {
+		t.Errorf("decoded %+v %v", s.Theme, err)
+	}
+	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || old.Theme != (Theme{}) {
+		t.Errorf("a site published before greys should read as empty: %+v %v", old.Theme, err)
+	}
+}
+
 func TestDecodeModeAndRedirects(t *testing.T) {
 	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"mode":{"state":"maintenance","title":"Back soon","body":""},"redirects":[{"from":"/products/old","to":"/products/new"}]}`))
 	if err != nil || s.Mode.State != "maintenance" || len(s.Redirects) != 1 || s.Redirects[0].To != "/products/new" {

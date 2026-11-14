@@ -19,6 +19,7 @@ type Site struct {
 	Footer       Footer        `json:"footer"`
 	Contact      Contact       `json:"contact"`
 	Fonts        Fonts         `json:"fonts"`
+	Theme        Theme         `json:"theme"`
 	Mode         Mode          `json:"mode"`
 	Redirects    []Redirect    `json:"redirects"`
 	Home         Home          `json:"home"`
@@ -69,6 +70,12 @@ type Redirect struct {
 type Fonts struct {
 	Heading string `json:"heading"`
 	Body    string `json:"body"`
+}
+
+// Theme is the set of greys Mission Control picked, by key from the sets the store knows (frontend
+// src/lib/greys.ts). Empty or unknown keys mean today's neutral greys.
+type Theme struct {
+	Greys string `json:"greys"`
 }
 
 // Grievance is the grievance officer: who handles complaints, their role and how to reach them.
