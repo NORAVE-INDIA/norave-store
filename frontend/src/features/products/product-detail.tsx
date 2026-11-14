@@ -34,11 +34,12 @@ function ProductBody({ product, paragraphs }: { product: Product; paragraphs: st
         <Ornament className="justify-start" />
         <ProductPurchase product={product} />
         {paragraphs.length > 0 ? (
-          <div className="flex max-w-prose flex-col gap-4 text-base leading-relaxed text-pretty text-muted-foreground">
+          <section aria-labelledby="description-heading" className="flex max-w-prose flex-col gap-4 text-base leading-relaxed text-pretty text-muted-foreground">
+            <h2 id="description-heading" className="sr-only">Description</h2>
             {paragraphs.map((p, i) => (
               <p key={i} className="whitespace-pre-line">{p}</p>
             ))}
-          </div>
+          </section>
         ) : null}
       </div>
     </article>

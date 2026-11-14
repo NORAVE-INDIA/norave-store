@@ -9,11 +9,14 @@ ORDER BY name, id
 LIMIT sqlc.arg(page_size)::int;
 
 -- name: GetCatalogProductBySlug :one
--- Products with no variants have no price, so the store does not show them.
-SELECT id, slug, name, description
-FROM catalog_public.products_v1
-WHERE slug = $1
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id);
+-- Products with no variants have no price, so the store does not show them. The search title and description
+-- the owner wrote in Mission Control come along, empty when there are none.
+SELECT p.id, p.slug, p.name, p.description,
+       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description
+FROM catalog_public.products_v1 p
+LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
+WHERE p.slug = $1
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id);
 
 -- name: ListCatalogVariants :many
 SELECT id, product_id, sku, size, colour, price_paise, mrp_paise, position, available, low_stock_threshold

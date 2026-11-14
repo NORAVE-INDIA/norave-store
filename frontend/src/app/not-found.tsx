@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Ornament } from "@/components/shared/ornament";
+
+export const metadata: Metadata = { title: "Page not found", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
 export default function NotFound() {
   return (

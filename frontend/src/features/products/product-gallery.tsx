@@ -25,14 +25,14 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
         {withAlt.map((img, i) => (
           <li key={i} className="w-[88%] shrink-0 snap-center">
             <div className="aspect-[4/5] overflow-hidden bg-surface">
-              <ProductImage image={img} sizes={MAIN} priority={i === 0} className="size-full object-cover" />
+              <ProductImage image={img} sizes={MAIN} eager={i === 0} className="size-full object-cover" />
             </div>
           </li>
         ))}
       </ul>
       <div className="hidden lg:block">
         <div className="aspect-[4/5] overflow-hidden bg-surface">
-          <ProductImage key={active} image={current} sizes={MAIN} className="size-full object-cover" />
+          <ProductImage key={active} image={current} sizes={MAIN} priority={active === 0} className="size-full object-cover" />
         </div>
         {withAlt.length > 1 ? (
           <ul className="mt-3 flex list-none gap-3">

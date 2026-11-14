@@ -18,7 +18,7 @@ export function ProductGrid({ products }: { products: Card[] }) {
       </Reveal>
       <ul className={`${GRID} list-none`}>
         {products.map((card, i) => (
-          <ProductCard key={card.slug} card={card} priority={i < 2} delay={(i % 4) * stagger.card} />
+          <ProductCard key={card.slug} card={card} delay={(i % 4) * stagger.card} />
         ))}
       </ul>
     </section>

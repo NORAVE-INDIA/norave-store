@@ -46,6 +46,8 @@ export function fixtureProduct(over: Partial<Product> = {}): Product {
     slug: "test-belt",
     name: "Test Belt",
     description: "Full grain leather.",
+    seo_title: "",
+    seo_description: "",
     images: [fixtureImage()],
     lookbook: [],
     variants: [

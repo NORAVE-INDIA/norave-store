@@ -42,6 +42,12 @@ CREATE TABLE catalog_public.product_looks_v1 (
   piece_product_ids uuid[]
 );
 
+CREATE TABLE catalog_public.product_seo_v1 (
+  id uuid,
+  seo_title text,
+  seo_description text
+);
+
 CREATE TABLE catalog_public.products_v1 (
   id uuid,
   slug text,

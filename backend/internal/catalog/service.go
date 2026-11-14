@@ -165,6 +165,7 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	price, mrp := startingPrice(vs)
 	return cached{id: uuidString(row.ID), product: Product{
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
+		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
 		Images: imgs, Lookbook: looks, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
 	}}, nil
 }

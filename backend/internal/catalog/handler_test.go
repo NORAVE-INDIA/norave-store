@@ -44,7 +44,11 @@ func (fakeStore) ListCatalogProducts(_ context.Context, a dbq.ListCatalogProduct
 func (fakeStore) GetCatalogProductBySlug(_ context.Context, slug *string) (dbq.GetCatalogProductBySlugRow, error) {
 	for _, p := range fakeProducts {
 		if *p.Slug == *slug {
-			return dbq.GetCatalogProductBySlugRow(p), nil
+			row := dbq.GetCatalogProductBySlugRow{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description}
+			if *p.Slug == "alpha" {
+				row.SeoTitle, row.SeoDescription = "Alpha belt in full grain leather", "A belt cut from one strip."
+			}
+			return row, nil
 		}
 	}
 	return dbq.GetCatalogProductBySlugRow{}, pgx.ErrNoRows
@@ -186,6 +190,9 @@ func TestProductDetail(t *testing.T) {
 	p := res.Product
 	if p.Slug != "alpha" || len(p.Images) != 2 || len(p.Variants) != 1 || p.Variants[0].Left == nil || *p.Variants[0].Left != 2 {
 		t.Errorf("alpha: %+v", p)
+	}
+	if p.SEOTitle != "Alpha belt in full grain leather" || p.SEODescription != "A belt cut from one strip." {
+		t.Errorf("the search title and description written in Mission Control should reach the store: %q %q", p.SEOTitle, p.SEODescription)
 	}
 	if p.Images[0].Sources[0].Src != "https://cdn.test/media/x/4x5/640.webp" {
 		t.Errorf("src %s", p.Images[0].Sources[0].Src)

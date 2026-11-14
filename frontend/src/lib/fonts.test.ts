@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // next/font only runs inside a Next.js build; each loader here hands back its variable class.
+const loaded = vi.hoisted(() => [] as { variable: string; weight?: unknown; subsets?: string[] }[]);
 vi.mock("next/font/google", () => {
-  const loader = (opts: { variable: string }) => ({
+  const loader = (opts: { variable: string; weight?: unknown; subsets?: string[] }) => (loaded.push(opts), {
     variable: opts.variable,
     className: "",
     // A family named after the variable, like next/font gives: the font, then its fallback.
@@ -49,6 +50,19 @@ describe("store fonts", () => {
       fontCSS({ heading: "x;}body{display:none", body: "constructor" }),
     ).toBeNull();
     expect(fontCSS({ heading: "toString", body: "__proto__" })).toBeNull();
+  });
+
+  it("loads the house fonts as variable fonts, with no weights listed, so each style is one file", () => {
+    for (const v of ["--font-gelasio", "--font-cormorant", "--font-inter"]) {
+      const opts = loaded.find((o) => o.variable === v);
+      expect(opts).toBeDefined();
+      expect(opts?.weight).toBeUndefined();
+    }
+  });
+
+  it("preloads only the plain Latin set of the headline font, and keeps the extended set for the rupee sign in body text", () => {
+    expect(loaded.find((o) => o.variable === "--font-cormorant")?.subsets).toEqual(["latin"]);
+    expect(loaded.find((o) => o.variable === "--font-inter")?.subsets).toContain("latin-ext");
   });
 
   it("sets every bundled font's variable on the page", () => {

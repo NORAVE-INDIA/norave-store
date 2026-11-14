@@ -19,7 +19,8 @@ type Props = {
 
 /**
  * Words that rise out of a soft blur one after another, the slow opening of a
- * headline. The text stays whole for screen readers, and appears at once for
+ * headline. The words are never transparent, so the server sends a headline the
+ * browser can paint at once (a transparent headline would not count as painted). The text stays whole for screen readers, and appears at once for
  * people who ask for less motion.
  */
 export function RevealText({ text, as: Tag = "p", className, delay = 0 }: Props) {
@@ -45,9 +46,9 @@ export function RevealText({ text, as: Tag = "p", className, delay = 0 }: Props)
           <Fragment key={i}>
             <m.span
               aria-hidden
-              className="inline-block will-change-[transform,opacity,filter]"
-              initial={{ opacity: 0, y: "0.45em", filter: "blur(8px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              className="inline-block will-change-[transform,filter]"
+              initial={{ y: "0.45em", filter: "blur(8px)" }}
+              animate={{ y: 0, filter: "blur(0px)" }}
               transition={{ duration: duration.reveal, ease, delay: delay + i * stagger.word }}
             >
               <WordRuns word={word} />

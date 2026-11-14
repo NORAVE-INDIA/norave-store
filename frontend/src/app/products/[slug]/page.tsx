@@ -1,16 +1,35 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { JsonLd } from "@/components/shared/json-ld";
 import { RetryButton } from "@/components/layout/retry-button";
 import { ProductDetail } from "@/features/products/product-detail";
 import { loadProduct } from "@/lib/api/products-load";
+import { env } from "@/lib/env";
+import { loadSite } from "@/lib/api/site";
+import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo/json-ld";
+import { productSearch, shareImages, socialMetadata } from "@/lib/seo/meta";
 
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const result = await loadProduct(slug);
-  if (result.state !== "ready") return { title: "Product", robots: { index: false } };
+  if (result.state !== "ready") return { title: "Product", robots: { index: false }, openGraph: null, twitter: null };
   const { product } = result;
-  return { title: product.name, description: product.description.slice(0, 160) || undefined };
+  const site = await loadSite();
+  const { title, description } = productSearch(product);
+  const url = `/products/${product.slug}`;
+  return {
+    title,
+    description: description || undefined,
+    alternates: { canonical: url },
+    ...socialMetadata({
+      siteName: site.state === "ready" ? site.site.brand.name : product.name,
+      title,
+      description,
+      url,
+      images: shareImages(product.images),
+    }),
+  };
 }
 
 export default async function ProductPage({ params }: PageProps<"/products/[slug]">) {
@@ -26,5 +45,15 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
       </section>
     );
   }
-  return <ProductDetail product={result.product} />;
+  const { product } = result;
+  const site = await loadSite();
+  const siteUrl = env.NEXT_PUBLIC_SITE_URL;
+  const brand = site.state === "ready" ? site.site.brand.name : "";
+  return (
+    <>
+      <JsonLd data={productJsonLd(product, { brand, siteUrl })} />
+      <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: product.name, path: `/products/${product.slug}` }], siteUrl)} />
+      <ProductDetail product={product} />
+    </>
+  );
 }

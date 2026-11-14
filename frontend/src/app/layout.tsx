@@ -8,6 +8,7 @@ import { SmoothScroll } from "@/components/shared/smooth-scroll";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { fontVariables } from "@/lib/fonts";
+import { socialMetadata } from "@/lib/seo/meta";
 import { themeScript } from "@/lib/theme/theme";
 
 import "./globals.css";
@@ -23,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ...base,
     title: { default: seo.title, template: seo.title_template },
     description: seo.description,
+    ...socialMetadata({ siteName: result.site.brand.name, title: seo.title, description: seo.description, url: "/", images: [] }),
     robots: preview ? { index: false, follow: false } : undefined,
   };
 }

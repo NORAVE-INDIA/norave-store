@@ -18,12 +18,15 @@ function makeLoader(sources: Source[]) {
 type Props = {
   image: ProductImageData;
   sizes: string;
+  /** The main photo of the screen: preloaded, loaded at once and at high priority. */
   priority?: boolean;
+  /** Loaded at once and at high priority without a preload, for the hidden twin of a preloaded photo. */
+  eager?: boolean;
   className?: string;
 };
 
 /** A photo from the API: the real size, the alt text from Mission Control, and the closest ready made file. */
-export function ProductImage({ image, sizes, priority, className }: Props) {
+export function ProductImage({ image, sizes, priority, eager, className }: Props) {
   return (
     <Image
       src={image.sources[image.sources.length - 1].src}
@@ -33,6 +36,8 @@ export function ProductImage({ image, sizes, priority, className }: Props) {
       height={image.height}
       sizes={sizes}
       priority={priority}
+      loading={eager ? "eager" : undefined}
+      fetchPriority={priority || eager ? "high" : undefined}
       className={className}
     />
   );
