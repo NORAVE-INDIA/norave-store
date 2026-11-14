@@ -143,17 +143,39 @@ func TestCTAHrefRule(t *testing.T) {
 
 func TestDecodeKeepsFieldsAndOrder(t *testing.T) {
 	raw := `{"home":{"sections":[
-{"id":"s_1","type":"hero","eyebrow":"New","headline":"Ride","body":"Hats","hat":"stetson","cta":{"label":"Shop","href":"/products"},"extra":1},
+{"id":"s_1","type":"hero","eyebrow":"New","headline":"Ride","body":"Hats","hat":true,"cta":{"label":"Shop","href":"/products"},"extra":1},
 {"id":"s_2","type":"products","heading":"All"},
-{"id":"s_3","type":"photo","image":"/media/a.webp","alt":"A hat","focus":"50% 60%","caption":"Fall"}]},
+{"id":"s_3","type":"photo","image":"/media/a.webp","alt":"A hat","focus":{"x":50,"y":60},"caption":"Fall"}]},
 "list":[{"id":"p_1","slug":"our-story","title":"Our story","seo":{"title":"T","description":"D"},"sections":[{"id":"s_4","type":"text","body":"Words","align":"center"}]}]}`
 	d := Decode([]byte(raw), media)
-	if len(d.Home.Sections) != 3 || d.Home.Sections[0].Eyebrow != "New" || d.Home.Sections[0].Hat != "stetson" ||
+	if len(d.Home.Sections) != 3 || d.Home.Sections[0].Eyebrow != "New" || !d.Home.Sections[0].Hat ||
 		d.Home.Sections[1].Heading != "All" || d.Home.Sections[2].Focus != "50% 60%" || d.Home.Sections[2].Caption != "Fall" {
 		t.Fatalf("home wrong: %+v", d.Home.Sections)
 	}
 	p := d.List[0]
 	if p.Title != "Our story" || p.SEO.Description != "D" || len(p.Sections) != 1 || p.Sections[0].Align != "center" {
 		t.Fatalf("page wrong: %+v", p)
+	}
+}
+
+// TestDecodeMissionControlShapes pins the exact field shapes Mission Control publishes (backend internal/site
+// pages_types.go): hat is true or false, focus is {x, y} in percent.
+func TestDecodeMissionControlShapes(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[
+{"id":"s_1","type":"hero","headline":"Boots","hat":true},
+{"id":"s_2","type":"photo","asset_id":"a1","image":"/media/a.webp","alt":"A hat","focus":{"x":20,"y":80}},
+{"id":"s_3","type":"photo","image":"/media/b.webp","alt":"B"},
+{"id":"s_4","type":"photo","image":"/media/c.webp","alt":"C","focus":{"x":140,"y":-3}}]},"list":[]}`)
+	d := Decode(raw, "")
+	if len(d.Home.Sections) != 4 {
+		t.Fatalf("kept %d sections, want 4: %+v", len(d.Home.Sections), d.Home.Sections)
+	}
+	if !d.Home.Sections[0].Hat {
+		t.Error("hero hat should be on")
+	}
+	for i, want := range []string{"", "20% 80%", "50% 50%", "50% 50%"} {
+		if got := d.Home.Sections[i].Focus; got != want {
+			t.Errorf("section %d focus = %q, want %q", i, got, want)
+		}
 	}
 }

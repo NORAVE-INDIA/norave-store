@@ -4,6 +4,7 @@ package pages
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -25,11 +26,11 @@ type Section struct {
 	Heading     string `json:"heading,omitempty"`
 	Body        string `json:"body,omitempty"`
 	CTA         *CTA   `json:"cta,omitempty"`
-	Hat         string `json:"hat,omitempty"`
+	Hat         bool   `json:"hat,omitempty"`
 	ProductSlug string `json:"product_slug,omitempty"`
 	Image       string `json:"image,omitempty"`
 	Alt         string `json:"alt,omitempty"`
-	Focus       string `json:"focus,omitempty"`
+	Focus       string `json:"focus,omitempty"` // CSS object-position, "x% y%"
 	Caption     string `json:"caption,omitempty"`
 	Align       string `json:"align,omitempty"`
 }
@@ -66,6 +67,20 @@ var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 type rawSection struct {
 	Section
 	Hidden bool `json:"hidden"`
+	// Focus is the point of a photo that stays in frame, in percent, as Mission Control keeps it. It shadows
+	// Section.Focus, which the store sends on as a CSS position.
+	Focus *struct {
+		X int `json:"x"`
+		Y int `json:"y"`
+	} `json:"focus"`
+}
+
+// focusCSS turns Mission Control's focus point into a CSS position, the middle when it is missing or out of range.
+func focusCSS(s rawSection) string {
+	if s.Focus == nil || s.Focus.X < 0 || s.Focus.X > 100 || s.Focus.Y < 0 || s.Focus.Y > 100 {
+		return "50% 50%"
+	}
+	return fmt.Sprintf("%d%% %d%%", s.Focus.X, s.Focus.Y)
 }
 
 type rawPage struct {
@@ -124,6 +139,7 @@ func cleanSections(items []json.RawMessage, mediaBase string) []Section {
 		if json.Unmarshal(item, &s) != nil || s.Hidden {
 			continue
 		}
+		s.Section.Focus = focusCSS(s)
 		if clean, ok := cleanSection(s.Section, mediaBase); ok {
 			out = append(out, clean)
 		}
