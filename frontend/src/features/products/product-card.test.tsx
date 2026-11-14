@@ -31,4 +31,13 @@ describe("ProductGrid", () => {
     const { container } = render(<ProductGrid products={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+  it("preloads no card photo, since the grid sits below the opening of the home page", () => {
+    const { container } = render(<ProductGrid products={[fixtureCard({ slug: "a" }), fixtureCard({ slug: "b" }), fixtureCard({ slug: "c" })]} />);
+    const imgs = [...container.querySelectorAll("img")];
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const img of imgs) {
+      expect(img.getAttribute("fetchpriority")).not.toBe("high");
+      expect(img.getAttribute("loading")).toBe("lazy");
+    }
+  });
 });
