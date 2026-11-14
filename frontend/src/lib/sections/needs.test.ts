@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import type { Section } from "@/lib/api/sections";
+import { fixtureCard } from "@/test/fixtures";
+
+import { sectionNeeds, shownFeatured, shopCards } from "./needs";
+
+const band: Section = { id: "b", type: "band" };
+const text: Section = { id: "t", type: "text", eyebrow: "", heading: "", body: "x", cta: null, align: "left" };
+const hero: Section = { id: "h", type: "hero", eyebrow: "", headline: "Hi", body: "", cta: null, hat: false };
+const featured = (slug: string, id = slug): Section => ({ id, type: "featured", product_slug: slug });
+const products: Section = { id: "p", type: "products", heading: "" };
+const trending: Section = { id: "tr", type: "trending" };
+
+describe("sectionNeeds", () => {
+  it("needs nothing for words and pictures only", () => {
+    expect(sectionNeeds([hero, text])).toEqual({ products: false, trending: false });
+  });
+  it("needs products for a band, featured or products section", () => {
+    expect(sectionNeeds([band]).products).toBe(true);
+    expect(sectionNeeds([featured("a")]).products).toBe(true);
+    expect(sectionNeeds([products]).products).toBe(true);
+  });
+  it("needs the rail only for a trending section", () => {
+    expect(sectionNeeds([trending])).toEqual({ products: false, trending: true });
+  });
+});
+
+describe("shownFeatured", () => {
+  const a = fixtureCard({ slug: "a" });
+  const noPhoto = fixtureCard({ slug: "b", image: null });
+  it("maps each featured slug to its card, only when the card has a photo", () => {
+    const m = shownFeatured([featured("a"), featured("b"), featured("c")], new Map([["a", a], ["b", noPhoto]]));
+    expect([...m.keys()]).toEqual(["a"]);
+  });
+});
+
+describe("shopCards", () => {
+  it("removes every featured product from the shop grid", () => {
+    const cards = [fixtureCard({ slug: "a" }), fixtureCard({ slug: "b" }), fixtureCard({ slug: "c" })];
+    expect(shopCards(cards, new Set(["b"])).map((c) => c.slug)).toEqual(["a", "c"]);
+  });
+  it("keeps every card when none is featured", () => {
+    expect(shopCards([fixtureCard({ slug: "a" })], new Set())).toHaveLength(1);
+  });
+});

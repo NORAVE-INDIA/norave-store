@@ -1,4 +1,4 @@
-import { HomeIntroSkeleton } from "@/features/home/home-intro";
+import { HeroSkeleton } from "@/components/sections/hero-section";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ export function ShellSkeleton({ intro = true }: { intro?: boolean }) {
         </div>
       </div>
       {intro ? (
-        <HomeIntroSkeleton />
+        <HeroSkeleton />
       ) : (
         <div className="container-page grid gap-4 py-14">
           <Skeleton className="h-9 w-3/5 max-w-lg" />
