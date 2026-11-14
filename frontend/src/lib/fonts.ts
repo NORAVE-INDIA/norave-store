@@ -14,11 +14,10 @@ import {
 // house fonts load first; the others are bundled too but only downloaded when a shopper's page uses them.
 // To add a font, add its loader and its line here and in Mission Control's two lists.
 
-// All of Gelasio's weights and its italic, since it can also be picked for headlines.
+// Gelasio and Cormorant are variable fonts: no weights listed, so each style is one file whatever weight a page draws.
 const gelasio = Gelasio({
   variable: "--font-gelasio",
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
   display: "swap",
 });
@@ -27,10 +26,10 @@ const inter = Inter({
   subsets: ["latin", "latin-ext"],
   display: "swap",
 });
+// Headlines only: plain Latin letters (the accented capitals are in it), so its extended set is never preloaded.
 const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
-  subsets: ["latin", "latin-ext"],
-  weight: ["300", "400", "500"],
+  subsets: ["latin"],
   style: ["normal", "italic"],
   display: "swap",
 });
