@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { SectionCta } from "./section-cta";
 
 /** A block of words: an eyebrow, a heading, text and a button, left aligned or centred. */
-export function TextSection({ section }: { section: SectionOf<"text"> }) {
+export function TextSection({ section, level = "h2" }: { section: SectionOf<"text">; level?: "h1" | "h2" }) {
   const { eyebrow, heading, body, cta, align } = section;
   const centre = align === "center";
   return (
@@ -22,7 +22,7 @@ export function TextSection({ section }: { section: SectionOf<"text"> }) {
             </p>
           </Reveal>
         ) : null}
-        {heading ? <RevealText as="h2" text={lineWords(heading)} className="font-luxe text-[clamp(2rem,4.5vw,3.5rem)] leading-[1.05] font-light text-balance text-ink" /> : null}
+        {heading ? <RevealText as={level} inView text={lineWords(heading)} className="font-luxe text-[clamp(2rem,4.5vw,3.5rem)] leading-[1.05] font-light text-balance text-ink" /> : null}
         {heading ? (
           <Reveal delay={0.2}>
             <Ornament className={cn("mt-6", centre && "justify-center")} />

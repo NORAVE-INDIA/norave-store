@@ -3,6 +3,7 @@ import { loadProduct, loadProducts } from "@/lib/api/products-load";
 import type { Section } from "@/lib/api/sections";
 import { loadTrending } from "@/lib/api/trending";
 import { cardOfProduct, sectionNeeds, shopCards, shownFeatured } from "@/lib/sections/needs";
+import { sectionPlaces } from "@/lib/sections/places";
 
 import { BandSection } from "./band-section";
 import { FeaturedSection } from "./featured-section";
@@ -33,9 +34,8 @@ export async function SectionList({ sections }: { sections: Section[] }) {
   const [products, trending] = await Promise.all([needs.products ? loadProducts() : Promise.resolve([]), needs.trending ? loadTrending() : Promise.resolve(null)]);
   const featured = shownFeatured(sections, await featuredCards(sections, products));
   const shop = shopCards(products, new Set(featured.keys()));
-  const firstHero = sections.findIndex((s) => s.type === "hero");
-  const firstHat = sections.findIndex((s) => s.type === "hero" && s.hat);
-  const firstRail = sections.findIndex((s) => s.type === "trending");
+  const places = sectionPlaces(sections);
+  const level = (i: number) => (i === places.title ? "h1" : "h2");
 
   return (
     <>
@@ -43,19 +43,19 @@ export async function SectionList({ sections }: { sections: Section[] }) {
         const key = `${s.id}-${i}`;
         switch (s.type) {
           case "hero":
-            return <HeroSection key={key} section={s} level={i === firstHero ? "h1" : "h2"} hat={i === firstHat} />;
+            return <HeroSection key={key} section={s} level={level(i)} hat={i === places.hat} first={i === places.hero} />;
           case "photo":
-            return <PhotoSection key={key} section={s} />;
+            return <PhotoSection key={key} section={s} priority={i === places.priorityPhoto} />;
           case "band":
             return <BandSection key={key} products={products} />;
           case "featured":
-            return <FeaturedSection key={key} card={featured.get(s.product_slug)} />;
+            return <FeaturedSection key={key} id={s.id} card={featured.get(s.product_slug)} />;
           case "products":
             return <ProductsSection key={key} section={s} products={shop} />;
           case "trending":
-            return i === firstRail ? <TrendingSection key={key} trending={trending} /> : null;
+            return i === places.rail ? <TrendingSection key={key} trending={trending} /> : null;
           case "text":
-            return <TextSection key={key} section={s} />;
+            return <TextSection key={key} section={s} level={level(i)} />;
         }
       })}
     </>
