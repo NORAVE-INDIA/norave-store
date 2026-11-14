@@ -40,7 +40,7 @@ export function SiteFooter({ site }: { site: Site }) {
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
             {footer.columns.map((col) => (
               <nav key={col.title} aria-label={col.title}>
-                <h2 className="tracking-label mb-3 text-[0.7rem] uppercase text-muted-foreground">{col.title}</h2>
+                <p className="tracking-label mb-3 text-[0.7rem] uppercase text-muted-foreground">{col.title}</p>
                 <ul>
                   {col.links.map((l, i) => (
                     <li key={`${i}-${l.href}`}>

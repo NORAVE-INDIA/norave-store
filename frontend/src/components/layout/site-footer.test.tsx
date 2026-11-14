@@ -41,4 +41,11 @@ describe("SiteFooter", () => {
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
+
+  it("names each footer column through its navigation, not a heading, so the page outline stays about the page", () => {
+    render(<SiteFooter site={site({ columns: [{ title: "Shop", links: [{ label: "Belts", href: "/products/a" }] }] })} />);
+    expect(screen.getByRole("navigation", { name: "Shop" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Shop" })).toBeNull();
+    expect(screen.getByText("Shop")).toBeInTheDocument();
+  });
 });

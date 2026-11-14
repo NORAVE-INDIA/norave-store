@@ -74,9 +74,9 @@ export function Lookbook({ looks, name }: { looks: Look[]; name: string }) {
   return (
     <LazyMotion features={domMax}>
       <section aria-labelledby={headingId} className="container-page border-t border-border py-12 lg:py-20">
-        <p id={headingId} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+        <h2 id={headingId} className="tracking-label text-[0.7rem] font-normal uppercase text-muted-foreground">
           Lookbook
-        </p>
+        </h2>
         <div className="mt-6 grid gap-8 lg:grid-cols-[2fr_1fr] lg:gap-16">
           <div role="group" aria-roledescription="carousel" aria-label={`${name} lookbook`} tabIndex={0} onKeyDown={onKeyDown} className="relative outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
             <m.div
@@ -131,7 +131,7 @@ export function Lookbook({ looks, name }: { looks: Look[]; name: string }) {
           </div>
           {current.pieces.length > 0 ? (
             <div>
-              <p className="tracking-label text-[0.65rem] uppercase text-muted-foreground">In this look</p>
+              <h3 className="tracking-label text-[0.65rem] font-normal uppercase text-muted-foreground">In this look</h3>
               <ul aria-label={`Pieces in look ${active + 1}`} className="-mx-(--gutter) mt-4 flex snap-x list-none gap-4 overflow-x-auto px-(--gutter) lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
                 {current.pieces.map((p) => (
                   <Piece key={p.slug} piece={p} />

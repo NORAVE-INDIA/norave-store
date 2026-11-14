@@ -42,4 +42,12 @@ describe("Lookbook", () => {
     fireEvent.keyDown(stage, { key: "Home" });
     expect(screen.getByText("Look 1 of 3")).toBeInTheDocument();
   });
+
+  it("gives the section a real heading and its pieces a sub heading, so the page has an outline", () => {
+    render(<Lookbook looks={looks} name="Test Hat" />);
+    fireEvent.click(screen.getByRole("button", { name: "Next look" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Lookbook" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "In this look" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Lookbook" })).toBeInTheDocument();
+  });
 });
