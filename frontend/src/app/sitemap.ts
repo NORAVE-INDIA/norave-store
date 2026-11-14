@@ -17,5 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (site.state === "unavailable") throw new Error("Sitemap: site content is unavailable");
   const contact = site.state === "ready" ? site.site.contact : null;
   const hasContact = Boolean(contact && (contact.email || contact.grievance.name));
-  return buildSitemapEntries({ siteUrl: env.NEXT_PUBLIC_SITE_URL, slugs, hasContact });
+  // While the store is closed from Mission Control only the home page is listed: every address shows the same page.
+  const closed = site.state === "ready" && site.site.mode.state !== "open";
+  return buildSitemapEntries({ siteUrl: env.NEXT_PUBLIC_SITE_URL, slugs: closed ? [] : slugs, hasContact: closed ? false : hasContact });
 }

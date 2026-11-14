@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
+import { findRedirect, type Redirect } from "@/lib/seo/redirects";
 
 /** Where a missing page is sent. No route has this name, so Next answers its real 404 page with a 404 status. */
 const MISSING_PATH = "/page-not-found";
@@ -20,9 +21,29 @@ async function askApi(path: string): Promise<ApiAnswer | null> {
   }
 }
 
+/** The published redirects, kept for half a minute so pages are not slowed by a lookup each time. */
+let redirectCache: { at: number; list: Redirect[] } | null = null;
+const REDIRECT_TTL_MS = 30_000;
+
+async function redirects(): Promise<Redirect[]> {
+  if (redirectCache && Date.now() - redirectCache.at < REDIRECT_TTL_MS) return redirectCache.list;
+  const res = await askApi("/v1/site");
+  const raw = res?.status === 200 && res.body && typeof res.body === "object" ? (res.body as { redirects?: unknown }).redirects : null;
+  // An outage keeps the last list instead of dropping every redirect.
+  if (!Array.isArray(raw)) return redirectCache?.list ?? [];
+  const list = raw.filter((r): r is Redirect => typeof r?.from === "string" && typeof r?.to === "string" && (r.to.startsWith("/") || r.to.startsWith("https://")));
+  redirectCache = { at: Date.now(), list };
+  return list;
+}
+
+/** Pages and files the store serves itself, never redirected. */
+const OWN_PATHS = /^\/(_next|api)\//;
+
 /**
  * Origin lock: the website only answers requests that came through our
  * Cloudflare Worker, so its public run.app address cannot bypass Cloudflare.
+ *
+ * Redirects: an old address published in Mission Control answers a permanent redirect to where it now leads.
  *
  * Missing pages: a product that does not exist, or a contact page with nothing
  * published, answers a real 404 instead of a 200 (see lib/seo/missing-page.ts).
@@ -34,7 +55,12 @@ export async function proxy(request: NextRequest) {
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
     });
   }
-  if ((request.method === "GET" || request.method === "HEAD") && (await isMissingPage(request.nextUrl.pathname, askApi))) {
+  const read = request.method === "GET" || request.method === "HEAD";
+  if (read && !OWN_PATHS.test(request.nextUrl.pathname)) {
+    const to = findRedirect(request.nextUrl.pathname, await redirects());
+    if (to) return NextResponse.redirect(new URL(to, request.url), 308);
+  }
+  if (read && (await isMissingPage(request.nextUrl.pathname, askApi))) {
     return NextResponse.rewrite(new URL(MISSING_PATH, request.url));
   }
   return NextResponse.next();

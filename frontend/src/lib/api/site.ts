@@ -30,6 +30,12 @@ export const siteSchema = z.object({
     .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
   // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
   fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
+  // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
+  mode: z
+    .object({ state: z.string(), title: z.string(), body: z.string() })
+    .default({ state: "open", title: "", body: "" }),
+  // Old store addresses and where they now lead (used by proxy.ts).
+  redirects: z.array(z.object({ from: z.string(), to: href })).default([]),
   home: z.object({
     eyebrow: z.string(),
     headline: z.string().min(1),
