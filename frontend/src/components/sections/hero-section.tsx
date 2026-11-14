@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { SectionCta } from "./section-cta";
 
 const SECTION = "container-page relative grid min-h-[calc(100dvh-10rem)] items-center gap-6 py-14 md:min-h-[calc(100dvh-14rem)] md:gap-10";
+const LATER = "container-page relative grid min-h-[50dvh] items-center gap-6 py-14 md:gap-10";
 const WITH_HAT = "md:grid-cols-[1.05fr_1fr]";
 
 type Props = {
@@ -20,18 +21,20 @@ type Props = {
   level?: "h1" | "h2";
   /** Whether this hero shows the 3D hat. The page allows one at a time, so the list decides. */
   hat?: boolean;
+  /** Only the first hero fills the screen and carries the ink field. Later ones are shorter and plain. */
+  first?: boolean;
 };
 
 /**
  * The opening of a page: the words from Mission Control rising word by word, over a faint field of ink, beside
  * the house hat sculpted in 3D when the section asks for it.
  */
-export function HeroSection({ section, level = "h1", hat = false }: Props) {
+export function HeroSection({ section, level = "h1", hat = false, first = true }: Props) {
   const { eyebrow, headline, body, cta } = section;
   return (
     <section className="relative isolate overflow-hidden">
-      <InkHero className="absolute inset-0 -z-10" />
-      <div className={cn(SECTION, hat && WITH_HAT)}>
+      {first ? <InkHero className="absolute inset-0 -z-10" /> : null}
+      <div className={cn(first ? SECTION : LATER, hat && WITH_HAT)}>
         <div className={cn("flex flex-col items-center text-center", hat ? "order-2 md:order-1 md:items-start md:text-left" : "mx-auto max-w-4xl")}>
           {eyebrow ? (
             <Reveal immediate className="mb-6">
