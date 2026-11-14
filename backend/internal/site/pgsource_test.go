@@ -221,3 +221,14 @@ func TestDecodeFonts(t *testing.T) {
 		t.Errorf("a site published before fonts should read as empty: %+v %v", old.Fonts, err)
 	}
 }
+
+func TestDecodeModeAndRedirects(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"mode":{"state":"maintenance","title":"Back soon","body":""},"redirects":[{"from":"/products/old","to":"/products/new"}]}`))
+	if err != nil || s.Mode.State != "maintenance" || len(s.Redirects) != 1 || s.Redirects[0].To != "/products/new" {
+		t.Errorf("decoded %+v %+v %v", s.Mode, s.Redirects, err)
+	}
+	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || old.Mode.State != "" || old.Redirects == nil || len(old.Redirects) != 0 {
+		t.Errorf("a site published before modes and redirects reads as open with none: %+v %+v %v", old.Mode, old.Redirects, err)
+	}
+}

@@ -19,6 +19,8 @@ type Site struct {
 	Footer       Footer        `json:"footer"`
 	Contact      Contact       `json:"contact"`
 	Fonts        Fonts         `json:"fonts"`
+	Mode         Mode          `json:"mode"`
+	Redirects    []Redirect    `json:"redirects"`
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
 	Preview      bool          `json:"preview"`
@@ -45,6 +47,21 @@ type Contact struct {
 	Phone     string    `json:"phone"`
 	Hours     string    `json:"hours"`
 	Grievance Grievance `json:"grievance"`
+}
+
+// Mode is whether shoppers see the store: "open", "coming_soon" or "maintenance", with the headline and message
+// (Markdown) shown on every page while it is not open. Empty means open, as before modes existed.
+type Mode struct {
+	State string `json:"state"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+// Redirect sends an old store address on to a new one. From is lower case with no trailing slash, as Mission
+// Control saves it.
+type Redirect struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // Fonts is the heading font and body font Mission Control picked, by key from the set the store bundles

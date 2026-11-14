@@ -57,6 +57,9 @@ func Decode(payload []byte) (Site, error) {
 	if s.Nav == nil {
 		s.Nav = []Link{}
 	}
+	if s.Redirects == nil {
+		s.Redirects = []Redirect{}
+	}
 	if s.Footer.Columns == nil {
 		s.Footer.Columns = []FooterColumn{}
 	}

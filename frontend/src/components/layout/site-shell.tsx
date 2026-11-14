@@ -1,4 +1,5 @@
 import { InlineScript } from "@/components/shared/inline-script";
+import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { loadSite } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 
@@ -36,6 +37,19 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
   const { site } = result;
   const fonts = fontCSS(site.fonts);
   const wait = fontWaitScript(site.fonts);
+  if (site.mode.state === "coming_soon" || site.mode.state === "maintenance") {
+    // Closed from Mission Control: every address shows only the owner's message (the layout adds noindex).
+    return (
+      <>
+        {fonts ? <style>{fonts}</style> : null}
+        <StatusPage
+          eyebrow={site.mode.state === "coming_soon" ? "Opening soon" : "Back shortly"}
+          title={site.mode.title.trim() ? <MarkdownLine text={site.mode.title} /> : site.brand.name}
+          body={site.mode.body.trim() ? <Markdown text={site.mode.body} /> : null}
+        />
+      </>
+    );
+  }
   return (
     <>
       {/* The fonts picked in Mission Control, for every page. Built only from the fixed font list. */}

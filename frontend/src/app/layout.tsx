@@ -25,7 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: seo.title, template: seo.title_template },
     description: seo.description,
     ...socialMetadata({ siteName: result.site.brand.name, title: seo.title, description: seo.description, url: "/", images: [] }),
-    robots: preview ? { index: false, follow: false } : undefined,
+    // A store closed from Mission Control (opening soon or back shortly) is kept out of search results too.
+    robots: preview || result.site.mode.state === "coming_soon" || result.site.mode.state === "maintenance" ? { index: false, follow: false } : undefined,
   };
 }
 
