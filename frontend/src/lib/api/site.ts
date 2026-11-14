@@ -45,7 +45,8 @@ export const siteSchema = z.object({
     .transform((list) => list.filter((r): r is { from: string; to: string } => z.object({ from: z.string(), to: href }).safeParse(r).success)),
   home: z.object({
     eyebrow: z.string(),
-    headline: z.string().min(1),
+    // May be empty: a home made only of sections leaves the old opening words blank.
+    headline: z.string(),
     body: z.string(),
     cta: link.nullable(),
     // The opening photograph, chosen in Mission Control's media library. Optional.

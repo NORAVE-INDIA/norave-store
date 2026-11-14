@@ -1,0 +1,102 @@
+import { z } from "zod";
+
+import { safeHref } from "@/lib/markdown";
+
+/**
+ * The sections of a page as the store API sends them (backend internal/pages). The API already cleans them; this
+ * is the second check on this side, so a bad row can only ever lose itself, never the page or the store.
+ */
+
+/** A button. It must pass the same link rule as Markdown links, unchanged (no padding, no backslash tricks). */
+const ctaSchema = z.object({ label: z.string().trim().min(1), href: z.string().refine((v) => safeHref(v) === v, { message: "Unsafe link" }) });
+
+/** A button with a bad link is left off; the section stays (the same as the API does). */
+const cta = ctaSchema.nullable().optional().catch(null).transform((c) => c ?? null);
+
+/**
+ * A picture from the media host (https, or the host's own scheme on a development machine), or a /media/ path on
+ * the store. Read when called so tests and the server see the current setting.
+ */
+export function isMediaImage(img: string): boolean {
+  if (/[\\\s]/.test(img)) return false;
+  if (img.startsWith("/media/")) return !img.includes("..");
+  const base = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? "").trim();
+  if (!base) return false;
+  try {
+    const b = new URL(base);
+    if (b.protocol !== "https:" && b.protocol !== "http:") return false;
+    const u = new URL(img);
+    return u.protocol === b.protocol && u.host.toLowerCase() === b.host.toLowerCase() && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
+const mediaImage = z.string().refine(isMediaImage, { message: "Photos must come from the media library" });
+const text = z.string().catch("").default("");
+const focus = z
+  .string()
+  .regex(/^\d{1,3}% \d{1,3}%$/)
+  .catch("50% 50%")
+  .default("50% 50%");
+const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+const id = z.string().min(1);
+
+export const sectionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("hero"), id, eyebrow: text, headline: z.string().trim().min(1), body: text, cta, hat: z.boolean().catch(false).default(false) }),
+  z.object({ type: z.literal("band"), id }),
+  z.object({ type: z.literal("featured"), id, product_slug: slug }),
+  z.object({ type: z.literal("products"), id, heading: text }),
+  z.object({ type: z.literal("trending"), id }),
+  // The photo's eyebrow is not sent by the API; only the old home (legacy.ts) uses it.
+  z.object({ type: z.literal("photo"), id, image: mediaImage, alt: text, focus, caption: text, eyebrow: text }),
+  z.object({
+    type: z.literal("text"),
+    id,
+    eyebrow: text,
+    heading: text,
+    body: z.string().trim().min(1),
+    cta,
+    align: z.enum(["left", "center"]).catch("left").default("left"),
+  }),
+]);
+
+export type Section = z.infer<typeof sectionSchema>;
+export type SectionOf<T extends Section["type"]> = Extract<Section, { type: T }>;
+export type SectionCta = z.infer<typeof ctaSchema>;
+
+/** Each row on its own: a row that does not parse is dropped and the others stay in order. */
+export function parseSections(raw: unknown): Section[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((row) => {
+    const r = sectionSchema.safeParse(row);
+    return r.success ? [r.data] : [];
+  });
+}
+
+const sections = z.unknown().transform(parseSections);
+const seo = z.object({ title: text, description: text }).catch({ title: "", description: "" }).default({ title: "", description: "" });
+
+export const homeSchema = z.object({ sections });
+export type HomeSections = z.infer<typeof homeSchema>;
+
+const pageHead = { id: z.string().min(1), slug: z.string().min(1), title: z.string().min(1), seo };
+
+export const pageSchema = z.object({ ...pageHead, sections });
+export type Page = z.infer<typeof pageSchema>;
+
+const listRow = z.object(pageHead);
+export type PageSummary = z.infer<typeof listRow>;
+
+/** The page list for menus and the sitemap. A bad row is dropped. */
+export const pageListSchema = z.object({
+  pages: z.unknown().transform((raw): PageSummary[] =>
+    Array.isArray(raw)
+      ? raw.flatMap((row) => {
+          const r = listRow.safeParse(row);
+          return r.success ? [r.data] : [];
+        })
+      : [],
+  ),
+});
+export type PageList = z.infer<typeof pageListSchema>;
