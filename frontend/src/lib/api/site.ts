@@ -33,9 +33,14 @@ export const siteSchema = z.object({
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })
-    .default({ state: "open", title: "", body: "" }),
-  // Old store addresses and where they now lead (used by proxy.ts).
-  redirects: z.array(z.object({ from: z.string(), to: href })).default([]),
+    .default({ state: "open", title: "", body: "" })
+    // Anything but the two closed states is open, so an old site with no state never hides the store.
+    .transform((m) => ({ ...m, state: m.state === "coming_soon" || m.state === "maintenance" ? m.state : "open" })),
+  // Old store addresses and where they now lead (used by proxy.ts). A bad row is dropped, never the whole store.
+  redirects: z
+    .array(z.unknown())
+    .default([])
+    .transform((list) => list.filter((r): r is { from: string; to: string } => z.object({ from: z.string(), to: href }).safeParse(r).success)),
   home: z.object({
     eyebrow: z.string(),
     headline: z.string().min(1),

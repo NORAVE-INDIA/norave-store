@@ -28,4 +28,14 @@ describe("redirects", () => {
   it("ignores a list entry that would lead to itself", () => {
     expect(findRedirect("/a", [{ from: "/a", to: "/A/" }])).toBeNull();
   });
+
+  it("follows a chain in one step and gives up on a loop", () => {
+    expect(findRedirect("/a", [{ from: "/a", to: "/b" }, { from: "/b", to: "/c" }])).toBe("/c");
+    expect(findRedirect("/a", [{ from: "/a", to: "/b" }, { from: "/b", to: "/a" }])).toBeNull();
+  });
+
+  it("never sends anyone to another site by a double slash", () => {
+    expect(findRedirect("/x", [{ from: "/x", to: "//evil.example/x" }])).toBeNull();
+    expect(findRedirect("/x", [{ from: "/x", to: "/\\evil.example" }])).toBeNull();
+  });
 });
