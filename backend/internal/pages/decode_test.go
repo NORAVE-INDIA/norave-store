@@ -179,3 +179,22 @@ func TestDecodeMissionControlShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaImageFollowsTheMediaHostScheme(t *testing.T) {
+	cases := []struct {
+		img, base string
+		want      bool
+	}{
+		{"https://media.example/a.webp", "https://media.example", true},
+		{"http://media.example/a.webp", "https://media.example", false},
+		{"http://localhost:9000/a.webp", "http://localhost:9000", true},
+		{"https://localhost:9000/a.webp", "http://localhost:9000", false},
+		{"http://evil.example/a.webp", "http://localhost:9000", false},
+		{"https://media.example/a.webp", "ftp://media.example", false},
+	}
+	for _, c := range cases {
+		if got := mediaImage(c.img, c.base); got != c.want {
+			t.Errorf("mediaImage(%q, %q) = %v, want %v", c.img, c.base, got, c.want)
+		}
+	}
+}

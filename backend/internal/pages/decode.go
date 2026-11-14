@@ -213,7 +213,8 @@ func safeHref(h string) bool {
 
 var mailtoRe = regexp.MustCompile(`(?i)^mailto:[^\s@/?]+@[^\s@/?]+$`)
 
-// mediaImage allows a picture from the media host over https, or a /media/ path on the store itself.
+// mediaImage allows a picture from the media host, or a /media/ path on the store itself. The picture's scheme must
+// match the media host's: https everywhere but a development machine, where the media host may be plain http.
 func mediaImage(img, mediaBase string) bool {
 	if strings.ContainsAny(img, "\\ \t\r\n") {
 		return false
@@ -222,9 +223,9 @@ func mediaImage(img, mediaBase string) bool {
 		return !strings.Contains(img, "..")
 	}
 	base, err := url.Parse(mediaBase)
-	if mediaBase == "" || err != nil || base.Scheme != "https" || base.Host == "" {
+	if mediaBase == "" || err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Host == "" {
 		return false
 	}
 	u, err := url.Parse(img)
-	return err == nil && u.Scheme == "https" && u.User == nil && strings.EqualFold(u.Host, base.Host)
+	return err == nil && u.Scheme == base.Scheme && u.User == nil && strings.EqualFold(u.Host, base.Host)
 }
