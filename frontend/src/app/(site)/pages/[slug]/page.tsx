@@ -14,8 +14,7 @@ import { pageSearch, socialMetadata } from "@/lib/seo/meta";
 export async function generateMetadata({ params }: PageProps<"/pages/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const result = await loadPage(slug);
-  // A page with nothing on it is kept out of search too, there is nothing to find.
-  if (result.state !== "ready" || result.page.sections.length === 0) return { title: "Page", robots: { index: false }, openGraph: null, twitter: null };
+  if (result.state !== "ready") return { title: "Page", robots: { index: false }, openGraph: null, twitter: null };
   const { page } = result;
   const site = await loadSite();
   const { title, description } = pageSearch(page);

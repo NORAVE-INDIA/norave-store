@@ -46,11 +46,11 @@ describe("content page metadata", () => {
     expect(m.title).toBe("About");
     expect(m.description).toBe("Hello.");
   });
-  it("keeps a published page with no sections out of search", async () => {
+  it("keeps a published page with no sections indexable, like the sitemap lists it", async () => {
     loadPage.mockResolvedValue({ state: "ready", page: { ...page, sections: [] } });
     const m = await generateMetadata(props("our-story"));
-    expect(m.robots).toEqual({ index: false });
-    expect(m.alternates).toBeUndefined();
+    expect(m.robots).toBeUndefined();
+    expect(m.alternates?.canonical).toBe("/pages/our-story");
   });
   it("keeps a missing or unavailable page out of search", async () => {
     for (const state of ["missing", "unavailable"]) {
