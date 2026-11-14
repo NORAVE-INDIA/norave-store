@@ -14,16 +14,16 @@ export const FEATURED_SIZES = "(min-width: 1024px) 55vw, 100vw";
  * The first product published, shown large like a page from a lookbook: the
  * photo sinks slowly as the page scrolls, the name and price sit beside it.
  */
-export function FeaturedProduct({ card }: { card: Card }) {
+export function FeaturedProduct({ card, headingId = "featured-heading" }: { card: Card; headingId?: string }) {
   if (!card.image) return null;
   const label = stockLabel(card.stock);
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
-    <section aria-labelledby="featured-heading" className="container-page py-16 md:py-24">
+    <section aria-labelledby={headingId} className="container-page py-16 md:py-24">
       <Link href={`/products/${card.slug}`} className="group grid gap-8 outline-offset-8 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-16">
         <ParallaxImage image={{ ...card.image, alt: card.image.alt || card.name }} hover={card.hover_image} sizes={FEATURED_SIZES} className="aspect-[4/5] sm:aspect-[5/4] lg:aspect-[4/5]" />
         <Reveal delay={0.15} className="flex flex-col items-start gap-5 lg:pl-6">
-          <h2 id="featured-heading" className="font-luxe text-[clamp(2.25rem,5vw,4.5rem)] leading-[1.02] font-light text-balance text-ink">
+          <h2 id={headingId} className="font-luxe text-[clamp(2.25rem,5vw,4.5rem)] leading-[1.02] font-light text-balance text-ink">
             {card.name}
           </h2>
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base text-foreground">
