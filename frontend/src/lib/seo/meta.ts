@@ -3,6 +3,7 @@ import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
 import type { ProductImage } from "@/lib/api/products";
+import type { Page } from "@/lib/api/sections";
 
 /** A meta description stops near this many characters, the length Google usually shows. */
 const DESCRIPTION_MAX = 155;
@@ -114,4 +115,16 @@ export function siteDescription(site: { seo: { description: string }; home: { he
   const headline = plainDescription(site.home.headline);
   const joined = site.home.body.trim() && headline && !/[.!?…]$/.test(headline) ? `${headline}.` : headline;
   return site.seo.description.trim() || plainDescription(`${joined}\n\n${site.home.body}`);
+}
+
+/**
+ * A content page's title and description for search results and shared links: what the owner wrote in the
+ * page's search settings, else the page title and a plain text cut of its first text section.
+ */
+export function pageSearch(page: Pick<Page, "title" | "seo" | "sections">): { title: string; description: string } {
+  const firstText = page.sections.find((s) => s.type === "text");
+  return {
+    title: page.seo.title.trim() || page.title,
+    description: page.seo.description.trim() || (firstText?.type === "text" ? plainDescription(firstText.body) : ""),
+  };
 }

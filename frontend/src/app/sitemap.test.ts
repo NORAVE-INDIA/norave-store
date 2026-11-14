@@ -1,0 +1,32 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const apiGet = vi.fn();
+const listProducts = vi.fn();
+const loadSite = vi.fn();
+vi.mock("next/server", () => ({ connection: async () => {} }));
+vi.mock("@/lib/api/client", () => ({ apiGet: (...a: unknown[]) => apiGet(...a) }));
+vi.mock("@/lib/api/products", () => ({ listProducts: (...a: unknown[]) => listProducts(...a) }));
+vi.mock("@/lib/api/site", () => ({ loadSite: (...a: unknown[]) => loadSite(...a) }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://shop.example" } }));
+
+import sitemap from "./sitemap";
+
+beforeEach(() => {
+  apiGet.mockReset();
+  listProducts.mockReset();
+  loadSite.mockReset();
+  listProducts.mockResolvedValue({ products: [], next_cursor: null });
+  loadSite.mockResolvedValue({ state: "ready", site: { mode: { state: "open" }, contact: null } });
+});
+
+describe("sitemap", () => {
+  it("lists the published content pages", async () => {
+    apiGet.mockResolvedValue({ pages: [{ slug: "our-story", title: "Our story" }] });
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(urls).toContain("https://shop.example/pages/our-story");
+  });
+  it("fails instead of dropping every page when the page list is down", async () => {
+    apiGet.mockRejectedValue(new Error("down"));
+    await expect(sitemap()).rejects.toThrow();
+  });
+});

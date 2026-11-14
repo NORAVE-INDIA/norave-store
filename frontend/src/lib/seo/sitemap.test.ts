@@ -13,6 +13,16 @@ describe("buildSitemapEntries", () => {
   });
 });
 
+describe("buildSitemapEntries with content pages", () => {
+  it("lists published pages after the products", () => {
+    const urls = buildSitemapEntries({ siteUrl: "https://norave.example", slugs: ["a"], hasContact: false, pageSlugs: ["our-story", "care"] }).map((e) => e.url);
+    expect(urls).toEqual(["https://norave.example/", "https://norave.example/products/a", "https://norave.example/pages/our-story", "https://norave.example/pages/care"]);
+  });
+  it("lists no pages when none are given", () => {
+    expect(buildSitemapEntries({ siteUrl: "https://norave.example", slugs: [], hasContact: false }).map((e) => e.url)).toEqual(["https://norave.example/"]);
+  });
+});
+
 describe("collectSlugs", () => {
   it("follows the cursor until it is empty", async () => {
     const pages: Record<string, { products: { slug: string }[]; next_cursor: string }> = {

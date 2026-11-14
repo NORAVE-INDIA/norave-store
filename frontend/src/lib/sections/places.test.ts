@@ -19,6 +19,12 @@ describe("sectionPlaces", () => {
     expect(sectionPlaces([photo, text, text]).title).toBe(1);
   });
 
+  it("skips a text section without a heading when picking the title", () => {
+    const bare: Section = { ...text, heading: "" };
+    expect(sectionPlaces([bare, text]).title).toBe(1);
+    expect(sectionPlaces([bare]).title).toBe(-1);
+  });
+
   it("has no title place when nothing has a heading", () => {
     expect(sectionPlaces([photo, rail]).title).toBe(-1);
   });

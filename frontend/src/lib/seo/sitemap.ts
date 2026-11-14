@@ -20,11 +20,12 @@ export async function collectSlugs(fetchPage: (cursor: string) => Promise<Page>)
   return [...slugs];
 }
 
-/** The pages search engines should list: home, contact when it exists, and each live product. */
-export function buildSitemapEntries(input: { siteUrl: string; slugs: string[]; hasContact: boolean }): MetadataRoute.Sitemap {
+/** The pages search engines should list: home, contact when it exists, each live product and each published content page. */
+export function buildSitemapEntries(input: { siteUrl: string; slugs: string[]; hasContact: boolean; pageSlugs?: string[] }): MetadataRoute.Sitemap {
   const base = input.siteUrl.replace(/\/+$/, "");
   const urls = [`${base}/`];
   if (input.hasContact) urls.push(`${base}/contact`);
   for (const slug of input.slugs) urls.push(`${base}/products/${slug}`);
+  for (const slug of input.pageSlugs ?? []) urls.push(`${base}/pages/${slug}`);
   return urls.map((url) => ({ url }));
 }

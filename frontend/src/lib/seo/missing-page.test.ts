@@ -14,6 +14,32 @@ describe("pageToCheck", () => {
     expect(pageToCheck("/products")).toBeNull();
     expect(pageToCheck("/products/a/b")).toBeNull();
   });
+  it("picks a content page by its slug", () => {
+    expect(pageToCheck("/pages/our-story")).toEqual({ kind: "page", slug: "our-story" });
+    expect(pageToCheck("/pages/our-story/")).toEqual({ kind: "page", slug: "our-story" });
+    expect(pageToCheck("/pages")).toBeNull();
+    expect(pageToCheck("/pages/a/b")).toBeNull();
+  });
+});
+
+describe("isMissingPage for content pages", () => {
+  it("asks the pages endpoint and is missing only on a 404", async () => {
+    const paths: string[] = [];
+    const ask = async (path: string) => {
+      paths.push(path);
+      return { status: 404, body: {} };
+    };
+    expect(await isMissingPage("/pages/nope", ask)).toBe(true);
+    expect(paths).toEqual(["/v1/pages/nope"]);
+  });
+  it("is not missing for a published page", async () => {
+    expect(await isMissingPage("/pages/real", answer(200, { slug: "real" }))).toBe(false);
+  });
+  it("an API error or outage is never a 404", async () => {
+    expect(await isMissingPage("/pages/real", answer(500))).toBe(false);
+    expect(await isMissingPage("/pages/real", answer(503))).toBe(false);
+    expect(await isMissingPage("/pages/real", async () => null)).toBe(false);
+  });
 });
 
 describe("isMissingPage", () => {
