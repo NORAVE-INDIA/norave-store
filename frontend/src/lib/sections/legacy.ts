@@ -7,10 +7,12 @@ import type { Section } from "@/lib/api/sections";
  * sections, so a store that never published sections looks exactly as it did.
  *
  * The old home showed the first product published as its featured one, which only the page knows (it has the
- * product list), so it passes that product's slug in. Leave it out when that product has no photo.
+ * product list), so it passes that product's slug in. Leave it out when that product has no photo. `title` is the
+ * store name, used as the headline when the home has none.
  */
-export function legacyHomeSections(home: Site["home"], featuredSlug?: string): Section[] {
-  const out: Section[] = [{ id: "legacy-hero", type: "hero", eyebrow: home.eyebrow, headline: home.headline, body: home.body, cta: home.cta, hat: true }];
+export function legacyHomeSections(home: Site["home"], featuredSlug?: string, title = ""): Section[] {
+  // An empty headline falls back to the store name, so the page never loses its title heading.
+  const out: Section[] = [{ id: "legacy-hero", type: "hero", eyebrow: home.eyebrow, headline: home.headline || title, body: home.body, cta: home.cta, hat: true }];
   if (home.hero) {
     out.push({
       id: "legacy-photo",
@@ -24,6 +26,6 @@ export function legacyHomeSections(home: Site["home"], featuredSlug?: string): S
   }
   out.push({ id: "legacy-band", type: "band" });
   if (featuredSlug) out.push({ id: "legacy-featured", type: "featured", product_slug: featuredSlug });
-  out.push({ id: "legacy-products", type: "products", heading: "" }, { id: "legacy-trending", type: "trending" });
+  out.push({ id: "shop", type: "products", heading: "" }, { id: "legacy-trending", type: "trending" });
   return out;
 }

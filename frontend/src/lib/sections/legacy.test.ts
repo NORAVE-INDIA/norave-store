@@ -45,3 +45,20 @@ describe("legacyHomeSections", () => {
     expect(new Set(s.map((x) => x.id)).size).toBe(s.length);
   });
 });
+
+describe("legacyHomeSections title", () => {
+  it("falls back to the given title when the headline is empty, so the page keeps a heading", () => {
+    const [hero] = legacyHomeSections(home({ headline: "" }), undefined, "NORAVE");
+    expect(hero).toMatchObject({ headline: "NORAVE" });
+  });
+
+  it("keeps the published headline when there is one", () => {
+    const [hero] = legacyHomeSections(home(), undefined, "NORAVE");
+    expect(hero).toMatchObject({ headline: "Western wear" });
+  });
+
+  it("gives the shop grid its old anchor", () => {
+    const s = legacyHomeSections(home());
+    expect(s.find((x) => x.type === "products")?.id).toBe("shop");
+  });
+});

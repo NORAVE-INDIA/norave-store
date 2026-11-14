@@ -19,7 +19,7 @@ export default async function HomePage() {
   let sections = published;
   if (sections.length === 0) {
     const [first] = await loadProducts();
-    sections = legacyHomeSections(result.site.home, first?.image ? first.slug : undefined);
+    sections = legacyHomeSections(result.site.home, first?.image ? first.slug : undefined, result.site.brand.name);
   }
   return (
     <>
