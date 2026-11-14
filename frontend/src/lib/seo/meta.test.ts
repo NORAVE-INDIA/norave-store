@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { plainDescription, productSearch, shareImages, siteDescription, socialMetadata } from "./meta";
+import { pageSearch, plainDescription, productSearch, shareImages, siteDescription, socialMetadata } from "./meta";
 
 describe("plainDescription", () => {
   it("turns Markdown into plain words", () => {
@@ -96,5 +96,23 @@ describe("siteDescription", () => {
     expect(out.startsWith("NORAVE. word word")).toBe(true);
     expect(out.length).toBeLessThanOrEqual(155);
     expect(out.endsWith("…")).toBe(true);
+  });
+});
+
+describe("pageSearch", () => {
+  const base = { title: "Our story", seo: { title: "", description: "" }, sections: [] as never[] };
+  const text = (body: string) => ({ id: "t", type: "text" as const, eyebrow: "", heading: "", body, cta: null, align: "left" as const });
+  it("uses what the owner wrote for search", () => {
+    expect(pageSearch({ ...base, seo: { title: "About NORAVE", description: "Made slowly." } })).toEqual({ title: "About NORAVE", description: "Made slowly." });
+  });
+  it("falls back to the page title and a plain cut of the first text section", () => {
+    const sections = [{ id: "b", type: "band" as const }, text("**Hand stitched** boots.\n\nSecond."), text("Later text.")];
+    expect(pageSearch({ ...base, sections })).toEqual({ title: "Our story", description: "Hand stitched boots. Second." });
+  });
+  it("has no description when there is no text section", () => {
+    expect(pageSearch(base)).toEqual({ title: "Our story", description: "" });
+  });
+  it("treats blank search fields as empty", () => {
+    expect(pageSearch({ ...base, seo: { title: "  ", description: " " }, sections: [text("Hello.")] })).toEqual({ title: "Our story", description: "Hello." });
   });
 });
