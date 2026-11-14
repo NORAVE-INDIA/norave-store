@@ -243,3 +243,30 @@ func TestDecodeModeAndRedirects(t *testing.T) {
 		t.Errorf("a site published before modes and redirects reads as open with none: %+v %+v %v", old.Mode, old.Redirects, err)
 	}
 }
+
+func TestDecodeCapturesPages(t *testing.T) {
+	cases := []struct {
+		name    string
+		payload string
+		want    string
+	}{
+		{"pages kept raw", `{"brand":{"name":"N"},"pages":{"home":{"sections":[]},"list":[]}}`, `{"home":{"sections":[]},"list":[]}`},
+		{"no pages key", `{"brand":{"name":"N"}}`, ``},
+		{"null pages", `{"brand":{"name":"N"},"pages":null}`, ``},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, err := Decode([]byte(c.payload))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(s.Pages) != c.want {
+				t.Fatalf("pages = %q, want %q", s.Pages, c.want)
+			}
+			out, _ := json.Marshal(s)
+			if strings.Contains(string(out), `"pages"`) {
+				t.Fatalf("pages must stay out of /v1/site: %s", out)
+			}
+		})
+	}
+}

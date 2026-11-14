@@ -54,6 +54,16 @@ func Decode(payload []byte) (Site, error) {
 		return Site{}, fmt.Errorf("decode published site: %w", err)
 	}
 	s.Preview = false
+	// A json:"-" field is never filled by Unmarshal, so the raw pages document is read on its own.
+	var extra struct {
+		Pages json.RawMessage `json:"pages"`
+	}
+	if err := json.Unmarshal(payload, &extra); err != nil {
+		return Site{}, fmt.Errorf("decode published site pages: %w", err)
+	}
+	if string(extra.Pages) != "null" {
+		s.Pages = extra.Pages
+	}
 	if s.Nav == nil {
 		s.Nav = []Link{}
 	}

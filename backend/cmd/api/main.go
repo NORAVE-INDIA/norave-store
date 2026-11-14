@@ -19,6 +19,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -94,6 +95,7 @@ func run() error {
 		},
 		Mount: func(r chi.Router) {
 			site.Routes(r, src, cache)
+			pages.Routes(r, src, cache, cfg.MediaBaseURL)
 			if products != nil {
 				catalog.Routes(r, products)
 			}
