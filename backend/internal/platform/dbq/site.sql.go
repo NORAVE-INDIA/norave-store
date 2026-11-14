@@ -21,3 +21,22 @@ func (q *Queries) GetPublishedSite(ctx context.Context) (ContentPublicSiteV1, er
 	err := row.Scan(&i.Version, &i.Payload, &i.PublishedAt)
 	return i, err
 }
+
+const getSiteDraft = `-- name: GetSiteDraft :one
+SELECT f.payload
+FROM content_public.site_draft_v1($1::int, $2::int) AS f
+`
+
+type GetSiteDraftParams struct {
+	Version  int32 `json:"version"`
+	Revision int32 `json:"revision"`
+}
+
+// The draft a signed preview link points at (version and revision must both match). No row means the draft
+// has changed or is gone.
+func (q *Queries) GetSiteDraft(ctx context.Context, arg GetSiteDraftParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getSiteDraft, arg.Version, arg.Revision)
+	var payload []byte
+	err := row.Scan(&payload)
+	return payload, err
+}

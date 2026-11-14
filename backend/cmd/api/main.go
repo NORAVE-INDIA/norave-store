@@ -61,6 +61,7 @@ func run() error {
 	var products *catalog.Service
 	var events internalcall.Recorder
 	var siteDB site.Reader
+	var drafts pages.DraftReader
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -75,6 +76,7 @@ func run() error {
 		}
 		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL).WithCache(cache)
 		siteDB = dbq.New(pool)
+		drafts = dbq.New(pool)
 		events = internalcall.NewPGStore(pool)
 		if cfg.IsDev() {
 			go checkDatabase(pool, db.Name(pool))
@@ -96,6 +98,7 @@ func run() error {
 		Mount: func(r chi.Router) {
 			site.Routes(r, src, cache)
 			pages.Routes(r, src, cache, cfg.MediaBaseURL)
+			pages.PreviewRoutes(r, cfg.InternalKeys, drafts, cfg.MediaBaseURL, time.Now)
 			if products != nil {
 				catalog.Routes(r, products)
 			}
