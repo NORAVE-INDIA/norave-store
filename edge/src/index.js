@@ -20,6 +20,8 @@ export function isApiPath(pathname) {
  * the internet would skip those rules, so the Worker answers 404 and never forwards them.
  */
 const SERVER_ONLY = ["/v1/events", "/v1/notify", "/v1/team-devices/check"];
+/** Whole areas only the website's server may call: the bag (its key travels only between the two servers). */
+const SERVER_ONLY_AREAS = ["/v1/bag"];
 
 /** True for a path only the website's server may call. Written out loud (decoded, lower case, tidy slashes) so a trick spelling cannot slip past. */
 export function isBlockedPath(pathname) {
@@ -30,7 +32,7 @@ export function isBlockedPath(pathname) {
     return true; // a broken escape is never a real page of ours
   }
   p = p.toLowerCase().replace(/\/+/g, "/").replace(/\/$/, "");
-  return SERVER_ONLY.includes(p);
+  return SERVER_ONLY.includes(p) || SERVER_ONLY_AREAS.some((area) => p === area || p.startsWith(`${area}/`));
 }
 
 export default {
