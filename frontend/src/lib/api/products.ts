@@ -38,18 +38,26 @@ export const variantSchema = z.object({
 });
 export type ProductVariant = z.infer<typeof variantSchema>;
 
-/** A product worn in a look, shown beside it with its price. */
+/** A pin on a look: a product with its price, and where it sits on the photo (0 to 1 across and down). */
 export const pieceSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   price_paise: z.number().int().nonnegative(),
   mrp_paise: z.number().int().positive().nullable(),
   image: imageSchema.nullable(),
+  // Older data has no pin place, so a pin falls in the middle of the photo.
+  x: z.number().min(0).max(1).default(0.5),
+  y: z.number().min(0).max(1).default(0.5),
 });
 export type LookPiece = z.infer<typeof pieceSchema>;
 
-/** One look of the runway lookbook: a see-through picture of the model and the pieces worn. */
-export const lookSchema = z.object({ image: imageSchema, pieces: z.array(pieceSchema) });
+/** One look of the lookbook: a photo and the pieces tagged on it. Older data has no id or title. */
+export const lookSchema = z.object({
+  id: z.string().default(""),
+  title: z.string().default(""),
+  image: imageSchema,
+  pieces: z.array(pieceSchema),
+});
 export type Look = z.infer<typeof lookSchema>;
 
 export const productSchema = z.object({
@@ -60,7 +68,7 @@ export const productSchema = z.object({
   seo_title: z.string().default(""),
   seo_description: z.string().default(""),
   images: z.array(imageSchema),
-  // Empty when Mission Control has the lookbook switched off.
+  // The visible looks this product is tagged in, in runway order. Empty when there are none.
   lookbook: z.array(lookSchema).default([]),
   variants: z.array(variantSchema),
   price_paise: z.number().int().nonnegative(),
