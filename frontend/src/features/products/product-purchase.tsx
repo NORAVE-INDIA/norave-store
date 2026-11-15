@@ -14,20 +14,30 @@ import { addressWith, startVariant } from "./variant-address";
 /** The size and colour named in the page address. */
 export type ProductChoice = { size?: string; colour?: string };
 
-type Props = { product: Product; choice?: ProductChoice; sizeGuide?: boolean };
+type Props = {
+  product: Product;
+  choice?: ProductChoice;
+  sizeGuide?: boolean;
+  /** The Notify me join, drawn on the server. Shown only while the product is in Notify me. */
+  notifySlot?: React.ReactNode;
+};
 
 /**
- * Price, size choice and stock line. The price follows the chosen size, and the choice is kept in the page address,
- * so a shared link opens on it. No bag button until the cart exists.
+ * Price, size choice and what can be done with the piece. The price follows the chosen size, and the choice is kept
+ * in the page address, so a shared link opens on it. By selling state: Notify me shows the join and no stock line,
+ * Pre-order a quiet line and no button, Ready to ship the stock line as before. No bag button until the cart exists.
  */
-export function ProductPurchase({ product, choice, sizeGuide = false }: Props) {
-  const [selectedId, setSelectedId] = useState<string | null>(() => startVariant(product.variants, choice?.size, choice?.colour));
+export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot = null }: Props) {
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => startVariant(product.variants, choice?.size, choice?.colour) ?? (product.sell_state === "ready" ? null : (product.variants[0]?.id ?? null)),
+  );
   const selected = product.variants.find((v) => v.id === selectedId) ?? null;
   const price = selected?.price_paise ?? product.price_paise;
   const mrp = selected ? selected.mrp_paise : product.mrp_paise;
   const saving = formatSaving(price, mrp);
   const stock = selected?.stock ?? product.stock;
   const line = stockLabel(stock, selected?.left) ?? "In stock";
+  const state = product.sell_state;
   const sized = product.variants.some((v) => v.size !== "");
 
   const pick = (id: string) => {
@@ -52,7 +62,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false }: Props) {
       </p>
       {product.variants.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} />
+          <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
           {sizeGuide && sized ? (
             <Link
               href="/pages/size-guide"
@@ -63,9 +73,15 @@ export function ProductPurchase({ product, choice, sizeGuide = false }: Props) {
           ) : null}
         </div>
       ) : null}
-      <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
-        {line}
-      </p>
+      {state === "ready" ? (
+        <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+          {line}
+        </p>
+      ) : state === "preorder" ? (
+        <p className="text-base leading-relaxed text-muted-foreground">Pre-order. Reservations open here soon.</p>
+      ) : (
+        notifySlot
+      )}
     </div>
   );
 }

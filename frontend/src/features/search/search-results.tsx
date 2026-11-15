@@ -6,6 +6,7 @@ import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { ProductCard } from "@/features/products/product-card";
 import { GRID } from "@/features/products/product-grid";
+import { stockToShow } from "@/features/products/stock-label";
 import type { CollectionLink, SearchResult } from "@/lib/api/collections";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
@@ -47,7 +48,7 @@ const ResultRow = memo(function ResultRow({ card, onOpen }: { card: Card; onOpen
           <span className="truncate font-luxe text-lg leading-snug text-ink transition-colors group-hover:text-muted-foreground">{card.name}</span>
           <span className="text-sm text-muted-foreground">
             {formatPrice(card.price_paise)}
-            {card.stock === "sold_out" ? ", sold out" : ""}
+            {stockToShow(card.sell_state, card.stock) === "sold_out" ? ", sold out" : ""}
           </span>
         </span>
       </Link>

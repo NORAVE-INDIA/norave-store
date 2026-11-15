@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ProductImage } from "@/components/shared/product-image";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { TrendingItem } from "@/lib/api/trending";
-import { stockLabel } from "@/features/products/stock-label";
+import { stockLabel, stockToShow } from "@/features/products/stock-label";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
 type Props = { item: TrendingItem | null; index: number; total: number; side: "right" | "bottom"; onClose: () => void;
@@ -20,7 +20,7 @@ type Props = { item: TrendingItem | null; index: number; total: number; side: "r
  */
 export function RailDetail({ item, index, total, side, onClose, returnFocus }: Props) {
   const saving = item ? formatSaving(item.price_paise, item.mrp_paise) : null;
-  const label = item ? stockLabel(item.stock) : null;
+  const label = item ? stockLabel(stockToShow(item.sell_state, item.stock)) : null;
   return (
     <Sheet open={item !== null} onOpenChange={(open) => (open ? null : onClose())}>
       <SheetContent side={side} finalFocus={returnFocus} showCloseButton={false} className="gap-0 overflow-y-auto p-0 data-[side=bottom]:max-h-[92svh] data-[side=right]:w-[min(30rem,92vw)] data-[side=right]:max-w-none">

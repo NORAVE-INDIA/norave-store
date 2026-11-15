@@ -20,6 +20,7 @@ export function cardOfProduct(p: Product): ProductCard {
     image: p.images[0] ?? null,
     hover_image: p.images[1] ?? null,
     stock: p.stock,
+    sell_state: p.sell_state,
   };
 }
 

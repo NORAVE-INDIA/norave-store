@@ -5,6 +5,10 @@ import { ApiError, apiGet } from "./client";
 export const stockSchema = z.enum(["in_stock", "low", "sold_out"]);
 export type Stock = z.infer<typeof stockSchema>;
 
+/** How a product is sold: Notify me (not open yet), Pre-order, or Ready to ship. Anything else is Notify me. */
+export const sellStateSchema = z.enum(["notify", "preorder", "ready"]).catch("notify").default("notify");
+export type SellState = z.infer<typeof sellStateSchema>;
+
 export const imageSchema = z.object({
   alt: z.string(),
   width: z.number().int().positive(),
@@ -22,6 +26,7 @@ export const cardSchema = z.object({
   image: imageSchema.nullable(),
   hover_image: imageSchema.nullable(),
   stock: stockSchema,
+  sell_state: sellStateSchema,
 });
 export type ProductCard = z.infer<typeof cardSchema>;
 
@@ -105,6 +110,7 @@ export const productSchema = z.object({
   price_paise: z.number().int().nonnegative(),
   mrp_paise: z.number().int().positive().nullable(),
   stock: stockSchema,
+  sell_state: sellStateSchema,
   // The legal facts. Null on older data, or when they do not parse.
   legal: legalSchema.nullable().catch(null).default(null),
   // The live collections holding it, in the owner's order. Empty when none.

@@ -22,3 +22,22 @@ describe("siteSchema home", () => {
     expect(r.home.headline).toBe("Western wear");
   });
 });
+
+describe("siteSchema notify words", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("uses the store's words when none are published", () => {
+    for (const notify of [undefined, null, {}, { button: "", line: " ", done: null }]) {
+      const r = siteSchema.parse({ ...base, home, notify });
+      expect(r.notify).toEqual({
+        button: "Tell me when it opens",
+        line: "We use this only to tell you when it opens. Nothing else, and we remove it whenever you ask.",
+        done: "You are on the list. We will tell you when it opens.",
+      });
+    }
+  });
+  it("keeps the published words and fills only the missing ones", () => {
+    const r = siteSchema.parse({ ...base, home, notify: { button: "Join the list" } });
+    expect(r.notify.button).toBe("Join the list");
+    expect(r.notify.done).toBe("You are on the list. We will tell you when it opens.");
+  });
+});

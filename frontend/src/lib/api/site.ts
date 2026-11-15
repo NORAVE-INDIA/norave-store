@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
+import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
+
 import { ApiError, apiGet } from "./client";
 
 /** Internal paths start with one slash; outside links must be https. */
@@ -36,6 +38,16 @@ export const siteSchema = z.object({
   notice: z
     .object({ text: z.string().default(""), allow: z.string().default(""), day: z.string().default("") })
     .default({ text: "", allow: "", day: "" }),
+  // The Notify me words: the button, the line on how the details are used (Markdown) and the thank you line. Any
+  // missing or empty one is the store's own plain words.
+  notify: z
+    .object({ button: z.string().nullish(), line: z.string().nullish(), done: z.string().nullish() })
+    .nullish()
+    .transform((n) => ({
+      button: n?.button?.trim() || NOTIFY_DEFAULTS.button,
+      line: n?.line?.trim() || NOTIFY_DEFAULTS.line,
+      done: n?.done?.trim() || NOTIFY_DEFAULTS.done,
+    })),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

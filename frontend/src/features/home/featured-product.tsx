@@ -8,7 +8,7 @@ import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
-import { stockLabel } from "../products/stock-label";
+import { stockLabel, stockToShow } from "../products/stock-label";
 
 export const FEATURED_SIZES = "(min-width: 1024px) 55vw, 100vw";
 
@@ -18,7 +18,7 @@ export const FEATURED_SIZES = "(min-width: 1024px) 55vw, 100vw";
  */
 export function FeaturedProduct({ card, headingId = "featured-heading" }: { card: Card; headingId?: string }) {
   if (!card.image) return null;
-  const label = stockLabel(card.stock);
+  const label = stockLabel(stockToShow(card.sell_state, card.stock));
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
     <section aria-labelledby={headingId} className="container-page py-16 md:py-28">

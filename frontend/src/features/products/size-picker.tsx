@@ -12,14 +12,16 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   label?: string;
+  /** Notify me and Pre-order hold no stock, so every size can be picked. */
+  ignoreStock?: boolean;
 };
 
 /** Sizes as a radio group of buttons. Sold out sizes are disabled, struck through, and still read aloud. */
-export function SizePicker({ variants, selectedId, onSelect, label = "Size" }: Props) {
+export function SizePicker({ variants, selectedId, onSelect, label = "Size", ignoreStock = false }: Props) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2.5">
       {variants.map((v) => {
-        const soldOut = v.stock === "sold_out";
+        const soldOut = !ignoreStock && v.stock === "sold_out";
         const selected = v.id === selectedId;
         return (
           <button

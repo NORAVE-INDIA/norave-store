@@ -3,10 +3,12 @@ import { HeadingRise } from "@/components/shared/heading-rise";
 import { Markdown } from "@/components/shared/markdown";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { NotifyBlock } from "@/features/notify/notify-block";
 import { ProductCardSkeleton } from "@/features/products/product-card";
 import { GRID_BESIDE_FILTERS } from "@/features/products/product-grid";
 import type { CollectionQuery } from "@/lib/api/collection-query";
 import type { CollectionPage } from "@/lib/api/collections";
+import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
 import { cn } from "@/lib/utils";
 
 import { CollectionBrowser } from "./collection-browser";
@@ -17,10 +19,10 @@ const TITLE = "font-luxe text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.98] font-li
 const BODY = "container-page pb-24";
 const COLUMNS = "mt-10 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12 xl:gap-16";
 
-type Props = { page: CollectionPage; query: CollectionQuery; collectionsLabel: string };
+type Props = { page: CollectionPage; query: CollectionQuery; collectionsLabel: string; notify?: NotifyWords };
 
 /** A collection page: where it sits, its name, words and cover, then its pieces with their filters. */
-export function CollectionView({ page, query, collectionsLabel }: Props) {
+export function CollectionView({ page, query, collectionsLabel, notify = NOTIFY_DEFAULTS }: Props) {
   const { collection } = page;
   return (
     <>
@@ -30,6 +32,12 @@ export function CollectionView({ page, query, collectionsLabel }: Props) {
           <HeadingRise as="h1" text={collection.name} immediate className={TITLE} />
           {collection.description ? (
             <Markdown text={collection.description} className="max-w-prose text-base leading-relaxed text-pretty text-muted-foreground" />
+          ) : null}
+          {/* While nothing in it can be reserved or bought, the collection has its own list. */}
+          {collection.can_join ? (
+            <div className="w-full max-w-sm">
+              <NotifyBlock list={{ kind: "collection", slug: collection.slug }} words={notify} />
+            </div>
           ) : null}
         </div>
         {collection.cover ? (

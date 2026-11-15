@@ -1,5 +1,5 @@
 import type { CollectionPage } from "@/lib/api/collections";
-import type { Product, ProductImage, Stock } from "@/lib/api/products";
+import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products";
 import type { Site } from "@/lib/api/site";
 
 import { plainDescription } from "./meta";
@@ -22,7 +22,9 @@ function rupees(paise: number): string {
   return (paise / 100).toFixed(2);
 }
 
-const availability = (stock: Stock) => (stock === "sold_out" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock");
+/** Notify me is out of stock (nothing to buy yet), Pre-order is pre-order, and Ready to ship follows its stock. */
+const availability = (stock: Stock, state: SellState) =>
+  state === "notify" ? "https://schema.org/OutOfStock" : state === "preorder" ? "https://schema.org/PreOrder" : stock === "sold_out" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock";
 
 /** The largest photo size of each picture. */
 function imageUrls(images: ProductImage[]): string[] {
@@ -39,7 +41,7 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     url,
     priceCurrency: "INR",
     price: rupees(o.price_paise),
-    availability: availability(o.stock),
+    availability: availability(o.stock, product.sell_state),
     itemCondition: "https://schema.org/NewCondition",
     ...(o.sku ? { sku: o.sku } : {}),
   });

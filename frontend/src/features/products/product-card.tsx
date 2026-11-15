@@ -7,7 +7,7 @@ import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
-import { stockLabel } from "./stock-label";
+import { stockLabel, stockToShow } from "./stock-label";
 
 export const CARD_SIZES =
   "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
@@ -27,7 +27,8 @@ function ProductCardView({
   /** A card that arrives while the shopper scrolls rises softly into place. */
   rising?: boolean;
 }) {
-  const label = stockLabel(card.stock);
+  const stock = stockToShow(card.sell_state, card.stock);
+  const label = stockLabel(stock);
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
     <li className={rising ? RISE : undefined}>
@@ -43,7 +44,7 @@ function ProductCardView({
                 priority={priority}
                 className={cn(
                   "size-full object-cover transition-transform duration-[1400ms] ease-(--ease-soft) motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-[1.05]",
-                  card.stock === "sold_out" && "opacity-60",
+                  stock === "sold_out" && "opacity-60",
                 )}
               />
             ) : null}

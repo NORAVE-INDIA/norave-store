@@ -1,7 +1,9 @@
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { NotifyBlock } from "@/features/notify/notify-block";
 import type { Product } from "@/lib/api/products";
+import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
 import { cn } from "@/lib/utils";
 
 import { Lookbook } from "./lookbook";
@@ -17,20 +19,22 @@ type Props = {
   choice?: ProductChoice;
   /** A page called size-guide is published, so the size picker can point to it. */
   sizeGuide?: boolean;
+  /** The Notify me words from Mission Control; the store's own plain words when none are given. */
+  notify?: NotifyWords;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, sizeGuide = false }: Props) {
+export function ProductDetail({ product, choice, sizeGuide = false, notify = NOTIFY_DEFAULTS }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   return (
     <>
-      <ProductBody product={product} paragraphs={paragraphs} choice={choice} sizeGuide={sizeGuide} />
+      <ProductBody product={product} paragraphs={paragraphs} choice={choice} sizeGuide={sizeGuide} notify={notify} />
       <Lookbook looks={product.lookbook} name={product.name} />
     </>
   );
 }
 
-function ProductBody({ product, paragraphs, choice, sizeGuide }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, sizeGuide, notify = NOTIFY_DEFAULTS }: Props & { paragraphs: string[] }) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
@@ -41,7 +45,12 @@ function ProductBody({ product, paragraphs, choice, sizeGuide }: Props & { parag
         <Breadcrumb trail={trail} />
         <h1 className="font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.02] font-light text-balance text-ink">{product.name}</h1>
         <Ornament className="justify-start" />
-        <ProductPurchase product={product} choice={choice} sizeGuide={sizeGuide} />
+        <ProductPurchase
+          product={product}
+          choice={choice}
+          sizeGuide={sizeGuide}
+          notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
+        />
         {paragraphs.length > 0 ? (
           <section aria-labelledby="description-heading" className="flex max-w-prose flex-col gap-4 text-base leading-relaxed text-pretty text-muted-foreground">
             <h2 id="description-heading" className="sr-only">Description</h2>

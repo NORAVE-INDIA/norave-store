@@ -23,6 +23,7 @@ export function fixtureCard(over: Partial<ProductCard> = {}): ProductCard {
     image: fixtureImage(),
     hover_image: fixtureImage({ alt: "Second" }),
     stock: "in_stock",
+    sell_state: "ready",
     ...over,
   };
 }
@@ -58,6 +59,7 @@ export function fixtureProduct(over: Partial<Product> = {}): Product {
     price_paise: 349900,
     mrp_paise: 399900,
     stock: "in_stock",
+    sell_state: "ready",
     legal: null,
     collections: [],
     ...over,

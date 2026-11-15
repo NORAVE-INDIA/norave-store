@@ -32,6 +32,8 @@ export const collectionSchema = z.object({
   seo_title: text,
   seo_description: text,
   cover,
+  // True while nothing in the collection can be reserved or bought, so the collection has its own Notify me list.
+  can_join: z.boolean().catch(false).default(false),
 });
 export type Collection = z.infer<typeof collectionSchema>;
 

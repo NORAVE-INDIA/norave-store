@@ -54,8 +54,8 @@ describe("collections in the sitemap", () => {
 
 describe("collectionJsonLd", () => {
   const page: CollectionPage = {
-    collection: { slug: "hats", name: "Cowboy hats", description: "Felt **hats** for the ranch.", seo_title: "", seo_description: "", cover: null },
-    products: [{ slug: "ranch-hat", name: "Ranch hat", price_paise: 349900, mrp_paise: null, image: null, hover_image: null, stock: "in_stock" }],
+    collection: { slug: "hats", name: "Cowboy hats", description: "Felt **hats** for the ranch.", seo_title: "", seo_description: "", cover: null, can_join: false },
+    products: [{ slug: "ranch-hat", name: "Ranch hat", price_paise: 349900, mrp_paise: null, image: null, hover_image: null, stock: "in_stock", sell_state: "ready" }],
     next_cursor: "",
     total: 1,
     sizes: [],

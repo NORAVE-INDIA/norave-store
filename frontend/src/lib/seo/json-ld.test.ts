@@ -35,9 +35,23 @@ const product = (over: Partial<Product> = {}): Product => ({
   price_paise: 149900,
   mrp_paise: null,
   stock: "in_stock",
+  sell_state: "ready",
   legal: null,
   collections: [],
   ...over,
+});
+
+describe("productJsonLd selling state", () => {
+  const offerOf = (over: Partial<Product>) => {
+    const ld = productJsonLd(product(over), { brand: "NORAVE", siteUrl: SITE }) as { offers: { availability: string } };
+    return ld.offers.availability;
+  };
+  it("shows Notify me as out of stock, Pre-order as pre-order and Ready to ship by its stock", () => {
+    expect(offerOf({ sell_state: "notify" })).toBe("https://schema.org/OutOfStock");
+    expect(offerOf({ sell_state: "preorder" })).toBe("https://schema.org/PreOrder");
+    expect(offerOf({ sell_state: "ready" })).toBe("https://schema.org/InStock");
+    expect(offerOf({ sell_state: "ready", variants: [variant({ stock: "sold_out" })] })).toBe("https://schema.org/OutOfStock");
+  });
 });
 
 describe("productJsonLd", () => {
