@@ -225,3 +225,21 @@ func TestDocumentSection(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodePerson(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[]},"list":[{"id":"p_1","slug":"about","title":"About","sections":[
+{"id":"s_1","type":"person","heading":"Simran Dhindsa","eyebrow":"Partner","body":"A few **words**.","asset_id":"a1","image":"https://media.example.com/m/1.webp","alt":"Simran","focus":{"x":40,"y":20},"caption":"dropped"},
+{"id":"s_2","type":"person","heading":"Harman Dhindsa","image":"https://elsewhere.example/x.webp","alt":"x"},
+{"id":"s_3","type":"person","heading":"   ","eyebrow":"Partner"}]}]}`)
+	ss := Decode(raw, "https://media.example.com").List[0].Sections
+	if len(ss) != 2 {
+		t.Fatalf("kept %d people, want 2 (a person with no name is left out): %+v", len(ss), ss)
+	}
+	if s := ss[0]; s.Heading != "Simran Dhindsa" || s.Eyebrow != "Partner" || s.Body != "A few **words**." || s.Image == "" || s.Alt != "Simran" || s.Focus != "40% 20%" || s.Caption != "" {
+		t.Errorf("first person %+v", s)
+	}
+	// A portrait from another host is dropped, the person stays and the store shows the initials.
+	if s := ss[1]; s.Heading != "Harman Dhindsa" || s.Image != "" || s.Alt != "" {
+		t.Errorf("second person %+v", s)
+	}
+}
