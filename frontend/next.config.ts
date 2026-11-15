@@ -1,8 +1,15 @@
 import type { NextConfig } from "next";
 
+import { securityHeaders } from "./src/lib/security-headers";
+
 const nextConfig: NextConfig = {
   // Small self contained server for the Docker image (Cloud Run).
   output: "standalone",
+  // The answer does not name the framework.
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "production") }];
+  },
   // Local development only: lets a phone on the same Wi-Fi (192.168.x.x) open the dev site and run it.
   // Without this the dev server refuses the page's scripts from that address and nothing responds to taps.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
