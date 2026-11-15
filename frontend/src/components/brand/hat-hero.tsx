@@ -60,46 +60,44 @@ export function HatHero({ className }: { className?: string }) {
   return (
     <div className={cn("relative", className)}>
       <LazyMotion features={domAnimation}>
-        {/* The drawing stays until the 3D hat has drawn its first frames (with less motion too), and without 3D it
-            stays for good. */}
-        {!(still && has3D && ready) ? (
-          <m.div
-            aria-hidden
-            className="absolute -inset-x-[22%] -inset-y-[8%] overflow-hidden"
-            initial={{ opacity: 1 }}
-            animate={{ opacity: begin && ready && has3D ? 0 : 1 }}
-            transition={{ duration: 0.3 }}
-          >
-            {/* The drawing's own box, the shape of the picture, centred and as tall as the stage like the 3D hat. */}
-            <div className="absolute top-0 left-1/2 h-full -translate-x-1/2" style={{ aspectRatio: `${INK.width} / ${INK.height}` }}>
-              {/* The sweep moves only transforms (a window sliding right while the picture slides back), which the
-                  browser runs on its own layer, so it stays smooth while the 3D hat loads alongside. */}
-              <m.div
-                className="absolute inset-y-0 left-0 w-[125%] overflow-hidden"
-                style={{ maskImage: SWEEP_EDGE }}
-                initial={{ x: "-100%" }}
-                animate={{ x: loaded ? "0%" : "-100%" }}
-                transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}
-                onAnimationComplete={() => loaded && setSwept(true)}
-              >
-                <m.div className="absolute inset-y-0 left-0 w-[80%]" initial={{ x: "156.25%" }} animate={{ x: loaded ? "0%" : "156.25%" }} transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}>
-                  <Image ref={img} src={INK.src} alt="" width={INK.width} height={INK.height} priority unoptimized className="size-full dark:invert" />
-                </m.div>
+        {/* The drawing stays until the 3D hat has drawn its first frames (with less motion too), then fades while the
+            hat fades in, so there is never a gap; without 3D it stays for good. */}
+        <m.div
+          aria-hidden
+          className="pointer-events-none absolute -inset-x-[22%] -inset-y-[8%] overflow-hidden"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: begin && ready && has3D ? 0 : 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          {/* The drawing's own box, the shape of the picture, centred and as tall as the stage like the 3D hat. */}
+          <div className="absolute top-0 left-1/2 h-full -translate-x-1/2" style={{ aspectRatio: `${INK.width} / ${INK.height}` }}>
+            {/* The sweep moves only transforms (a window sliding right while the picture slides back), which the
+                browser runs on its own layer, so it stays smooth while the 3D hat loads alongside. */}
+            <m.div
+              className="absolute inset-y-0 left-0 w-[125%] overflow-hidden"
+              style={{ maskImage: SWEEP_EDGE }}
+              initial={{ x: "-100%" }}
+              animate={{ x: loaded ? "0%" : "-100%" }}
+              transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}
+              onAnimationComplete={() => loaded && setSwept(true)}
+            >
+              <m.div className="absolute inset-y-0 left-0 w-[80%]" initial={{ x: "156.25%" }} animate={{ x: loaded ? "0%" : "156.25%" }} transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}>
+                <Image ref={img} src={INK.src} alt="" width={INK.width} height={INK.height} priority unoptimized className="size-full dark:invert" />
               </m.div>
-              {/* While the 3D hat finishes loading, a soft light travels along the ink, so the drawing never sits still. */}
-              {swept && !begin && has3D && !reduced ? (
-                <div className="absolute inset-0 overflow-hidden" style={{ maskImage: `url(${INK.src})`, maskSize: "100% 100%" }}>
-                  <m.div
-                    className="absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-transparent via-background/80 to-transparent"
-                    initial={{ x: "-110%" }}
-                    animate={{ x: "260%" }}
-                    transition={{ duration: 1.4, ease: "easeInOut", repeat: Infinity, repeatDelay: 0.15 }}
-                  />
-                </div>
-              ) : null}
-            </div>
-          </m.div>
-        ) : null}
+            </m.div>
+            {/* While the 3D hat finishes loading, a soft light travels along the ink, so the drawing never sits still. */}
+            {swept && !begin && has3D && !reduced ? (
+              <div className="absolute inset-0 overflow-hidden" style={{ maskImage: `url(${INK.src})`, maskSize: "100% 100%" }}>
+                <m.div
+                  className="absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-transparent via-background/80 to-transparent"
+                  initial={{ x: "-110%" }}
+                  animate={{ x: "260%" }}
+                  transition={{ duration: 1.4, ease: "easeInOut", repeat: Infinity, repeatDelay: 0.15 }}
+                />
+              </div>
+            ) : null}
+          </div>
+        </m.div>
         {painted && has3D ? (
           <m.div className="absolute -inset-x-[22%] -inset-y-[8%]" initial={{ opacity: 0 }} animate={{ opacity: begin && ready ? 1 : 0 }} transition={{ duration: still ? 0.2 : 0.3 }}>
             <HatScene still={still} begin={begin} onReady={() => setReady(true)} className="size-full" />

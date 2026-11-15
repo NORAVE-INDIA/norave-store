@@ -7,6 +7,21 @@ import { createUpscaler, type LoupeView, type Upscaler } from "@/lib/upscale/lou
 /** Screen pixel density the loupe draws at; past two the eye gains nothing and the card works harder. */
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
 
+/** Photos already decoded for the loupe, so a second hover over the same photo is sharp at once. A few at most. */
+const decoded = new Map<string, Promise<HTMLImageElement>>();
+function loadPhoto(src: string): Promise<HTMLImageElement> {
+  const known = decoded.get(src);
+  if (known) return known;
+  const img = new Image();
+  img.decoding = "async";
+  img.src = src;
+  const ready = img.decode().then(() => img);
+  ready.catch(() => decoded.delete(src));
+  decoded.set(src, ready);
+  if (decoded.size > 6) decoded.delete(decoded.keys().next().value as string);
+  return ready;
+}
+
 /**
  * The inside of the loupe: the browser's own magnified photo at once, then, as soon as the photo is loaded, the
  * sharper upscaled one drawn over it on the graphics card. Where that cannot run, the browser's picture stays.
@@ -24,12 +39,8 @@ export function LoupeLens({ src, view, shift }: { src: string; view: LoupeView; 
 
   useEffect(() => {
     let gone = false;
-    const img = new Image();
-    img.decoding = "async";
-    img.src = src;
-    img
-      .decode()
-      .then(() => {
+    loadPhoto(src)
+      .then((img) => {
         const el = canvas.current;
         if (gone || !el) return;
         const up = createUpscaler(el, img);
@@ -52,7 +63,8 @@ export function LoupeLens({ src, view, shift }: { src: string; view: LoupeView; 
         className="absolute top-1/2 left-1/2 bg-cover bg-center bg-no-repeat"
         style={{ width: view.w * view.zoom, height: view.h * view.zoom, backgroundImage: `url("${src}")`, transform: shift }}
       />
-      <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" style={{ opacity: sharp ? 1 : 0 }} />
+      {/* A fresh canvas per photo: the last one's graphics context is let go when it closes. */}
+      <canvas key={src} ref={canvas} aria-hidden className="absolute inset-0 size-full" style={{ opacity: sharp ? 1 : 0 }} />
     </>
   );
 }

@@ -47,7 +47,7 @@ export function LookPin({ piece, still, open, onOpen }: Props) {
   };
 
   return (
-    <div data-look-pin className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
+    <div data-look-pin className="pointer-events-auto absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
       <Link
         href={`/products/${piece.slug}`}
         onPointerEnter={(e) => e.pointerType === "mouse" && onOpen(true)}

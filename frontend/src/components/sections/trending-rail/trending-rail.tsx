@@ -40,6 +40,9 @@ export function TrendingRail({ rail }: { rail: Trending }) {
   const count = items.length;
   const still = useReducedMotion() ?? false;
   const has3D = useCanDraw3D();
+  // The 3D rail failed after all (its code or the graphics card), so the plain row stands in.
+  const [failed3D, setFailed3D] = useState(false);
+  const show3D = has3D && !failed3D;
   // One plain object the pointer code and the 3D scene both read and write, never read while rendering.
   const state = useRef(newRailState());
   const [carousel, setCarousel] = useState(false);
@@ -210,7 +213,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
       </div>
       {/* Without 3D in this browser the pieces stand in a plain row instead, and a 3D failure never takes the page
           down with it. */}
-      {has3D ? (
+      {show3D ? (
         <div
           ref={stage}
           role="group"
@@ -232,7 +235,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
             "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground",
           )}
         >
-          <LoadBoundary fallback={null}>
+          <LoadBoundary fallback={null} onError={() => setFailed3D(true)}>
             <RailScene items={items} state={state} onLayout={setCarousel} className="absolute inset-0" />
           </LoadBoundary>
         </div>
@@ -256,9 +259,9 @@ export function TrendingRail({ rail }: { rail: Trending }) {
               {formatPrice(current.price_paise)} · {active! + 1} of {count}
             </p>
           </>
-        ) : (
+        ) : show3D ? (
           <p className="text-sm text-muted-foreground">Point at a piece to turn it, then open it to see it closer.</p>
-        )}
+        ) : null}
       </div>
       {/* Every piece as a plain link too, for screen readers and anyone without the 3D view. */}
       <ul className="sr-only">

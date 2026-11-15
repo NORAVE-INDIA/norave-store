@@ -23,7 +23,7 @@ uniform vec4 uBox;      // the part of the photo shown on the page: min x, min y
 uniform float uSharp;   // 0 to 1
 out vec4 outColor;
 
-vec3 bicubic(vec2 p) {
+vec4 bicubic(vec2 p) {
   vec2 c = floor(p - 0.5) + 0.5;
   vec2 f = p - c;
   vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
@@ -34,15 +34,15 @@ vec3 bicubic(vec2 p) {
   vec2 t0 = (c - 1.0) / uTexSize;
   vec2 t3 = (c + 2.0) / uTexSize;
   vec2 t12 = (c + w2 / w12) / uTexSize;
-  vec3 r = texture(uTex, vec2(t0.x, t0.y)).rgb * w0.x * w0.y;
-  r += texture(uTex, vec2(t12.x, t0.y)).rgb * w12.x * w0.y;
-  r += texture(uTex, vec2(t3.x, t0.y)).rgb * w3.x * w0.y;
-  r += texture(uTex, vec2(t0.x, t12.y)).rgb * w0.x * w12.y;
-  r += texture(uTex, vec2(t12.x, t12.y)).rgb * w12.x * w12.y;
-  r += texture(uTex, vec2(t3.x, t12.y)).rgb * w3.x * w12.y;
-  r += texture(uTex, vec2(t0.x, t3.y)).rgb * w0.x * w3.y;
-  r += texture(uTex, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
-  r += texture(uTex, vec2(t3.x, t3.y)).rgb * w3.x * w3.y;
+  vec4 r = texture(uTex, vec2(t0.x, t0.y)) * w0.x * w0.y;
+  r += texture(uTex, vec2(t12.x, t0.y)) * w12.x * w0.y;
+  r += texture(uTex, vec2(t3.x, t0.y)) * w3.x * w0.y;
+  r += texture(uTex, vec2(t0.x, t12.y)) * w0.x * w12.y;
+  r += texture(uTex, vec2(t12.x, t12.y)) * w12.x * w12.y;
+  r += texture(uTex, vec2(t3.x, t12.y)) * w3.x * w12.y;
+  r += texture(uTex, vec2(t0.x, t3.y)) * w0.x * w3.y;
+  r += texture(uTex, vec2(t12.x, t3.y)) * w12.x * w3.y;
+  r += texture(uTex, vec2(t3.x, t3.y)) * w3.x * w3.y;
   return r;
 }
 
@@ -54,17 +54,20 @@ void main() {
     return;
   }
   float s = max(uStep, 0.6);
-  vec3 e = bicubic(p);
-  vec3 b = bicubic(p + vec2(0.0, -s));
-  vec3 dl = bicubic(p + vec2(-s, 0.0));
-  vec3 fr = bicubic(p + vec2(s, 0.0));
-  vec3 h = bicubic(p + vec2(0.0, s));
+  // The photo is read with its see-through parts premultiplied, so soft edges stay clean.
+  vec4 e4 = bicubic(p);
+  vec3 e = e4.rgb;
+  vec3 b = bicubic(p + vec2(0.0, -s)).rgb;
+  vec3 dl = bicubic(p + vec2(-s, 0.0)).rgb;
+  vec3 fr = bicubic(p + vec2(s, 0.0)).rgb;
+  vec3 h = bicubic(p + vec2(0.0, s)).rgb;
   vec3 mn = min(min(min(b, dl), min(fr, h)), e);
   vec3 mx = max(max(max(b, dl), max(fr, h)), e);
   vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0));
   vec3 w = amp * (-1.0 / mix(8.0, 5.0, uSharp));
   vec3 col = (e + (b + dl + fr + h) * w) / (1.0 + 4.0 * w);
-  outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  float a = clamp(e4.a, 0.0, 1.0);
+  outColor = vec4(clamp(col, 0.0, a), a);
 }`;
 
 /** Where to look and how close, worked out from the photo box on the page. */
@@ -135,6 +138,8 @@ export function createUpscaler(canvas: HTMLCanvasElement, img: HTMLImageElement)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  // Premultiplied, so a photo with see-through parts shows the loupe's own background there, as on the page.
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   try {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
   } catch {

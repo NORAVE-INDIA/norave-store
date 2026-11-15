@@ -130,9 +130,11 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
                     className="pointer-events-none absolute inset-x-[12%] inset-y-[4%] flex items-end justify-center will-change-transform [container-type:size]"
                   >
                     {/* The photo's own shape, as large as fits the stage, so a pin at x and y lands on the piece. A model
-                        waiting behind is a way to that look: clicking or tapping it brings it forward. */}
+                        waiting behind is a way to that look: clicking or tapping it brings it forward. The front look
+                        only catches taps on the model in its middle, so its see-through sides never cover the models
+                        waiting beside it (on a phone they sit inside its box). */}
                     <div
-                      className={cn("pointer-events-auto relative", offset !== 0 && "cursor-pointer")}
+                      className={cn("relative", offset === 0 ? "pointer-events-none" : "pointer-events-auto cursor-pointer")}
                       style={{ aspectRatio: `${look.image.width} / ${look.image.height}`, width: `min(100cqw, calc(100cqh * ${look.image.width} / ${look.image.height}))` }}
                       onPointerDown={(e) => {
                         press.current = { x: e.clientX, y: e.clientY };
@@ -144,6 +146,7 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
                       }}
                     >
                       <ProductImage image={{ ...look.image, alt: offset === 0 ? look.image.alt || `${name}, look ${i + 1}` : "" }} sizes={STAGE_SIZES} className="size-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.18)]" />
+                      {offset === 0 ? <span aria-hidden className="pointer-events-auto absolute inset-y-0 right-[30%] left-[30%]" /> : null}
                       {offset === 0
                         ? look.pieces.map((p, n) => {
                             const key = `${p.slug}-${n}`;
