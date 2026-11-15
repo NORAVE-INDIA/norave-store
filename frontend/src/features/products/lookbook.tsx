@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { domMax, LazyMotion, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useCallback, useId, useState } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
@@ -9,6 +9,8 @@ import type { Look, LookPiece } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+
+import { LookPin } from "./look-pin";
 
 /** How many looks stand on the catwalk at once: the active one and this many on each side. */
 const WINDOW = 2;
@@ -52,7 +54,7 @@ function Piece({ piece }: { piece: LookPiece }) {
  * focus on a swipe, the arrows or the arrow keys, while the rest wait blurred behind. The pieces worn in the
  * active look sit beside it with their prices. Nothing shows when the product has no looks.
  */
-export function Lookbook({ looks, name }: { looks: Look[]; name: string }) {
+export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string; heading?: string }) {
   const [active, setActive] = useState(0);
   const still = useReducedMotion() ?? false;
   const headingId = useId();
@@ -75,7 +77,7 @@ export function Lookbook({ looks, name }: { looks: Look[]; name: string }) {
     <LazyMotion features={domMax}>
       <section aria-labelledby={headingId} className="container-page border-t border-border py-12 lg:py-20">
         <h2 id={headingId} className="tracking-label text-[0.7rem] font-normal uppercase text-muted-foreground">
-          Lookbook
+          {heading || "Lookbook"}
         </h2>
         <div className="mt-6 grid gap-8 lg:grid-cols-[2fr_1fr] lg:gap-16">
           <div role="group" aria-roledescription="carousel" aria-label={`${name} lookbook`} tabIndex={0} onKeyDown={onKeyDown} className="relative outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
@@ -94,7 +96,7 @@ export function Lookbook({ looks, name }: { looks: Look[]; name: string }) {
                 if (Math.abs(offset) > WINDOW) return null;
                 return (
                   <m.div
-                    key={i}
+                    key={look.id ?? i}
                     aria-hidden={offset !== 0}
                     initial={false}
                     animate={place(offset, still)}
@@ -102,17 +104,28 @@ export function Lookbook({ looks, name }: { looks: Look[]; name: string }) {
                     style={{ zIndex: WINDOW - Math.abs(offset) }}
                     className="absolute inset-x-[12%] inset-y-[4%] flex items-end justify-center will-change-transform"
                   >
-                    <ProductImage image={{ ...look.image, alt: offset === 0 ? look.image.alt || `${name}, look ${i + 1}` : "" }} sizes={STAGE_SIZES} className="max-h-full w-auto max-w-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.18)]" />
+                    <div className="relative h-full max-w-full" style={{ aspectRatio: `${look.image.width} / ${look.image.height}` }}>
+                      <ProductImage image={{ ...look.image, alt: offset === 0 ? look.image.alt || `${name}, look ${i + 1}` : "" }} sizes={STAGE_SIZES} className="size-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.18)]" />
+                      {offset === 0 ? look.pieces.map((p) => <LookPin key={p.slug} piece={p} still={still} />) : null}
+                    </div>
                   </m.div>
                 );
               })}
             </m.div>
             <div className="mt-5 flex items-end justify-between gap-4">
               <div>
-                <p className="font-luxe text-3xl leading-none text-ink sm:text-4xl" aria-live="polite">
+                <p className="flex items-baseline gap-3 font-luxe text-3xl leading-none text-ink sm:text-4xl" aria-live="polite">
                   <span className="sr-only">Look {active + 1} of {count}</span>
-                  <span aria-hidden>Look {number}</span>
+                  <span aria-hidden>Look</span>
+                  <span aria-hidden className="relative inline-flex h-[1.1em] overflow-hidden tabular-nums">
+                    <AnimatePresence initial={false} mode="popLayout">
+                      <m.span key={number} initial={still ? { opacity: 0 } : { y: "100%" }} animate={still ? { opacity: 1 } : { y: "0%" }} exit={still ? { opacity: 0 } : { y: "-100%" }} transition={{ duration: still ? 0.15 : 0.55, ease }}>
+                        {number}
+                      </m.span>
+                    </AnimatePresence>
+                  </span>
                 </p>
+                {current.title ? <p className="mt-2 text-sm text-muted-foreground">{current.title}</p> : null}
                 {current.pieces.length > 0 ? (
                   <Link href={`/products/${current.pieces[0].slug}`} className="tracking-label mt-2 inline-flex min-h-11 items-center text-[0.65rem] uppercase text-foreground underline underline-offset-8 transition-colors hover:text-muted-foreground">
                     Shop the look
