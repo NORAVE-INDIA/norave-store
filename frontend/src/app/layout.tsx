@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
 import { InlineScript } from "@/components/shared/inline-script";
-import { SmoothScroll } from "@/components/shared/smooth-scroll";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { fontVariables } from "@/lib/fonts";
@@ -45,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-dvh flex-col">
         {/* The store frame lives in app/(site)/layout.tsx, the draft preview has its own in app/(preview). */}
-        <SmoothScroll>{children}</SmoothScroll>
+        {children}
       </body>
     </html>
   );

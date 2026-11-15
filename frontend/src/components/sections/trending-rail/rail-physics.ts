@@ -50,10 +50,10 @@ export function register(parts: PieceParts, kind: keyof PieceParts, index: numbe
   parts[kind][index] = g;
 }
 
-type Motion = { x: number[]; vx: number[]; turn: number[]; vturn: number[]; swing: number[]; vswing: number[]; tag: number[]; vtag: number[]; lastX: number[]; lastV: number[] };
+type Motion = { x: number[]; vx: number[]; turn: number[]; vturn: number[]; swing: number[]; vswing: number[]; tag: number[]; vtag: number[]; lastV: number[] };
 
 export function newMotion(): Motion {
-  return { x: [], vx: [], turn: [], vturn: [], swing: [], vswing: [], tag: [], vtag: [], lastX: [], lastV: [] };
+  return { x: [], vx: [], turn: [], vturn: [], swing: [], vswing: [], tag: [], vtag: [], lastV: [] };
 }
 
 function spring(x: number, v: number, target: number, k: number, damp: number, dt: number): [number, number] {
@@ -73,7 +73,7 @@ export function stepRail(s: RailState, m: Motion, parts: PieceParts, n: number, 
   const tx = targets(n, lay, s.active, s.centre).map((x) => x + (lay.carousel ? s.swipe : 0));
   for (let i = 0; i < n; i++) {
     if (m.x[i] !== undefined) continue;
-    m.x[i] = m.lastX[i] = tx[i];
+    m.x[i] = tx[i];
     m.vx[i] = m.vturn[i] = m.swing[i] = m.vswing[i] = m.tag[i] = m.vtag[i] = m.lastV[i] = 0;
     m.turn[i] = restTurn(i);
   }
@@ -86,38 +86,53 @@ export function stepRail(s: RailState, m: Motion, parts: PieceParts, n: number, 
     }
     s.kicks.length = 0;
   } else {
-    const steps = Math.max(1, Math.ceil(dt / 0.017));
+    // Small fixed steps keep every spring smooth at any frame rate (60, 90 or 120 a second, or a dropped frame).
+    const steps = Math.max(1, Math.ceil(dt / 0.008));
     const h = dt / steps;
     for (let k = 0; k < steps; k++) {
       for (let i = 0; i < n; i++) {
-        if (i === s.drag) m.x[i] = s.dragX;
-        else {
+        const before = m.vx[i];
+        if (i === s.drag) {
+          // The held piece follows the finger through a stiff spring, so a jumpy pointer never jerks the rail.
+          [m.x[i], m.vx[i]] = spring(m.x[i], m.vx[i], s.dragX, 900, 60, h);
+        } else {
           const gliding = s.clock < s.free;
           [m.x[i], m.vx[i]] = spring(m.x[i], m.vx[i], tx[i], gliding ? 0 : 130, gliding ? 3.2 : 19.6, h);
         }
         [m.turn[i], m.vturn[i]] = spring(m.turn[i], m.vturn[i], turnTo(i), 150, 19, h);
+        // The hook's sideways acceleration, smoothed, is what swings the piece.
+        const acc = Math.max(-40, Math.min(40, (m.vx[i] - before) / h));
+        m.lastV[i] += (acc - m.lastV[i]) * Math.min(1, h * 24);
       }
-      // A dragged piece shoulders its neighbours along the rod.
+      // A dragged piece shoulders its neighbours along the rod, and they move at its speed.
       if (s.drag >= 0 && !lay.carousel) {
         const gap = lay.scale * 0.66;
-        for (let i = s.drag + 1; i < n; i++) if (m.x[i] - m.x[i - 1] < gap) m.x[i] = m.x[i - 1] + gap;
-        for (let i = s.drag - 1; i >= 0; i--) if (m.x[i + 1] - m.x[i] < gap) m.x[i] = m.x[i + 1] - gap;
+        for (let i = s.drag + 1; i < n; i++) {
+          if (m.x[i] - m.x[i - 1] < gap) {
+            m.x[i] = m.x[i - 1] + gap;
+            m.vx[i] = Math.max(m.vx[i], m.vx[i - 1]);
+          }
+        }
+        for (let i = s.drag - 1; i >= 0; i--) {
+          if (m.x[i + 1] - m.x[i] < gap) {
+            m.x[i] = m.x[i + 1] - gap;
+            m.vx[i] = Math.min(m.vx[i], m.vx[i + 1]);
+          }
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        // The swing answers the rod's jolt like a real piece on a hook; a tap's kick lands once.
+        m.vswing[i] += (k === 0 ? (s.kicks[i] ?? 0) : 0) - m.lastV[i] * 1.2 * h;
+        [m.swing[i], m.vswing[i]] = spring(m.swing[i], m.vswing[i], 0, 26, 2.3, h);
+        if (Math.abs(m.swing[i]) > SWING_LIMIT) {
+          m.swing[i] = Math.sign(m.swing[i]) * SWING_LIMIT;
+          m.vswing[i] *= -0.25;
+        }
+        [m.tag[i], m.vtag[i]] = spring(m.tag[i], m.vtag[i], m.swing[i] * 0.6, 46, 3.4, h);
       }
     }
     for (let i = 0; i < n; i++) {
-      // The swing answers the rod's sideways jolt, like a real piece on a hook.
-      const v = (m.x[i] - m.lastX[i]) / dt;
-      const acc = (v - m.lastV[i]) / dt;
-      m.lastX[i] = m.x[i];
-      m.lastV[i] = v;
-      m.vswing[i] += (s.kicks[i] ?? 0) - Math.max(-40, Math.min(40, acc)) * 0.02;
       s.kicks[i] = 0;
-      [m.swing[i], m.vswing[i]] = spring(m.swing[i], m.vswing[i], 0, 26, 2.3, dt);
-      if (Math.abs(m.swing[i]) > SWING_LIMIT) {
-        m.swing[i] = Math.sign(m.swing[i]) * SWING_LIMIT;
-        m.vswing[i] *= -0.25;
-      }
-      [m.tag[i], m.vtag[i]] = spring(m.tag[i], m.vtag[i], m.swing[i] * 0.6, 46, 3.4, dt);
     }
   }
   s.x = m.x.slice(0, n);

@@ -30,12 +30,20 @@ FROM catalog_public.product_images_v1
 WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
 ORDER BY product_id, position;
 
--- name: ListCatalogLooks :many
--- The runway lookbook of live products with the switch on, in runway order.
-SELECT product_id, position, alt_text, width, height, variants, piece_product_ids
-FROM catalog_public.product_looks_v1
-WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
-ORDER BY product_id, position;
+-- name: ListLooks :many
+-- Every look the owner has switched on, in runway order. The view already holds back looks without a ready photo
+-- and pieces of products that are not live, and has no look left with no piece. pieces is a list of
+-- {product_id, x, y} in pin order.
+SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
+FROM catalog_public.looks_v1
+ORDER BY position, id;
+
+-- name: ListLooksWithProduct :many
+-- The looks a product is tagged in, in runway order, for its product page.
+SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
+FROM catalog_public.looks_v1
+WHERE pieces @> jsonb_build_array(jsonb_build_object('product_id', sqlc.arg(product_id)::uuid))
+ORDER BY position, id;
 
 -- name: ListCatalogProductsByIDs :many
 -- Live products by id, for the pieces worn in a look.

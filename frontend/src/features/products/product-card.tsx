@@ -2,7 +2,6 @@ import Link from "next/link";
 import { memo } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
-import { Reveal } from "@/components/shared/reveal";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
@@ -13,21 +12,18 @@ import { stockLabel } from "./stock-label";
 export const CARD_SIZES =
   "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
 
-/** One product in the grid: a 4:5 photo that breathes larger and shows its second photo on hover, then name and price. Rises in on scroll. */
+/** One product in the grid: a 4:5 photo that breathes larger and shows its second photo on hover, then name and price. */
 function ProductCardView({
   card,
   priority,
-  delay = 0,
 }: {
   card: Card;
   priority?: boolean;
-  delay?: number;
 }) {
   const label = stockLabel(card.stock);
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
     <li>
-      <Reveal delay={delay}>
         <Link
           href={`/products/${card.slug}`}
           className="group block outline-offset-4"
@@ -76,7 +72,6 @@ function ProductCardView({
             ) : null}
           </div>
         </Link>
-      </Reveal>
     </li>
   );
 }

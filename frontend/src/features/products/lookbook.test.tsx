@@ -7,9 +7,9 @@ import { fixtureImage } from "@/test/fixtures";
 import { Lookbook } from "./lookbook";
 
 const looks: Look[] = [
-  { image: fixtureImage({ alt: "Model in the hat" }), pieces: [] },
-  { image: fixtureImage({ alt: "Model in the hat and belt" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: 199900, image: fixtureImage() }] },
-  { image: fixtureImage({ alt: "Model walking" }), pieces: [] },
+  { id: "look-1", title: "", image: fixtureImage({ alt: "Model in the hat" }), pieces: [] },
+  { id: "look-2", title: "", image: fixtureImage({ alt: "Model in the hat and belt" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: 199900, image: fixtureImage(), x: 0.5, y: 0.5 }] },
+  { id: "look-3", title: "", image: fixtureImage({ alt: "Model walking" }), pieces: [] },
 ];
 
 describe("Lookbook", () => {

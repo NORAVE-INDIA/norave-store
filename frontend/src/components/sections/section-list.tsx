@@ -1,5 +1,6 @@
 import type { ProductCard } from "@/lib/api/products";
 import { loadProduct, loadProducts } from "@/lib/api/products-load";
+import { getLooks } from "@/lib/api/looks";
 import type { Section } from "@/lib/api/sections";
 import { loadTrending } from "@/lib/api/trending";
 import { cardOfProduct, sectionNeeds, shopCards, shownFeatured } from "@/lib/sections/needs";
@@ -8,6 +9,7 @@ import { sectionPlaces } from "@/lib/sections/places";
 import { BandSection } from "./band-section";
 import { FeaturedSection } from "./featured-section";
 import { HeroSection } from "./hero-section";
+import { LookbookSection } from "./lookbook-section";
 import { PhotoSection } from "./photo-section";
 import { ProductsSection } from "./products-section";
 import { TextSection } from "./text-section";
@@ -31,7 +33,11 @@ async function featuredCards(sections: Section[], products: ProductCard[]): Prom
  */
 export async function SectionList({ sections }: { sections: Section[] }) {
   const needs = sectionNeeds(sections);
-  const [products, trending] = await Promise.all([needs.products ? loadProducts() : Promise.resolve([]), needs.trending ? loadTrending() : Promise.resolve(null)]);
+  const [products, trending, looks] = await Promise.all([
+    needs.products ? loadProducts() : Promise.resolve([]),
+    needs.trending ? loadTrending() : Promise.resolve(null),
+    needs.looks ? getLooks() : Promise.resolve([]),
+  ]);
   const featured = shownFeatured(sections, await featuredCards(sections, products));
   const shop = shopCards(products, new Set(featured.keys()));
   const places = sectionPlaces(sections);
@@ -56,6 +62,8 @@ export async function SectionList({ sections }: { sections: Section[] }) {
             return i === places.rail ? <TrendingSection key={key} trending={trending} /> : null;
           case "text":
             return <TextSection key={key} section={s} level={level(i)} />;
+          case "lookbook":
+            return <LookbookSection key={key} section={s} looks={looks} />;
         }
       })}
     </>

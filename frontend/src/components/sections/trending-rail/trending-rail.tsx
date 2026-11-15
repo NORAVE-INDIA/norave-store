@@ -5,13 +5,16 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Reveal } from "@/components/shared/reveal";
+import { HeadingRise } from "@/components/shared/heading-rise";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
+import { useCanDraw3D } from "@/lib/three/can-draw-3d";
+import { LoadBoundary } from "@/lib/three/load-boundary";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "./rail-detail";
+import { RailStill } from "./rail-still";
 import { nearest } from "./rail-layout";
 import { newRailState } from "./rail-physics";
 
@@ -36,6 +39,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
   const items = rail.items;
   const count = items.length;
   const still = useReducedMotion() ?? false;
+  const has3D = useCanDraw3D();
   // One plain object the pointer code and the 3D scene both read and write, never read while rendering.
   const state = useRef(newRailState());
   const [carousel, setCarousel] = useState(false);
@@ -199,36 +203,42 @@ export function TrendingRail({ rail }: { rail: Trending }) {
   const current = active === null ? null : items[active];
 
   return (
-    <section aria-labelledby="trending-heading" className="container-page py-16 md:py-24">
-      <Reveal className="mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
+    <section aria-labelledby="trending-heading" className="w-full overflow-x-clip py-16 md:py-24">
+      <div className="container-page mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
         {rail.eyebrow ? <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{rail.eyebrow}</p> : null}
-        <h2 id="trending-heading" className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink">
-          {rail.heading}
-        </h2>
-      </Reveal>
-      <div
-        ref={stage}
-        role="group"
-        aria-roledescription="rail"
-        aria-label={rail.heading}
-        aria-describedby="trending-caption"
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onFocus={stop}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={(e) => finish(e, false)}
-        onPointerCancel={(e) => finish(e, true)}
-        onPointerLeave={(e) => {
-          if (e.pointerType === "mouse" && pointer.current.id < 0 && !state.current.layout.carousel) choose(null);
-        }}
-        className={cn(
-          "relative h-[clamp(22rem,46vw,36rem)] w-full cursor-pointer touch-pan-y select-none outline-none",
-          "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground",
-        )}
-      >
-        <RailScene items={items} state={state} onLayout={setCarousel} className="absolute inset-0" />
+        <HeadingRise as="h2" id="trending-heading" text={rail.heading} className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink" />
       </div>
+      {/* Without 3D in this browser the pieces stand in a plain row instead, and a 3D failure never takes the page
+          down with it. */}
+      {has3D ? (
+        <div
+          ref={stage}
+          role="group"
+          aria-roledescription="rail"
+          aria-label={rail.heading}
+          aria-describedby="trending-caption"
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          onFocus={stop}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(e) => finish(e, false)}
+          onPointerCancel={(e) => finish(e, true)}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse" && pointer.current.id < 0 && !state.current.layout.carousel) choose(null);
+          }}
+          className={cn(
+            "relative h-[clamp(30rem,68vw,52rem)] w-full cursor-pointer touch-pan-y select-none outline-none",
+            "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground",
+          )}
+        >
+          <LoadBoundary fallback={null}>
+            <RailScene items={items} state={state} onLayout={setCarousel} className="absolute inset-0" />
+          </LoadBoundary>
+        </div>
+      ) : (
+        <RailStill items={items} />
+      )}
       {carousel && count > 1 ? (
         <div className="mt-2 flex justify-center gap-1" role="group" aria-label="Pieces">
           {items.map((it, i) => (

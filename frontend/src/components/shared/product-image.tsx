@@ -11,8 +11,18 @@ export function pickSource(sources: Source[], width: number): Source {
   return sources.find((s) => s.width >= width) ?? sources[sources.length - 1];
 }
 
+/** The widest file a page photo uses. Larger files (2560) are kept for the loupe, so pages stay light. */
+export const PAGE_MAX_WIDTH = 1920;
+
+/** The files a page photo may use: none wider than PAGE_MAX_WIDTH, unless that is all there is. */
+export function pageSources(sources: Source[]): Source[] {
+  const fit = sources.filter((s) => s.width <= PAGE_MAX_WIDTH);
+  return fit.length > 0 ? fit : sources.slice(0, 1);
+}
+
 function makeLoader(sources: Source[]) {
-  return ({ width }: ImageLoaderProps) => pickSource(sources, width).src;
+  const usable = pageSources(sources);
+  return ({ width }: ImageLoaderProps) => pickSource(usable, width).src;
 }
 
 type Props = {
@@ -29,7 +39,7 @@ type Props = {
 export function ProductImage({ image, sizes, priority, eager, className }: Props) {
   return (
     <Image
-      src={image.sources[image.sources.length - 1].src}
+      src={pageSources(image.sources).at(-1)?.src ?? image.sources[0].src}
       loader={makeLoader(image.sources)}
       alt={image.alt}
       width={image.width}
