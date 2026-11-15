@@ -30,3 +30,20 @@ const LooksKey = "looks"
 
 // LooksTag clears the lookbook and every product page that shows looks.
 const LooksTag = "looks"
+
+// CollectionsKey is the list of every live collection with its product count.
+const CollectionsKey = "collections:list"
+
+// CollectionsTag clears anything that shows a collection: Mission Control sends it for any collection change.
+const CollectionsTag = "collections"
+
+// CollectionKey is one whole collection (its row and every product in it), by its web address.
+func CollectionKey(slug string) string { return "collection:" + slug }
+
+// CollectionTags clear one collection by its web address or its id.
+func CollectionTags(slug, id string) []string {
+	return []string{"collection:" + slug, "collection:" + id}
+}
+
+// SearchKey is one search, by the lowercased text and the result size.
+func SearchKey(q string, limit int) string { return "search:" + strconv.Itoa(limit) + ":" + q }

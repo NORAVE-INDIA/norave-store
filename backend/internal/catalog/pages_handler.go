@@ -1,0 +1,90 @@
+package catalog
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+)
+
+// pageRoutes registers GET /collections, GET /collections/{slug} and GET /search.
+func pageRoutes(r chi.Router, svc *Service) {
+	r.Get("/collections", func(w http.ResponseWriter, r *http.Request) {
+		res, err := svc.Collections(r.Context())
+		if err != nil {
+			httpapi.Internal(w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", cacheControl)
+		httpapi.JSON(w, http.StatusOK, res)
+	})
+
+	r.Get("/collections/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		slug := chi.URLParam(r, "slug")
+		if !ValidSlug(slug) {
+			collectionNotFound(w, r)
+			return
+		}
+		q, bad := ParseCollectionQuery(r.URL.Query())
+		if len(bad) > 0 {
+			badQuery(w, r, bad)
+			return
+		}
+		res, err := svc.Collection(r.Context(), slug, q)
+		switch {
+		case errors.Is(err, ErrCollectionNotFound):
+			collectionNotFound(w, r)
+			return
+		case errors.Is(err, errBadCursor):
+			httpapi.Error(w, r, http.StatusBadRequest, "BAD_CURSOR", "The request is not valid.",
+				map[string]string{"cursor": "This cursor is not valid. Start again from the first page."})
+			return
+		case err != nil:
+			httpapi.Internal(w, r, err)
+			return
+		}
+		slog.DebugContext(r.Context(), "collection served", "slug", slug, "count", len(res.Products), "total", res.Total)
+		w.Header().Set("Cache-Control", cacheControl)
+		httpapi.JSON(w, http.StatusOK, res)
+	})
+
+	r.Get("/search", func(w http.ResponseWriter, r *http.Request) {
+		bad := map[string]string{}
+		q, ok := NormaliseSearch(r.URL.Query().Get("q"))
+		if !ok {
+			bad["q"] = "Type 2 to 60 characters."
+		}
+		limit := defaultSearch
+		if v := r.URL.Query().Get("limit"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > maxSearchLimit {
+				bad["limit"] = "Use a whole number from 1 to 24."
+			} else {
+				limit = n
+			}
+		}
+		if len(bad) > 0 {
+			badQuery(w, r, bad)
+			return
+		}
+		res, err := svc.Search(r.Context(), q, limit)
+		if err != nil {
+			httpapi.Internal(w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", cacheControl)
+		httpapi.JSON(w, http.StatusOK, res)
+	})
+}
+
+func badQuery(w http.ResponseWriter, r *http.Request, fields map[string]string) {
+	httpapi.Error(w, r, http.StatusBadRequest, "BAD_QUERY", "The request is not valid.", fields)
+}
+
+func collectionNotFound(w http.ResponseWriter, r *http.Request) {
+	httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "We could not find that collection.", nil)
+}

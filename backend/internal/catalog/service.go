@@ -31,6 +31,14 @@ type Store interface {
 	GetTrendingRail(ctx context.Context) (dbq.ContentPublicTrendingRailV2, error)
 	ListClothingRail(ctx context.Context) ([]dbq.CatalogPublicClothingRailV1, error)
 	ListTrendingIDs(ctx context.Context) ([]pgtype.UUID, error)
+	ListCollections(ctx context.Context) ([]dbq.ListCollectionsRow, error)
+	GetCollectionBySlug(ctx context.Context, slug *string) (dbq.GetCollectionBySlugRow, error)
+	ListCollectionProducts(ctx context.Context, collectionID pgtype.UUID) ([]dbq.ListCollectionProductsRow, error)
+	CountCollectionProducts(ctx context.Context) ([]dbq.CountCollectionProductsRow, error)
+	SearchProducts(ctx context.Context, arg dbq.SearchProductsParams) ([]dbq.SearchProductsRow, error)
+	SearchCollections(ctx context.Context, pattern string) ([]dbq.SearchCollectionsRow, error)
+	GetProductLegal(ctx context.Context, id pgtype.UUID) (dbq.CatalogPublicProductLegalV1, error)
+	ListCollectionsOfProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.ListCollectionsOfProductRow, error)
 }
 
 // Service builds list and product payloads.
@@ -65,7 +73,9 @@ type cached struct {
 
 // Get returns the full product for a slug, or ErrNotFound, from the cache when it can.
 func (s *Service) Get(ctx context.Context, slug string) (Product, error) {
-	c, err := readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string { return append(readcache.ProductTags(slug, c.id), readcache.LooksTag) },
+	c, err := readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string {
+		return append(readcache.ProductTags(slug, c.id), readcache.LooksTag, readcache.CollectionsTag)
+	},
 		readcache.DefaultTTL, func(ctx context.Context) (cached, error) { return s.get(ctx, slug) })
 	return c.product, err
 }
@@ -123,15 +133,7 @@ func (s *Service) list(ctx context.Context, limit int, cursor string) (ListRespo
 		if len(vs) == 0 {
 			continue
 		}
-		price, mrp := startingPrice(vs)
-		c := Card{Slug: str(r.Slug), Name: str(r.Name), PricePaise: price, MRPPaise: mrp, Stock: productStock(vs)}
-		if imgs := images[r.ID]; len(imgs) > 0 {
-			c.Image = &imgs[0]
-			if len(imgs) > 1 {
-				c.HoverImage = &imgs[1]
-			}
-		}
-		out.Products = append(out.Products, c)
+		out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), vs, images[r.ID]))
 	}
 	return out, nil
 }
@@ -163,12 +165,33 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	if err != nil {
 		return cached{}, err
 	}
+	legal, err := s.legalOf(ctx, row.ID)
+	if err != nil {
+		return cached{}, err
+	}
+	refs, err := s.collectionsOf(ctx, row.ID)
+	if err != nil {
+		return cached{}, err
+	}
 	price, mrp := startingPrice(vs)
 	return cached{id: uuidString(row.ID), product: Product{
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
-		Images: imgs, Lookbook: looks, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
+		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
 	}}, nil
+}
+
+// buildCard is one product in a list: the starting price over all its variants and its first two pictures.
+func buildCard(slug, name string, vs []Variant, imgs []Image) Card {
+	price, mrp := startingPrice(vs)
+	c := Card{Slug: slug, Name: name, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs)}
+	if len(imgs) > 0 {
+		c.Image = &imgs[0]
+		if len(imgs) > 1 {
+			c.HoverImage = &imgs[1]
+		}
+	}
+	return c
 }
 
 // load reads variants and images for the products, grouped by product id.

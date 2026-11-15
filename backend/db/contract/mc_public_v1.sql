@@ -21,6 +21,27 @@ CREATE TABLE catalog_public.clothing_rail_v1 (
   model_credit text
 );
 
+CREATE TABLE catalog_public.collection_products_v1 (
+  collection_id uuid,
+  product_id uuid,
+  position integer
+);
+
+CREATE TABLE catalog_public.collections_v1 (
+  id uuid,
+  slug text,
+  name text,
+  description text,
+  position integer,
+  seo_title text,
+  seo_description text,
+  cover_asset_id uuid,
+  cover_alt text,
+  cover_width integer,
+  cover_height integer,
+  cover_variants jsonb
+);
+
 CREATE TABLE catalog_public.looks_v1 (
   id uuid,
   position integer,
@@ -41,6 +62,21 @@ CREATE TABLE catalog_public.product_images_v1 (
   width integer,
   height integer,
   variants jsonb
+);
+
+CREATE TABLE catalog_public.product_legal_v1 (
+  id uuid,
+  country_of_origin text,
+  maker_kind text,
+  maker_name text,
+  maker_address text,
+  net_quantity_count integer,
+  net_quantity_unit text,
+  made_on date,
+  made_kind text,
+  care_name text,
+  care_phone text,
+  care_email text
 );
 
 CREATE TABLE catalog_public.product_looks_v1 (

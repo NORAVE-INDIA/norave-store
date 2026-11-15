@@ -96,11 +96,15 @@ type Product struct {
 	SEODescription string  `json:"seo_description"`
 	Images         []Image `json:"images"`
 	// Lookbook holds the visible looks this product is tagged in, in runway order. It is empty when there are none.
-	Lookbook   []Look    `json:"lookbook"`
-	Variants   []Variant `json:"variants"`
-	PricePaise int64     `json:"price_paise"`
-	MRPPaise   *int64    `json:"mrp_paise"`
-	Stock      string    `json:"stock"`
+	Lookbook []Look `json:"lookbook"`
+	// Legal holds the facts the Legal Metrology rules ask a listing to show; null when none are filled in.
+	Legal *Legal `json:"legal"`
+	// Collections are the live collections that hold this product, in the owner's order. Never null.
+	Collections []CollectionRef `json:"collections"`
+	Variants    []Variant       `json:"variants"`
+	PricePaise  int64           `json:"price_paise"`
+	MRPPaise    *int64          `json:"mrp_paise"`
+	Stock       string          `json:"stock"`
 }
 
 // ListResponse is the payload of GET /v1/products.

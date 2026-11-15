@@ -17,6 +17,15 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "clothing_rail_v1",
 		"product_id", "uuid", "position", "integer", "hang", "text", "front_variants", "jsonb", "front_width", "integer",
 		"front_height", "integer", "back_variants", "jsonb", "side_variants", "jsonb", "model_key", "text", "model_credit", "text")
+	add("catalog_public", "collection_products_v1", "collection_id", "uuid", "product_id", "uuid", "position", "integer")
+	add("catalog_public", "collections_v1",
+		"id", "uuid", "slug", "text", "name", "text", "description", "text", "position", "integer",
+		"seo_title", "text", "seo_description", "text", "cover_asset_id", "uuid", "cover_alt", "text",
+		"cover_width", "integer", "cover_height", "integer", "cover_variants", "jsonb")
+	add("catalog_public", "product_legal_v1",
+		"id", "uuid", "country_of_origin", "text", "maker_kind", "text", "maker_name", "text", "maker_address", "text",
+		"net_quantity_count", "integer", "net_quantity_unit", "text", "made_on", "date", "made_kind", "text",
+		"care_name", "text", "care_phone", "text", "care_email", "text")
 	add("catalog_public", "products_v1",
 		"id", "uuid", "slug", "text", "name", "text", "description", "text",
 		"updated_at", "timestamp with time zone")
