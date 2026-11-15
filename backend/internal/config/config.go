@@ -43,6 +43,9 @@ type Config struct {
 	// only so the log scrubber can hide it.
 	InternalKeys    internalcall.Keys
 	InternalKeysRaw string
+	// StoreSecretsKey opens the integration keys Mission Control saved for the store (STORE_SECRETS_KEY, base64).
+	// Empty means no store secrets can be read (for example no Do not count devices).
+	StoreSecretsKey string
 	// ReadCache keeps the site and product reads in memory (READ_CACHE, on unless set to "off").
 	ReadCache bool
 }
@@ -75,6 +78,7 @@ func Load(getenv func(string) string) (Config, error) {
 		DatabaseURL:     strings.TrimSpace(getenv("DATABASE_URL")),
 		MediaBaseURL:    strings.TrimRight(strings.TrimSpace(getenv("MEDIA_PUBLIC_BASE_URL")), "/"),
 		OriginSecret:    strings.TrimSpace(getenv("ORIGIN_SECRET")),
+		StoreSecretsKey: strings.TrimSpace(getenv("STORE_SECRETS_KEY")),
 		RequestTimeout:  15 * time.Second,
 		ShutdownTimeout: 20 * time.Second,
 		RateLimitPerMin: 120,

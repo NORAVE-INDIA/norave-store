@@ -22,6 +22,29 @@ type AnalyticsEvent struct {
 	SessionKey *string            `json:"session_key"`
 	Props      []byte             `json:"props"`
 	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
+	VisitID    pgtype.UUID        `json:"visit_id"`
+}
+
+type AnalyticsVisit struct {
+	ID               pgtype.UUID        `json:"id"`
+	VisitorID        *string            `json:"visitor_id"`
+	DayID            string             `json:"day_id"`
+	StartedAt        pgtype.Timestamptz `json:"started_at"`
+	LastAt           pgtype.Timestamptz `json:"last_at"`
+	LandingPath      string             `json:"landing_path"`
+	LastPath         string             `json:"last_path"`
+	Source           string             `json:"source"`
+	Medium           *string            `json:"medium"`
+	Campaign         *string            `json:"campaign"`
+	Content          *string            `json:"content"`
+	Term             *string            `json:"term"`
+	ReferrerHost     *string            `json:"referrer_host"`
+	Device           string             `json:"device"`
+	City             *string            `json:"city"`
+	Region           *string            `json:"region"`
+	ReturningVisitor bool               `json:"returning_visitor"`
+	Consent          bool               `json:"consent"`
+	Pages            int32              `json:"pages"`
 }
 
 type CatalogPublicClothingRailV1 struct {
