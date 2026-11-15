@@ -3,7 +3,6 @@ import { InkHero } from "@/components/brand/ink-hero";
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { Ornament } from "@/components/shared/ornament";
-import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SectionOf } from "@/lib/api/sections";
 import { lineWords } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
@@ -55,17 +54,16 @@ export function HeroSection({ section, level = "h1", hat = false, first = true }
   );
 }
 
-/** Loading placeholder with the same shape as the hero with its hat. */
+/**
+ * Holds the hero's space while the home page loads, with nothing drawn in it: no grey bars where the headline will
+ * rise and no grey circle where the hat goes (owner rule, 2026-11-15). The headline has its own opening and the hat
+ * has its ink drawing, so a placeholder here would only flash before them.
+ */
 export function HeroSkeleton() {
   return (
     <section aria-busy aria-label="Loading" className={cn(SECTION, WITH_HAT)}>
-      <div className="order-2 flex flex-col items-center gap-5 md:order-1 md:items-start">
-        <Skeleton className="mb-3 h-3 w-24" />
-        <Skeleton className={cn("h-11 max-w-3xl sm:h-20", skeletonWidth(1))} />
-        <Skeleton className={cn("h-11 max-w-2xl sm:h-20", skeletonWidth(0))} />
-        <Skeleton className={cn("mt-8 h-4 max-w-sm", skeletonWidth(2))} />
-      </div>
-      <Skeleton className="order-1 mx-auto size-72 rounded-full sm:size-96 md:order-2 md:size-[min(36rem,44vw)]" />
+      <div className="order-2 md:order-1" />
+      <div aria-hidden className="order-1 mx-auto size-72 sm:size-96 md:order-2 md:size-[min(36rem,44vw)]" />
     </section>
   );
 }

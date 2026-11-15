@@ -1,10 +1,7 @@
 import { Suspense } from "react";
 
 import { Analytics } from "@/components/analytics/analytics";
-import { VisitorNotice } from "@/components/analytics/visitor-notice";
 import { InlineScript } from "@/components/shared/inline-script";
-import { MarkdownLine } from "@/components/shared/markdown";
-import { NOTICE_DEFAULTS } from "@/lib/analytics/notice-defaults";
 import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { greyCSS } from "@/lib/greys";
@@ -49,14 +46,12 @@ export function SiteFrame({ site, children, counted = true }: { site: Site; chil
       </main>
       <SiteFooter site={site} />
       {counted ? (
-        <>
-          <Suspense fallback={null}>
-            <Analytics />
-          </Suspense>
-          <VisitorNotice allow={site.notice.allow} day={site.notice.day}>
-            <MarkdownLine text={site.notice.text.trim() || NOTICE_DEFAULTS.text} />
-          </VisitorNotice>
-        </>
+        // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
+        // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in
+        // the code, switched off here, until a lawyer confirms whether devices may be remembered without asking.
+        <Suspense fallback={null}>
+          <Analytics />
+        </Suspense>
       ) : null}
     </>
   );

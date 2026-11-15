@@ -22,6 +22,9 @@ if (typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion
 const INK = { src: "/brand/hat-ink.webp", width: 1248, height: 1338 } as const;
 const SWEEP_S = 1.0;
 
+/** Remembered for the browser session once the opening has played, so a return to the home page shows the hat at once. */
+const OPENED_KEY = "norave-hat-opened";
+
 /** The sliding window's soft right edge, so the drawing appears left to right with a feathered front. */
 const SWEEP_EDGE = "linear-gradient(to right, #000 0%, #000 80%, transparent 100%)";
 // Ease out: the stroke moves from its first frame, then settles as it reaches the brim.
@@ -42,8 +45,26 @@ export function HatHero({ className }: { className?: string }) {
   const [loaded, setLoaded] = useState(false);
   const [swept, setSwept] = useState(false);
   const [ready, setReady] = useState(false);
+  // Second visit in this session: the drawing appears at once instead of sweeping in again. Read once, on the
+  // browser only; it changes a duration, never what is drawn, so the first paint still matches the server.
+  const [replay] = useState(() => {
+    try {
+      return typeof window !== "undefined" && window.sessionStorage.getItem(OPENED_KEY) === "1";
+    } catch {
+      return false; // Storage can be blocked; the opening then simply plays again.
+    }
+  });
   const begin = still || (swept && ready);
   const img = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (!swept) return;
+    try {
+      window.sessionStorage.setItem(OPENED_KEY, "1");
+    } catch {
+      // Same: nothing to remember with, nothing lost.
+    }
+  }, [swept]);
+  const sweepSeconds = reduced || replay ? 0 : SWEEP_S;
   // The sweep waits for the drawing to be decoded, so it is seen from its first frame.
   useEffect(() => {
     const el = img.current;
@@ -78,10 +99,10 @@ export function HatHero({ className }: { className?: string }) {
               style={{ maskImage: SWEEP_EDGE }}
               initial={{ x: "-100%" }}
               animate={{ x: loaded ? "0%" : "-100%" }}
-              transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}
+              transition={{ duration: sweepSeconds, ease: SWEEP_EASE }}
               onAnimationComplete={() => loaded && setSwept(true)}
             >
-              <m.div className="absolute inset-y-0 left-0 w-[80%]" initial={{ x: "156.25%" }} animate={{ x: loaded ? "0%" : "156.25%" }} transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}>
+              <m.div className="absolute inset-y-0 left-0 w-[80%]" initial={{ x: "156.25%" }} animate={{ x: loaded ? "0%" : "156.25%" }} transition={{ duration: sweepSeconds, ease: SWEEP_EASE }}>
                 <Image ref={img} src={INK.src} alt="" width={INK.width} height={INK.height} priority unoptimized className="size-full dark:invert" />
               </m.div>
             </m.div>
