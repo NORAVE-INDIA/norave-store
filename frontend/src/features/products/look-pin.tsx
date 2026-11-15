@@ -75,7 +75,7 @@ export function LookPin({ piece, still, open, onOpen }: Props) {
               exit={{ opacity: 0 }}
               transition={{ duration: still ? 0.15 : 0.35, ease }}
               className={cn(
-                "pointer-events-none absolute flex w-max max-w-[min(14rem,38vw)] min-w-28 flex-col gap-0.5 bg-background px-3 py-2 text-left shadow-[0_8px_24px_rgba(0,0,0,0.16)]",
+                "pointer-events-none absolute flex w-max max-w-[min(14rem,34vw)] min-w-28 flex-col gap-0.5 bg-background px-3 py-2 text-left shadow-[0_8px_24px_rgba(0,0,0,0.16)]",
                 right ? "right-full mr-2" : "left-full ml-2",
                 below ? "top-0" : "bottom-0",
               )}

@@ -3,8 +3,9 @@
 import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { canDraw3D, useCanDraw3D } from "@/lib/three/can-draw-3d";
 import { useAfterPaint } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
@@ -12,24 +13,10 @@ import { cn } from "@/lib/utils";
 const loadScene = () => import("./hat-scene").then((mod) => mod.HatScene);
 const HatScene = dynamic(loadScene, { ssr: false, loading: () => null });
 
-/** Whether this browser can draw the 3D hat (it needs WebGL 2). Asked once; the server and the first paint say yes. */
-function canDraw3D(): boolean {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return Boolean(gl);
-  } catch {
-    return false;
-  }
-}
-let webgl: boolean | null = null;
-const subscribe = () => () => {};
-const read3D = () => (webgl ??= canDraw3D());
 // The 3D hat's code starts downloading as soon as this script runs, but only where it can be drawn and moved.
-if (typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && read3D()) {
+if (typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && canDraw3D()) {
   loadScene().catch(() => {});
 }
-const server3D = () => true;
 
 /** The ink drawing of the hat, rendered from the 3D hat itself in the pose it holds while it is still a drawing. */
 const INK = { src: "/brand/hat-ink.webp", width: 1248, height: 1338 } as const;
@@ -48,7 +35,7 @@ const SWEEP_EASE = [0.22, 1, 0.36, 1] as const;
  */
 export function HatHero({ className }: { className?: string }) {
   const reduced = useReducedMotion() ?? false;
-  const has3D = useSyncExternalStore(subscribe, read3D, server3D);
+  const has3D = useCanDraw3D();
   const painted = useAfterPaint();
   // The server cannot know about reduced motion, so the first paint always matches it; the choice applies after.
   const still = painted && reduced;
@@ -73,13 +60,14 @@ export function HatHero({ className }: { className?: string }) {
   return (
     <div className={cn("relative", className)}>
       <LazyMotion features={domAnimation}>
-        {/* With less motion the drawing only goes once the still 3D hat replaces it, and without 3D it stays. */}
-        {!(still && has3D) ? (
+        {/* The drawing stays until the 3D hat has drawn its first frames (with less motion too), and without 3D it
+            stays for good. */}
+        {!(still && has3D && ready) ? (
           <m.div
             aria-hidden
             className="absolute -inset-x-[22%] -inset-y-[8%] overflow-hidden"
             initial={{ opacity: 1 }}
-            animate={{ opacity: begin && has3D ? 0 : 1 }}
+            animate={{ opacity: begin && ready && has3D ? 0 : 1 }}
             transition={{ duration: 0.3 }}
           >
             {/* The drawing's own box, the shape of the picture, centred and as tall as the stage like the 3D hat. */}
@@ -113,7 +101,7 @@ export function HatHero({ className }: { className?: string }) {
           </m.div>
         ) : null}
         {painted && has3D ? (
-          <m.div className="absolute -inset-x-[22%] -inset-y-[8%]" initial={{ opacity: still ? 1 : 0 }} animate={{ opacity: begin ? 1 : 0 }} transition={{ duration: 0.3 }}>
+          <m.div className="absolute -inset-x-[22%] -inset-y-[8%]" initial={{ opacity: 0 }} animate={{ opacity: begin && ready ? 1 : 0 }} transition={{ duration: still ? 0.2 : 0.3 }}>
             <HatScene still={still} begin={begin} onReady={() => setReady(true)} className="size-full" />
           </m.div>
         ) : null}
