@@ -1,0 +1,97 @@
+import { cookies } from "next/headers";
+import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+import { COOKIE, cookieBase, dayIdIsToday, newDayId, secondsToIstMidnight, VISIT_ID, VISIT_S, VISITOR_ID } from "@/lib/analytics/ids";
+import { env } from "@/lib/env";
+import { originHeaders } from "@/lib/origin-lock";
+
+/** A batch from the page is small: the store API takes at most 50 events and 16 KB. */
+const MAX_BODY = 16_000;
+
+const batchSchema = z.object({
+  landing: z.string().max(600).nullish(),
+  referrer: z.string().max(600).nullish(),
+  events: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(40),
+        path: z.string().max(300),
+        at: z.string().max(40),
+        props: z.record(z.string().max(40), z.union([z.string().max(200), z.number(), z.boolean()])).default({}),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
+/** Cloudflare's visitor place headers, trimmed; empty on local runs. */
+function place(request: NextRequest, name: string): string {
+  return (request.headers.get(name) ?? "").trim().slice(0, 100);
+}
+
+/** The shopper's address as the edge saw it, passed on only so the store API's rate limit is per shopper. */
+function clientIp(request: NextRequest): Record<string, string> {
+  const ip = request.headers.get("x-norave-client-ip") ?? request.headers.get("cf-connecting-ip");
+  return ip ? { "x-norave-client-ip": ip } : {};
+}
+
+/**
+ * The page's batches of events, passed to the store API with the visit they belong to. The visitor number travels
+ * only when the shopper allowed it; the day number always. Counting never fails the page: any problem answers 204.
+ */
+export async function POST(request: NextRequest) {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) return new NextResponse(null, { status: 413 });
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return new NextResponse(null, { status: 400 });
+  }
+  const batch = batchSchema.safeParse(body);
+  if (!batch.success) return new NextResponse(null, { status: 400 });
+
+  const jar = await cookies();
+  const now = new Date();
+  const consent = jar.get(COOKIE.choice)?.value === "all";
+  const visitor = consent ? (jar.get(COOKIE.visitor)?.value ?? "") : "";
+  const kept = jar.get(COOKIE.day)?.value;
+  const day = dayIdIsToday(kept, now) ? kept : newDayId(now);
+  const visit = jar.get(COOKIE.visit)?.value ?? "";
+
+  const payload = {
+    visit: {
+      id: VISIT_ID.test(visit) ? visit : "",
+      visitor: VISITOR_ID.test(visitor) ? visitor : "",
+      day,
+      consent,
+      landing: batch.data.landing ?? "",
+      referrer: batch.data.referrer ?? "",
+      user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400),
+      city: place(request, "cf-ipcity"),
+      region: place(request, "cf-region"),
+      team: jar.get(COOKIE.team)?.value ?? "",
+    },
+    events: batch.data.events,
+  };
+
+  let answer: unknown = null;
+  try {
+    const res = await fetch(new URL("/v1/events", env.API_URL_INTERNAL), {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...clientIp(request) },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+    if (res.ok) answer = await res.json().catch(() => null);
+  } catch {
+    // The store API could not be reached: this batch is lost, the page carries on.
+  }
+
+  jar.set(COOKIE.day, day, { ...cookieBase(), maxAge: secondsToIstMidnight(now) });
+  const id = answer && typeof answer === "object" ? (answer as { visit?: unknown }).visit : undefined;
+  if (typeof id === "string" && VISIT_ID.test(id)) jar.set(COOKIE.visit, id, { ...cookieBase(), maxAge: VISIT_S });
+  return new NextResponse(null, { status: 204, headers: { "cache-control": "no-store" } });
+}

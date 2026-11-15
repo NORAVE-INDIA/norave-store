@@ -42,7 +42,8 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
   return (
     <>
       <PreviewBar back={back} />
-      <SiteFrame site={site}>
+      {/* A draft preview is never counted as a visit. */}
+      <SiteFrame site={site} counted={false}>
         <SectionList sections={sections} />
       </SiteFrame>
     </>

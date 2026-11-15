@@ -1,4 +1,9 @@
+import { Suspense } from "react";
+
+import { Analytics } from "@/components/analytics/analytics";
+import { NOTICE_DEFAULTS, VisitorNotice } from "@/components/analytics/visitor-notice";
 import { InlineScript } from "@/components/shared/inline-script";
+import { MarkdownLine } from "@/components/shared/markdown";
 import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { greyCSS } from "@/lib/greys";
@@ -13,8 +18,11 @@ export function siteStyleCSS(site: Site): string | null {
   return [fontCSS(site.fonts), greyCSS(site.theme.greys)].filter(Boolean).join("") || null;
 }
 
-/** Header, page and footer around an already loaded site, with the picked fonts and greys. */
-export function SiteFrame({ site, children }: { site: Site; children: React.ReactNode }) {
+/**
+ * Header, page and footer around an already loaded site, with the picked fonts and greys. Visits are counted and
+ * the first visit's notice shown, except where `counted` is off (the private draft preview).
+ */
+export function SiteFrame({ site, children, counted = true }: { site: Site; children: React.ReactNode; counted?: boolean }) {
   const fonts = siteStyleCSS(site);
   const wait = fontWaitScript(site.fonts);
   return (
@@ -39,6 +47,16 @@ export function SiteFrame({ site, children }: { site: Site; children: React.Reac
         {children}
       </main>
       <SiteFooter site={site} />
+      {counted ? (
+        <>
+          <Suspense fallback={null}>
+            <Analytics />
+          </Suspense>
+          <VisitorNotice allow={site.notice.allow} day={site.notice.day}>
+            <MarkdownLine text={site.notice.text.trim() || NOTICE_DEFAULTS.text} />
+          </VisitorNotice>
+        </>
+      ) : null}
     </>
   );
 }

@@ -1,0 +1,64 @@
+/**
+ * What the shopper does, queued in the page and sent in small batches to the store's own /api/events. Never what
+ * they type in a form, never anything personal. Only client code calls this.
+ */
+
+export type EventProps = Record<string, string | number | boolean>;
+type TrackedEvent = { name: string; path: string; at: string; props: EventProps };
+
+/** A batch leaves a few seconds after the first event in it, or at once when it is full. */
+const FLUSH_MS = 4000;
+const MAX_BATCH = 40;
+const MAX_URL = 600;
+
+let queue: TrackedEvent[] = [];
+let timer: ReturnType<typeof setTimeout> | null = null;
+let landing: string | null = null;
+let referrer = "";
+
+/** Where this tab first landed and what sent it there, read once when the store first loads in the tab. */
+function start() {
+  if (landing !== null) return;
+  landing = `${location.pathname}${location.search}`.slice(0, MAX_URL);
+  referrer = document.referrer.slice(0, MAX_URL);
+}
+
+function send(events: TrackedEvent[], beacon: boolean) {
+  const body = JSON.stringify({ landing, referrer, events });
+  if (beacon && typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/api/events", new Blob([body], { type: "application/json" }))) return;
+  void fetch("/api/events", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true, credentials: "same-origin" }).catch(() => {
+    // Counting must never get in the shopper's way: a lost batch is simply lost.
+  });
+}
+
+/** Sends what is waiting. On leaving the page it goes by beacon, which the browser finishes even after the page is gone. */
+export function flush(beacon = false) {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  while (queue.length > 0) send(queue.splice(0, MAX_BATCH), beacon);
+}
+
+/** Records one thing the shopper did, on this page or on `path` when it is about a page already left. */
+export function track(name: string, props: EventProps = {}, path?: string) {
+  if (typeof window === "undefined") return;
+  start();
+  queue.push({ name, path: (path ?? location.pathname).slice(0, 300), at: new Date().toISOString(), props });
+  if (queue.length >= MAX_BATCH) flush();
+  else if (!timer) timer = setTimeout(() => flush(), FLUSH_MS);
+}
+
+/** The product a product page is about, from its address, or "" elsewhere. */
+export function productSlugHere(): string {
+  return /^\/products\/([a-z0-9-]{1,120})$/.exec(location.pathname)?.[1] ?? "";
+}
+
+/** For tests: forget everything queued and where the tab landed. */
+export function resetTracker() {
+  queue = [];
+  landing = null;
+  referrer = "";
+  if (timer) clearTimeout(timer);
+  timer = null;
+}
