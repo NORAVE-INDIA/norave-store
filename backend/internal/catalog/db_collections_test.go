@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -240,7 +241,7 @@ func TestDBCollectionListsAndPages(t *testing.T) {
 			t.Errorf("%s is sold out but passed the in stock filter", c.Slug)
 		}
 	}
-	if _, err := r.svc.Collection(ctx, "test-e2e-nope", CollectionQuery{Sort: SortFeatured, Limit: 24}); err != ErrCollectionNotFound {
+	if _, err := r.svc.Collection(ctx, "test-e2e-nope", CollectionQuery{Sort: SortFeatured, Limit: 24}); !errors.Is(err, ErrCollectionNotFound) {
 		t.Errorf("unknown collection: %v, want ErrCollectionNotFound", err)
 	}
 }
@@ -318,7 +319,7 @@ func TestDBSearchLegalAndCollectionsOfAProduct(t *testing.T) {
 	}
 
 	// A draft or missing product has no page.
-	if _, err := r.svc.Get(ctx, "test-e2e-no-such-product"); err != ErrNotFound {
+	if _, err := r.svc.Get(ctx, "test-e2e-no-such-product"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing product: %v", err)
 	}
 	// The sizes of the collection page are the sizes of the member products, nothing else.
