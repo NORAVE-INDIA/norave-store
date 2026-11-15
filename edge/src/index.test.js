@@ -101,3 +101,21 @@ describe("fetch", () => {
     assert.equal(calls.length, 0);
   });
 });
+
+describe("the visitor's place", () => {
+  it("comes from Cloudflare's lookup, never from what the visitor sent", async () => {
+    const req = new Request("https://store.example/products/hat", { headers: { "cf-ipcity": "Faketown", "cf-region": "Nowhere", "cf-connecting-ip": "203.0.113.9" } });
+    Object.defineProperty(req, "cf", { value: { city: "Sample City", region: "Sample Region" } });
+    await worker.fetch(req, env);
+    const sent = calls[0].init.headers;
+    assert.equal(sent.get("cf-ipcity"), "Sample City");
+    assert.equal(sent.get("cf-region"), "Sample Region");
+  });
+
+  it("is dropped when Cloudflare has none", async () => {
+    await worker.fetch(new Request("https://store.example/", { headers: { "cf-ipcity": "Faketown", "cf-region": "Nowhere" } }), env);
+    const sent = calls[0].init.headers;
+    assert.equal(sent.get("cf-ipcity"), null);
+    assert.equal(sent.get("cf-region"), null);
+  });
+});

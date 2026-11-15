@@ -47,6 +47,14 @@ export default {
     headers.delete("host");
     headers.set(ORIGIN_HEADER, env.ORIGIN_SECRET);
     headers.set(CLIENT_IP_HEADER, request.headers.get("cf-connecting-ip") ?? "");
+    // The visitor's city and region come from Cloudflare's own lookup, never from headers the visitor sent.
+    for (const [name, value] of [
+      ["cf-ipcity", request.cf?.city],
+      ["cf-region", request.cf?.region],
+    ]) {
+      if (typeof value === "string" && value) headers.set(name, value);
+      else headers.delete(name);
+    }
     headers.set("x-forwarded-host", url.host);
     headers.set("x-forwarded-proto", "https");
 
