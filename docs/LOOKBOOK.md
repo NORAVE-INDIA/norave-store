@@ -11,7 +11,7 @@ The lookbook shows photos of pieces worn together. Each photo carries **pins** o
 
 Where it shows:
 
-- **The runway lookbook**: a Lookbook section on any page (the heading is optional). It shows every visible look, one at a time, with arrows to move between them and the pieces of the current look listed under the photo.
+- **The runway lookbook**: a Lookbook section on any page (the heading is optional). The Lookbook page itself is `/pages/lookbook`, a page in the page builder with one Lookbook section, linked from the menu and the footer. It shows every visible look, one at a time. The chosen look stands sharp in the middle; the next one appears in place when you move on, and the look before stays a little to the left, smaller and blurred but visible, so clicking or tapping it brings it back. Nothing waits on the right. The pieces of the look sit beside the stage (under it on a phone): pointing at or focusing one opens its pin on the model, pointing at a pin marks it in the list, and clicking either opens the product. Arrows, arrow keys and a swipe move too. With reduced motion the looks simply crossfade and nothing is blurred.
 - **A product page**: the looks that product is tagged in, in runway order, in the same runway. A product in no look shows nothing.
 - **Products list layout**: a Products section can be set to **List** in the page builder. It shows the products as a quiet numbered list (01, 02 and so on). Pointing at or focusing a name brings its photo up beside the list. On a phone the first tap shows the photo and the second opens the product. **Grid** stays the default, so older pages do not change.
 
@@ -50,7 +50,7 @@ The backend reads `catalog_public.looks_v1` (built by Mission Control, see its L
 | Lookbook section renderer (renders nothing when there are no looks, heading used as the name) | `frontend/src/components/sections/lookbook-section.tsx` |
 | Products list layout (Lumina list) | `frontend/src/features/products/lumina-list.tsx`, chosen in `components/sections/products-section.tsx` when `layout` is `list` |
 
-The site schema accepts the `lookbook` section and `products.layout` (`grid` or `list`, default grid). Unknown section types are dropped, never the whole page.
+The site schema accepts the `lookbook` section and `products.layout` (`grid` or `list`, default grid). Unknown section types are dropped, never the whole page. The store API's page decoder (`backend/internal/pages/decode.go`) must know a section type too: `lookbook` keeps only its heading (added 16 Nov 2026; before that the API dropped the section and the page showed nothing).
 
 ### Caching
 
