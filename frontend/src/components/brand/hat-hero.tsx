@@ -2,13 +2,13 @@
 
 import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAfterPaint } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
-// The 3D hat's code starts downloading as soon as this script runs, not after the page has painted, so the drawing
-// below is handed over sooner. WebGL itself only starts after the first paint.
+// The 3D hat's code starts downloading as soon as this script runs, so it is ready when the drawing has swept on.
+// WebGL itself only starts after the sweep, so starting it never freezes the drawing mid stroke.
 const loadScene = () => import("./hat-scene").then((mod) => mod.HatScene);
 if (typeof window !== "undefined") void loadScene();
 const HatScene = dynamic(loadScene, { ssr: false, loading: () => null });
@@ -41,12 +41,24 @@ const SWEEP_MASK = "linear-gradient(to right, #000 0%, #000 40%, transparent 60%
  * drawing stays.
  */
 export function HatHero({ className }: { className?: string }) {
-  const still = useReducedMotion() ?? false;
+  const reduced = useReducedMotion() ?? false;
   const has3D = useSyncExternalStore(subscribe, read3D, server3D);
   const painted = useAfterPaint();
+  // The server cannot know about reduced motion, so the first paint always matches it; the choice applies after.
+  const still = painted && reduced;
+  const [loaded, setLoaded] = useState(false);
   const [swept, setSwept] = useState(false);
   const [ready, setReady] = useState(false);
   const begin = still || (swept && ready);
+  const img = useRef<HTMLImageElement>(null);
+  // The sweep waits for the drawing to be decoded, so it is seen from its first frame.
+  useEffect(() => {
+    const el = img.current;
+    if (!el) return;
+    const done = () => setLoaded(true);
+    if (el.complete) void el.decode().then(done, done);
+    else el.addEventListener("load", done, { once: true });
+  }, []);
 
   return (
     <div className={cn("relative", className)}>
@@ -60,6 +72,7 @@ export function HatHero({ className }: { className?: string }) {
             transition={{ duration: 0.3 }}
           >
             <m.img
+              ref={img}
               src={INK.src}
               alt=""
               width={INK.width}
@@ -69,13 +82,13 @@ export function HatHero({ className }: { className?: string }) {
               className="absolute top-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 dark:invert"
               style={{ maskImage: SWEEP_MASK, maskSize: "300% 100%", maskRepeat: "no-repeat" }}
               initial={{ maskPosition: "100% 0%" }}
-              animate={{ maskPosition: "0% 0%" }}
+              animate={loaded ? { maskPosition: "0% 0%" } : { maskPosition: "100% 0%" }}
               transition={{ duration: SWEEP_S, ease: [0.65, 0, 0.35, 1] }}
-              onAnimationComplete={() => setSwept(true)}
+              onAnimationComplete={() => loaded && setSwept(true)}
             />
           </m.div>
         ) : null}
-        {painted && has3D ? (
+        {painted && has3D && (swept || still) ? (
           <m.div className="absolute -inset-x-[22%] -inset-y-[8%]" initial={{ opacity: still ? 1 : 0 }} animate={{ opacity: begin ? 1 : 0 }} transition={{ duration: 0.3 }}>
             <HatScene still={still} begin={begin} onReady={() => setReady(true)} className="size-full" />
           </m.div>

@@ -3,14 +3,14 @@
 import { ContactShadows } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { type RefObject, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { CanvasTexture, type Group, type Material, type MeshPhysicalMaterial, SRGBColorSpace } from "three";
+import { CanvasTexture, Color, type Group, type Material, type MeshPhysicalMaterial, SRGBColorSpace } from "three";
 
 import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
 import { makeInk, setInk } from "@/lib/three/ink-line";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
 
-const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey"] as const;
+const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey", "--background"] as const;
 
 type Props = { still: boolean; className?: string; onReady?: () => void; /** The page's drawing has finished: fill the hat. */ begin?: boolean };
 
@@ -51,6 +51,7 @@ function houseMark(colour: string): CanvasTexture {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (t: number) => t * t * (3 - 2 * t);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /** The opening's timeline, in seconds from `begin`: the leather fills in under the ink, then the ink lifts. */
 const DRAW = { fillFrom: 0.1, fill: 1.1, inkFrom: 0.8, ink: 0.8 } as const;
@@ -69,16 +70,20 @@ function fadeShadow(group: Group | null, amount: number) {
   });
 }
 
-/** Leather that has finished filling in is solid again, so it sorts and shades as before. */
-function settleLeather(mat: MeshPhysicalMaterial | null) {
+/** Paints a leather part on its way from the bare page (0) to finished leather (1): its colour, its glow of page
+ * colour and its shine all move together, and the surface stays solid, so the hat never looks see through. */
+function paintLeather(mat: MeshPhysicalMaterial | null, from: Color, to: Color, f: number) {
   if (!mat) return;
-  mat.opacity = 1;
-  mat.transparent = false;
-  mat.needsUpdate = true;
+  const base = (mat.userData.base ??= { env: mat.envMapIntensity, coat: mat.clearcoat }) as { env: number; coat: number };
+  mat.color.copy(from).lerp(to, f);
+  mat.emissive.copy(from);
+  mat.emissiveIntensity = 1 - f;
+  mat.envMapIntensity = base.env * f;
+  mat.clearcoat = base.coat * f;
 }
 
 /** The hat itself: rises in once, turns slowly, leans with the pointer and tips as the page scrolls. */
-function Hat({ felt, band, grey, mark, ink, dark, still, begin, shadow, onReady }: { felt: string; band: string; grey: string; mark: string; ink: string; dark: boolean; still: boolean; begin: boolean; shadow: RefObject<Group | null>; onReady?: () => void }) {
+function Hat({ felt, band, grey, mark, ink, paper, dark, still, begin, shadow, onReady }: { felt: string; band: string; grey: string; mark: string; ink: string; paper: string; dark: boolean; still: boolean; begin: boolean; shadow: RefObject<Group | null>; onReady?: () => void }) {
   // Tells the hero the hat has painted its first frame, once, so the drawing can hand over to it.
   const told = useRef(false);
   useFrame(() => {
@@ -107,6 +112,8 @@ function Hat({ felt, band, grey, mark, ink, dark, still, begin, shadow, onReady 
   const metals = useRef<(Material | null)[]>([]);
   const drawn = useRef(still);
   const begunAt = useRef<number | null>(null);
+  const paperColour = useMemo(() => new Color(paper), [paper]);
+  const targets = useMemo(() => [new Color(felt), new Color(felt), new Color(band), new Color(band)], [felt, band]);
   // The ink exists only while the opening runs, so a theme change later never brings it back.
   const [inkOn, setInkOn] = useState(!still);
 
@@ -126,10 +133,8 @@ function Hat({ felt, band, grey, mark, ink, dark, still, begin, shadow, onReady 
   useEffect(() => camera.lookAt(0, -0.05, 0), [camera]);
 
   const drawStep = (since: number) => {
-    const f = smooth(clamp01((since - DRAW.fillFrom) / DRAW.fill));
-    leathers.current.forEach((mat) => {
-      if (mat) mat.opacity = f;
-    });
+    const f = easeOut(clamp01((since - DRAW.fillFrom) / DRAW.fill));
+    leathers.current.forEach((mat, i) => paintLeather(mat, paperColour, targets[i], f));
     metals.current.forEach((mat) => {
       if (mat) mat.opacity = f;
     });
@@ -138,7 +143,7 @@ function Hat({ felt, band, grey, mark, ink, dark, still, begin, shadow, onReady 
     inkMats.forEach((mat) => setInk(mat, 9, inkLeft));
     if (since >= DRAW_END) {
       drawn.current = true;
-      leathers.current.forEach((mat) => settleLeather(mat));
+      leathers.current.forEach((mat, i) => paintLeather(mat, paperColour, targets[i], 1));
       setInkOn(false);
     }
   };
@@ -160,13 +165,14 @@ function Hat({ felt, band, grey, mark, ink, dark, still, begin, shadow, onReady 
     if (!begin) {
       // Holding the drawing's pose until the page hands over; the shadow comes with the leather.
       inkMats.forEach((mat) => setInk(mat, 9, 1));
+      leathers.current.forEach((mat, i) => paintLeather(mat, paperColour, targets[i], 0));
       fadeShadow(shadow.current, 0);
       return;
     }
     begunAt.current ??= clock.current;
     const since = clock.current - begunAt.current;
     if (!drawn.current) drawStep(since);
-    const live = smooth(clamp01((since - DRAW.inkFrom) / DRAW.ink));
+    const live = smooth(clamp01((since - DRAW_END) / 0.9));
     const scroll = typeof window === "undefined" ? 0 : Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.9));
     s.rotation.y += step * 0.16 * live;
     const targetX = POSE.tilt + (pointer.current.y * 0.14 - scroll * 0.4) * live;
@@ -180,16 +186,16 @@ function Hat({ felt, band, grey, mark, ink, dark, still, begin, shadow, onReady 
     <group ref={tilt} position={[0, 0, 0]} rotation={[POSE.tilt, 0, 0]} scale={1}>
       <group ref={spin} position={[0, -0.34, 0]}>
         <mesh geometry={geo.crown}>
-          <meshPhysicalMaterial ref={(m) => { leathers.current[0] = m; }} transparent={!still} opacity={still ? 1 : 0} color={felt} {...skin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
+          <meshPhysicalMaterial ref={(m) => { leathers.current[0] = m; }} color={felt} {...skin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
         </mesh>
         <mesh geometry={geo.brim}>
-          <meshPhysicalMaterial ref={(m) => { leathers.current[1] = m; }} transparent={!still} opacity={still ? 1 : 0} color={felt} {...brimSkin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
+          <meshPhysicalMaterial ref={(m) => { leathers.current[1] = m; }} color={felt} {...brimSkin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
         </mesh>
         <mesh geometry={geo.binding}>
-          <meshPhysicalMaterial ref={(m) => { leathers.current[2] = m; }} transparent={!still} opacity={still ? 1 : 0} color={band} {...bandSkin} roughness={0.55} metalness={0} envMapIntensity={0.8} />
+          <meshPhysicalMaterial ref={(m) => { leathers.current[2] = m; }} color={band} {...bandSkin} roughness={0.55} metalness={0} envMapIntensity={0.8} />
         </mesh>
         <mesh geometry={geo.band}>
-          <meshPhysicalMaterial ref={(m) => { leathers.current[3] = m; }} transparent={!still} opacity={still ? 1 : 0} color={band} {...bandSkin} normalScale={[0.7, 0.7]} roughness={0.5} metalness={0.05} clearcoat={0.5} clearcoatRoughness={0.35} envMapIntensity={1} />
+          <meshPhysicalMaterial ref={(m) => { leathers.current[3] = m; }} color={band} {...bandSkin} normalScale={[0.7, 0.7]} roughness={0.5} metalness={0.05} clearcoat={0.5} clearcoatRoughness={0.35} envMapIntensity={1} />
         </mesh>
         {inkOn ? (
           <>
@@ -222,6 +228,7 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
   const felt = tokens["--hat-felt"] || "#5a3b22";
   const band = tokens["--hat-band"] || "#2b1a10";
   const grey = tokens["--brand-grey"] || "#7a7a7a";
+  const paper = tokens["--background"] || "#ffffff";
   const dark = ink.toLowerCase() === "#ffffff";
 
   const wrap = useRef<HTMLDivElement>(null);
@@ -248,7 +255,7 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
         <directionalLight position={[-2.5, 3, -3]} intensity={dark ? 1.2 : 2.2} />
         <Studio />
         <Suspense fallback={null}>
-          <Hat felt={felt} band={band} grey={grey} mark={grey} ink={ink} dark={dark} still={still} begin={begin} shadow={shadow} onReady={onReady} />
+          <Hat felt={felt} band={band} grey={grey} mark={grey} ink={ink} paper={paper} dark={dark} still={still} begin={begin} shadow={shadow} onReady={onReady} />
         </Suspense>
         <ContactShadows ref={shadow} position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={ink} frames={160} />
       </Canvas>
