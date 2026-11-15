@@ -1,20 +1,24 @@
 import { z } from "zod";
 
+import { HONEYPOT } from "@/lib/analytics/ids-people";
 import { settle } from "@/lib/analytics/track";
 
 /** The list a shopper joins: a product or a collection, by its address word. */
 export type ListRef = { kind: "product" | "collection"; slug: string };
 
-/** What a join ends in, as the page shows it. */
+/**
+ * What a join ends in, as the page shows it. Every join reads the same: the answer never says whether the details
+ * were on the list before. `contact` is the masked form of what was typed, and empty for one tap.
+ */
 export type JoinOutcome =
-  | { ok: true; already: boolean; contact: string }
+  | { ok: true; contact: string }
   /** One tap found no details to use (they ran out or were removed): the form opens. */
   | { ok: false; reason: "contact_needed" }
   /** The piece can be reserved or bought now: the page refreshes to show that. */
   | { ok: false; reason: "closed" }
   | { ok: false; reason: "invalid" | "failed"; message: string };
 
-const okSchema = z.object({ joined: z.boolean(), already: z.boolean(), contact: z.string() });
+const okSchema = z.object({ joined: z.boolean(), contact: z.string().optional() });
 const errorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }),
 });
@@ -33,7 +37,7 @@ export async function joinList(list: ListRef, contact: string, website = ""): Pr
     res = await fetch("/api/notify", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ list, contact, website }),
+      body: JSON.stringify({ list, contact, [HONEYPOT]: website }),
       credentials: "same-origin",
     });
   } catch {
@@ -42,7 +46,7 @@ export async function joinList(list: ListRef, contact: string, website = ""): Pr
   const body: unknown = await res.json().catch(() => null);
   if (res.ok) {
     const done = okSchema.safeParse(body);
-    return done.success ? { ok: true, already: done.data.already, contact: done.data.contact } : { ok: false, reason: "failed", message: FAILED };
+    return done.success ? { ok: true, contact: done.data.contact ?? "" } : { ok: false, reason: "failed", message: FAILED };
   }
   const err = errorSchema.safeParse(body);
   const code = err.success ? err.data.error.code : "";

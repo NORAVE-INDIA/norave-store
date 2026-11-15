@@ -1,11 +1,13 @@
+import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { COOKIE, cookieBase, secondsToIstMidnight, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
-import { PEOPLE_COOKIE, TOKEN_FORMAT } from "@/lib/analytics/ids-people";
+import { HONEYPOT, PEOPLE_COOKIE, TOKEN_FORMAT } from "@/lib/analytics/ids-people";
 import { env } from "@/lib/env";
 import { originHeaders } from "@/lib/origin-lock";
+import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
 
 /** A join is tiny: a list, one contact and a hidden field. */
 const MAX_BODY = 2_000;
@@ -13,10 +15,11 @@ const MAX_BODY = 2_000;
 const bodySchema = z.object({
   list: z.object({ kind: z.enum(["product", "collection"]), slug: z.string().regex(/^[a-z0-9-]{1,120}$/) }),
   contact: z.string().max(300).default(""),
-  website: z.string().max(300).default(""),
+  [HONEYPOT]: z.string().max(300).default(""),
 });
 
-const answerSchema = z.object({ joined: z.boolean(), already: z.boolean(), contact: z.string(), token: z.string() });
+/** The store API says only that the shopper joined, the masked form of what was typed (none for one tap) and a token. */
+const answerSchema = z.object({ joined: z.boolean(), contact: z.string().optional(), token: z.string().optional() });
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }) });
 
 const NO_STORE = { "cache-control": "no-store" };
@@ -39,8 +42,10 @@ function clientIp(request: NextRequest): Record<string, string> {
  * writes the list_join event: nothing the page sends can fake it.
  */
 export async function POST(request: NextRequest) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > MAX_BODY) return fail(413, "BODY_TOO_LARGE", "That is too much to send.");
+  // Only this site's own pages may join a list: a form posted from another site, or a plain script, is refused.
+  if (!isSameSite(request.headers) || !isJson(request.headers)) return new NextResponse(null, { status: 403, headers: NO_STORE });
+  const raw = await readLimited(request, MAX_BODY);
+  if (raw === null) return fail(413, "BODY_TOO_LARGE", "That is too much to send.");
   let parsed: z.infer<typeof bodySchema>;
   try {
     const result = bodySchema.safeParse(JSON.parse(raw));
@@ -69,7 +74,7 @@ export async function POST(request: NextRequest) {
         visit: VISIT_ID.test(visit) ? visit : "",
         visitor: VISITOR_ID.test(visitor) ? visitor : "",
         consent,
-        website: parsed.website,
+        [HONEYPOT]: parsed[HONEYPOT],
       }),
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
@@ -79,7 +84,7 @@ export async function POST(request: NextRequest) {
   }
 
   // A hidden field was filled: a robot. It is told all is well and nothing was kept.
-  if (res.status === 202) return NextResponse.json({ joined: true, already: false, contact: "" }, { headers: NO_STORE });
+  if (res.status === 202) return NextResponse.json({ joined: true }, { headers: NO_STORE });
 
   if (!res.ok) {
     const err = errorSchema.safeParse(await res.json().catch(() => null));
@@ -88,6 +93,8 @@ export async function POST(request: NextRequest) {
       jar.delete(PEOPLE_COOKIE.token);
       jar.delete(PEOPLE_COOKIE.known);
     }
+    // The piece opened since the page was drawn: its cached page is dropped now, so the refresh shows it open.
+    if (res.status === 409) revalidateTag(parsed.list.kind === "collection" ? "collections" : "products", { expire: 0 });
     if (err.success) return fail(res.status, err.data.error.code, err.data.error.message, err.data.error.fields);
     return res.status === 429 ? fail(429, "RATE_LIMITED", "Too many tries. Please wait a moment.") : fail(502, "UNAVAILABLE", TRY_AGAIN);
   }
@@ -95,7 +102,7 @@ export async function POST(request: NextRequest) {
   const answer = answerSchema.safeParse(await res.json().catch(() => null));
   if (!answer.success) return fail(502, "UNAVAILABLE", TRY_AGAIN);
   const { token, ...shown } = answer.data;
-  if (TOKEN_FORMAT.test(token)) {
+  if (token && TOKEN_FORMAT.test(token)) {
     const maxAge = consent === "all" ? YEAR_S : secondsToIstMidnight();
     jar.set(PEOPLE_COOKIE.token, token, { ...cookieBase(), maxAge });
     jar.set(PEOPLE_COOKIE.known, "1", { ...cookieBase(false), maxAge });

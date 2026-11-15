@@ -5,6 +5,7 @@ import { z } from "zod";
 import { COOKIE, cookieBase, dayIdIsToday, newDayId, secondsToIstMidnight, VISIT_ID, VISIT_S, VISITOR_ID } from "@/lib/analytics/ids";
 import { env } from "@/lib/env";
 import { originHeaders } from "@/lib/origin-lock";
+import { readLimited } from "@/lib/request-guards";
 
 /**
  * A batch from the page is small: the store API takes at most 50 events and 16 KB with the visit's own details
@@ -44,8 +45,8 @@ function clientIp(request: NextRequest): Record<string, string> {
  * only when the shopper allowed it; the day number always. Counting never fails the page: any problem answers 204.
  */
 export async function POST(request: NextRequest) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > MAX_BODY) return new NextResponse(null, { status: 413 });
+  const raw = await readLimited(request, MAX_BODY);
+  if (raw === null) return new NextResponse(null, { status: 413 });
   let body: unknown;
   try {
     body = JSON.parse(raw);
