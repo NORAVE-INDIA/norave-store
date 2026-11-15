@@ -7,9 +7,13 @@ import { createUpscaler, type LoupeView, type Upscaler } from "@/lib/upscale/lou
 /** Screen pixel density the loupe draws at; past two the eye gains nothing and the card works harder. */
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
 
-/** Photos already decoded for the loupe, so a second hover over the same photo is sharp at once. A few at most. */
+/** Photos already decoded for the loupe, so the first hover over a photo is sharp at once. A few at most. */
 const decoded = new Map<string, Promise<HTMLImageElement>>();
-function loadPhoto(src: string): Promise<HTMLImageElement> {
+/**
+ * Fetches and decodes the large photo the loupe reads, and keeps it. The stage calls this as soon as the photo is on
+ * screen, so the loupe never opens on a blank circle while the photo is still on its way.
+ */
+export function preloadLoupePhoto(src: string): Promise<HTMLImageElement> {
   const known = decoded.get(src);
   if (known) return known;
   const img = new Image();
@@ -39,7 +43,7 @@ export function LoupeLens({ src, view, shift }: { src: string; view: LoupeView; 
 
   useEffect(() => {
     let gone = false;
-    loadPhoto(src)
+    preloadLoupePhoto(src)
       .then((img) => {
         const el = canvas.current;
         if (gone || !el) return;

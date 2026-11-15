@@ -1,9 +1,9 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useInView, useReducedMotion } from "motion/react";
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 
-import { LoupeLens } from "@/components/shared/loupe-lens";
+import { LoupeLens, preloadLoupePhoto } from "@/components/shared/loupe-lens";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
 import { throughStore } from "@/lib/media-url";
@@ -52,16 +52,16 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
   // Read through the store's own address when it can, so the loupe's upscaler may read the photo's pixels.
   const src = best ? (throughStore(best.src) ?? best.src) : null;
   const inView = useInView(box);
-  const fetched = useRef(false);
+
+  // The large photo is fetched and decoded as soon as the stage is on screen, so the first loupe is never blank.
+  useEffect(() => {
+    if (!src || !inView) return;
+    preloadLoupePhoto(src).catch(() => {});
+  }, [src, inView]);
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const r = box.current?.getBoundingClientRect();
     if (!r || !src || !best) return;
-    // The large photo starts loading on the first touch, so the loupe has it by the time it opens.
-    if (!fetched.current) {
-      fetched.current = true;
-      new window.Image().src = src;
-    }
     const nh = (best.width * image.height) / Math.max(1, image.width);
     const zoom = loupeZoom(r.width, r.height, best.width, nh, Math.min(2, window.devicePixelRatio || 1), LOUPE_ZOOM);
     setLens({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: r.width, h: r.height, zoom });
