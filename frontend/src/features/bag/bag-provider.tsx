@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, useState } from "react";
 
+import { settle } from "@/lib/analytics/track";
 import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
 
 const BAG_QUERY = ["bag"] as const;
@@ -98,7 +99,11 @@ export function useBagActions() {
   };
 
   const add = useMutation({
-    mutationFn: ({ variant, quantity }: { variant: string; quantity: number }) => send("POST", "/api/bag", { variant, quantity }),
+    // The visit is made known first (as a Notify me join does), so even an add in the first seconds lands on it.
+    mutationFn: async ({ variant, quantity }: { variant: string; quantity: number }) => {
+      await settle();
+      return send("POST", "/api/bag", { variant, quantity });
+    },
     onSuccess: (bag) => {
       done(bag);
       setOpen(true);
