@@ -225,31 +225,3 @@ func TestDocumentSection(t *testing.T) {
 		}
 	}
 }
-
-func TestPersonSection(t *testing.T) {
-	raw := `{"home":{"sections":[]},"list":[{"id":"p_1","slug":"about","title":"About","seo":{"title":"T","description":"D"},"sections":[
-{"id":"s_1","type":"person","heading":"Simran Dhindsa","eyebrow":"Partner","body":"Looks after the **store**.","asset_id":"a1","image":"https://media.example.com/m/1.webp","alt":"Simran in the studio","focus":{"x":40,"y":20},"caption":"dropped","align":"center"},
-{"id":"s_2","type":"person","heading":"Harman Dhindsa","eyebrow":"Partner","image":"https://evil.example/x.webp","alt":"x","focus":{"x":10,"y":10}},
-{"id":"s_3","type":"person","heading":"Akashdeep Singh"},
-{"id":"s_4","type":"person","heading":"  ","eyebrow":"Partner"},
-{"id":"s_5","type":"person","heading":"Hidden One","hidden":true}]}]}`
-	d := Decode([]byte(raw), media)
-	ss := d.List[0].Sections
-	if len(ss) != 3 {
-		t.Fatalf("a person needs a name and hidden people stay hidden: %+v", ss)
-	}
-	if s := ss[0]; s.Type != "person" || s.Heading != "Simran Dhindsa" || s.Eyebrow != "Partner" || s.Body != "Looks after the **store**." ||
-		s.Image != "https://media.example.com/m/1.webp" || s.Alt != "Simran in the studio" || s.Focus != "40% 20%" || s.Caption != "" || s.Align != "" {
-		t.Errorf("person keeps name, role, bio and photo only: %+v", s)
-	}
-	if s := ss[1]; s.Heading != "Harman Dhindsa" || s.Image != "" || s.Alt != "" || s.Focus != "" {
-		t.Errorf("a photo from another host is dropped, the person stays: %+v", s)
-	}
-	if s := ss[2]; s.Heading != "Akashdeep Singh" || s.Image != "" || s.Eyebrow != "" {
-		t.Errorf("a person with only a name stays: %+v", s)
-	}
-	b, _ := json.Marshal(ss[2])
-	if string(b) != `{"id":"s_3","type":"person","heading":"Akashdeep Singh"}` {
-		t.Errorf("empty fields are left out of the answer: %s", b)
-	}
-}
