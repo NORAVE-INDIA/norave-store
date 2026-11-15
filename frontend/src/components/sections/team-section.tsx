@@ -35,7 +35,9 @@ function PersonCard({ person }: { person: Person }) {
       </div>
       {eyebrow ? (
         <p className="rule-label tracking-label mt-7 text-[0.7rem] uppercase text-muted-foreground">
-          <MarkdownLine text={eyebrow} />
+          <span>
+            <MarkdownLine text={eyebrow} />
+          </span>
         </p>
       ) : null}
       <h3 className="mt-3 font-luxe text-[1.75rem] leading-[1.15] font-light text-balance text-ink">

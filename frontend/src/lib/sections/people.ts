@@ -28,5 +28,5 @@ export function initials(name: string): string {
   if (words.length === 0) return "";
   const first: string = Array.from(words[0])[0] ?? "";
   const last: string = words.length > 1 ? (Array.from(words[words.length - 1])[0] ?? "") : "";
-  return (first + last).toLocaleUpperCase("en-IN");
+  return (first + last).toUpperCase();
 }
