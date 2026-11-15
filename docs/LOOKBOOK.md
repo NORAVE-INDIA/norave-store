@@ -17,6 +17,10 @@ Where it shows:
 
 If the lookbook cannot be loaded, the page simply shows no lookbook, it never breaks.
 
+### The look photos
+
+The runway is made for cut-outs: the model on a see-through background, floating on the store's own shadow. Every look uses one locked canvas, 1600 by 2400 pixels, the top of the hat at 4% from the top, the soles at 4% from the bottom, the body centred, so the model stays the same size and place as the runway turns and the pins stay on the pieces. The prompts and the script that locks the canvas are in the norave-post-maker skill (Lookbook look). Pins are placed on the photo's own shape at every screen size, so any photo works, but a solid background shows as a plain box.
+
 ## Technical
 
 ### `GET /v1/looks`
