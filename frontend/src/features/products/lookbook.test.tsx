@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { Look } from "@/lib/api/products";
@@ -51,7 +51,7 @@ describe("Lookbook", () => {
     expect(screen.getByRole("region", { name: "Lookbook" })).toBeInTheDocument();
   });
 
-  it("opens a piece's pin card when the piece in the list is pointed at or focused, and marks the piece", () => {
+  it("opens a piece's pin card when the piece in the list is pointed at or focused, and marks the piece", async () => {
     render(<Lookbook looks={looks} name="Test Hat" />);
     fireEvent.click(screen.getByRole("button", { name: "Next look" }));
     const inList = within(screen.getByRole("list", { name: "Pieces in look 2" })).getByRole("link", { name: /West Belt/ });
@@ -61,7 +61,8 @@ describe("Lookbook", () => {
     expect(screen.getAllByText("West Belt")).toHaveLength(before + 1);
     expect(inList).toHaveAttribute("data-marked", "true");
     fireEvent.blur(inList);
-    expect(screen.getAllByText("West Belt")).toHaveLength(before);
+    // The card leaves with a short fade, so it is gone a moment later.
+    await waitFor(() => expect(screen.getAllByText("West Belt")).toHaveLength(before));
     expect(inList).not.toHaveAttribute("data-marked");
   });
 
