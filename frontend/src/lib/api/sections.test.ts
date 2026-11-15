@@ -152,3 +152,19 @@ describe("answer schemas", () => {
     expect(r.pages.map((p) => p.slug)).toEqual(["about"]);
   });
 });
+
+describe("the person section", () => {
+  it("keeps a person with a portrait from the library", () => {
+    const [p] = ok([{ id: "p", type: "person", heading: "Simran Dhindsa", eyebrow: "Partner", body: "A few **words**.", image: "https://media.example.test/s.webp", alt: "Simran", focus: "40% 20%" }]);
+    expect(p).toMatchObject({ type: "person", heading: "Simran Dhindsa", eyebrow: "Partner", image: "https://media.example.test/s.webp", focus: "40% 20%" });
+  });
+  it("drops a portrait from anywhere else but keeps the person, and leaves out a person with no name", () => {
+    const out = ok([
+      { id: "a", type: "person", heading: "Harman Dhindsa", image: "https://elsewhere.example/h.webp" },
+      { id: "b", type: "person", heading: "   " },
+      { id: "c", type: "person", heading: "Akashdeep Singh" },
+    ]);
+    expect(out.map((s) => s.id)).toEqual(["a", "c"]);
+    expect(out[0]).toMatchObject({ image: "", eyebrow: "", body: "", focus: "50% 50%" });
+  });
+});

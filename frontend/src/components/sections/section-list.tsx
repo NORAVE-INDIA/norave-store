@@ -4,6 +4,7 @@ import { getLooks } from "@/lib/api/looks";
 import type { Section } from "@/lib/api/sections";
 import { loadTrending } from "@/lib/api/trending";
 import { cardOfProduct, sectionNeeds, shopCards, shownFeatured } from "@/lib/sections/needs";
+import { groupPeople } from "@/lib/sections/people";
 import { sectionPlaces } from "@/lib/sections/places";
 
 import { BandSection } from "./band-section";
@@ -13,6 +14,7 @@ import { HeroSection } from "./hero-section";
 import { LookbookSection } from "./lookbook-section";
 import { PhotoSection } from "./photo-section";
 import { ProductsSection } from "./products-section";
+import { TeamSection } from "./team-section";
 import { TextSection } from "./text-section";
 import { TrendingSection } from "./trending-section";
 
@@ -30,7 +32,7 @@ async function featuredCards(sections: Section[], products: ProductCard[]): Prom
 /**
  * The sections of a page, in the order Mission Control set. Products and the trending rail are loaded only when a
  * section shows them. The page keeps to one 3D hat and one trending rail, the first of each, so two heavy scenes
- * never compete (each also waits until the page has painted).
+ * never compete (each also waits until the page has painted). People next to each other show as one grid.
  */
 export async function SectionList({ sections }: { sections: Section[] }) {
   const needs = sectionNeeds(sections);
@@ -46,7 +48,9 @@ export async function SectionList({ sections }: { sections: Section[] }) {
 
   return (
     <>
-      {sections.map((s, i) => {
+      {groupPeople(sections).map((block) => {
+        if (block.kind === "people") return <TeamSection key={`${block.people[0].id}-${block.index}`} people={block.people} />;
+        const { section: s, index: i } = block;
         const key = `${s.id}-${i}`;
         switch (s.type) {
           case "hero":

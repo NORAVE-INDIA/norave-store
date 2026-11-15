@@ -60,6 +60,18 @@ export const sectionSchema = z.discriminatedUnion("type", [
     cta,
     align: z.enum(["left", "center"]).catch("left").default("left"),
   }),
+  // One person (the partners on About): the name is needed; a portrait not from the media library is dropped and
+  // the store shows the initials instead.
+  z.object({
+    type: z.literal("person"),
+    id,
+    heading: z.string().trim().min(1),
+    eyebrow: text,
+    body: text,
+    image: z.string().refine(isMediaImage).catch("").default(""),
+    alt: text,
+    focus,
+  }),
   // A long reading page (privacy, terms): a title, the day it last changed (YYYY-MM-DD, "" when not given) and Markdown with headings.
   z.object({
     type: z.literal("document"),
