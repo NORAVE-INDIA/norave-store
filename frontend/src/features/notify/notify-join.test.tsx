@@ -123,12 +123,12 @@ describe("Notify me join, first time", () => {
 });
 
 describe("Notify me join, loading shape", () => {
-  it("is the shape of the first time form: label, field, three lines and the button", () => {
+  it("is the shape of the first time form: label, field, two lines and the button", () => {
     const { container } = render(<NotifyJoinSkeleton />);
     const bars = container.querySelectorAll('[data-slot="skeleton"]');
-    expect(bars).toHaveLength(6);
-    const widths = [...container.querySelectorAll('[data-slot="skeleton"]')].slice(2, 5).map((b) => b.className.match(/w-\[\d+%\]/)?.[0]);
-    expect(new Set(widths).size).toBe(3);
+    expect(bars).toHaveLength(5);
+    const widths = [...container.querySelectorAll('[data-slot="skeleton"]')].slice(2, 4).map((b) => b.className.match(/w-\[\d+%\]/)?.[0]);
+    expect(new Set(widths).size).toBe(2);
     expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
   });
 });

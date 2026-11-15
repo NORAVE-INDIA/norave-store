@@ -32,7 +32,7 @@ const readKnown = () => document.cookie.split("; ").includes(`${PEOPLE_COOKIE.kn
 const OPENED = "This piece has just opened. The page is updating.";
 
 /**
- * The loading shape: the first time form (its label, the field, the line on how details are used over three lines
+ * The loading shape: the first time form (its label, the field, the line on how details are used over two lines
  * and the button), so nothing jumps when the real form arrives. A one tap shopper gets a shorter button after it.
  */
 export function NotifyJoinSkeleton() {
@@ -43,7 +43,7 @@ export function NotifyJoinSkeleton() {
       </div>
       <Skeleton className="h-12 w-full" />
       <div className="flex flex-col">
-        {[1, 3, 5].map((i) => (
+        {[1, 3].map((i) => (
           <div key={i} className="flex h-[1.4219rem] items-center">
             <Skeleton className={`h-3 ${skeletonWidth(i)}`} />
           </div>
