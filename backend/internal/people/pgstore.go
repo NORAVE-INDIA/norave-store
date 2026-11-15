@@ -66,7 +66,7 @@ func (t pgTx) FindList(ctx context.Context, kind, slug string) (List, bool, erro
 	if err != nil {
 		return List{}, false, fmt.Errorf("find product: %w", err)
 	}
-	return List{ID: visits.FormatUUID(row.ID), Open: row.SellState == "notify"}, true, nil
+	return List{ID: visits.FormatUUID(row.ID), Open: listOpen(row.SellState, row.Taking)}, true, nil
 }
 
 func (t pgTx) PersonByContact(ctx context.Context, c Contact) (Person, bool, error) {
@@ -193,4 +193,10 @@ func (t pgTx) AddJoinEvent(ctx context.Context, visitID, kind, slug string, at t
 		return fmt.Errorf("update visit: %w", err)
 	}
 	return nil
+}
+
+// listOpen reports whether a product's Notify me list takes joins: while it is Notify me, and while it is Pre-order
+// with no batch taking reservations (so shoppers can ask to hear when the next batch opens).
+func listOpen(sellState string, taking bool) bool {
+	return sellState == "notify" || (sellState == "preorder" && !taking)
 }

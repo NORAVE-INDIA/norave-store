@@ -39,6 +39,8 @@ type Store interface {
 	SearchCollections(ctx context.Context, pattern string) ([]dbq.SearchCollectionsRow, error)
 	GetProductLegal(ctx context.Context, id pgtype.UUID) (dbq.CatalogPublicProductLegalV1, error)
 	ListCollectionsOfProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.ListCollectionsOfProductRow, error)
+	GetProductBatch(ctx context.Context, productID pgtype.UUID) (dbq.GetProductBatchRow, error)
+	GetProductBatchBySlug(ctx context.Context, slug string) (dbq.GetProductBatchBySlugRow, error)
 }
 
 // Service builds list and product payloads.
@@ -173,12 +175,16 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	if err != nil {
 		return cached{}, err
 	}
+	batch, err := s.batchFor(ctx, row.ID)
+	if err != nil {
+		return cached{}, err
+	}
 	price, mrp := startingPrice(vs)
 	return cached{id: uuidString(row.ID), product: Product{
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
 		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
-		SellState: sellState(row.SellState),
+		SellState: sellState(row.SellState), Batch: batch,
 	}}, nil
 }
 

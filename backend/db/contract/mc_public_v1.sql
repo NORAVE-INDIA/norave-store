@@ -8,6 +8,19 @@ CREATE SCHEMA catalog_public;
 CREATE SCHEMA content_public;
 CREATE SCHEMA vault;
 
+CREATE TABLE catalog_public.batches_v1 (
+  id uuid,
+  product_id uuid,
+  number integer,
+  pieces integer,
+  go_ahead integer,
+  closes_at timestamp with time zone,
+  dispatch_by date,
+  extended boolean,
+  held integer,
+  taking boolean
+);
+
 CREATE TABLE catalog_public.clothing_rail_v1 (
   product_id uuid,
   position integer,

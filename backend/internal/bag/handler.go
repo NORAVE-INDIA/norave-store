@@ -95,6 +95,10 @@ func answer(w http.ResponseWriter, r *http.Request, b Bag, err error) {
 		httpapi.Error(w, r, http.StatusBadRequest, "BAD_REQUEST", "Something in that was not right.", nil)
 	case errors.Is(err, ErrNotAvailable):
 		httpapi.Error(w, r, http.StatusConflict, "NOT_AVAILABLE", "This piece cannot be added to the bag right now.", nil)
+	case errors.Is(err, ErrBatchFull):
+		httpapi.Error(w, r, http.StatusConflict, "BATCH_FULL", "Every piece of this batch is reserved.", nil)
+	case errors.Is(err, ErrBatchClosed):
+		httpapi.Error(w, r, http.StatusConflict, "BATCH_CLOSED", "Reservations for this piece are closed for now.", nil)
 	case errors.Is(err, ErrSoldOut):
 		httpapi.Error(w, r, http.StatusConflict, "SOLD_OUT", "This size has just sold out.", nil)
 	case errors.Is(err, ErrFull):

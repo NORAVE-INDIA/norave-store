@@ -30,6 +30,8 @@ const (
 var (
 	ErrBadRequest   = errors.New("bag: bad request")
 	ErrNotAvailable = errors.New("bag: this piece cannot be added")
+	ErrBatchFull    = errors.New("bag: every piece of the batch is reserved")
+	ErrBatchClosed  = errors.New("bag: the batch is not taking reservations")
 	ErrSoldOut      = errors.New("bag: none left")
 	ErrFull         = errors.New("bag: full")
 	ErrNotFound     = errors.New("bag: not found")
@@ -45,7 +47,22 @@ const (
 	NotePriceChanged = "price_changed" // today's price differs from the price when it was added
 	NoteLowered      = "lowered"       // fewer left than the line asks: shown at what is left
 	NoteGone         = "gone"          // no longer on the store, back to Notify me, or none left
+	NoteBatchFull    = "batch_full"    // a Pre-order piece whose batch has every piece reserved
+	NoteBatchClosed  = "batch_closed"  // a Pre-order piece whose batch is not taking reservations
 )
+
+// The selling states a bag read can give besides notify, preorder, ready and gone (S8c): a Pre-order piece whose
+// batch is not taking reservations cannot go in, or stay in, a bag.
+const (
+	stateBatchFull   = "batch_full"
+	stateBatchClosed = "batch_closed"
+)
+
+// LineBatch is the batch a Pre-order line belongs to, as the bag says it.
+type LineBatch struct {
+	Label      string `json:"label"`
+	DispatchBy string `json:"dispatch_by"`
+}
 
 // Line is one piece in the bag as the shopper sees it today.
 type Line struct {
@@ -61,6 +78,8 @@ type Line struct {
 	PriceAddedPaise int64          `json:"price_added_paise"`
 	Image           *catalog.Image `json:"image"`
 	Note            string         `json:"note"`
+	// Batch is set on a Pre-order line: its batch and the day it is dispatched by.
+	Batch *LineBatch `json:"batch"`
 }
 
 // Bag is the whole bag. Key is set only when this answer made a new bag, so the website can keep it.
@@ -86,6 +105,7 @@ type Row struct {
 	MRP        *int64
 	Available  int
 	Image      *catalog.Image
+	Batch      *LineBatch
 }
 
 // Variant is a size that may be added, with what decides it.
@@ -167,13 +187,33 @@ func newKey() (string, error) {
 
 func canAdd(state string) bool { return state == "preorder" || state == "ready" }
 
+// refusal is why a piece in this state cannot go in the bag.
+func refusal(state string) error {
+	switch state {
+	case stateBatchFull:
+		return ErrBatchFull
+	case stateBatchClosed:
+		return ErrBatchClosed
+	}
+	return ErrNotAvailable
+}
+
+// counted reports whether a line counts towards the bag's pieces and subtotal.
+func (l Line) counted() bool {
+	return l.Note != NoteGone && l.Note != NoteBatchFull && l.Note != NoteBatchClosed
+}
+
 // ShowLine turns a stored line into what the shopper sees today, and says what changed.
 func ShowLine(r Row) Line {
 	l := Line{
 		ID: r.ID, Slug: r.Slug, Name: r.Name, Size: r.Size, Colour: r.Colour, Quantity: r.Quantity, Max: MaxQuantity,
-		PricePaise: r.Price, MRPPaise: r.MRP, PriceAddedPaise: r.PriceAdded, Image: r.Image,
+		PricePaise: r.Price, MRPPaise: r.MRP, PriceAddedPaise: r.PriceAdded, Image: r.Image, Batch: r.Batch,
 	}
 	switch {
+	case r.SellState == stateBatchFull:
+		l.Note, l.Max = NoteBatchFull, 0
+	case r.SellState == stateBatchClosed:
+		l.Note, l.Max = NoteBatchClosed, 0
 	case !canAdd(r.SellState), r.SellState == "ready" && r.Available <= 0:
 		l.Note, l.Max = NoteGone, 0
 	case r.SellState == "ready" && r.Quantity > r.Available:
@@ -195,7 +235,7 @@ func Show(rows []Row) Bag {
 	for _, r := range rows {
 		l := ShowLine(r)
 		b.Lines = append(b.Lines, l)
-		if l.Note != NoteGone {
+		if l.counted() {
 			b.Count += l.Quantity
 			b.SubtotalPaise += int64(l.Quantity) * l.PricePaise
 		}
@@ -244,8 +284,11 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 		if err != nil {
 			return err
 		}
-		if !ok || !canAdd(v.SellState) {
+		if !ok {
 			return ErrNotAvailable
+		}
+		if !canAdd(v.SellState) {
+			return refusal(v.SellState)
 		}
 		if v.SellState == "ready" && v.Available <= 0 {
 			return ErrSoldOut
@@ -321,7 +364,7 @@ func (s *Service) SetQuantity(ctx context.Context, c Change, lineID string, quan
 	}
 	return s.change(ctx, c, lineID, func(tx Tx, bag string, line LineRef) (string, int, error) {
 		if !canAdd(line.SellState) {
-			return "", 0, ErrNotAvailable
+			return "", 0, refusal(line.SellState)
 		}
 		quantity := quantity
 		if line.SellState == "ready" {

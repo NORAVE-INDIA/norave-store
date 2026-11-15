@@ -149,6 +149,12 @@ func (t pgTx) Lines(ctx context.Context, bag string) ([]Row, error) {
 			PriceAdded: int64(r.PricePaiseAdded), Slug: r.Slug, Name: r.Name, SellState: r.SellState, Size: r.Size,
 			Colour: r.Colour, Price: r.PricePaise, MRP: r.MrpPaise, Available: int(r.Available),
 		}
+		if r.BatchNumber != nil && (r.SellState == "preorder" || r.SellState == stateBatchFull || r.SellState == stateBatchClosed) {
+			row.Batch = &LineBatch{Label: fmt.Sprintf("Batch %02d", *r.BatchNumber)}
+			if r.BatchDispatchBy.Valid {
+				row.Batch.DispatchBy = r.BatchDispatchBy.Time.Format(time.DateOnly)
+			}
+		}
 		if r.ImageVariants != nil && r.ImageWidth != nil && r.ImageHeight != nil {
 			alt := ""
 			if r.ImageAlt != nil {

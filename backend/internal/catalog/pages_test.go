@@ -58,6 +58,33 @@ func (fakeStore) SearchCollections(context.Context, string) ([]dbq.SearchCollect
 	return []dbq.SearchCollectionsRow{{Slug: sp("western"), Name: sp("Western")}}, nil
 }
 
+// Beta has an open batch with 3 of 10 reserved; Gamma's batch is full.
+func (fakeStore) GetProductBatch(_ context.Context, id pgtype.UUID) (dbq.GetProductBatchRow, error) {
+	switch id {
+	case uid(2):
+		return fakeBatch(3, true), nil
+	case uid(3):
+		return fakeBatch(10, false), nil
+	}
+	return dbq.GetProductBatchRow{}, pgx.ErrNoRows
+}
+
+func (f fakeStore) GetProductBatchBySlug(ctx context.Context, slug string) (dbq.GetProductBatchBySlugRow, error) {
+	ids := map[string]pgtype.UUID{"alpha": uid(1), "beta": uid(2), "gamma": uid(3)}
+	r, err := f.GetProductBatch(ctx, ids[slug])
+	return dbq.GetProductBatchBySlugRow(r), err
+}
+
+func fakeBatch(held int32, taking bool) dbq.GetProductBatchRow {
+	n, pieces, goAhead, ext := int32(1), int32(10), int32(6), taking
+	return dbq.GetProductBatchRow{
+		Number: &n, Pieces: &pieces, Held: &held, GoAhead: &goAhead, Extended: &ext, Taking: &taking,
+		// The end of 30 Nov 2026 in IST, and dispatch on 15 Jan 2027.
+		ClosesAt:   pgtype.Timestamptz{Time: time.Date(2026, 11, 30, 18, 30, 0, 0, time.UTC), Valid: true},
+		DispatchBy: pgtype.Date{Time: time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC), Valid: true},
+	}
+}
+
 func (fakeStore) GetProductLegal(_ context.Context, id pgtype.UUID) (dbq.CatalogPublicProductLegalV1, error) {
 	if id != uid(1) {
 		return dbq.CatalogPublicProductLegalV1{}, pgx.ErrNoRows

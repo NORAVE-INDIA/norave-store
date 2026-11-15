@@ -47,6 +47,19 @@ type AnalyticsVisit struct {
 	Pages            int32              `json:"pages"`
 }
 
+type CatalogPublicBatchesV1 struct {
+	ID         pgtype.UUID        `json:"id"`
+	ProductID  pgtype.UUID        `json:"product_id"`
+	Number     *int32             `json:"number"`
+	Pieces     *int32             `json:"pieces"`
+	GoAhead    *int32             `json:"go_ahead"`
+	ClosesAt   pgtype.Timestamptz `json:"closes_at"`
+	DispatchBy pgtype.Date        `json:"dispatch_by"`
+	Extended   *bool              `json:"extended"`
+	Held       *int32             `json:"held"`
+	Taking     *bool              `json:"taking"`
+}
+
 type CatalogPublicClothingRailV1 struct {
 	ProductID     pgtype.UUID `json:"product_id"`
 	Position      *int32      `json:"position"`

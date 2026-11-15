@@ -1,6 +1,8 @@
 -- name: FindJoinableProduct :one
--- A live product with something to buy and its selling state: a Notify me list exists only while it is 'notify'.
-SELECT p.id, coalesce(p.sell_state, 'notify')::text AS sell_state
+-- A live product with something to buy, its selling state and whether its batch takes reservations: a Notify me
+-- list is open while it is 'notify', and on a Pre-order product while no batch takes reservations (S8c).
+SELECT p.id, coalesce(p.sell_state, 'notify')::text AS sell_state,
+       coalesce((SELECT b.taking FROM catalog_public.batches_v1 b WHERE b.product_id = p.id), false)::boolean AS taking
 FROM catalog_public.products_v1 p
 WHERE p.slug = sqlc.arg(slug)::text
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id);

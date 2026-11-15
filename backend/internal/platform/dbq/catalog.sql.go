@@ -47,6 +47,75 @@ func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (Ge
 	return i, err
 }
 
+const getProductBatch = `-- name: GetProductBatch :one
+SELECT b.number, b.pieces, b.held, b.go_ahead, b.closes_at, b.dispatch_by, b.extended, b.taking
+FROM catalog_public.batches_v1 b
+WHERE b.product_id = $1::uuid
+`
+
+type GetProductBatchRow struct {
+	Number     *int32             `json:"number"`
+	Pieces     *int32             `json:"pieces"`
+	Held       *int32             `json:"held"`
+	GoAhead    *int32             `json:"go_ahead"`
+	ClosesAt   pgtype.Timestamptz `json:"closes_at"`
+	DispatchBy pgtype.Date        `json:"dispatch_by"`
+	Extended   *bool              `json:"extended"`
+	Taking     *bool              `json:"taking"`
+}
+
+// The latest batch of a live product that has opened (S8c), counted live: never cached, so the store's count is
+// the database's count.
+func (q *Queries) GetProductBatch(ctx context.Context, productID pgtype.UUID) (GetProductBatchRow, error) {
+	row := q.db.QueryRow(ctx, getProductBatch, productID)
+	var i GetProductBatchRow
+	err := row.Scan(
+		&i.Number,
+		&i.Pieces,
+		&i.Held,
+		&i.GoAhead,
+		&i.ClosesAt,
+		&i.DispatchBy,
+		&i.Extended,
+		&i.Taking,
+	)
+	return i, err
+}
+
+const getProductBatchBySlug = `-- name: GetProductBatchBySlug :one
+SELECT b.number, b.pieces, b.held, b.go_ahead, b.closes_at, b.dispatch_by, b.extended, b.taking
+FROM catalog_public.batches_v1 b
+JOIN catalog_public.products_v1 p ON p.id = b.product_id
+WHERE p.slug = $1::text
+`
+
+type GetProductBatchBySlugRow struct {
+	Number     *int32             `json:"number"`
+	Pieces     *int32             `json:"pieces"`
+	Held       *int32             `json:"held"`
+	GoAhead    *int32             `json:"go_ahead"`
+	ClosesAt   pgtype.Timestamptz `json:"closes_at"`
+	DispatchBy pgtype.Date        `json:"dispatch_by"`
+	Extended   *bool              `json:"extended"`
+	Taking     *bool              `json:"taking"`
+}
+
+func (q *Queries) GetProductBatchBySlug(ctx context.Context, slug string) (GetProductBatchBySlugRow, error) {
+	row := q.db.QueryRow(ctx, getProductBatchBySlug, slug)
+	var i GetProductBatchBySlugRow
+	err := row.Scan(
+		&i.Number,
+		&i.Pieces,
+		&i.Held,
+		&i.GoAhead,
+		&i.ClosesAt,
+		&i.DispatchBy,
+		&i.Extended,
+		&i.Taking,
+	)
+	return i, err
+}
+
 const getTrendingRail = `-- name: GetTrendingRail :one
 SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2
 `

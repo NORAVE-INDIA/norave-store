@@ -66,9 +66,13 @@ func (q *Queries) CountBagLines(ctx context.Context, bagID pgtype.UUID) (int32, 
 const findBagVariant = `-- name: FindBagVariant :one
 SELECT v.id, coalesce(p.slug, '')::text AS slug, coalesce(v.size, '')::text AS size,
        coalesce(v.price_paise, 0)::bigint AS price_paise, coalesce(v.available, 0)::int AS available,
-       coalesce(p.sell_state, 'notify')::text AS sell_state
+       CASE WHEN p.sell_state = 'preorder' AND b.product_id IS NULL THEN 'batch_closed'
+            WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) AND b.held >= b.pieces THEN 'batch_full'
+            WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) THEN 'batch_closed'
+            ELSE coalesce(p.sell_state, 'notify') END::text AS sell_state
 FROM catalog_public.variants_v2 v
 JOIN catalog_public.products_v1 p ON p.id = v.product_id
+LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
 WHERE v.id = $1::uuid
 `
 
@@ -81,7 +85,8 @@ type FindBagVariantRow struct {
 	SellState  string      `json:"sell_state"`
 }
 
-// A size and its product, with the selling state that decides whether it can go in a bag.
+// A size and its product, with the selling state that decides whether it can go in a bag. A Pre-order piece goes in
+// only while its batch takes reservations (S8c): otherwise the state says batch_full or batch_closed.
 func (q *Queries) FindBagVariant(ctx context.Context, variantID pgtype.UUID) (FindBagVariantRow, error) {
 	row := q.db.QueryRow(ctx, findBagVariant, variantID)
 	var i FindBagVariantRow
@@ -111,10 +116,14 @@ func (q *Queries) GetBagByKey(ctx context.Context, keyHash []byte) (pgtype.UUID,
 
 const getBagLine = `-- name: GetBagLine :one
 SELECT l.id, l.variant_id, l.quantity, coalesce(p.slug, '')::text AS slug, coalesce(v.size, '')::text AS size,
-       coalesce(p.sell_state, 'gone')::text AS sell_state, coalesce(v.available, 0)::int AS available
+       CASE WHEN p.sell_state = 'preorder' AND b.product_id IS NULL THEN 'batch_closed'
+            WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) AND b.held >= b.pieces THEN 'batch_full'
+            WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) THEN 'batch_closed'
+            ELSE coalesce(p.sell_state, 'gone') END::text AS sell_state, coalesce(v.available, 0)::int AS available
 FROM commerce.bag_lines l
 LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
+LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
 WHERE l.id = $1 AND l.bag_id = $2
 `
 
@@ -170,13 +179,18 @@ func (q *Queries) InsertBag(ctx context.Context, arg InsertBagParams) (pgtype.UU
 const listBagLines = `-- name: ListBagLines :many
 SELECT l.id, l.variant_id, l.quantity, l.price_paise_added,
        coalesce(p.slug, '')::text AS slug, coalesce(p.name, '')::text AS name,
-       coalesce(p.sell_state, 'gone')::text AS sell_state,
+       CASE WHEN p.sell_state = 'preorder' AND b.product_id IS NULL THEN 'batch_closed'
+            WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) AND b.held >= b.pieces THEN 'batch_full'
+            WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) THEN 'batch_closed'
+            ELSE coalesce(p.sell_state, 'gone') END::text AS sell_state,
+       b.number AS batch_number, b.dispatch_by AS batch_dispatch_by,
        coalesce(v.size, '')::text AS size, coalesce(v.colour, '')::text AS colour,
        coalesce(v.price_paise, 0)::bigint AS price_paise, v.mrp_paise, coalesce(v.available, 0)::int AS available,
        img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.bag_lines l
 LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
+LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
 LEFT JOIN LATERAL (
     SELECT i.alt_text, i.width, i.height, i.variants
     FROM catalog_public.product_images_v1 i
@@ -196,6 +210,8 @@ type ListBagLinesRow struct {
 	Slug            string      `json:"slug"`
 	Name            string      `json:"name"`
 	SellState       string      `json:"sell_state"`
+	BatchNumber     *int32      `json:"batch_number"`
+	BatchDispatchBy pgtype.Date `json:"batch_dispatch_by"`
 	Size            string      `json:"size"`
 	Colour          string      `json:"colour"`
 	PricePaise      int64       `json:"price_paise"`
@@ -208,7 +224,8 @@ type ListBagLinesRow struct {
 }
 
 // The lines with today's product, size, price and stock. A size or product that is gone comes back with
-// sell_state 'gone', so the bag can say it is no longer available.
+// sell_state 'gone', so the bag can say it is no longer available; a Pre-order piece whose batch is not taking
+// reservations comes back as batch_full or batch_closed, with its batch number and dispatch date.
 func (q *Queries) ListBagLines(ctx context.Context, bagID pgtype.UUID) ([]ListBagLinesRow, error) {
 	rows, err := q.db.Query(ctx, listBagLines, bagID)
 	if err != nil {
@@ -226,6 +243,8 @@ func (q *Queries) ListBagLines(ctx context.Context, bagID pgtype.UUID) ([]ListBa
 			&i.Slug,
 			&i.Name,
 			&i.SellState,
+			&i.BatchNumber,
+			&i.BatchDispatchBy,
 			&i.Size,
 			&i.Colour,
 			&i.PricePaise,

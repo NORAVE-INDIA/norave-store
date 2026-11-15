@@ -24,6 +24,7 @@ func Routes(r chi.Router, svc *Service) {
 	trendingRoutes(r, svc)
 	looksRoutes(r, svc)
 	pageRoutes(r, svc)
+	batchRoute(r, svc)
 	r.Get("/products", func(w http.ResponseWriter, r *http.Request) {
 		limit := defaultLimit
 		if v := r.URL.Query().Get("limit"); v != "" {
@@ -67,6 +68,28 @@ func Routes(r chi.Router, svc *Service) {
 		}
 		w.Header().Set("Cache-Control", cacheControl)
 		httpapi.JSON(w, http.StatusOK, ProductResponse{Product: p})
+	})
+}
+
+// batchReadsPerMinute bounds the live batch read per network: the page reads it every 30 seconds.
+const batchReadsPerMinute = 120
+
+// batchRoute is the live batch count of a product, never cached anywhere, so the number a shopper sees is the
+// number in the database. A product with no batch answers {"batch": null}.
+func batchRoute(r chi.Router, svc *Service) {
+	r.With(httpapi.RateLimitNetwork(batchReadsPerMinute)).Get("/products/{slug}/batch", func(w http.ResponseWriter, r *http.Request) {
+		slug := chi.URLParam(r, "slug")
+		if !ValidSlug(slug) {
+			notFound(w, r)
+			return
+		}
+		b, err := svc.Batch(r.Context(), slug)
+		if err != nil {
+			httpapi.Internal(w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		httpapi.JSON(w, http.StatusOK, map[string]any{"batch": b})
 	})
 }
 

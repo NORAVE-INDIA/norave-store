@@ -66,3 +66,16 @@ ORDER BY position;
 -- name: ListTrendingIDs :many
 -- Starred live products in rail order. Empty while the rail is switched off.
 SELECT product_id FROM catalog_public.trending_v1 ORDER BY position;
+
+-- name: GetProductBatch :one
+-- The latest batch of a live product that has opened (S8c), counted live: never cached, so the store's count is
+-- the database's count.
+SELECT b.number, b.pieces, b.held, b.go_ahead, b.closes_at, b.dispatch_by, b.extended, b.taking
+FROM catalog_public.batches_v1 b
+WHERE b.product_id = sqlc.arg(product_id)::uuid;
+
+-- name: GetProductBatchBySlug :one
+SELECT b.number, b.pieces, b.held, b.go_ahead, b.closes_at, b.dispatch_by, b.extended, b.taking
+FROM catalog_public.batches_v1 b
+JOIN catalog_public.products_v1 p ON p.id = b.product_id
+WHERE p.slug = sqlc.arg(slug)::text;

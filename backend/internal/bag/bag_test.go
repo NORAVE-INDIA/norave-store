@@ -359,3 +359,35 @@ func TestShowLineSaysWhatChanged(t *testing.T) {
 		t.Errorf("show = %+v", b)
 	}
 }
+
+// A Pre-order piece goes in, and changes, only while its batch takes reservations (S8c).
+func TestPreOrderNeedsABatchTakingReservations(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, err := s.Add(ctx, Change{}, pre, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for state, want := range map[string]error{stateBatchFull: ErrBatchFull, stateBatchClosed: ErrBatchClosed} {
+		v := f.variants[pre]
+		v.SellState = state
+		f.variants[pre] = v
+		if _, err := s.Add(ctx, Change{Key: b.Key}, pre, 1); !errors.Is(err, want) {
+			t.Errorf("add when %s: %v, want %v", state, err, want)
+		}
+		if _, err := s.SetQuantity(ctx, Change{Key: b.Key}, b.Lines[0].ID, 2); !errors.Is(err, want) {
+			t.Errorf("change when %s: %v, want %v", state, err, want)
+		}
+		got, err := s.Get(ctx, b.Key)
+		if err != nil || len(got.Lines) != 1 || got.Lines[0].Note != state || got.Lines[0].Max != 0 || got.Count != 0 || got.SubtotalPaise != 0 {
+			t.Errorf("bag when %s: %+v %v", state, got, err)
+		}
+	}
+}
+
+func TestShowLineKeepsTheBatch(t *testing.T) {
+	r := Row{ID: "l", Quantity: 1, PriceAdded: 100, Price: 100, SellState: "preorder", Batch: &LineBatch{Label: "Batch 01", DispatchBy: "2027-01-15"}}
+	if l := ShowLine(r); l.Batch == nil || l.Batch.Label != "Batch 01" || l.Note != "" || l.Max != MaxQuantity {
+		t.Errorf("line %+v", l)
+	}
+}

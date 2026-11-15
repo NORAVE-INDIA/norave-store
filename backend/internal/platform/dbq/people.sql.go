@@ -40,7 +40,8 @@ func (q *Queries) FindJoinableCollection(ctx context.Context, slug string) (Find
 }
 
 const findJoinableProduct = `-- name: FindJoinableProduct :one
-SELECT p.id, coalesce(p.sell_state, 'notify')::text AS sell_state
+SELECT p.id, coalesce(p.sell_state, 'notify')::text AS sell_state,
+       coalesce((SELECT b.taking FROM catalog_public.batches_v1 b WHERE b.product_id = p.id), false)::boolean AS taking
 FROM catalog_public.products_v1 p
 WHERE p.slug = $1::text
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id)
@@ -49,13 +50,15 @@ WHERE p.slug = $1::text
 type FindJoinableProductRow struct {
 	ID        pgtype.UUID `json:"id"`
 	SellState string      `json:"sell_state"`
+	Taking    bool        `json:"taking"`
 }
 
-// A live product with something to buy and its selling state: a Notify me list exists only while it is 'notify'.
+// A live product with something to buy, its selling state and whether its batch takes reservations: a Notify me
+// list is open while it is 'notify', and on a Pre-order product while no batch takes reservations (S8c).
 func (q *Queries) FindJoinableProduct(ctx context.Context, slug string) (FindJoinableProductRow, error) {
 	row := q.db.QueryRow(ctx, findJoinableProduct, slug)
 	var i FindJoinableProductRow
-	err := row.Scan(&i.ID, &i.SellState)
+	err := row.Scan(&i.ID, &i.SellState, &i.Taking)
 	return i, err
 }
 

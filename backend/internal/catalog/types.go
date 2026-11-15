@@ -124,6 +124,8 @@ type Product struct {
 	Stock       string          `json:"stock"`
 	// SellState is notify (Notify me, not open yet), preorder or ready (ready to ship).
 	SellState string `json:"sell_state"`
+	// Batch is the latest batch that has opened (S8c), or null. The live count comes from GET .../batch.
+	Batch *Batch `json:"batch"`
 }
 
 // ListResponse is the payload of GET /v1/products.
