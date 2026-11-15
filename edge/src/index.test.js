@@ -108,8 +108,17 @@ describe("the visitor's place", () => {
     Object.defineProperty(req, "cf", { value: { city: "Sample City", region: "Sample Region" } });
     await worker.fetch(req, env);
     const sent = calls[0].init.headers;
-    assert.equal(sent.get("cf-ipcity"), "Sample City");
-    assert.equal(sent.get("cf-region"), "Sample Region");
+    assert.equal(decodeURIComponent(sent.get("cf-ipcity")), "Sample City");
+    assert.equal(decodeURIComponent(sent.get("cf-region")), "Sample Region");
+  });
+
+  it("carries a name with accents without failing the page", async () => {
+    const req = new Request("https://store.example/", { headers: { "cf-connecting-ip": "203.0.113.9" } });
+    Object.defineProperty(req, "cf", { value: { city: "São Paulo", region: "Łódź" } });
+    const res = await worker.fetch(req, env);
+    assert.equal(res.status, 200);
+    assert.equal(decodeURIComponent(calls[0].init.headers.get("cf-ipcity")), "São Paulo");
+    assert.equal(decodeURIComponent(calls[0].init.headers.get("cf-region")), "Łódź");
   });
 
   it("is dropped when Cloudflare has none", async () => {

@@ -38,6 +38,11 @@ async function redirects(): Promise<Redirect[]> {
   return list;
 }
 
+/** True when the browser is loading a link ahead of a tap (Next's own prefetch, or the browser's). */
+export function isPrefetch(headers: Headers): boolean {
+  return headers.has("next-router-prefetch") || /prefetch/i.test(headers.get("sec-purpose") ?? headers.get("purpose") ?? "");
+}
+
 /** The draft preview. It is private and skips every public rule below (redirects, missing page lookups). */
 const PREVIEW_PATH = /^\/preview(\/|$)/;
 
@@ -85,7 +90,10 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(target, 308);
     }
   }
-  if (read && (await isMissingPage(request.nextUrl.pathname, (path) => askApi(path, shopperHeaders(request.headers))))) {
+  // A page the shopper opens counts against their own allowance; a link the browser loads ahead of a tap counts
+  // against the website server's, so a quick browse through a grid never uses up the shopper's.
+  const shopper = isPrefetch(request.headers) ? {} : shopperHeaders(request.headers);
+  if (read && (await isMissingPage(request.nextUrl.pathname, (path) => askApi(path, shopper)))) {
     return NextResponse.rewrite(new URL(MISSING_PATH, request.url));
   }
   return NextResponse.next();

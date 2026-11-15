@@ -29,7 +29,6 @@ function fail(status: number, code: string, message: string, fields?: Record<str
   return NextResponse.json({ error: { code, message, fields } }, { status, headers: NO_STORE });
 }
 
-
 /**
  * Joining a Notify me list. The page sends the list and what the shopper typed; the one tap token, the visit and
  * the answer to the notice come from the shopper's cookies. The token lasts a year after Allow and until midnight

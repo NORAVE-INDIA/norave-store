@@ -29,11 +29,17 @@ const batchSchema = z.object({
     .max(50),
 });
 
-/** Cloudflare's visitor place headers, trimmed; empty on local runs. */
+/** Cloudflare's visitor place, which our Worker sends percent encoded; trimmed, and empty on local runs. */
 function place(request: NextRequest, name: string): string {
-  return (request.headers.get(name) ?? "").trim().slice(0, 100);
+  const raw = request.headers.get(name) ?? "";
+  let value = raw;
+  try {
+    value = decodeURIComponent(raw);
+  } catch {
+    value = "";
+  }
+  return value.trim().slice(0, 100);
 }
-
 
 /**
  * The page's batches of events, passed to the store API with the visit they belong to. The visitor number travels

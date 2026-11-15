@@ -61,3 +61,21 @@ describe("proxy and /preview", () => {
     expect(res.headers.get("referrer-policy")).toBeNull();
   });
 });
+
+describe("proxy and the shopper's allowance", () => {
+  async function ask(extra: Record<string, string>) {
+    const { proxy } = await import("./proxy");
+    const headers = new Headers({ "x-norave-origin": "s3cret", "x-norave-client-ip": "203.0.113.9", ...extra });
+    await proxy(new NextRequest(new URL("/products/ranch-hat", "https://store.example"), { headers }));
+    const lookup = fetchMock.mock.calls.find(([url]) => String(url).includes("/v1/products/"));
+    return (lookup?.[1]?.headers ?? {}) as Record<string, string>;
+  }
+
+  it("asks for an opened page with the shopper's address", async () => {
+    expect((await ask({}))["x-norave-client-ip"]).toBe("203.0.113.9");
+  });
+
+  it.each([{ "next-router-prefetch": "1" }, { "sec-purpose": "prefetch" }, { purpose: "prefetch" }])("asks for a link loaded ahead of a tap without it (%o)", async (h) => {
+    expect((await ask(h))["x-norave-client-ip"]).toBeUndefined();
+  });
+});

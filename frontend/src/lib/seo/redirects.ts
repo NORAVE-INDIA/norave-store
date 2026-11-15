@@ -13,11 +13,11 @@ export function redirectKey(pathname: string): string {
 
 /**
  * A target the store may send people to: a path on this store or an https address, never another host by "//".
- * Control characters and spaces are refused: a browser drops a tab or new line, so "/\t/evil.example" would
- * become "//evil.example", another site.
+ * Control characters are refused: a browser drops a tab or new line, so "/\t/evil.example" would become
+ * "//evil.example", another site. A space is kept as %20, so it stays on the store.
  */
 export function safeTarget(to: string): boolean {
-  if (/[\u0000-\u0020\u007f]/.test(to)) return false;
+  if (/[\u0000-\u001f\u007f]/.test(to)) return false;
   return (to.startsWith("/") && !to.startsWith("//") && !to.includes("\\")) || to.startsWith("https://");
 }
 

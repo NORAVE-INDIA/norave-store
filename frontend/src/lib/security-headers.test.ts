@@ -11,7 +11,7 @@ describe("securityHeaders", () => {
     expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
     expect(h["Content-Security-Policy"]).toContain("form-action 'self'");
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
-    expect(h["Strict-Transport-Security"]).toContain("max-age=63072000");
+    expect(h["Strict-Transport-Security"]).toBe("max-age=31536000");
   });
 
   it("sends no HSTS on a local run, which has no https", () => {

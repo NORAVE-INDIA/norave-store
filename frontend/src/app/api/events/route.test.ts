@@ -31,3 +31,12 @@ describe("POST /api/events", () => {
     expect((fetchMock.mock.calls[0][1].headers as Record<string, string>)["x-norave-client-ip"]).toBe("203.0.113.9");
   });
 });
+
+it("reads the Worker's percent encoded city and region", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ visit: "" }), { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+  await POST(req({ "sec-fetch-site": "same-origin", "content-type": "application/json", "cf-ipcity": encodeURIComponent("São Paulo"), "cf-region": "%E0%A4" }));
+  const sent = JSON.parse(fetchMock.mock.calls[0][1].body as string) as { visit: { city: string; region: string } };
+  expect(sent.visit.city).toBe("São Paulo");
+  expect(sent.visit.region).toBe("");
+});
