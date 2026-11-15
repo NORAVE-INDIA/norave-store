@@ -4,8 +4,8 @@ import { z } from "zod";
 
 import { COOKIE, cookieBase, dayIdIsToday, newDayId, secondsToIstMidnight, VISIT_ID, VISIT_S, VISITOR_ID } from "@/lib/analytics/ids";
 import { env } from "@/lib/env";
-import { originHeaders } from "@/lib/origin-lock";
-import { readLimited } from "@/lib/request-guards";
+import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
+import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
 
 /**
  * A batch from the page is small: the store API takes at most 50 events and 16 KB with the visit's own details
@@ -34,17 +34,14 @@ function place(request: NextRequest, name: string): string {
   return (request.headers.get(name) ?? "").trim().slice(0, 100);
 }
 
-/** The shopper's address as the edge saw it, passed on only so the store API's rate limit is per shopper. */
-function clientIp(request: NextRequest): Record<string, string> {
-  const ip = request.headers.get("x-norave-client-ip") ?? request.headers.get("cf-connecting-ip");
-  return ip ? { "x-norave-client-ip": ip } : {};
-}
 
 /**
  * The page's batches of events, passed to the store API with the visit they belong to. The visitor number travels
  * only when the shopper allowed it; the day number always. Counting never fails the page: any problem answers 204.
  */
 export async function POST(request: NextRequest) {
+  // Only this site's own pages send JSON here; another site's page cannot make its readers count as visits.
+  if (!isSameSite(request.headers) || !isJson(request.headers)) return new NextResponse(null, { status: 403 });
   const raw = await readLimited(request, MAX_BODY);
   if (raw === null) return new NextResponse(null, { status: 413 });
   let body: unknown;
@@ -84,7 +81,7 @@ export async function POST(request: NextRequest) {
   try {
     const res = await fetch(new URL("/v1/events", env.API_URL_INTERNAL), {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...clientIp(request) },
+      headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(request.headers) },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(5000),
       cache: "no-store",

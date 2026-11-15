@@ -6,7 +6,7 @@ import { z } from "zod";
 import { COOKIE, cookieBase, secondsToIstMidnight, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
 import { HONEYPOT, PEOPLE_COOKIE, TOKEN_FORMAT } from "@/lib/analytics/ids-people";
 import { env } from "@/lib/env";
-import { originHeaders } from "@/lib/origin-lock";
+import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
 
 /** A join is tiny: a list, one contact and a hidden field. */
@@ -29,11 +29,6 @@ function fail(status: number, code: string, message: string, fields?: Record<str
   return NextResponse.json({ error: { code, message, fields } }, { status, headers: NO_STORE });
 }
 
-/** The shopper's address as the edge saw it, passed on only so the store API's rate limit is per shopper. */
-function clientIp(request: NextRequest): Record<string, string> {
-  const ip = request.headers.get("x-norave-client-ip") ?? request.headers.get("cf-connecting-ip");
-  return ip ? { "x-norave-client-ip": ip } : {};
-}
 
 /**
  * Joining a Notify me list. The page sends the list and what the shopper typed; the one tap token, the visit and
@@ -42,7 +37,8 @@ function clientIp(request: NextRequest): Record<string, string> {
  * writes the list_join event: nothing the page sends can fake it.
  */
 export async function POST(request: NextRequest) {
-  // Only this site's own pages may join a list: a form posted from another site, or a plain script, is refused.
+  // Only this site's own pages may join a list: a form posted from another site is refused. A script can fake these
+  // headers, so the store API also limits joins per address and network.
   if (!isSameSite(request.headers) || !isJson(request.headers)) return new NextResponse(null, { status: 403, headers: NO_STORE });
   const raw = await readLimited(request, MAX_BODY);
   if (raw === null) return fail(413, "BODY_TOO_LARGE", "That is too much to send.");
@@ -66,7 +62,7 @@ export async function POST(request: NextRequest) {
   try {
     res = await fetch(new URL("/v1/notify", env.API_URL_INTERNAL), {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...clientIp(request) },
+      headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(request.headers) },
       body: JSON.stringify({
         list: parsed.list,
         contact: parsed.contact,
