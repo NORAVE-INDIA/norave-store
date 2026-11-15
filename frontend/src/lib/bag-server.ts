@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { COOKIE, cookieBase, VISIT_ID } from "@/lib/analytics/ids";
-import { BAG_COOKIE, BAG_KEY, BAG_S } from "@/lib/api/bag";
+import { BAG_COOKIE, BAG_KEY, BAG_MARK, BAG_S } from "@/lib/api/bag";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -49,8 +49,11 @@ export async function callBag(request: NextRequest, method: "GET" | "POST" | "PA
     return err.success ? bagFail(res.status, err.data.error.code, err.data.error.message) : bagFail(502, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
   }
   const { key: made, ...bag } = (json ?? {}) as { key?: unknown } & Record<string, unknown>;
-  if (typeof made === "string" && BAG_KEY.test(made)) jar.set(BAG_COOKIE, made, { ...cookieBase(), maxAge: BAG_S });
-  // A change keeps the bag 30 more days on the server; the cookie follows.
-  else if (method !== "GET" && BAG_KEY.test(key)) jar.set(BAG_COOKIE, key, { ...cookieBase(), maxAge: BAG_S });
+  const kept = typeof made === "string" && BAG_KEY.test(made) ? made : method !== "GET" && BAG_KEY.test(key) ? key : "";
+  // A change keeps the bag 30 more days on the server; the cookie and the page's mark follow.
+  if (kept) {
+    jar.set(BAG_COOKIE, kept, { ...cookieBase(), maxAge: BAG_S });
+    jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
+  }
   return NextResponse.json(bag, { headers: NO_STORE });
 }

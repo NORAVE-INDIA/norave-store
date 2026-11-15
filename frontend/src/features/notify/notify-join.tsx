@@ -4,14 +4,14 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useState, useSyncExternalStore } from "react";
 
+import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { HONEYPOT, PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
 import { duration, ease } from "@/lib/motion";
 
 import { joinList, type ListRef } from "./join";
 
-const BUTTON =
-  "tracking-label inline-flex h-12 w-full items-center justify-center bg-foreground px-6 text-[0.7rem] uppercase text-background transition-[opacity,scale] duration-(--duration-base) hover:opacity-90 active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const BUTTON = SOLID_BUTTON;
 const LINK =
   "inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 

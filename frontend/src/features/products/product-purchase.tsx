@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { AddToBag } from "@/features/bag/add-to-bag";
 import { track } from "@/lib/analytics/track";
 import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
@@ -25,7 +26,7 @@ type Props = {
 /**
  * Price, size choice and what can be done with the piece. The price follows the chosen size, and the choice is kept
  * in the page address, so a shared link opens on it. By selling state: Notify me shows the join and no stock line,
- * Pre-order a quiet line and no button, Ready to ship the stock line as before. No bag button until the cart exists.
+ * Pre-order a quiet line and Add to bag, Ready to ship the stock line and Add to bag.
  */
 export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot = null }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -74,11 +75,17 @@ export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot
         </div>
       ) : null}
       {state === "ready" ? (
-        <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
-          {line}
-        </p>
+        <div className="flex flex-col gap-4">
+          <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+            {line}
+          </p>
+          <AddToBag variantId={selected?.id ?? null} soldOut={(selected?.stock ?? product.stock) === "sold_out"} />
+        </div>
       ) : state === "preorder" ? (
-        <p className="text-base leading-relaxed text-muted-foreground">Pre-order. Reservations open here soon.</p>
+        <div className="flex flex-col gap-4">
+          <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Pre-order</p>
+          <AddToBag variantId={selected?.id ?? null} soldOut={false} />
+        </div>
       ) : (
         notifySlot
       )}

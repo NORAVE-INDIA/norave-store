@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { Analytics } from "@/components/analytics/analytics";
+import { BagProvider } from "@/features/bag/bag-provider";
 import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
@@ -24,7 +25,7 @@ export function SiteFrame({ site, children, counted = true }: { site: Site; chil
   const fonts = siteStyleCSS(site);
   const wait = fontWaitScript(site.fonts);
   return (
-    <>
+    <BagProvider>
       {fonts ? <style>{fonts}</style> : null}
       {wait ? <InlineScript html={wait} /> : null}
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}
@@ -53,6 +54,6 @@ export function SiteFrame({ site, children, counted = true }: { site: Site; chil
           <Analytics />
         </Suspense>
       ) : null}
-    </>
+    </BagProvider>
   );
 }

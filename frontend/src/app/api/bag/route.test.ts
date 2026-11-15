@@ -64,6 +64,7 @@ describe("/api/bag", () => {
     const res = await POST(req("POST", "/api/bag", { variant: VARIANT, quantity: 1 }));
     expect(await res.json()).toEqual({ ...BAG, count: 1 });
     expect(jar.get("nv_b")).toBe(KEY);
+    expect(jar.get("nv_bh")).toBe("1");
     expect(JSON.parse(f.mock.calls[0][1].body as string)).toEqual({ variant: VARIANT, quantity: 1, visit: VISIT });
   });
 

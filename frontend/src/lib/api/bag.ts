@@ -2,6 +2,8 @@ import { z } from "zod";
 
 /** The browser's bag key, in an HttpOnly cookie only the store's own routes read. */
 export const BAG_COOKIE = "nv_b";
+/** A mark the page can read, holding only "1": this browser has a bag, so the page asks for it. */
+export const BAG_MARK = "nv_bh";
 /** A bag lasts 30 days after its last change. */
 export const BAG_S = 30 * 24 * 60 * 60;
 export const BAG_KEY = /^[A-Za-z0-9_-]{43}$/;

@@ -6,6 +6,11 @@ import { siteSchema } from "@/lib/api/site";
 
 import { SiteHeader } from "./site-header";
 
+import { BagProvider } from "@/features/bag/bag-provider";
+
+/** Renders inside the bag, as the page frame does. */
+const renderBag = (ui: React.ReactElement) => render(ui, { wrapper: BagProvider });
+
 const site = (nav: { label: string; href: string }[]) =>
   siteSchema.parse({
     brand: { name: "NORAVE", tagline: "" },
@@ -19,7 +24,7 @@ const site = (nav: { label: string; href: string }[]) =>
 
 describe("SiteHeader", () => {
   it("shows the menu from Mission Control, a store page in the same tab and an outside address in a new one", () => {
-    render(<SiteHeader site={site([{ label: "Leather belts", href: "/products/classic-leather-belt" }, { label: "Amazon", href: "https://www.amazon.in/norave" }])} />);
+    renderBag(<SiteHeader site={site([{ label: "Leather belts", href: "/products/classic-leather-belt" }, { label: "Amazon", href: "https://www.amazon.in/norave" }])} />);
     const menu = screen.getByRole("navigation", { name: "Main" });
     const belts = within(menu).getByRole("link", { name: "Leather belts" });
     expect(belts).toHaveAttribute("href", "/products/classic-leather-belt");
@@ -30,13 +35,13 @@ describe("SiteHeader", () => {
   });
 
   it("with no menu shows no empty list", () => {
-    render(<SiteHeader site={site([])} />);
+    renderBag(<SiteHeader site={site([])} />);
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
   });
 
   it("the phone menu lists the same links, and an outside one says it opens a new tab", async () => {
     const user = userEvent.setup();
-    render(<SiteHeader site={site([{ label: "Leather belts", href: "/products/classic-leather-belt" }, { label: "Amazon", href: "https://www.amazon.in/norave" }])} />);
+    renderBag(<SiteHeader site={site([{ label: "Leather belts", href: "/products/classic-leather-belt" }, { label: "Amazon", href: "https://www.amazon.in/norave" }])} />);
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("link", { name: "Leather belts" })).toHaveAttribute("href", "/products/classic-leather-belt");

@@ -1,5 +1,6 @@
 import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
+import { BagButton } from "@/features/bag/bag-drawer";
 import { SearchButton } from "@/features/search/search-panel";
 import type { Site } from "@/lib/api/site";
 
@@ -15,16 +16,19 @@ export function SiteHeader({ site }: { site: Site }) {
         {/* Tablets and up: search and the theme switch sit at the right end of the bar. */}
         <div className="absolute top-1/2 right-(--gutter) hidden -translate-y-1/2 items-center gap-1 md:flex">
           <SearchButton />
+          <BagButton />
           <ThemeSwitch side="bottom" align="end" />
         </div>
-        {/* Phones and small tablets: menu, centred wordmark, then search and the theme switch. */}
-        <div className="grid h-16 grid-cols-[5.5rem_1fr_5.5rem] items-center md:hidden">
+        {/* Phones and small tablets: menu, centred wordmark, then search, the bag and the theme switch. The two sides
+            share the space left over, so the wordmark stays centred whether the bag shows or not. */}
+        <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center md:hidden">
           <MobileMenu brandName={site.brand.name} nav={site.nav} secondary={secondary} />
           <div className="flex justify-center">
             <Wordmark name={site.brand.name} size="sm" />
           </div>
           <div className="flex items-center justify-end">
             <SearchButton />
+            <BagButton />
             <ThemeSwitch side="bottom" align="end" />
           </div>
         </div>
