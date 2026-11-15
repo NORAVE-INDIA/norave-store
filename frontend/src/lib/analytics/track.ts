@@ -15,6 +15,8 @@ let queue: TrackedEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let landing: string | null = null;
 let referrer = "";
+/** Batches that left by fetch and have not been answered yet, so settle() can wait for them too. */
+const inFlight = new Set<Promise<unknown>>();
 
 /** Where this tab first landed and what sent it there, read once when the store first loads in the tab. */
 function start() {
@@ -26,9 +28,14 @@ function start() {
 function send(events: TrackedEvent[], beacon: boolean) {
   const body = JSON.stringify({ landing, referrer, events });
   if (beacon && typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/api/events", new Blob([body], { type: "application/json" }))) return;
-  void fetch("/api/events", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true, credentials: "same-origin" }).catch(() => {
-    // Counting must never get in the shopper's way: a lost batch is simply lost.
-  });
+  // Counting must never get in the shopper's way: a lost batch is simply lost.
+  watch(fetch("/api/events", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true, credentials: "same-origin" }).catch(() => null));
+}
+
+/** Remembers a send until it is answered. */
+function watch(sent: Promise<unknown>) {
+  inFlight.add(sent);
+  void sent.finally(() => inFlight.delete(sent));
 }
 
 /** Sends what is waiting. On leaving the page it goes by beacon, which the browser finishes even after the page is gone. */
@@ -45,17 +52,26 @@ export function flush(beacon = false) {
  * on is known before something that belongs to it, like joining a list, is saved. Never throws.
  */
 export async function settle(): Promise<void> {
-  if (typeof window === "undefined" || queue.length === 0) return;
+  if (typeof window === "undefined") return;
   if (timer) {
     clearTimeout(timer);
     timer = null;
   }
-  const sends = [];
+  // A batch that already left and is still on its way counts too: the visit is not known until it is answered.
   while (queue.length > 0) {
     const body = JSON.stringify({ landing, referrer, events: queue.splice(0, MAX_BATCH) });
-    sends.push(fetch("/api/events", { method: "POST", body, headers: { "content-type": "application/json" }, credentials: "same-origin" }).catch(() => null));
+    watch(fetch("/api/events", { method: "POST", body, headers: { "content-type": "application/json" }, credentials: "same-origin" }).catch(() => null));
   }
-  await Promise.race([Promise.all(sends), new Promise((resolve) => setTimeout(resolve, 2000))]);
+  if (inFlight.size === 0) return;
+  let cap: ReturnType<typeof setTimeout> | undefined;
+  const capped = new Promise((resolve) => {
+    cap = setTimeout(resolve, 2000);
+  });
+  try {
+    await Promise.race([Promise.all([...inFlight]), capped]);
+  } finally {
+    clearTimeout(cap);
+  }
 }
 
 /** Records one thing the shopper did, on this page or on `path` when it is about a page already left. */
@@ -75,6 +91,7 @@ export function productSlugHere(): string {
 /** For tests: forget everything queued and where the tab landed. */
 export function resetTracker() {
   queue = [];
+  inFlight.clear();
   landing = null;
   referrer = "";
   if (timer) clearTimeout(timer);

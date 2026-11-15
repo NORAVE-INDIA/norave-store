@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { flush, resetTracker, track } from "./track";
+import { flush, resetTracker, settle, track } from "./track";
 
 type Batch = { landing: string; referrer: string; events: { name: string; path: string; props: Record<string, unknown> }[] };
 const sent: Batch[] = [];
@@ -48,5 +48,44 @@ describe("track", () => {
     flush(true);
     expect(beacon).toHaveBeenCalledOnce();
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("settle", () => {
+  it("returns at once when nothing is queued or on its way", async () => {
+    await expect(settle()).resolves.toBeUndefined();
+  });
+
+  it("waits for a batch that already left and has not been answered yet", async () => {
+    let answer: (r: Response) => void = () => undefined;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    track("page_view");
+    flush();
+    let done = false;
+    const waiting = settle().then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(done).toBe(false);
+    answer(new Response(null, { status: 204 }));
+    await waiting;
+    expect(done).toBe(true);
+  });
+
+  it("gives up after two seconds when the store does not answer", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    track("page_view");
+    flush();
+    let done = false;
+    const waiting = settle().then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(1900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await waiting;
+    expect(done).toBe(true);
+  });
+
+  it("clears the waiting timer and the flush timer when it finishes", async () => {
+    track("page_view");
+    await settle();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
