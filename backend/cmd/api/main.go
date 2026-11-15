@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
@@ -70,6 +71,7 @@ func run() error {
 	var drafts pages.DraftReader
 	var counter *visits.Service
 	var joiner *people.Service
+	var bags *bag.Service
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -88,6 +90,7 @@ func run() error {
 		events = internalcall.NewPGStore(pool)
 		counter = &visits.Service{Store: visits.PGStore{Pool: pool}, OwnHosts: ownHosts(cfg.PublicBaseURL)}
 		joiner = &people.Service{Store: people.PGStore{Pool: pool}}
+		bags = &bag.Service{Store: bag.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}}
 		if cfg.StoreSecretsKey == "" {
 			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
@@ -121,6 +124,9 @@ func run() error {
 			}
 			if joiner != nil {
 				people.Routes(r, &people.Handler{Service: joiner})
+			}
+			if bags != nil {
+				bag.Routes(r, &bag.Handler{Service: bags})
 			}
 			if products != nil {
 				catalog.Routes(r, products)

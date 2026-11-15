@@ -1,0 +1,106 @@
+package bag
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+)
+
+// KeyHeader carries the bag key from the website's server. The browser never sends it here: the Worker refuses
+// /v1/bag from the internet, and the website reads the key from its own HttpOnly cookie.
+const KeyHeader = "X-Norave-Bag-Key"
+
+// MaxBodyBytes is the largest bag request accepted.
+const MaxBodyBytes = 2 << 10
+
+// changesPerMinute is the limit per shopper on changing a bag (per /64 for IPv6).
+const changesPerMinute = 60
+
+// Handler answers the bag routes under /v1/bag.
+type Handler struct{ Service *Service }
+
+// Routes registers the bag routes under /v1.
+func Routes(r chi.Router, h *Handler) {
+	r.Route("/bag", func(r chi.Router) {
+		r.Get("/", h.get)
+		r.Group(func(r chi.Router) {
+			r.Use(httpapi.RateLimitNetwork(changesPerMinute))
+			r.Post("/lines", h.add)
+			r.Patch("/lines/{id}", h.set)
+			r.Delete("/lines/{id}", h.remove)
+		})
+	})
+}
+
+type addBody struct {
+	Variant  string `json:"variant" validate:"required,max=40"`
+	Quantity int    `json:"quantity" validate:"min=1,max=10"`
+	Visit    string `json:"visit" validate:"max=40"`
+}
+
+type setBody struct {
+	Quantity int    `json:"quantity" validate:"min=1,max=10"`
+	Visit    string `json:"visit" validate:"max=40"`
+}
+
+type removeBody struct {
+	Visit string `json:"visit" validate:"max=40"`
+}
+
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	b, err := h.Service.Get(r.Context(), r.Header.Get(KeyHeader))
+	answer(w, r, b, err)
+}
+
+func (h *Handler) add(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var in addBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	b, err := h.Service.Add(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit}, in.Variant, in.Quantity)
+	answer(w, r, b, err)
+}
+
+func (h *Handler) set(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var in setBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	b, err := h.Service.SetQuantity(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit}, chi.URLParam(r, "id"), in.Quantity)
+	answer(w, r, b, err)
+}
+
+func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var in removeBody
+	if r.ContentLength != 0 && !httpapi.Decode(w, r, &in) {
+		return
+	}
+	b, err := h.Service.Remove(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit}, chi.URLParam(r, "id"))
+	answer(w, r, b, err)
+}
+
+func answer(w http.ResponseWriter, r *http.Request, b Bag, err error) {
+	switch {
+	case errors.Is(err, ErrBadRequest):
+		httpapi.Error(w, r, http.StatusBadRequest, "BAD_REQUEST", "Something in that was not right.", nil)
+	case errors.Is(err, ErrNotAvailable):
+		httpapi.Error(w, r, http.StatusConflict, "NOT_AVAILABLE", "This piece cannot be added to the bag right now.", nil)
+	case errors.Is(err, ErrSoldOut):
+		httpapi.Error(w, r, http.StatusConflict, "SOLD_OUT", "This size has just sold out.", nil)
+	case errors.Is(err, ErrFull):
+		httpapi.Error(w, r, http.StatusConflict, "BAG_FULL", "Your bag holds 20 different pieces at most.", nil)
+	case errors.Is(err, ErrNotFound):
+		httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "That is not in your bag any more.", nil)
+	case err != nil:
+		httpapi.Internal(w, r, err)
+	default:
+		w.Header().Set("Cache-Control", "no-store")
+		httpapi.JSON(w, http.StatusOK, b)
+	}
+}

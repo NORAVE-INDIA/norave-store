@@ -1,0 +1,265 @@
+package bag
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+)
+
+// fake keeps bags in memory, behaving like the queries in db/queries/bag.sql.
+type fake struct {
+	bags     map[string]string // key hash -> bag id
+	lines    map[string][]*fline
+	variants map[string]Variant
+	visits   map[string]bool
+	events   []string
+	n        int
+}
+
+type fline struct {
+	id, variant string
+	quantity    int
+	price       int64
+}
+
+func newFake() *fake {
+	return &fake{bags: map[string]string{}, lines: map[string][]*fline{}, variants: map[string]Variant{}, visits: map[string]bool{}}
+}
+
+func (f *fake) InTx(_ context.Context, fn func(Tx) error) error { return fn(f) }
+
+func (f *fake) next(p string) string {
+	f.n++
+	return fmt.Sprintf("%s0000000-0000-4000-8000-%012d", p, f.n)
+}
+
+func (f *fake) BagByKey(_ context.Context, h []byte) (string, bool, error) {
+	id, ok := f.bags[string(h)]
+	return id, ok, nil
+}
+func (f *fake) NewBag(_ context.Context, h []byte, _ string, _ time.Time) (string, error) {
+	id := f.next("b")
+	f.bags[string(h)] = id
+	return id, nil
+}
+func (f *fake) TouchBag(context.Context, string, string, time.Time) error { return nil }
+func (f *fake) Variant(_ context.Context, id string) (Variant, bool, error) {
+	v, ok := f.variants[id]
+	return v, ok, nil
+}
+func (f *fake) CountLines(_ context.Context, bag string) (int, error) { return len(f.lines[bag]), nil }
+func (f *fake) AddLine(_ context.Context, bag, variant string, q int, price int64) (LineRef, error) {
+	for _, l := range f.lines[bag] {
+		if l.variant == variant {
+			l.quantity = min(10, l.quantity+q)
+			return LineRef{ID: l.id, Quantity: l.quantity}, nil
+		}
+	}
+	l := &fline{id: f.next("1"), variant: variant, quantity: q, price: price}
+	f.lines[bag] = append(f.lines[bag], l)
+	return LineRef{ID: l.id, Quantity: q}, nil
+}
+func (f *fake) find(bag, line string) *fline {
+	for _, l := range f.lines[bag] {
+		if l.id == line {
+			return l
+		}
+	}
+	return nil
+}
+func (f *fake) Line(_ context.Context, bag, line string) (LineRef, bool, error) {
+	l := f.find(bag, line)
+	if l == nil {
+		return LineRef{}, false, nil
+	}
+	v := f.variants[l.variant]
+	return LineRef{ID: l.id, Quantity: l.quantity, Slug: v.Slug, Size: v.Size}, true, nil
+}
+func (f *fake) SetQuantity(_ context.Context, bag, line string, q int) (bool, error) {
+	l := f.find(bag, line)
+	if l == nil {
+		return false, nil
+	}
+	l.quantity = q
+	return true, nil
+}
+func (f *fake) RemoveLine(_ context.Context, bag, line string) (bool, error) {
+	for i, l := range f.lines[bag] {
+		if l.id == line {
+			f.lines[bag] = append(f.lines[bag][:i], f.lines[bag][i+1:]...)
+			return true, nil
+		}
+	}
+	return false, nil
+}
+func (f *fake) Lines(_ context.Context, bag string) ([]Row, error) {
+	var out []Row
+	for _, l := range f.lines[bag] {
+		v, ok := f.variants[l.variant]
+		state := v.SellState
+		if !ok {
+			state = "gone"
+		}
+		out = append(out, Row{ID: l.id, VariantID: l.variant, Quantity: l.quantity, PriceAdded: l.price, Slug: v.Slug, Name: "Hat", SellState: state, Size: v.Size, Price: v.Price, Available: v.Available})
+	}
+	return out, nil
+}
+func (f *fake) VisitKnown(_ context.Context, v string) (bool, error) { return f.visits[v], nil }
+func (f *fake) AddEvent(_ context.Context, _ string, name, slug, size string, q int, _ time.Time) error {
+	f.events = append(f.events, fmt.Sprintf("%s %s %s %d", name, slug, size, q))
+	return nil
+}
+
+const (
+	pre   = "aaaaaaaa-0000-4000-8000-000000000001"
+	ready = "aaaaaaaa-0000-4000-8000-000000000002"
+	notif = "aaaaaaaa-0000-4000-8000-000000000003"
+	visit = "cccccccc-0000-4000-8000-000000000001"
+)
+
+func setup() (*fake, *Service) {
+	f := newFake()
+	f.variants[pre] = Variant{ID: pre, Slug: "ranch-hat", Size: "M", Price: 349900, Available: 0, SellState: "preorder"}
+	f.variants[ready] = Variant{ID: ready, Slug: "cognac-boot", Size: "UK 8", Price: 899900, Available: 2, SellState: "ready"}
+	f.variants[notif] = Variant{ID: notif, Slug: "belt", Size: "32", Price: 149900, Available: 5, SellState: "notify"}
+	f.visits[visit] = true
+	return f, &Service{Store: f, Now: func() time.Time { return time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC) }}
+}
+
+func TestAddMakesABagAndKeepsAddingToIt(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, err := s.Add(ctx, Change{Visit: visit}, pre, 1)
+	if err != nil || b.Key == "" || b.Count != 1 || b.SubtotalPaise != 349900 {
+		t.Fatalf("first add = %+v, %v", b, err)
+	}
+	again, err := s.Add(ctx, Change{Key: b.Key, Visit: visit}, pre, 2)
+	if err != nil || again.Key != "" || len(again.Lines) != 1 || again.Count != 3 {
+		t.Fatalf("second add = %+v, %v", again, err)
+	}
+	if len(f.events) != 2 || f.events[0] != "bag_add ranch-hat M 1" {
+		t.Errorf("events %v", f.events)
+	}
+	// A made up visit number never lands in the events.
+	if _, err := s.Add(ctx, Change{Key: b.Key, Visit: "dddddddd-0000-4000-8000-000000000009"}, pre, 1); err != nil || len(f.events) != 2 {
+		t.Errorf("unknown visit: events %v, err %v", f.events, err)
+	}
+}
+
+func TestAddRefusals(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	for name, c := range map[string]struct {
+		variant string
+		q       int
+		want    error
+	}{
+		"notify me product": {notif, 1, ErrNotAvailable},
+		"unknown size":      {"aaaaaaaa-0000-4000-8000-000000000099", 1, ErrNotAvailable},
+		"not a size":        {"x", 1, ErrBadRequest},
+		"zero":              {pre, 0, ErrBadRequest},
+		"too many":          {pre, 11, ErrBadRequest},
+	} {
+		if _, err := s.Add(ctx, Change{}, c.variant, c.q); !errors.Is(err, c.want) {
+			t.Errorf("%s: err %v, want %v", name, err, c.want)
+		}
+	}
+	f.variants[ready] = Variant{ID: ready, Slug: "cognac-boot", Size: "UK 8", Price: 899900, Available: 0, SellState: "ready"}
+	if _, err := s.Add(ctx, Change{}, ready, 1); !errors.Is(err, ErrSoldOut) {
+		t.Errorf("sold out: %v", err)
+	}
+}
+
+func TestReadyToShipNeverHoldsMoreThanIsLeft(t *testing.T) {
+	_, s := setup()
+	b, err := s.Add(context.Background(), Change{}, ready, 5)
+	if err != nil || b.Lines[0].Quantity != 2 || b.Lines[0].Max != 2 || b.Lines[0].Note != "" {
+		t.Fatalf("capped add = %+v, %v", b.Lines, err)
+	}
+}
+
+func TestAFullBagTakesMoreOfASizeItHolds(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, _ := s.Add(ctx, Change{}, pre, 1)
+	bagID := f.bags[string(HashKey(b.Key))]
+	for i := 1; i < MaxLines; i++ {
+		f.lines[bagID] = append(f.lines[bagID], &fline{id: f.next("1"), variant: fmt.Sprintf("eeeeeeee-0000-4000-8000-%012d", i), quantity: 1})
+	}
+	if _, err := s.Add(ctx, Change{Key: b.Key}, ready, 1); !errors.Is(err, ErrFull) {
+		t.Errorf("new size in a full bag: %v", err)
+	}
+	if _, err := s.Add(ctx, Change{Key: b.Key}, pre, 1); err != nil {
+		t.Errorf("more of a size already in a full bag: %v", err)
+	}
+}
+
+func TestChangeAndRemove(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, _ := s.Add(ctx, Change{Visit: visit}, pre, 1)
+	line := b.Lines[0].ID
+	got, err := s.SetQuantity(ctx, Change{Key: b.Key, Visit: visit}, line, 4)
+	if err != nil || got.Count != 4 {
+		t.Fatalf("set = %+v, %v", got, err)
+	}
+	got, err = s.Remove(ctx, Change{Key: b.Key, Visit: visit}, line)
+	if err != nil || len(got.Lines) != 0 || got.Count != 0 {
+		t.Fatalf("remove = %+v, %v", got, err)
+	}
+	if fmt.Sprint(f.events) != "[bag_add ranch-hat M 1 bag_change ranch-hat M 4 bag_remove ranch-hat M 4]" {
+		t.Errorf("events %v", f.events)
+	}
+	// Another browser's key, no key, or a line that is gone: not found, nothing changes.
+	other, _ := s.Add(ctx, Change{}, pre, 1)
+	if _, err := s.Remove(ctx, Change{Key: other.Key}, line); !errors.Is(err, ErrNotFound) {
+		t.Errorf("someone else's line: %v", err)
+	}
+	if _, err := s.SetQuantity(ctx, Change{}, other.Lines[0].ID, 2); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no key: %v", err)
+	}
+}
+
+func TestGetWithNoBagIsEmpty(t *testing.T) {
+	_, s := setup()
+	for _, key := range []string{"", "short", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"} {
+		b, err := s.Get(context.Background(), key)
+		if err != nil || len(b.Lines) != 0 || b.Lines == nil {
+			t.Errorf("key %q: %+v, %v", key, b, err)
+		}
+	}
+}
+
+func TestShowLineSaysWhatChanged(t *testing.T) {
+	base := Row{ID: "l", Quantity: 2, PriceAdded: 100, Price: 100, SellState: "preorder", Available: 0}
+	cases := []struct {
+		name     string
+		edit     func(r *Row)
+		note     string
+		quantity int
+		max      int
+	}{
+		{"pre-order, unchanged", func(*Row) {}, "", 2, 10},
+		{"price changed", func(r *Row) { r.Price = 120 }, NotePriceChanged, 2, 10},
+		{"back to notify me", func(r *Row) { r.SellState = "notify" }, NoteGone, 2, 0},
+		{"gone from the store", func(r *Row) { r.SellState = "gone" }, NoteGone, 2, 0},
+		{"ready, enough left", func(r *Row) { r.SellState, r.Available = "ready", 5 }, "", 2, 5},
+		{"ready, fewer left", func(r *Row) { r.SellState, r.Available = "ready", 1 }, NoteLowered, 1, 1},
+		{"ready, none left", func(r *Row) { r.SellState, r.Available = "ready", 0 }, NoteGone, 2, 0},
+	}
+	for _, c := range cases {
+		r := base
+		c.edit(&r)
+		l := ShowLine(r)
+		if l.Note != c.note || l.Quantity != c.quantity || l.Max != c.max {
+			t.Errorf("%s: note %q quantity %d max %d", c.name, l.Note, l.Quantity, l.Max)
+		}
+	}
+	// Lines no longer available stay in the list but out of the count and the subtotal.
+	b := Show([]Row{base, {ID: "g", Quantity: 3, Price: 500, SellState: "gone"}})
+	if len(b.Lines) != 2 || b.Count != 2 || b.SubtotalPaise != 200 {
+		t.Errorf("show = %+v", b)
+	}
+}

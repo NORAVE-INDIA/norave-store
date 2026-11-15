@@ -205,6 +205,11 @@ func buildImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Ima
 	return buildImageOf(mediaBase, alt, width, height, sizesJSON, ratio4x5)
 }
 
+// CardImage is a product's card picture for other parts of the store (the bag), built like the catalog's own.
+func CardImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Image {
+	return buildImage(mediaBase, alt, width, height, sizesJSON)
+}
+
 // buildLookImage is buildImage for a look: the original shape first, since a cut-out is never cropped.
 func buildLookImage(mediaBase, alt string, width, height int, sizesJSON []byte) *Image {
 	return buildImageOf(mediaBase, alt, width, height, sizesJSON, ratioOrg)

@@ -174,6 +174,27 @@ type CatalogPublicVariantsV2 struct {
 	LowStockThreshold *int32      `json:"low_stock_threshold"`
 }
 
+type CommerceBag struct {
+	ID        pgtype.UUID        `json:"id"`
+	KeyHash   []byte             `json:"key_hash"`
+	VisitID   pgtype.UUID        `json:"visit_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceBagLine struct {
+	ID              pgtype.UUID        `json:"id"`
+	BagID           pgtype.UUID        `json:"bag_id"`
+	VariantID       pgtype.UUID        `json:"variant_id"`
+	Quantity        int32              `json:"quantity"`
+	Options         []byte             `json:"options"`
+	PieceNo         *int32             `json:"piece_no"`
+	PricePaiseAdded int32              `json:"price_paise_added"`
+	AddedAt         pgtype.Timestamptz `json:"added_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CommerceCustomer struct {
 	ID           pgtype.UUID        `json:"id"`
 	Email        interface{}        `json:"email"`
