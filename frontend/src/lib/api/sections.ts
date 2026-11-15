@@ -60,6 +60,14 @@ export const sectionSchema = z.discriminatedUnion("type", [
     cta,
     align: z.enum(["left", "center"]).catch("left").default("left"),
   }),
+  // A long reading page (privacy, terms): a title, the day it last changed (YYYY-MM-DD, "" when not given) and Markdown with headings.
+  z.object({
+    type: z.literal("document"),
+    id,
+    heading: text,
+    updated: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).catch("").default(""),
+    body: z.string().trim().min(1),
+  }),
 ]);
 
 export type Section = z.infer<typeof sectionSchema>;

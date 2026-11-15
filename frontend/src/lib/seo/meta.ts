@@ -125,9 +125,10 @@ export function siteDescription(site: { seo: { description: string }; home: { he
  * page's search settings, else the page title and a plain text cut of its first text section.
  */
 export function pageSearch(page: Pick<Page, "title" | "seo" | "sections">): { title: string; description: string } {
-  const firstText = page.sections.find((s) => s.type === "text");
+  // The first words a shopper reads: a text section's body, or a document's (privacy, terms), headings and all.
+  const firstText = page.sections.find((s) => s.type === "text" || s.type === "document");
   return {
     title: page.seo.title.trim() || page.title,
-    description: page.seo.description.trim() || (firstText?.type === "text" ? plainDescription(firstText.body) : ""),
+    description: page.seo.description.trim() || (firstText?.type === "text" || firstText?.type === "document" ? plainDescription(firstText.body) : ""),
   };
 }

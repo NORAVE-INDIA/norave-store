@@ -14,6 +14,9 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 /** The elements a text may hold. Anything else is unwrapped to its words. */
 export const TEXT_ELEMENTS = ["p", "strong", "em", "a", "ul", "ol", "li", "br"];
 
+/** A document (privacy, terms) may also hold `##` and `###` headings. Never `#`: its title is the page's h1. */
+export const DOCUMENT_ELEMENTS = [...TEXT_ELEMENTS, "h2", "h3"];
+
 /**
  * Where a link may lead: a page on this store, an https address or an email
  * address. Anything else loses its link and stays as words.

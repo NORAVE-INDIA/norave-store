@@ -84,3 +84,27 @@ describe("safeHref", () => {
     ["mailto:a@b.test?bcc=c@d.test", ""],
   ])("%s", (url, want) => expect(safeHref(url)).toBe(want));
 });
+
+describe("Markdown documents", () => {
+  const body = "Intro.\n\n# Not a title\n\n## What we keep\n\nWords.\n\n### Phone numbers\n\nMore.\n\n## What we keep\n\nAgain.";
+
+  it("refuses headings everywhere but a document, as before", () => {
+    const { container } = render(<Markdown text={body} />);
+    expect(container.querySelector("h1, h2, h3")).toBeNull();
+    expect(container.textContent).toContain("What we keep");
+  });
+
+  it("shows h2 and h3 in a document, never h1, with ids the contents list uses", () => {
+    const { container } = render(<Markdown document text={body} />);
+    expect(container.querySelector("h1")).toBeNull();
+    expect([...container.querySelectorAll("h2")].map((h) => h.id)).toEqual(["what-we-keep", "what-we-keep-2"]);
+    expect(container.querySelector("h3")?.id).toBe("phone-numbers");
+    expect(screen.getByRole("link", { name: "Link to Phone numbers" })).toHaveAttribute("href", "#phone-numbers");
+  });
+
+  it("never keeps an id typed into the words", () => {
+    const { container } = render(<Markdown document text={'## Hello <a id="x">there</a>'} />);
+    expect(container.querySelector("#x")).toBeNull();
+    expect(container.querySelector("h2")?.id).toBe("hello-a-id-x-there-a");
+  });
+});

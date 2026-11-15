@@ -116,6 +116,21 @@ describe("parseSections", () => {
   });
 });
 
+describe("document sections", () => {
+  it("keeps the heading, a real day and the body, and drops a bad day or an empty body", () => {
+    expect(
+      ok([
+        { id: "d1", type: "document", heading: "Privacy", updated: "2026-11-16", body: "## Part\nWords" },
+        { id: "d2", type: "document", heading: "Terms", updated: "16 Nov 2026", body: "Words" },
+        { id: "d3", type: "document", heading: "Empty", body: "  " },
+      ]),
+    ).toEqual([
+      { id: "d1", type: "document", heading: "Privacy", updated: "2026-11-16", body: "## Part\nWords" },
+      { id: "d2", type: "document", heading: "Terms", updated: "", body: "Words" },
+    ]);
+  });
+});
+
 describe("answer schemas", () => {
   it("homeSchema drops bad rows", () => {
     const r = homeSchema.parse({ sections: [{ id: "1", type: "band" }, { id: "2", type: "nope" }] });

@@ -7,6 +7,7 @@ import { cardOfProduct, sectionNeeds, shopCards, shownFeatured } from "@/lib/sec
 import { sectionPlaces } from "@/lib/sections/places";
 
 import { BandSection } from "./band-section";
+import { DocumentSection } from "./document-section";
 import { FeaturedSection } from "./featured-section";
 import { HeroSection } from "./hero-section";
 import { LookbookSection } from "./lookbook-section";
@@ -64,6 +65,8 @@ export async function SectionList({ sections }: { sections: Section[] }) {
             return <TextSection key={key} section={s} level={level(i)} />;
           case "lookbook":
             return <LookbookSection key={key} section={s} looks={looks} />;
+          case "document":
+            return <DocumentSection key={key} section={s} level={level(i)} />;
         }
       })}
     </>

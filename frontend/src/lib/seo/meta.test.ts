@@ -114,5 +114,8 @@ describe("pageSearch", () => {
   });
   it("treats blank search fields as empty", () => {
     expect(pageSearch({ ...base, seo: { title: "  ", description: " " }, sections: [text("Hello.")] })).toEqual({ title: "Our story", description: "Hello." });
+  });  it("uses a document's first words when the page has no text section", () => {
+    const doc = { id: "d", type: "document" as const, heading: "Privacy", updated: "", body: "We keep **little**.\n\n## What we keep\n\nA number." };
+    expect(pageSearch({ ...base, sections: [doc] }).description).toBe("We keep little. What we keep A number.");
   });
 });
