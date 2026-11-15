@@ -38,6 +38,8 @@ export function CollectionBrowser({ slug, initial, query, layout }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const more = useMoreProducts(slug, initial, query);
   const facets: Facets = { sizes: initial.sizes, colours: initial.colours };
+  // A collection that can be joined has nothing to buy yet, so "In stock only" would only ever show an empty page.
+  const showInStock = !initial.collection.can_join;
   const picked = filterCount(query);
 
   const apply = (next: CollectionQuery) => {
@@ -72,7 +74,7 @@ export function CollectionBrowser({ slug, initial, query, layout }: Props) {
       <div className={layout.columns}>
         <aside aria-label="Filters" className="hidden lg:block">
           <div className="sticky top-32">
-            <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} />
+            <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} showInStock={showInStock} />
           </div>
         </aside>
         <div aria-busy={pending || more.loading} className={cn("transition-opacity duration-(--duration-base) motion-reduce:transition-none", pending && "opacity-50")}>
@@ -89,7 +91,7 @@ export function CollectionBrowser({ slug, initial, query, layout }: Props) {
           <More cursor={more.cursor} loading={more.loading} failed={more.failed} sentinel={more.sentinel} onMore={more.loadMore} />
         </div>
       </div>
-      <FilterSheet open={sheetOpen} onOpenChange={setSheetOpen} facets={facets} query={query} total={more.total} pending={pending} onChange={apply} onClear={clear} />
+      <FilterSheet open={sheetOpen} onOpenChange={setSheetOpen} facets={facets} query={query} total={more.total} pending={pending} onChange={apply} onClear={clear} showInStock={showInStock} />
     </section>
   );
 }

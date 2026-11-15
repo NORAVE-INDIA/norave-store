@@ -14,13 +14,15 @@ type PanelProps = {
   query: CollectionQuery;
   onChange: (next: CollectionQuery) => void;
   onClear: () => void;
+  /** False on a collection with nothing to buy yet: "In stock only" would hide every piece, so it is not offered. */
+  showInStock?: boolean;
 };
 
 const LEGEND = "tracking-label mb-4 text-[0.7rem] uppercase text-muted-foreground";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** The filters, the same in the desktop column and the phone sheet. Each tap changes the page address at once. */
-export function FilterPanel({ facets, query, onChange, onClear }: PanelProps) {
+export function FilterPanel({ facets, query, onChange, onClear, showInStock = true }: PanelProps) {
   return (
     <div className="flex flex-col gap-9">
       {facets.sizes.length > 0 ? (
@@ -29,7 +31,7 @@ export function FilterPanel({ facets, query, onChange, onClear }: PanelProps) {
       {facets.colours.length > 0 ? (
         <Chips legend="Colour" values={facets.colours} picked={query.colours} onToggle={(v) => onChange({ ...query, colours: toggle(query.colours, v) })} />
       ) : null}
-      <InStock on={query.available} onToggle={() => onChange({ ...query, available: !query.available })} />
+      {showInStock ? <InStock on={query.available} onToggle={() => onChange({ ...query, available: !query.available })} /> : null}
       {hasFilters(query) ? (
         <button
           type="button"
