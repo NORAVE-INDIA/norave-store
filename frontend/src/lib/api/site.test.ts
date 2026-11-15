@@ -30,7 +30,7 @@ describe("siteSchema notify words", () => {
       const r = siteSchema.parse({ ...base, home, notify });
       expect(r.notify).toEqual({
         button: "Tell me when it opens",
-        line: "We use this only to tell you when it opens. Nothing else, and we remove it whenever you ask.",
+        line: "We use this only to tell you when it opens. Nothing else, and we remove it whenever you ask. You must be 18 or older. [How we keep your details](/pages/privacy).",
         done: "You are on the list. We will tell you when it opens.",
       });
     }
