@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { FloatingStage } from "@/components/shared/floating-stage";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils";
 const MAIN = "(min-width: 1024px) 50vw, 100vw";
 const THUMB = "96px";
 
-/** Phone: swipe through every photo. Desktop: one large photo with thumbnails below. */
+/** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
 export function ProductGallery({ images, name }: { images: Img[]; name: string }) {
   const [active, setActive] = useState(0);
   const withAlt = images.map((img, i) => ({ ...img, alt: img.alt || `${name}, photo ${i + 1}` }));
@@ -31,9 +32,7 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
         ))}
       </ul>
       <div className="hidden lg:block">
-        <div className="aspect-[4/5] overflow-hidden bg-surface">
-          <ProductImage key={active} image={current} sizes={MAIN} priority={active === 0} className="size-full object-cover" />
-        </div>
+        <FloatingStage key={active} image={current} sizes={MAIN} priority={active === 0} />
         {withAlt.length > 1 ? (
           <ul className="mt-3 flex list-none gap-3">
             {withAlt.map((img, i) => (
