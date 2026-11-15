@@ -30,11 +30,12 @@ const server3D = () => true;
 
 /** The ink drawing of the hat, rendered from the 3D hat itself in the pose it holds while it is still a drawing. */
 const INK = { src: "/brand/hat-ink.webp", width: 1248, height: 1338 } as const;
-const SWEEP_S = 1.1;
+const SWEEP_S = 1.0;
 
 /** The sliding window's soft right edge, so the drawing appears left to right with a feathered front. */
 const SWEEP_EDGE = "linear-gradient(to right, #000 0%, #000 80%, transparent 100%)";
-const SWEEP_EASE = [0.65, 0, 0.35, 1] as const;
+// Ease out: the stroke moves from its first frame, then settles as it reaches the brim.
+const SWEEP_EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
  * The hero's 3D hat. The moment the page opens, an ink drawing of the hat sweeps on from left to right. It is a

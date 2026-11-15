@@ -2,6 +2,8 @@
 
 import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 
+import { useAfterPaint } from "@/lib/use-after-paint";
+
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -31,7 +33,9 @@ function Row({ items, hidden }: { items: string[]; hidden?: boolean }) {
  * people who ask for less motion.
  */
 export function Ticker({ items, className, seconds = 36 }: Props) {
-  const still = useReducedMotion() ?? false;
+  // Reduced motion applies after the first paint, so the page always matches what the server sent.
+  const reduced = useReducedMotion() ?? false;
+  const still = useAfterPaint() && reduced;
   if (items.length === 0) return null;
   return (
     <div className={cn("overflow-hidden border-y border-border py-5 sm:py-6", className)}>

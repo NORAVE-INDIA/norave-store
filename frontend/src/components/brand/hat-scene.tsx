@@ -59,6 +59,8 @@ const DRAW = { fillFrom: 0.1, fill: 1.1, inkFrom: 0.8, ink: 0.8 } as const;
 /** The pose the hat holds while it is a drawing; the page's drawing was made from this pose. */
 export const POSE = { tilt: -0.2 } as const;
 const DRAW_END = DRAW.inkFrom + DRAW.ink;
+/** Frames the hat draws before it says it is ready, so the first, slow frames happen out of sight. */
+const WARM_FRAMES = 4;
 
 /** Sets how much of the floor shadow shows (0 to 1 of its own strength). */
 function fadeShadow(group: Group | null, amount: number) {
@@ -85,11 +87,12 @@ function paintLeather(mat: MeshPhysicalMaterial | null, from: Color, to: Color, 
 /** The hat itself: rises in once, turns slowly, leans with the pointer and tips as the page scrolls. */
 function Hat({ felt, band, grey, mark, ink, paper, dark, still, begin, shadow, onReady }: { felt: string; band: string; grey: string; mark: string; ink: string; paper: string; dark: boolean; still: boolean; begin: boolean; shadow: RefObject<Group | null>; onReady?: () => void }) {
   // Tells the hero the hat has painted its first frame, once, so the drawing can hand over to it.
-  const told = useRef(false);
+  // Tells the hero the hat is ready only after it has drawn a few frames, so preparing its shaders and textures
+  // happens before the hand over and never as a stall in the middle of it.
+  const frames = useRef(0);
   useFrame(() => {
-    if (told.current) return;
-    told.current = true;
-    requestAnimationFrame(() => onReady?.());
+    frames.current += 1;
+    if (frames.current === WARM_FRAMES) requestAnimationFrame(() => onReady?.());
   });
   const tilt = useRef<Group>(null);
   const spin = useRef<Group>(null);
