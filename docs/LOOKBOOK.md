@@ -1,0 +1,55 @@
+# Lookbook
+
+## In plain words
+
+The lookbook shows photos of pieces worn together. Each photo carries **pins** on the products in it. Everything here is set up in Mission Control, nothing is written by hand on the store.
+
+- **On a computer**, pointing at a pin shows the product's name and price. Clicking it opens the product.
+- **On a phone**, the first tap on a pin shows the name and price. A second tap opens the product.
+- Pins are real links, so search engines and keyboards can follow them.
+- Shoppers see only looks that are shown in Mission Control, with a ready photo and at least one product on sale. A retired or removed product loses its pin at once, and a look left with no product on sale disappears.
+
+Where it shows:
+
+- **The runway lookbook**: a Lookbook section on any page (the heading is optional). It shows every visible look, one at a time, with arrows to move between them and the pieces of the current look listed under the photo.
+- **A product page**: the looks that product is tagged in, in runway order, in the same runway. A product in no look shows nothing.
+- **Products list layout**: a Products section can be set to **List** in the page builder. It shows the products as a quiet numbered list (01, 02 and so on). Pointing at or focusing a name brings its photo up beside the list. On a phone the first tap shows the photo and the second opens the product. **Grid** stays the default, so older pages do not change.
+
+If the lookbook cannot be loaded, the page simply shows no lookbook, it never breaks.
+
+## Technical
+
+### `GET /v1/looks`
+
+Returns every visible look in runway order:
+
+```json
+{ "looks": [ { "id": "uuid", "title": "", "image": { },
+  "pieces": [ { "slug": "", "name": "", "price_paise": 349900, "mrp_paise": null, "image": null, "x": 0.5, "y": 0.4 } ] } ] }
+```
+
+`image` is the same image object used elsewhere. A piece's `image` can be null. `x` and `y` run 0 to 1 across and down the photo. Prices are paise (₹3,499 is 349900).
+
+The backend reads `catalog_public.looks_v1` (built by Mission Control, see its Lookbook doc) and the product views it already reads. It drops a look whose photo has no usable size, a piece whose product is not live or has nothing to buy, and a look left with no piece. Code: `backend/internal/catalog/looks.go`.
+
+### Product detail
+
+`product.lookbook` keeps its shape and is built from the looks that include that product, in look order. Each look has `id` and `title`, and each piece has `x` and `y`. The Zod schema (`frontend/src/lib/api/products.ts`) defaults `id` and `title` to empty and `x`, `y` to 0.5, so older data still parses.
+
+### Frontend
+
+| Part | File |
+|---|---|
+| API read and schema | `frontend/src/lib/api/looks.ts` |
+| Runway with pins | `frontend/src/features/products/lookbook.tsx` |
+| Pin and its card (hover on a mouse, first tap on a touch screen, then the link) | `frontend/src/features/products/look-pin.tsx` |
+| Lookbook section renderer (renders nothing when there are no looks, heading used as the name) | `frontend/src/components/sections/lookbook-section.tsx` |
+| Products list layout (Lumina list) | `frontend/src/features/products/lumina-list.tsx`, chosen in `components/sections/products-section.tsx` when `layout` is `list` |
+
+The site schema accepts the `lookbook` section and `products.layout` (`grid` or `list`, default grid). Unknown section types are dropped, never the whole page.
+
+### Caching
+
+- API: the response is cached in the read cache for 30 seconds under the key `looks`, tagged `looks` and `products`. HTTP `Cache-Control` is `public, max-age=5`.
+- Web: `getLooks()` is cached for 30 seconds with the tags `looks` and `products`. A failure is never kept.
+- Product pages carry the `looks` tag too, since their looks are part of them. When Mission Control changes a look it clears `looks`, `products` and the pages of the products tagged (`product:<id>`, `product:<slug>`), so a change shows within moments.
