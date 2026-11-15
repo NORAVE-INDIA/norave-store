@@ -4,15 +4,9 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "
 import { useEffect, useState } from "react";
 
 import { COOKIE } from "@/lib/analytics/ids";
+import { NOTICE_DEFAULTS } from "@/lib/analytics/notice-defaults";
 import { track } from "@/lib/analytics/track";
 import { duration, ease } from "@/lib/motion";
-
-/** The words shown when Mission Control has published none. */
-export const NOTICE_DEFAULTS = {
-  text: "We count visits to make this store better. Allow us to remember this device, or count today only.",
-  allow: "Allow",
-  day: "Only today",
-} as const;
 
 /** It waits for the page to settle first, so it never fights the opening of the home page. */
 const WAIT_MS = 1400;

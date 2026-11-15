@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 
 import { Analytics } from "@/components/analytics/analytics";
-import { NOTICE_DEFAULTS, VisitorNotice } from "@/components/analytics/visitor-notice";
+import { VisitorNotice } from "@/components/analytics/visitor-notice";
 import { InlineScript } from "@/components/shared/inline-script";
 import { MarkdownLine } from "@/components/shared/markdown";
+import { NOTICE_DEFAULTS } from "@/lib/analytics/notice-defaults";
 import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { greyCSS } from "@/lib/greys";
