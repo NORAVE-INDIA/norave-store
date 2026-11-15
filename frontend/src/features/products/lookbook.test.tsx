@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { Look } from "@/lib/api/products";
@@ -49,5 +49,27 @@ describe("Lookbook", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Lookbook" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "In this look" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Lookbook" })).toBeInTheDocument();
+  });
+
+  it("opens a piece's pin card when the piece in the list is pointed at or focused, and marks the piece", () => {
+    render(<Lookbook looks={looks} name="Test Hat" />);
+    fireEvent.click(screen.getByRole("button", { name: "Next look" }));
+    const inList = within(screen.getByRole("list", { name: "Pieces in look 2" })).getByRole("link", { name: /West Belt/ });
+    // The pin card adds one more "West Belt" once it opens, and takes it away when it closes.
+    const before = screen.getAllByText("West Belt").length;
+    fireEvent.focus(inList);
+    expect(screen.getAllByText("West Belt")).toHaveLength(before + 1);
+    expect(inList).toHaveAttribute("data-marked", "true");
+    fireEvent.blur(inList);
+    expect(screen.getAllByText("West Belt")).toHaveLength(before);
+    expect(inList).not.toHaveAttribute("data-marked");
+  });
+
+  it("marks the piece in the list when its pin is pointed at", () => {
+    render(<Lookbook looks={looks} name="Test Hat" />);
+    fireEvent.click(screen.getByRole("button", { name: "Next look" }));
+    const pin = screen.getByRole("link", { name: "West Belt, ₹1,499" });
+    fireEvent.pointerEnter(pin, { pointerType: "mouse" });
+    expect(within(screen.getByRole("list", { name: "Pieces in look 2" })).getByRole("link", { name: /West Belt/ })).toHaveAttribute("data-marked", "true");
   });
 });

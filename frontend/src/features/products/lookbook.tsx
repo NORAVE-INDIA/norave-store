@@ -13,34 +13,50 @@ import { cn } from "@/lib/utils";
 
 import { LookPin } from "./look-pin";
 
-/** How many looks stand on the catwalk at once: the active one and this many on each side. */
+/** How many looks are kept on the stage around the active one (only the one just passed is seen). */
 const WINDOW = 2;
 const STAGE_SIZES = "(min-width: 1024px) 50vw, 100vw";
 const PIECE_SIZES = "(min-width: 1024px) 12vw, 40vw";
 const SWIPE = 48;
 const ARROW = "flex size-11 items-center justify-center border border-border text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-30";
 
-/** Where a look stands by its distance from the active one: upcoming looks wait to the right, passed ones left. */
+/**
+ * Where a look stands by its distance from the active one (owner's direction, 2026-11-15): the chosen look stands
+ * in the middle, sharp; the look just passed stays a little to the left, smaller and fully blurred but still seen;
+ * everything else is not on the stage, so the next look appears in place rather than sliding in from the side.
+ */
 function place(offset: number, still: boolean) {
   if (still) return { x: "0%", y: "0%", scale: 1, opacity: offset === 0 ? 1 : 0, filter: "blur(0px)" };
-  const away = Math.abs(offset);
-  return {
-    x: `${offset * 34}%`,
-    y: `${-away * 6}%`,
-    scale: 1 - away * 0.18,
-    opacity: away === 0 ? 1 : away === 1 ? 0.55 : 0.3,
-    filter: `blur(${away * 3}px)`,
-  };
+  if (offset === 0) return { x: "0%", y: "0%", scale: 1, opacity: 1, filter: "blur(0px)" };
+  if (offset === -1) return { x: "-24%", y: "-3%", scale: 0.86, opacity: 0.55, filter: "blur(12px)" };
+  // Not seen: the next look waits in the middle, unseen and a touch small, and rises into focus when chosen.
+  return { x: offset < 0 ? "-30%" : "0%", y: "0%", scale: 0.94, opacity: 0, filter: "blur(12px)" };
 }
 
-function Piece({ piece }: { piece: LookPiece }) {
+type PieceProps = {
+  piece: LookPiece;
+  /** True while this piece's pin card is open on the model, from the list or from the pin itself. */
+  marked: boolean;
+  /** Pointing at or focusing the piece opens its pin card on the model; leaving closes it. */
+  onMark: (on: boolean) => void;
+};
+
+function Piece({ piece, marked, onMark }: PieceProps) {
   return (
     <li className="w-36 shrink-0 snap-start lg:w-full">
-      <Link href={`/products/${piece.slug}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-        <div className="aspect-[4/5] overflow-hidden bg-surface">
+      <Link
+        href={`/products/${piece.slug}`}
+        data-marked={marked || undefined}
+        onPointerEnter={(e) => e.pointerType === "mouse" && onMark(true)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && onMark(false)}
+        onFocus={() => onMark(true)}
+        onBlur={() => onMark(false)}
+        className={cn("group block transition-opacity duration-(--duration-base) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring", marked && "opacity-100")}
+      >
+        <div className={cn("aspect-[4/5] overflow-hidden bg-surface outline-offset-2 transition-[outline-color] duration-(--duration-base)", marked ? "outline outline-1 outline-foreground" : "outline-transparent")}>
           {piece.image ? <ProductImage image={{ ...piece.image, alt: "" }} sizes={PIECE_SIZES} className="size-full object-cover transition-transform duration-(--duration-slow) ease-(--ease-soft) group-hover:scale-[1.03] motion-reduce:transition-none" /> : null}
         </div>
-        <p className="tracking-label mt-2 text-[0.65rem] uppercase text-foreground">{piece.name}</p>
+        <p className={cn("tracking-label mt-2 text-[0.65rem] uppercase text-foreground underline-offset-4", marked && "underline")}>{piece.name}</p>
         <p className="text-sm text-muted-foreground">
           {formatPrice(piece.price_paise)}
           {piece.mrp_paise !== null && piece.mrp_paise > piece.price_paise ? <s className="ml-2 text-xs">{formatPrice(piece.mrp_paise)}</s> : null}
@@ -51,9 +67,10 @@ function Piece({ piece }: { piece: LookPiece }) {
 }
 
 /**
- * The runway lookbook: the looks queue up in depth along a catwalk and the next model walks forward into
- * focus on a swipe, the arrows or the arrow keys, while the rest wait blurred behind. The pieces worn in the
- * active look sit beside it with their prices. Nothing shows when the product has no looks.
+ * The runway lookbook: the chosen look stands in the middle and the next one appears in its place on a swipe, the
+ * arrows or the arrow keys, while the look just passed stays a little to the left, blurred. The pieces worn in the
+ * active look sit beside it with their prices; pointing at a piece opens its pin on the model and pointing at a
+ * pin marks the piece. Nothing shows when there are no looks.
  */
 export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string; heading?: string }) {
   const [active, setActive] = useState(0);
@@ -137,14 +154,14 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
                         only catches taps on the model in its middle, so its see-through sides never cover the models
                         waiting beside it (on a phone they sit inside its box). */}
                     <div
-                      className={cn("relative", offset === 0 ? "pointer-events-none" : "pointer-events-auto cursor-pointer")}
+                      className={cn("relative", offset === -1 ? "pointer-events-auto cursor-pointer" : "pointer-events-none")}
                       style={{ aspectRatio: `${look.image.width} / ${look.image.height}`, width: `min(100cqw, calc(100cqh * ${look.image.width} / ${look.image.height}))` }}
                       onPointerDown={(e) => {
                         press.current = { x: e.clientX, y: e.clientY };
                       }}
                       onClick={(e) => {
                         const from = press.current;
-                        if (offset === 0 || (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8)) return;
+                        if (offset !== -1 || (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8)) return;
                         go(i);
                       }}
                     >
@@ -195,9 +212,10 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
             <div>
               <h3 className="tracking-label text-[0.65rem] font-normal uppercase text-muted-foreground">In this look</h3>
               <ul aria-label={`Pieces in look ${active + 1}`} className="-mx-(--gutter) mt-4 flex snap-x list-none gap-4 overflow-x-auto px-(--gutter) lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
-                {current.pieces.map((p) => (
-                  <Piece key={p.slug} piece={p} />
-                ))}
+                {current.pieces.map((p, n) => {
+                  const key = `${p.slug}-${n}`;
+                  return <Piece key={key} piece={p} marked={pin === key} onMark={(on) => setPin((was) => (on ? key : was === key ? null : was))} />;
+                })}
               </ul>
             </div>
           ) : null}
