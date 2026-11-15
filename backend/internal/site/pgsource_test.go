@@ -270,3 +270,28 @@ func TestDecodeCapturesPages(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeNotice(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"notice":{"text":"We count visits.","allow":"Allow","day":"Only today"}}`))
+	if err != nil || s.Notice != (Notice{Text: "We count visits.", Allow: "Allow", Day: "Only today"}) {
+		t.Errorf("notice = %+v, err %v", s.Notice, err)
+	}
+	// Missing, partial and published-before-notices sites answer empty strings, never null.
+	for _, payload := range []string{
+		`{"brand":{"name":"NORAVE","tagline":""}}`,
+		`{"brand":{"name":"NORAVE","tagline":""},"notice":{"text":"Hi"}}`,
+	} {
+		s, err := Decode([]byte(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := json.Marshal(s.Notice)
+		if payload[len(payload)-6:] == `"Hi"}}` {
+			if string(out) != `{"text":"Hi","allow":"","day":""}` {
+				t.Errorf("partial notice = %s", out)
+			}
+		} else if string(out) != `{"text":"","allow":"","day":""}` {
+			t.Errorf("missing notice = %s", out)
+		}
+	}
+}

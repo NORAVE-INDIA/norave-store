@@ -26,6 +26,7 @@ type Site struct {
 	Redirects    []Redirect    `json:"redirects"`
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
+	Notice       Notice        `json:"notice"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -36,6 +37,15 @@ type Site struct {
 type Brand struct {
 	Name    string `json:"name"`
 	Tagline string `json:"tagline"`
+}
+
+// Notice is the words of the first visit notice about counting visits: the text, and the labels of the two
+// answers (Allow and Only today). Empty strings when Mission Control has not published them, and the website
+// then uses its own words.
+type Notice struct {
+	Text  string `json:"text"`
+	Allow string `json:"allow"`
+	Day   string `json:"day"`
 }
 
 // Announcement is the thin bar above the header. Its text is a Markdown line (bold and italic). Hidden marks a bar
