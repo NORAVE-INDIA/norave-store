@@ -6,8 +6,11 @@ import { COOKIE, cookieBase, dayIdIsToday, newDayId, secondsToIstMidnight, VISIT
 import { env } from "@/lib/env";
 import { originHeaders } from "@/lib/origin-lock";
 
-/** A batch from the page is small: the store API takes at most 50 events and 16 KB. */
-const MAX_BODY = 16_000;
+/**
+ * A batch from the page is small: the store API takes at most 50 events and 16 KB with the visit's own details
+ * (browser, first page, where they came from) added, so the page's part stays under 14 KB, counted in bytes.
+ */
+const MAX_BODY = 14_000;
 
 const batchSchema = z.object({
   landing: z.string().max(600).nullish(),
@@ -42,7 +45,7 @@ function clientIp(request: NextRequest): Record<string, string> {
  */
 export async function POST(request: NextRequest) {
   const raw = await request.text();
-  if (raw.length > MAX_BODY) return new NextResponse(null, { status: 413 });
+  if (new TextEncoder().encode(raw).length > MAX_BODY) return new NextResponse(null, { status: 413 });
   let body: unknown;
   try {
     body = JSON.parse(raw);

@@ -42,9 +42,15 @@ export function Analytics() {
 
   useEffect(() => {
     if (page.current && !page.current.left) leave(page.current);
-    page.current = { path: pathname, since: Date.now(), depth: depthNow(), left: false };
+    // The depth starts at nothing: a page still streaming in would otherwise measure as seen in full.
+    page.current = { path: pathname, since: Date.now(), depth: 0, left: false };
     track("page_view");
     for (const e of pageEvents(pathname, q)) track(e.name, e.props);
+    // A page shorter than the screen is seen in full without a scroll: measured once it has laid out.
+    const settle = window.setTimeout(() => {
+      if (page.current?.path === pathname) page.current.depth = Math.max(page.current.depth, depthNow());
+    }, 1500);
+    return () => window.clearTimeout(settle);
   }, [pathname, q]);
 
   // How far down the page the shopper got, kept as they scroll.
