@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"runtime/debug"
 	"strings"
@@ -149,7 +150,7 @@ func logAccess(ctx context.Context, r *http.Request, rw *responseRecorder, in *i
 	path := truncate(r.URL.Path, maxPathLen)
 	attrs := []any{
 		"method", r.Method, "path", path, "route", s.route, "status", status,
-		"duration_ms", d.Milliseconds(), "bytes", rw.bytes, "ip", ClientIP(r),
+		"duration_ms", d.Milliseconds(), "bytes", rw.bytes, "ip", maskIP(ClientIP(r)),
 	}
 	if s.userID != "" {
 		attrs = append(attrs, "user_id", s.userID)
@@ -223,4 +224,23 @@ func ClientIP(r *http.Request) string {
 		return truncate(raw, 45)
 	}
 	return raw
+}
+
+// maskIP shortens an address for the logs so a shopper is never identifiable from them: IPv4 keeps its first
+// three parts (203.0.113.0), IPv6 keeps its first 48 bits. Anything that is not an address becomes "".
+func maskIP(raw string) string {
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	addr = addr.Unmap().WithZone("")
+	bits := 48
+	if addr.Is4() {
+		bits = 24
+	}
+	p, err := addr.Prefix(bits)
+	if err != nil {
+		return ""
+	}
+	return p.Addr().String()
 }
