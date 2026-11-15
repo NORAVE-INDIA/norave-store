@@ -28,7 +28,7 @@ func mcPublicColumns() []Column {
 		"care_name", "text", "care_phone", "text", "care_email", "text")
 	add("catalog_public", "products_v1",
 		"id", "uuid", "slug", "text", "name", "text", "description", "text",
-		"updated_at", "timestamp with time zone")
+		"updated_at", "timestamp with time zone", "sell_state", "text")
 	add("catalog_public", "variants_v1",
 		"id", "uuid", "product_id", "uuid", "sku", "text", "size", "text", "colour", "text",
 		"price_paise", "bigint", "mrp_paise", "bigint", "position", "integer", "available", "integer")
