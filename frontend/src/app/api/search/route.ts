@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { ApiError } from "@/lib/api/client";
 import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
 import { searchStore } from "@/lib/api/collections";
+import { shopperHeaders } from "@/lib/origin-lock";
 
 /** The search panel shows this many pieces, then a link to every result. */
 const PANEL_LIMIT = 6;
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ query: q, products: [], collections: [], total: 0 }, { headers: NO_STORE });
   }
   try {
-    return NextResponse.json(await searchStore(q, PANEL_LIMIT), { headers: NO_STORE });
+    return NextResponse.json(await searchStore(q, PANEL_LIMIT, shopperHeaders(request.headers)), { headers: NO_STORE });
   } catch (e) {
     const status = e instanceof ApiError && e.status >= 400 && e.status < 600 ? e.status : 503;
     const code = e instanceof ApiError ? e.code : "UNREACHABLE";

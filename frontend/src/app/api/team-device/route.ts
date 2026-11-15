@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { COOKIE, cookieBase, TEAM_LABEL, TEAM_S, TEAM_SIG } from "@/lib/analytics/ids";
 import { env } from "@/lib/env";
-import { originHeaders } from "@/lib/origin-lock";
+import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
 /**
  * A partner's Do not count link from Mission Control. The store API checks the link was made with the team key;
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     try {
       const res = await fetch(new URL("/v1/team-devices/check", env.API_URL_INTERNAL), {
         method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET) },
+        headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(request.headers) },
         body: JSON.stringify({ label, sig }),
         signal: AbortSignal.timeout(5000),
         cache: "no-store",

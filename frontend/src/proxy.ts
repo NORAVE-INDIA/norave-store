@@ -1,17 +1,18 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { env } from "@/lib/env";
-import { ORIGIN_HEADER, originAllowed, originHeaders } from "@/lib/origin-lock";
+import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
 import { findRedirect, safeTarget, type Redirect } from "@/lib/seo/redirects";
 
 /** Where a missing page is sent. No route has this name, so Next answers its real 404 page with a 404 status. */
 const MISSING_PATH = "/page-not-found";
 
-async function askApi(path: string): Promise<ApiAnswer | null> {
+/** Asks the store API, on behalf of the shopper whose headers are given (none for the shared redirect list). */
+async function askApi(path: string, shopper: Record<string, string> = {}): Promise<ApiAnswer | null> {
   try {
     const res = await fetch(new URL(path, env.API_URL_INTERNAL), {
-      headers: { Accept: "application/json", ...originHeaders(env.ORIGIN_SECRET) },
+      headers: { Accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...shopper },
       signal: AbortSignal.timeout(3000),
       cache: "no-store",
     });
@@ -84,7 +85,7 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(target, 308);
     }
   }
-  if (read && (await isMissingPage(request.nextUrl.pathname, askApi))) {
+  if (read && (await isMissingPage(request.nextUrl.pathname, (path) => askApi(path, shopperHeaders(request.headers))))) {
     return NextResponse.rewrite(new URL(MISSING_PATH, request.url));
   }
   return NextResponse.next();

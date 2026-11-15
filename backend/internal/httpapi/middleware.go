@@ -88,14 +88,40 @@ func bodyLimit(next http.Handler) http.Handler {
 	})
 }
 
-// rateLimit is the general per IP limit. Login, codes and checkout get their
-// own tighter limits on their routes (Redis backed from S5c on).
+// websiteServerFactor is how much larger the website server's allowance is than one shopper's. Its pages are
+// cached, so it asks only when a cache runs out, but it asks for every shopper at once.
+const websiteServerFactor = 50
+
+// rateLimit is the general limit. A shopper (the Worker always names their address) gets perMin a minute, an IPv6
+// network counted as one. A request with no shopper address can only be the store's own website server, because
+// the origin lock lets nothing else in: it gets its own, larger allowance, so one shopper repeating a search can
+// never use up an allowance every other shopper's pages depend on. Login, codes and checkout get their own
+// tighter limits on their routes (Redis backed from S5c on).
 func rateLimit(perMin int) func(http.Handler) http.Handler {
-	return limitBy(perMin, func(r *http.Request) string { return logging.ClientIP(r) })
+	shopper := limitBy(perMin, func(r *http.Request) string { return networkKey(logging.ClientIP(r)) })
+	server := limitBy(perMin*websiteServerFactor, func(*http.Request) string { return "website-server" })
+	return func(next http.Handler) http.Handler {
+		forShopper, forServer := shopper(next), server(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if fromWebsiteServer(r) {
+				forServer.ServeHTTP(w, r)
+				return
+			}
+			forShopper.ServeHTTP(w, r)
+		})
+	}
+}
+
+// fromWebsiteServer is true when no shopper address came with the request: the Worker sets one on everything it
+// passes on, and the website server sets one only when it asks on a shopper's behalf.
+func fromWebsiteServer(r *http.Request) bool {
+	return strings.TrimSpace(r.Header.Get(logging.EdgeClientIPHeader)) == "" && strings.TrimSpace(r.Header.Get("CF-Connecting-IP")) == ""
 }
 
 // RateLimit is a per address limit a single route can add on top of the general one.
-func RateLimit(perMin int) func(http.Handler) http.Handler { return rateLimit(perMin) }
+func RateLimit(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string { return logging.ClientIP(r) })
+}
 
 // RateLimitNetwork is RateLimit for routes where spam is the risk (joining a list). An IPv6 visitor owns a whole /64,
 // so keying on the full address lets one person rotate through billions of "different" addresses; here every

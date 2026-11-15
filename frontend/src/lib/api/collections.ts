@@ -72,10 +72,10 @@ export async function listCollections(): Promise<CollectionCard[]> {
 }
 
 /** One page of a live collection for a query string from queryString, or null when it does not exist. */
-export async function getCollection(slug: string, query: string): Promise<CollectionPage | null> {
+export async function getCollection(slug: string, query: string, headers?: Record<string, string>): Promise<CollectionPage | null> {
   if (!SLUG.test(slug)) return null;
   try {
-    return await apiGet(`/v1/collections/${slug}${query ? `?${query}` : ""}`, collectionPageSchema);
+    return await apiGet(`/v1/collections/${slug}${query ? `?${query}` : ""}`, collectionPageSchema, headers);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
@@ -83,6 +83,6 @@ export async function getCollection(slug: string, query: string): Promise<Collec
 }
 
 /** Live products and collections whose names hold the words. Throws ApiError on failure. */
-export async function searchStore(q: string, limit: number): Promise<SearchResult> {
-  return apiGet(`/v1/search?${new URLSearchParams({ q, limit: String(limit) })}`, searchSchema);
+export async function searchStore(q: string, limit: number, headers?: Record<string, string>): Promise<SearchResult> {
+  return apiGet(`/v1/search?${new URLSearchParams({ q, limit: String(limit) })}`, searchSchema, headers);
 }

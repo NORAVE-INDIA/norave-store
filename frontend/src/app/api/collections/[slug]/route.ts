@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { ApiError } from "@/lib/api/client";
 import { PAGE_SIZE, paramsOf, queryString, readQuery } from "@/lib/api/collection-query";
 import { getCollection } from "@/lib/api/collections";
+import { shopperHeaders } from "@/lib/origin-lock";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const search = request.nextUrl.searchParams;
   const query = queryString(readQuery(paramsOf(search)), { cursor: search.get("cursor") ?? "", limit: PAGE_SIZE });
   try {
-    const page = await getCollection(slug, query);
+    const page = await getCollection(slug, query, shopperHeaders(request.headers));
     if (!page) {
       return NextResponse.json({ error: { code: "NOT_FOUND", message: "This collection is not on the store." } }, { status: 404, headers: NO_STORE });
     }

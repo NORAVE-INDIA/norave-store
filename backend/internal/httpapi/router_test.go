@@ -228,3 +228,30 @@ func TestInternalRoutesHaveTheirOwnRateLimitAndSkipTheOriginLock(t *testing.T) {
 		t.Fatal("the internal bucket never limited, despite 1000 per minute on the shopper bucket")
 	}
 }
+
+func TestWebsiteServerHasItsOwnAllowance(t *testing.T) {
+	h := newTestRouter(nil, 2)
+	shopper := map[string]string{"X-Norave-Client-IP": "9.9.9.9"}
+	for range 2 {
+		do(h, "GET", "/v1/nothing", "", shopper)
+	}
+	if rec := do(h, "GET", "/v1/nothing", "", shopper); rec.Code != 429 {
+		t.Fatalf("shopper over the limit got %d", rec.Code)
+	}
+	// The website server (no shopper address) is not held up by that shopper, and gets far more than one shopper.
+	for i := range 2 * websiteServerFactor {
+		if rec := do(h, "GET", "/v1/nothing", "", nil); rec.Code == 429 {
+			t.Fatalf("website server limited after %d calls", i)
+		}
+	}
+	if rec := do(h, "GET", "/v1/nothing", "", nil); rec.Code != 429 {
+		t.Fatalf("website server allowance has no end, got %d", rec.Code)
+	}
+	// A shopper on another address in the same IPv6 /64 shares that network's allowance.
+	v6 := func(ip string) map[string]string { return map[string]string{"X-Norave-Client-IP": ip} }
+	do(h, "GET", "/v1/nothing", "", v6("2001:db8:1:2::1"))
+	do(h, "GET", "/v1/nothing", "", v6("2001:db8:1:2::2"))
+	if rec := do(h, "GET", "/v1/nothing", "", v6("2001:db8:1:2::3")); rec.Code != 429 {
+		t.Fatalf("a new address in the same /64 got a fresh allowance: %d", rec.Code)
+	}
+}
