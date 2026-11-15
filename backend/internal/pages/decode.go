@@ -163,7 +163,8 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 			return out, false
 		}
 		out.ProductSlug = s.ProductSlug
-	case "products":
+	case "products", "lookbook":
+		// A heading only: the products section loads the live products, the lookbook section the visible looks.
 		out.Heading = s.Heading
 	case "photo":
 		if !mediaImage(s.Image, mediaBase) {
