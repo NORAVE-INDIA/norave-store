@@ -7,6 +7,7 @@ import { settle } from "@/lib/analytics/track";
 import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
 
 const BAG_QUERY = ["bag"] as const;
+const BAG_CHANGE = ["bag-change"] as const;
 
 type BagUi = {
   open: boolean;
@@ -69,22 +70,32 @@ async function send(method: string, path: string, body?: unknown): Promise<Bag> 
   return parsed.data;
 }
 
-/** The bag, rechecked by the store. Empty until this browser has one. */
-export function useBag() {
+/**
+ * The bag, rechecked by the store. Empty until this browser has one. It is read again when the shopper comes back to
+ * the tab, and the open bag passes a short freshFor so opening it always shows today's prices and stock.
+ */
+export function useBag(freshFor = 30_000) {
   return useQuery({
     queryKey: BAG_QUERY,
     queryFn: () => (hasBag() ? send("GET", "/api/bag") : Promise.resolve(EMPTY_BAG)),
-    staleTime: 30_000,
+    staleTime: freshFor,
+    refetchOnWindowFocus: true,
   });
 }
 
-/** Adding, changing and removing. A change shows at once and the store's answer wins; a refusal puts it back. */
+/**
+ * Adding, changing and removing. A change shows at once and the store's answer wins; a refusal puts it back. Changes
+ * go to the store one after another (one scope), so quick taps on the stepper never race, and while more are on the
+ * way only the last answer is drawn, so the number never jumps back and forth.
+ */
 export function useBagActions() {
   const client = useQueryClient();
   const { setOpen, setProblem } = useBagUi();
+  // This change is still counted while its own answer is handled, so 1 means no other change is waiting.
+  const last = () => client.isMutating({ mutationKey: BAG_CHANGE }) <= 1;
 
   const done = (bag: Bag) => {
-    client.setQueryData(BAG_QUERY, bag);
+    if (last()) client.setQueryData(BAG_QUERY, bag);
     setProblem("");
   };
   const showAtOnce = async (apply: (bag: Bag) => Bag) => {
@@ -94,11 +105,13 @@ export function useBagActions() {
     return { before };
   };
   const putBack = (e: Error, ctx: { before: Bag } | undefined) => {
-    if (ctx) client.setQueryData(BAG_QUERY, ctx.before);
+    if (ctx && last()) client.setQueryData(BAG_QUERY, ctx.before);
     setProblem(e.message);
   };
+  const inTurn = { mutationKey: BAG_CHANGE, scope: { id: "bag" } };
 
   const add = useMutation({
+    ...inTurn,
     // The visit is made known first (as a Notify me join does), so even an add in the first seconds lands on it.
     mutationFn: async ({ variant, quantity }: { variant: string; quantity: number }) => {
       await settle();
@@ -110,12 +123,14 @@ export function useBagActions() {
     },
   });
   const setQuantity = useMutation({
+    ...inTurn,
     mutationFn: ({ line, quantity }: { line: string; quantity: number }) => send("PATCH", `/api/bag/lines/${line}`, { quantity }),
     onMutate: ({ line, quantity }) => showAtOnce((b) => withQuantity(b, line, quantity)),
     onError: (e, _v, ctx) => putBack(e, ctx),
     onSuccess: done,
   });
   const remove = useMutation({
+    ...inTurn,
     mutationFn: ({ line }: { line: string }) => send("DELETE", `/api/bag/lines/${line}`),
     onMutate: ({ line }) => showAtOnce((b) => withoutLine(b, line)),
     onError: (e, _v, ctx) => putBack(e, ctx),

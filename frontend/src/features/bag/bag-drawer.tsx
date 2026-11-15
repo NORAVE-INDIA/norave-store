@@ -63,8 +63,11 @@ export function BagDrawer() {
   );
 }
 
+/** How fresh the bag must be when it opens: just added is fine, anything older is read again. */
+const OPEN_FRESH_FOR = 5_000;
+
 function BagPanel() {
-  const { data } = useBag();
+  const { data } = useBag(OPEN_FRESH_FOR);
   const { problem } = useBagUi();
   const lines = data?.lines ?? [];
   return (

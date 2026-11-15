@@ -91,6 +91,47 @@ describe("the bag", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Bag, 1 piece", hidden: true })).toHaveLength(2));
   });
 
+  it("sends quick taps one after another and never shows the number going back", async () => {
+    document.cookie = "nv_bh=1";
+    let answerFirst: (r: Response) => void = () => {};
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(answer(bagOf([line()])))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (answerFirst = resolve)))
+      .mockResolvedValueOnce(answer(bagOf([line({ quantity: 3 })])));
+    vi.stubGlobal("fetch", f);
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    const more = screen.getByRole("button", { name: "One more Ranch Felt Cowboy Hat" });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    // Both taps show at once; the second waits for the first answer before it is sent.
+    expect(screen.getByRole("dialog")).toHaveTextContent("3");
+    expect(f).toHaveBeenCalledTimes(2);
+    await act(async () => answerFirst(answer(bagOf([line({ quantity: 2 })]))));
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(3));
+    expect(f.mock.calls[2][1]).toEqual(expect.objectContaining({ method: "PATCH", body: JSON.stringify({ quantity: 3 }) }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Bag, 3 pieces", hidden: true })).toHaveLength(2));
+    expect(screen.queryAllByRole("button", { name: "Bag, 2 pieces", hidden: true })).toHaveLength(0);
+  });
+
+  it("reads the bag again when it opens, unless it was just read", async () => {
+    document.cookie = "nv_bh=1";
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(answer(bagOf([line()])))
+      .mockResolvedValueOnce(answer(bagOf([line({ note: "price_changed", price_added_paise: 299900 })])));
+    vi.stubGlobal("fetch", f);
+    const start = Date.now();
+    render(<Page />);
+    await screen.findAllByRole("button", { name: "Bag, 1 piece" });
+    const now = vi.spyOn(Date, "now").mockReturnValue(start + 60_000);
+    await userEvent.click(screen.getAllByRole("button", { name: "Bag, 1 piece" })[0]);
+    expect(await screen.findByText("The price changed from ₹2,999 since you added it.")).toBeInTheDocument();
+    expect(f).toHaveBeenCalledTimes(2);
+    now.mockRestore();
+  });
+
   it("removes a line", async () => {
     document.cookie = "nv_bh=1";
     const f = vi.fn().mockResolvedValueOnce(answer(bagOf([line()]))).mockResolvedValueOnce(answer(bagOf([])));
