@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findRedirect, redirectKey } from "./redirects";
+import { findRedirect, redirectKey, safeTarget } from "./redirects";
 
 const list = [
   { from: "/products/old-belt", to: "/products/classic-leather-belt" },
@@ -37,5 +37,16 @@ describe("redirects", () => {
   it("never sends anyone to another site by a double slash", () => {
     expect(findRedirect("/x", [{ from: "/x", to: "//evil.example/x" }])).toBeNull();
     expect(findRedirect("/x", [{ from: "/x", to: "/\\evil.example" }])).toBeNull();
+  });
+});
+
+describe("safeTarget, hidden characters", () => {
+  it.each(["/\t/evil.example", "/\n/evil.example", "/ /evil.example", "/products/hat\u0000", "https://evil.example\r\n"])("refuses %j", (to) => {
+    expect(safeTarget(to)).toBe(false);
+  });
+
+  it("still takes a plain store path and an https address", () => {
+    expect(safeTarget("/products/ranch-hat?utm_source=instagram")).toBe(true);
+    expect(safeTarget("https://www.instagram.com/norave.india")).toBe(true);
   });
 });

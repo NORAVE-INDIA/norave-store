@@ -52,6 +52,14 @@ describe("heading ids never clash", () => {
     const next = idMaker();
     expect(next("Main")).toBe("main-2");
   });
+  it("never takes the id of a rail that can share the page", () => {
+    const next = idMaker();
+    expect([next("Trending heading"), next("Trending caption"), next("Clothing rail heading")]).toEqual([
+      "trending-heading-2",
+      "trending-caption-2",
+      "clothing-rail-heading-2",
+    ]);
+  });
   it("lists nested headings in page order, so the contents and the page agree", () => {
     const hs = documentHeadings("- ## Contact\n\n## Contact\n\nWords");
     expect(hs.map((h) => h.id)).toEqual(["contact", "contact-2"]);

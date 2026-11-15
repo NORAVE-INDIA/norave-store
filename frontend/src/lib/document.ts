@@ -23,8 +23,11 @@ export function headingSlug(text: string): string {
   return slug || "part";
 }
 
-/** Ids the page frame already uses, which a heading must never take (a part named "Main" would steal the skip link). */
-const TAKEN = ["main"];
+/**
+ * Ids the page frame and the sections that can share a page with a document already use, which a heading must
+ * never take (a part named "Main" would steal the skip link). Keep in step with the fixed ids in components.
+ */
+const TAKEN = ["main", "clothing-rail-heading", "trending-heading", "trending-caption"];
 
 /**
  * Gives each heading a unique id in page order: the second "Contact" is "contact-2", the third "contact-3". It counts
