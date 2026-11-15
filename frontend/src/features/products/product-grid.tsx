@@ -1,6 +1,4 @@
-import { Reveal } from "@/components/shared/reveal";
 import type { ProductCard as Card } from "@/lib/api/products";
-import { stagger } from "@/lib/motion";
 
 import { ProductCard, ProductCardSkeleton } from "./product-card";
 
@@ -14,19 +12,19 @@ type Props = {
   headingId?: string;
 };
 
-/** The shop grid: each card rises in as it scrolls into view. Renders nothing at all when there are no live products. */
+/** The shop grid. Renders nothing at all when there are no live products. */
 export function ProductGrid({ products, heading, headingId = "shop-heading" }: Props) {
   if (products.length === 0) return null;
   return (
     <section aria-labelledby={headingId} className="container-page py-16 md:py-24">
-      <Reveal className="mb-10 flex flex-col items-center gap-4 text-center md:mb-14">
+      <div className="mb-10 flex flex-col items-center gap-4 text-center md:mb-14">
         <h2 id={headingId} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
           {heading?.trim() || "Shop"}
         </h2>
-      </Reveal>
+      </div>
       <ul className={`${GRID} list-none`}>
-        {products.map((card, i) => (
-          <ProductCard key={card.slug} card={card} delay={(i % 4) * stagger.card} />
+        {products.map((card) => (
+          <ProductCard key={card.slug} card={card} />
         ))}
       </ul>
     </section>

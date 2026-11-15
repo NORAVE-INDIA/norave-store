@@ -1,9 +1,8 @@
 import { HatHero } from "@/components/brand/hat-hero";
 import { InkHero } from "@/components/brand/ink-hero";
+import { HeadingRise } from "@/components/shared/heading-rise";
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { Ornament } from "@/components/shared/ornament";
-import { Reveal } from "@/components/shared/reveal";
-import { RevealText } from "@/components/shared/reveal-text";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SectionOf } from "@/lib/api/sections";
 import { lineWords } from "@/lib/markdown";
@@ -37,25 +36,17 @@ export function HeroSection({ section, level = "h1", hat = false, first = true }
       <div className={cn(first ? SECTION : LATER, hat && WITH_HAT)}>
         <div className={cn("flex flex-col items-center text-center", hat ? "order-2 md:order-1 md:items-start md:text-left" : "mx-auto max-w-4xl")}>
           {eyebrow ? (
-            <Reveal immediate className="mb-6">
-              <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
-                <MarkdownLine text={eyebrow} />
-              </p>
-            </Reveal>
+            <p className="tracking-label mb-6 text-[0.7rem] uppercase text-muted-foreground">
+              <MarkdownLine text={eyebrow} />
+            </p>
           ) : null}
-          {headline ? <RevealText as={level} text={lineWords(headline)} delay={0.15} className="font-luxe text-[clamp(2.75rem,8vw,6.25rem)] leading-[0.98] font-light text-balance text-ink" /> : null}
-          <Reveal immediate delay={0.7}>
-            <Ornament className={cn("mt-8", hat && "md:justify-start")} />
-          </Reveal>
+          {headline ? <HeadingRise as={level} immediate text={lineWords(headline)} delay={0.1} className="font-luxe text-[clamp(2.75rem,8vw,6.25rem)] leading-[0.98] font-light text-balance text-ink" /> : null}
+          <Ornament className={cn("mt-8", hat && "md:justify-start")} />
           {body ? (
-            <Reveal immediate delay={0.85}>
-              <Markdown text={body} className="mt-8 max-w-md text-base leading-relaxed text-pretty text-muted-foreground" />
-            </Reveal>
+            <Markdown text={body} className="mt-8 max-w-md text-base leading-relaxed text-pretty text-muted-foreground" />
           ) : null}
           {cta ? (
-            <Reveal immediate delay={1}>
-              <SectionCta cta={cta} />
-            </Reveal>
+            <SectionCta cta={cta} />
           ) : null}
         </div>
         {hat ? <HatHero className="order-1 mx-auto size-72 sm:size-96 md:order-2 md:size-[min(36rem,44vw)]" /> : null}

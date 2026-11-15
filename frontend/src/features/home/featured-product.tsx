@@ -2,7 +2,6 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { ParallaxImage } from "@/components/shared/parallax-image";
-import { Reveal } from "@/components/shared/reveal";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
@@ -22,7 +21,7 @@ export function FeaturedProduct({ card, headingId = "featured-heading" }: { card
     <section aria-labelledby={headingId} className="container-page py-16 md:py-24">
       <Link href={`/products/${card.slug}`} className="group grid gap-8 outline-offset-8 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-16">
         <ParallaxImage image={{ ...card.image, alt: card.image.alt || card.name }} hover={card.hover_image} sizes={FEATURED_SIZES} className="aspect-[4/5] sm:aspect-[5/4] lg:aspect-[4/5]" />
-        <Reveal delay={0.15} className="flex flex-col items-start gap-5 lg:pl-6">
+        <div className="flex flex-col items-start gap-5 lg:pl-6">
           <h2 id={headingId} className="font-luxe text-[clamp(2.25rem,5vw,4.5rem)] leading-[1.02] font-light text-balance text-ink">
             {card.name}
           </h2>
@@ -39,7 +38,7 @@ export function FeaturedProduct({ card, headingId = "featured-heading" }: { card
           <span className="mt-4 inline-flex size-12 items-center justify-center border border-foreground text-foreground transition-colors duration-(--duration-base) group-hover:bg-foreground group-hover:text-background">
             <ArrowUpRight aria-hidden className="size-4 transition-transform duration-(--duration-base) ease-(--ease-soft) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </span>
-        </Reveal>
+        </div>
       </Link>
     </section>
   );

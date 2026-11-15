@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Reveal } from "@/components/shared/reveal";
+import { HeadingRise } from "@/components/shared/heading-rise";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
@@ -200,12 +200,10 @@ export function TrendingRail({ rail }: { rail: Trending }) {
 
   return (
     <section aria-labelledby="trending-heading" className="container-page py-16 md:py-24">
-      <Reveal className="mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
+      <div className="container-page mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
         {rail.eyebrow ? <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{rail.eyebrow}</p> : null}
-        <h2 id="trending-heading" className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink">
-          {rail.heading}
-        </h2>
-      </Reveal>
+        <HeadingRise as="h2" id="trending-heading" text={rail.heading} className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink" />
+      </div>
       <div
         ref={stage}
         role="group"

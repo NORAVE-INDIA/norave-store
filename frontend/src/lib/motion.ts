@@ -17,8 +17,3 @@ export const stagger = {
   /** between neighbouring cards */
   card: 0.08,
 } as const;
-
-export const fadeUp = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0 },
-} as const;
