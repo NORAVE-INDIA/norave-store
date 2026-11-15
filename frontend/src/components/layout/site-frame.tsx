@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { Analytics } from "@/components/analytics/analytics";
+import { BagDrawer } from "@/features/bag/bag-drawer";
 import { BagProvider } from "@/features/bag/bag-provider";
 import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
@@ -46,6 +47,7 @@ export function SiteFrame({ site, children, counted = true }: { site: Site; chil
         {children}
       </main>
       <SiteFooter site={site} />
+      <BagDrawer />
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
         // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in

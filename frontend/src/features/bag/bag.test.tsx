@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bag, BagLine } from "@/lib/api/bag";
 
 import { AddToBag } from "./add-to-bag";
-import { BagButton, noteWords } from "./bag-drawer";
+import { BagButton, BagDrawer, noteWords } from "./bag-drawer";
 import { BagProvider } from "./bag-provider";
 
 const line = (over: Partial<BagLine> = {}): BagLine => ({
@@ -38,6 +38,8 @@ function Page({ variant = "aaaaaaaa-0000-4000-8000-000000000001" }: { variant?: 
   return (
     <BagProvider>
       <BagButton />
+      <BagButton />
+      <BagDrawer />
       <AddToBag variantId={variant} soldOut={false} />
     </BagProvider>
   );
@@ -66,10 +68,12 @@ describe("the bag", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add to bag" }));
     expect(f).toHaveBeenCalledWith("/api/bag", expect.objectContaining({ method: "POST", body: JSON.stringify({ variant: "aaaaaaaa-0000-4000-8000-000000000001", quantity: 1 }) }));
     const dialog = await screen.findByRole("dialog");
+    // Two bag buttons (phone and computer layouts), one drawer.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(within(dialog).getByText("Ranch Felt Cowboy Hat")).toBeInTheDocument();
     expect(within(dialog).getAllByText("₹3,499").length).toBeGreaterThan(0);
     // The open bag hides the page behind it from screen readers, the bag button included.
-    expect(screen.getByRole("button", { name: "Bag, 1 piece", hidden: true })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Bag, 1 piece", hidden: true })).toHaveLength(2);
   });
 
   it("changes a quantity at once, and puts it back with the store's words when refused", async () => {
@@ -80,11 +84,11 @@ describe("the bag", () => {
       .mockResolvedValueOnce(answer({ error: { code: "NOT_FOUND", message: "That is not in your bag any more." } }, 404));
     vi.stubGlobal("fetch", f);
     render(<Page />);
-    await userEvent.click(await screen.findByRole("button", { name: "Bag, 1 piece" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
     await userEvent.click(screen.getByRole("button", { name: "One more Ranch Felt Cowboy Hat" }));
     expect(f).toHaveBeenLastCalledWith("/api/bag/lines/bbbbbbbb-0000-4000-8000-000000000001", expect.objectContaining({ method: "PATCH" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That is not in your bag any more.");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Bag, 1 piece", hidden: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Bag, 1 piece", hidden: true })).toHaveLength(2));
   });
 
   it("removes a line", async () => {
@@ -92,7 +96,7 @@ describe("the bag", () => {
     const f = vi.fn().mockResolvedValueOnce(answer(bagOf([line()]))).mockResolvedValueOnce(answer(bagOf([])));
     vi.stubGlobal("fetch", f);
     render(<Page />);
-    await userEvent.click(await screen.findByRole("button", { name: "Bag, 1 piece" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
     await userEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(f).toHaveBeenLastCalledWith("/api/bag/lines/bbbbbbbb-0000-4000-8000-000000000001", expect.objectContaining({ method: "DELETE" }));
     expect(await screen.findByText("Your bag is empty.")).toBeInTheDocument();

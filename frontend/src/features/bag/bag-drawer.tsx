@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { BagLine } from "@/lib/api/bag";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
@@ -28,24 +28,34 @@ function useWide(): boolean {
   );
 }
 
-/** The bag in the top bar: shown once the bag has something in it, with the number of pieces. It opens the bag. */
+/**
+ * The bag in the top bar: shown once the bag has something in it, with the number of pieces. It only opens the bag;
+ * the drawer itself is drawn once for the page (BagDrawer), because the header draws its buttons twice (phone and
+ * computer layouts, one hidden).
+ */
 export function BagButton() {
   const { data } = useBag();
+  const { setOpen } = useBagUi();
+  const count = data?.count ?? 0;
+  if (count === 0 && (data?.lines.length ?? 0) === 0) return null;
+  return (
+    <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={ICON_BUTTON} onClick={() => setOpen(true)}>
+      <ShoppingBag aria-hidden className="size-5" strokeWidth={1.5} />
+      {count > 0 ? (
+        <span aria-hidden className="absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full bg-ink px-1 text-[0.6rem] leading-4 text-background tabular-nums">
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** The bag drawer, once per page: from the right on a computer, up from the bottom on a phone. */
+export function BagDrawer() {
   const { open, setOpen } = useBagUi();
   const wide = useWide();
-  const count = data?.count ?? 0;
-  const lines = data?.lines ?? [];
-  if (count === 0 && lines.length === 0 && !open) return null;
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={ICON_BUTTON}>
-        <ShoppingBag aria-hidden className="size-5" strokeWidth={1.5} />
-        {count > 0 ? (
-          <span aria-hidden className="absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full bg-ink px-1 text-[0.6rem] leading-4 text-background tabular-nums">
-            {count}
-          </span>
-        ) : null}
-      </SheetTrigger>
       <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-md" : "max-h-[85dvh]")}>
         <BagPanel />
       </SheetContent>
