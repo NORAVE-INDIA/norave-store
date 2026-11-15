@@ -199,7 +199,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
   const current = active === null ? null : items[active];
 
   return (
-    <section aria-labelledby="trending-heading" className="container-page py-16 md:py-24">
+    <section aria-labelledby="trending-heading" className="w-full overflow-x-clip py-16 md:py-24">
       <div className="container-page mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
         {rail.eyebrow ? <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{rail.eyebrow}</p> : null}
         <HeadingRise as="h2" id="trending-heading" text={rail.heading} className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink" />
@@ -221,7 +221,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
           if (e.pointerType === "mouse" && pointer.current.id < 0 && !state.current.layout.carousel) choose(null);
         }}
         className={cn(
-          "relative h-[clamp(22rem,46vw,36rem)] w-full cursor-pointer touch-pan-y select-none outline-none",
+          "relative h-[clamp(30rem,68vw,52rem)] w-full cursor-pointer touch-pan-y select-none outline-none",
           "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground",
         )}
       >
