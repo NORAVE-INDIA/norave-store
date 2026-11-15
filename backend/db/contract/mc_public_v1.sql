@@ -101,7 +101,8 @@ CREATE TABLE catalog_public.products_v1 (
   slug text,
   name text,
   description text,
-  updated_at timestamp with time zone
+  updated_at timestamp with time zone,
+  sell_state text
 );
 
 CREATE TABLE catalog_public.trending_v1 (

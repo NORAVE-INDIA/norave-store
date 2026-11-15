@@ -124,3 +124,12 @@ func TestCursorRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestSellStateKeepsKnownStates(t *testing.T) {
+	cases := map[string]string{"notify": SellNotify, "preorder": SellPreorder, "ready": SellReady, "": SellNotify, "sale": SellNotify}
+	for in, want := range cases {
+		if got := sellState(in); got != want {
+			t.Errorf("sellState(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

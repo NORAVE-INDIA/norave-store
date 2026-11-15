@@ -111,7 +111,7 @@ func (q *Queries) GetProductLegal(ctx context.Context, id pgtype.UUID) (CatalogP
 }
 
 const listCollectionProducts = `-- name: ListCollectionProducts :many
-SELECT p.id, p.slug, p.name
+SELECT p.id, p.slug, p.name, coalesce(p.sell_state, 'notify')::text AS sell_state
 FROM catalog_public.collection_products_v1 cp
 JOIN catalog_public.products_v1 p ON p.id = cp.product_id
 WHERE cp.collection_id = $1::uuid
@@ -121,9 +121,10 @@ LIMIT 500
 `
 
 type ListCollectionProductsRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Slug *string     `json:"slug"`
-	Name *string     `json:"name"`
+	ID        pgtype.UUID `json:"id"`
+	Slug      *string     `json:"slug"`
+	Name      *string     `json:"name"`
+	SellState string      `json:"sell_state"`
 }
 
 // The live products of one collection that have something to buy, in the owner's order. Capped at 500.
@@ -136,7 +137,12 @@ func (q *Queries) ListCollectionProducts(ctx context.Context, collectionID pgtyp
 	items := []ListCollectionProductsRow{}
 	for rows.Next() {
 		var i ListCollectionProductsRow
-		if err := rows.Scan(&i.ID, &i.Slug, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Name,
+			&i.SellState,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -269,7 +275,7 @@ func (q *Queries) SearchCollections(ctx context.Context, pattern string) ([]Sear
 }
 
 const searchProducts = `-- name: SearchProducts :many
-SELECT id, slug, name
+SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE name ILIKE $1::text ESCAPE '\'
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
@@ -283,9 +289,10 @@ type SearchProductsParams struct {
 }
 
 type SearchProductsRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Slug *string     `json:"slug"`
-	Name *string     `json:"name"`
+	ID        pgtype.UUID `json:"id"`
+	Slug      *string     `json:"slug"`
+	Name      *string     `json:"name"`
+	SellState string      `json:"sell_state"`
 }
 
 // Live buyable products whose name holds the text (the caller escapes it into a pattern), names that start with it
@@ -299,7 +306,12 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 	items := []SearchProductsRow{}
 	for rows.Next() {
 		var i SearchProductsRow
-		if err := rows.Scan(&i.ID, &i.Slug, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Name,
+			&i.SellState,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

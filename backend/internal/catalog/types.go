@@ -12,6 +12,21 @@ import (
 	"strings"
 )
 
+// Selling states Mission Control sets on a product. A product with no state yet is Notify me.
+const (
+	SellNotify   = "notify"
+	SellPreorder = "preorder"
+	SellReady    = "ready"
+)
+
+// sellState keeps a published state to the three known ones; anything else is Notify me.
+func sellState(s string) string {
+	if s == SellPreorder || s == SellReady {
+		return s
+	}
+	return SellNotify
+}
+
 // Stock states shoppers see. Exact counts are never exposed.
 const (
 	InStock  = "in_stock"
@@ -45,6 +60,8 @@ type Card struct {
 	Image      *Image `json:"image"`
 	HoverImage *Image `json:"hover_image"`
 	Stock      string `json:"stock"`
+	// SellState is notify (Notify me, not open yet), preorder or ready (ready to ship).
+	SellState string `json:"sell_state"`
 }
 
 // Variant is one size and colour of a product.
@@ -105,6 +122,8 @@ type Product struct {
 	PricePaise  int64           `json:"price_paise"`
 	MRPPaise    *int64          `json:"mrp_paise"`
 	Stock       string          `json:"stock"`
+	// SellState is notify (Notify me, not open yet), preorder or ready (ready to ship).
+	SellState string `json:"sell_state"`
 }
 
 // ListResponse is the payload of GET /v1/products.

@@ -78,7 +78,7 @@ func (s *Service) search(ctx context.Context, q string, limit int) (SearchRespon
 	}
 	for _, r := range rows {
 		if vs := variants[r.ID]; len(vs) > 0 {
-			out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), vs, images[r.ID]))
+			out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID]))
 		}
 	}
 	return out, nil

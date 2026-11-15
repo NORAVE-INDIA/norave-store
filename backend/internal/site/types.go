@@ -27,6 +27,7 @@ type Site struct {
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
 	Notice       Notice        `json:"notice"`
+	Notify       Notify        `json:"notify"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -46,6 +47,15 @@ type Notice struct {
 	Text  string `json:"text"`
 	Allow string `json:"allow"`
 	Day   string `json:"day"`
+}
+
+// Notify is the words of the Notify me button on a product or collection that is not open yet: the button, the line
+// (Markdown) that says how the details are used, and the thank you line. Empty strings when Mission Control has not
+// published them, and the website then uses its own words.
+type Notify struct {
+	Button string `json:"button"`
+	Line   string `json:"line"`
+	Done   string `json:"done"`
 }
 
 // Announcement is the thin bar above the header. Its text is a Markdown line (bold and italic). Hidden marks a bar

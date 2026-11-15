@@ -133,7 +133,7 @@ func (s *Service) list(ctx context.Context, limit int, cursor string) (ListRespo
 		if len(vs) == 0 {
 			continue
 		}
-		out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), vs, images[r.ID]))
+		out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID]))
 	}
 	return out, nil
 }
@@ -178,13 +178,14 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
 		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
+		SellState: sellState(row.SellState),
 	}}, nil
 }
 
 // buildCard is one product in a list: the starting price over all its variants and its first two pictures.
-func buildCard(slug, name string, vs []Variant, imgs []Image) Card {
+func buildCard(slug, name, state string, vs []Variant, imgs []Image) Card {
 	price, mrp := startingPrice(vs)
-	c := Card{Slug: slug, Name: name, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs)}
+	c := Card{Slug: slug, Name: name, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs), SellState: sellState(state)}
 	if len(imgs) > 0 {
 		c.Image = &imgs[0]
 		if len(imgs) > 1 {

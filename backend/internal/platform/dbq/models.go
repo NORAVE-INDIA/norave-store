@@ -141,6 +141,7 @@ type CatalogPublicProductsV1 struct {
 	Name        *string            `json:"name"`
 	Description *string            `json:"description"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	SellState   *string            `json:"sell_state"`
 }
 
 type CatalogPublicTrendingV1 struct {
@@ -181,6 +182,21 @@ type CommerceCustomer struct {
 	AnonymisedAt pgtype.Timestamptz `json:"anonymised_at"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ContactOk    bool               `json:"contact_ok"`
+	FirstVisitID pgtype.UUID        `json:"first_visit_id"`
+}
+
+type CommerceCustomerToken struct {
+	TokenHash  []byte             `json:"token_hash"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceCustomerVisitor struct {
+	VisitorID  string             `json:"visitor_id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	LinkedAt   pgtype.Timestamptz `json:"linked_at"`
 }
 
 type CommerceInternalEvent struct {
@@ -197,6 +213,16 @@ type CommerceInternalNonce struct {
 	Nonce     string             `json:"nonce"`
 	KeyID     string             `json:"key_id"`
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceListJoin struct {
+	ID         pgtype.UUID        `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	ListKind   string             `json:"list_kind"`
+	ListID     pgtype.UUID        `json:"list_id"`
+	VisitID    pgtype.UUID        `json:"visit_id"`
+	JoinedAt   pgtype.Timestamptz `json:"joined_at"`
+	ToldAt     pgtype.Timestamptz `json:"told_at"`
 }
 
 type CommerceOrder struct {

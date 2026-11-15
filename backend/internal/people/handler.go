@@ -1,0 +1,61 @@
+package people
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+)
+
+// MaxBodyBytes is the largest join request accepted.
+const MaxBodyBytes = 4 << 10
+
+// joinsPerMinute is the limit per address on joining, tighter than the general one.
+const joinsPerMinute = 20
+
+// Handler answers POST /v1/notify.
+type Handler struct{ Service *Service }
+
+// Routes registers the join endpoint under /v1 with its own tighter rate limit.
+func Routes(r chi.Router, h *Handler) {
+	r.With(httpapi.RateLimit(joinsPerMinute)).Post("/notify", h.notify)
+}
+
+type body struct {
+	List    ListRef `json:"list" validate:"required"`
+	Contact string  `json:"contact" validate:"max=300"`
+	Token   string  `json:"token" validate:"max=100"`
+	Visit   string  `json:"visit" validate:"max=40"`
+	Visitor string  `json:"visitor" validate:"max=80"`
+	Consent string  `json:"consent" validate:"omitempty,oneof=all day"`
+	Website string  `json:"website" validate:"max=300"`
+}
+
+func (h *Handler) notify(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var b body
+	if !httpapi.Decode(w, r, &b) {
+		return
+	}
+	res, err := h.Service.Join(r.Context(), Request(b))
+	switch {
+	case errors.Is(err, ErrBadContact):
+		httpapi.Error(w, r, http.StatusBadRequest, "VALIDATION", "Please check the highlighted fields.",
+			map[string]string{"contact": ContactMessage})
+	case errors.Is(err, ErrContactNeeded):
+		httpapi.Error(w, r, http.StatusUnauthorized, "CONTACT_NEEDED", "Please enter your mobile number or email.", nil)
+	case errors.Is(err, ErrListNotFound):
+		httpapi.Error(w, r, http.StatusNotFound, "LIST_NOT_FOUND", "We could not find that list.", nil)
+	case errors.Is(err, ErrListClosed):
+		httpapi.Error(w, r, http.StatusConflict, "LIST_CLOSED", "This is open now, so there is no list to join.", nil)
+	case err != nil:
+		httpapi.Internal(w, r, err)
+	case !res.Saved:
+		httpapi.JSON(w, http.StatusAccepted, Result{})
+	default:
+		w.Header().Set("Cache-Control", "no-store")
+		httpapi.JSON(w, http.StatusOK, res)
+	}
+}

@@ -1,7 +1,7 @@
 -- name: ListCatalogProducts :many
 -- One page of live products, ordered by name then id. The first page passes an
 -- empty name and the nil uuid, which sort before every real product.
-SELECT id, slug, name, description
+SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE (name, id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::uuid)
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
@@ -11,7 +11,7 @@ LIMIT sqlc.arg(page_size)::int;
 -- name: GetCatalogProductBySlug :one
 -- Products with no variants have no price, so the store does not show them. The search title and description
 -- the owner wrote in Mission Control come along, empty when there are none.
-SELECT p.id, p.slug, p.name, p.description,
+SELECT p.id, p.slug, p.name, p.description, coalesce(p.sell_state, 'notify')::text AS sell_state,
        coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description
 FROM catalog_public.products_v1 p
 LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
@@ -47,7 +47,7 @@ ORDER BY position, id;
 
 -- name: ListCatalogProductsByIDs :many
 -- Live products by id, for the pieces worn in a look.
-SELECT id, slug, name
+SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE id = ANY(sqlc.arg(ids)::uuid[])
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id);

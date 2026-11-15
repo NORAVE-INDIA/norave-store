@@ -1,0 +1,221 @@
+package people
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// fakeStore is an in memory Store, so the rules and the handler run without a database. Closed lists, which the
+// database tests cannot make, are covered here.
+type fakeStore struct {
+	lists   map[string]List // kind/slug
+	people  map[string]Person
+	tokens  map[string]string // hash -> person id
+	joins   map[string]bool
+	events  []string
+	links   map[string]string
+	visits  map[string]bool
+	txCount int
+}
+
+func newFake() *fakeStore {
+	return &fakeStore{
+		lists:  map[string]List{"product/open": {ID: "p1", Open: true}, "product/shut": {ID: "p2", Open: false}, "collection/c": {ID: "c1", Open: true}},
+		people: map[string]Person{}, tokens: map[string]string{}, joins: map[string]bool{}, links: map[string]string{},
+		visits: map[string]bool{"11111111-1111-4111-8111-111111111111": true},
+	}
+}
+
+func (f *fakeStore) InTx(_ context.Context, fn func(Tx) error) error {
+	f.txCount++
+	return fn(f) // a failed join in the fake leaves what it wrote, so tests check refusals happen before writes
+}
+func (f *fakeStore) FindList(_ context.Context, kind, slug string) (List, bool, error) {
+	l, ok := f.lists[kind+"/"+slug]
+	return l, ok, nil
+}
+func (f *fakeStore) PersonByContact(_ context.Context, c Contact) (Person, bool, error) {
+	p, ok := f.people[c.Value]
+	return p, ok, nil
+}
+func (f *fakeStore) PersonByToken(_ context.Context, h []byte) (Person, bool, error) {
+	id, ok := f.tokens[string(h)]
+	if !ok {
+		return Person{}, false, nil
+	}
+	for _, p := range f.people {
+		if p.ID == id {
+			return p, true, nil
+		}
+	}
+	return Person{}, false, nil
+}
+func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, error) {
+	p := Person{ID: "u" + c.Value}
+	if c.Kind == Phone {
+		p.Phone = c.Value
+	} else {
+		p.Email = c.Value
+	}
+	f.people[c.Value] = p
+	return p, nil
+}
+func (f *fakeStore) MarkContactOK(context.Context, string) error { return nil }
+func (f *fakeStore) AddJoin(_ context.Context, person, kind, list, _ string) (bool, error) {
+	k := person + kind + list
+	if f.joins[k] {
+		return false, nil
+	}
+	f.joins[k] = true
+	return true, nil
+}
+func (f *fakeStore) AddToken(_ context.Context, person string, h []byte, _ time.Time) error {
+	f.tokens[string(h)] = person
+	return nil
+}
+func (f *fakeStore) DropToken(_ context.Context, h []byte) error {
+	delete(f.tokens, string(h))
+	return nil
+}
+func (f *fakeStore) LinkVisitor(_ context.Context, v, p string) error {
+	f.links[v] = p
+	return nil
+}
+func (f *fakeStore) VisitKnown(_ context.Context, id string) (bool, error) { return f.visits[id], nil }
+func (f *fakeStore) AddJoinEvent(_ context.Context, _, kind, slug string, _ time.Time) error {
+	f.events = append(f.events, kind+"/"+slug)
+	return nil
+}
+
+func TestJoinRules(t *testing.T) {
+	cases := []struct {
+		name string
+		req  Request
+		want error
+	}{
+		{"closed product", Request{List: ListRef{KindProduct, "shut"}, Contact: "9000000001"}, ErrListClosed},
+		{"missing list", Request{List: ListRef{KindProduct, "nope"}, Contact: "9000000001"}, ErrListNotFound},
+		{"bad slug", Request{List: ListRef{KindProduct, "Not A Slug"}, Contact: "9000000001"}, ErrListNotFound},
+		{"bad kind", Request{List: ListRef{"order", "open"}, Contact: "9000000001"}, ErrListNotFound},
+		{"bad number", Request{List: ListRef{KindProduct, "open"}, Contact: "12345"}, ErrBadContact},
+		{"one tap with nothing", Request{List: ListRef{KindProduct, "open"}}, ErrContactNeeded},
+		{"one tap with an unknown token", Request{List: ListRef{KindProduct, "open"}, Token: strings.Repeat("A", 43)}, ErrContactNeeded},
+		{"one tap with a short token", Request{List: ListRef{KindProduct, "open"}, Token: "short"}, ErrContactNeeded},
+	}
+	for _, c := range cases {
+		f := newFake()
+		_, err := (&Service{Store: f}).Join(context.Background(), c.req)
+		if !errors.Is(err, c.want) {
+			t.Errorf("%s: err = %v, want %v", c.name, err, c.want)
+		}
+		if len(f.people) != 0 || len(f.joins) != 0 {
+			t.Errorf("%s: a refused join saved something", c.name)
+		}
+	}
+}
+
+func TestJoinFlow(t *testing.T) {
+	f := newFake()
+	svc := &Service{Store: f, Now: func() time.Time { return time.Date(2026, 11, 15, 20, 0, 0, 0, time.UTC) }}
+	ctx := context.Background()
+	visit := "11111111-1111-4111-8111-111111111111"
+	first, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "98765 43210", Visit: visit, Visitor: "abcdefghijklmnopqrstu", Consent: "all"})
+	if err != nil || !first.Joined || first.Already || first.Token == "" || first.Contact != "+91 98••• ••210" {
+		t.Fatalf("first = %+v, %v", first, err)
+	}
+	if len(f.events) != 1 || f.links["abcdefghijklmnopqrstu"] == "" {
+		t.Errorf("events %v, links %v", f.events, f.links)
+	}
+	again, _ := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Token: first.Token, Visit: visit})
+	if !again.Already || len(f.events) != 1 {
+		t.Errorf("double join = %+v, events %v", again, f.events)
+	}
+	tap, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Token: again.Token})
+	if err != nil || !tap.Joined || tap.Token != "" {
+		t.Fatalf("one tap = %+v, %v", tap, err)
+	}
+	// No visitor number is tied without Allow.
+	f2 := newFake()
+	if _, err := (&Service{Store: f2}).Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Visitor: "abcdefghijklmnopqrstu", Consent: "day"}); err != nil || len(f2.links) != 0 {
+		t.Errorf("visitor linked without Allow: %v %v", f2.links, err)
+	}
+}
+
+func TestHoneypot(t *testing.T) {
+	f := newFake()
+	res, err := (&Service{Store: f}).Join(context.Background(), Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Website: "x"})
+	if err != nil || res.Saved || f.txCount != 0 {
+		t.Errorf("honeypot = %+v, %v, transactions %d", res, err, f.txCount)
+	}
+}
+
+func TestTokenExpiry(t *testing.T) {
+	// 11:00 PM IST on 15 Nov is 5:30 PM UTC; midnight IST that night is 6:30 PM UTC.
+	now := time.Date(2026, 11, 15, 17, 30, 0, 0, time.UTC)
+	if got, want := TokenExpiry(now, "day"), time.Date(2026, 11, 15, 18, 30, 0, 0, time.UTC); !got.Equal(want) {
+		t.Errorf("day expiry = %v, want %v", got, want)
+	}
+	if got := TokenExpiry(now, ""); !got.Equal(time.Date(2026, 11, 15, 18, 30, 0, 0, time.UTC)) {
+		t.Errorf("no answer expiry = %v", got)
+	}
+	if got := TokenExpiry(now, "all"); got.Sub(now) != 365*24*time.Hour {
+		t.Errorf("all expiry = %v", got)
+	}
+}
+
+func TestHandlerAnswers(t *testing.T) {
+	f := newFake()
+	r := chi.NewRouter()
+	r.Route("/v1", func(r chi.Router) { Routes(r, &Handler{Service: &Service{Store: f}}) })
+	post := func(body string) (int, map[string]any) {
+		req := httptest.NewRequest(http.MethodPost, "/v1/notify", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		var out map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out
+	}
+	cases := []struct {
+		body string
+		code int
+		err  string
+	}{
+		{`{"list":{"kind":"product","slug":"open"},"contact":"9876543210"}`, 200, ""},
+		{`{"list":{"kind":"product","slug":"open"},"contact":"9876543210","website":"x"}`, 202, ""},
+		{`{"list":{"kind":"product","slug":"open"},"contact":"12"}`, 400, "VALIDATION"},
+		{`{"list":{"kind":"product","slug":"open"}}`, 401, "CONTACT_NEEDED"},
+		{`{"list":{"kind":"product","slug":"nope"},"contact":"9876543210"}`, 404, "LIST_NOT_FOUND"},
+		{`{"list":{"kind":"product","slug":"shut"},"contact":"9876543210"}`, 409, "LIST_CLOSED"},
+		{`{"list":{"kind":"product","slug":"open"},"contact":"9876543210","list_join":true}`, 400, "BAD_JSON"},
+		{`{"list":{"kind":"product","slug":"open"},"contact":"9876543210","consent":"maybe"}`, 422, "VALIDATION"},
+		{`not json`, 400, "BAD_JSON"},
+	}
+	for _, c := range cases {
+		code, out := post(c.body)
+		if code != c.code {
+			t.Errorf("%s: status %d, want %d", c.body, code, c.code)
+		}
+		if c.err != "" {
+			e, _ := out["error"].(map[string]any)
+			if e["code"] != c.err {
+				t.Errorf("%s: code %v, want %s", c.body, e["code"], c.err)
+			}
+		}
+	}
+	code, out := post(`{"list":{"kind":"product","slug":"open"},"contact":"9876543211"}`)
+	if code != 200 || out["contact"] != "+91 98••• ••211" || out["joined"] != true {
+		t.Errorf("answer = %d %v", code, out)
+	}
+	code, out = post(`{"list":{"kind":"product","slug":"open"},"contact":"12"}`)
+	if f := out["error"].(map[string]any)["fields"].(map[string]any); code != 400 || f["contact"] != ContactMessage {
+		t.Errorf("fields = %v", f)
+	}
+}

@@ -93,6 +93,9 @@ func rateLimit(perMin int) func(http.Handler) http.Handler {
 	return limitBy(perMin, func(r *http.Request) string { return logging.ClientIP(r) })
 }
 
+// RateLimit is a per address limit a single route can add on top of the general one.
+func RateLimit(perMin int) func(http.Handler) http.Handler { return rateLimit(perMin) }
+
 // internalRateLimit is the limit on /internal/v1. These calls skip the origin lock, so the forwarding
 // headers cannot be trusted there: the limit is keyed on the connection's own address.
 func internalRateLimit(perMin int) func(http.Handler) http.Handler {

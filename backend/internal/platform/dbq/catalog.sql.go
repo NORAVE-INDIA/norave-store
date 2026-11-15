@@ -12,7 +12,7 @@ import (
 )
 
 const getCatalogProductBySlug = `-- name: GetCatalogProductBySlug :one
-SELECT p.id, p.slug, p.name, p.description,
+SELECT p.id, p.slug, p.name, p.description, coalesce(p.sell_state, 'notify')::text AS sell_state,
        coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description
 FROM catalog_public.products_v1 p
 LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
@@ -25,6 +25,7 @@ type GetCatalogProductBySlugRow struct {
 	Slug           *string     `json:"slug"`
 	Name           *string     `json:"name"`
 	Description    *string     `json:"description"`
+	SellState      string      `json:"sell_state"`
 	SeoTitle       string      `json:"seo_title"`
 	SeoDescription string      `json:"seo_description"`
 }
@@ -39,6 +40,7 @@ func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (Ge
 		&i.Slug,
 		&i.Name,
 		&i.Description,
+		&i.SellState,
 		&i.SeoTitle,
 		&i.SeoDescription,
 	)
@@ -106,7 +108,7 @@ func (q *Queries) ListCatalogImages(ctx context.Context, productIds []pgtype.UUI
 }
 
 const listCatalogProducts = `-- name: ListCatalogProducts :many
-SELECT id, slug, name, description
+SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE (name, id) > ($1::text, $2::uuid)
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
@@ -125,6 +127,7 @@ type ListCatalogProductsRow struct {
 	Slug        *string     `json:"slug"`
 	Name        *string     `json:"name"`
 	Description *string     `json:"description"`
+	SellState   string      `json:"sell_state"`
 }
 
 // One page of live products, ordered by name then id. The first page passes an
@@ -143,6 +146,7 @@ func (q *Queries) ListCatalogProducts(ctx context.Context, arg ListCatalogProduc
 			&i.Slug,
 			&i.Name,
 			&i.Description,
+			&i.SellState,
 		); err != nil {
 			return nil, err
 		}
@@ -155,16 +159,17 @@ func (q *Queries) ListCatalogProducts(ctx context.Context, arg ListCatalogProduc
 }
 
 const listCatalogProductsByIDs = `-- name: ListCatalogProductsByIDs :many
-SELECT id, slug, name
+SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE id = ANY($1::uuid[])
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
 `
 
 type ListCatalogProductsByIDsRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Slug *string     `json:"slug"`
-	Name *string     `json:"name"`
+	ID        pgtype.UUID `json:"id"`
+	Slug      *string     `json:"slug"`
+	Name      *string     `json:"name"`
+	SellState string      `json:"sell_state"`
 }
 
 // Live products by id, for the pieces worn in a look.
@@ -177,7 +182,12 @@ func (q *Queries) ListCatalogProductsByIDs(ctx context.Context, ids []pgtype.UUI
 	items := []ListCatalogProductsByIDsRow{}
 	for rows.Next() {
 		var i ListCatalogProductsByIDsRow
-		if err := rows.Scan(&i.ID, &i.Slug, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Name,
+			&i.SellState,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

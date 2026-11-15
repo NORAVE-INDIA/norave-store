@@ -22,6 +22,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -68,6 +69,7 @@ func run() error {
 	var siteDB site.Reader
 	var drafts pages.DraftReader
 	var counter *visits.Service
+	var joiner *people.Service
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -85,6 +87,7 @@ func run() error {
 		drafts = dbq.New(pool)
 		events = internalcall.NewPGStore(pool)
 		counter = &visits.Service{Store: visits.PGStore{Pool: pool}, OwnHosts: ownHosts(cfg.PublicBaseURL)}
+		joiner = &people.Service{Store: people.PGStore{Pool: pool}}
 		if cfg.StoreSecretsKey == "" {
 			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
@@ -115,6 +118,9 @@ func run() error {
 			pages.PreviewRoutes(r, cfg.InternalKeys, drafts, cfg.MediaBaseURL, time.Now)
 			if counter != nil {
 				visits.Routes(r, &visits.Handler{Service: counter})
+			}
+			if joiner != nil {
+				people.Routes(r, &people.Handler{Service: joiner})
 			}
 			if products != nil {
 				catalog.Routes(r, products)

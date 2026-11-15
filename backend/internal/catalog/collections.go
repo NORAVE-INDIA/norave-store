@@ -38,6 +38,9 @@ type CollectionHead struct {
 	SEOTitle       string `json:"seo_title"`
 	SEODescription string `json:"seo_description"`
 	Cover          *Image `json:"cover"`
+	// CanJoin is true while no product in the collection can be reserved or bought (none is Pre-order or Ready to
+	// ship), so the collection has its own Notify me list.
+	CanJoin bool `json:"can_join"`
 }
 
 // CollectionPage is the payload of GET /v1/collections/{slug}.
@@ -145,12 +148,16 @@ func (s *Service) loadCollection(ctx context.Context, slug string) (*collectionD
 		SEOTitle: str(row.SeoTitle), SEODescription: str(row.SeoDescription),
 		Cover: buildLookImage(s.mediaBase, str(row.CoverAlt), num(row.CoverWidth), num(row.CoverHeight), row.CoverVariants),
 	}}
+	d.head.CanJoin = true
 	for _, m := range members {
 		vs := variants[m.ID]
 		if len(vs) == 0 {
 			continue
 		}
-		it := item{card: buildCard(str(m.Slug), str(m.Name), vs, images[m.ID]), id: uuidString(m.ID), pos: len(d.items)}
+		if st := sellState(m.SellState); st != SellNotify {
+			d.head.CanJoin = false
+		}
+		it := item{card: buildCard(str(m.Slug), str(m.Name), m.SellState, vs, images[m.ID]), id: uuidString(m.ID), pos: len(d.items)}
 		for _, v := range vs {
 			f := variantFact{size: v.Size, soldOut: v.Stock == SoldOut}
 			if v.Colour != nil {

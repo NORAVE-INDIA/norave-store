@@ -295,3 +295,16 @@ func TestDecodeNotice(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeNotify(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"notify":{"button":"Tell me","line":"We **only** tell you.","done":"Done."}}`))
+	if err != nil || s.Notify != (Notify{Button: "Tell me", Line: "We **only** tell you.", Done: "Done."}) {
+		t.Errorf("notify = %+v, err %v", s.Notify, err)
+	}
+	// Published before the words existed: empty strings, never null.
+	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	out, _ := json.Marshal(s.Notify)
+	if err != nil || string(out) != `{"button":"","line":"","done":""}` {
+		t.Errorf("missing notify = %s, err %v", out, err)
+	}
+}

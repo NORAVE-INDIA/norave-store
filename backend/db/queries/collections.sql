@@ -11,7 +11,7 @@ WHERE slug = $1;
 
 -- name: ListCollectionProducts :many
 -- The live products of one collection that have something to buy, in the owner's order. Capped at 500.
-SELECT p.id, p.slug, p.name
+SELECT p.id, p.slug, p.name, coalesce(p.sell_state, 'notify')::text AS sell_state
 FROM catalog_public.collection_products_v1 cp
 JOIN catalog_public.products_v1 p ON p.id = cp.product_id
 WHERE cp.collection_id = sqlc.arg(collection_id)::uuid
@@ -29,7 +29,7 @@ GROUP BY cp.collection_id;
 -- name: SearchProducts :many
 -- Live buyable products whose name holds the text (the caller escapes it into a pattern), names that start with it
 -- first. Capped at 200.
-SELECT id, slug, name
+SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE name ILIKE sqlc.arg(pattern)::text ESCAPE '\'
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)

@@ -108,7 +108,7 @@ func (s *Service) trending(ctx context.Context) (Trending, error) {
 			continue
 		}
 		price, mrp := startingPrice(vs)
-		it := TrendingItem{Card: Card{Slug: str(n.Slug), Name: str(n.Name), PricePaise: price, MRPPaise: mrp, Stock: productStock(vs)}, Sizes: []string{}, Rail: cutouts[n.ID]}
+		it := TrendingItem{Card: Card{Slug: str(n.Slug), Name: str(n.Name), PricePaise: price, MRPPaise: mrp, Stock: productStock(vs), SellState: sellState(n.SellState)}, Sizes: []string{}, Rail: cutouts[n.ID]}
 		if imgs := images[n.ID]; len(imgs) > 0 {
 			it.Image = &imgs[0]
 			if len(imgs) > 1 {
