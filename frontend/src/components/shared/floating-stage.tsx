@@ -3,26 +3,32 @@
 import { AnimatePresence, domAnimation, LazyMotion, m, useInView, useReducedMotion } from "motion/react";
 import { type PointerEvent, useRef, useState } from "react";
 
+import { LoupeLens } from "@/components/shared/loupe-lens";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
+import { throughStore } from "@/lib/media-url";
+import { loupeZoom, type LoupeView } from "@/lib/upscale/loupe-upscaler";
 import { cn } from "@/lib/utils";
 
-/** How much the loupe magnifies. */
+/** The most the loupe magnifies; a photo without the detail for it gets less (see loupeZoom). */
 export const LOUPE_ZOOM = 2.4;
+
+function largest(image: Img) {
+  return [...image.sources].sort((a, b) => b.width - a.width)[0] ?? null;
+}
 
 /** The largest version of a photo, for the loupe to read the leather from. */
 export function largestSource(image: Img): string | null {
-  const best = [...image.sources].sort((a, b) => b.width - a.width)[0];
-  return best?.src ?? null;
+  return largest(image)?.src ?? null;
 }
 
 /**
- * The shift that puts point (x, y) of the photo, 0 to 1, in the middle of the loupe. The zoomed photo is LOUPE_ZOOM
- * times the box (width w, height h), placed with its top left corner at the loupe's centre, then moved back by this.
+ * The shift that puts point (x, y) of the photo, 0 to 1, in the middle of the loupe. The zoomed photo is `zoom` times
+ * the box (width w, height h), placed with its top left corner at the loupe's centre, then moved back by this.
  */
-export function loupeShift(x: number, y: number, w: number, h: number): string {
+export function loupeShift(x: number, y: number, w: number, h: number, zoom: number): string {
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  return `translate(${(-clamp(x) * w * LOUPE_ZOOM).toFixed(1)}px, ${(-clamp(y) * h * LOUPE_ZOOM).toFixed(1)}px)`;
+  return `translate(${(-clamp(x) * w * zoom).toFixed(1)}px, ${(-clamp(y) * h * zoom).toFixed(1)}px)`;
 }
 
 type Props = {
@@ -41,20 +47,24 @@ type Props = {
 export function FloatingStage({ image, sizes, priority, className, loupe = true }: Props) {
   const still = useReducedMotion() ?? false;
   const box = useRef<HTMLDivElement>(null);
-  const [lens, setLens] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const src = loupe ? largestSource(image) : null;
+  const [lens, setLens] = useState<LoupeView | null>(null);
+  const best = loupe ? largest(image) : null;
+  // Read through the store's own address when it can, so the loupe's upscaler may read the photo's pixels.
+  const src = best ? (throughStore(best.src) ?? best.src) : null;
   const inView = useInView(box);
   const fetched = useRef(false);
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const r = box.current?.getBoundingClientRect();
-    if (!r || !src) return;
+    if (!r || !src || !best) return;
     // The large photo starts loading on the first touch, so the loupe has it by the time it opens.
     if (!fetched.current) {
       fetched.current = true;
       new window.Image().src = src;
     }
-    setLens({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: r.width, h: r.height });
+    const nh = (best.width * image.height) / Math.max(1, image.width);
+    const zoom = loupeZoom(r.width, r.height, best.width, nh, Math.min(2, window.devicePixelRatio || 1), LOUPE_ZOOM);
+    setLens({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: r.width, h: r.height, zoom });
   };
   const end = () => setLens(null);
 
@@ -91,11 +101,8 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
                   className="pointer-events-none absolute size-36 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border border-background bg-surface shadow-[0_12px_32px_rgba(0,0,0,0.35)] sm:size-44"
                   style={{ left: `${lens.x * 100}%`, top: `${lens.y * 100}%` }}
                 >
-                  {/* The photo at LOUPE_ZOOM times the box, cropped like the photo under it, so the leather lines up. */}
-                  <span
-                    className="absolute top-1/2 left-1/2 bg-cover bg-center bg-no-repeat"
-                    style={{ width: lens.w * LOUPE_ZOOM, height: lens.h * LOUPE_ZOOM, backgroundImage: `url("${src}")`, transform: loupeShift(lens.x, lens.y, lens.w, lens.h) }}
-                  />
+                  {/* The photo magnified and cropped like the photo under it, so the leather lines up, then sharpened. */}
+                  <LoupeLens src={src} view={lens} shift={loupeShift(lens.x, lens.y, lens.w, lens.h, lens.zoom)} />
                 </m.span>
               ) : null}
             </AnimatePresence>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
 import type { Look, LookPiece } from "@/lib/api/products";
@@ -60,6 +60,8 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
   const [pin, setPin] = useState<string | null>(null);
   const still = useReducedMotion() ?? false;
   const headingId = useId();
+  // Where a press on a waiting model began, so a swipe that ends on one does not count as choosing it.
+  const press = useRef<{ x: number; y: number } | null>(null);
   const count = looks.length;
 
   const go = useCallback(
@@ -125,10 +127,22 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
                     animate={place(offset, still)}
                     transition={{ duration: duration.slow, ease }}
                     style={{ zIndex: WINDOW - Math.abs(offset) }}
-                    className="absolute inset-x-[12%] inset-y-[4%] flex items-end justify-center will-change-transform [container-type:size]"
+                    className="pointer-events-none absolute inset-x-[12%] inset-y-[4%] flex items-end justify-center will-change-transform [container-type:size]"
                   >
-                    {/* The photo's own shape, as large as fits the stage, so a pin at x and y lands on the piece. */}
-                    <div className="relative" style={{ aspectRatio: `${look.image.width} / ${look.image.height}`, width: `min(100cqw, calc(100cqh * ${look.image.width} / ${look.image.height}))` }}>
+                    {/* The photo's own shape, as large as fits the stage, so a pin at x and y lands on the piece. A model
+                        waiting behind is a way to that look: clicking or tapping it brings it forward. */}
+                    <div
+                      className={cn("pointer-events-auto relative", offset !== 0 && "cursor-pointer")}
+                      style={{ aspectRatio: `${look.image.width} / ${look.image.height}`, width: `min(100cqw, calc(100cqh * ${look.image.width} / ${look.image.height}))` }}
+                      onPointerDown={(e) => {
+                        press.current = { x: e.clientX, y: e.clientY };
+                      }}
+                      onClick={(e) => {
+                        const from = press.current;
+                        if (offset === 0 || (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8)) return;
+                        go(i);
+                      }}
+                    >
                       <ProductImage image={{ ...look.image, alt: offset === 0 ? look.image.alt || `${name}, look ${i + 1}` : "" }} sizes={STAGE_SIZES} className="size-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.18)]" />
                       {offset === 0
                         ? look.pieces.map((p, n) => {
