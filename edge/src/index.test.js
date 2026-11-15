@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import worker, { CLIENT_IP_HEADER, ORIGIN_HEADER, isApiPath } from "./index.js";
+import worker, { CLIENT_IP_HEADER, isBlockedPath, ORIGIN_HEADER, isApiPath } from "./index.js";
 
 const env = {
   ORIGIN_SECRET: "s".repeat(40),
@@ -35,6 +35,34 @@ describe("isApiPath", () => {
   ]) {
     it(`${path} -> ${want}`, () => assert.equal(isApiPath(path), want));
   }
+});
+
+describe("paths only the website's server may call", () => {
+  for (const path of ["/v1/events", "/v1/notify", "/v1/team-devices/check", "/v1/notify/", "/v1/events//", "/v1//notify", "/v1/./notify", "/v1/x/../notify", "/v1/%6eotify", "/v1/NOTIFY"]) {
+    it(`${path} answers 404 and never reaches the API`, async () => {
+      for (const method of ["POST", "GET"]) {
+        const res = await worker.fetch(new Request(`https://edge.example${path}`, { method, body: method === "POST" ? "{}" : undefined }), env);
+        assert.equal(res.status, 404, `${method} ${path}`);
+      }
+      assert.equal(calls.length, 0);
+    });
+  }
+  it("a query string does not get past the block", async () => {
+    const res = await worker.fetch(new Request("https://edge.example/v1/notify?x=1", { method: "POST", body: "{}" }), env);
+    assert.equal(res.status, 404);
+    assert.equal(calls.length, 0);
+  });
+  it("other API paths still go through", async () => {
+    for (const path of ["/v1/site", "/v1/products/x", "/v1/notifyx", "/v1/events-list", "/health"]) {
+      const res = await worker.fetch(new Request(`https://edge.example${path}`), env);
+      assert.equal(res.status, 200, path);
+    }
+    assert.equal(calls.length, 5);
+  });
+  it("isBlockedPath", () => {
+    assert.equal(isBlockedPath("/v1/notify"), true);
+    assert.equal(isBlockedPath("/v1/site"), false);
+  });
 });
 
 describe("fetch", () => {

@@ -14,12 +14,32 @@ export function isApiPath(pathname) {
   return API_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/**
+ * Paths the website's own server calls straight on the API's Cloud Run address, never through here: the page's
+ * routes (/api/events, /api/notify, /api/team-device) check cookies and same site rules first. Reaching them from
+ * the internet would skip those rules, so the Worker answers 404 and never forwards them.
+ */
+const SERVER_ONLY = ["/v1/events", "/v1/notify", "/v1/team-devices/check"];
+
+/** True for a path only the website's server may call. Written out loud (decoded, lower case, tidy slashes) so a trick spelling cannot slip past. */
+export function isBlockedPath(pathname) {
+  let p = pathname;
+  try {
+    p = decodeURIComponent(pathname);
+  } catch {
+    return true; // a broken escape is never a real page of ours
+  }
+  p = p.toLowerCase().replace(/\/+/g, "/").replace(/\/$/, "");
+  return SERVER_ONLY.includes(p);
+}
+
 export default {
   async fetch(request, env) {
     if (!env.ORIGIN_SECRET || !env.API_ORIGIN || !env.WEB_ORIGIN) {
       return new Response("This site is being set up. Please try again soon.", { status: 503 });
     }
     const url = new URL(request.url);
+    if (isBlockedPath(url.pathname)) return new Response("Not found", { status: 404 });
     const upstreamBase = isApiPath(url.pathname) ? env.API_ORIGIN : env.WEB_ORIGIN;
     const upstream = new URL(url.pathname + url.search, upstreamBase);
 
