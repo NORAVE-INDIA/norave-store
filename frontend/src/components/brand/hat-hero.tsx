@@ -37,27 +37,30 @@ export function HatHero({ className }: { className?: string }) {
   const has3D = useSyncExternalStore(subscribe, read3D, server3D);
   const painted = useAfterPaint();
   const [hatReady, setHatReady] = useState(false);
+  const [whole, setWhole] = useState(false);
   const [handedOver, setHandedOver] = useState(false);
   const drawingOnly = reduced || !has3D;
+  // The 3D hat waits for the drawing to be whole, then settles in over it out of a soft focus.
+  const settle = hatReady && whole;
 
   return (
     <div className={cn("relative", className)}>
+      {!handedOver && (
+        <div className="absolute -inset-x-[22%] -inset-y-[8%]">
+          <HatSketch hatReady={settle} still={drawingOnly} onWhole={() => setWhole(true)} onHandoff={() => setHandedOver(true)} className="size-full" />
+        </div>
+      )}
       {painted && !drawingOnly && (
         <LazyMotion features={domAnimation}>
           <m.div
             className="absolute -inset-x-[22%] -inset-y-[8%]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: hatReady ? 1 : 0 }}
-            transition={{ duration: 0.7, ease }}
+            initial={{ opacity: 0, scale: 0.985, filter: "blur(8px)" }}
+            animate={settle ? { opacity: 1, scale: 1, filter: "blur(0px)" } : { opacity: 0, scale: 0.985, filter: "blur(8px)" }}
+            transition={{ duration: 0.9, ease }}
           >
             <HatScene still={reduced} className="size-full" onReady={() => setHatReady(true)} />
           </m.div>
         </LazyMotion>
-      )}
-      {!handedOver && (
-        <div className="absolute -inset-x-[22%] -inset-y-[8%]">
-          <HatSketch hatReady={hatReady} still={drawingOnly} onHandoff={() => setHandedOver(true)} className="size-full" />
-        </div>
       )}
     </div>
   );
