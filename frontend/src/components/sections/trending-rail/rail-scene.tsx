@@ -179,7 +179,7 @@ export function RailScene({ items, state, onLayout, className }: { items: Trendi
 
   return (
     <div ref={wrap} className={className} aria-hidden>
-      <Canvas dpr={[1, 1.75]} frameloop={inView ? "always" : "never"} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }} camera={{ position: [0, 0, 8], fov: 30, near: 0.1, far: 30 }} style={{ background: "transparent" }}>
+      <Canvas dpr={[1, 1.5]} frameloop={inView ? "always" : "never"} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }} camera={{ position: [0, 0, 8], fov: 30, near: 0.1, far: 30 }} style={{ background: "transparent" }}>
         <directionalLight position={[2.5, 4, 3]} intensity={1.6} />
         <directionalLight position={[-3, 2, -2]} intensity={1.4} />
         <Studio />
