@@ -68,6 +68,7 @@ func TestDatabase(t *testing.T) {
 	}
 
 	t.Run("store_api_privileges", func(t *testing.T) { testAPIPrivileges(t, env) })
+	t.Run("site_draft_function", func(t *testing.T) { testSiteDraftFunction(t, env) })
 	t.Run("store_api_cannot_read_vault_items", func(t *testing.T) { testVaultItemsDenied(t, env) })
 	t.Run("store_migrator_privileges", func(t *testing.T) { testMigratorPrivileges(t, env) })
 	t.Run("append_only", func(t *testing.T) { testAppendOnly(t, env) })
@@ -500,5 +501,40 @@ func testMigrationCycle(t *testing.T) {
 		if err := goose.RunContext(ctx, step, conn, "migrations"); err != nil {
 			t.Fatalf("goose %s: %v", step, err)
 		}
+	}
+}
+
+// testSiteDraftFunction checks the one door to the unpublished site: the preview function exists, the store can
+// run it, it hands back nothing for a draft that does not exist, and nobody else can run it by default.
+func testSiteDraftFunction(t *testing.T, env dbEnv) {
+	var exists bool
+	if err := env.api.QueryRow(tctx(t), `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
+		JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+		WHERE n.nspname = 'content_public' AND p.proname = 'site_draft_v1')`).Scan(&exists); err != nil {
+		t.Fatalf("look up site_draft_v1: %v", err)
+	}
+	if !exists {
+		t.Skip("Mission Control migration 00026 is not applied here, so there is no preview function yet")
+	}
+	var canRun, publicCanRun bool
+	if err := env.api.QueryRow(tctx(t), `SELECT
+		has_function_privilege('content_public.site_draft_v1(integer, integer)', 'EXECUTE'),
+		EXISTS (SELECT 1 FROM pg_catalog.pg_proc p, aclexplode(p.proacl) a
+			WHERE p.oid = 'content_public.site_draft_v1(integer, integer)'::regprocedure
+			AND a.grantee = 0 AND a.privilege_type = 'EXECUTE')`).Scan(&canRun, &publicCanRun); err != nil {
+		t.Fatalf("check privileges: %v", err)
+	}
+	if !canRun {
+		t.Error("store_api cannot run content_public.site_draft_v1")
+	}
+	if publicCanRun {
+		t.Error("PUBLIC can run content_public.site_draft_v1")
+	}
+	var n int
+	if err := env.api.QueryRow(tctx(t), `SELECT count(*) FROM content_public.site_draft_v1(-1, -1)`).Scan(&n); err != nil {
+		t.Fatalf("call site_draft_v1: %v", err)
+	}
+	if n != 0 {
+		t.Errorf("a draft that does not exist returned %d rows", n)
 	}
 }

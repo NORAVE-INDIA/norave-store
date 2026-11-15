@@ -1,8 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Suspense } from "react";
 
-import { ShellSkeleton } from "@/components/layout/shell-skeleton";
-import { SiteShell } from "@/components/layout/site-shell";
 import { InlineScript } from "@/components/shared/inline-script";
 import { SmoothScroll } from "@/components/shared/smooth-scroll";
 import { loadSite } from "@/lib/api/site";
@@ -47,11 +44,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <InlineScript html={themeScript} />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <SmoothScroll>
-          <Suspense fallback={<ShellSkeleton />}>
-            <SiteShell>{children}</SiteShell>
-          </Suspense>
-        </SmoothScroll>
+        {/* The store frame lives in app/(site)/layout.tsx, the draft preview has its own in app/(preview). */}
+        <SmoothScroll>{children}</SmoothScroll>
       </body>
     </html>
   );

@@ -3,7 +3,7 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: ["db/sqlc_schemas.sql", "db/migrations", "db/contract"]
+    schema: ["db/sqlc_schemas.sql", "db/migrations", "db/contract", "db/sqlc_functions.sql"]
     queries: "db/queries"
     gen:
       go:
