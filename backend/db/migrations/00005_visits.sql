@@ -20,7 +20,8 @@ CREATE TABLE analytics.visits (
     device        text NOT NULL CHECK (device IN ('phone', 'tablet', 'computer')),
     city          text CHECK (length(city) <= 100),
     region        text CHECK (length(region) <= 100),
-    returning     boolean NOT NULL DEFAULT false,
+    -- The visitor had come before (known only with Allow). Not named "returning", a reserved word in SQL.
+    returning_visitor boolean NOT NULL DEFAULT false,
     consent       boolean NOT NULL DEFAULT false,
     pages         integer NOT NULL DEFAULT 0 CHECK (pages >= 0)
 );
