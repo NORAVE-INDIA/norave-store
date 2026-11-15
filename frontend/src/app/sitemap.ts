@@ -21,7 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // An outage must not look like "everything was removed": fail with a 5xx so crawlers keep their last good copy.
   if (site.state === "unavailable") throw new Error("Sitemap: site content is unavailable");
   const contact = site.state === "ready" ? site.site.contact : null;
-  const hasContact = Boolean(contact && (contact.email || contact.grievance.name));
+  const hasContact = Boolean(contact && (contact.email || contact.grievance.name || contact.grievance.email));
   // While the store is closed from Mission Control only the home page is listed: every address shows the same page.
   const closed = site.state === "ready" && site.site.mode.state !== "open";
   return buildSitemapEntries({

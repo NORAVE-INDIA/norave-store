@@ -49,12 +49,13 @@ function Details({ contact }: { contact: Site["contact"] }) {
           {contact.hours ? <p className="text-sm text-muted-foreground">{contact.hours}</p> : null}
         </Block>
       ) : null}
-      {g.name ? (
+      {g.name || g.email ? (
         <Block id="grievance-officer" title="Grievance officer">
-          <p className="font-luxe text-2xl text-ink">{g.name}</p>
+          {g.name ? <p className="font-luxe text-2xl text-ink">{g.name}</p> : null}
           {g.designation ? <p className="text-sm text-muted-foreground">{g.designation}</p> : null}
           {g.email ? (
-            <a href={`mailto:${g.email}`} className={`${LINK} text-base`}>
+            // Without a name the email is the officer's main line, set like the customer care address.
+            <a href={`mailto:${g.email}`} className={`${LINK} ${g.name ? "text-base" : "font-luxe text-2xl"}`}>
               {g.email}
             </a>
           ) : null}
@@ -83,7 +84,7 @@ export default async function ContactPage() {
   }
   const contact = result.state === "ready" ? result.site.contact : null;
   // With nothing published there is no contact page, the same rule Mission Control uses before a link to it can go live.
-  if (!contact || (!contact.email && !contact.grievance.name)) notFound();
+  if (!contact || (!contact.email && !contact.grievance.name && !contact.grievance.email)) notFound();
   return (
     <section className="container-page flex-1 py-16 md:py-24">
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Contact", path: "/contact" }], env.NEXT_PUBLIC_SITE_URL)} />
