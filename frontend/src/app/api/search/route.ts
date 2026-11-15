@@ -1,0 +1,24 @@
+import { type NextRequest, NextResponse } from "next/server";
+
+import { ApiError } from "@/lib/api/client";
+import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
+import { searchStore } from "@/lib/api/collections";
+
+/** The search panel shows this many pieces, then a link to every result. */
+const PANEL_LIMIT = 6;
+const NO_STORE = { "cache-control": "no-store" };
+
+/** Results as the shopper types in the search panel. A search too short answers an empty list, never an error. */
+export async function GET(request: NextRequest) {
+  const q = cleanSearch(request.nextUrl.searchParams.get("q") ?? "");
+  if (searchLength(q) < SEARCH_MIN) {
+    return NextResponse.json({ query: q, products: [], collections: [], total: 0 }, { headers: NO_STORE });
+  }
+  try {
+    return NextResponse.json(await searchStore(q, PANEL_LIMIT), { headers: NO_STORE });
+  } catch (e) {
+    const status = e instanceof ApiError && e.status >= 400 && e.status < 600 ? e.status : 503;
+    const code = e instanceof ApiError ? e.code : "UNREACHABLE";
+    return NextResponse.json({ error: { code, message: "Search could not load." } }, { status, headers: NO_STORE });
+  }
+}

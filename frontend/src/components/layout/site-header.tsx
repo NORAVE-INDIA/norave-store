@@ -1,5 +1,6 @@
 import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
+import { SearchButton } from "@/features/search/search-panel";
 import type { Site } from "@/lib/api/site";
 
 import { MobileMenu } from "./mobile-menu";
@@ -11,15 +12,21 @@ export function SiteHeader({ site }: { site: Site }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
       <div className="container-page relative">
-        {/* Tablets and up: the theme switch sits at the right end of the bar. */}
-        <ThemeSwitch side="bottom" align="end" className="absolute top-1/2 right-(--gutter) hidden -translate-y-1/2 md:inline-flex" />
-        {/* Phones and small tablets: menu, centred wordmark, balancing space. */}
-        <div className="grid h-16 grid-cols-[2.75rem_1fr_2.75rem] items-center md:hidden">
+        {/* Tablets and up: search and the theme switch sit at the right end of the bar. */}
+        <div className="absolute top-1/2 right-(--gutter) hidden -translate-y-1/2 items-center gap-1 md:flex">
+          <SearchButton />
+          <ThemeSwitch side="bottom" align="end" />
+        </div>
+        {/* Phones and small tablets: menu, centred wordmark, then search and the theme switch. */}
+        <div className="grid h-16 grid-cols-[5.5rem_1fr_5.5rem] items-center md:hidden">
           <MobileMenu brandName={site.brand.name} nav={site.nav} secondary={secondary} />
           <div className="flex justify-center">
             <Wordmark name={site.brand.name} size="sm" />
           </div>
-          <ThemeSwitch side="bottom" align="end" className="justify-self-end" />
+          <div className="flex items-center justify-end">
+            <SearchButton />
+            <ThemeSwitch side="bottom" align="end" />
+          </div>
         </div>
 
         {/* Tablets and up: wordmark over a centred menu. */}
