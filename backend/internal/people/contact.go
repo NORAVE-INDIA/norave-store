@@ -5,6 +5,8 @@ package people
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Kind says what a contact is.
@@ -43,37 +45,61 @@ func parseEmail(raw string) (Contact, bool) {
 		return Contact{}, false
 	}
 	local, domain, _ := strings.Cut(e, "@")
-	dot := strings.LastIndexByte(domain, '.')
-	if local == "" || dot < 1 || dot == len(domain)-1 {
+	if local == "" || !validDomain(domain) {
 		return Contact{}, false
 	}
 	for _, r := range e {
-		if r <= ' ' || r == 0x7f || r == ',' || r == ';' || r == '<' || r == '>' || r == '"' || r == '(' || r == ')' {
+		// Spaces, control characters and invisible format characters (zero width, direction marks) never belong.
+		if unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return Contact{}, false
+		}
+		if r == ',' || r == ';' || r == '<' || r == '>' || r == '"' || r == '(' || r == ')' {
 			return Contact{}, false
 		}
 	}
 	return Contact{Kind: Email, Value: e}, true
 }
 
+// validDomain wants at least two labels of letters, digits and dashes, none empty or starting or ending with a dash.
+func validDomain(domain string) bool {
+	labels := strings.Split(domain, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, l := range labels {
+		if l == "" || l[0] == '-' || l[len(l)-1] == '-' {
+			return false
+		}
+		for _, r := range l {
+			if r != '-' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// parsePhone reads spaces, dashes and brackets as separators. A leading + is only for +91 and ten digits.
 func parsePhone(raw string) (Contact, bool) {
 	var b strings.Builder
 	for i, r := range raw {
 		switch {
 		case r >= '0' && r <= '9':
 			b.WriteRune(r)
-		case r == '+' && i == 0, r == ' ', r == '-', r == '(', r == ')', r == '.':
+		case r == '+' && i == 0, r == ' ', r == '-', r == '(', r == ')':
 		default:
 			return Contact{}, false
 		}
 	}
 	d := b.String()
-	hasPlus := strings.HasPrefix(strings.TrimSpace(raw), "+")
-	switch {
-	case hasPlus && strings.HasPrefix(d, "91") && len(d) == 12:
+	if strings.HasPrefix(raw, "+") {
+		if !strings.HasPrefix(d, "91") || len(d) != 12 {
+			return Contact{}, false
+		}
 		d = d[2:]
-	case !hasPlus && strings.HasPrefix(d, "91") && len(d) == 12:
+	} else if strings.HasPrefix(d, "91") && len(d) == 12 {
 		d = d[2:]
-	case strings.HasPrefix(d, "0") && len(d) == 11:
+	} else if strings.HasPrefix(d, "0") && len(d) == 11 {
 		d = d[1:]
 	}
 	if len(d) != 10 || d[0] < '6' || d[0] > '9' {
@@ -86,7 +112,11 @@ func parsePhone(raw string) (Contact, bool) {
 func (c Contact) Masked() string {
 	if c.Kind == Email {
 		local, domain, _ := strings.Cut(c.Value, "@")
-		return string([]rune(local)[:1]) + "•••@" + domain
+		first, _ := utf8.DecodeRuneInString(local)
+		if local == "" || first == utf8.RuneError {
+			return ""
+		}
+		return string(first) + "•••@" + domain
 	}
 	d := strings.TrimPrefix(c.Value, "+91")
 	if len(d) != 10 {
