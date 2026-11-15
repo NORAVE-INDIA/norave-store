@@ -14,7 +14,7 @@ const trending: Section = { id: "tr", type: "trending" };
 
 describe("sectionNeeds", () => {
   it("needs nothing for words and pictures only", () => {
-    expect(sectionNeeds([hero, text])).toEqual({ products: false, trending: false });
+    expect(sectionNeeds([hero, text])).toEqual({ products: false, trending: false, looks: false });
   });
   it("needs products for a band, featured or products section", () => {
     expect(sectionNeeds([band]).products).toBe(true);
@@ -22,7 +22,7 @@ describe("sectionNeeds", () => {
     expect(sectionNeeds([products]).products).toBe(true);
   });
   it("needs the rail only for a trending section", () => {
-    expect(sectionNeeds([trending])).toEqual({ products: false, trending: true });
+    expect(sectionNeeds([trending])).toEqual({ products: false, trending: true, looks: false });
   });
 });
 
