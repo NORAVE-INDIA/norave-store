@@ -75,7 +75,8 @@ describe("proxy and the shopper's allowance", () => {
     expect((await ask({}))["x-norave-client-ip"]).toBe("203.0.113.9");
   });
 
-  it.each([{ "next-router-prefetch": "1" }, { "sec-purpose": "prefetch" }, { purpose: "prefetch" }])("asks for a link loaded ahead of a tap without it (%o)", async (h) => {
+  const prefetches: Record<string, string>[] = [{ "next-router-prefetch": "1" }, { "sec-purpose": "prefetch" }, { purpose: "prefetch" }];
+  it.each(prefetches)("asks for a link loaded ahead of a tap without it (%o)", async (h) => {
     expect((await ask(h))["x-norave-client-ip"]).toBeUndefined();
   });
 });
