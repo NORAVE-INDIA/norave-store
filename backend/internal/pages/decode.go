@@ -83,12 +83,6 @@ func focusCSS(s rawSection) string {
 	return fmt.Sprintf("%d%% %d%%", s.Focus.X, s.Focus.Y)
 }
 
-type rawPage struct {
-	Page
-	Hidden   bool         `json:"hidden"`
-	Sections []rawSection `json:"sections"`
-}
-
 type rawDoc struct {
 	Home struct {
 		Sections []json.RawMessage `json:"sections"`
