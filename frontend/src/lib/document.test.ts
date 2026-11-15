@@ -42,3 +42,18 @@ describe("updatedLabel", () => {
     for (const bad of ["", "16 Nov 2026", "2026-13-01", "2026-11-00"]) expect(updatedLabel(bad)).toBe("");
   });
 });
+
+describe("heading ids never clash", () => {
+  it("counts up until an id is free", () => {
+    const next = idMaker();
+    expect([next("Contact"), next("Contact"), next("Contact 2")]).toEqual(["contact", "contact-2", "contact-2-2"]);
+  });
+  it("never takes the page's own main id", () => {
+    const next = idMaker();
+    expect(next("Main")).toBe("main-2");
+  });
+  it("lists nested headings in page order, so the contents and the page agree", () => {
+    const hs = documentHeadings("- ## Contact\n\n## Contact\n\nWords");
+    expect(hs.map((h) => h.id)).toEqual(["contact", "contact-2"]);
+  });
+});

@@ -1,5 +1,6 @@
 import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { visit } from "unist-util-visit";
 
 /**
  * Helpers for document sections (S11a: privacy, terms and other long reading pages): the id of each heading, the
@@ -22,14 +23,22 @@ export function headingSlug(text: string): string {
   return slug || "part";
 }
 
-/** Gives each heading a unique id in page order: the second "Contact" is "contact-2", the third "contact-3". */
+/** Ids the page frame already uses, which a heading must never take (a part named "Main" would steal the skip link). */
+const TAKEN = ["main"];
+
+/**
+ * Gives each heading a unique id in page order: the second "Contact" is "contact-2", the third "contact-3". It counts
+ * up until the id is free, so "Contact", "Contact" and "Contact 2" never share "contact-2", and it skips the page's
+ * own ids.
+ */
 export function idMaker(): (text: string) => string {
-  const seen = new Map<string, number>();
+  const used = new Set<string>(TAKEN);
   return (text) => {
     const base = headingSlug(text);
-    const n = (seen.get(base) ?? 0) + 1;
-    seen.set(base, n);
-    return n === 1 ? base : `${base}-${n}`;
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return id;
   };
 }
 
@@ -48,12 +57,14 @@ function wordsOf(node: Nodes): string {
 export function documentHeadings(body: string): DocHeading[] {
   const next = idMaker();
   const out: DocHeading[] = [];
-  for (const node of fromMarkdown(body).children) {
-    if (node.type !== "heading" || (node.depth !== 2 && node.depth !== 3)) continue;
+  // Every heading in the tree, nested ones too (a heading inside a list item still gets an id on the page), in the
+  // same order the page's headingIds plugin numbers them, so the two counters never drift apart.
+  visit(fromMarkdown(body), "heading", (node) => {
+    if (node.depth !== 2 && node.depth !== 3) return;
     const text = wordsOf(node).replace(/\s+/g, " ").trim();
-    if (!text) continue;
+    if (!text) return;
     out.push({ id: next(text), text, level: node.depth });
-  }
+  });
   return out;
 }
 

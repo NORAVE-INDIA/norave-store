@@ -218,8 +218,8 @@ func TestDocumentSection(t *testing.T) {
 	if s := ss[1]; s.Updated != "" || s.Body != "Words" {
 		t.Errorf("a day that is not YYYY-MM-DD is dropped, the section stays: %+v", s)
 	}
-	for _, bad := range []string{"2026-13-01", "2026-11-32", "2026-1-5", ""} {
-		if dayRe.MatchString(bad) {
+	for _, bad := range []string{"2026-13-01", "2026-11-32", "2026-02-31", "2026-1-5", ""} {
+		if validDay(bad) {
 			t.Errorf("%q should not pass as a day", bad)
 		}
 	}

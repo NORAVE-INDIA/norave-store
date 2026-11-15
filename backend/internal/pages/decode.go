@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // CTA is a button on a section.
@@ -181,7 +182,7 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 			return out, false
 		}
 		out.Heading, out.Body = s.Heading, s.Body
-		if dayRe.MatchString(s.Updated) {
+		if validDay(s.Updated) {
 			out.Updated = s.Updated
 		}
 	default:
@@ -236,4 +237,13 @@ func mediaImage(img, mediaBase string) bool {
 	}
 	u, err := url.Parse(img)
 	return err == nil && u.Scheme == base.Scheme && u.User == nil && strings.EqualFold(u.Host, base.Host)
+}
+
+// validDay says whether a text is a real calendar day written YYYY-MM-DD: 2026-02-31 has the shape but is not a day.
+func validDay(s string) bool {
+	if !dayRe.MatchString(s) {
+		return false
+	}
+	_, err := time.Parse("2006-01-02", s)
+	return err == nil
 }
