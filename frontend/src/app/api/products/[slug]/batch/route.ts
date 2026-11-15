@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { getBatch } from "@/lib/api/batch";
+import { getBatch } from "@/lib/api/batch-load";
 import { ApiError } from "@/lib/api/client";
 import { shopperHeaders } from "@/lib/origin-lock";
 
