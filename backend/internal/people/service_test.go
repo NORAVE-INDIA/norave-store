@@ -137,7 +137,11 @@ func TestJoinFlow(t *testing.T) {
 	if !again.Already || len(f.events) != 1 {
 		t.Errorf("double join = %+v, events %v", again, f.events)
 	}
-	tap, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Token: again.Token})
+	// Typing your own number again on the browser that holds your token keeps that token: no new one.
+	if again.Token != "" || len(f.tokens) != 1 {
+		t.Errorf("same person typed again: token %q, tokens %d", again.Token, len(f.tokens))
+	}
+	tap, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Token: first.Token})
 	if err != nil || !tap.Joined || tap.Token != "" {
 		t.Fatalf("one tap = %+v, %v", tap, err)
 	}
@@ -243,11 +247,16 @@ func TestAnswerNeverSaysAlreadyAndMasksWhatWasTyped(t *testing.T) {
 			t.Errorf("contact = %v, want the masked form of what was typed", out["contact"])
 		}
 	}
-	tap := post(`{"list":{"kind":"product","slug":"shut"},"token":"` + first["token"].(string) + `"}`)
+	// Typing someone already on a list earns no token; a person this join made does get one.
+	if _, has := first["token"]; has {
+		t.Errorf("an existing person's contact earned a token: %v", first)
+	}
+	made := post(`{"list":{"kind":"product","slug":"open"},"contact":"bo@example.com"}`)
+	tap := post(`{"list":{"kind":"product","slug":"shut"},"token":"` + made["token"].(string) + `"}`)
 	if tap["error"] == nil {
 		t.Fatalf("a closed list took a join: %v", tap)
 	}
-	tap = post(`{"list":{"kind":"collection","slug":"c"},"token":"` + first["token"].(string) + `"}`)
+	tap = post(`{"list":{"kind":"collection","slug":"c"},"token":"` + made["token"].(string) + `"}`)
 	if _, has := tap["contact"]; has || tap["joined"] != true {
 		t.Errorf("one tap answer = %v, want joined with no contact at all", tap)
 	}
@@ -271,5 +280,30 @@ func TestTypedContactOfAnExistingPersonTiesNoDevice(t *testing.T) {
 	delete(f.links, visitor)
 	if _, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Token: res.Token, Visitor: visitor, Consent: "all"}); err != nil || f.links[visitor] != "u+919876543211" {
 		t.Errorf("token holder not linked: %v, %v", f.links, err)
+	}
+}
+
+func TestTypedNumberOfSomeoneElseEarnsNoToken(t *testing.T) {
+	f := newFake()
+	f.people["+919876543210"] = Person{ID: "u-old", Phone: "+919876543210"}
+	f.tokens["their-own"] = "u-old"
+	svc := &Service{Store: f}
+	ctx := context.Background()
+	const visitor = "abcdefghijklmnopqrstu"
+	// A stranger types that number five times: no token, so no one tap, no device link and the owner's token stays.
+	for range MaxTokensPerPerson {
+		res, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Visitor: visitor, Consent: "all"})
+		if err != nil || !res.Joined || res.Token != "" {
+			t.Fatalf("stranger join = %+v, %v", res, err)
+		}
+	}
+	if len(f.tokens) != 1 || f.tokens["their-own"] != "u-old" || len(f.links) != 0 {
+		t.Errorf("tokens %v, links %v", f.tokens, f.links)
+	}
+	// A browser holding another person's token that types this number loses that token (Not you) and gets none.
+	f.tokens[string(HashToken("someone-else-token-000000000000000000000000"))] = "u-other"
+	res, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Token: "someone-else-token-000000000000000000000000"})
+	if err != nil || res.Token != "" {
+		t.Fatalf("not you join = %+v, %v", res, err)
 	}
 }

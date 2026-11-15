@@ -217,19 +217,27 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 		out.Joined, out.Already = true, !fresh
 		if hasTyped {
 			out.Contact = typed.Masked() // what was typed, never the person's other contact
-			// A typed contact always makes a new token; the one this browser held (maybe another person's) goes.
+			// A token this browser holds for the same person stays; one for anyone else (Not you) goes.
+			keep := false
 			if token != "" {
-				if err := tx.DropToken(ctx, HashToken(token)); err != nil {
+				if holder, ok, err := tx.PersonByToken(ctx, HashToken(token)); err != nil {
+					return err
+				} else if ok && holder.ID == person.ID {
+					keep = true
+				} else if err := tx.DropToken(ctx, HashToken(token)); err != nil {
 					return err
 				}
 			}
-			// The token goes to whoever typed the contact, so it can only join lists. It must never stand for proof
-			// of who someone is: a stranger's number typed here gives the typist a token for that person.
-			if out.Token, err = newToken(); err != nil {
-				return err
-			}
-			if err := tx.AddToken(ctx, person.ID, HashToken(out.Token), TokenExpiry(now, req.Consent)); err != nil {
-				return err
+			// A new token only for a person this join made. Typing a number that is already on a list proves
+			// nothing about who is typing, so it never earns a token: otherwise a stranger's number would give the
+			// typist one tap joins, a device link and a way to push out that person's own tokens.
+			if created && !keep {
+				if out.Token, err = newToken(); err != nil {
+					return err
+				}
+				if err := tx.AddToken(ctx, person.ID, HashToken(out.Token), TokenExpiry(now, req.Consent)); err != nil {
+					return err
+				}
 			}
 		}
 		// A visitor number is tied only to a person this browser made or already holds a token for. A typed
