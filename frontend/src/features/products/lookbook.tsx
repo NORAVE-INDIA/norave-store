@@ -5,6 +5,7 @@ import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from "motion
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
+import { productSlugHere, track } from "@/lib/analytics/track";
 import type { Look, LookPiece } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
@@ -66,10 +67,12 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
 
   const go = useCallback(
     (to: number) => {
+      const next = Math.min(Math.max(to, 0), count - 1);
       setPin(null);
-      setActive(Math.min(Math.max(to, 0), count - 1));
+      setActive(next);
+      track("look_open", { look: looks[next]?.id ?? "", slug: productSlugHere() });
     },
-    [count],
+    [count, looks],
   );
 
   // An open card closes on a tap anywhere outside the pins, or on Escape.

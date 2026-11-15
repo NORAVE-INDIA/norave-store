@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type RefObject, useRef, useState } from "react";
 
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { track } from "@/lib/analytics/track";
 import { cleanSearch, SEARCH_MAX, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
 import { cn } from "@/lib/utils";
 
@@ -59,9 +60,10 @@ function SearchPanel({ input, text, onText, onClose }: PanelProps) {
     onClose();
     router.push(`/search?q=${encodeURIComponent(term)}`);
   };
-  // A result was opened: the search is kept for next time and the panel steps aside.
+  // A result was opened: the search is kept for next time and counted (See all is counted by the search page).
   const opened = () => {
     remember();
+    if (ready) track("search", { q: term, results: search.result?.total ?? 0 });
     onClose();
   };
 

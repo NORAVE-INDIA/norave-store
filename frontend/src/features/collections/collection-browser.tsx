@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 import { PxSelect } from "@/components/shared/px-select";
 import { ProductCard, ProductCardSkeleton } from "@/features/products/product-card";
 import { GRID_BESIDE_FILTERS } from "@/features/products/product-grid";
+import { track } from "@/lib/analytics/track";
 import { type CollectionQuery, DEFAULT_QUERY, filterCount, hasFilters, queryString, type Sort, SORT_OPTIONS } from "@/lib/api/collection-query";
 import type { CollectionPage } from "@/lib/api/collections";
 import { duration, ease } from "@/lib/motion";
@@ -40,6 +41,8 @@ export function CollectionBrowser({ slug, initial, query, layout }: Props) {
   const picked = filterCount(query);
 
   const apply = (next: CollectionQuery) => {
+    if (next.sort !== query.sort) track("sort", { slug, sort: next.sort });
+    else track("filter", { slug, size: next.sizes.join(", ").slice(0, 60), colour: next.colours.join(", ").slice(0, 60), available: next.available });
     const qs = queryString(next);
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };

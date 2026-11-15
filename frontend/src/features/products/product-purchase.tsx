@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { track } from "@/lib/analytics/track";
 import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
@@ -32,8 +33,10 @@ export function ProductPurchase({ product, choice, sizeGuide = false }: Props) {
   const pick = (id: string) => {
     setSelectedId(id);
     const variant = product.variants.find((v) => v.id === id);
+    if (!variant) return;
     // The address changes in place: no new step in the history and no page load.
-    if (variant) window.history.replaceState(null, "", addressWith(window.location.href, variant));
+    window.history.replaceState(null, "", addressWith(window.location.href, variant));
+    track("size_pick", { slug: product.slug, size: variant.size, ...(variant.colour ? { colour: variant.colour } : {}) });
   };
 
   return (
