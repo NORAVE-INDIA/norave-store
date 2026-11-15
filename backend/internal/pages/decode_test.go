@@ -198,3 +198,29 @@ func TestMediaImageFollowsTheMediaHostScheme(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentSection(t *testing.T) {
+	raw := `{"home":{"sections":[]},"list":[{"id":"p_1","slug":"privacy","title":"Privacy","seo":{"title":"T","description":"D"},"sections":[
+{"id":"s_1","type":"document","heading":"Privacy","updated":"2026-11-16","body":"## What we keep\nWords","eyebrow":"dropped","align":"center"},
+{"id":"s_2","type":"document","heading":"Terms","updated":"16 Nov 2026","body":"Words"},
+{"id":"s_3","type":"document","heading":"Empty","body":"  "}]}]}`
+	d := Decode([]byte(raw), "https://media.example.com")
+	if len(d.List) != 1 {
+		t.Fatalf("one page: %+v", d.List)
+	}
+	ss := d.List[0].Sections
+	if len(ss) != 2 {
+		t.Fatalf("a document with no body is left out: %+v", ss)
+	}
+	if s := ss[0]; s.Type != "document" || s.Heading != "Privacy" || s.Updated != "2026-11-16" || s.Body != "## What we keep\nWords" || s.Eyebrow != "" || s.Align != "" {
+		t.Errorf("document keeps heading, day and body only: %+v", s)
+	}
+	if s := ss[1]; s.Updated != "" || s.Body != "Words" {
+		t.Errorf("a day that is not YYYY-MM-DD is dropped, the section stays: %+v", s)
+	}
+	for _, bad := range []string{"2026-13-01", "2026-11-32", "2026-1-5", ""} {
+		if dayRe.MatchString(bad) {
+			t.Errorf("%q should not pass as a day", bad)
+		}
+	}
+}

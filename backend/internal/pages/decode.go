@@ -33,6 +33,8 @@ type Section struct {
 	Focus       string `json:"focus,omitempty"` // CSS object-position, "x% y%"
 	Caption     string `json:"caption,omitempty"`
 	Align       string `json:"align,omitempty"`
+	// Updated is the day a document section was last changed, YYYY-MM-DD (S11a).
+	Updated string `json:"updated,omitempty"`
 }
 
 // SEO is a page's own title and description.
@@ -61,7 +63,10 @@ type Doc struct {
 	List []Page
 }
 
-var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var (
+	slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	dayRe  = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$`)
+)
 
 // rawSection is a section as published, with every field Mission Control may send.
 type rawSection struct {
@@ -170,6 +175,15 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 		}
 		out.Eyebrow, out.Heading, out.Body, out.Align = s.Eyebrow, s.Heading, s.Body, s.Align
 		out.CTA = cleanCTA(s.CTA)
+	case "document":
+		// A long reading page (privacy, terms): a title, the day it was last changed and Markdown with headings.
+		if strings.TrimSpace(s.Body) == "" {
+			return out, false
+		}
+		out.Heading, out.Body = s.Heading, s.Body
+		if dayRe.MatchString(s.Updated) {
+			out.Updated = s.Updated
+		}
 	default:
 		return out, false
 	}
