@@ -24,19 +24,22 @@ const AHEAD = "800px 0px";
 
 /**
  * The first page comes from the server; the next pages load as the shopper nears the end of the list, or presses
- * Show more. New picks bring a new first page from the server, and the list starts again from it.
+ * Show more. New picks bring a new first page from the server, and the list starts again from it. Every state here
+ * belongs to one first page, so an answer for the old picks never blocks or changes the new list.
  */
 export function useMoreProducts(slug: string, initial: CollectionPage, query: CollectionQuery): MoreState {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loadingFor, setLoadingFor] = useState<CollectionPage | null>(null);
   const [failedFor, setFailedFor] = useState<CollectionPage | null>(null);
   const current = loaded?.from === initial ? loaded : null;
   const products = current?.products ?? initial.products;
   const cursor = current ? current.cursor : initial.next_cursor;
   const total = current?.total ?? initial.total;
+  const loading = loadingFor === initial;
   const failed = failedFor === initial;
 
-  const busy = useRef(false);
+  // The first page a load is running for, so a second load for the same list never starts.
+  const busy = useRef<CollectionPage | null>(null);
   const latest = useRef({ initial, products, cursor, failed });
   useEffect(() => {
     latest.current = { initial, products, cursor, failed };
@@ -44,9 +47,9 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
 
   const loadMore = useCallback(async () => {
     const { initial: from, products: have, cursor: after } = latest.current;
-    if (!after || busy.current) return;
-    busy.current = true;
-    setLoading(true);
+    if (!after || busy.current === from) return;
+    busy.current = from;
+    setLoadingFor(from);
     try {
       const res = await fetch(`/api/collections/${slug}?${queryString(query, { cursor: after, limit: PAGE_SIZE })}`, {
         headers: { accept: "application/json" },
@@ -61,8 +64,8 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
     } catch {
       if (latest.current.initial === from) setFailedFor(from);
     } finally {
-      busy.current = false;
-      setLoading(false);
+      if (busy.current === from) busy.current = null;
+      setLoadingFor((now) => (now === from ? null : now));
     }
   }, [slug, query]);
 
@@ -71,11 +74,12 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
     loadRef.current = loadMore;
   });
 
-  // Made again each time the list grows, so a fresh watch checks at once whether the end is still in view.
+  // Made again when the list grows or a new first page arrives, so a fresh watch checks at once whether the end is
+  // still in view and loads the next page without waiting for a scroll.
   const count = products.length;
   const sentinel = useCallback(
     (el: HTMLElement | null) => {
-      if (!el || count === 0 || typeof IntersectionObserver === "undefined") return undefined;
+      if (!el || count === 0 || !initial || typeof IntersectionObserver === "undefined") return undefined;
       const watch = new IntersectionObserver(
         (entries) => {
           if (entries.some((e) => e.isIntersecting) && !latest.current.failed) void loadRef.current();
@@ -85,7 +89,7 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
       watch.observe(el);
       return () => watch.disconnect();
     },
-    [count],
+    [count, initial],
   );
 
   return { products, total, cursor, loading, failed, loadMore: () => void loadMore(), sentinel };
