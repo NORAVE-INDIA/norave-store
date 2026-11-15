@@ -24,6 +24,19 @@ describe("parseSections", () => {
     expect(out[5]).toMatchObject({ focus: "30% 40%" });
   });
 
+  it("keeps a lookbook section and the products layout", () => {
+    const [look, list, weird, bare] = ok([
+      { id: "l", type: "lookbook", heading: "Looks" },
+      { id: "p1", type: "products", heading: "All", layout: "list" },
+      { id: "p2", type: "products", heading: "All", layout: "mosaic" },
+      { id: "p3", type: "products" },
+    ]);
+    expect(look).toMatchObject({ type: "lookbook", heading: "Looks" });
+    expect(list).toMatchObject({ layout: "list" });
+    expect(weird).toMatchObject({ layout: "grid" });
+    expect(bare).toMatchObject({ layout: "grid", heading: "" });
+  });
+
   it("fills the fields the API leaves out", () => {
     const [hero, photo, text] = ok([
       { id: "a", type: "hero", headline: "Hi" },

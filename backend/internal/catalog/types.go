@@ -60,19 +60,29 @@ type Variant struct {
 	Left *int `json:"left"`
 }
 
-// Piece is a product worn in a look, shown beside it with its price.
+// Piece is a product tagged in a look, with its price and where its pin sits on the photo: X across (0 left, 1 right)
+// and Y down (0 top, 1 bottom).
 type Piece struct {
-	Slug       string `json:"slug"`
-	Name       string `json:"name"`
-	PricePaise int64  `json:"price_paise"`
-	MRPPaise   *int64 `json:"mrp_paise"`
-	Image      *Image `json:"image"`
+	Slug       string  `json:"slug"`
+	Name       string  `json:"name"`
+	PricePaise int64   `json:"price_paise"`
+	MRPPaise   *int64  `json:"mrp_paise"`
+	Image      *Image  `json:"image"`
+	X          float64 `json:"x"`
+	Y          float64 `json:"y"`
 }
 
-// Look is one look of the runway lookbook: a see-through picture of the model and the pieces worn.
+// Look is one look of the lookbook: a photo and the pieces tagged on it.
 type Look struct {
+	ID     string  `json:"id"`
+	Title  string  `json:"title"`
 	Image  Image   `json:"image"`
 	Pieces []Piece `json:"pieces"`
+}
+
+// LooksResponse is the payload of GET /v1/looks.
+type LooksResponse struct {
+	Looks []Look `json:"looks"`
 }
 
 // Product is the full product page payload.
@@ -85,7 +95,7 @@ type Product struct {
 	SEOTitle       string  `json:"seo_title"`
 	SEODescription string  `json:"seo_description"`
 	Images         []Image `json:"images"`
-	// Lookbook is empty when Mission Control has the switch off.
+	// Lookbook holds the visible looks this product is tagged in, in runway order. It is empty when there are none.
 	Lookbook   []Look    `json:"lookbook"`
 	Variants   []Variant `json:"variants"`
 	PricePaise int64     `json:"price_paise"`

@@ -21,6 +21,18 @@ CREATE TABLE catalog_public.clothing_rail_v1 (
   model_credit text
 );
 
+CREATE TABLE catalog_public.looks_v1 (
+  id uuid,
+  position integer,
+  title text,
+  asset_id uuid,
+  alt_text text,
+  width integer,
+  height integer,
+  variants jsonb,
+  pieces jsonb
+);
+
 CREATE TABLE catalog_public.product_images_v1 (
   product_id uuid,
   position integer,
