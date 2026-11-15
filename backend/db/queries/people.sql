@@ -21,17 +21,22 @@ FROM catalog_public.collections_v1 c
 WHERE c.slug = sqlc.arg(slug)::text;
 
 -- name: GetCustomerByPhone :one
-SELECT id, phone, coalesce(email::text, '')::text AS email FROM commerce.customers WHERE phone = sqlc.arg(phone)::text;
+SELECT id, phone, coalesce(email::text, '')::text AS email
+FROM commerce.customers
+WHERE phone = sqlc.arg(phone)::text AND anonymised_at IS NULL;
 
 -- name: GetCustomerByEmail :one
-SELECT id, phone, coalesce(email::text, '')::text AS email FROM commerce.customers WHERE email = sqlc.arg(email)::text;
+-- The email column is case insensitive, so the comparison must be too.
+SELECT id, phone, coalesce(email::text, '')::text AS email
+FROM commerce.customers
+WHERE email = sqlc.arg(email)::citext AND anonymised_at IS NULL;
 
 -- name: GetCustomerByToken :one
 -- The person a one tap token belongs to, while it has not run out. The token is stored only as its SHA-256.
 SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email
 FROM commerce.customer_tokens t
 JOIN commerce.customers c ON c.id = t.customer_id
-WHERE t.token_hash = sqlc.arg(token_hash)::bytea AND t.expires_at > now();
+WHERE t.token_hash = sqlc.arg(token_hash)::bytea AND t.expires_at > now() AND c.anonymised_at IS NULL;
 
 -- name: InsertCustomer :one
 -- Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the
@@ -40,9 +45,6 @@ INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id)
 VALUES (sqlc.narg(phone)::text, nullif(sqlc.arg(email)::text, '')::citext, true, sqlc.narg(first_visit_id)::uuid)
 ON CONFLICT DO NOTHING
 RETURNING id, phone, coalesce(email::text, '')::text AS email;
-
--- name: MarkContactOK :exec
-UPDATE commerce.customers SET contact_ok = true WHERE id = sqlc.arg(id) AND NOT contact_ok;
 
 -- name: InsertListJoin :execrows
 -- One row per person and list: a second join changes nothing and returns 0.
@@ -60,6 +62,22 @@ DELETE FROM commerce.customer_tokens WHERE token_hash = sqlc.arg(token_hash)::by
 -- name: RemoveExpiredCustomerTokens :exec
 -- Tidies a person's old tokens whenever they get a new one.
 DELETE FROM commerce.customer_tokens WHERE customer_id = sqlc.arg(customer_id) AND expires_at <= now();
+
+-- name: KeepNewestCustomerTokens :exec
+-- A person keeps at most their newest tokens (one per browser), so typing a number again and again cannot pile
+-- tokens up.
+DELETE FROM commerce.customer_tokens AS d
+WHERE d.customer_id = sqlc.arg(customer_id)
+  AND d.token_hash NOT IN (
+      SELECT t.token_hash FROM commerce.customer_tokens t
+      WHERE t.customer_id = sqlc.arg(customer_id)
+      ORDER BY t.created_at DESC, t.token_hash
+      LIMIT sqlc.arg(keep)::int
+  );
+
+-- name: RemoveAllExpiredCustomerTokens :execrows
+-- The hourly job: every token past its time, for everyone.
+DELETE FROM commerce.customer_tokens WHERE expires_at <= now();
 
 -- name: LinkCustomerVisitor :exec
 -- Ties a visitor number (only with Allow) to a person. A visitor number belongs to one person: the latest wins.

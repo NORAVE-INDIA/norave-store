@@ -37,7 +37,7 @@ type rig struct {
 
 func (r *rig) wipe() {
 	ctx := context.Background()
-	_, _ = r.pool.Exec(ctx, `DELETE FROM commerce.customers WHERE phone LIKE '+91900000000%' OR email LIKE 'test-%@example.invalid'`)
+	_, _ = r.pool.Exec(ctx, `DELETE FROM commerce.customers WHERE phone LIKE '+9190000000%' OR email::text ILIKE 'test-%@example.invalid'`)
 	_, _ = r.pool.Exec(ctx, `DELETE FROM analytics.visits WHERE day_id = $1`, testDay)
 	_, _ = r.peer.Exec(ctx, `DELETE FROM catalog.collection_products WHERE collection_id IN (SELECT id FROM catalog.collections WHERE slug LIKE 'test-e2e-list-%')`)
 	_, _ = r.peer.Exec(ctx, `DELETE FROM catalog.collections WHERE slug LIKE 'test-e2e-list-%'`)
@@ -178,7 +178,7 @@ func TestDBOneTapSecondList(t *testing.T) {
 		t.Errorf("masked email = %q", first.Contact)
 	}
 	tap, err := r.svc.Join(ctx, Request{List: product(r.b), Token: first.Token})
-	if err != nil || !tap.Joined || tap.Already || tap.Token != "" || tap.Contact != first.Contact {
+	if err != nil || !tap.Joined || tap.Already || tap.Token != "" || tap.Contact != "" {
 		t.Fatalf("one tap = %+v, %v", tap, err)
 	}
 	if n := r.count(t, `SELECT count(DISTINCT customer_id) FROM commerce.list_joins j JOIN commerce.customers c ON c.id = j.customer_id WHERE c.email = 'test-tap@example.invalid'`); n != 1 {
@@ -260,7 +260,7 @@ func TestDBListNotFoundAndCollection(t *testing.T) {
 
 func TestDBHoneypotSavesNothing(t *testing.T) {
 	r := newRig(t)
-	res, err := r.svc.Join(context.Background(), Request{List: product(r.a), Contact: "9000000005", Website: "https://spam.invalid"})
+	res, err := r.svc.Join(context.Background(), Request{List: product(r.a), Contact: "9000000005", Honeypot: "https://spam.invalid"})
 	if err != nil || res.Saved || res.Joined {
 		t.Fatalf("honeypot = %+v, %v", res, err)
 	}
@@ -277,7 +277,8 @@ func TestDBVisitorLinkOnlyWithAllow(t *testing.T) {
 		_, _ = r.pool.Exec(ctx, `DELETE FROM commerce.customer_visitors WHERE visitor_id LIKE 'test-e2e-visitor-%'`)
 	})
 
-	if _, err := r.svc.Join(ctx, Request{List: product(r.a), Contact: "9000000006", Visitor: visitor, Consent: "day"}); err != nil {
+	first, err := r.svc.Join(ctx, Request{List: product(r.a), Contact: "9000000006", Visitor: visitor, Consent: "day"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.svc.Join(ctx, Request{List: product(r.b), Contact: "9000000006", Visitor: visitor}); err != nil {
@@ -289,7 +290,8 @@ func TestDBVisitorLinkOnlyWithAllow(t *testing.T) {
 	if _, err := r.svc.Join(ctx, Request{List: product("test-e2e-nothing"), Contact: "9000000006"}); !errors.Is(err, ErrListNotFound) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := r.svc.Join(ctx, Request{List: ListRef{Kind: KindCollection, Slug: slugCollOpen}, Contact: "9000000006", Visitor: visitor, Consent: "all"}); err != nil {
+	// With Allow, the browser that holds the person's one tap token is tied to them.
+	if _, err := r.svc.Join(ctx, Request{List: ListRef{Kind: KindCollection, Slug: slugCollOpen}, Token: first.Token, Visitor: visitor, Consent: "all"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := r.count(t, `SELECT count(*) FROM commerce.customer_visitors v JOIN commerce.customers c ON c.id = v.customer_id WHERE v.visitor_id = $1 AND c.phone = '+919000000006'`, visitor); n != 1 {

@@ -60,7 +60,9 @@ func (q *Queries) FindJoinableProduct(ctx context.Context, slug string) (FindJoi
 }
 
 const getCustomerByEmail = `-- name: GetCustomerByEmail :one
-SELECT id, phone, coalesce(email::text, '')::text AS email FROM commerce.customers WHERE email = $1::text
+SELECT id, phone, coalesce(email::text, '')::text AS email
+FROM commerce.customers
+WHERE email = $1::citext AND anonymised_at IS NULL
 `
 
 type GetCustomerByEmailRow struct {
@@ -69,6 +71,7 @@ type GetCustomerByEmailRow struct {
 	Email string      `json:"email"`
 }
 
+// The email column is case insensitive, so the comparison must be too.
 func (q *Queries) GetCustomerByEmail(ctx context.Context, email string) (GetCustomerByEmailRow, error) {
 	row := q.db.QueryRow(ctx, getCustomerByEmail, email)
 	var i GetCustomerByEmailRow
@@ -77,7 +80,9 @@ func (q *Queries) GetCustomerByEmail(ctx context.Context, email string) (GetCust
 }
 
 const getCustomerByPhone = `-- name: GetCustomerByPhone :one
-SELECT id, phone, coalesce(email::text, '')::text AS email FROM commerce.customers WHERE phone = $1::text
+SELECT id, phone, coalesce(email::text, '')::text AS email
+FROM commerce.customers
+WHERE phone = $1::text AND anonymised_at IS NULL
 `
 
 type GetCustomerByPhoneRow struct {
@@ -97,7 +102,7 @@ const getCustomerByToken = `-- name: GetCustomerByToken :one
 SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email
 FROM commerce.customer_tokens t
 JOIN commerce.customers c ON c.id = t.customer_id
-WHERE t.token_hash = $1::bytea AND t.expires_at > now()
+WHERE t.token_hash = $1::bytea AND t.expires_at > now() AND c.anonymised_at IS NULL
 `
 
 type GetCustomerByTokenRow struct {
@@ -185,6 +190,29 @@ func (q *Queries) InsertListJoin(ctx context.Context, arg InsertListJoinParams) 
 	return result.RowsAffected(), nil
 }
 
+const keepNewestCustomerTokens = `-- name: KeepNewestCustomerTokens :exec
+DELETE FROM commerce.customer_tokens AS d
+WHERE d.customer_id = $1
+  AND d.token_hash NOT IN (
+      SELECT t.token_hash FROM commerce.customer_tokens t
+      WHERE t.customer_id = $1
+      ORDER BY t.created_at DESC, t.token_hash
+      LIMIT $2::int
+  )
+`
+
+type KeepNewestCustomerTokensParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Keep       int32       `json:"keep"`
+}
+
+// A person keeps at most their newest tokens (one per browser), so typing a number again and again cannot pile
+// tokens up.
+func (q *Queries) KeepNewestCustomerTokens(ctx context.Context, arg KeepNewestCustomerTokensParams) error {
+	_, err := q.db.Exec(ctx, keepNewestCustomerTokens, arg.CustomerID, arg.Keep)
+	return err
+}
+
 const linkCustomerVisitor = `-- name: LinkCustomerVisitor :exec
 INSERT INTO commerce.customer_visitors (visitor_id, customer_id)
 VALUES ($1, $2)
@@ -202,13 +230,17 @@ func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisit
 	return err
 }
 
-const markContactOK = `-- name: MarkContactOK :exec
-UPDATE commerce.customers SET contact_ok = true WHERE id = $1 AND NOT contact_ok
+const removeAllExpiredCustomerTokens = `-- name: RemoveAllExpiredCustomerTokens :execrows
+DELETE FROM commerce.customer_tokens WHERE expires_at <= now()
 `
 
-func (q *Queries) MarkContactOK(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, markContactOK, id)
-	return err
+// The hourly job: every token past its time, for everyone.
+func (q *Queries) RemoveAllExpiredCustomerTokens(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, removeAllExpiredCustomerTokens)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeCustomerToken = `-- name: RemoveCustomerToken :exec

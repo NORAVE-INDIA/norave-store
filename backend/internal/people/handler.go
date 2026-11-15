@@ -24,13 +24,13 @@ func Routes(r chi.Router, h *Handler) {
 }
 
 type body struct {
-	List    ListRef `json:"list" validate:"required"`
-	Contact string  `json:"contact" validate:"max=300"`
-	Token   string  `json:"token" validate:"max=100"`
-	Visit   string  `json:"visit" validate:"max=40"`
-	Visitor string  `json:"visitor" validate:"max=80"`
-	Consent string  `json:"consent" validate:"omitempty,oneof=all day"`
-	Website string  `json:"website" validate:"max=300"`
+	List     ListRef `json:"list" validate:"required"`
+	Contact  string  `json:"contact" validate:"max=300"`
+	Token    string  `json:"token" validate:"max=100"`
+	Visit    string  `json:"visit" validate:"max=40"`
+	Visitor  string  `json:"visitor" validate:"max=80"`
+	Consent  string  `json:"consent" validate:"omitempty,oneof=all day"`
+	Honeypot string  `json:"nv_hp_x" validate:"max=300"`
 }
 
 func (h *Handler) notify(w http.ResponseWriter, r *http.Request) {

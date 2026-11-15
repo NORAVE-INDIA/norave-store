@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -35,13 +36,17 @@ var jobs = map[string]func(ctx context.Context) error{
 			return err
 		})
 	},
-	// visits_hourly is both of the above, for one scheduler entry.
+	// visits_hourly is both of the above plus the old one tap tokens, for one scheduler entry.
 	"visits_hourly": func(ctx context.Context) error {
 		return withQueries(ctx, func(q *dbq.Queries) error {
 			if err := visits.RollupDays(ctx, q, time.Now()); err != nil {
 				return err
 			}
-			_, err := visits.PruneEvents(ctx, q, time.Now())
+			if _, err := visits.PruneEvents(ctx, q, time.Now()); err != nil {
+				return err
+			}
+			// One tap tokens past their time are cleared in the same run.
+			_, err := people.PruneTokens(ctx, q)
 			return err
 		})
 	},

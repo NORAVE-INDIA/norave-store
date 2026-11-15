@@ -58,7 +58,7 @@ func (f *fakeStore) PersonByToken(_ context.Context, h []byte) (Person, bool, er
 	}
 	return Person{}, false, nil
 }
-func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, error) {
+func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, bool, error) {
 	p := Person{ID: "u" + c.Value}
 	if c.Kind == Phone {
 		p.Phone = c.Value
@@ -66,9 +66,8 @@ func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, e
 		p.Email = c.Value
 	}
 	f.people[c.Value] = p
-	return p, nil
+	return p, true, nil
 }
-func (f *fakeStore) MarkContactOK(context.Context, string) error { return nil }
 func (f *fakeStore) AddJoin(_ context.Context, person, kind, list, _ string) (bool, error) {
 	k := person + kind + list
 	if f.joins[k] {
@@ -151,7 +150,7 @@ func TestJoinFlow(t *testing.T) {
 
 func TestHoneypot(t *testing.T) {
 	f := newFake()
-	res, err := (&Service{Store: f}).Join(context.Background(), Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Website: "x"})
+	res, err := (&Service{Store: f}).Join(context.Background(), Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Honeypot: "x"})
 	if err != nil || res.Saved || f.txCount != 0 {
 		t.Errorf("honeypot = %+v, %v, transactions %d", res, err, f.txCount)
 	}
@@ -189,7 +188,7 @@ func TestHandlerAnswers(t *testing.T) {
 		err  string
 	}{
 		{`{"list":{"kind":"product","slug":"open"},"contact":"9876543210"}`, 200, ""},
-		{`{"list":{"kind":"product","slug":"open"},"contact":"9876543210","website":"x"}`, 202, ""},
+		{`{"list":{"kind":"product","slug":"open"},"contact":"9876543210","nv_hp_x":"x"}`, 202, ""},
 		{`{"list":{"kind":"product","slug":"open"},"contact":"12"}`, 400, "VALIDATION"},
 		{`{"list":{"kind":"product","slug":"open"}}`, 401, "CONTACT_NEEDED"},
 		{`{"list":{"kind":"product","slug":"nope"},"contact":"9876543210"}`, 404, "LIST_NOT_FOUND"},
@@ -217,5 +216,60 @@ func TestHandlerAnswers(t *testing.T) {
 	code, out = post(`{"list":{"kind":"product","slug":"open"},"contact":"12"}`)
 	if f := out["error"].(map[string]any)["fields"].(map[string]any); code != 400 || f["contact"] != ContactMessage {
 		t.Errorf("fields = %v", f)
+	}
+}
+
+func TestAnswerNeverSaysAlreadyAndMasksWhatWasTyped(t *testing.T) {
+	f := newFake()
+	r := chi.NewRouter()
+	r.Route("/v1", func(r chi.Router) { Routes(r, &Handler{Service: &Service{Store: f}}) })
+	post := func(body string) map[string]any {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/notify", strings.NewReader(body)))
+		var out map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return out
+	}
+	// A phone only person, found again by typing their email as well: the answer shows the typed email, not the phone.
+	f.people["+919876543210"] = Person{ID: "u1", Phone: "+919876543210", Email: "ana@example.com"}
+	f.people["ana@example.com"] = f.people["+919876543210"]
+	first := post(`{"list":{"kind":"product","slug":"open"},"contact":"ana@example.com"}`)
+	second := post(`{"list":{"kind":"product","slug":"open"},"contact":"ana@example.com"}`)
+	for _, out := range []map[string]any{first, second} {
+		if _, has := out["already"]; has {
+			t.Errorf("the answer says whether the person was already on the list: %v", out)
+		}
+		if out["contact"] != "a•••@example.com" {
+			t.Errorf("contact = %v, want the masked form of what was typed", out["contact"])
+		}
+	}
+	tap := post(`{"list":{"kind":"product","slug":"shut"},"token":"` + first["token"].(string) + `"}`)
+	if tap["error"] == nil {
+		t.Fatalf("a closed list took a join: %v", tap)
+	}
+	tap = post(`{"list":{"kind":"collection","slug":"c"},"token":"` + first["token"].(string) + `"}`)
+	if _, has := tap["contact"]; has || tap["joined"] != true {
+		t.Errorf("one tap answer = %v, want joined with no contact at all", tap)
+	}
+}
+
+func TestTypedContactOfAnExistingPersonTiesNoDevice(t *testing.T) {
+	f := newFake()
+	f.people["+919876543210"] = Person{ID: "u-old", Phone: "+919876543210"}
+	svc := &Service{Store: f}
+	ctx := context.Background()
+	const visitor = "abcdefghijklmnopqrstu"
+	res, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Visitor: visitor, Consent: "all"})
+	if err != nil || !res.Joined || len(f.links) != 0 {
+		t.Fatalf("existing person: %+v, %v, links %v", res, err, f.links)
+	}
+	// A person made by this very join does get the device link, and so does a token holder.
+	res, err = svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543211", Visitor: visitor, Consent: "all"})
+	if err != nil || f.links[visitor] != "u+919876543211" {
+		t.Fatalf("new person: %+v, %v, links %v", res, err, f.links)
+	}
+	delete(f.links, visitor)
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Token: res.Token, Visitor: visitor, Consent: "all"}); err != nil || f.links[visitor] != "u+919876543211" {
+		t.Errorf("token holder not linked: %v, %v", f.links, err)
 	}
 }

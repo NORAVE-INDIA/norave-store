@@ -101,7 +101,7 @@ func (t pgTx) PersonByToken(ctx context.Context, hash []byte) (Person, bool, err
 	return person(row.ID, row.Phone, row.Email), true, nil
 }
 
-func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Person, error) {
+func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Person, bool, error) {
 	p := dbq.InsertCustomerParams{}
 	if c.Kind == Email {
 		p.Email = c.Value
@@ -117,24 +117,17 @@ func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Pers
 		// Someone took these details a moment ago: that is the same person.
 		got, ok, err := t.PersonByContact(ctx, c)
 		if err != nil {
-			return Person{}, err
+			return Person{}, false, err
 		}
 		if !ok {
-			return Person{}, errors.New("person vanished after a conflict")
+			return Person{}, false, errors.New("person vanished after a conflict")
 		}
-		return got, nil
+		return got, false, nil
 	}
 	if err != nil {
-		return Person{}, fmt.Errorf("save person: %w", err)
+		return Person{}, false, fmt.Errorf("save person: %w", err)
 	}
-	return person(row.ID, row.Phone, row.Email), nil
-}
-
-func (t pgTx) MarkContactOK(ctx context.Context, personID string) error {
-	if err := t.q.MarkContactOK(ctx, uid(personID)); err != nil {
-		return fmt.Errorf("mark contact ok: %w", err)
-	}
-	return nil
+	return person(row.ID, row.Phone, row.Email), true, nil
 }
 
 func (t pgTx) AddJoin(ctx context.Context, personID, kind, listID, visitID string) (bool, error) {
@@ -158,6 +151,9 @@ func (t pgTx) AddToken(ctx context.Context, personID string, hash []byte, expire
 	})
 	if err != nil {
 		return fmt.Errorf("save token: %w", err)
+	}
+	if err := t.q.KeepNewestCustomerTokens(ctx, dbq.KeepNewestCustomerTokensParams{CustomerID: uid(personID), Keep: MaxTokensPerPerson}); err != nil {
+		return fmt.Errorf("limit tokens: %w", err)
 	}
 	return nil
 }
