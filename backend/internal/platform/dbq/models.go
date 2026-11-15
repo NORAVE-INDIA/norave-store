@@ -37,6 +37,18 @@ type CatalogPublicClothingRailV1 struct {
 	ModelCredit   *string     `json:"model_credit"`
 }
 
+type CatalogPublicLooksV1 struct {
+	ID       pgtype.UUID `json:"id"`
+	Position *int32      `json:"position"`
+	Title    *string     `json:"title"`
+	AssetID  pgtype.UUID `json:"asset_id"`
+	AltText  *string     `json:"alt_text"`
+	Width    *int32      `json:"width"`
+	Height   *int32      `json:"height"`
+	Variants []byte      `json:"variants"`
+	Pieces   []byte      `json:"pieces"`
+}
+
 type CatalogPublicProductImagesV1 struct {
 	ProductID pgtype.UUID `json:"product_id"`
 	Position  *int32      `json:"position"`

@@ -105,52 +105,6 @@ func (q *Queries) ListCatalogImages(ctx context.Context, productIds []pgtype.UUI
 	return items, nil
 }
 
-const listCatalogLooks = `-- name: ListCatalogLooks :many
-SELECT product_id, position, alt_text, width, height, variants, piece_product_ids
-FROM catalog_public.product_looks_v1
-WHERE product_id = ANY($1::uuid[])
-ORDER BY product_id, position
-`
-
-type ListCatalogLooksRow struct {
-	ProductID       pgtype.UUID   `json:"product_id"`
-	Position        *int32        `json:"position"`
-	AltText         *string       `json:"alt_text"`
-	Width           *int32        `json:"width"`
-	Height          *int32        `json:"height"`
-	Variants        []byte        `json:"variants"`
-	PieceProductIds []pgtype.UUID `json:"piece_product_ids"`
-}
-
-// The runway lookbook of live products with the switch on, in runway order.
-func (q *Queries) ListCatalogLooks(ctx context.Context, productIds []pgtype.UUID) ([]ListCatalogLooksRow, error) {
-	rows, err := q.db.Query(ctx, listCatalogLooks, productIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListCatalogLooksRow{}
-	for rows.Next() {
-		var i ListCatalogLooksRow
-		if err := rows.Scan(
-			&i.ProductID,
-			&i.Position,
-			&i.AltText,
-			&i.Width,
-			&i.Height,
-			&i.Variants,
-			&i.PieceProductIds,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listCatalogProducts = `-- name: ListCatalogProducts :many
 SELECT id, slug, name, description
 FROM catalog_public.products_v1
@@ -300,6 +254,83 @@ func (q *Queries) ListClothingRail(ctx context.Context) ([]CatalogPublicClothing
 			&i.SideVariants,
 			&i.ModelKey,
 			&i.ModelCredit,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLooks = `-- name: ListLooks :many
+SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
+FROM catalog_public.looks_v1
+ORDER BY position, id
+`
+
+// Every look the owner has switched on, in runway order. The view already holds back looks without a ready photo
+// and pieces of products that are not live, and has no look left with no piece. pieces is a list of
+// {product_id, x, y} in pin order.
+func (q *Queries) ListLooks(ctx context.Context) ([]CatalogPublicLooksV1, error) {
+	rows, err := q.db.Query(ctx, listLooks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogPublicLooksV1{}
+	for rows.Next() {
+		var i CatalogPublicLooksV1
+		if err := rows.Scan(
+			&i.ID,
+			&i.Position,
+			&i.Title,
+			&i.AssetID,
+			&i.AltText,
+			&i.Width,
+			&i.Height,
+			&i.Variants,
+			&i.Pieces,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLooksWithProduct = `-- name: ListLooksWithProduct :many
+SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
+FROM catalog_public.looks_v1
+WHERE pieces @> jsonb_build_array(jsonb_build_object('product_id', $1::uuid))
+ORDER BY position, id
+`
+
+// The looks a product is tagged in, in runway order, for its product page.
+func (q *Queries) ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]CatalogPublicLooksV1, error) {
+	rows, err := q.db.Query(ctx, listLooksWithProduct, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogPublicLooksV1{}
+	for rows.Next() {
+		var i CatalogPublicLooksV1
+		if err := rows.Scan(
+			&i.ID,
+			&i.Position,
+			&i.Title,
+			&i.AssetID,
+			&i.AltText,
+			&i.Width,
+			&i.Height,
+			&i.Variants,
+			&i.Pieces,
 		); err != nil {
 			return nil, err
 		}

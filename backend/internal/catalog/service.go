@@ -25,7 +25,8 @@ type Store interface {
 	GetCatalogProductBySlug(ctx context.Context, slug *string) (dbq.GetCatalogProductBySlugRow, error)
 	ListCatalogVariants(ctx context.Context, productIds []pgtype.UUID) ([]dbq.CatalogPublicVariantsV2, error)
 	ListCatalogImages(ctx context.Context, productIds []pgtype.UUID) ([]dbq.ListCatalogImagesRow, error)
-	ListCatalogLooks(ctx context.Context, productIds []pgtype.UUID) ([]dbq.ListCatalogLooksRow, error)
+	ListLooks(ctx context.Context) ([]dbq.CatalogPublicLooksV1, error)
+	ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.CatalogPublicLooksV1, error)
 	ListCatalogProductsByIDs(ctx context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogProductsByIDsRow, error)
 	GetTrendingRail(ctx context.Context) (dbq.ContentPublicTrendingRailV2, error)
 	ListClothingRail(ctx context.Context) ([]dbq.CatalogPublicClothingRailV1, error)
@@ -64,7 +65,7 @@ type cached struct {
 
 // Get returns the full product for a slug, or ErrNotFound, from the cache when it can.
 func (s *Service) Get(ctx context.Context, slug string) (Product, error) {
-	c, err := readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string { return readcache.ProductTags(slug, c.id) },
+	c, err := readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string { return append(readcache.ProductTags(slug, c.id), readcache.LooksTag) },
 		readcache.DefaultTTL, func(ctx context.Context) (cached, error) { return s.get(ctx, slug) })
 	return c.product, err
 }
@@ -158,7 +159,7 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	if imgs == nil {
 		imgs = []Image{}
 	}
-	looks, err := s.lookbook(ctx, row.ID)
+	looks, err := s.lookbookOf(ctx, row.ID)
 	if err != nil {
 		return cached{}, err
 	}
@@ -168,73 +169,6 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
 		Images: imgs, Lookbook: looks, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
 	}}, nil
-}
-
-// lookbook reads the looks of a product and the pieces worn in each, with their price and first photo.
-// It is an empty list when the lookbook is off or no look has a usable picture.
-func (s *Service) lookbook(ctx context.Context, id pgtype.UUID) ([]Look, error) {
-	rows, err := s.store.ListCatalogLooks(ctx, []pgtype.UUID{id})
-	if err != nil {
-		return nil, fmt.Errorf("list looks: %w", err)
-	}
-	out := []Look{}
-	if len(rows) == 0 {
-		return out, nil
-	}
-	var pieceIDs []pgtype.UUID
-	for _, r := range rows {
-		for _, p := range r.PieceProductIds {
-			if !containsUUID(pieceIDs, p) {
-				pieceIDs = append(pieceIDs, p)
-			}
-		}
-	}
-	pieces := map[pgtype.UUID]Piece{}
-	if len(pieceIDs) > 0 {
-		named, err := s.store.ListCatalogProductsByIDs(ctx, pieceIDs)
-		if err != nil {
-			return nil, fmt.Errorf("list pieces: %w", err)
-		}
-		variants, images, err := s.load(ctx, pieceIDs)
-		if err != nil {
-			return nil, err
-		}
-		for _, n := range named {
-			vs := variants[n.ID]
-			if len(vs) == 0 {
-				continue
-			}
-			price, mrp := startingPrice(vs)
-			p := Piece{Slug: str(n.Slug), Name: str(n.Name), PricePaise: price, MRPPaise: mrp}
-			if imgs := images[n.ID]; len(imgs) > 0 {
-				p.Image = &imgs[0]
-			}
-			pieces[n.ID] = p
-		}
-	}
-	for _, r := range rows {
-		img := buildLookImage(s.mediaBase, str(r.AltText), num(r.Width), num(r.Height), r.Variants)
-		if img == nil {
-			continue
-		}
-		look := Look{Image: *img, Pieces: []Piece{}}
-		for _, pid := range r.PieceProductIds {
-			if p, ok := pieces[pid]; ok {
-				look.Pieces = append(look.Pieces, p)
-			}
-		}
-		out = append(out, look)
-	}
-	return out, nil
-}
-
-func containsUUID(list []pgtype.UUID, id pgtype.UUID) bool {
-	for _, x := range list {
-		if x == id {
-			return true
-		}
-	}
-	return false
 }
 
 // load reads variants and images for the products, grouped by product id.

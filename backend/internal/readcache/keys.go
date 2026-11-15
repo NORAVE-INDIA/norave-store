@@ -23,3 +23,10 @@ func ProductKey(slug string) string { return "product:" + slug }
 
 // ProductTags clear a product page by its web address or its id.
 func ProductTags(slug, id string) []string { return []string{"product:" + slug, "product:" + id} }
+
+// LooksKey is the lookbook (every visible look), cleared by LooksTag. A product page carries LooksTag too, since its
+// looks are part of it.
+const LooksKey = "looks"
+
+// LooksTag clears the lookbook and every product page that shows looks.
+const LooksTag = "looks"

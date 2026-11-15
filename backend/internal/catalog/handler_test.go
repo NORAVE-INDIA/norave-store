@@ -15,6 +15,7 @@ import (
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 )
 
 func uid(b byte) pgtype.UUID { return pgtype.UUID{Bytes: [16]byte{15: b}, Valid: true} }
@@ -71,23 +72,53 @@ func (fakeStore) ListCatalogImages(context.Context, []pgtype.UUID) ([]dbq.ListCa
 	return []dbq.ListCatalogImagesRow{img(uid(1), 0), img(uid(1), 1), img(uid(2), 0)}, nil
 }
 
-// Alpha has a lookbook of two looks; the second look wears Beta.
-func (fakeStore) ListCatalogLooks(_ context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogLooksRow, error) {
-	look := func(pos int32, pieces []pgtype.UUID) dbq.ListCatalogLooksRow {
-		return dbq.ListCatalogLooksRow{ProductID: uid(1), Position: ip(pos), AltText: sp("Model in the hat"), Width: ip(1600), Height: ip(2400),
-			Variants: []byte(`[{"ratio":"orig","width":640,"height":960,"key":"media/l/orig/640.webp"},{"ratio":"4x5","width":640,"height":800,"key":"media/l/4x5/640.webp"}]`), PieceProductIds: pieces}
+const lookPhoto = `[{"ratio":"orig","width":640,"height":960,"key":"media/l/orig/640.webp"},{"ratio":"4x5","width":640,"height":800,"key":"media/l/4x5/640.webp"}]`
+
+// pin is one piece of a look as the view writes it.
+func pin(id byte, x, y string) string {
+	return `{"product_id":"` + uidText(id) + `","x":` + x + `,"y":` + y + `}`
+}
+
+func uidText(b byte) string {
+	return "00000000-0000-0000-0000-0000000000" + string("0123456789abcdef"[b>>4]) + string("0123456789abcdef"[b&15])
+}
+
+// fakeLooks is what the view would hold, in runway order. Look 1 tags Alpha, Beta and a product the store no
+// longer shows; look 2 tags only that product (so it has no live piece); look 3 has a photo with no usable size;
+// look 4 tags Beta alone and has no title.
+func fakeLooks() []dbq.CatalogPublicLooksV1 {
+	row := func(id byte, pos int32, title, variants string, pieces ...string) dbq.CatalogPublicLooksV1 {
+		return dbq.CatalogPublicLooksV1{ID: uid(id), Position: ip(pos), Title: sp(title), AltText: sp("Model wearing the look"), Width: ip(1600), Height: ip(2400),
+			Variants: []byte(variants), Pieces: []byte("[" + strings.Join(pieces, ",") + "]")}
 	}
-	for _, id := range ids {
-		if id == uid(1) {
-			return []dbq.ListCatalogLooksRow{look(0, nil), look(1, []pgtype.UUID{uid(2)})}, nil
+	return []dbq.CatalogPublicLooksV1{
+		row(0xa1, 0, "Desert dusk", lookPhoto, pin(1, "0.5", "0.4"), pin(2, "0.85", "0.2"), pin(7, "0.3", "0.3")),
+		row(0xa2, 1, "Ghost", lookPhoto, pin(7, "0.5", "0.5")),
+		row(0xa3, 2, "No photo", `[]`, pin(1, "0.5", "0.5")),
+		row(0xa4, 3, "", lookPhoto, pin(2, "1.4", "-0.2")),
+	}
+}
+
+func (fakeStore) ListLooks(context.Context) ([]dbq.CatalogPublicLooksV1, error) {
+	return fakeLooks(), nil
+}
+
+func (fakeStore) ListLooksWithProduct(_ context.Context, id pgtype.UUID) ([]dbq.CatalogPublicLooksV1, error) {
+	var out []dbq.CatalogPublicLooksV1
+	for _, l := range fakeLooks() {
+		if strings.Contains(string(l.Pieces), uidText(id.Bytes[15])) {
+			out = append(out, l)
 		}
 	}
-	return []dbq.ListCatalogLooksRow{}, nil
+	return out, nil
 }
 
 func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogProductsByIDsRow, error) {
 	var out []dbq.ListCatalogProductsByIDsRow
 	for _, id := range ids {
+		if id == uid(1) {
+			out = append(out, dbq.ListCatalogProductsByIDsRow{ID: uid(1), Slug: sp("alpha"), Name: sp("Alpha")})
+		}
 		if id == uid(2) {
 			out = append(out, dbq.ListCatalogProductsByIDsRow{ID: uid(2), Slug: sp("beta"), Name: sp("Beta")})
 		}
@@ -197,15 +228,19 @@ func TestProductDetail(t *testing.T) {
 	if p.Images[0].Sources[0].Src != "https://cdn.test/media/x/4x5/640.webp" {
 		t.Errorf("src %s", p.Images[0].Sources[0].Src)
 	}
-	// The lookbook: looks use the original cut-out shape, pieces carry name, price and first photo.
-	if len(p.Lookbook) != 2 || p.Lookbook[0].Image.Sources[0].Src != "https://cdn.test/media/l/orig/640.webp" || p.Lookbook[0].Image.Height != 960 {
-		t.Errorf("lookbook: %+v", p.Lookbook)
+	// The lookbook: the looks this product is tagged in, in runway order. The look with no usable photo is gone,
+	// pieces carry name, price, first photo and pin place, and the product that is not live is left out.
+	if len(p.Lookbook) != 1 || p.Lookbook[0].ID != uidText(0xa1) || p.Lookbook[0].Title != "Desert dusk" ||
+		p.Lookbook[0].Image.Sources[0].Src != "https://cdn.test/media/l/orig/640.webp" || p.Lookbook[0].Image.Height != 960 {
+		t.Fatalf("lookbook: %+v", p.Lookbook)
 	}
-	if len(p.Lookbook[0].Pieces) != 0 || len(p.Lookbook[1].Pieces) != 1 || p.Lookbook[1].Pieces[0].Slug != "beta" || p.Lookbook[1].Pieces[0].PricePaise != 60000 || p.Lookbook[1].Pieces[0].Image == nil {
-		t.Errorf("pieces: %+v", p.Lookbook[1].Pieces)
+	ps := p.Lookbook[0].Pieces
+	if len(ps) != 2 || ps[0].Slug != "alpha" || ps[0].X != 0.5 || ps[0].Y != 0.4 ||
+		ps[1].Slug != "beta" || ps[1].PricePaise != 60000 || ps[1].Image == nil || ps[1].X != 0.85 || ps[1].Y != 0.2 {
+		t.Errorf("pieces: %+v", ps)
 	}
-	if !strings.Contains(get(t, "/v1/products/beta").Body.String(), `"lookbook":[]`) {
-		t.Error("a product without a lookbook must say an empty list, not null")
+	if !strings.Contains(get(t, "/v1/products/gamma").Body.String(), `"lookbook":[]`) {
+		t.Error("a product without a look must say an empty list, not null")
 	}
 	// Exact stock must never leak for a healthy variant.
 	if !strings.Contains(get(t, "/v1/products/beta").Body.String(), `"left":null`) {
@@ -268,5 +303,120 @@ func TestTrendingClothingRail(t *testing.T) {
 	}
 	if b == nil || b.Hang != "strap" || b.Front != nil || b.Model != nil {
 		t.Fatalf("beta hangs as its photo in a frame, on a strap: %+v", b)
+	}
+}
+
+func TestLooks(t *testing.T) {
+	rec := get(t, "/v1/looks")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != cacheControl {
+		t.Errorf("cache-control %q", cc)
+	}
+	var got LooksResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	// Look 2 has no live piece and look 3 no usable photo, so only looks 1 and 4 remain, in order.
+	if len(got.Looks) != 2 || got.Looks[0].ID != uidText(0xa1) || got.Looks[1].ID != uidText(0xa4) {
+		t.Fatalf("looks: %+v", got.Looks)
+	}
+	l := got.Looks[0]
+	if l.Title != "Desert dusk" || l.Image.Width != 640 || l.Image.Alt != "Model wearing the look" || len(l.Pieces) != 2 {
+		t.Fatalf("look 1: %+v", l)
+	}
+	if p := l.Pieces[1]; p.Slug != "beta" || p.Name != "Beta" || p.PricePaise != 60000 || p.MRPPaise == nil || p.Image == nil || p.X != 0.85 || p.Y != 0.2 {
+		t.Errorf("piece: %+v", p)
+	}
+	// A pin outside the photo is held on its edge.
+	if p := got.Looks[1].Pieces[0]; p.X != 1 || p.Y != 0 || got.Looks[1].Title != "" {
+		t.Errorf("clamped pin: %+v", p)
+	}
+	for _, key := range []string{`"id"`, `"title"`, `"image"`, `"pieces"`, `"price_paise"`, `"mrp_paise"`, `"x"`, `"y"`} {
+		if !strings.Contains(rec.Body.String(), key) {
+			t.Errorf("response lacks %s", key)
+		}
+	}
+}
+
+func TestLooksEmptyIsAListNotNull(t *testing.T) {
+	svc := NewService(emptyLooksStore{fakeStore{}}, "https://cdn.test")
+	res, err := svc.Looks(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(res)
+	if string(b) != `{"looks":[]}` {
+		t.Errorf("got %s", b)
+	}
+}
+
+func TestBuildLooksTable(t *testing.T) {
+	svc := NewService(fakeStore{}, "https://cdn.test")
+	noBase := NewService(fakeStore{}, "")
+	one := func(pieces string) []dbq.CatalogPublicLooksV1 {
+		r := fakeLooks()[0]
+		r.Pieces = []byte(pieces)
+		return []dbq.CatalogPublicLooksV1{r}
+	}
+	tests := []struct {
+		name string
+		svc  *Service
+		rows []dbq.CatalogPublicLooksV1
+		want int // looks kept
+	}{
+		{"no rows", svc, nil, 0},
+		{"live piece", svc, one("[" + pin(1, "0.1", "0.2") + "]"), 1},
+		{"only a product that is not live", svc, one("[" + pin(7, "0.1", "0.2") + "]"), 0},
+		{"empty pieces", svc, one("[]"), 0},
+		{"broken pieces", svc, one("not json"), 0},
+		{"bad product id", svc, one(`[{"product_id":"nope","x":0.1,"y":0.1}]`), 0},
+		{"no public media base", noBase, one("[" + pin(1, "0.1", "0.2") + "]"), 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.svc.buildLooks(context.Background(), tt.rows)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got == nil || len(got) != tt.want {
+				t.Errorf("kept %d looks (nil=%v), want %d", len(got), got == nil, tt.want)
+			}
+		})
+	}
+}
+
+// emptyLooksStore has no looks at all.
+type emptyLooksStore struct{ fakeStore }
+
+func (emptyLooksStore) ListLooks(context.Context) ([]dbq.CatalogPublicLooksV1, error) {
+	return nil, nil
+}
+
+func TestClamp01(t *testing.T) {
+	for _, tt := range []struct{ in, want float64 }{{-0.5, 0}, {0, 0}, {0.42, 0.42}, {1, 1}, {7, 1}} {
+		if got := clamp01(tt.in); got != tt.want {
+			t.Errorf("clamp01(%v) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
+// A change notice tagged "looks" clears both the lookbook and the product pages that show looks.
+func TestLooksTagClearsLookbookAndProductPages(t *testing.T) {
+	cache := readcache.New(true, nil)
+	svc := NewService(fakeStore{}, "https://cdn.test").WithCache(cache)
+	ctx := context.Background()
+	if _, err := svc.Looks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Get(ctx, "alpha"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := cache.Get(readcache.LooksKey); !ok {
+		t.Fatal("the lookbook should be cached")
+	}
+	if n := cache.PurgeTags([]string{readcache.LooksTag}); n != 2 {
+		t.Errorf("purged %d entries, want 2 (lookbook and alpha)", n)
 	}
 }
