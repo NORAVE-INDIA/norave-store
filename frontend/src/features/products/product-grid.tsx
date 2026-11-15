@@ -2,7 +2,11 @@ import type { ProductCard as Card } from "@/lib/api/products";
 
 import { ProductCard, ProductCardSkeleton } from "./product-card";
 
-const GRID = "grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 md:gap-y-14 xl:grid-cols-4 xl:gap-x-8";
+/** The shop grid: two cards across on phones, three from tablets, four on wide screens. */
+export const GRID = "grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 md:gap-y-14 xl:grid-cols-4 xl:gap-x-8";
+
+/** The same grid beside a filter column: three across until the widest screens. */
+export const GRID_BESIDE_FILTERS = "grid list-none grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 md:gap-y-14 2xl:grid-cols-4 2xl:gap-x-8";
 
 type Props = {
   products: Card[];

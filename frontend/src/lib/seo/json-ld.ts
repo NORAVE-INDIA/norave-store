@@ -1,3 +1,4 @@
+import type { CollectionPage } from "@/lib/api/collections";
 import type { Product, ProductImage, Stock } from "@/lib/api/products";
 import type { Site } from "@/lib/api/site";
 
@@ -100,5 +101,23 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[], siteUr
     "@context": CONTEXT,
     "@type": "BreadcrumbList",
     itemListElement: trail.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.name, item: `${base}${t.path}` })),
+  };
+}
+
+/** A collection page and the pieces on its first page, as a list in the order they are shown. */
+export function collectionJsonLd(page: CollectionPage, siteUrl: string): Json {
+  const base = trimSlash(siteUrl);
+  const description = plainDescription(page.collection.description, DESCRIPTION_MAX);
+  return {
+    "@context": CONTEXT,
+    "@type": "CollectionPage",
+    name: page.collection.name,
+    url: `${base}/collections/${page.collection.slug}`,
+    ...(description ? { description } : {}),
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: page.total,
+      itemListElement: page.products.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${base}/products/${p.slug}`, name: p.name })),
+    },
   };
 }

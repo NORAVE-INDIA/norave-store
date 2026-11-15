@@ -12,18 +12,25 @@ import { stockLabel } from "./stock-label";
 export const CARD_SIZES =
   "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
 
+/** A plain CSS transition from where the card first appears, so a long list never runs a script per card. */
+const RISE =
+  "transition-[opacity,translate] duration-(--duration-slow) ease-(--ease-soft) starting:translate-y-4 starting:opacity-0 motion-reduce:transition-none";
+
 /** One product in the grid: a 4:5 photo that breathes larger and shows its second photo on hover, then name and price. */
 function ProductCardView({
   card,
   priority,
+  rising,
 }: {
   card: Card;
   priority?: boolean;
+  /** A card that arrives while the shopper scrolls rises softly into place. */
+  rising?: boolean;
 }) {
   const label = stockLabel(card.stock);
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
-    <li>
+    <li className={rising ? RISE : undefined}>
         <Link
           href={`/products/${card.slug}`}
           className="group block outline-offset-4"

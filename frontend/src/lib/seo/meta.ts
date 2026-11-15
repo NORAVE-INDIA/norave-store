@@ -107,6 +107,9 @@ export function productSearch(product: { name: string; description: string; seo_
   };
 }
 
+/** A collection's title and description for search results and shared links, worked out the same way as a product's. */
+export const collectionSearch = productSearch;
+
 /**
  * The store's description for search results: what the owner wrote in Mission Control's Search results card,
  * else the home headline and text in plain words, so the home page is never listed without one.

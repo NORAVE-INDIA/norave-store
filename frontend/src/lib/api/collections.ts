@@ -1,0 +1,86 @@
+import { z } from "zod";
+
+import { ApiError, apiGet } from "./client";
+import { cardSchema, collectionLinkSchema, imageSchema } from "./products";
+
+export { collectionLinkSchema, type CollectionLink } from "./products";
+
+/** Text Mission Control may leave unset. */
+const text = z
+  .string()
+  .nullish()
+  .transform((v) => v ?? "");
+
+/** A cover that does not parse is left out, so one bad picture never takes the page down. */
+const cover = imageSchema.nullable().catch(null);
+
+export const collectionCardSchema = z.object({
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  description: text,
+  cover,
+  count: z.number().int().nonnegative(),
+});
+export type CollectionCard = z.infer<typeof collectionCardSchema>;
+
+export const collectionListSchema = z.object({ collections: z.array(collectionCardSchema) });
+
+export const collectionSchema = z.object({
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  description: text,
+  seo_title: text,
+  seo_description: text,
+  cover,
+});
+export type Collection = z.infer<typeof collectionSchema>;
+
+/** One page of a collection: the collection, its products after the shopper's filters, and every size and colour in it. */
+export const collectionPageSchema = z.object({
+  collection: collectionSchema,
+  products: z.array(cardSchema),
+  next_cursor: z.string(),
+  total: z.number().int().nonnegative(),
+  sizes: z.array(z.string()).default([]),
+  colours: z.array(z.string()).default([]),
+});
+export type CollectionPage = z.infer<typeof collectionPageSchema>;
+
+/** The next cards of a collection page, as the store's own /api/collections route answers them. */
+export const morePageSchema = z.object({
+  products: z.array(cardSchema),
+  next_cursor: z.string(),
+  total: z.number().int().nonnegative(),
+});
+export type MorePage = z.infer<typeof morePageSchema>;
+
+export const searchSchema = z.object({
+  query: z.string(),
+  products: z.array(cardSchema).default([]),
+  collections: z.array(collectionLinkSchema).default([]),
+  total: z.number().int().nonnegative(),
+});
+export type SearchResult = z.infer<typeof searchSchema>;
+
+const SLUG = /^[a-z0-9-]{1,120}$/;
+
+/** Every live collection in the owner's order. Throws ApiError on failure. */
+export async function listCollections(): Promise<CollectionCard[]> {
+  return (await apiGet("/v1/collections", collectionListSchema)).collections;
+}
+
+/** One page of a live collection for a query string from queryString, or null when it does not exist. */
+export async function getCollection(slug: string, query: string): Promise<CollectionPage | null> {
+  if (!SLUG.test(slug)) return null;
+  try {
+    return await apiGet(`/v1/collections/${slug}${query ? `?${query}` : ""}`, collectionPageSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Live products and collections whose names hold the words. Throws ApiError on failure. */
+export async function searchStore(q: string, limit: number): Promise<SearchResult> {
+  return apiGet(`/v1/search?${new URLSearchParams({ q, limit: String(limit) })}`, searchSchema);
+}
