@@ -176,6 +176,16 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 		}
 		out.Eyebrow, out.Heading, out.Body, out.Align = s.Eyebrow, s.Heading, s.Body, s.Align
 		out.CTA = cleanCTA(s.CTA)
+	case "person":
+		// One partner on the About page: the name (required), the role, a short Markdown bio and a portrait. A
+		// photo that is not from our media host is left out, and the person stays: the store shows their initials.
+		if strings.TrimSpace(s.Heading) == "" {
+			return out, false
+		}
+		out.Heading, out.Eyebrow, out.Body = s.Heading, s.Eyebrow, s.Body
+		if mediaImage(s.Image, mediaBase) {
+			out.Image, out.Alt, out.Focus = s.Image, s.Alt, s.Focus
+		}
 	case "document":
 		// A long reading page (privacy, terms): a title, the day it was last changed and Markdown with headings.
 		if strings.TrimSpace(s.Body) == "" {
