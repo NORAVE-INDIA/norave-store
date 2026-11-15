@@ -12,7 +12,7 @@ import (
 // MaxBodyBytes is the largest join request accepted.
 const MaxBodyBytes = 4 << 10
 
-// joinsPerMinute is the limit per address on joining, tighter than the general one.
+// joinsPerMinute is the limit per address on joining (per /64 for IPv6), tighter than the general one.
 const joinsPerMinute = 20
 
 // Handler answers POST /v1/notify.
@@ -20,7 +20,7 @@ type Handler struct{ Service *Service }
 
 // Routes registers the join endpoint under /v1 with its own tighter rate limit.
 func Routes(r chi.Router, h *Handler) {
-	r.With(httpapi.RateLimit(joinsPerMinute)).Post("/notify", h.notify)
+	r.With(httpapi.RateLimitNetwork(joinsPerMinute)).Post("/notify", h.notify)
 }
 
 type body struct {

@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -95,6 +96,28 @@ func rateLimit(perMin int) func(http.Handler) http.Handler {
 
 // RateLimit is a per address limit a single route can add on top of the general one.
 func RateLimit(perMin int) func(http.Handler) http.Handler { return rateLimit(perMin) }
+
+// RateLimitNetwork is RateLimit for routes where spam is the risk (joining a list). An IPv6 visitor owns a whole /64,
+// so keying on the full address lets one person rotate through billions of "different" addresses; here every
+// address in the same /64 shares one allowance. IPv4 is keyed on the address itself.
+func RateLimitNetwork(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string { return networkKey(logging.ClientIP(r)) })
+}
+
+// networkKey is the address, or for IPv6 the /64 it sits in. Anything that is not an address is kept as it is.
+func networkKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap()
+	if addr.Is6() {
+		if p, err := addr.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return addr.String()
+}
 
 // internalRateLimit is the limit on /internal/v1. These calls skip the origin lock, so the forwarding
 // headers cannot be trusted there: the limit is keyed on the connection's own address.
