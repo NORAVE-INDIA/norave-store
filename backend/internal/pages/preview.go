@@ -85,8 +85,13 @@ func verifyPreview(token string, keys internalcall.Keys, now time.Time) (preview
 // given the token, so only an https address is ever offered.
 func httpsBack(s string) string {
 	u, err := url.Parse(s)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || strings.ContainsAny(s, " \t\r\n\\") {
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || strings.ContainsAny(s, " \\") {
 		return ""
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return ""
+		}
 	}
 	return s
 }

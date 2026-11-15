@@ -249,3 +249,14 @@ func TestPreviewIsNotReadFromTheQueryString(t *testing.T) {
 	previewRouter(q).ServeHTTP(rec, req)
 	wantCode(t, rec, 401, "PREVIEW_INVALID")
 }
+
+func TestHTTPSBackRefusesControlCharacters(t *testing.T) {
+	for _, in := range []string{"https://mc.example.com/pa\x00ges", "https://mc.example.com/\x7f", "https://mc.example.com/a\tb", "https://mc.example.com/a b", "http://mc.example.com/"} {
+		if got := httpsBack(in); got != "" {
+			t.Errorf("httpsBack(%q) = %q, want empty", in, got)
+		}
+	}
+	if got := httpsBack("https://mc.example.com/pages/1"); got != "https://mc.example.com/pages/1" {
+		t.Errorf("clean address dropped: %q", got)
+	}
+}
