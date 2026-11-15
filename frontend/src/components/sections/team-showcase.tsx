@@ -13,9 +13,10 @@ const STEPS = ["mt-0", "mt-[22%]", "mt-[10%]"] as const;
 
 /**
  * The partners as a magazine spread (after the Team Showcase on 21st.dev, set in the house type): portraits in
- * colour in stepped columns, and beside them (below them on a phone) the names with their roles and words. Pointing
- * at a portrait or a name, or tapping one on a phone, lifts that portrait and its name and quiets the others. The
- * portraits stay in colour (owner, 16 Nov 2026: no black and white photos).
+ * black and white in stepped columns, and beside them (below them on a phone) the names with their roles and words.
+ * Pointing at a portrait or a name, or tapping one on a phone, fades that portrait into colour, lifts its name and
+ * quiets the others; moving away fades it back. The photos themselves are colour photos; only the resting state is
+ * shown in black and white (owner, 16 Nov 2026).
  */
 export function TeamShowcase({ people }: { people: Person[] }) {
   const [active, setActive] = useState<string | null>(null);
@@ -65,8 +66,8 @@ function Portrait({ person, on, dim, onPoint }: Row) {
           unoptimized
           sizes="(min-width: 768px) 20vw, 33vw"
           className={cn(
-            "object-cover transition-[scale] duration-700 ease-(--ease-soft) motion-reduce:transition-none",
-            on && "scale-[1.03]",
+            "object-cover transition-[filter,scale] duration-700 ease-(--ease-soft) motion-reduce:transition-none",
+            on ? "scale-[1.03] brightness-100 grayscale-0" : "brightness-[0.77] grayscale",
           )}
           style={{ objectPosition: focus }}
         />
