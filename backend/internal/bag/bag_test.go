@@ -16,6 +16,8 @@ type fake struct {
 	visits   map[string]bool
 	events   []string
 	n        int
+	// failEvents makes every event write fail, as a database hiccup would.
+	failEvents bool
 }
 
 type fline struct {
@@ -53,8 +55,9 @@ func (f *fake) CountLines(_ context.Context, bag string) (int, error) { return l
 func (f *fake) AddLine(_ context.Context, bag, variant string, q int, price int64) (LineRef, error) {
 	for _, l := range f.lines[bag] {
 		if l.variant == variant {
-			l.quantity = min(10, l.quantity+q)
-			return LineRef{ID: l.id, Quantity: l.quantity}, nil
+			before := l.quantity
+			l.quantity, l.price = min(10, l.quantity+q), price
+			return LineRef{ID: l.id, Quantity: l.quantity, Before: before}, nil
 		}
 	}
 	l := &fline{id: f.next("1"), variant: variant, quantity: q, price: price}
@@ -74,8 +77,12 @@ func (f *fake) Line(_ context.Context, bag, line string) (LineRef, bool, error) 
 	if l == nil {
 		return LineRef{}, false, nil
 	}
-	v := f.variants[l.variant]
-	return LineRef{ID: l.id, Quantity: l.quantity, Slug: v.Slug, Size: v.Size}, true, nil
+	v, ok := f.variants[l.variant]
+	state := v.SellState
+	if !ok {
+		state = "gone"
+	}
+	return LineRef{ID: l.id, Quantity: l.quantity, Slug: v.Slug, Size: v.Size, SellState: state, Available: v.Available}, true, nil
 }
 func (f *fake) SetQuantity(_ context.Context, bag, line string, q int) (bool, error) {
 	l := f.find(bag, line)
@@ -108,6 +115,9 @@ func (f *fake) Lines(_ context.Context, bag string) ([]Row, error) {
 }
 func (f *fake) VisitKnown(_ context.Context, v string) (bool, error) { return f.visits[v], nil }
 func (f *fake) AddEvent(_ context.Context, _ string, name, slug, size string, q int, _ time.Time) error {
+	if f.failEvents {
+		return errors.New("events table unavailable")
+	}
 	f.events = append(f.events, fmt.Sprintf("%s %s %s %d", name, slug, size, q))
 	return nil
 }
@@ -178,6 +188,92 @@ func TestReadyToShipNeverHoldsMoreThanIsLeft(t *testing.T) {
 	if err != nil || b.Lines[0].Quantity != 2 || b.Lines[0].Max != 2 || b.Lines[0].Note != "" {
 		t.Fatalf("capped add = %+v, %v", b.Lines, err)
 	}
+}
+
+func TestAddEventCountsWhatReallyWentIn(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, _ := s.Add(ctx, Change{Visit: visit}, ready, 1)
+	// Two are left: asking for five more adds one, and asking again adds none and says nothing.
+	if _, err := s.Add(ctx, Change{Key: b.Key, Visit: visit}, ready, 5); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Add(ctx, Change{Key: b.Key, Visit: visit}, ready, 1)
+	if err != nil || got.Lines[0].Quantity != 2 {
+		t.Fatalf("add at the limit = %+v, %v", got.Lines, err)
+	}
+	if fmt.Sprint(f.events) != "[bag_add cognac-boot UK 8 1 bag_add cognac-boot UK 8 1]" {
+		t.Errorf("events %v", f.events)
+	}
+}
+
+func TestAddAgainKeepsTodaysPrice(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, _ := s.Add(ctx, Change{}, pre, 1)
+	v := f.variants[pre]
+	v.Price = 399900
+	f.variants[pre] = v
+	if l := mustGet(t, s, b.Key).Lines[0]; l.Note != NotePriceChanged {
+		t.Fatalf("before adding again: note %q", l.Note)
+	}
+	got, err := s.Add(ctx, Change{Key: b.Key}, pre, 1)
+	if err != nil || got.Lines[0].Note != "" || got.Lines[0].PriceAddedPaise != 399900 || got.SubtotalPaise != 2*399900 {
+		t.Fatalf("after adding again = %+v, %v", got, err)
+	}
+}
+
+func TestChangeKeepsReadyToShipWithinWhatIsLeft(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, _ := s.Add(ctx, Change{Visit: visit}, ready, 1)
+	line := b.Lines[0].ID
+	got, err := s.SetQuantity(ctx, Change{Key: b.Key, Visit: visit}, line, 5)
+	if err != nil || got.Lines[0].Quantity != 2 || f.lines[f.bags[string(HashKey(b.Key))]][0].quantity != 2 {
+		t.Fatalf("set past stock = %+v, %v", got.Lines, err)
+	}
+	if f.events[len(f.events)-1] != "bag_change cognac-boot UK 8 2" {
+		t.Errorf("events %v", f.events)
+	}
+	v := f.variants[ready]
+	v.Available = 0
+	f.variants[ready] = v
+	if _, err := s.SetQuantity(ctx, Change{Key: b.Key}, line, 1); !errors.Is(err, ErrSoldOut) {
+		t.Errorf("sold out since: %v", err)
+	}
+	v.SellState = "notify"
+	f.variants[ready] = v
+	if _, err := s.SetQuantity(ctx, Change{Key: b.Key}, line, 1); !errors.Is(err, ErrNotAvailable) {
+		t.Errorf("back to notify me: %v", err)
+	}
+	if _, err := s.Remove(ctx, Change{Key: b.Key}, line); err != nil {
+		t.Errorf("a piece off sale can still be removed: %v", err)
+	}
+}
+
+func TestAnEventThatFailsNeverUndoesTheChange(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	f.failEvents = true
+	b, err := s.Add(ctx, Change{Visit: visit}, pre, 1)
+	if err != nil || b.Count != 1 {
+		t.Fatalf("add = %+v, %v", b, err)
+	}
+	if got, err := s.SetQuantity(ctx, Change{Key: b.Key, Visit: visit}, b.Lines[0].ID, 3); err != nil || got.Count != 3 {
+		t.Fatalf("set = %+v, %v", got, err)
+	}
+	if got := mustGet(t, s, b.Key); got.Count != 3 {
+		t.Errorf("kept bag = %+v", got)
+	}
+}
+
+func mustGet(t *testing.T, s *Service, key string) Bag {
+	t.Helper()
+	b, err := s.Get(context.Background(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func TestAFullBagTakesMoreOfASizeItHolds(t *testing.T) {

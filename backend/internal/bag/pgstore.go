@@ -107,7 +107,7 @@ func (t pgTx) AddLine(ctx context.Context, bag, variant string, quantity int, pr
 	if err != nil {
 		return LineRef{}, fmt.Errorf("add line: %w", err)
 	}
-	return LineRef{ID: visits.FormatUUID(r.ID), Quantity: int(r.Quantity)}, nil
+	return LineRef{ID: visits.FormatUUID(r.ID), Quantity: int(r.Quantity), Before: int(r.QuantityBefore)}, nil
 }
 
 func (t pgTx) Line(ctx context.Context, bag, line string) (LineRef, bool, error) {
@@ -118,7 +118,7 @@ func (t pgTx) Line(ctx context.Context, bag, line string) (LineRef, bool, error)
 	if err != nil {
 		return LineRef{}, false, fmt.Errorf("find line: %w", err)
 	}
-	return LineRef{ID: line, Quantity: int(r.Quantity), Slug: r.Slug, Size: r.Size}, true, nil
+	return LineRef{ID: line, Quantity: int(r.Quantity), Slug: r.Slug, Size: r.Size, SellState: r.SellState, Available: int(r.Available)}, true, nil
 }
 
 func (t pgTx) SetQuantity(ctx context.Context, bag, line string, quantity int) (bool, error) {

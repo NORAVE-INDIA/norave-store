@@ -16,8 +16,12 @@ const KeyHeader = "X-Norave-Bag-Key"
 // MaxBodyBytes is the largest bag request accepted.
 const MaxBodyBytes = 2 << 10
 
-// changesPerMinute is the limit per shopper on changing a bag (per /64 for IPv6).
-const changesPerMinute = 60
+// changesPerMinute is the limit per shopper on changing a bag, and readsPerMinute on reading it (each per /64 for
+// IPv6, each its own allowance, so browsing never uses up the changes).
+const (
+	changesPerMinute = 60
+	readsPerMinute   = 120
+)
 
 // Handler answers the bag routes under /v1/bag.
 type Handler struct{ Service *Service }
@@ -25,7 +29,7 @@ type Handler struct{ Service *Service }
 // Routes registers the bag routes under /v1.
 func Routes(r chi.Router, h *Handler) {
 	r.Route("/bag", func(r chi.Router) {
-		r.Get("/", h.get)
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.get)
 		r.Group(func(r chi.Router) {
 			r.Use(httpapi.RateLimitNetwork(changesPerMinute))
 			r.Post("/lines", h.add)

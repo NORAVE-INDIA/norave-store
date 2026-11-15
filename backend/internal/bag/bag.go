@@ -98,12 +98,23 @@ type Variant struct {
 	SellState string
 }
 
-// LineRef is a stored line with what its events name.
+// LineRef is a stored line with what its events name. Before is what the line held ahead of an add; SellState
+// ("gone" when the size left the store) and Available are today's, read with the line.
 type LineRef struct {
-	ID       string
-	Quantity int
-	Slug     string
-	Size     string
+	ID        string
+	Quantity  int
+	Before    int
+	Slug      string
+	Size      string
+	SellState string
+	Available int
+}
+
+// event is one bag event for the visit, written once the bag change itself is saved.
+type event struct {
+	visit, name, slug, size string
+	quantity                int
+	at                      time.Time
 }
 
 // Tx is what one change needs from the database, inside one transaction.
@@ -223,7 +234,11 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 		return Bag{}, ErrBadRequest
 	}
 	now := s.now()
-	var out Bag
+	var (
+		out   Bag
+		ev    *event
+		added int
+	)
 	err := s.Store.InTx(ctx, func(tx Tx) error {
 		v, ok, err := tx.Variant(ctx, variantID)
 		if err != nil {
@@ -252,18 +267,20 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 		if err != nil {
 			return err
 		}
-		if v.SellState == "ready" && line.Quantity > v.Available {
-			if _, err := tx.SetQuantity(ctx, id, line.ID, v.Available); err != nil {
+		held := line.Quantity
+		if v.SellState == "ready" && held > v.Available {
+			held = v.Available
+			if _, err := tx.SetQuantity(ctx, id, line.ID, held); err != nil {
 				return err
 			}
 		}
 		if err := tx.TouchBag(ctx, id, visit, now.Add(KeepFor)); err != nil {
 			return err
 		}
-		if visit != "" {
-			if err := tx.AddEvent(ctx, visit, "bag_add", v.Slug, v.Size, quantity, now); err != nil {
-				return err
-			}
+		// The event counts what really went in: a line already at its limit adds nothing and says nothing.
+		added = held - line.Before
+		if visit != "" && added > 0 {
+			ev = &event{visit: visit, name: "bag_add", slug: v.Slug, size: v.Size, quantity: added, at: now}
 		}
 		rows, err := tx.Lines(ctx, id)
 		out = Show(rows)
@@ -273,7 +290,8 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 	if err != nil {
 		return Bag{}, err
 	}
-	slog.InfoContext(ctx, "Piece added to a bag", "quantity", quantity, "pieces", out.Count)
+	s.record(ctx, ev)
+	slog.InfoContext(ctx, "Piece added to a bag", "quantity", max(added, 0), "pieces", out.Count)
 	return out, nil
 }
 
@@ -295,12 +313,23 @@ func roomFor(ctx context.Context, tx Tx, bag, variantID string) error {
 	return ErrFull
 }
 
-// SetQuantity changes how many of one line. The answer shows a Ready to ship line within what is left.
+// SetQuantity changes how many of one line. A Ready to ship line is kept within what is left, and a piece no
+// longer on sale cannot be changed, only removed.
 func (s *Service) SetQuantity(ctx context.Context, c Change, lineID string, quantity int) (Bag, error) {
 	if !uuidRe.MatchString(lineID) || quantity < 1 || quantity > MaxQuantity {
 		return Bag{}, ErrBadRequest
 	}
-	return s.change(ctx, c, lineID, func(tx Tx, bag string, _ LineRef) (string, int, error) {
+	return s.change(ctx, c, lineID, func(tx Tx, bag string, line LineRef) (string, int, error) {
+		if !canAdd(line.SellState) {
+			return "", 0, ErrNotAvailable
+		}
+		quantity := quantity
+		if line.SellState == "ready" {
+			if line.Available <= 0 {
+				return "", 0, ErrSoldOut
+			}
+			quantity = min(quantity, line.Available)
+		}
 		ok, err := tx.SetQuantity(ctx, bag, lineID, quantity)
 		if err != nil || !ok {
 			return "", 0, notFoundOr(err)
@@ -336,7 +365,10 @@ func (s *Service) change(ctx context.Context, c Change, lineID string, edit func
 		return Bag{}, ErrNotFound
 	}
 	now := s.now()
-	var out Bag
+	var (
+		out Bag
+		ev  *event
+	)
 	err := s.Store.InTx(ctx, func(tx Tx) error {
 		bag, ok, err := tx.BagByKey(ctx, HashKey(c.Key))
 		if err != nil {
@@ -364,9 +396,7 @@ func (s *Service) change(ctx context.Context, c Change, lineID string, edit func
 			return err
 		}
 		if visit != "" && line.Slug != "" {
-			if err := tx.AddEvent(ctx, visit, name, line.Slug, line.Size, quantity, now); err != nil {
-				return err
-			}
+			ev = &event{visit: visit, name: name, slug: line.Slug, size: line.Size, quantity: quantity, at: now}
 		}
 		rows, err := tx.Lines(ctx, bag)
 		out = Show(rows)
@@ -375,7 +405,22 @@ func (s *Service) change(ctx context.Context, c Change, lineID string, edit func
 	if err != nil {
 		return Bag{}, err
 	}
+	s.record(ctx, ev)
 	return out, nil
+}
+
+// record writes a bag event after the change is saved, in its own transaction: an event that cannot be written is
+// logged and dropped, and never undoes the shopper's change.
+func (s *Service) record(ctx context.Context, ev *event) {
+	if ev == nil {
+		return
+	}
+	err := s.Store.InTx(ctx, func(tx Tx) error {
+		return tx.AddEvent(ctx, ev.visit, ev.name, ev.slug, ev.size, ev.quantity, ev.at)
+	})
+	if err != nil {
+		slog.WarnContext(ctx, "Bag event not saved", "event", ev.name, "error", err)
+	}
 }
 
 // bagFor finds the bag of a key, or makes a new one (returning its new key) when the key is missing or unknown.

@@ -12,11 +12,16 @@ import (
 )
 
 const addBagLine = `-- name: AddBagLine :one
+WITH before AS (
+    SELECT quantity FROM commerce.bag_lines
+    WHERE bag_id = $1 AND variant_id = $2 AND options = '{}'::jsonb
+)
 INSERT INTO commerce.bag_lines (bag_id, variant_id, quantity, price_paise_added)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (bag_id, variant_id, options) DO UPDATE
-SET quantity = least(10, commerce.bag_lines.quantity + excluded.quantity), updated_at = now()
-RETURNING id, quantity
+SET quantity = least(10, commerce.bag_lines.quantity + excluded.quantity),
+    price_paise_added = excluded.price_paise_added, updated_at = now()
+RETURNING id, quantity, coalesce((SELECT quantity FROM before), 0)::int AS quantity_before
 `
 
 type AddBagLineParams struct {
@@ -27,11 +32,14 @@ type AddBagLineParams struct {
 }
 
 type AddBagLineRow struct {
-	ID       pgtype.UUID `json:"id"`
-	Quantity int32       `json:"quantity"`
+	ID             pgtype.UUID `json:"id"`
+	Quantity       int32       `json:"quantity"`
+	QuantityBefore int32       `json:"quantity_before"`
 }
 
-// One line per size (and, later, per set of options): adding the same size again adds to its quantity, up to 10.
+// One line per size (and, later, per set of options): adding the same size again adds to its quantity, up to 10,
+// and keeps today's price, the one the shopper just saw. quantity_before is what the line held, so the event can
+// say how many were really added.
 func (q *Queries) AddBagLine(ctx context.Context, arg AddBagLineParams) (AddBagLineRow, error) {
 	row := q.db.QueryRow(ctx, addBagLine,
 		arg.BagID,
@@ -40,7 +48,7 @@ func (q *Queries) AddBagLine(ctx context.Context, arg AddBagLineParams) (AddBagL
 		arg.PricePaise,
 	)
 	var i AddBagLineRow
-	err := row.Scan(&i.ID, &i.Quantity)
+	err := row.Scan(&i.ID, &i.Quantity, &i.QuantityBefore)
 	return i, err
 }
 
@@ -102,7 +110,8 @@ func (q *Queries) GetBagByKey(ctx context.Context, keyHash []byte) (pgtype.UUID,
 }
 
 const getBagLine = `-- name: GetBagLine :one
-SELECT l.id, l.variant_id, l.quantity, coalesce(p.slug, '')::text AS slug, coalesce(v.size, '')::text AS size
+SELECT l.id, l.variant_id, l.quantity, coalesce(p.slug, '')::text AS slug, coalesce(v.size, '')::text AS size,
+       coalesce(p.sell_state, 'gone')::text AS sell_state, coalesce(v.available, 0)::int AS available
 FROM commerce.bag_lines l
 LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
@@ -120,6 +129,8 @@ type GetBagLineRow struct {
 	Quantity  int32       `json:"quantity"`
 	Slug      string      `json:"slug"`
 	Size      string      `json:"size"`
+	SellState string      `json:"sell_state"`
+	Available int32       `json:"available"`
 }
 
 func (q *Queries) GetBagLine(ctx context.Context, arg GetBagLineParams) (GetBagLineRow, error) {
@@ -131,6 +142,8 @@ func (q *Queries) GetBagLine(ctx context.Context, arg GetBagLineParams) (GetBagL
 		&i.Quantity,
 		&i.Slug,
 		&i.Size,
+		&i.SellState,
+		&i.Available,
 	)
 	return i, err
 }

@@ -71,6 +71,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("site_draft_function", func(t *testing.T) { testSiteDraftFunction(t, env) })
 	t.Run("store_api_cannot_read_vault_items", func(t *testing.T) { testVaultItemsDenied(t, env) })
 	t.Run("store_migrator_privileges", func(t *testing.T) { testMigratorPrivileges(t, env) })
+	t.Run("mission_control_cannot_read_bag_keys", func(t *testing.T) { testBagKeysHidden(t, env) })
 	t.Run("append_only", func(t *testing.T) { testAppendOnly(t, env) })
 	t.Run("transition_order", func(t *testing.T) { testTransitionOrder(t, env) })
 	t.Run("contract_snapshot", func(t *testing.T) { testContract(t, env) })
@@ -284,6 +285,27 @@ func testVaultItemsDenied(t *testing.T, env dbEnv) {
 	}
 	if can {
 		t.Error("store_api must not hold SELECT on vault.items")
+	}
+}
+
+// testBagKeysHidden: Mission Control reads bags for Bags left behind, but never the key that opens one. It is granted
+// the other columns one by one, so a whole-table grant added later would show up here.
+func testBagKeysHidden(t *testing.T, env dbEnv) {
+	var tableRead, keyRead, ageRead bool
+	if err := env.api.QueryRow(tctx(t), `SELECT
+		has_table_privilege('mc_api', 'commerce.bags', 'SELECT'),
+		has_column_privilege('mc_api', 'commerce.bags', 'key_hash', 'SELECT'),
+		has_column_privilege('mc_api', 'commerce.bags', 'expires_at', 'SELECT')`).Scan(&tableRead, &keyRead, &ageRead); err != nil {
+		t.Fatalf("privilege check: %v", err)
+	}
+	if tableRead || keyRead {
+		t.Errorf("mc_api can read the bag keys (table %v, key_hash %v)", tableRead, keyRead)
+	}
+	if !ageRead {
+		t.Error("mc_api lost the bag columns Bags left behind needs")
+	}
+	if env.peer != nil {
+		wantCode(t, execInTx(t, env.peer, "SELECT key_hash FROM commerce.bags LIMIT 1"), "42501")
 	}
 }
 

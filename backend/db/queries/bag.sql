@@ -27,15 +27,23 @@ WHERE v.id = sqlc.arg(variant_id)::uuid;
 SELECT count(*)::int FROM commerce.bag_lines WHERE bag_id = sqlc.arg(bag_id);
 
 -- name: AddBagLine :one
--- One line per size (and, later, per set of options): adding the same size again adds to its quantity, up to 10.
+-- One line per size (and, later, per set of options): adding the same size again adds to its quantity, up to 10,
+-- and keeps today's price, the one the shopper just saw. quantity_before is what the line held, so the event can
+-- say how many were really added.
+WITH before AS (
+    SELECT quantity FROM commerce.bag_lines
+    WHERE bag_id = sqlc.arg(bag_id) AND variant_id = sqlc.arg(variant_id) AND options = '{}'::jsonb
+)
 INSERT INTO commerce.bag_lines (bag_id, variant_id, quantity, price_paise_added)
 VALUES (sqlc.arg(bag_id), sqlc.arg(variant_id), sqlc.arg(quantity), sqlc.arg(price_paise))
 ON CONFLICT (bag_id, variant_id, options) DO UPDATE
-SET quantity = least(10, commerce.bag_lines.quantity + excluded.quantity), updated_at = now()
-RETURNING id, quantity;
+SET quantity = least(10, commerce.bag_lines.quantity + excluded.quantity),
+    price_paise_added = excluded.price_paise_added, updated_at = now()
+RETURNING id, quantity, coalesce((SELECT quantity FROM before), 0)::int AS quantity_before;
 
 -- name: GetBagLine :one
-SELECT l.id, l.variant_id, l.quantity, coalesce(p.slug, '')::text AS slug, coalesce(v.size, '')::text AS size
+SELECT l.id, l.variant_id, l.quantity, coalesce(p.slug, '')::text AS slug, coalesce(v.size, '')::text AS size,
+       coalesce(p.sell_state, 'gone')::text AS sell_state, coalesce(v.available, 0)::int AS available
 FROM commerce.bag_lines l
 LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
