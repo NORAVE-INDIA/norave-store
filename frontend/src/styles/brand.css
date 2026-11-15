@@ -110,3 +110,16 @@
   transform: translateY(calc((0.42 - var(--h)) * 70cqmin * var(--tall, 1) * var(--spread))) translateX(calc(var(--x) * 40cqmin)) translateZ(calc(var(--z) * 40cqmin));
 }
 .sculpture { container-type: size; }
+
+/* A small spaced label after a short ink rule: the reading pages' labels and a person's role. */
+.rule-label {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.rule-label::before {
+  content: "";
+  width: 2.25rem;
+  border-top: 1px solid var(--ink);
+  flex: none;
+}

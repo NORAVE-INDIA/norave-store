@@ -26,7 +26,7 @@ export function DocumentSection({ section, level = "h2" }: { section: SectionOf<
           {heading ? <Title className="font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05] font-light text-balance text-ink">{heading}</Title> : null}
           {heading ? <Ornament className="mt-6" /> : null}
           {day ? (
-            <p className="doc-updated doc-label tracking-label mt-6 text-[0.7rem] uppercase text-muted-foreground">
+            <p className="doc-updated rule-label tracking-label mt-6 text-[0.7rem] uppercase text-muted-foreground">
               Last updated <time dateTime={updated}>{day}</time>
             </p>
           ) : null}

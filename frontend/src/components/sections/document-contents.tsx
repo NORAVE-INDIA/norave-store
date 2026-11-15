@@ -39,7 +39,7 @@ export function DocumentContents({ headings, className }: { headings: DocHeading
   if (parts.length < 2) return null;
   return (
     <nav aria-label="On this page" className={className}>
-      <p className="doc-label tracking-label text-[0.7rem] uppercase text-muted-foreground">On this page</p>
+      <p className="rule-label tracking-label text-[0.7rem] uppercase text-muted-foreground">On this page</p>
       <ol className="mt-4 grid gap-0.5 border-s border-border sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:border-s-0">
         {parts.map((p, i) => {
           const on = p.id === active;
