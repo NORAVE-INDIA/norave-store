@@ -58,6 +58,8 @@ export function fixtureProduct(over: Partial<Product> = {}): Product {
     price_paise: 349900,
     mrp_paise: 399900,
     stock: "in_stock",
+    legal: null,
+    collections: [],
     ...over,
   };
 }

@@ -35,6 +35,8 @@ const product = (over: Partial<Product> = {}): Product => ({
   price_paise: 149900,
   mrp_paise: null,
   stock: "in_stock",
+  legal: null,
+  collections: [],
   ...over,
 });
 

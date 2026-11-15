@@ -60,6 +60,37 @@ export const lookSchema = z.object({
 });
 export type Look = z.infer<typeof lookSchema>;
 
+/** A collection a product is in, for its breadcrumb and search results. */
+export const collectionLinkSchema = z.object({ slug: z.string().min(1), name: z.string().min(1) });
+export type CollectionLink = z.infer<typeof collectionLinkSchema>;
+
+/** A legal fact Mission Control may leave unset; unset or blank is null. */
+const fact = z
+  .string()
+  .nullish()
+  .transform((v) => v?.trim() || null);
+
+/** The facts the law asks a listing to show, from the Tax and legal card of the product in Mission Control. */
+export const legalSchema = z.object({
+  country_of_origin: fact,
+  maker_kind: fact,
+  maker_name: fact,
+  maker_address: fact,
+  net_quantity_count: z
+    .number()
+    .int()
+    .nullish()
+    .transform((v) => (v && v > 0 ? v : null)),
+  net_quantity_unit: fact,
+  // "2026-10": the month and year of making or import.
+  made_on: fact,
+  made_kind: fact,
+  care_name: fact,
+  care_phone: fact,
+  care_email: fact,
+});
+export type LegalFacts = z.infer<typeof legalSchema>;
+
 export const productSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
@@ -74,6 +105,10 @@ export const productSchema = z.object({
   price_paise: z.number().int().nonnegative(),
   mrp_paise: z.number().int().positive().nullable(),
   stock: stockSchema,
+  // The legal facts. Null on older data, or when they do not parse.
+  legal: legalSchema.nullable().catch(null).default(null),
+  // The live collections holding it, in the owner's order. Empty when none.
+  collections: z.array(collectionLinkSchema).catch([]).default([]),
 });
 export type Product = z.infer<typeof productSchema>;
 

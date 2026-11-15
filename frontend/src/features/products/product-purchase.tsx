@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import type { Product } from "@/lib/api/products";
@@ -7,18 +8,33 @@ import { formatPrice, formatSaving } from "@/lib/format/price";
 
 import { SizePicker } from "./size-picker";
 import { stockLabel } from "./stock-label";
+import { addressWith, startVariant } from "./variant-address";
 
-/** Price, size choice and stock line. The price follows the chosen size. No bag button until the cart exists. */
-export function ProductPurchase({ product }: { product: Product }) {
-  const [selectedId, setSelectedId] = useState<string | null>(
-    () => product.variants.find((v) => v.stock !== "sold_out")?.id ?? null,
-  );
+/** The size and colour named in the page address. */
+export type ProductChoice = { size?: string; colour?: string };
+
+type Props = { product: Product; choice?: ProductChoice; sizeGuide?: boolean };
+
+/**
+ * Price, size choice and stock line. The price follows the chosen size, and the choice is kept in the page address,
+ * so a shared link opens on it. No bag button until the cart exists.
+ */
+export function ProductPurchase({ product, choice, sizeGuide = false }: Props) {
+  const [selectedId, setSelectedId] = useState<string | null>(() => startVariant(product.variants, choice?.size, choice?.colour));
   const selected = product.variants.find((v) => v.id === selectedId) ?? null;
   const price = selected?.price_paise ?? product.price_paise;
   const mrp = selected ? selected.mrp_paise : product.mrp_paise;
   const saving = formatSaving(price, mrp);
   const stock = selected?.stock ?? product.stock;
   const line = stockLabel(stock, selected?.left) ?? "In stock";
+  const sized = product.variants.some((v) => v.size !== "");
+
+  const pick = (id: string) => {
+    setSelectedId(id);
+    const variant = product.variants.find((v) => v.id === id);
+    // The address changes in place: no new step in the history and no page load.
+    if (variant) window.history.replaceState(null, "", addressWith(window.location.href, variant));
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -32,7 +48,17 @@ export function ProductPurchase({ product }: { product: Product }) {
         ) : null}
       </p>
       {product.variants.length > 0 ? (
-        <SizePicker variants={product.variants} selectedId={selectedId} onSelect={setSelectedId} />
+        <div className="flex flex-col gap-3">
+          <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} />
+          {sizeGuide && sized ? (
+            <Link
+              href="/pages/size-guide"
+              className="tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground"
+            >
+              Size guide
+            </Link>
+          ) : null}
+        </div>
       ) : null}
       <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
         {line}

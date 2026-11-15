@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { Product } from "@/lib/api/products";
@@ -7,32 +6,42 @@ import { cn } from "@/lib/utils";
 
 import { Lookbook } from "./lookbook";
 import { ProductGallery } from "./product-gallery";
-import { ProductPurchase } from "./product-purchase";
+import { ProductLegal } from "./product-legal";
+import { type ProductChoice, ProductPurchase } from "./product-purchase";
 
 const LAYOUT = "container-page grid gap-8 py-8 lg:grid-cols-2 lg:gap-16 lg:py-12";
 
+type Props = {
+  product: Product;
+  /** The size and colour named in the page address, if any. */
+  choice?: ProductChoice;
+  /** A page called size-guide is published, so the size picker can point to it. */
+  sizeGuide?: boolean;
+};
+
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product }: { product: Product }) {
+export function ProductDetail({ product, choice, sizeGuide = false }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   return (
     <>
-      <ProductBody product={product} paragraphs={paragraphs} />
+      <ProductBody product={product} paragraphs={paragraphs} choice={choice} sizeGuide={sizeGuide} />
       <Lookbook looks={product.lookbook} name={product.name} />
     </>
   );
 }
 
-function ProductBody({ product, paragraphs }: { product: Product; paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, sizeGuide }: Props & { paragraphs: string[] }) {
+  // The breadcrumb goes back through the product's first collection when it is in one.
+  const home = product.collections?.[0];
+  const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
   return (
     <article className={LAYOUT}>
       <ProductGallery images={product.images} name={product.name} />
       <div className="flex flex-col gap-8 lg:sticky lg:top-24 lg:self-start">
-        <Link href="/" className="tracking-label inline-flex min-h-11 items-center text-[0.7rem] uppercase text-muted-foreground transition-colors hover:text-foreground">
-          Back to the home page
-        </Link>
+        <Breadcrumb trail={trail} />
         <h1 className="font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.02] font-light text-balance text-ink">{product.name}</h1>
         <Ornament className="justify-start" />
-        <ProductPurchase product={product} />
+        <ProductPurchase product={product} choice={choice} sizeGuide={sizeGuide} />
         {paragraphs.length > 0 ? (
           <section aria-labelledby="description-heading" className="flex max-w-prose flex-col gap-4 text-base leading-relaxed text-pretty text-muted-foreground">
             <h2 id="description-heading" className="sr-only">Description</h2>
@@ -41,6 +50,7 @@ function ProductBody({ product, paragraphs }: { product: Product; paragraphs: st
             ))}
           </section>
         ) : null}
+        <ProductLegal legal={product.legal ?? null} />
       </div>
     </article>
   );
