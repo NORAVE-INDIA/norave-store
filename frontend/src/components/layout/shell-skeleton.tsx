@@ -1,3 +1,4 @@
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { HeroSkeleton } from "@/components/sections/hero-section";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -24,16 +25,7 @@ export function ShellSkeleton({ intro = true }: { intro?: boolean }) {
           </div>
         </div>
       </div>
-      {intro ? (
-        <HeroSkeleton />
-      ) : (
-        <div className="container-page grid gap-4 py-14">
-          <Skeleton className="h-9 w-3/5 max-w-lg" />
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className={cn("h-3 max-w-2xl", skeletonWidth(i))} />
-          ))}
-        </div>
-      )}
+      {intro ? <HeroSkeleton /> : <PageSkeleton />}
       <div className="mt-auto border-t border-border">
         <div className="container-page grid gap-3 py-14">
           {[0, 1, 2].map((i) => (
