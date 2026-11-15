@@ -57,7 +57,7 @@ describe("paths only the website's server may call", () => {
       const res = await worker.fetch(new Request(`https://edge.example${path}`), env);
       assert.equal(res.status, 200, path);
     }
-    assert.equal(calls.length, 5);
+    assert.equal(calls.length, 7);
   });
   it("isBlockedPath", () => {
     assert.equal(isBlockedPath("/v1/notify"), true);
