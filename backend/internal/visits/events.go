@@ -80,7 +80,11 @@ func CleanEvents(raw []RawEvent, now time.Time) []Event {
 		if !ok {
 			continue
 		}
-		props, err := json.Marshal(cleanProps(rules, r.Props))
+		cleaned := cleanProps(rules, r.Props)
+		if r.Name == "search" {
+			dropPersonalSearch(cleaned)
+		}
+		props, err := json.Marshal(cleaned)
 		if err != nil {
 			continue
 		}
@@ -107,6 +111,22 @@ func cleanTime(s string, now time.Time) time.Time {
 		return now
 	}
 	return t.UTC()
+}
+
+// dropPersonalSearch removes the search text when it looks like a phone number or an email (an "@" or seven or
+// more digits), so contact details a shopper types into the search box are never kept. The event and its result
+// count stay.
+func dropPersonalSearch(props map[string]any) {
+	q, _ := props["q"].(string)
+	digits := 0
+	for _, c := range q {
+		if c >= '0' && c <= '9' {
+			digits++
+		}
+	}
+	if strings.Contains(q, "@") || digits >= 7 {
+		delete(props, "q")
+	}
 }
 
 func cleanProps(rules map[string]propRule, in map[string]any) map[string]any {
