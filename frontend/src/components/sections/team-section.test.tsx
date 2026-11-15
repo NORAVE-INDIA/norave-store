@@ -25,19 +25,19 @@ describe("TeamSection", () => {
     expect(img.getAttribute("style")).toContain("object-position: 40% 20%");
   });
 
-  it("shows portraits in black and white until one is pointed at, then brings it into colour and quiets the others", () => {
+  it("keeps portraits in colour, and pointing at a name lifts its portrait and quiets the others", () => {
     render(<TeamSection people={PEOPLE} />);
     const img = screen.getByRole("img", { name: "Harman in a dark jacket" });
-    expect(img.className).toContain("grayscale");
-    expect(img.className).not.toContain("grayscale-0");
+    expect(img.className).not.toContain("grayscale");
     fireEvent.mouseEnter(screen.getAllByRole("listitem")[0]);
-    expect(img.className).toContain("grayscale-0");
+    expect(img.className).toContain("scale-[1.03]");
     expect(screen.getAllByRole("listitem")[1].className).toContain("opacity-50");
-    // A tap on a phone does the same, and a second tap lets it go.
+    // A tap on a phone selects (a phone sends a pointer arriving just before the tap, so a tap never toggles off).
+    fireEvent.mouseEnter(screen.getAllByRole("listitem")[1]);
     fireEvent.click(screen.getAllByRole("listitem")[1]);
-    expect(img.className).not.toContain("grayscale-0");
-    fireEvent.click(screen.getAllByRole("listitem")[1]);
-    expect(screen.getAllByRole("listitem")[0].className).not.toContain("opacity-50");
+    expect(img.className).not.toContain("scale-[1.03]");
+    expect(screen.getAllByRole("listitem")[0].className).toContain("opacity-50");
+    expect(screen.getAllByRole("listitem")[1].className).not.toContain("opacity-50");
   });
 
   it("shows the initials, hidden from screen readers, until a person has a portrait", () => {
