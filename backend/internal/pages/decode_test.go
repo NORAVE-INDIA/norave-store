@@ -22,6 +22,7 @@ func TestDecodeTolerance(t *testing.T) {
 		{"hero without headline dropped", `{"home":{"sections":[{"id":"s_1","type":"hero"},{"id":"s_2","type":"hero","headline":"Ride"}]}}`, []string{"hero"}, []string{}},
 		{"hidden section filtered", `{"home":{"sections":[{"id":"s_1","type":"band","hidden":true},{"id":"s_2","type":"trending"}]}}`, []string{"trending"}, []string{}},
 		{"text needs body", `{"home":{"sections":[{"id":"s_1","type":"text","heading":"Hi"},{"id":"s_2","type":"text","body":"Hi"}]}}`, []string{"text"}, []string{}},
+		{"lookbook kept with its heading", `{"home":{"sections":[{"id":"s_1","type":"lookbook","heading":"The Lookbook","body":"dropped"}]}}`, []string{"lookbook"}, []string{}},
 		{"featured needs a good slug", `{"home":{"sections":[{"id":"s_1","type":"featured","product_slug":"Bad Slug"},{"id":"s_2","type":"featured","product_slug":"boot-1"}]}}`, []string{"featured"}, []string{}},
 		{"hidden page filtered", `{"list":[{"id":"p_1","slug":"story","title":"Story","hidden":true},{"id":"p_2","slug":"care","title":"Care"}]}`, []string{}, []string{"care"}},
 		{"bad slug page dropped", `{"list":[{"id":"p_1","slug":"Bad Slug","title":"x"},{"id":"p_2","slug":"care","title":"Care"}]}`, []string{}, []string{"care"}},
