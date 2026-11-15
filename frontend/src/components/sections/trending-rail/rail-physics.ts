@@ -50,10 +50,10 @@ export function register(parts: PieceParts, kind: keyof PieceParts, index: numbe
   parts[kind][index] = g;
 }
 
-type Motion = { x: number[]; vx: number[]; turn: number[]; vturn: number[]; swing: number[]; vswing: number[]; tag: number[]; vtag: number[]; lastX: number[]; lastV: number[] };
+type Motion = { x: number[]; vx: number[]; turn: number[]; vturn: number[]; swing: number[]; vswing: number[]; tag: number[]; vtag: number[]; lastV: number[] };
 
 export function newMotion(): Motion {
-  return { x: [], vx: [], turn: [], vturn: [], swing: [], vswing: [], tag: [], vtag: [], lastX: [], lastV: [] };
+  return { x: [], vx: [], turn: [], vturn: [], swing: [], vswing: [], tag: [], vtag: [], lastV: [] };
 }
 
 function spring(x: number, v: number, target: number, k: number, damp: number, dt: number): [number, number] {
@@ -73,7 +73,7 @@ export function stepRail(s: RailState, m: Motion, parts: PieceParts, n: number, 
   const tx = targets(n, lay, s.active, s.centre).map((x) => x + (lay.carousel ? s.swipe : 0));
   for (let i = 0; i < n; i++) {
     if (m.x[i] !== undefined) continue;
-    m.x[i] = m.lastX[i] = tx[i];
+    m.x[i] = tx[i];
     m.vx[i] = m.vturn[i] = m.swing[i] = m.vswing[i] = m.tag[i] = m.vtag[i] = m.lastV[i] = 0;
     m.turn[i] = restTurn(i);
   }
@@ -132,7 +132,6 @@ export function stepRail(s: RailState, m: Motion, parts: PieceParts, n: number, 
       }
     }
     for (let i = 0; i < n; i++) {
-      m.lastX[i] = m.x[i];
       s.kicks[i] = 0;
     }
   }

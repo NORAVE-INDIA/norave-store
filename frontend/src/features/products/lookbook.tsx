@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
 import type { Look, LookPiece } from "@/lib/api/products";
@@ -56,11 +56,34 @@ function Piece({ piece }: { piece: LookPiece }) {
  */
 export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string; heading?: string }) {
   const [active, setActive] = useState(0);
+  // The one pin card that is open, if any.
+  const [pin, setPin] = useState<string | null>(null);
   const still = useReducedMotion() ?? false;
   const headingId = useId();
   const count = looks.length;
 
-  const go = useCallback((to: number) => setActive(Math.min(Math.max(to, 0), count - 1)), [count]);
+  const go = useCallback(
+    (to: number) => {
+      setPin(null);
+      setActive(Math.min(Math.max(to, 0), count - 1));
+    },
+    [count],
+  );
+
+  // An open card closes on a tap anywhere outside the pins, or on Escape.
+  useEffect(() => {
+    if (pin === null) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target instanceof Element && e.target.closest("[data-look-pin]"))) setPin(null);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setPin(null);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [pin]);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const keys: Record<string, number> = { ArrowRight: active + 1, ArrowLeft: active - 1, Home: 0, End: count - 1 };
     if (e.key in keys) {
@@ -96,17 +119,23 @@ export function Lookbook({ looks, name, heading }: { looks: Look[]; name: string
                 if (Math.abs(offset) > WINDOW) return null;
                 return (
                   <m.div
-                    key={look.id ?? i}
+                    key={look.id || i}
                     aria-hidden={offset !== 0}
                     initial={false}
                     animate={place(offset, still)}
                     transition={{ duration: duration.slow, ease }}
                     style={{ zIndex: WINDOW - Math.abs(offset) }}
-                    className="absolute inset-x-[12%] inset-y-[4%] flex items-end justify-center will-change-transform"
+                    className="absolute inset-x-[12%] inset-y-[4%] flex items-end justify-center will-change-transform [container-type:size]"
                   >
-                    <div className="relative h-full max-w-full" style={{ aspectRatio: `${look.image.width} / ${look.image.height}` }}>
+                    {/* The photo's own shape, as large as fits the stage, so a pin at x and y lands on the piece. */}
+                    <div className="relative" style={{ aspectRatio: `${look.image.width} / ${look.image.height}`, width: `min(100cqw, calc(100cqh * ${look.image.width} / ${look.image.height}))` }}>
                       <ProductImage image={{ ...look.image, alt: offset === 0 ? look.image.alt || `${name}, look ${i + 1}` : "" }} sizes={STAGE_SIZES} className="size-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.18)]" />
-                      {offset === 0 ? look.pieces.map((p) => <LookPin key={p.slug} piece={p} still={still} />) : null}
+                      {offset === 0
+                        ? look.pieces.map((p, n) => {
+                            const key = `${p.slug}-${n}`;
+                            return <LookPin key={key} piece={p} still={still} open={pin === key} onOpen={(on) => setPin((was) => (on ? key : was === key ? null : was))} />;
+                          })
+                        : null}
                     </div>
                   </m.div>
                 );

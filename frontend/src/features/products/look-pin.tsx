@@ -2,9 +2,10 @@
 
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
-import { type MouseEvent, useState } from "react";
+import type { MouseEvent } from "react";
 
 import type { LookPiece } from "@/lib/api/products";
+import { keyboardFocus } from "@/lib/focus";
 import { formatPrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -20,32 +21,39 @@ function touchFirst(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
 }
 
+type Props = {
+  piece: LookPiece;
+  still: boolean;
+  /** Only one card is open at a time; the lookbook holds which one and closes it on a tap outside or Escape. */
+  open: boolean;
+  onOpen: (open: boolean) => void;
+};
+
 /**
- * A pin on a look photo for one piece worn in it. Pointing at it or focusing it shows a small card with the piece's
- * name and price; it is a real link to the piece. On a phone the first tap shows the card.
+ * A pin on a look photo for one piece worn in it. Pointing at it or focusing it with the keyboard shows a small card
+ * with the piece's name and price; it is a real link to the piece. On a phone the first tap shows the card.
  */
-export function LookPin({ piece, still }: { piece: LookPiece; still: boolean }) {
-  const [open, setOpen] = useState(false);
+export function LookPin({ piece, still, open, onOpen }: Props) {
   const x = pinPlace(piece.x);
   const y = pinPlace(piece.y);
-  const right = x > 0.6;
+  const right = x > 0.5;
   const below = y < 0.18;
 
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (!open && touchFirst()) {
       e.preventDefault();
-      setOpen(true);
+      onOpen(true);
     }
   };
 
   return (
-    <div className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
+    <div data-look-pin className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
       <Link
         href={`/products/${piece.slug}`}
-        onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
-        onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onPointerEnter={(e) => e.pointerType === "mouse" && onOpen(true)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && onOpen(false)}
+        onFocus={(e) => keyboardFocus(e.currentTarget) && onOpen(true)}
+        onBlur={() => onOpen(false)}
         onClick={onClick}
         aria-label={`${piece.name}, ${formatPrice(piece.price_paise)}`}
         className="group relative flex size-11 items-center justify-center rounded-full outline-offset-2"
@@ -67,12 +75,12 @@ export function LookPin({ piece, still }: { piece: LookPiece; still: boolean }) 
               exit={{ opacity: 0 }}
               transition={{ duration: still ? 0.15 : 0.35, ease }}
               className={cn(
-                "pointer-events-none absolute flex min-w-40 flex-col gap-0.5 bg-background px-3 py-2 text-left shadow-[0_8px_24px_rgba(0,0,0,0.16)]",
+                "pointer-events-none absolute flex w-max max-w-[min(14rem,38vw)] min-w-28 flex-col gap-0.5 bg-background px-3 py-2 text-left shadow-[0_8px_24px_rgba(0,0,0,0.16)]",
                 right ? "right-full mr-2" : "left-full ml-2",
                 below ? "top-0" : "bottom-0",
               )}
             >
-              <span className="text-sm leading-snug whitespace-nowrap text-foreground">{piece.name}</span>
+              <span className="text-sm leading-snug text-balance text-foreground">{piece.name}</span>
               <span className="text-xs tabular-nums text-muted-foreground">
                 {formatPrice(piece.price_paise)}
                 {piece.mrp_paise !== null && piece.mrp_paise > piece.price_paise ? <s className="ml-2">{formatPrice(piece.mrp_paise)}</s> : null}

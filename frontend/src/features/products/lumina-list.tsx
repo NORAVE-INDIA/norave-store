@@ -7,6 +7,7 @@ import { type MouseEvent, useState } from "react";
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard } from "@/lib/api/products";
+import { keyboardFocus } from "@/lib/focus";
 import { formatPrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,7 @@ function touchFirst(): boolean {
 
 /**
  * The products as a quiet numbered list (01, 02, ...). Pointing at or focusing a name brings its photo up beside the
- * list with a wipe; on a phone the first tap shows the photo above the list and the second opens the piece.
+ * list with a wipe; on a phone the photo stays in view above the list, the first tap shows a piece and the second opens it.
  */
 export function LuminaList({ products, heading, headingId }: { products: ProductCard[]; heading: string; headingId: string }) {
   const still = useReducedMotion() ?? false;
@@ -49,7 +50,7 @@ export function LuminaList({ products, heading, headingId }: { products: Product
       ) : null}
       <LazyMotion features={domAnimation}>
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-14">
-          <div className="relative aspect-[4/5] overflow-hidden bg-surface md:sticky md:top-24 md:order-2 md:self-start">
+          <div className="sticky top-16 z-10 aspect-[3/2] overflow-hidden bg-surface md:top-24 md:order-2 md:aspect-[4/5] md:self-start">
             <AnimatePresence initial={false} mode="popLayout">
               <m.div
                 key={shown.slug}
@@ -73,9 +74,8 @@ export function LuminaList({ products, heading, headingId }: { products: Product
                   <Link
                     href={`/products/${p.slug}`}
                     onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
-                    onFocus={() => setActive(i)}
+                    onFocus={(e) => keyboardFocus(e.currentTarget) && setActive(i)}
                     onClick={(e) => onTap(e, i)}
-                    aria-current={on ? "true" : undefined}
                     className="group grid min-h-16 grid-cols-[3rem_minmax(0,1fr)_auto] items-baseline gap-4 py-5 outline-offset-4 md:py-6"
                   >
                     <span className={cn("text-xs tabular-nums transition-colors duration-(--duration-base)", on ? "text-foreground" : "text-muted-foreground")}>{rowNumber(i)}</span>

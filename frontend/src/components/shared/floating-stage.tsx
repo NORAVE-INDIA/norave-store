@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, domAnimation, LazyMotion, m, useInView, useReducedMotion } from "motion/react";
 import { type PointerEvent, useRef, useState } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
@@ -16,10 +16,13 @@ export function largestSource(image: Img): string | null {
   return best?.src ?? null;
 }
 
-/** Background position (in percent) that puts point (x, y) of the photo, 0 to 1, in the middle of the loupe. */
-export function loupePosition(x: number, y: number): string {
+/**
+ * The shift that puts point (x, y) of the photo, 0 to 1, in the middle of the loupe. The zoomed photo is LOUPE_ZOOM
+ * times the box (width w, height h), placed with its top left corner at the loupe's centre, then moved back by this.
+ */
+export function loupeShift(x: number, y: number, w: number, h: number): string {
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  return `${(clamp(x) * 100).toFixed(2)}% ${(clamp(y) * 100).toFixed(2)}%`;
+  return `translate(${(-clamp(x) * w * LOUPE_ZOOM).toFixed(1)}px, ${(-clamp(y) * h * LOUPE_ZOOM).toFixed(1)}px)`;
 }
 
 type Props = {
@@ -38,27 +41,34 @@ type Props = {
 export function FloatingStage({ image, sizes, priority, className, loupe = true }: Props) {
   const still = useReducedMotion() ?? false;
   const box = useRef<HTMLDivElement>(null);
-  const [lens, setLens] = useState<{ x: number; y: number } | null>(null);
+  const [lens, setLens] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const src = loupe ? largestSource(image) : null;
+  const inView = useInView(box);
+  const fetched = useRef(false);
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const r = box.current?.getBoundingClientRect();
     if (!r || !src) return;
-    setLens({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+    // The large photo starts loading on the first touch, so the loupe has it by the time it opens.
+    if (!fetched.current) {
+      fetched.current = true;
+      new window.Image().src = src;
+    }
+    setLens({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: r.width, h: r.height });
   };
   const end = () => setLens(null);
 
   return (
     <LazyMotion features={domAnimation}>
       <div className={cn("relative isolate pb-[14%]", className)}>
-        <m.div className="relative" animate={still ? undefined : { y: [0, -10, 0] }} transition={still ? undefined : { duration: 6, ease: "easeInOut", repeat: Infinity }}>
+        <m.div className="relative" animate={still || !inView ? undefined : { y: [0, -10, 0] }} transition={still || !inView ? undefined : { duration: 6, ease: "easeInOut", repeat: Infinity }}>
           <div
             ref={box}
             onPointerEnter={(e) => e.pointerType === "mouse" && move(e)}
             onPointerMove={(e) => (e.pointerType === "mouse" || lens) && move(e)}
             onPointerLeave={(e) => e.pointerType === "mouse" && end()}
             onPointerDown={(e) => {
-              if (e.pointerType === "mouse") return;
+              if (e.pointerType === "mouse" || !src) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               move(e);
             }}
@@ -78,15 +88,15 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.6 }}
                   transition={{ duration: still ? 0 : 0.22 }}
-                  className="pointer-events-none absolute size-36 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background bg-no-repeat shadow-[0_12px_32px_rgba(0,0,0,0.35)] sm:size-44"
-                  style={{
-                    left: `${lens.x * 100}%`,
-                    top: `${lens.y * 100}%`,
-                    backgroundImage: `url("${src}")`,
-                    backgroundSize: `${LOUPE_ZOOM * 100}% auto`,
-                    backgroundPosition: loupePosition(lens.x, lens.y),
-                  }}
-                />
+                  className="pointer-events-none absolute size-36 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border border-background bg-surface shadow-[0_12px_32px_rgba(0,0,0,0.35)] sm:size-44"
+                  style={{ left: `${lens.x * 100}%`, top: `${lens.y * 100}%` }}
+                >
+                  {/* The photo at LOUPE_ZOOM times the box, cropped like the photo under it, so the leather lines up. */}
+                  <span
+                    className="absolute top-1/2 left-1/2 bg-cover bg-center bg-no-repeat"
+                    style={{ width: lens.w * LOUPE_ZOOM, height: lens.h * LOUPE_ZOOM, backgroundImage: `url("${src}")`, transform: loupeShift(lens.x, lens.y, lens.w, lens.h) }}
+                  />
+                </m.span>
               ) : null}
             </AnimatePresence>
           </div>

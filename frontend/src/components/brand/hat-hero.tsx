@@ -8,17 +8,16 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAfterPaint } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
-// The 3D hat's code starts downloading as soon as this script runs and WebGL starts right after the first paint, both
-// while the drawing sweeps on, so the hand over comes as early as it can.
+// WebGL starts right after the first paint while the drawing sweeps on, so the hand over comes as early as it can.
 const loadScene = () => import("./hat-scene").then((mod) => mod.HatScene);
-if (typeof window !== "undefined") void loadScene();
 const HatScene = dynamic(loadScene, { ssr: false, loading: () => null });
 
-/** Whether this browser can draw 3D at all. Asked once; the server and the first paint say yes. */
+/** Whether this browser can draw the 3D hat (it needs WebGL 2). Asked once; the server and the first paint say yes. */
 function canDraw3D(): boolean {
   try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") ?? c.getContext("webgl"));
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(gl);
   } catch {
     return false;
   }
@@ -26,6 +25,10 @@ function canDraw3D(): boolean {
 let webgl: boolean | null = null;
 const subscribe = () => () => {};
 const read3D = () => (webgl ??= canDraw3D());
+// The 3D hat's code starts downloading as soon as this script runs, but only where it can be drawn and moved.
+if (typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && read3D()) {
+  loadScene().catch(() => {});
+}
 const server3D = () => true;
 
 /** The ink drawing of the hat, rendered from the 3D hat itself in the pose it holds while it is still a drawing. */
@@ -41,7 +44,7 @@ const SWEEP_EASE = [0.22, 1, 0.36, 1] as const;
  * The hero's 3D hat. The moment the page opens, an ink drawing of the hat sweeps on from left to right. It is a
  * picture of the 3D hat's own drawing, so when the 3D hat is ready it takes over showing exactly the same lines,
  * then its leather fills in and the ink lifts. With reduced motion it is simply the hat, still; without 3D the
- * drawing stays.
+ * drawing stays, still.
  */
 export function HatHero({ className }: { className?: string }) {
   const reduced = useReducedMotion() ?? false;
@@ -58,15 +61,20 @@ export function HatHero({ className }: { className?: string }) {
   useEffect(() => {
     const el = img.current;
     if (!el) return;
+    // A drawing that fails to load still lets the 3D hat take over.
     const done = () => setLoaded(true);
     if (el.complete) void el.decode().then(done, done);
-    else el.addEventListener("load", done, { once: true });
+    else {
+      el.addEventListener("load", done, { once: true });
+      el.addEventListener("error", done, { once: true });
+    }
   }, []);
 
   return (
     <div className={cn("relative", className)}>
       <LazyMotion features={domAnimation}>
-        {!still ? (
+        {/* With less motion the drawing only goes once the still 3D hat replaces it, and without 3D it stays. */}
+        {!(still && has3D) ? (
           <m.div
             aria-hidden
             className="absolute -inset-x-[22%] -inset-y-[8%] overflow-hidden"
@@ -83,15 +91,15 @@ export function HatHero({ className }: { className?: string }) {
                 style={{ maskImage: SWEEP_EDGE }}
                 initial={{ x: "-100%" }}
                 animate={{ x: loaded ? "0%" : "-100%" }}
-                transition={{ duration: SWEEP_S, ease: SWEEP_EASE }}
+                transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}
                 onAnimationComplete={() => loaded && setSwept(true)}
               >
-                <m.div className="absolute inset-y-0 left-0 w-[80%]" initial={{ x: "156.25%" }} animate={{ x: loaded ? "0%" : "156.25%" }} transition={{ duration: SWEEP_S, ease: SWEEP_EASE }}>
+                <m.div className="absolute inset-y-0 left-0 w-[80%]" initial={{ x: "156.25%" }} animate={{ x: loaded ? "0%" : "156.25%" }} transition={{ duration: reduced ? 0 : SWEEP_S, ease: SWEEP_EASE }}>
                   <Image ref={img} src={INK.src} alt="" width={INK.width} height={INK.height} priority unoptimized className="size-full dark:invert" />
                 </m.div>
               </m.div>
               {/* While the 3D hat finishes loading, a soft light travels along the ink, so the drawing never sits still. */}
-              {swept && !begin ? (
+              {swept && !begin && has3D && !reduced ? (
                 <div className="absolute inset-0 overflow-hidden" style={{ maskImage: `url(${INK.src})`, maskSize: "100% 100%" }}>
                   <m.div
                     className="absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-transparent via-background/80 to-transparent"
