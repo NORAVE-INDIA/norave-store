@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import type { BagLine } from "@/lib/api/bag";
+import { type BagLine, isOut } from "@/lib/api/bag";
+import { formatDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
@@ -111,6 +112,10 @@ export function noteWords(l: BagLine): string | null {
       return `Only ${l.quantity} left, so your bag holds ${l.quantity}.`;
     case "gone":
       return "No longer available.";
+    case "batch_full":
+      return `Every piece of ${l.batch?.label ?? "this batch"} is reserved.`;
+    case "batch_closed":
+      return "Reservations for this piece are closed for now.";
     default:
       return null;
   }
@@ -123,7 +128,7 @@ function thumbnail(l: BagLine): string | null {
 
 function BagRow({ line: l }: { line: BagLine }) {
   const { setQuantity, remove } = useBagActions();
-  const gone = l.note === "gone";
+  const gone = isOut(l);
   const note = noteWords(l);
   const src = thumbnail(l);
   const details = [l.size, l.colour].filter(Boolean).join(", ");
@@ -140,6 +145,11 @@ function BagRow({ line: l }: { line: BagLine }) {
           <span className="text-sm tabular-nums text-foreground">{formatPrice(l.price_paise * Math.max(1, l.quantity))}</span>
         </div>
         {details ? <p className="text-sm text-muted-foreground">{details}</p> : null}
+        {l.batch && !gone ? (
+          <p className="text-sm text-muted-foreground">
+            {l.batch.label}, dispatched by {formatDay(l.batch.dispatch_by)}
+          </p>
+        ) : null}
         {note ? <p className="text-sm text-foreground">{note}</p> : null}
         <div className="mt-2 flex items-center justify-between">
           {gone ? (

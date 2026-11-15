@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Bag, BagLine } from "@/lib/api/bag";
+import { type Bag, type BagLine, totals } from "@/lib/api/bag";
 
 import { AddToBag } from "./add-to-bag";
 import { BagButton, BagDrawer, noteWords } from "./bag-drawer";
@@ -18,6 +18,7 @@ const line = (over: Partial<BagLine> = {}): BagLine => ({
   max: 10,
   price_paise: 349900,
   mrp_paise: null,
+  batch: null,
   price_added_paise: 349900,
   image: null,
   note: "",
@@ -149,6 +150,13 @@ describe("noteWords", () => {
     expect(noteWords(line({ note: "price_changed", price_added_paise: 299900 }))).toBe("The price changed from ₹2,999 since you added it.");
     expect(noteWords(line({ note: "lowered", quantity: 2 }))).toBe("Only 2 left, so your bag holds 2.");
     expect(noteWords(line({ note: "gone" }))).toBe("No longer available.");
+    expect(noteWords(line({ note: "batch_full", batch: { label: "Batch 01", dispatch_by: "2027-01-15" } }))).toBe("Every piece of Batch 01 is reserved.");
+    expect(noteWords(line({ note: "batch_closed" }))).toBe("Reservations for this piece are closed for now.");
     expect(noteWords(line())).toBeNull();
+  });
+  it("leaves a line whose batch is full or closed out of the count and the subtotal", () => {
+    const b = totals([line(), line({ id: "x", note: "batch_full" }), line({ id: "y", note: "batch_closed" })]);
+    expect(b.count).toBe(1);
+    expect(b.subtotal_paise).toBe(349900);
   });
 });

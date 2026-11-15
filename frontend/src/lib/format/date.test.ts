@@ -1,0 +1,14 @@
+import { describe, expect, it } from "vitest";
+
+import { formatDay } from "./date";
+
+describe("formatDay", () => {
+  it("writes a day in words", () => {
+    expect(formatDay("2026-11-30")).toBe("30 Nov 2026");
+    expect(formatDay("2027-01-05")).toBe("5 Jan 2027");
+  });
+  it("leaves anything else as it was", () => {
+    expect(formatDay("")).toBe("");
+    expect(formatDay("2027-13-01")).toBe("2027-13-01");
+  });
+});

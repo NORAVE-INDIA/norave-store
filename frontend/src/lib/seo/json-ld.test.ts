@@ -25,6 +25,7 @@ const img = (n: number) => ({ alt: "", width: 2000, height: 1000, sources: [{ wi
 const variant = (over: Partial<Product["variants"][number]> = {}) => ({ id: "v", sku: "SKU1", size: "32", colour: null, price_paise: 149900, mrp_paise: null, stock: "in_stock" as const, left: null, ...over });
 const product = (over: Partial<Product> = {}): Product => ({
   slug: "classic-belt",
+  batch: null,
   name: "Classic Belt",
   seo_title: "",
   seo_description: "",
@@ -46,11 +47,19 @@ describe("productJsonLd selling state", () => {
     const ld = productJsonLd(product(over), { brand: "NORAVE", siteUrl: SITE }) as { offers: { availability: string } };
     return ld.offers.availability;
   };
+  const open = { label: "Batch 01", pieces: 30, reserved: 4, go_ahead: 20, closes_on: "2026-11-30", dispatch_by: "2027-01-15", new_date: false, state: "taking" as const };
   it("shows Notify me as out of stock, Pre-order as pre-order and Ready to ship by its stock", () => {
     expect(offerOf({ sell_state: "notify" })).toBe("https://schema.org/OutOfStock");
-    expect(offerOf({ sell_state: "preorder" })).toBe("https://schema.org/PreOrder");
+    expect(offerOf({ sell_state: "preorder", batch: open })).toBe("https://schema.org/PreOrder");
+    // A Pre-order piece whose batch is not taking reservations cannot be bought now.
+    expect(offerOf({ sell_state: "preorder", batch: null })).toBe("https://schema.org/OutOfStock");
+    expect(offerOf({ sell_state: "preorder", batch: { ...open, state: "full" } })).toBe("https://schema.org/OutOfStock");
     expect(offerOf({ sell_state: "ready" })).toBe("https://schema.org/InStock");
     expect(offerOf({ sell_state: "ready", variants: [variant({ stock: "sold_out" })] })).toBe("https://schema.org/OutOfStock");
+  });
+  it("names the dispatch date on a pre-order offer", () => {
+    const ld = productJsonLd(product({ sell_state: "preorder", batch: open }), { brand: "NORAVE", siteUrl: SITE }) as { offers: { availabilityStarts?: string } };
+    expect(ld.offers.availabilityStarts).toBe("2027-01-15");
   });
 });
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { batchSchema } from "./batch";
 import { ApiError, apiGet } from "./client";
 
 export const stockSchema = z.enum(["in_stock", "low", "sold_out"]);
@@ -115,6 +116,8 @@ export const productSchema = z.object({
   legal: legalSchema.nullable().catch(null).default(null),
   // The live collections holding it, in the owner's order. Empty when none.
   collections: z.array(collectionLinkSchema).catch([]).default([]),
+  // The latest batch that has opened (Pre-order). Null when none; the page reads the live count from /api.
+  batch: batchSchema.nullable().catch(null).default(null),
 });
 export type Product = z.infer<typeof productSchema>;
 

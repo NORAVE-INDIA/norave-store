@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { AddToBag } from "@/features/bag/add-to-bag";
+import type { Batch } from "@/lib/api/batch";
 import { track } from "@/lib/analytics/track";
 import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
+import { BatchBlock, batchPause } from "./batch-block";
 import { SizePicker } from "./size-picker";
 import { stockLabel } from "./stock-label";
+import { useLiveBatch } from "./use-live-batch";
 import { addressWith, startVariant } from "./variant-address";
 
 /** The size and colour named in the page address. */
@@ -26,7 +29,8 @@ type Props = {
 /**
  * Price, size choice and what can be done with the piece. The price follows the chosen size, and the choice is kept
  * in the page address, so a shared link opens on it. By selling state: Notify me shows the join and no stock line,
- * Pre-order a quiet line and Add to bag, Ready to ship the stock line and Add to bag.
+ * Pre-order its batch and Reserve yours while the batch takes reservations (and the join for the next batch when it
+ * does not), Ready to ship the stock line and Add to bag.
  */
 export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot = null }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -82,13 +86,43 @@ export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot
           <AddToBag variantId={selected?.id ?? null} soldOut={(selected?.stock ?? product.stock) === "sold_out"} />
         </div>
       ) : state === "preorder" ? (
-        <div className="flex flex-col gap-4">
-          <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Pre-order</p>
-          <AddToBag variantId={selected?.id ?? null} soldOut={false} />
-        </div>
+        <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} />
       ) : (
         notifySlot
       )}
+    </div>
+  );
+}
+
+type PreOrderProps = {
+  slug: string;
+  initial: Batch | null;
+  variantId: string | null;
+  notifySlot: React.ReactNode;
+};
+
+/**
+ * A Pre-order piece: while its batch takes reservations, the batch block and Reserve yours (the piece goes in the
+ * bag; its number is given when the payment is confirmed). When the batch is full, closed or not open yet, the
+ * reason in words and the Notify me join, to hear when the next batch opens.
+ */
+function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
+  const batch = useLiveBatch(slug, initial);
+  if (batch?.state === "taking") {
+    return (
+      <div className="flex flex-col gap-6">
+        <BatchBlock batch={batch} />
+        <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Pre-order</p>
+      <p aria-live="polite" className="text-sm text-foreground">
+        {batchPause(batch)} Leave your details to hear when the next batch opens.
+      </p>
+      {notifySlot}
     </div>
   );
 }

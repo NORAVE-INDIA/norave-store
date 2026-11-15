@@ -51,6 +51,7 @@ export function fixtureProduct(over: Partial<Product> = {}): Product {
     seo_description: "",
     images: [fixtureImage()],
     lookbook: [],
+    batch: null,
     variants: [
       fixtureVariant(),
       fixtureVariant({ id: "v2", sku: "TB-34", size: "34", stock: "low", left: 2, price_paise: 359900 }),

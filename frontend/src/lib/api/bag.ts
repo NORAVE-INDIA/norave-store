@@ -34,8 +34,13 @@ export const bagLineSchema = z.object({
   mrp_paise: z.number().nullable(),
   price_added_paise: z.number(),
   image: imageSchema,
-  /** What changed since the piece was added: the price, fewer left, or no longer available. */
-  note: z.enum(["", "price_changed", "lowered", "gone"]).catch(""),
+  /**
+   * What changed since the piece was added: the price, fewer left, no longer available, or (a Pre-order piece) its
+   * batch is full or not taking reservations.
+   */
+  note: z.enum(["", "price_changed", "lowered", "gone", "batch_full", "batch_closed"]).catch(""),
+  /** The batch of a Pre-order line and the day it is dispatched by. */
+  batch: z.object({ label: z.string(), dispatch_by: z.string() }).nullable().catch(null).default(null),
 });
 
 export const bagSchema = z.object({
@@ -59,9 +64,14 @@ export function withoutLine(bag: Bag, lineId: string): Bag {
   return totals(bag.lines.filter((l) => l.id !== lineId));
 }
 
+/** A line that cannot go to checkout: gone, or its batch is full or closed. It stays in the bag until removed. */
+export function isOut(l: BagLine): boolean {
+  return l.note === "gone" || l.note === "batch_full" || l.note === "batch_closed";
+}
+
 /** The count and subtotal of some lines, leaving out what is no longer available, as the store API counts them. */
 export function totals(lines: BagLine[]): Bag {
-  const live = lines.filter((l) => l.note !== "gone");
+  const live = lines.filter((l) => !isOut(l));
   return {
     lines,
     count: live.reduce((n, l) => n + l.quantity, 0),

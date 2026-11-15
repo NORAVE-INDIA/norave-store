@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { fixtureProduct } from "@/test/fixtures";
 
@@ -54,12 +54,39 @@ describe("selling state in the purchase block", () => {
     renderBag(<ProductPurchase product={p} notifySlot={notify} />);
     expect(screen.getByRole("radio", { name: "32" })).toBeChecked();
   });
-  it("Pre-order shows a quiet line and Add to bag, with no join and no stock line", () => {
-    renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "preorder" })} notifySlot={notify} />);
-    expect(screen.getByText("Pre-order")).toBeInTheDocument();
+  const open = { label: "Batch 01", pieces: 30, reserved: 12, go_ahead: 20, closes_on: "2026-11-30", dispatch_by: "2027-01-15", new_date: true, state: "taking" as const };
+  it("Pre-order with a batch taking reservations shows the batch and Reserve yours, with no join and no stock line", async () => {
+    const live = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ batch: { ...open, reserved: 13 } })));
+    renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "preorder", batch: open })} notifySlot={notify} />);
+    expect(screen.getByText("Batch 01")).toBeInTheDocument();
+    expect(screen.getByText("12 of 30 reserved")).toBeInTheDocument();
+    expect(screen.getByText("Made once 20 are reserved.")).toBeInTheDocument();
+    expect(screen.getByText("30 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("15 Jan 2027")).toBeInTheDocument();
+    expect(screen.getByText("New date")).toBeInTheDocument();
+    expect(screen.getByRole("meter", { name: /12 of 30 pieces reserved/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reserve yours" })).toBeEnabled();
     expect(screen.queryByText("JOIN BLOCK")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add to bag" })).toBeEnabled();
     expect(screen.queryByText("In stock")).toBeNull();
+    // The count is read live and the block follows it.
+    expect(await screen.findByText("13 of 30 reserved")).toBeInTheDocument();
+    expect(live).toHaveBeenCalledWith("/api/products/test-belt/batch", expect.objectContaining({ cache: "no-store" }));
+    live.mockRestore();
+  });
+  it("Pre-order with a full batch says so and shows the join for the next batch", () => {
+    const live = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ batch: { ...open, reserved: 30, state: "full" } })));
+    renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "preorder", batch: { ...open, reserved: 30, state: "full" } })} notifySlot={notify} />);
+    expect(screen.getByText(/Batch 01 is full\. Every piece is reserved\./)).toBeInTheDocument();
+    expect(screen.getByText("JOIN BLOCK")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reserve yours" })).toBeNull();
+    live.mockRestore();
+  });
+  it("Pre-order with no batch yet says reservations open soon and shows the join", () => {
+    const live = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ batch: null })));
+    renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "preorder" })} notifySlot={notify} />);
+    expect(screen.getByText(/Reservations open soon\./)).toBeInTheDocument();
+    expect(screen.getByText("JOIN BLOCK")).toBeInTheDocument();
+    live.mockRestore();
   });
   it("Ready to ship shows the stock line and no join", () => {
     renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "ready" })} notifySlot={notify} />);

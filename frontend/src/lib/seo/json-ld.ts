@@ -23,8 +23,17 @@ function rupees(paise: number): string {
 }
 
 /** Notify me is out of stock (nothing to buy yet), Pre-order is pre-order, and Ready to ship follows its stock. */
-const availability = (stock: Stock, state: SellState) =>
-  state === "notify" ? "https://schema.org/OutOfStock" : state === "preorder" ? "https://schema.org/PreOrder" : stock === "sold_out" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock";
+/** A Pre-order piece can be bought only while its batch takes reservations; otherwise it is out of stock for now. */
+const availability = (stock: Stock, state: SellState, taking: boolean) =>
+  state === "notify"
+    ? "https://schema.org/OutOfStock"
+    : state === "preorder"
+      ? taking
+        ? "https://schema.org/PreOrder"
+        : "https://schema.org/OutOfStock"
+      : stock === "sold_out"
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock";
 
 /** The largest photo size of each picture. */
 function imageUrls(images: ProductImage[]): string[] {
@@ -36,12 +45,15 @@ type Offer = { price_paise: number; stock: Stock; sku: string };
 /** Product, with one Offer per size, or an AggregateOffer when the sizes cost different amounts. */
 export function productJsonLd(product: Product, opts: { brand: string; siteUrl: string }): Json {
   const url = `${trimSlash(opts.siteUrl)}/products/${product.slug}`;
+  const taking = product.sell_state === "preorder" && product.batch?.state === "taking";
   const offerOf = (o: Offer): Json => ({
     "@type": "Offer",
     url,
     priceCurrency: "INR",
     price: rupees(o.price_paise),
-    availability: availability(o.stock, product.sell_state),
+    availability: availability(o.stock, product.sell_state, taking),
+    // A reserved piece is dispatched by this day.
+    ...(taking && product.batch ? { availabilityStarts: product.batch.dispatch_by } : {}),
     itemCondition: "https://schema.org/NewCondition",
     ...(o.sku ? { sku: o.sku } : {}),
   });
