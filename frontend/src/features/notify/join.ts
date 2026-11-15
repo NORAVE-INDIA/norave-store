@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { settle } from "@/lib/analytics/track";
+
 /** The list a shopper joins: a product or a collection, by its address word. */
 export type ListRef = { kind: "product" | "collection"; slug: string };
 
@@ -24,6 +26,8 @@ const FAILED = "We could not save that just now. Please try again.";
  * browser already holds. Never throws.
  */
 export async function joinList(list: ListRef, contact: string, website = ""): Promise<JoinOutcome> {
+  // The visit the shopper is on is saved first, so the join can be written into it.
+  await settle();
   let res: Response;
   try {
     res = await fetch("/api/notify", {

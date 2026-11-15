@@ -40,6 +40,24 @@ export function flush(beacon = false) {
   while (queue.length > 0) send(queue.splice(0, MAX_BATCH), beacon);
 }
 
+/**
+ * Sends what is waiting and waits for the store to answer (at most two seconds), so the visit the shopper has been
+ * on is known before something that belongs to it, like joining a list, is saved. Never throws.
+ */
+export async function settle(): Promise<void> {
+  if (typeof window === "undefined" || queue.length === 0) return;
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  const sends = [];
+  while (queue.length > 0) {
+    const body = JSON.stringify({ landing, referrer, events: queue.splice(0, MAX_BATCH) });
+    sends.push(fetch("/api/events", { method: "POST", body, headers: { "content-type": "application/json" }, credentials: "same-origin" }).catch(() => null));
+  }
+  await Promise.race([Promise.all(sends), new Promise((resolve) => setTimeout(resolve, 2000))]);
+}
+
 /** Records one thing the shopper did, on this page or on `path` when it is about a page already left. */
 export function track(name: string, props: EventProps = {}, path?: string) {
   if (typeof window === "undefined") return;
