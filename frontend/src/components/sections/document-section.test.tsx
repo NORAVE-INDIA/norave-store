@@ -40,10 +40,12 @@ describe("DocumentSection", () => {
     const { unmount } = render(<DocumentSection section={section} />);
     const nav = screen.getByRole("navigation", { name: "On this page" });
     const links = within(nav).getAllByRole("link");
+    // Each part shows its number, hidden from screen readers so the link is read by its words alone.
     expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["What we keep", "#what-we-keep"],
-      ["Your rights", "#your-rights"],
+      ["01What we keep", "#what-we-keep"],
+      ["02Your rights", "#your-rights"],
     ]);
+    expect(within(nav).getByRole("link", { name: "What we keep" })).toBeInTheDocument();
     act(() => watch([{ isIntersecting: true, target: document.getElementById("your-rights")! }]));
     expect(within(nav).getByRole("link", { name: "Your rights" })).toHaveAttribute("aria-current", "location");
     expect(within(nav).getByRole("link", { name: "What we keep" })).not.toHaveAttribute("aria-current");

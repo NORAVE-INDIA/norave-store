@@ -39,9 +39,9 @@ export function DocumentContents({ headings, className }: { headings: DocHeading
   if (parts.length < 2) return null;
   return (
     <nav aria-label="On this page" className={className}>
-      <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">On this page</p>
+      <p className="doc-label tracking-label text-[0.7rem] uppercase text-muted-foreground">On this page</p>
       <ol className="mt-4 grid gap-0.5 border-s border-border sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:border-s-0">
-        {parts.map((p) => {
+        {parts.map((p, i) => {
           const on = p.id === active;
           return (
             <li key={p.id} className="min-w-0">
@@ -54,6 +54,9 @@ export function DocumentContents({ headings, className }: { headings: DocHeading
                   on ? "border-ink text-ink" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
+                <span aria-hidden className="doc-num">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
                 {p.text}
               </a>
             </li>
