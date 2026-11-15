@@ -11,7 +11,7 @@ import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
 
 const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey"] as const;
 
-type Props = { still: boolean; className?: string };
+type Props = { still: boolean; className?: string; onReady?: () => void };
 
 /** The house mark, diamond over the wordmark, drawn for the plate on the band. Transparent around the letters. */
 function houseMark(colour: string): CanvasTexture {
@@ -51,7 +51,14 @@ const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The hat itself: rises in once, turns slowly, leans with the pointer and tips as the page scrolls. */
-function Hat({ felt, band, grey, mark, dark, still }: { felt: string; band: string; grey: string; mark: string; dark: boolean; still: boolean }) {
+function Hat({ felt, band, grey, mark, dark, still, onReady }: { felt: string; band: string; grey: string; mark: string; dark: boolean; still: boolean; onReady?: () => void }) {
+  // Tells the hero the hat has painted its first frame, once, so the drawing can hand over to it.
+  const told = useRef(false);
+  useFrame(() => {
+    if (told.current) return;
+    told.current = true;
+    requestAnimationFrame(() => onReady?.());
+  });
   const tilt = useRef<Group>(null);
   const spin = useRef<Group>(null);
   const geo = useMemo(() => buildHat(), []);
@@ -135,7 +142,7 @@ function Hat({ felt, band, grey, mark, dark, still }: { felt: string; band: stri
  * light theme and pale felt in the dark one. Renders only while on screen and
  * holds still for people who ask for less motion.
  */
-export function HatScene({ still, className }: Props) {
+export function HatScene({ still, className, onReady }: Props) {
   const tokens = useThemeTokens(TOKENS);
   const ink = tokens["--ink"] || "#000000";
   const felt = tokens["--hat-felt"] || "#5a3b22";
@@ -166,7 +173,7 @@ export function HatScene({ still, className }: Props) {
         <directionalLight position={[-2.5, 3, -3]} intensity={dark ? 1.2 : 2.2} />
         <Studio />
         <Suspense fallback={null}>
-          <Hat felt={felt} band={band} grey={grey} mark={grey} dark={dark} still={still} />
+          <Hat felt={felt} band={band} grey={grey} mark={grey} dark={dark} still={still} onReady={onReady} />
         </Suspense>
         <ContactShadows position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={ink} frames={160} />
       </Canvas>
