@@ -2,10 +2,15 @@
 
 import { useSyncExternalStore } from "react";
 
-import { ACCOUNT_MARK } from "@/lib/api/account";
+import { ACCOUNT_MARK, MARK } from "@/lib/api/account";
 
-function read(): boolean {
-  return document.cookie.split(";").some((c) => c.trim() === `${ACCOUNT_MARK}=1`);
+/** This sign in's mark, or "" when signed out. */
+function readMark(): string {
+  for (const c of document.cookie.split(";")) {
+    const [k, v = ""] = c.trim().split("=");
+    if (k === ACCOUNT_MARK && MARK.test(v)) return v;
+  }
+  return "";
 }
 
 function listen(on: () => void) {
@@ -23,5 +28,10 @@ function listen(on: () => void) {
  * the server, so cached pages never depend on who is looking.
  */
 export function useSignedIn(): boolean {
-  return useSyncExternalStore(listen, read, () => false);
+  return useAccountMark() !== "";
+}
+
+/** This sign in's mark ("" when signed out), which keys the photo's address. "" while drawn on the server. */
+export function useAccountMark(): string {
+  return useSyncExternalStore(listen, readMark, () => "");
 }

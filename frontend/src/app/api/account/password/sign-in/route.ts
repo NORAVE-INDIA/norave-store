@@ -10,7 +10,7 @@ const doneSchema = z.object({ token: z.string().regex(TOKEN) });
 
 /** Signs in with an email and a password. A wrong password and an email with none answer the same. */
 export async function POST(request: NextRequest) {
-  const body = await readBody(request, bodySchema, 2000);
+  const body = await readBody(request, bodySchema, 4000);
   if (body instanceof NextResponse) return body;
   const res = await callAccount("POST", "/v1/account/password/sign-in", { email: body.email, password: body.password, agent: agentOf(request) }, true);
   if (!res.ok) return fail(res.status, res.code, res.message);

@@ -8,20 +8,23 @@ import { useState } from "react";
 import { safeNext } from "@/lib/api/account";
 
 import { Avatar } from "./avatar";
-import { useSignedIn } from "./use-signed-in";
+import { useAccountMark, useSignedIn } from "./use-signed-in";
 
-/** Remembers for this visit that the account has no photo, so each page does not ask again. */
+/**
+ * Remembers for this visit that this sign in has no photo, so each page does not ask again. Kept against the sign
+ * in's mark, so the next sign in (another person on a shared device) asks afresh.
+ */
 const NO_PHOTO = "nv-no-photo";
-function readNoPhoto(): boolean {
+function noPhotoFor(mark: string): boolean {
   try {
-    return sessionStorage.getItem(NO_PHOTO) === "1";
+    return mark !== "" && sessionStorage.getItem(NO_PHOTO) === mark;
   } catch {
     return false;
   }
 }
-function rememberNoPhoto() {
+function rememberNoPhoto(mark: string) {
   try {
-    sessionStorage.setItem(NO_PHOTO, "1");
+    sessionStorage.setItem(NO_PHOTO, mark);
   } catch {
     // Private windows may refuse; the photo is simply asked for again.
   }
@@ -40,18 +43,21 @@ export function signInHref(pathname: string): string {
  * Control has not saved Google's keys yet). Never a wall: shopping works the same without it.
  */
 export function AccountButton({ signInOn }: { signInOn: boolean }) {
-  const signedIn = useSignedIn();
-  // Read only in the browser: the button shows nothing account-like until the page knows it is signed in.
-  const [photo, setPhoto] = useState(() => typeof window !== "undefined" && !readNoPhoto());
+  const mark = useAccountMark();
+  const signedIn = mark !== "";
+  // The mark this sign in had no photo for; a new sign in (a new mark) tries again.
+  const [missing, setMissing] = useState("");
+  const photo = signedIn && missing !== mark && !noPhotoFor(mark);
   const pathname = usePathname() ?? "/";
   if (!signedIn && !signInOn) return null;
   return (
     <Link href={signedIn ? "/account" : signInHref(pathname)} aria-label={signedIn ? "Your account" : "Sign in"} className={ICON_BUTTON}>
-      {signedIn && photo ? (
+      {photo ? (
         <Avatar
+          mark={mark}
           onMissing={() => {
-            rememberNoPhoto();
-            setPhoto(false);
+            rememberNoPhoto(mark);
+            setMissing(mark);
           }}
           className="size-7"
         />

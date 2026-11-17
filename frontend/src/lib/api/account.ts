@@ -7,8 +7,13 @@ import { z } from "zod";
 
 /** The session token, in an HttpOnly cookie only the store's own routes read. */
 export const ACCOUNT_COOKIE = "nv_a";
-/** A mark the page can read, holding only "1": this browser is signed in, so the header shows the account. */
+/**
+ * A mark the page can read: this browser is signed in, so the header shows the account. It holds a short random
+ * value made at each sign in (never anything about the shopper), so the photo's address changes with every sign in
+ * and a shared device never shows the last person's photo from its cache.
+ */
 export const ACCOUNT_MARK = "nv_ah";
+export const MARK = /^[a-z0-9]{1,16}$/;
 /** The secret of a sign in that went to Google, kept until Google sends the shopper back. */
 export const FLOW_COOKIE = "nv_af";
 /** The secret of a sign in code sent by email, kept until the shopper types the code. */

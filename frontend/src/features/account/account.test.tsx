@@ -230,6 +230,16 @@ describe("account in the header", () => {
     expect(screen.getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/account");
   });
 
+  it("asks for this sign in's own photo, so a shared device never shows the last person's", () => {
+    document.cookie = `${ACCOUNT_MARK}=abc123; path=/`;
+    const { container, unmount } = render(<AccountButton signInOn />);
+    expect(container.querySelector("img")).toHaveAttribute("src", "/api/account/photo?s=abc123");
+    unmount();
+    document.cookie = `${ACCOUNT_MARK}=xyz789; path=/`;
+    const next = render(<AccountButton signInOn />);
+    expect(next.container.querySelector("img")).toHaveAttribute("src", "/api/account/photo?s=xyz789");
+  });
+
   it("never comes back to the sign in routes", () => {
     expect(signInHref("/sign-in")).toBe("/sign-in");
     expect(signInHref("/auth/google")).toBe("/sign-in");

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { RetryButton } from "@/components/layout/retry-button";
@@ -9,6 +10,7 @@ import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
 import { PasswordSection } from "@/features/account/password-section";
 import { hasSessionCookie } from "@/lib/account-server";
+import { ACCOUNT_MARK, MARK } from "@/lib/api/account";
 import { loadAccount } from "@/lib/api/account-load";
 import { formatInstantDay } from "@/lib/format/date";
 
@@ -34,6 +36,8 @@ export default async function AccountPage() {
     );
   }
   const { me } = account;
+  const markValue = (await cookies()).get(ACCOUNT_MARK)?.value ?? "";
+  const mark = MARK.test(markValue) ? markValue : "";
   // This device first, then the most recently used.
   const devices: DeviceLine[] = [...account.devices]
     .sort((a, b) => Number(b.current) - Number(a.current) || Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))
@@ -43,7 +47,7 @@ export default async function AccountPage() {
   return (
     <section className="container-page flex-1 py-16 md:py-24">
       <div className="flex items-center gap-5">
-        <Avatar name={me.name || me.email} hasPhoto={me.photo !== ""} className="size-14 shrink-0 text-2xl md:size-16" />
+        <Avatar mark={mark} name={me.name || me.email} hasPhoto={me.photo !== ""} className="size-14 shrink-0 text-2xl md:size-16" />
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Your account</h1>
           {since ? <p className="text-sm text-muted-foreground">With us since {since}</p> : null}

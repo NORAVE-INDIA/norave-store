@@ -11,7 +11,7 @@ const bodySchema = z.object({ password: z.string().max(600) }).strict();
  * proved the inbox in the last 15 minutes, and signs every other device out.
  */
 export async function POST(request: NextRequest) {
-  const body = await readBody(request, bodySchema, 2000);
+  const body = await readBody(request, bodySchema, 4000);
   if (body instanceof NextResponse) return body;
   return answer(await callAccount("POST", "/v1/account/password", body, true));
 }
