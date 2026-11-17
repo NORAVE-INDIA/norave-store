@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 
 import { RetryButton } from "@/components/layout/retry-button";
 import { LabelledBlock } from "@/components/shared/labelled-block";
+import { Avatar } from "@/features/account/avatar";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
+import { PasswordSection } from "@/features/account/password-section";
 import { hasSessionCookie } from "@/lib/account-server";
 import { loadAccount } from "@/lib/api/account-load";
 import { formatInstantDay } from "@/lib/format/date";
@@ -13,7 +15,8 @@ import { formatInstantDay } from "@/lib/format/date";
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
 /**
- * Your account: the name and the batch emails choice, the devices signed in, and Delete my account. Read fresh on
+ * Your account: the photo, the name and the batch emails choice, the password, the devices signed in, and Delete my
+ * account. Read fresh on
  * every visit and never kept by any cache, so no other shopper ever sees it. (The lists you are on arrive with S8b-3,
  * orders and addresses with S9a and S10a1; until then there is no empty box for them.)
  */
@@ -39,8 +42,13 @@ export default async function AccountPage() {
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
-      <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Your account</h1>
-      {since ? <p className="mt-3 text-sm text-muted-foreground">With us since {since}</p> : null}
+      <div className="flex items-center gap-5">
+        <Avatar name={me.name || me.email} hasPhoto={me.photo !== ""} className="size-14 shrink-0 text-2xl md:size-16" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Your account</h1>
+          {since ? <p className="text-sm text-muted-foreground">With us since {since}</p> : null}
+        </div>
+      </div>
       <div className="mt-10 grid max-w-2xl gap-14 md:mt-14">
         <LabelledBlock id="details" title="Your details">
           <div className="flex flex-col gap-1">
@@ -50,6 +58,9 @@ export default async function AccountPage() {
           <div className="mt-4">
             <DetailsForm name={me.name} batchEmails={me.batch_emails} mode={{ kind: "account" }} />
           </div>
+        </LabelledBlock>
+        <LabelledBlock id="password" title="Password">
+          <PasswordSection email={me.email} hasPassword={me.has_password} canSet={me.can_set_password} />
         </LabelledBlock>
         <LabelledBlock id="devices" title="Signed in on">
           <DevicesList devices={devices} />

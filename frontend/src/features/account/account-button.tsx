@@ -3,10 +3,29 @@
 import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { safeNext } from "@/lib/api/account";
 
+import { Avatar } from "./avatar";
 import { useSignedIn } from "./use-signed-in";
+
+/** Remembers for this visit that the account has no photo, so each page does not ask again. */
+const NO_PHOTO = "nv-no-photo";
+function readNoPhoto(): boolean {
+  try {
+    return sessionStorage.getItem(NO_PHOTO) === "1";
+  } catch {
+    return false;
+  }
+}
+function rememberNoPhoto() {
+  try {
+    sessionStorage.setItem(NO_PHOTO, "1");
+  } catch {
+    // Private windows may refuse; the photo is simply asked for again.
+  }
+}
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -22,12 +41,24 @@ export function signInHref(pathname: string): string {
  */
 export function AccountButton({ signInOn }: { signInOn: boolean }) {
   const signedIn = useSignedIn();
+  // Read only in the browser: the button shows nothing account-like until the page knows it is signed in.
+  const [photo, setPhoto] = useState(() => typeof window !== "undefined" && !readNoPhoto());
   const pathname = usePathname() ?? "/";
   if (!signedIn && !signInOn) return null;
   return (
     <Link href={signedIn ? "/account" : signInHref(pathname)} aria-label={signedIn ? "Your account" : "Sign in"} className={ICON_BUTTON}>
-      <UserRound aria-hidden className="size-5" strokeWidth={1.5} />
-      {signedIn ? <span aria-hidden className="absolute right-2.5 bottom-2.5 size-1.5 rounded-full bg-ink" /> : null}
+      {signedIn && photo ? (
+        <Avatar
+          onMissing={() => {
+            rememberNoPhoto();
+            setPhoto(false);
+          }}
+          className="size-7"
+        />
+      ) : (
+        <UserRound aria-hidden className="size-5" strokeWidth={1.5} />
+      )}
+      {signedIn && !photo ? <span aria-hidden className="absolute right-2.5 bottom-2.5 size-1.5 rounded-full bg-ink" /> : null}
     </Link>
   );
 }

@@ -11,6 +11,10 @@ export const ACCOUNT_COOKIE = "nv_a";
 export const ACCOUNT_MARK = "nv_ah";
 /** The secret of a sign in that went to Google, kept until Google sends the shopper back. */
 export const FLOW_COOKIE = "nv_af";
+/** The secret of a sign in code sent by email, kept until the shopper types the code. */
+export const CODE_COOKIE = "nv_ac";
+/** Where the code cookie is sent: only the store's own code route. */
+export const CODE_COOKIE_PATH = "/api/account/email";
 /** A session never lasts more than 90 days; the store ends it after 30 days without use. */
 export const ACCOUNT_S = 90 * 24 * 60 * 60;
 /** A sign in has 10 minutes to come back from Google. */
@@ -22,7 +26,18 @@ export const shopperSchema = z.object({
   email: z.string(),
   batch_emails: z.boolean(),
   signed_up_at: z.string().nullable(),
+  photo: z.string().default(""),
+  has_password: z.boolean().default(false),
+  can_set_password: z.boolean().default(false),
 });
+
+/** Which ways in are open: Google (its keys are saved) and email codes (a way to send email is set up). */
+export const signInWaysSchema = z.object({ enabled: z.boolean(), google: z.boolean().default(false), email: z.boolean().default(false) });
+export type SignInWays = z.infer<typeof signInWaysSchema>;
+export const NO_WAYS: SignInWays = { enabled: false, google: false, email: false };
+
+/** A sign in code is six digits. */
+export const CODE = /^[0-9]{6}$/;
 
 export const deviceSchema = z.object({
   id: z.string(),
@@ -100,4 +115,16 @@ export function isGoogle(url: string, production = process.env.NODE_ENV === "pro
   }
   if (u.protocol === "https:" && u.hostname === "accounts.google.com" && !u.username && !u.password) return true;
   return !production && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+}
+
+/** A Google profile photo address: https on googleusercontent.com only, as the store API checks it. Null otherwise. */
+export function googlePhoto(raw: string): URL | null {
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase();
+    const google = host === "googleusercontent.com" || host.endsWith(".googleusercontent.com");
+    return u.protocol === "https:" && google && !u.username && !u.password && !u.port ? u : null;
+  } catch {
+    return null;
+  }
 }

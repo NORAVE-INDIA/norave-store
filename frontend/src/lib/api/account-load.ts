@@ -1,26 +1,30 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { z } from "zod";
-
 import { callAccount } from "@/lib/account-server";
 import { apiGet } from "@/lib/api/client";
 
-import { type Device, devicesSchema, type Shopper, shopperSchema } from "./account";
+import { type Device, devicesSchema, NO_WAYS, type Shopper, shopperSchema, type SignInWays, signInWaysSchema } from "./account";
 
 /**
- * Whether sign in works now (Mission Control has Google's keys). Kept for a minute, like the site answer, so pages
- * stay fast; it holds nothing about any shopper. Off when the store API cannot be reached.
+ * Which ways in work now: Google (Mission Control has its keys) and email codes (a way to send email is set up).
+ * Kept for a minute, like the site answer, so pages stay fast; it holds nothing about any shopper. All off when the
+ * store API cannot be reached.
  */
-export async function loadSignInOn(): Promise<boolean> {
+export async function loadSignInWays(): Promise<SignInWays> {
   "use cache";
   cacheTag("account-status");
   try {
-    const status = await apiGet("/v1/account/status", z.object({ enabled: z.boolean() }));
+    const ways = await apiGet("/v1/account/status", signInWaysSchema);
     cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
-    return status.enabled;
+    return ways;
   } catch {
     cacheLife({ stale: 0, revalidate: 0, expire: 0 });
-    return false;
+    return NO_WAYS;
   }
+}
+
+/** Whether any way in works now, for the header's Sign in. */
+export async function loadSignInOn(): Promise<boolean> {
+  return (await loadSignInWays()).enabled;
 }
 
 /** The account behind this browser, never cached: ready, signed out (the session ended), or the store could not answer. */

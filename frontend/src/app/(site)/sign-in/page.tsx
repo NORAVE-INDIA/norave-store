@@ -4,12 +4,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
+import { EmailSignIn } from "@/features/account/email-sign-in";
 import { GoogleButton } from "@/features/account/google-button";
 import { InAppNote } from "@/features/account/in-app-note";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ACCOUNT_WORDS } from "@/lib/account-words";
 import { readProblem, SIGN_IN_PROBLEMS, safeNext } from "@/lib/api/account";
-import { loadSignInOn } from "@/lib/api/account-load";
+import { loadSignInWays } from "@/lib/api/account-load";
 import { inAppBrowser } from "@/lib/in-app-browser";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false }, openGraph: null, twitter: null };
@@ -30,7 +31,10 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
     // The session ended: the store forgets it here so the header stops showing the account, then comes back.
     if (me.status === 401) redirect(`/auth/ended?next=${encodeURIComponent(next)}`);
   }
-  const [on, app] = await Promise.all([loadSignInOn(), headers().then((h) => inAppBrowser(h.get("user-agent") ?? ""))]);
+  const [ways, app] = await Promise.all([loadSignInWays(), headers().then((h) => inAppBrowser(h.get("user-agent") ?? ""))]);
+  const on = ways.enabled;
+  // Inside an app's own browser Google refuses to sign anyone in, so its button is left out there.
+  const google = ways.google && !app;
   // While sign in is closed, that is the only thing worth saying; an earlier problem no longer matters.
   const shown = on ? problem : "off";
   // Keep shopping never leads back into the account pages, which would only ask to sign in again.
@@ -50,16 +54,22 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
             {SIGN_IN_PROBLEMS[shown]}
           </p>
         ) : null}
-        {on ? (
-          app ? (
-            <InAppNote app={app.app} android={app.android} />
-          ) : (
-            <div className="flex w-full flex-col gap-4">
-              <GoogleButton next={next} />
-              <Markdown text={ACCOUNT_WORDS.signInSmall} className="text-xs leading-relaxed text-pretty text-muted-foreground" />
-            </div>
-          )
+        {google ? <GoogleButton next={next} /> : null}
+        {google && ways.email ? (
+          <p className="flex w-full items-center gap-4 text-xs text-muted-foreground" aria-hidden>
+            <span className="h-px flex-1 bg-border" />
+            or
+            <span className="h-px flex-1 bg-border" />
+          </p>
         ) : null}
+        {ways.email ? <EmailSignIn next={next} lead={!google} /> : null}
+        {app && ways.google && ways.email ? (
+          <p className="text-xs text-pretty text-muted-foreground">
+            <MarkdownLine text={ACCOUNT_WORDS.inAppEmailLine.replace("{app}", app.app ?? "this app")} />
+          </p>
+        ) : null}
+        {app && ways.google && !ways.email ? <InAppNote app={app.app} android={app.android} /> : null}
+        {on ? <Markdown text={ACCOUNT_WORDS.signInSmall} className="text-xs leading-relaxed text-pretty text-muted-foreground" /> : null}
         <p className="border-t border-border pt-6 text-sm text-muted-foreground">
           {ACCOUNT_WORDS.noAccountNeeded}{" "}
           <Link href={back} className="text-foreground underline decoration-current/40 underline-offset-4 transition-colors hover:decoration-current">

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { COOKIE, cookieBase, randomId, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
 import { PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
-import { ACCOUNT_COOKIE, ACCOUNT_MARK, ACCOUNT_S, TOKEN } from "@/lib/api/account";
+import { ACCOUNT_COOKIE, ACCOUNT_MARK, ACCOUNT_S, CODE_COOKIE, CODE_COOKIE_PATH, FLOW_S, TOKEN } from "@/lib/api/account";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -80,4 +80,19 @@ export async function forgetSession() {
   if (jar.get(COOKIE.choice)?.value === "all" && VISITOR_ID.test(jar.get(COOKIE.visitor)?.value ?? "")) {
     jar.set(COOKIE.visitor, randomId(), { ...cookieBase(), maxAge: YEAR_S });
   }
+}
+
+const startedSchema = z.object({ flow: z.string().regex(TOKEN) });
+
+/**
+ * Sends a sign in code to an email through the store API and keeps its secret in this browser's HttpOnly cookie,
+ * sent only to the store's own code route, for 10 minutes. The answer never says whether the email has an account.
+ */
+export async function startCode(email: string, next: string): Promise<AccountAnswer> {
+  const res = await callAccount("POST", "/v1/account/email/start", { email, next });
+  if (!res.ok) return res;
+  const started = startedSchema.safeParse(res.body);
+  if (!started.success) return UNREACHABLE;
+  (await cookies()).set(CODE_COOKIE, started.data.flow, { ...cookieBase(), path: CODE_COOKIE_PATH, maxAge: FLOW_S });
+  return { ok: true, status: 200, body: { sent: true } };
 }

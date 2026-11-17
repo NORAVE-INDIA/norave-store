@@ -8,10 +8,20 @@ export type SendResult = { ok: true; body: unknown } | { ok: false; code: string
 const FAILED = "That could not be saved just now. Please try again.";
 
 /**
- * One account change through the store's own routes (/api/account and /api/account/sign-out), which hold the
- * session. Never throws: a lost connection comes back as a refusal with plain words.
+ * One account call through the store's own routes (under /api/account), which hold the session. Never throws: a lost
+ * connection comes back as a refusal with plain words.
  */
-export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: "/api/account" | "/api/account/sign-out", body: Record<string, unknown>): Promise<SendResult> {
+/** The store's own account routes the page may call. */
+export type AccountPath =
+  | "/api/account"
+  | "/api/account/sign-out"
+  | "/api/account/email/start"
+  | "/api/account/email/finish"
+  | "/api/account/password"
+  | "/api/account/password/sign-in"
+  | "/api/account/password/confirm";
+
+export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: AccountPath, body: Record<string, unknown>): Promise<SendResult> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -46,4 +56,12 @@ export function goSignInAgain(next: string) {
 export function leaveForHome() {
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload on purpose, see above
   window.location.assign("/");
+}
+
+/**
+ * After signing in: a full page visit to where the shopper was going, so the header and the bag read the new
+ * session at once.
+ */
+export function goTo(path: string) {
+  window.location.assign(path);
 }
