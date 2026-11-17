@@ -27,7 +27,35 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Which parts changed, so a push builds and tests only those (spend rule, 2026-11-17: GitHub's free
+  # 2,000 minutes a month). A change outside backend/, frontend/ and edge/ (this file, for example), a
+  # pull request, a production run or a first push runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+      edge: ${{ steps.diff.outputs.edge }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all() { for p in backend frontend edge; do echo "$p=true" >> "$GITHUB_OUTPUT"; done; echo "Running every part"; }
+          if [ "$GITHUB_EVENT_NAME" != push ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then all; exit 0; fi
+          files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          if echo "$files" | grep -qvE '^(backend|frontend|edge|docs)/|\.md$'; then all; exit 0; fi
+          for p in backend frontend edge; do
+            if echo "$files" | grep -q "^$p/"; then echo "$p=true"; else echo "$p=false"; fi >> "$GITHUB_OUTPUT"
+          done
+          cat "$GITHUB_OUTPUT"
+
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -51,6 +79,8 @@ jobs:
           go-version-file: backend/go.mod
 
   frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -69,6 +99,8 @@ jobs:
       - run: npm run build
 
   edge:
+    needs: changes
+    if: needs.changes.outputs.edge == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -81,8 +113,12 @@ jobs:
       - run: npm test
 
   deploy-staging:
-    needs: [backend, frontend, edge]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.GCP_PROJECT_ID != ''
+    needs: [changes, backend, frontend, edge]
+    # Runs when the checks of every changed part passed (an unchanged part's checks are skipped, not failed).
+    if: >-
+      always() && !cancelled() && !contains(needs.*.result, 'failure') &&
+      github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.GCP_PROJECT_ID != '' &&
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -108,6 +144,7 @@ jobs:
       - uses: docker/setup-buildx-action@v4
 
       - name: Build and push the API image
+        if: needs.changes.outputs.backend == 'true'
         uses: docker/build-push-action@v7
         with:
           context: backend
@@ -118,6 +155,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=store-api
 
       - name: Build and push the website image
+        if: needs.changes.outputs.frontend == 'true'
         uses: docker/build-push-action@v7
         with:
           context: frontend
@@ -131,6 +169,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=store-web
 
       - name: Run database migrations
+        if: needs.changes.outputs.backend == 'true'
         run: |
           gcloud run jobs deploy store-migrate --quiet --project "$PROJECT" --region "$REGION" \
             --image "$IMAGES/store-api:$TAG" --command /app/migrate --args up \
@@ -141,6 +180,7 @@ jobs:
           gcloud run jobs execute store-migrate --quiet --project "$PROJECT" --region "$REGION" --wait
 
       - name: Deploy the API
+        if: needs.changes.outputs.backend == 'true'
         run: |
           gcloud run deploy store-api --quiet --project "$PROJECT" --region "$REGION" \
             --image "$IMAGES/store-api:$TAG" \
@@ -151,6 +191,7 @@ jobs:
             --set-secrets ORIGIN_SECRET=store-origin-secret:latest,DATABASE_URL=store-database-url:latest,STORE_SECRETS_KEY=store-secrets-key:latest,INTERNAL_HMAC_KEYS=internal-hmac-keys:latest
 
       - name: Deploy the website
+        if: needs.changes.outputs.frontend == 'true'
         run: |
           API_URL=$(gcloud run services describe store-api --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
           gcloud run deploy store-web --quiet --project "$PROJECT" --region "$REGION" \
