@@ -98,6 +98,7 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
           maxLength={NAME_MAX}
           onChange={(e) => {
             setName(e.target.value);
+            setNameError("");
             setDone(false);
           }}
           aria-invalid={nameError ? true : undefined}
@@ -134,7 +135,7 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
       ) : null}
       <div className="flex flex-col gap-2 sm:max-w-xs">
         <button type="submit" disabled={pending} aria-busy={pending} className={SOLID_BUTTON}>
-          {welcome ? "Continue" : pending ? "Saving" : "Save"}
+          {pending ? "Saving" : welcome ? "Continue" : "Save"}
         </button>
         <p role="status" className="min-h-5 text-sm text-muted-foreground">
           {done ? "Saved." : ""}

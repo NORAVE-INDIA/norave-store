@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 
@@ -23,6 +23,18 @@ export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
+  // The keyboard focus follows the question: onto it when it opens, back to Sign out everywhere when it closes.
+  const refocus = useRef(false);
+  const focusOnMount = useCallback((el: HTMLElement | null) => {
+    if (el && refocus.current) {
+      refocus.current = false;
+      el.focus();
+    }
+  }, []);
+  const ask = (open: boolean) => {
+    refocus.current = true;
+    setAsking(open);
+  };
 
   const signOut = async (device: DeviceLine | "everywhere") => {
     const key = device === "everywhere" ? "everywhere" : device.id;
@@ -30,14 +42,17 @@ export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
     setError("");
     const body = device === "everywhere" ? { everywhere: true } : device.current ? {} : { device: device.id };
     const res = await sendAccount("POST", "/api/account/sign-out", body);
-    // Signing this browser out (alone or everywhere) always forgets it here, even when the store did not answer.
-    if (device === "everywhere" || device.current) return leaveForHome();
+    // Signing this browser out always forgets it here, even when the store did not answer. Everywhere leaves only
+    // once the store has ended every session, so a failure can be tried again.
+    if (device !== "everywhere" && device.current) return leaveForHome();
+    if (device === "everywhere" && res.ok) return leaveForHome();
     setBusy(null);
     if (!res.ok) {
       if (res.code === "SIGNED_OUT") return goSignInAgain("/account");
       setError(res.message);
       return;
     }
+    if (device === "everywhere") return;
     setDevices((list) => list.filter((d) => d.id !== device.id));
     router.refresh();
   };
@@ -86,18 +101,18 @@ export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
       {others > 0 ? (
         asking ? (
           <div role="group" aria-label="Sign out everywhere" className="flex flex-col gap-3 sm:max-w-sm">
-            <p className="text-sm text-pretty text-foreground">Sign out of every device, this one too? You can sign in again with Google at any time.</p>
+            <p ref={focusOnMount} tabIndex={-1} className="text-sm text-pretty text-foreground outline-none">Sign out of every device, this one too? You can sign in again with Google at any time.</p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <button type="button" disabled={busy !== null} aria-busy={busy === "everywhere"} onClick={() => void signOut("everywhere")} className={`${OUTLINE_BUTTON} sm:w-auto`}>
                 {busy === "everywhere" ? "Signing out" : "Yes, sign out everywhere"}
               </button>
-              <button type="button" disabled={busy !== null} onClick={() => setAsking(false)} className={TEXT_BUTTON}>
+              <button type="button" disabled={busy !== null} onClick={() => ask(false)} className={TEXT_BUTTON}>
                 Keep me signed in
               </button>
             </div>
           </div>
         ) : (
-          <button type="button" disabled={busy !== null} onClick={() => setAsking(true)} className={`${OUTLINE_BUTTON} sm:w-auto sm:self-start`}>
+          <button ref={focusOnMount} type="button" disabled={busy !== null} onClick={() => ask(true)} className={`${OUTLINE_BUTTON} sm:w-auto sm:self-start`}>
             Sign out everywhere
           </button>
         )

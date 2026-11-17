@@ -147,6 +147,23 @@ describe("signed in on", () => {
     expect(call(fetchMock).body).toEqual({ everywhere: true });
   });
 
+  it("stays signed in and says why when signing out everywhere failed", async () => {
+    vi.stubGlobal("fetch", answer(503, { error: { code: "UNAVAILABLE", message: "Your account could not be reached just now. Please try again." } }));
+    render(<DevicesList devices={DEVICES} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, sign out everywhere" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be reached");
+    expect(leaveForHome).not.toHaveBeenCalled();
+  });
+
+  it("puts the keyboard on the question and back on the button when it closes", async () => {
+    render(<DevicesList devices={DEVICES} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    expect(screen.getByText(/Sign out of every device/)).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Keep me signed in" }));
+    expect(screen.getByRole("button", { name: "Sign out everywhere" })).toHaveFocus();
+  });
+
   it("has no Sign out everywhere with only this device, and still a Sign out when the list could not load", () => {
     const { unmount } = render(<DevicesList devices={[DEVICES[0]]} />);
     expect(screen.queryByRole("button", { name: "Sign out everywhere" })).toBeNull();
@@ -176,6 +193,13 @@ describe("delete my account", () => {
     await userEvent.click(remove);
     await waitFor(() => expect(leaveForHome).toHaveBeenCalled());
     expect(call(fetchMock)).toEqual({ path: "/api/account", method: "DELETE", body: { email: "SIMRAN@example.com" } });
+  });
+
+  it("puts the keyboard back on Delete my account after Keep my account", async () => {
+    render(<DeleteAccount email="simran@example.com" />);
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Keep my account" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete my account" })).toHaveFocus());
   });
 
   it("shows the store's words when it refuses", async () => {

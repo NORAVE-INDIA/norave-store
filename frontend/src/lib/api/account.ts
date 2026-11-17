@@ -86,3 +86,18 @@ export function safeNext(next: unknown): string {
   if (/^\/(auth|api|sign-in)(\/|\?|$)/.test(next)) return "/";
   return next;
 }
+
+/**
+ * Whether an address is Google's own sign in page, or in local development the stand-in Google on this computer.
+ * The store only ever sends a shopper there, whatever the store API answered.
+ */
+export function isGoogle(url: string, production = process.env.NODE_ENV === "production"): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol === "https:" && u.hostname === "accounts.google.com" && !u.username && !u.password) return true;
+  return !production && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+}

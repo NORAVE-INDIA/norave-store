@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 
 import { FIELD, FIELD_LABEL, OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { duration, ease } from "@/lib/motion";
@@ -26,6 +26,14 @@ export function DeleteAccount({ email }: { email: string }) {
   const fieldId = useId();
   const errorId = useId();
   const ready = sameEmail(typed, email);
+  // After Keep my account, the keyboard focus goes back to the button that opened the question.
+  const refocus = useRef(false);
+  const trigger = useCallback((el: HTMLButtonElement | null) => {
+    if (el && refocus.current) {
+      refocus.current = false;
+      el.focus();
+    }
+  }, []);
 
   const remove = async () => {
     if (!ready) {
@@ -98,6 +106,7 @@ export function DeleteAccount({ email }: { email: string }) {
                 type="button"
                 disabled={pending}
                 onClick={() => {
+                  refocus.current = true;
                   setOpen(false);
                   setTyped("");
                   setError("");
@@ -111,7 +120,7 @@ export function DeleteAccount({ email }: { email: string }) {
         ) : (
           <m.div key="closed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.base, ease }} className="flex flex-col gap-3">
             <p className="text-sm text-pretty text-muted-foreground">Removes your account, your lists and your devices. Your past visits stay, without your name.</p>
-            <button type="button" onClick={() => setOpen(true)} className={`${TEXT_BUTTON} self-start`}>
+            <button ref={trigger} type="button" onClick={() => setOpen(true)} className={`${TEXT_BUTTON} self-start`}>
               Delete my account
             </button>
           </m.div>

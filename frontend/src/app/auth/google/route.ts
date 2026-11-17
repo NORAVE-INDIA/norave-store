@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { callAccount } from "@/lib/account-server";
 import { cookieBase } from "@/lib/analytics/ids";
-import { FLOW_COOKIE, FLOW_S, safeNext } from "@/lib/api/account";
+import { FLOW_COOKIE, FLOW_S, isGoogle, safeNext } from "@/lib/api/account";
 import { inAppBrowser } from "@/lib/in-app-browser";
 
 const startSchema = z.object({ url: z.url(), flow: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const res = await callAccount("POST", "/v1/account/google/start", { next });
   if (!res.ok) return backToSignIn(request, res.code === "SIGN_IN_OFF" ? "off" : "google", next);
   const started = startSchema.safeParse(res.body);
-  if (!started.success) return backToSignIn(request, "google", next);
+  if (!started.success || !isGoogle(started.data.url)) return backToSignIn(request, "google", next);
   (await cookies()).set(FLOW_COOKIE, started.data.flow, { ...cookieBase(), path: "/auth/google", maxAge: FLOW_S });
   const to = NextResponse.redirect(started.data.url, 303);
   to.headers.set("cache-control", "no-store");

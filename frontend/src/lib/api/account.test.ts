@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { problemOf, readProblem, safeNext } from "./account";
+import { isGoogle, problemOf, readProblem, safeNext } from "./account";
 
 describe("safeNext", () => {
   it.each([
@@ -34,5 +34,22 @@ describe("sign in problems", () => {
     expect(readProblem("cancelled")).toBe("cancelled");
     expect(readProblem("<script>")).toBeNull();
     expect(readProblem(["cancelled"])).toBeNull();
+  });
+});
+
+describe("isGoogle", () => {
+  it("allows only Google's own sign in page in production", () => {
+    expect(isGoogle("https://accounts.google.com/o/oauth2/v2/auth?client_id=x", true)).toBe(true);
+    expect(isGoogle("http://accounts.google.com/o/oauth2/v2/auth", true)).toBe(false);
+    expect(isGoogle("https://accounts.google.com.evil.example/", true)).toBe(false);
+    expect(isGoogle("https://user@accounts.google.com/", true)).toBe(false);
+    expect(isGoogle("javascript:alert(1)", true)).toBe(false);
+    expect(isGoogle("http://localhost:8190/auth", true)).toBe(false);
+    expect(isGoogle("not an address", true)).toBe(false);
+  });
+  it("also allows the stand-in Google on this computer in development", () => {
+    expect(isGoogle("http://localhost:8190/auth", false)).toBe(true);
+    expect(isGoogle("http://127.0.0.1:8190/auth", false)).toBe(true);
+    expect(isGoogle("http://example.com/auth", false)).toBe(false);
   });
 });
