@@ -167,7 +167,7 @@ func visitGoogle(t *testing.T, authURL string) (code, state string) {
 	if err != nil {
 		t.Fatalf("open Google: %v", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	loc, err := url.Parse(res.Header.Get("Location"))
 	if err != nil || res.StatusCode != http.StatusFound {
 		t.Fatalf("Google did not send the browser back: %d %q", res.StatusCode, res.Header.Get("Location"))
@@ -304,7 +304,7 @@ func TestUpdateCleansTheName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, on := " Simran‮  K ", true
+	name, on := " Simran\u202e  K ", true
 	me, err := r.svc.Update(context.Background(), f.Token, &name, &on)
 	if err != nil || me.Name != "Simran K" || !me.BatchEmails {
 		t.Fatalf("update = %+v, %v", me, err)
@@ -345,7 +345,7 @@ func TestCleanName(t *testing.T) {
 	for in, want := range map[string]string{
 		"  Simran   Dhindsa ":    "Simran Dhindsa",
 		"a\tb\nc":                "a b c",
-		"‮evil":                  "evil",
+		"\u202eevil":             "evil",
 		"Zoë 😊":                  "Zoë 😊",
 		"\x00\x01":               "",
 		strings.Repeat("é", 120): strings.Repeat("é", 80),

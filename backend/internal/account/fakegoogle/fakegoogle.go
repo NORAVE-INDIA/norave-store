@@ -154,14 +154,16 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	back(w, r, redirect, url.Values{"code": {code}, "state": {state}})
 }
 
+// back sends the browser to the store's callback. Like Google, which only sends to addresses registered for the
+// app, the stand-in only sends to this computer.
 func back(w http.ResponseWriter, r *http.Request, redirect string, v url.Values) {
 	u, err := url.Parse(redirect)
-	if err != nil {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || (u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1") {
 		http.Error(w, "bad redirect", http.StatusBadRequest)
 		return
 	}
 	u.RawQuery = v.Encode()
-	http.Redirect(w, r, u.String(), http.StatusFound)
+	http.Redirect(w, r, u.String(), http.StatusFound) //nolint:gosec // only this computer's addresses pass the check above
 }
 
 func (s *Server) token(w http.ResponseWriter, r *http.Request) {
