@@ -31,7 +31,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
     if (me.status === 401) redirect(`/auth/ended?next=${encodeURIComponent(next)}`);
   }
   const [on, app] = await Promise.all([loadSignInOn(), headers().then((h) => inAppBrowser(h.get("user-agent") ?? ""))]);
-  const shown = problem ?? (on ? null : "off");
+  // While sign in is closed, that is the only thing worth saying; an earlier problem no longer matters.
+  const shown = on ? problem : "off";
   // Keep shopping never leads back into the account pages, which would only ask to sign in again.
   const back = /^\/account(\/|\?|$)/.test(next) ? "/" : next;
 

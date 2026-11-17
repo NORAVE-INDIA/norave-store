@@ -45,7 +45,7 @@ export const SIGN_IN_PROBLEMS = {
   unverified: "Google has not confirmed this email yet, so it cannot be used to sign in.",
   blocked: "This account cannot sign in. Please write to us from the contact page.",
   taken: "This email is already used by another Google account here. Please write to us from the contact page.",
-  off: "Signing in is not open yet. You can still shop and reserve without an account.",
+  off: "Signing in is not open yet.",
   unknown: "Something went wrong on our side. Please try again.",
 } as const;
 
