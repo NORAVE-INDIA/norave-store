@@ -20,8 +20,8 @@ import (
 	"time"
 )
 
-// Secret names Mission Control saves for sending email (Integrations, Resend or Gmail). Resend is used when both of
-// its settings are saved, then Gmail. These are the names the settings are saved under, never their values.
+// Secret names Mission Control saves for sending email (Integrations, Gmail or Resend). As in Mission Control, Gmail
+// is used when it is set up, then Resend. These are the names the settings are saved under, never their values.
 //
 //nolint:gosec // G101: setting names, not credentials
 const (
@@ -49,22 +49,22 @@ type Mailer interface {
 
 const mailTimeout = 10 * time.Second
 
-// mailer is how the store sends email now: the test mailer, Resend, Gmail, or the stand-in mail catcher on this
+// mailer is how the store sends email now: the test mailer, Gmail, Resend, or the stand-in mail catcher on this
 // computer (development only). ErrMailOff when none.
 func (s *Service) mailer(ctx context.Context) (Mailer, error) {
 	if s.Mailer != nil {
 		return s.Mailer, nil
 	}
 	if s.Secrets != nil {
-		key, errKey := s.Secrets.Get(ctx, SecretResendKey)
-		from, errFrom := s.Secrets.Get(ctx, SecretResendFrom)
-		if errKey == nil && errFrom == nil && key != "" && from != "" {
-			return Resend{APIKey: key, From: from, HTTP: s.HTTP}, nil
-		}
 		addr, errAddr := s.Secrets.Get(ctx, SecretGmailAddress)
 		pass, errPass := s.Secrets.Get(ctx, SecretGmailPassword)
 		if errAddr == nil && errPass == nil && addr != "" && pass != "" {
 			return Gmail{Address: addr, AppPassword: pass}, nil
+		}
+		key, errKey := s.Secrets.Get(ctx, SecretResendKey)
+		from, errFrom := s.Secrets.Get(ctx, SecretResendFrom)
+		if errKey == nil && errFrom == nil && key != "" && from != "" {
+			return Resend{APIKey: key, From: from, HTTP: s.HTTP}, nil
 		}
 	}
 	if s.DevMailAddr != "" {
