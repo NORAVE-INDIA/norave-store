@@ -13,3 +13,18 @@ preview_urls = false
 [env.staging.vars]
 API_ORIGIN = "https://store-api-235073649765.asia-southeast1.run.app"
 WEB_ORIGIN = "https://store-web-235073649765.asia-southeast1.run.app"
+
+# Production: norave.in and www. Deploy: npx wrangler deploy --env production
+# The origin secret is the value of store-origin-secret in Secret Manager (norave-prod).
+[env.production]
+name = "norave-store"
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "norave.in", custom_domain = true },
+  { pattern = "www.norave.in", custom_domain = true },
+]
+
+[env.production.vars]
+API_ORIGIN = "https://store-api-fp2jvpxita-as.a.run.app"
+WEB_ORIGIN = "https://store-web-fp2jvpxita-as.a.run.app"
