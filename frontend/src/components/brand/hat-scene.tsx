@@ -10,7 +10,7 @@ import { makeInk, setInk } from "@/lib/three/ink-line";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
 
-const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey", "--background"] as const;
+const TOKENS = ["--ink", "--hero-hat-felt", "--hero-hat-band", "--hero-hat-sheen", "--brand-grey", "--background"] as const;
 
 type Props = { still: boolean; className?: string; onReady?: () => void; /** The page's drawing has finished: fill the hat. */ begin?: boolean };
 
@@ -76,16 +76,17 @@ function fadeShadow(group: Group | null, amount: number) {
  * colour and its shine all move together, and the surface stays solid, so the hat never looks see through. */
 function paintLeather(mat: MeshPhysicalMaterial | null, from: Color, to: Color, f: number) {
   if (!mat) return;
-  const base = (mat.userData.base ??= { env: mat.envMapIntensity, coat: mat.clearcoat }) as { env: number; coat: number };
+  const base = (mat.userData.base ??= { env: mat.envMapIntensity, coat: mat.clearcoat, sheen: mat.sheen }) as { env: number; coat: number; sheen: number };
   mat.color.copy(from).lerp(to, f);
   mat.emissive.copy(from);
   mat.emissiveIntensity = 1 - f;
   mat.envMapIntensity = base.env * f;
   mat.clearcoat = base.coat * f;
+  mat.sheen = base.sheen * f;
 }
 
 /** The hat itself: rises in once, turns slowly, leans with the pointer and tips as the page scrolls. */
-function Hat({ felt, band, grey, mark, ink, paper, dark, still, begin, shadow, onReady }: { felt: string; band: string; grey: string; mark: string; ink: string; paper: string; dark: boolean; still: boolean; begin: boolean; shadow: RefObject<Group | null>; onReady?: () => void }) {
+function Hat({ felt, band, sheen, grey, mark, ink, paper, dark, still, begin, shadow, onReady }: { felt: string; band: string; sheen: string; grey: string; mark: string; ink: string; paper: string; dark: boolean; still: boolean; begin: boolean; shadow: RefObject<Group | null>; onReady?: () => void }) {
   // Tells the hero the hat has painted its first frame, once, so the drawing can hand over to it.
   // Tells the hero the hat is ready only after it has drawn a few frames, so preparing its shaders and textures
   // happens before the hand over and never as a stall in the middle of it.
@@ -103,6 +104,8 @@ function Hat({ felt, band, grey, mark, ink, paper, dark, still, begin, shadow, o
   const bandSkin = useLeather(10, 0.5);
   // Black leather in daylight is polished; pale leather at night is matte.
   const gloss = dark ? 0.86 : 0.5;
+  // At night the burgundy felt catches a wine red sheen where the light skims its curves, so it reads as felt, not plastic.
+  const felted = dark ? { sheen: 0.35, sheenColor: sheen, sheenRoughness: 0.6, specularIntensity: 0.25 } : { sheen: 0 };
   useEffect(() => () => disposeHat(geo), [geo]);
   useEffect(() => () => logo.dispose(), [logo]);
 
@@ -189,10 +192,10 @@ function Hat({ felt, band, grey, mark, ink, paper, dark, still, begin, shadow, o
     <group ref={tilt} position={[0, 0, 0]} rotation={[POSE.tilt, 0, 0]} scale={1}>
       <group ref={spin} position={[0, -0.34, 0]}>
         <mesh geometry={geo.crown}>
-          <meshPhysicalMaterial ref={(m) => { leathers.current[0] = m; }} color={felt} {...skin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
+          <meshPhysicalMaterial ref={(m) => { leathers.current[0] = m; }} color={felt} {...skin} {...felted} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.3 : 1.1} />
         </mesh>
         <mesh geometry={geo.brim}>
-          <meshPhysicalMaterial ref={(m) => { leathers.current[1] = m; }} color={felt} {...brimSkin} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.8 : 1.1} />
+          <meshPhysicalMaterial ref={(m) => { leathers.current[1] = m; }} color={felt} {...brimSkin} {...felted} normalScale={[1.6, 1.6]} roughness={gloss} metalness={0} clearcoat={dark ? 0 : 0.35} clearcoatRoughness={0.5} envMapIntensity={dark ? 0.3 : 1.1} />
         </mesh>
         <mesh geometry={geo.binding}>
           <meshPhysicalMaterial ref={(m) => { leathers.current[2] = m; }} color={band} {...bandSkin} roughness={0.55} metalness={0} envMapIntensity={0.8} />
@@ -220,19 +223,21 @@ function Hat({ felt, band, grey, mark, ink, paper, dark, still, begin, shadow, o
 }
 
 /**
- * The NORAVE hat, sculpted in 3D and lit like a studio still life. Colours are
- * the theme's ink on the page background, so it reads as black felt in the
- * light theme and pale felt in the dark one. Renders only while on screen and
+ * The NORAVE hat, sculpted in 3D and lit like a studio still life. Its colours
+ * come from the theme: black felt with a tan band in the light theme, deep
+ * burgundy felt with a dark burgundy band and a wine red sheen in the dark one. Renders only while on screen and
  * holds still for people who ask for less motion.
  */
 export function HatScene({ still, className, onReady, begin = true }: Props) {
   const tokens = useThemeTokens(TOKENS);
   const ink = tokens["--ink"] || "#000000";
-  const felt = tokens["--hat-felt"] || "#5a3b22";
-  const band = tokens["--hat-band"] || "#2b1a10";
+  const felt = tokens["--hero-hat-felt"] || "#5a3b22";
+  const band = tokens["--hero-hat-band"] || "#2b1a10";
+  const sheen = tokens["--hero-hat-sheen"] || felt;
   const grey = tokens["--brand-grey"] || "#7a7a7a";
   const paper = tokens["--background"] || "#ffffff";
-  const dark = ink.toLowerCase() === "#ffffff";
+  // White ink means the dark theme. Compared as a colour, since the browser may give "#fff" for "#ffffff".
+  const dark = useMemo(() => new Color(ink).getHex() === 0xffffff, [ink]);
 
   const wrap = useRef<HTMLDivElement>(null);
   const shadow = useRef<Group>(null);
@@ -254,11 +259,11 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
         camera={{ position: [0, 2.1, 4.6], fov: 30, near: 0.1, far: 20 }}
         style={{ background: "transparent" }}
       >
-        <directionalLight position={[2.5, 4.5, 2]} intensity={dark ? 1.2 : 1.8} />
-        <directionalLight position={[-2.5, 3, -3]} intensity={dark ? 1.2 : 2.2} />
+        <directionalLight position={[2.5, 4.5, 2]} intensity={dark ? 0.7 : 1.8} />
+        <directionalLight position={[-2.5, 3, -3]} intensity={dark ? 0.7 : 2.2} />
         <Studio />
         <Suspense fallback={null}>
-          <Hat felt={felt} band={band} grey={grey} mark={grey} ink={ink} paper={paper} dark={dark} still={still} begin={begin} shadow={shadow} onReady={onReady} />
+          <Hat felt={felt} band={band} sheen={sheen} grey={grey} mark={grey} ink={ink} paper={paper} dark={dark} still={still} begin={begin} shadow={shadow} onReady={onReady} />
         </Suspense>
         <ContactShadows ref={shadow} position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={ink} frames={160} />
       </Canvas>
