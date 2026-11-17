@@ -136,6 +136,9 @@ func RateLimitBy(perMin int, key func(r *http.Request) string) func(http.Handler
 	return limitBy(perMin, key)
 }
 
+// NetworkOf is the shopper's network as the rate limits see it: the address, or for IPv6 the /64 it sits in.
+func NetworkOf(r *http.Request) string { return networkKey(logging.ClientIP(r)) }
+
 // networkKey is the address, or for IPv6 the /64 it sits in. Anything that is not an address is kept as it is.
 func networkKey(ip string) string {
 	addr, err := netip.ParseAddr(ip)

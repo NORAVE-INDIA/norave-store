@@ -153,7 +153,11 @@ func (s PGStore) VisitKnown(ctx context.Context, visit string) (bool, error) {
 
 // AddEvent writes an account event on the visit, as the bag does. It never holds a name or an email.
 func (s PGStore) AddEvent(ctx context.Context, visit, name, path string, at time.Time) error {
-	props, err := json.Marshal(map[string]any{"method": "google"})
+	details := map[string]any{}
+	if m := methodOf(name); m != "" {
+		details["method"] = m
+	}
+	props, err := json.Marshal(details)
 	if err != nil {
 		return fmt.Errorf("event details: %w", err)
 	}
@@ -179,9 +183,14 @@ func ClearEnded(ctx context.Context, q interface {
 	return int(n), nil
 }
 
-// PutEmailCode keeps a sign in code; false when the hourly limit for the email is reached (send nothing).
-func (s PGStore) PutEmailCode(ctx context.Context, secretHash []byte, email string, codeHash []byte, next string) (bool, error) {
-	return s.q().PutEmailCode(ctx, dbq.PutEmailCodeParams{SecretHash: secretHash, Email: email, CodeHash: codeHash, NextPath: next})
+// PutEmailCode keeps a sign in code; false when the hourly limits for the email are reached (send nothing).
+func (s PGStore) PutEmailCode(ctx context.Context, secretHash []byte, email string, codeHash []byte, next, network string) (bool, error) {
+	return s.q().PutEmailCode(ctx, dbq.PutEmailCodeParams{SecretHash: secretHash, Email: email, CodeHash: codeHash, NextPath: next, Network: network})
+}
+
+// DropEmailCode takes back a code whose email could not be sent, so it does not count towards the limits.
+func (s PGStore) DropEmailCode(ctx context.Context, secretHash []byte) error {
+	return s.q().DropEmailCode(ctx, secretHash)
 }
 
 // SignInEmailCode signs in with a code: ok, wrong, expired or blocked.
@@ -202,18 +211,13 @@ func (s PGStore) SignInEmailCode(ctx context.Context, in CodeSignIn) (CodeSigned
 	return out, nil
 }
 
-// PasswordLookup reads an email's password hash ("" when none) and its recent wrong tries.
-func (s PGStore) PasswordLookup(ctx context.Context, email string) (PasswordLook, error) {
-	r, err := s.q().PasswordLookup(ctx, email)
+// PasswordTry counts one password try for the email and reads its hash ("" when none) and the tries before it.
+func (s PGStore) PasswordTry(ctx context.Context, email, network string) (PasswordLook, error) {
+	r, err := s.q().PasswordTry(ctx, dbq.PasswordTryParams{Email: email, Network: network})
 	if err != nil {
 		return PasswordLook{}, err
 	}
-	return PasswordLook{Hash: r.Hash, RecentWrong: int(r.RecentWrong)}, nil
-}
-
-// PasswordWrong counts one wrong password for the email.
-func (s PGStore) PasswordWrong(ctx context.Context, email string) error {
-	return s.q().PasswordWrong(ctx, email)
+	return PasswordLook{Hash: r.Hash, RecentTries: int(r.RecentTries)}, nil
 }
 
 // SignInPassword signs in with a checked password: ok, changed or blocked.
@@ -237,4 +241,18 @@ func (s PGStore) SignInState(ctx context.Context, tokenHash []byte) (SignInState
 		return SignInState{}, err
 	}
 	return SignInState{HasPassword: r.HasPassword, CanSetPassword: r.CanSetPassword}, nil
+}
+
+// methodOf is how the shopper got in, for a sign in event's details: google, email_code or password. Other account
+// events (signing out, deleting, setting a password) carry none.
+func methodOf(event string) string {
+	switch event {
+	case EventSignedUp, EventSignedIn:
+		return "google"
+	case EventSignedUpCode, EventSignedInCode:
+		return "email_code"
+	case EventSignedInPassword:
+		return "password"
+	}
+	return ""
 }

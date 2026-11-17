@@ -14,7 +14,7 @@ import (
 func (r *dbRig) putCode(t *testing.T, email, code string) (string, bool) {
 	t.Helper()
 	secret, h := r.token(t)
-	send, err := r.store.PutEmailCode(context.Background(), h, email, CodeHash(secret, code), "/collections/hats")
+	send, err := r.store.PutEmailCode(context.Background(), h, email, CodeHash(secret, code), "/collections/hats", "net-a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,12 +73,27 @@ func TestDBCodeWrongTriesAndHourlyLimit(t *testing.T) {
 	if got, _ := r.codeSignIn(t, secret, "111111"); got.Result != "expired" {
 		t.Fatalf("right code after five wrong = %+v", got)
 	}
-	// Three codes an hour per email: the first above was one.
+	// Three codes an hour per email from one network: the first above was one.
 	_, s2 := r.putCode(t, email, "222222")
 	_, s3 := r.putCode(t, email, "333333")
 	_, s4 := r.putCode(t, email, "444444")
 	if !s2 || !s3 || s4 {
 		t.Fatalf("sends = %v %v %v, want true true false", s2, s3, s4)
+	}
+	// The owner's own network still gets one.
+	other, h := r.token(t)
+	if send, err := r.store.PutEmailCode(context.Background(), h, email, CodeHash(other, "555555"), "/", "net-b"); err != nil || !send {
+		t.Fatalf("another network = %v, %v", send, err)
+	}
+	// A code whose email failed is taken back: it no longer works and no longer counts.
+	if err := r.store.DropEmailCode(context.Background(), h); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.codeSignIn(t, other, "555555"); got.Result != "expired" {
+		t.Fatalf("a dropped code = %+v", got)
+	}
+	if _, again := r.putCode(t, email, "666666"); again {
+		t.Fatal("net-a got a fourth code")
 	}
 }
 
@@ -140,9 +155,9 @@ func TestDBPasswordNeedsAFreshProofAndSignsOthersOut(t *testing.T) {
 	if _, err := r.store.SessionShopper(ctx, HashToken(phone)); err == nil {
 		t.Fatal("the phone is still signed in after the password was set")
 	}
-	look, err := r.store.PasswordLookup(ctx, email)
-	if err != nil || look.Hash != hash || look.RecentWrong != 0 {
-		t.Fatalf("lookup = %+v, %v", look, err)
+	look, err := r.store.PasswordTry(ctx, email, "net-a")
+	if err != nil || look.Hash != hash || look.RecentTries != 0 {
+		t.Fatalf("first try = %+v, %v", look, err)
 	}
 	// A password sign in opens a session that is not a proof: it cannot change the password.
 	_, th := r.token(t)
@@ -160,15 +175,12 @@ func TestDBPasswordNeedsAFreshProofAndSignsOthersOut(t *testing.T) {
 	if got, _ := r.store.SignInPassword(ctx, PasswordSignInRow{Email: email, Hash: "$argon2id$stale", TokenHash: th, Device: "x"}); got != "changed" {
 		t.Fatalf("stale hash = %q", got)
 	}
-	// Wrong passwords are counted per email, account or not.
-	if err := r.store.PasswordWrong(ctx, email); err != nil {
-		t.Fatal(err)
+	// Every try is counted per email, account or not, before the check.
+	if look, _ := r.store.PasswordTry(ctx, email, "net-a"); look.RecentTries != 1 {
+		t.Fatalf("tries before the second = %d", look.RecentTries)
 	}
-	if look, _ := r.store.PasswordLookup(ctx, email); look.RecentWrong != 1 {
-		t.Fatalf("recent wrong = %d", look.RecentWrong)
-	}
-	if look, _ := r.store.PasswordLookup(ctx, r.email("nobody")); look.Hash != "" {
-		t.Fatal("an email with no account has a hash")
+	if look, _ := r.store.PasswordTry(ctx, r.email("nobody"), "net-a"); look.Hash != "" || look.RecentTries != 0 {
+		t.Fatalf("an email with no account = %+v", look)
 	}
 }
 

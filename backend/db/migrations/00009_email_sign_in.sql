@@ -25,12 +25,14 @@ CREATE TABLE commerce.email_codes (
 );
 CREATE INDEX email_codes_expires_idx ON commerce.email_codes (expires_at);
 
--- Codes sent and wrong passwords, per email, for the limits (3 codes an hour; password tries). Kept for a day.
+-- Codes sent and password tries, per email, for the limits. network is a one way hash of the shopper's network made
+-- by the store with a key it never keeps, so no address is stored. Kept for a day.
 CREATE TABLE commerce.auth_attempts (
-    id    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    kind  text NOT NULL CHECK (kind IN ('code_sent', 'password_wrong')),
-    email public.citext NOT NULL,
-    at    timestamptz NOT NULL DEFAULT now()
+    id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind    text NOT NULL CHECK (kind IN ('code_sent', 'password_try')),
+    email   public.citext NOT NULL,
+    network text NOT NULL DEFAULT '' CHECK (length(network) <= 64),
+    at      timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX auth_attempts_email_idx ON commerce.auth_attempts (kind, email, at DESC);
 CREATE INDEX auth_attempts_at_idx ON commerce.auth_attempts (at);
@@ -228,26 +230,52 @@ $$;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
--- Keeps a sign in code for 10 minutes, unless 3 codes went to this email in the last hour: then false, and the store
--- quietly sends nothing (the page reads the same either way). Every email is treated alike, account or not.
-CREATE FUNCTION commerce.email_code_put(p_secret_hash bytea, p_email text, p_code_hash bytea, p_next text)
+-- Keeps a sign in code for 10 minutes, unless this email already had 3 codes from this network in the last hour, or
+-- 10 from anywhere: then false, and the store quietly sends nothing (the page reads the same either way). Keyed on the
+-- network too, so someone who knows an email cannot use up its owner's codes from elsewhere. Every email is treated
+-- alike, account or not.
+CREATE FUNCTION commerce.email_code_put(p_secret_hash bytea, p_email text, p_code_hash bytea, p_next text, p_network text)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
+DECLARE
+    v_here integer;
+    v_all  integer;
 BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('norave.email_code:' || lower(p_email), 0));
     DELETE FROM commerce.email_codes e WHERE e.expires_at <= now();
-    IF (SELECT count(*) FROM commerce.auth_attempts a
-        WHERE a.kind = 'code_sent' AND a.email OPERATOR(public.=) p_email::public.citext
-          AND a.at > now() - interval '1 hour') >= 3 THEN
+    SELECT count(*) FILTER (WHERE a.network = coalesce(p_network, '')), count(*) INTO v_here, v_all
+    FROM commerce.auth_attempts a
+    WHERE a.kind = 'code_sent' AND a.email OPERATOR(public.=) p_email::public.citext AND a.at > now() - interval '1 hour';
+    IF v_here >= 3 OR v_all >= 10 THEN
         RETURN false;
     END IF;
-    INSERT INTO commerce.auth_attempts (kind, email) VALUES ('code_sent', p_email::public.citext);
+    INSERT INTO commerce.auth_attempts (kind, email, network) VALUES ('code_sent', p_email::public.citext, coalesce(p_network, ''));
     INSERT INTO commerce.email_codes (secret_hash, email, code_hash, next_path, expires_at)
     VALUES (p_secret_hash, p_email::public.citext, p_code_hash, p_next, now() + interval '10 minutes');
     RETURN true;
+END;
+$$;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+-- Takes back a code whose email could not be sent: the code goes, and it no longer counts towards the limits.
+CREATE FUNCTION commerce.email_code_drop(p_secret_hash bytea)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+    v_email public.citext;
+BEGIN
+    DELETE FROM commerce.email_codes e WHERE e.secret_hash = p_secret_hash RETURNING e.email INTO v_email;
+    IF v_email IS NOT NULL THEN
+        DELETE FROM commerce.auth_attempts a
+        WHERE a.id = (SELECT max(b.id) FROM commerce.auth_attempts b WHERE b.kind = 'code_sent' AND b.email OPERATOR(public.=) v_email);
+    END IF;
 END;
 $$;
 -- +goose StatementEnd
@@ -301,33 +329,28 @@ $$;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
--- The stored password hash for an email (NULL when the email has no account or no password), and how many wrong
--- passwords it had in the last 15 minutes. The store checks the hash itself and answers alike either way.
-CREATE FUNCTION commerce.password_lookup(p_email text)
-RETURNS TABLE (hash text, recent_wrong integer)
-LANGUAGE sql
-STABLE
+-- Counts one password try for an email (account or not) and answers with the stored hash (NULL when the email has no
+-- account or no password) and how many tries came before this one in the last 15 minutes. Counting before the check,
+-- one email at a time, means many guesses sent at once cannot slip past the limit. The store checks the hash itself
+-- and answers alike either way.
+CREATE FUNCTION commerce.password_try(p_email text, p_network text)
+RETURNS TABLE (hash text, recent_tries integer)
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-    SELECT (SELECT p.hash FROM commerce.customer_passwords p
-            JOIN commerce.customers c ON c.id = p.customer_id
-            WHERE c.email OPERATOR(public.=) p_email::public.citext AND c.anonymised_at IS NULL),
-           (SELECT count(*)::integer FROM commerce.auth_attempts a
-            WHERE a.kind = 'password_wrong' AND a.email OPERATOR(public.=) p_email::public.citext
-              AND a.at > now() - interval '15 minutes')
-$$;
--- +goose StatementEnd
-
--- +goose StatementBegin
--- Counts one wrong password for an email (account or not), for the limit.
-CREATE FUNCTION commerce.password_wrong(p_email text)
-RETURNS void
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp
-AS $$
-    INSERT INTO commerce.auth_attempts (kind, email) VALUES ('password_wrong', p_email::public.citext);
+DECLARE
+    v_tries integer;
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('norave.password:' || lower(p_email), 0));
+    SELECT count(*) INTO v_tries FROM commerce.auth_attempts a
+    WHERE a.kind = 'password_try' AND a.email OPERATOR(public.=) p_email::public.citext AND a.at > now() - interval '15 minutes';
+    INSERT INTO commerce.auth_attempts (kind, email, network) VALUES ('password_try', p_email::public.citext, coalesce(p_network, ''));
+    RETURN QUERY SELECT (SELECT p.hash FROM commerce.customer_passwords p
+                         JOIN commerce.customers c ON c.id = p.customer_id
+                         WHERE c.email OPERATOR(public.=) p_email::public.citext AND c.anonymised_at IS NULL),
+                        v_tries;
+END;
 $$;
 -- +goose StatementEnd
 
@@ -437,19 +460,19 @@ $$;
 REVOKE ALL ON FUNCTION commerce.account_for_email(text, text, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.open_session(uuid, bytea, bytea, text, uuid, text, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.sign_in_google(text, text, text, text, bytea, bytea, text, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION commerce.email_code_put(bytea, text, bytea, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION commerce.email_code_put(bytea, text, bytea, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION commerce.email_code_drop(bytea) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.sign_in_email_code(bytea, bytea, bytea, bytea, text, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION commerce.password_lookup(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION commerce.password_wrong(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION commerce.password_try(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.sign_in_password(text, text, bytea, bytea, text, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.set_password(bytea, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.shopper_sign_in_state(bytea) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION commerce.sign_in_google(text, text, text, text, bytea, bytea, text, uuid) TO store_api;
-GRANT EXECUTE ON FUNCTION commerce.email_code_put(bytea, text, bytea, text) TO store_api;
+GRANT EXECUTE ON FUNCTION commerce.email_code_put(bytea, text, bytea, text, text) TO store_api;
+GRANT EXECUTE ON FUNCTION commerce.email_code_drop(bytea) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.sign_in_email_code(bytea, bytea, bytea, bytea, text, uuid) TO store_api;
-GRANT EXECUTE ON FUNCTION commerce.password_lookup(text) TO store_api;
-GRANT EXECUTE ON FUNCTION commerce.password_wrong(text) TO store_api;
+GRANT EXECUTE ON FUNCTION commerce.password_try(text, text) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.sign_in_password(text, text, bytea, bytea, text, uuid) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.set_password(bytea, text) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.shopper_sign_in_state(bytea) TO store_api;
@@ -480,10 +503,10 @@ $$;
 DROP FUNCTION commerce.shopper_sign_in_state(bytea);
 DROP FUNCTION commerce.set_password(bytea, text);
 DROP FUNCTION commerce.sign_in_password(text, text, bytea, bytea, text, uuid);
-DROP FUNCTION commerce.password_wrong(text);
-DROP FUNCTION commerce.password_lookup(text);
+DROP FUNCTION commerce.password_try(text, text);
 DROP FUNCTION commerce.sign_in_email_code(bytea, bytea, bytea, bytea, text, uuid);
-DROP FUNCTION commerce.email_code_put(bytea, text, bytea, text);
+DROP FUNCTION commerce.email_code_drop(bytea);
+DROP FUNCTION commerce.email_code_put(bytea, text, bytea, text, text);
 DROP FUNCTION commerce.sign_in_google(text, text, text, text, bytea, bytea, text, uuid);
 -- +goose StatementBegin
 -- The 00008 Google sign in, unchanged.

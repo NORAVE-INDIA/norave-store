@@ -19,7 +19,7 @@ import (
 const (
 	passwordMin = 10
 	passwordMax = 128
-	// After this many wrong passwords for one email in 15 minutes, only a code signs in.
+	// After this many password tries for one email in 15 minutes, only a code signs in.
 	passwordTries = 10
 )
 
@@ -118,23 +118,25 @@ func CheckNewPassword(password, email string) error {
 // PasswordIn is a password sign in as the website sends it.
 type PasswordIn struct {
 	Email, Password string
+	Network         string // the shopper's network, kept only as a one way tag
 	OldToken        string
 	UserAgent       string
 	Visit           string
 }
 
 // PasswordSignIn signs in with an email and a password. A wrong password and an email with no password (or no
-// account) answer alike and take the same time. Past 10 wrong tries in 15 minutes for one email, only a code works.
+// account) answer alike and take the same time. Every try is counted before the check, so past 10 tries in 15
+// minutes for one email only a code works, however many guesses arrive at once.
 func (s *Service) PasswordSignIn(ctx context.Context, in PasswordIn) (Finished, error) {
 	email, err := CleanEmail(in.Email)
 	if err != nil || len(in.Password) == 0 || len(in.Password) > 4*passwordMax {
 		return Finished{}, ErrBadLogin
 	}
-	look, err := s.Store.PasswordLookup(ctx, email)
+	look, err := s.Store.PasswordTry(ctx, email, NetworkTag(in.Network))
 	if err != nil {
 		return Finished{}, fmt.Errorf("look up password: %w", err)
 	}
-	if look.RecentWrong >= passwordTries {
+	if look.RecentTries >= passwordTries {
 		return Finished{}, ErrTooMany
 	}
 	stored := look.Hash
@@ -147,9 +149,6 @@ func (s *Service) PasswordSignIn(ctx context.Context, in PasswordIn) (Finished, 
 		ok = false
 	}
 	if !ok || look.Hash == "" {
-		if err := s.Store.PasswordWrong(ctx, email); err != nil {
-			slog.WarnContext(ctx, "Could not count a wrong password", "err", err)
-		}
 		return Finished{}, ErrBadLogin
 	}
 	token, err := randomToken()

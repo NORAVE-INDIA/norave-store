@@ -188,10 +188,11 @@ type CatalogPublicVariantsV2 struct {
 }
 
 type CommerceAuthAttempt struct {
-	ID    int64              `json:"id"`
-	Kind  string             `json:"kind"`
-	Email interface{}        `json:"email"`
-	At    pgtype.Timestamptz `json:"at"`
+	ID      int64              `json:"id"`
+	Kind    string             `json:"kind"`
+	Email   interface{}        `json:"email"`
+	Network string             `json:"network"`
+	At      pgtype.Timestamptz `json:"at"`
 }
 
 type CommerceAuthFlow struct {

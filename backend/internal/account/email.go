@@ -2,8 +2,10 @@ package account
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html"
@@ -61,6 +63,27 @@ func CleanEmail(raw string) (string, error) {
 	return e, nil
 }
 
+// netKey makes the network tags. It is made when the store starts and never kept, so the tags kept for the limits
+// cannot be turned back into addresses.
+var netKey = func() []byte {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return b
+}()
+
+// NetworkTag is a one way tag for the shopper's network, so the limits can tell networks apart without keeping an
+// address.
+func NetworkTag(network string) string {
+	if network == "" {
+		return ""
+	}
+	m := hmac.New(sha256.New, netKey)
+	m.Write([]byte(network))
+	return hex.EncodeToString(m.Sum(nil))[:32]
+}
+
 // randomCode is six random digits.
 func randomCode() (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
@@ -76,9 +99,9 @@ type CodeStarted struct {
 }
 
 // CodeStart sends a sign in code to an email. Every email is treated alike, account or not, so the answer never says
-// whether the email has an account. Past 3 codes an hour for one email nothing more is sent, and the answer still
-// reads the same.
-func (s *Service) CodeStart(ctx context.Context, rawEmail, next string) (CodeStarted, error) {
+// whether the email has an account. Past 3 codes an hour for one email from one network (or 10 from anywhere)
+// nothing more is sent, and the answer still reads the same. A code whose email failed is taken back.
+func (s *Service) CodeStart(ctx context.Context, rawEmail, next, network string) (CodeStarted, error) {
 	email, err := CleanEmail(rawEmail)
 	if err != nil {
 		return CodeStarted{}, err
@@ -95,7 +118,7 @@ func (s *Service) CodeStart(ctx context.Context, rawEmail, next string) (CodeSta
 	if err != nil {
 		return CodeStarted{}, err
 	}
-	send, err := s.Store.PutEmailCode(ctx, HashToken(secret), email, CodeHash(secret, code), SafeNext(next))
+	send, err := s.Store.PutEmailCode(ctx, HashToken(secret), email, CodeHash(secret, code), SafeNext(next), NetworkTag(network))
 	if err != nil {
 		return CodeStarted{}, fmt.Errorf("keep sign in code: %w", err)
 	}
@@ -105,6 +128,10 @@ func (s *Service) CodeStart(ctx context.Context, rawEmail, next string) (CodeSta
 	}
 	if err := m.Send(ctx, codeMail(email, code)); err != nil {
 		slog.WarnContext(ctx, "Sign in code email failed", "err", err)
+		// Not sent, so it does not count towards the limits and cannot be used.
+		if derr := s.Store.DropEmailCode(context.WithoutCancel(ctx), HashToken(secret)); derr != nil {
+			slog.WarnContext(ctx, "Could not take back an unsent code", "err", derr)
+		}
 		return CodeStarted{}, ErrMailFailed
 	}
 	slog.InfoContext(ctx, "Sign in code sent")

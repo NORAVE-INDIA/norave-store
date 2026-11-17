@@ -38,6 +38,15 @@ func (q *Queries) DeleteShopper(ctx context.Context, arg DeleteShopperParams) (s
 	return result, err
 }
 
+const dropEmailCode = `-- name: DropEmailCode :exec
+SELECT commerce.email_code_drop($1::bytea)
+`
+
+func (q *Queries) DropEmailCode(ctx context.Context, secretHash []byte) error {
+	_, err := q.db.Exec(ctx, dropEmailCode, secretHash)
+	return err
+}
+
 const getShopper = `-- name: GetShopper :one
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
        c.contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
@@ -69,30 +78,26 @@ func (q *Queries) GetShopper(ctx context.Context, id pgtype.UUID) (GetShopperRow
 	return i, err
 }
 
-const passwordLookup = `-- name: PasswordLookup :one
-SELECT coalesce(p.hash, '')::text AS hash, coalesce(p.recent_wrong, 0)::int AS recent_wrong
-FROM commerce.password_lookup($1::text) AS p
+const passwordTry = `-- name: PasswordTry :one
+SELECT coalesce(p.hash, '')::text AS hash, coalesce(p.recent_tries, 0)::int AS recent_tries
+FROM commerce.password_try($1::text, $2::text) AS p
 `
 
-type PasswordLookupRow struct {
+type PasswordTryParams struct {
+	Email   string `json:"email"`
+	Network string `json:"network"`
+}
+
+type PasswordTryRow struct {
 	Hash        string `json:"hash"`
-	RecentWrong int32  `json:"recent_wrong"`
+	RecentTries int32  `json:"recent_tries"`
 }
 
-func (q *Queries) PasswordLookup(ctx context.Context, email string) (PasswordLookupRow, error) {
-	row := q.db.QueryRow(ctx, passwordLookup, email)
-	var i PasswordLookupRow
-	err := row.Scan(&i.Hash, &i.RecentWrong)
+func (q *Queries) PasswordTry(ctx context.Context, arg PasswordTryParams) (PasswordTryRow, error) {
+	row := q.db.QueryRow(ctx, passwordTry, arg.Email, arg.Network)
+	var i PasswordTryRow
+	err := row.Scan(&i.Hash, &i.RecentTries)
 	return i, err
-}
-
-const passwordWrong = `-- name: PasswordWrong :exec
-SELECT commerce.password_wrong($1::text)
-`
-
-func (q *Queries) PasswordWrong(ctx context.Context, email string) error {
-	_, err := q.db.Exec(ctx, passwordWrong, email)
-	return err
 }
 
 const putAuthFlow = `-- name: PutAuthFlow :exec
@@ -126,7 +131,7 @@ func (q *Queries) PutAuthFlow(ctx context.Context, arg PutAuthFlowParams) error 
 const putEmailCode = `-- name: PutEmailCode :one
 
 SELECT commerce.email_code_put($1::bytea, $2::text, $3::bytea,
-    $4::text)::boolean AS send
+    $4::text, $5::text)::boolean AS send
 `
 
 type PutEmailCodeParams struct {
@@ -134,6 +139,7 @@ type PutEmailCodeParams struct {
 	Email      string `json:"email"`
 	CodeHash   []byte `json:"code_hash"`
 	NextPath   string `json:"next_path"`
+	Network    string `json:"network"`
 }
 
 // S8b-6: email codes and passwords (migration 00009).
@@ -143,6 +149,7 @@ func (q *Queries) PutEmailCode(ctx context.Context, arg PutEmailCodeParams) (boo
 		arg.Email,
 		arg.CodeHash,
 		arg.NextPath,
+		arg.Network,
 	)
 	var send bool
 	err := row.Scan(&send)

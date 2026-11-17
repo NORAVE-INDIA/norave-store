@@ -194,9 +194,8 @@ func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from, enve
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("%w: send: %w", ErrMailFailed, err)
 	}
-	if err := c.Quit(); err != nil {
-		return fmt.Errorf("%w: quit: %w", ErrMailFailed, err)
-	}
+	// The message was accepted when Close returned. A connection that drops while saying goodbye changes nothing.
+	_ = c.Quit()
 	return nil
 }
 

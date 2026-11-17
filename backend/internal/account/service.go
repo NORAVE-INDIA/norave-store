@@ -113,10 +113,10 @@ type CodeSignedIn struct {
 	HasPassword bool
 }
 
-// PasswordLook is a person's stored password hash ("" when none) and their recent wrong tries.
+// PasswordLook is a person's stored password hash ("" when none) and the tries before this one in 15 minutes.
 type PasswordLook struct {
 	Hash        string
-	RecentWrong int
+	RecentTries int
 }
 
 // PasswordSignInRow is what the database needs to sign in with a checked password.
@@ -155,10 +155,10 @@ type Store interface {
 	VisitKnown(ctx context.Context, visit string) (bool, error)
 	AddEvent(ctx context.Context, visit, name, path string, at time.Time) error
 	// Email codes and passwords (migration 00009).
-	PutEmailCode(ctx context.Context, secretHash []byte, email string, codeHash []byte, next string) (bool, error)
+	PutEmailCode(ctx context.Context, secretHash []byte, email string, codeHash []byte, next, network string) (bool, error)
+	DropEmailCode(ctx context.Context, secretHash []byte) error
 	SignInEmailCode(ctx context.Context, in CodeSignIn) (CodeSignedIn, error)
-	PasswordLookup(ctx context.Context, email string) (PasswordLook, error)
-	PasswordWrong(ctx context.Context, email string) error
+	PasswordTry(ctx context.Context, email, network string) (PasswordLook, error)
 	SignInPassword(ctx context.Context, in PasswordSignInRow) (string, error)
 	SetPassword(ctx context.Context, tokenHash []byte, hash string) (string, error)
 	SignInState(ctx context.Context, tokenHash []byte) (SignInState, error)

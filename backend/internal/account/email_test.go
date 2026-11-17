@@ -20,18 +20,29 @@ type memCode struct {
 	codeHash []byte
 	tries    int
 	next     string
+	network  string
 }
 
-func (m *memStore) PutEmailCode(_ context.Context, secretHash []byte, email string, codeHash []byte, next string) (bool, error) {
+func (m *memStore) PutEmailCode(_ context.Context, secretHash []byte, email string, codeHash []byte, next, network string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	key := strings.ToLower(email)
+	key := strings.ToLower(email) + "|" + network
 	if m.sent[key] >= 3 {
 		return false, nil
 	}
 	m.sent[key]++
-	m.codes[string(secretHash)] = memCode{email: email, codeHash: codeHash, next: next}
+	m.codes[string(secretHash)] = memCode{email: email, codeHash: codeHash, next: next, network: network}
 	return true, nil
+}
+
+func (m *memStore) DropEmailCode(_ context.Context, secretHash []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if c, ok := m.codes[string(secretHash)]; ok {
+		m.sent[strings.ToLower(c.email)+"|"+c.network]--
+		delete(m.codes, string(secretHash))
+	}
+	return nil
 }
 
 // personByEmail finds a person by email, or makes one. Must hold m.mu.
@@ -77,18 +88,13 @@ func (m *memStore) SignInEmailCode(_ context.Context, in CodeSignIn) (CodeSigned
 		HasPassword: m.passwords[strings.ToLower(c.email)] != ""}, nil
 }
 
-func (m *memStore) PasswordLookup(_ context.Context, email string) (PasswordLook, error) {
+func (m *memStore) PasswordTry(_ context.Context, email, _ string) (PasswordLook, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	key := strings.ToLower(email)
-	return PasswordLook{Hash: m.passwords[key], RecentWrong: m.wrong[key]}, nil
-}
-
-func (m *memStore) PasswordWrong(_ context.Context, email string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.wrong[strings.ToLower(email)]++
-	return nil
+	before := m.wrong[key]
+	m.wrong[key]++
+	return PasswordLook{Hash: m.passwords[key], RecentTries: before}, nil
 }
 
 func (m *memStore) SignInPassword(_ context.Context, in PasswordSignInRow) (string, error) {
@@ -207,7 +213,7 @@ func TestCleanEmail(t *testing.T) {
 func TestCodeSignUpThenSignIn(t *testing.T) {
 	r, cm := newMailRig(t)
 	ctx := context.Background()
-	start, err := r.svc.CodeStart(ctx, " new@example.com ", "/products/ranch-hat")
+	start, err := r.svc.CodeStart(ctx, " new@example.com ", "/products/ranch-hat", "203.0.113.9")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +237,7 @@ func TestCodeSignUpThenSignIn(t *testing.T) {
 		t.Fatalf("second use: %v", err)
 	}
 	// The next time the same email signs in to the same person, not a new one.
-	again, _ := r.svc.CodeStart(ctx, "NEW@example.com", "/")
+	again, _ := r.svc.CodeStart(ctx, "NEW@example.com", "/", "203.0.113.9")
 	done2, err := r.svc.CodeFinish(ctx, CodeFinishIn{FlowSecret: again.FlowSecret, Code: codeOf(t, cm.last(t))})
 	if err != nil || done2.IsNew {
 		t.Fatalf("second sign in = %+v, %v", done2, err)
@@ -241,9 +247,9 @@ func TestCodeSignUpThenSignIn(t *testing.T) {
 func TestCodeOnlyWorksInTheBrowserThatAsked(t *testing.T) {
 	r, cm := newMailRig(t)
 	ctx := context.Background()
-	mine, _ := r.svc.CodeStart(ctx, "a@example.com", "/")
+	mine, _ := r.svc.CodeStart(ctx, "a@example.com", "/", "203.0.113.9")
 	code := codeOf(t, cm.last(t))
-	other, _ := r.svc.CodeStart(ctx, "b@example.com", "/")
+	other, _ := r.svc.CodeStart(ctx, "b@example.com", "/", "203.0.113.9")
 	if _, err := r.svc.CodeFinish(ctx, CodeFinishIn{FlowSecret: other.FlowSecret, Code: code}); !errors.Is(err, ErrCodeWrong) {
 		t.Fatalf("another browser's code: %v", err)
 	}
@@ -255,7 +261,7 @@ func TestCodeOnlyWorksInTheBrowserThatAsked(t *testing.T) {
 func TestCodeWrongTriesThenGone(t *testing.T) {
 	r, cm := newMailRig(t)
 	ctx := context.Background()
-	start, _ := r.svc.CodeStart(ctx, "a@example.com", "/")
+	start, _ := r.svc.CodeStart(ctx, "a@example.com", "/", "203.0.113.9")
 	code := codeOf(t, cm.last(t))
 	wrong := "000000"
 	if wrong == code {
@@ -283,7 +289,7 @@ func TestCodeStartAnswersAlikePastTheHourlyLimit(t *testing.T) {
 	r, cm := newMailRig(t)
 	ctx := context.Background()
 	for i := 0; i < 5; i++ {
-		got, err := r.svc.CodeStart(ctx, "busy@example.com", "/")
+		got, err := r.svc.CodeStart(ctx, "busy@example.com", "/", "203.0.113.9")
 		if err != nil || !tokenRe.MatchString(got.FlowSecret) {
 			t.Fatalf("start %d = %+v, %v", i, got, err)
 		}
@@ -291,20 +297,50 @@ func TestCodeStartAnswersAlikePastTheHourlyLimit(t *testing.T) {
 	if n := cm.count(); n != 3 {
 		t.Fatalf("sent %d emails, want 3", n)
 	}
+	// The owner of the email, on their own network, still gets a code.
+	if _, err := r.svc.CodeStart(ctx, "busy@example.com", "/", "198.51.100.7"); err != nil || cm.count() != 4 {
+		t.Fatalf("own network: sent %d, %v", cm.count(), err)
+	}
+}
+
+func TestAnUnsentCodeIsTakenBack(t *testing.T) {
+	r, cm := newMailRig(t)
+	ctx := context.Background()
+	cm.err = ErrMailFailed
+	for i := 0; i < 4; i++ {
+		if _, err := r.svc.CodeStart(ctx, "down@example.com", "/", "203.0.113.9"); !errors.Is(err, ErrMailFailed) {
+			t.Fatalf("try %d: %v", i, err)
+		}
+	}
+	if len(r.mem.codes) != 0 {
+		t.Fatalf("%d unsent codes kept", len(r.mem.codes))
+	}
+	// Failed sends never used up the limit: once mail works, a code goes.
+	cm.err = nil
+	if _, err := r.svc.CodeStart(ctx, "down@example.com", "/", "203.0.113.9"); err != nil || cm.count() != 1 {
+		t.Fatalf("after mail came back: sent %d, %v", cm.count(), err)
+	}
+}
+
+func TestNetworkTagKeepsNoAddress(t *testing.T) {
+	a, b := NetworkTag("203.0.113.9"), NetworkTag("198.51.100.7")
+	if a == b || len(a) != 32 || strings.Contains(a, "203") || NetworkTag("203.0.113.9") != a || NetworkTag("") != "" {
+		t.Fatalf("tags %q %q", a, b)
+	}
 }
 
 func TestCodeStartRefusals(t *testing.T) {
 	r, cm := newMailRig(t)
 	ctx := context.Background()
-	if _, err := r.svc.CodeStart(ctx, "not an email", "/"); !errors.Is(err, ErrBadEmail) {
+	if _, err := r.svc.CodeStart(ctx, "not an email", "/", "203.0.113.9"); !errors.Is(err, ErrBadEmail) {
 		t.Fatalf("bad email: %v", err)
 	}
 	cm.err = ErrMailFailed
-	if _, err := r.svc.CodeStart(ctx, "a@example.com", "/"); !errors.Is(err, ErrMailFailed) {
+	if _, err := r.svc.CodeStart(ctx, "a@example.com", "/", "203.0.113.9"); !errors.Is(err, ErrMailFailed) {
 		t.Fatalf("mail failed: %v", err)
 	}
 	r.svc.Mailer = nil
-	if _, err := r.svc.CodeStart(ctx, "a@example.com", "/"); !errors.Is(err, ErrMailOff) {
+	if _, err := r.svc.CodeStart(ctx, "a@example.com", "/", "203.0.113.9"); !errors.Is(err, ErrMailOff) {
 		t.Fatalf("no mail: %v", err)
 	}
 	if r.svc.MailEnabled(ctx) {
@@ -313,7 +349,7 @@ func TestCodeStartRefusals(t *testing.T) {
 	// An address a page could be led away with is never kept as where to go next.
 	r.svc.Mailer = cm
 	cm.err = nil
-	start, _ := r.svc.CodeStart(ctx, "c@example.com", "//elsewhere.example")
+	start, _ := r.svc.CodeStart(ctx, "c@example.com", "//elsewhere.example", "203.0.113.9")
 	done, err := r.svc.CodeFinish(ctx, CodeFinishIn{FlowSecret: start.FlowSecret, Code: codeOf(t, cm.last(t))})
 	if err != nil || done.Next != "/" {
 		t.Fatalf("next = %q, %v", done.Next, err)
@@ -325,7 +361,7 @@ func TestCodeBlocked(t *testing.T) {
 	ctx := context.Background()
 	r.mem.people["00000000-0000-7000-8000-000000000099"] = Shopper{Email: "blocked@example.com"}
 	r.mem.blocked["00000000-0000-7000-8000-000000000099"] = true
-	start, _ := r.svc.CodeStart(ctx, "blocked@example.com", "/")
+	start, _ := r.svc.CodeStart(ctx, "blocked@example.com", "/", "203.0.113.9")
 	if _, err := r.svc.CodeFinish(ctx, CodeFinishIn{FlowSecret: start.FlowSecret, Code: codeOf(t, cm.last(t))}); !errors.Is(err, ErrBlocked) {
 		t.Fatalf("blocked: %v", err)
 	}
@@ -334,7 +370,7 @@ func TestCodeBlocked(t *testing.T) {
 // signInByCode signs an email in by code and returns the session token.
 func signInByCode(t *testing.T, r *rig, cm *catchMail, email string) string {
 	t.Helper()
-	start, err := r.svc.CodeStart(context.Background(), email, "/")
+	start, err := r.svc.CodeStart(context.Background(), email, "/", "203.0.113.9")
 	if err != nil {
 		t.Fatal(err)
 	}

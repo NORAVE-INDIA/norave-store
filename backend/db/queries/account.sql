@@ -49,7 +49,10 @@ WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 
 -- name: PutEmailCode :one
 SELECT commerce.email_code_put(sqlc.arg(secret_hash)::bytea, sqlc.arg(email)::text, sqlc.arg(code_hash)::bytea,
-    sqlc.arg(next_path)::text)::boolean AS send;
+    sqlc.arg(next_path)::text, sqlc.arg(network)::text)::boolean AS send;
+
+-- name: DropEmailCode :exec
+SELECT commerce.email_code_drop(sqlc.arg(secret_hash)::bytea);
 
 -- name: SignInEmailCode :one
 SELECT s.result::text AS result, s.customer_id::uuid AS customer_id, s.is_new::boolean AS is_new,
@@ -58,12 +61,9 @@ FROM commerce.sign_in_email_code(
     sqlc.arg(secret_hash)::bytea, sqlc.arg(code_hash)::bytea, sqlc.arg(token_hash)::bytea, sqlc.narg(old_hash)::bytea,
     sqlc.arg(device)::text, sqlc.narg(visit_id)::uuid) AS s;
 
--- name: PasswordLookup :one
-SELECT coalesce(p.hash, '')::text AS hash, coalesce(p.recent_wrong, 0)::int AS recent_wrong
-FROM commerce.password_lookup(sqlc.arg(email)::text) AS p;
-
--- name: PasswordWrong :exec
-SELECT commerce.password_wrong(sqlc.arg(email)::text);
+-- name: PasswordTry :one
+SELECT coalesce(p.hash, '')::text AS hash, coalesce(p.recent_tries, 0)::int AS recent_tries
+FROM commerce.password_try(sqlc.arg(email)::text, sqlc.arg(network)::text) AS p;
 
 -- name: SignInPassword :one
 SELECT s.result::text AS result
