@@ -99,7 +99,7 @@ export function DeleteAccount({ email }: { email: string }) {
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <button type="submit" disabled={pending || !ready} aria-busy={pending} className={`${OUTLINE_BUTTON} border-destructive text-destructive hover:bg-destructive hover:text-background sm:w-auto`}>
+              <button type="submit" disabled={pending || !ready} aria-busy={pending} className={`${OUTLINE_BUTTON} sm:w-auto`}>
                 {pending ? "Deleting" : "Delete my account"}
               </button>
               <button
