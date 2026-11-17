@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { JsonLd } from "@/components/shared/json-ld";
+import { LabelledBlock } from "@/components/shared/labelled-block";
 import { RetryButton } from "@/components/layout/retry-button";
 import { loadSite, type Site } from "@/lib/api/site";
 import { env } from "@/lib/env";
@@ -19,17 +20,6 @@ export async function generateMetadata(): Promise<Metadata> {
 /** A phone number as a link the phone can dial: digits and a leading plus only. */
 const dial = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
-function Block({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id ?? "care"}-title`} className="grid scroll-mt-28 content-start gap-3 border-t border-border pt-6">
-      <h2 id={`${id ?? "care"}-title`} className="tracking-label text-xs uppercase text-muted-foreground">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
 const LINK = "inline-flex min-h-11 items-center break-all text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:decoration-ink lg:min-h-0";
 
 function Details({ contact }: { contact: Site["contact"] }) {
@@ -37,7 +27,7 @@ function Details({ contact }: { contact: Site["contact"] }) {
   return (
     <div className="grid gap-10 md:grid-cols-2">
       {contact.email ? (
-        <Block title="Customer care">
+        <LabelledBlock id="customer-care" title="Customer care">
           <a href={`mailto:${contact.email}`} className={`${LINK} font-luxe text-2xl`}>
             {contact.email}
           </a>
@@ -47,10 +37,10 @@ function Details({ contact }: { contact: Site["contact"] }) {
             </a>
           ) : null}
           {contact.hours ? <p className="text-sm text-muted-foreground">{contact.hours}</p> : null}
-        </Block>
+        </LabelledBlock>
       ) : null}
       {g.name || g.email ? (
-        <Block id="grievance-officer" title="Grievance officer">
+        <LabelledBlock id="grievance-officer" title="Grievance officer">
           {g.name ? <p className="font-luxe text-2xl text-ink">{g.name}</p> : null}
           {g.designation ? <p className="text-sm text-muted-foreground">{g.designation}</p> : null}
           {g.email ? (
@@ -64,7 +54,7 @@ function Details({ contact }: { contact: Site["contact"] }) {
               {g.phone}
             </a>
           ) : null}
-        </Block>
+        </LabelledBlock>
       ) : null}
     </div>
   );

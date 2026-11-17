@@ -22,7 +22,17 @@ export function siteStyleCSS(site: Site): string | null {
  * Header, page and footer around an already loaded site, with the picked fonts and greys. Visits are counted and
  * the first visit's notice shown, except where `counted` is off (the private draft preview).
  */
-export function SiteFrame({ site, children, counted = true }: { site: Site; children: React.ReactNode; counted?: boolean }) {
+export function SiteFrame({
+  site,
+  children,
+  counted = true,
+  signInOn = false,
+}: {
+  site: Site;
+  children: React.ReactNode;
+  counted?: boolean;
+  signInOn?: boolean;
+}) {
   const fonts = siteStyleCSS(site);
   const wait = fontWaitScript(site.fonts);
   return (
@@ -42,7 +52,7 @@ export function SiteFrame({ site, children, counted = true }: { site: Site; chil
         Skip to content
       </a>
       {site.announcement ? <AnnouncementBar announcement={site.announcement} /> : null}
-      <SiteHeader site={site} />
+      <SiteHeader site={site} signInOn={signInOn} />
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>

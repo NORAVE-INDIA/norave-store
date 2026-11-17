@@ -1,4 +1,5 @@
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
+import { loadSignInOn } from "@/lib/api/account-load";
 import { loadSite } from "@/lib/api/site";
 
 import { RetryButton } from "./retry-button";
@@ -44,5 +45,9 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
       </>
     );
   }
-  return <SiteFrame site={site}>{children}</SiteFrame>;
+  return (
+    <SiteFrame site={site} signInOn={await loadSignInOn()}>
+      {children}
+    </SiteFrame>
+  );
 }

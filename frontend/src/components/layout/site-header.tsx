@@ -1,5 +1,6 @@
 import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
+import { AccountButton } from "@/features/account/account-button";
 import { BagButton } from "@/features/bag/bag-drawer";
 import { SearchButton } from "@/features/search/search-panel";
 import type { Site } from "@/lib/api/site";
@@ -7,7 +8,8 @@ import type { Site } from "@/lib/api/site";
 import { MobileMenu } from "./mobile-menu";
 import { NavLink } from "./nav-link";
 
-export function SiteHeader({ site }: { site: Site }) {
+/** signInOn: Google sign in is set up, so Sign in shows. Off, a signed in browser still sees its account. */
+export function SiteHeader({ site, signInOn = false }: { site: Site; signInOn?: boolean }) {
   const secondary = site.footer.columns.flatMap((c) => c.links).filter((l) => !site.nav.some((n) => n.href === l.href));
 
   return (
@@ -16,13 +18,15 @@ export function SiteHeader({ site }: { site: Site }) {
         {/* Tablets and up: search and the theme switch sit at the right end of the bar. */}
         <div className="absolute top-1/2 right-(--gutter) hidden -translate-y-1/2 items-center gap-1 md:flex">
           <SearchButton />
+          <AccountButton signInOn={signInOn} />
           <BagButton />
           <ThemeSwitch side="bottom" align="end" />
         </div>
         {/* Phones and small tablets: menu, centred wordmark, then search, the bag and the theme switch. The two sides
-            share the space left over, so the wordmark stays centred whether the bag shows or not. */}
+            share the space left over, so the wordmark stays centred whether the bag shows or not. The account sits in
+            the menu here, so the bar never gets crowded. */}
         <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center md:hidden">
-          <MobileMenu brandName={site.brand.name} nav={site.nav} secondary={secondary} />
+          <MobileMenu brandName={site.brand.name} nav={site.nav} secondary={secondary} signInOn={signInOn} />
           <div className="flex justify-center">
             <Wordmark name={site.brand.name} size="sm" />
           </div>

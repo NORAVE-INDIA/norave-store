@@ -1,0 +1,49 @@
+import { z } from "zod";
+
+const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+
+/** What an account change from the page ended in: done, or the refusal code and the words to show. */
+export type SendResult = { ok: true; body: unknown } | { ok: false; code: string; message: string };
+
+const FAILED = "That could not be saved just now. Please try again.";
+
+/**
+ * One account change through the store's own routes (/api/account and /api/account/sign-out), which hold the
+ * session. Never throws: a lost connection comes back as a refusal with plain words.
+ */
+export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: "/api/account" | "/api/account/sign-out", body: Record<string, unknown>): Promise<SendResult> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      credentials: "same-origin",
+    });
+  } catch {
+    return { ok: false, code: "OFFLINE", message: "There is no connection just now. Please try again." };
+  }
+  const json: unknown = await res.json().catch(() => null);
+  if (res.ok) return { ok: true, body: json };
+  if (res.status === 429) return { ok: false, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
+  const err = errorSchema.safeParse(json);
+  return err.success ? { ok: false, code: err.data.error.code, message: err.data.error.message } : { ok: false, code: "FAILED", message: FAILED };
+}
+
+/**
+ * After the session turned out to have ended: forget it here and sign in again, coming back to this page. A full page
+ * visit, because /auth/ended is a route on the server, not a page the router can show.
+ */
+export function goSignInAgain(next: string) {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a server route, see above
+  window.location.assign(`/auth/ended?next=${encodeURIComponent(next)}`);
+}
+
+/**
+ * After signing this browser out or deleting the account: a full page visit to the home page, so nothing of the
+ * account stays on screen or in the page's memory (the router would keep earlier pages ready to show).
+ */
+export function leaveForHome() {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload on purpose, see above
+  window.location.assign("/");
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDay } from "./date";
+import { formatDay, formatInstantDay } from "./date";
 
 describe("formatDay", () => {
   it("writes a day in words", () => {
@@ -10,5 +10,18 @@ describe("formatDay", () => {
   it("leaves anything else as it was", () => {
     expect(formatDay("")).toBe("");
     expect(formatDay("2027-13-01")).toBe("2027-13-01");
+  });
+});
+
+describe("formatInstantDay", () => {
+  it("writes the day in IST", () => {
+    expect(formatInstantDay("2026-11-17T10:00:00Z")).toBe("17 Nov 2026");
+    // 7 PM UTC is already the next day in IST.
+    expect(formatInstantDay("2026-11-17T19:00:00Z")).toBe("18 Nov 2026");
+    expect(formatInstantDay("2026-09-02T00:00:00Z")).toBe("2 Sep 2026");
+  });
+  it("is empty for anything that is not a time", () => {
+    expect(formatInstantDay("")).toBe("");
+    expect(formatInstantDay("soon")).toBe("");
   });
 });

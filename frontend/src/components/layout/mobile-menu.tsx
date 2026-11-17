@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { AccountMenuLink } from "@/features/account/account-button";
 import type { SiteLink } from "@/lib/api/site";
 
 /** An outside address opens a new tab and says so. */
@@ -17,10 +18,11 @@ type MobileMenuProps = {
   brandName: string;
   nav: SiteLink[];
   secondary: SiteLink[];
+  signInOn?: boolean;
 };
 
 /** Phone and small tablet menu: a full height panel from the left. */
-export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
+export function MobileMenu({ brandName, nav, secondary, signInOn = false }: MobileMenuProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -63,8 +65,11 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
               </li>
             ))}
           </ul>
+          <div className="mt-8">
+            <AccountMenuLink signInOn={signInOn} onPick={close} />
+          </div>
           {secondary.length > 0 ? (
-            <ul className="mt-8 flex flex-col">
+            <ul className="mt-4 flex flex-col">
               {secondary.map((item) => (
                 <li key={item.href}>
                   <Link

@@ -7,3 +7,12 @@ export function formatDay(day: string): string {
   const month = MONTHS[Number(m[2]) - 1];
   return month ? `${Number(m[3])} ${month} ${m[1]}` : day;
 }
+
+const DAY_IST = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+
+/** A moment sent as an ISO time, as its day in IST: 17 Nov 2026. Anything that is not a time comes back empty. */
+export function formatInstantDay(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  return DAY_IST.format(t).replace("Sept", "Sep");
+}

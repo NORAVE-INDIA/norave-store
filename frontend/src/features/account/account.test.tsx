@@ -1,0 +1,214 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ACCOUNT_MARK } from "@/lib/api/account";
+
+import { AccountButton, signInHref } from "./account-button";
+import { DeleteAccount, sameEmail } from "./delete-account";
+import { DetailsForm } from "./details-form";
+import { type DeviceLine, DevicesList } from "./devices-list";
+
+const replace = vi.fn();
+const refresh = vi.fn();
+let pathname = "/products/ranch-hat";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }), usePathname: () => pathname }));
+
+const goSignInAgain = vi.fn();
+const leaveForHome = vi.fn();
+vi.mock("./send", async (importOriginal) => ({ ...(await importOriginal<typeof import("./send")>()), goSignInAgain: (n: string) => goSignInAgain(n), leaveForHome: () => leaveForHome() }));
+
+function answer(status: number, body: unknown) {
+  return vi.fn().mockResolvedValue({ ok: status < 300, status, json: async () => body });
+}
+const call = (fetchMock: ReturnType<typeof vi.fn>, i = 0) => ({
+  path: fetchMock.mock.calls[i][0] as string,
+  method: fetchMock.mock.calls[i][1].method as string,
+  body: JSON.parse(fetchMock.mock.calls[i][1].body as string) as Record<string, unknown>,
+});
+
+beforeEach(() => {
+  for (const f of [replace, refresh, goSignInAgain, leaveForHome]) f.mockReset();
+  document.cookie = `${ACCOUNT_MARK}=; max-age=0; path=/`;
+  pathname = "/products/ranch-hat";
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("welcome", () => {
+  it("goes straight on when nothing was changed, without saving", async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "welcome", next: "/products/ranch-hat" }} />);
+    expect(screen.getByRole("checkbox", { name: /Email me when a new batch opens/ })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith("/products/ranch-hat");
+  });
+
+  it("saves only what changed, then goes back to the page the shopper came from", async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "welcome", next: "/collections/hats" }} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Email me when a new batch opens/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/collections/hats"));
+    expect(call(fetchMock)).toEqual({ path: "/api/account", method: "PATCH", body: { batch_emails: true } });
+  });
+
+  it("offers Skip for now when saving failed", async () => {
+    vi.stubGlobal("fetch", answer(503, { error: { code: "UNAVAILABLE", message: "Your account could not be reached just now. Please try again." } }));
+    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "welcome", next: "/" }} />);
+    await userEvent.clear(screen.getByLabelText("Your name"));
+    await userEvent.type(screen.getByLabelText("Your name"), "Simran D");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be reached");
+    await userEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    expect(replace).toHaveBeenCalledWith("/");
+  });
+});
+
+describe("your details on the account page", () => {
+  it("refuses an empty name before asking the store", async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    await userEvent.clear(screen.getByLabelText("Your name"));
+    await userEvent.type(screen.getByLabelText("Your name"), "   ");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please write a name");
+    expect(screen.getByLabelText("Your name")).toHaveAttribute("aria-invalid", "true");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("saves the tidied name and says so", async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    await userEvent.clear(screen.getByLabelText("Your name"));
+    await userEvent.type(screen.getByLabelText("Your name"), "  Simran   Dhindsa ");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(call(fetchMock).body).toEqual({ name: "Simran Dhindsa" });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("sends the shopper to sign in again when the session has ended", async () => {
+    vi.stubGlobal("fetch", answer(401, { error: { code: "SIGNED_OUT", message: "You are signed out." } }));
+    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "account" }} />);
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(goSignInAgain).toHaveBeenCalledWith("/account"));
+  });
+});
+
+const DEVICES: DeviceLine[] = [
+  { id: "11111111-1111-4111-8111-111111111111", name: "Mac, Chrome", since: "17 Nov 2026", lastUsed: "17 Nov 2026", current: true },
+  { id: "22222222-2222-4222-8222-222222222222", name: "iPhone, Safari", since: "2 Nov 2026", lastUsed: "16 Nov 2026", current: false },
+];
+
+describe("signed in on", () => {
+  it("lists each device with its days, this one marked", () => {
+    render(<DevicesList devices={DEVICES} />);
+    expect(screen.getByText("This device")).toBeInTheDocument();
+    expect(screen.getByText("Since 2 Nov 2026, last used 16 Nov 2026")).toBeInTheDocument();
+    // The same day is said once.
+    expect(screen.getByText("Since 17 Nov 2026")).toBeInTheDocument();
+  });
+
+  it("signs out another device and takes it off the list", async () => {
+    const fetchMock = answer(200, { signed_out: true });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DevicesList devices={DEVICES} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign out of iPhone, Safari" }));
+    await waitFor(() => expect(screen.queryByText("iPhone, Safari")).toBeNull());
+    expect(call(fetchMock)).toEqual({ path: "/api/account/sign-out", method: "POST", body: { device: DEVICES[1].id } });
+    expect(leaveForHome).not.toHaveBeenCalled();
+  });
+
+  it("leaves for the home page after signing this device out, even when the store did not answer", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DevicesList devices={DEVICES} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign out of this device" }));
+    await waitFor(() => expect(leaveForHome).toHaveBeenCalled());
+    expect(call(fetchMock).body).toEqual({});
+  });
+
+  it("asks once in the page before signing out everywhere", async () => {
+    const fetchMock = answer(200, { signed_out: true });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DevicesList devices={DEVICES} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Keep me signed in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, sign out everywhere" }));
+    await waitFor(() => expect(leaveForHome).toHaveBeenCalled());
+    expect(call(fetchMock).body).toEqual({ everywhere: true });
+  });
+
+  it("has no Sign out everywhere with only this device, and still a Sign out when the list could not load", () => {
+    const { unmount } = render(<DevicesList devices={[DEVICES[0]]} />);
+    expect(screen.queryByRole("button", { name: "Sign out everywhere" })).toBeNull();
+    unmount();
+    render(<DevicesList devices={[]} />);
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+  });
+});
+
+describe("delete my account", () => {
+  it("matches the typed email the way the store does", () => {
+    expect(sameEmail(" Simran@Example.com ", "simran@example.com")).toBe(true);
+    expect(sameEmail("simran@example.co", "simran@example.com")).toBe(false);
+    expect(sameEmail("", "")).toBe(false);
+  });
+
+  it("stays closed until asked, and deletes only once the email is typed", async () => {
+    const fetchMock = answer(200, { deleted: true });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DeleteAccount email="simran@example.com" />);
+    expect(screen.queryByLabelText("Account email")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    const remove = await screen.findByRole("button", { name: "Delete my account" });
+    expect(remove).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Account email"), "SIMRAN@example.com");
+    expect(remove).toBeEnabled();
+    await userEvent.click(remove);
+    await waitFor(() => expect(leaveForHome).toHaveBeenCalled());
+    expect(call(fetchMock)).toEqual({ path: "/api/account", method: "DELETE", body: { email: "SIMRAN@example.com" } });
+  });
+
+  it("shows the store's words when it refuses", async () => {
+    vi.stubGlobal("fetch", answer(409, { error: { code: "HAS_ORDERS", message: "Your account has orders, so please write to us to remove it." } }));
+    render(<DeleteAccount email="simran@example.com" />);
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    await userEvent.type(await screen.findByLabelText("Account email"), "simran@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your account has orders");
+    expect(leaveForHome).not.toHaveBeenCalled();
+  });
+});
+
+describe("account in the header", () => {
+  it("shows nothing when sign in is not open and nobody is signed in", () => {
+    const { container } = render(<AccountButton signInOn={false} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("leads to sign in, coming back to this page", () => {
+    render(<AccountButton signInOn />);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2Fproducts%2Franch-hat");
+  });
+
+  it("leads to the account when this browser is signed in, even while sign in is closed", () => {
+    document.cookie = `${ACCOUNT_MARK}=1; path=/`;
+    render(<AccountButton signInOn={false} />);
+    expect(screen.getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/account");
+  });
+
+  it("never comes back to the sign in routes", () => {
+    expect(signInHref("/sign-in")).toBe("/sign-in");
+    expect(signInHref("/auth/google")).toBe("/sign-in");
+    expect(signInHref("/")).toBe("/sign-in");
+  });
+});

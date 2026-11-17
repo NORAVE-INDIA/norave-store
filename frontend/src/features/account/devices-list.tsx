@@ -1,0 +1,107 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+
+import { goSignInAgain, leaveForHome, sendAccount } from "./send";
+
+/** A device signed in to the account, with its days already written in words by the server. */
+export type DeviceLine = { id: string; name: string; since: string; lastUsed: string; current: boolean };
+
+/** This browser, when the list of devices could not be read. */
+const THIS: DeviceLine = { id: "this", name: "", since: "", lastUsed: "", current: true };
+
+/**
+ * The devices signed in now: this one first, each with Sign out, and Sign out everywhere under them, which asks once
+ * in the page (never a browser pop up) before ending every session.
+ */
+export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
+  const router = useRouter();
+  const [devices, setDevices] = useState(start);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState("");
+
+  const signOut = async (device: DeviceLine | "everywhere") => {
+    const key = device === "everywhere" ? "everywhere" : device.id;
+    setBusy(key);
+    setError("");
+    const body = device === "everywhere" ? { everywhere: true } : device.current ? {} : { device: device.id };
+    const res = await sendAccount("POST", "/api/account/sign-out", body);
+    // Signing this browser out (alone or everywhere) always forgets it here, even when the store did not answer.
+    if (device === "everywhere" || device.current) return leaveForHome();
+    setBusy(null);
+    if (!res.ok) {
+      if (res.code === "SIGNED_OUT") return goSignInAgain("/account");
+      setError(res.message);
+      return;
+    }
+    setDevices((list) => list.filter((d) => d.id !== device.id));
+    router.refresh();
+  };
+
+  const others = devices.filter((d) => !d.current).length;
+
+  return (
+    <div className="flex flex-col gap-6">
+      {devices.length === 0 ? (
+        // The list could not be read just now: this browser can still sign out.
+        <button type="button" disabled={busy !== null} aria-busy={busy === THIS.id} onClick={() => void signOut(THIS)} className={`${OUTLINE_BUTTON} sm:w-auto sm:self-start`}>
+          {busy === THIS.id ? "Signing out" : "Sign out"}
+        </button>
+      ) : null}
+      <ul className="flex flex-col divide-y divide-border border-y border-border empty:hidden">
+        {devices.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="flex flex-wrap items-baseline gap-x-3 text-base text-foreground">
+                {d.name}
+                {d.current ? <span className="tracking-label text-[0.65rem] uppercase text-muted-foreground">This device</span> : null}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {d.since ? `Since ${d.since}` : null}
+                {d.since && d.lastUsed && d.lastUsed !== d.since ? `, last used ${d.lastUsed}` : null}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy !== null}
+              aria-busy={busy === d.id}
+              aria-label={d.current ? "Sign out of this device" : `Sign out of ${d.name}`}
+              onClick={() => void signOut(d)}
+              className={TEXT_BUTTON}
+            >
+              {busy === d.id ? "Signing out" : "Sign out"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {others > 0 ? (
+        asking ? (
+          <div role="group" aria-label="Sign out everywhere" className="flex flex-col gap-3 sm:max-w-sm">
+            <p className="text-sm text-pretty text-foreground">Sign out of every device, this one too? You can sign in again with Google at any time.</p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <button type="button" disabled={busy !== null} aria-busy={busy === "everywhere"} onClick={() => void signOut("everywhere")} className={`${OUTLINE_BUTTON} sm:w-auto`}>
+                {busy === "everywhere" ? "Signing out" : "Yes, sign out everywhere"}
+              </button>
+              <button type="button" disabled={busy !== null} onClick={() => setAsking(false)} className={TEXT_BUTTON}>
+                Keep me signed in
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" disabled={busy !== null} onClick={() => setAsking(true)} className={`${OUTLINE_BUTTON} sm:w-auto sm:self-start`}>
+            Sign out everywhere
+          </button>
+        )
+      ) : null}
+    </div>
+  );
+}
