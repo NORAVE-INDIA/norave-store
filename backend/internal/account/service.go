@@ -30,7 +30,7 @@ var (
 	ErrBlocked      = errors.New("sign in is blocked for this person")
 	ErrEmailTaken   = errors.New("email belongs to another sign in")
 	ErrSignedOut    = errors.New("not signed in")
-	ErrNotFresh     = errors.New("sign in again first")
+	ErrWrongEmail   = errors.New("typed email does not match the account")
 	ErrHasOrders    = errors.New("person has orders")
 	errNoSuchFlow   = errors.New("no such flow")
 	errNoSession    = errors.New("no such session")
@@ -42,9 +42,6 @@ const (
 	SecretClientID     = "google_signin_client_id"
 	SecretClientSecret = "google_signin_client_secret"
 )
-
-// FreshFor is how long a fresh sign in at Google counts for deleting the account.
-const FreshFor = 10 * time.Minute
 
 // Event names on the shopper's visit, for Live and the visit timeline. None holds a name or an email.
 const (
@@ -62,7 +59,6 @@ var (
 // Flow is a sign in that went to Google.
 type Flow struct {
 	State, Nonce, Verifier, Next string
-	Fresh                        bool
 }
 
 // SignIn is what the database needs to sign a shopper in.
@@ -71,7 +67,6 @@ type SignIn struct {
 	TokenHash, OldHash   []byte // OldHash is nil when the browser had no session
 	Device               string
 	Visit                string // "" when the visit is unknown
-	Fresh                bool
 }
 
 // SignedIn is the person signed in, and whether the account was just made or linked to a Notify me person.
@@ -81,11 +76,10 @@ type SignedIn struct {
 	Linked     bool
 }
 
-// Session is a live session: whose it is, and when the shopper last signed in again at Google on it.
+// Session is a live session and whose it is.
 type Session struct {
 	CustomerID string
 	SessionID  string
-	FreshAt    time.Time
 }
 
 // Shopper is what the account page shows about the person.
@@ -115,7 +109,7 @@ type Store interface {
 	Devices(ctx context.Context, tokenHash []byte) ([]Device, error)
 	SignOut(ctx context.Context, tokenHash []byte, sessionID string, all bool) (int, error)
 	Update(ctx context.Context, tokenHash []byte, name *string, batchEmails *bool) (bool, error)
-	Delete(ctx context.Context, tokenHash []byte) (string, error)
+	Delete(ctx context.Context, tokenHash []byte, email string) (string, error)
 	VisitKnown(ctx context.Context, visit string) (bool, error)
 	AddEvent(ctx context.Context, visit, name, path string, at time.Time) error
 }
@@ -178,10 +172,17 @@ func (s *Service) Enabled(ctx context.Context) bool {
 }
 
 // SafeNext keeps a return address only when it is a path on this store, never another site, the sign in routes
-// or the website's own API. Anything else is the home page.
+// or the website's own API. Anything else is the home page. Encoded slashes, backslashes and line breaks are
+// refused too, so a page that decodes the address before using it cannot be led to another site.
 func SafeNext(next string) string {
 	if next == "" || len(next) > 300 || next[0] != '/' || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\") {
 		return "/"
+	}
+	low := strings.ToLower(next)
+	for _, bad := range []string{"%2f", "%5c", "%0a", "%0d", "%00", "%09"} {
+		if strings.Contains(low, bad) {
+			return "/"
+		}
 	}
 	for _, r := range next {
 		if r < 0x20 || r == 0x7f {
@@ -203,8 +204,8 @@ type Started struct {
 }
 
 // Start begins a sign in: a one use flow kept for 10 minutes, and Google's address with its state, nonce and PKCE
-// challenge. fresh asks Google to check it is really the shopper now (before deleting the account).
-func (s *Service) Start(ctx context.Context, next string, fresh bool) (Started, error) {
+// challenge.
+func (s *Service) Start(ctx context.Context, next string) (Started, error) {
 	keys, err := s.keys(ctx)
 	if err != nil {
 		return Started{}, err
@@ -222,11 +223,11 @@ func (s *Service) Start(ctx context.Context, next string, fresh bool) (Started, 
 		return Started{}, err
 	}
 	verifier := oauth2.GenerateVerifier()
-	f := Flow{State: state, Nonce: nonce, Verifier: verifier, Next: SafeNext(next), Fresh: fresh}
+	f := Flow{State: state, Nonce: nonce, Verifier: verifier, Next: SafeNext(next)}
 	if err := s.Store.PutAuthFlow(ctx, HashToken(secret), f); err != nil {
 		return Started{}, fmt.Errorf("keep sign in flow: %w", err)
 	}
-	u, err := s.Google.AuthURL(ctx, keys, state, nonce, verifier, fresh)
+	u, err := s.Google.AuthURL(ctx, keys, state, nonce, verifier)
 	if err != nil {
 		return Started{}, err
 	}
@@ -280,8 +281,6 @@ func (s *Service) Finish(ctx context.Context, in FinishIn) (Finished, error) {
 	if !c.EmailVerified || email == "" || len(email) > 254 || c.Subject == "" || len(c.Subject) > 255 {
 		return Finished{}, ErrUnverified
 	}
-	now := s.now()
-	fresh := f.Fresh && (c.AuthTime.IsZero() || now.Sub(c.AuthTime) <= FreshFor)
 	token, err := randomToken()
 	if err != nil {
 		return Finished{}, err
@@ -292,7 +291,7 @@ func (s *Service) Finish(ctx context.Context, in FinishIn) (Finished, error) {
 		old = HashToken(in.OldToken)
 	}
 	got, err := s.Store.SignInGoogle(ctx, SignIn{Subject: c.Subject, Email: email, Name: CleanName(c.Name),
-		TokenHash: HashToken(token), OldHash: old, Device: DeviceName(in.UserAgent), Visit: visit, Fresh: fresh})
+		TokenHash: HashToken(token), OldHash: old, Device: DeviceName(in.UserAgent), Visit: visit})
 	if err != nil {
 		return Finished{}, err
 	}
@@ -301,8 +300,8 @@ func (s *Service) Finish(ctx context.Context, in FinishIn) (Finished, error) {
 		event = EventSignedUp
 	}
 	s.event(ctx, visit, event, "/sign-in")
-	slog.InfoContext(ctx, "Shopper signed in with Google", "new_account", got.IsNew, "linked_notify_me", got.Linked, "fresh", fresh)
-	return Finished{Token: token, Next: f.Next, IsNew: got.IsNew}, nil
+	slog.InfoContext(ctx, "Shopper signed in with Google", "new_account", got.IsNew, "linked_notify_me", got.Linked)
+	return Finished{Token: token, Next: SafeNext(f.Next), IsNew: got.IsNew}, nil
 }
 
 // knownVisit keeps a visit only when the store counted it.
@@ -412,13 +411,18 @@ func (s *Service) Update(ctx context.Context, token string, name *string, batchE
 	return s.Me(ctx, token)
 }
 
-// Delete removes the account after a fresh sign in at Google on this device in the last 10 minutes.
-func (s *Service) Delete(ctx context.Context, token, visit string) error {
+// Delete removes the account once the shopper has typed the account's email to confirm. Google cannot prove a
+// fresh sign in (it sends no time of the last password), so the typed email is the check.
+func (s *Service) Delete(ctx context.Context, token, email, visit string) error {
 	if !tokenRe.MatchString(token) {
 		return ErrSignedOut
 	}
+	email = strings.TrimSpace(email)
+	if email == "" || len(email) > 254 {
+		return ErrWrongEmail
+	}
 	visit = s.knownVisit(ctx, visit)
-	res, err := s.Store.Delete(ctx, HashToken(token))
+	res, err := s.Store.Delete(ctx, HashToken(token), email)
 	if err != nil {
 		return fmt.Errorf("delete account: %w", err)
 	}
@@ -427,8 +431,8 @@ func (s *Service) Delete(ctx context.Context, token, visit string) error {
 		s.event(ctx, visit, EventDeleted, "/account")
 		slog.InfoContext(ctx, "Shopper deleted their account")
 		return nil
-	case "not_fresh":
-		return ErrNotFresh
+	case "wrong_email":
+		return ErrWrongEmail
 	case "has_orders":
 		return ErrHasOrders
 	default:

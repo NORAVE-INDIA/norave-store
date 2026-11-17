@@ -23,11 +23,16 @@ func (q *Queries) ClearEndedSignIns(ctx context.Context) (int32, error) {
 }
 
 const deleteShopper = `-- name: DeleteShopper :one
-SELECT commerce.delete_shopper($1::bytea)::text AS result
+SELECT commerce.delete_shopper($1::bytea, $2::text)::text AS result
 `
 
-func (q *Queries) DeleteShopper(ctx context.Context, tokenHash []byte) (string, error) {
-	row := q.db.QueryRow(ctx, deleteShopper, tokenHash)
+type DeleteShopperParams struct {
+	TokenHash []byte `json:"token_hash"`
+	Email     string `json:"email"`
+}
+
+func (q *Queries) DeleteShopper(ctx context.Context, arg DeleteShopperParams) (string, error) {
+	row := q.db.QueryRow(ctx, deleteShopper, arg.TokenHash, arg.Email)
 	var result string
 	err := row.Scan(&result)
 	return result, err
@@ -66,7 +71,7 @@ const putAuthFlow = `-- name: PutAuthFlow :exec
 
 SELECT commerce.auth_flow_put(
     $1::bytea, $2::text, $3::text, $4::text,
-    $5::text, $6::boolean)
+    $5::text)
 `
 
 type PutAuthFlowParams struct {
@@ -75,7 +80,6 @@ type PutAuthFlowParams struct {
 	Nonce      string `json:"nonce"`
 	Verifier   string `json:"verifier"`
 	NextPath   string `json:"next_path"`
-	Fresh      bool   `json:"fresh"`
 }
 
 // S8b shopper accounts. Sessions, Google sign ins and sign in flows are reached only through the guarded functions
@@ -87,26 +91,24 @@ func (q *Queries) PutAuthFlow(ctx context.Context, arg PutAuthFlowParams) error 
 		arg.Nonce,
 		arg.Verifier,
 		arg.NextPath,
-		arg.Fresh,
 	)
 	return err
 }
 
 const sessionShopper = `-- name: SessionShopper :one
-SELECT s.customer_id::uuid AS customer_id, s.session_id::uuid AS session_id, s.fresh_at::timestamptz AS fresh_at
+SELECT s.customer_id::uuid AS customer_id, s.session_id::uuid AS session_id
 FROM commerce.session_shopper($1::bytea) AS s
 `
 
 type SessionShopperRow struct {
-	CustomerID pgtype.UUID        `json:"customer_id"`
-	SessionID  pgtype.UUID        `json:"session_id"`
-	FreshAt    pgtype.Timestamptz `json:"fresh_at"`
+	CustomerID pgtype.UUID `json:"customer_id"`
+	SessionID  pgtype.UUID `json:"session_id"`
 }
 
 func (q *Queries) SessionShopper(ctx context.Context, tokenHash []byte) (SessionShopperRow, error) {
 	row := q.db.QueryRow(ctx, sessionShopper, tokenHash)
 	var i SessionShopperRow
-	err := row.Scan(&i.CustomerID, &i.SessionID, &i.FreshAt)
+	err := row.Scan(&i.CustomerID, &i.SessionID)
 	return i, err
 }
 
@@ -154,7 +156,7 @@ const signInGoogle = `-- name: SignInGoogle :one
 SELECT s.customer_id::uuid AS customer_id, s.is_new::boolean AS is_new, s.linked::boolean AS linked
 FROM commerce.sign_in_google(
     $1::text, $2::text, $3::text, $4::bytea,
-    $5::bytea, $6::text, $7::uuid, $8::boolean) AS s
+    $5::bytea, $6::text, $7::uuid) AS s
 `
 
 type SignInGoogleParams struct {
@@ -165,7 +167,6 @@ type SignInGoogleParams struct {
 	OldHash   []byte      `json:"old_hash"`
 	Device    string      `json:"device"`
 	VisitID   pgtype.UUID `json:"visit_id"`
-	Fresh     bool        `json:"fresh"`
 }
 
 type SignInGoogleRow struct {
@@ -183,7 +184,6 @@ func (q *Queries) SignInGoogle(ctx context.Context, arg SignInGoogleParams) (Sig
 		arg.OldHash,
 		arg.Device,
 		arg.VisitID,
-		arg.Fresh,
 	)
 	var i SignInGoogleRow
 	err := row.Scan(&i.CustomerID, &i.IsNew, &i.Linked)
@@ -209,7 +209,7 @@ func (q *Queries) SignOut(ctx context.Context, arg SignOutParams) (int32, error)
 
 const takeAuthFlow = `-- name: TakeAuthFlow :one
 SELECT f.state::text AS state, f.nonce::text AS nonce, f.verifier::text AS verifier,
-       f.next_path::text AS next_path, f.fresh::boolean AS fresh
+       f.next_path::text AS next_path
 FROM commerce.auth_flow_take($1::bytea) AS f
 `
 
@@ -218,7 +218,6 @@ type TakeAuthFlowRow struct {
 	Nonce    string `json:"nonce"`
 	Verifier string `json:"verifier"`
 	NextPath string `json:"next_path"`
-	Fresh    bool   `json:"fresh"`
 }
 
 func (q *Queries) TakeAuthFlow(ctx context.Context, secretHash []byte) (TakeAuthFlowRow, error) {
@@ -229,7 +228,6 @@ func (q *Queries) TakeAuthFlow(ctx context.Context, secretHash []byte) (TakeAuth
 		&i.Nonce,
 		&i.Verifier,
 		&i.NextPath,
-		&i.Fresh,
 	)
 	return i, err
 }

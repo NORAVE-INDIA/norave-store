@@ -10,6 +10,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+	"golang.org/x/sync/singleflight"
 )
 
 // Keys are the Google sign in keys Mission Control saved (Integrations, Google sign in).
@@ -24,14 +25,12 @@ type Claims struct {
 	Email         string
 	EmailVerified bool
 	Name          string
-	// AuthTime is when the shopper last typed their password at Google, when Google says so.
-	AuthTime time.Time
 }
 
 // Google is the part of Google sign in the service needs, so tests can stand in for it.
 type Google interface {
-	// AuthURL is the Google address the shopper is sent to. fresh asks Google to check it is really them now.
-	AuthURL(ctx context.Context, keys Keys, state, nonce, verifier string, fresh bool) (string, error)
+	// AuthURL is the Google address the shopper is sent to.
+	AuthURL(ctx context.Context, keys Keys, state, nonce, verifier string) (string, error)
 	// Exchange trades the code Google sent back for the shopper's details, checking Google's signature, the
 	// issuer, the audience (our client ID), the expiry and the nonce.
 	Exchange(ctx context.Context, keys Keys, code, verifier, nonce string) (Claims, error)
@@ -53,23 +52,43 @@ type OIDC struct {
 
 	mu       sync.Mutex
 	provider *oidc.Provider
+	failedAt time.Time
+	group    singleflight.Group
 }
 
-// prov reads Google's discovery document once. A failure is not kept, so the next sign in tries again.
+// retryAfter is how long a failed read of Google's discovery document is remembered, so sign ins answer at once
+// while Google is down instead of each waiting out the timeout.
+const retryAfter = 15 * time.Second
+
+// prov reads Google's discovery document once. Sign ins arriving together share one read, and no lock is held
+// while it runs. A failure is remembered only briefly, so a later sign in tries again.
 func (g *OIDC) prov(ctx context.Context) (*oidc.Provider, error) {
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.provider != nil {
-		return g.provider, nil
+	p, failed := g.provider, g.failedAt
+	g.mu.Unlock()
+	if p != nil {
+		return p, nil
 	}
-	ctx, cancel := context.WithTimeout(g.clientCtx(ctx), googleTimeout)
-	defer cancel()
-	p, err := oidc.NewProvider(ctx, g.Issuer)
+	if !failed.IsZero() && time.Since(failed) < retryAfter {
+		return nil, fmt.Errorf("%w: discovery failed a moment ago", ErrGoogle)
+	}
+	v, err, _ := g.group.Do("discovery", func() (any, error) {
+		dctx, cancel := context.WithTimeout(g.clientCtx(context.WithoutCancel(ctx)), googleTimeout)
+		defer cancel()
+		got, err := oidc.NewProvider(dctx, g.Issuer)
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if err != nil {
+			g.failedAt = time.Now()
+			return nil, err
+		}
+		g.provider, g.failedAt = got, time.Time{}
+		return got, nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: discovery: %w", ErrGoogle, err)
 	}
-	g.provider = p
-	return p, nil
+	return v.(*oidc.Provider), nil
 }
 
 func (g *OIDC) clientCtx(ctx context.Context) context.Context {
@@ -91,25 +110,19 @@ func (g *OIDC) config(p *oidc.Provider, keys Keys) *oauth2.Config {
 }
 
 // AuthURL builds the address on Google's sign in page.
-func (g *OIDC) AuthURL(ctx context.Context, keys Keys, state, nonce, verifier string, fresh bool) (string, error) {
+func (g *OIDC) AuthURL(ctx context.Context, keys Keys, state, nonce, verifier string) (string, error) {
 	p, err := g.prov(ctx)
 	if err != nil {
 		return "", err
 	}
-	opts := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce),
-		oauth2.SetAuthURLParam("prompt", "select_account")}
-	if fresh {
-		// max_age=0 asks Google to check it is really them now; the answer's auth_time says when they did.
-		opts = append(opts, oauth2.SetAuthURLParam("max_age", "0"))
-	}
-	return g.config(p, keys).AuthCodeURL(state, opts...), nil
+	return g.config(p, keys).AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce),
+		oauth2.SetAuthURLParam("prompt", "select_account")), nil
 }
 
 type idClaims struct {
 	Email         string `json:"email"`
 	EmailVerified bool   `json:"email_verified"`
 	Name          string `json:"name"`
-	AuthTime      int64  `json:"auth_time"`
 }
 
 // Exchange trades the code for the shopper's checked details.
@@ -139,9 +152,5 @@ func (g *OIDC) Exchange(ctx context.Context, keys Keys, code, verifier, nonce st
 	if err := idt.Claims(&c); err != nil {
 		return Claims{}, fmt.Errorf("%w: ID token claims: %w", ErrGoogle, err)
 	}
-	out := Claims{Subject: idt.Subject, Email: c.Email, EmailVerified: c.EmailVerified, Name: c.Name}
-	if c.AuthTime > 0 {
-		out.AuthTime = time.Unix(c.AuthTime, 0)
-	}
-	return out, nil
+	return Claims{Subject: idt.Subject, Email: c.Email, EmailVerified: c.EmailVerified, Name: c.Name}, nil
 }

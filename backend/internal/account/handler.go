@@ -1,6 +1,7 @@
 package account
 
 import (
+	"encoding/hex"
 	"errors"
 	"net/http"
 
@@ -16,11 +17,23 @@ const SessionHeader = "X-Norave-Session"
 // MaxBodyBytes is the largest account request accepted.
 const MaxBodyBytes = 4 << 10
 
-// Limits per shopper's network: starting and finishing a sign in, and everything else on the account.
+// Limits. Starting and finishing a sign in are each limited per shopper's network. The signed in routes are limited
+// per session, with a wide cap per network on top, so shoppers sharing one mobile address never look signed out.
 const (
-	signInPerMinute  = 10
-	accountPerMinute = 30
+	signInPerMinute         = 10
+	accountPerSession       = 60
+	accountPerNetworkMinute = 600
+	maxAgentChars           = 512
 )
+
+// sessionKey keys the signed in routes' limit on the session the request carries, never the token itself.
+func sessionKey(r *http.Request) string {
+	t := r.Header.Get(SessionHeader)
+	if !tokenRe.MatchString(t) {
+		return "no-session"
+	}
+	return "s:" + hex.EncodeToString(HashToken(t)[:12])
+}
 
 // Handler answers the account routes under /v1/account.
 type Handler struct{ Service *Service }
@@ -28,14 +41,11 @@ type Handler struct{ Service *Service }
 // Routes registers the account routes under /v1.
 func Routes(r chi.Router, h *Handler) {
 	r.Route("/account", func(r chi.Router) {
-		r.With(httpapi.RateLimitNetwork(accountPerMinute*4)).Get("/status", h.status)
+		r.With(httpapi.RateLimitNetwork(accountPerNetworkMinute)).Get("/status", h.status)
+		r.With(httpapi.RateLimitNetwork(signInPerMinute)).Post("/google/start", h.start)
+		r.With(httpapi.RateLimitNetwork(signInPerMinute)).Post("/google/finish", h.finish)
 		r.Group(func(r chi.Router) {
-			r.Use(httpapi.RateLimitNetwork(signInPerMinute))
-			r.Post("/google/start", h.start)
-			r.Post("/google/finish", h.finish)
-		})
-		r.Group(func(r chi.Router) {
-			r.Use(httpapi.RateLimitNetwork(accountPerMinute))
+			r.Use(httpapi.RateLimitNetwork(accountPerNetworkMinute), httpapi.RateLimitBy(accountPerSession, sessionKey))
 			r.Get("/me", h.me)
 			r.Patch("/me", h.update)
 			r.Delete("/me", h.remove)
@@ -46,15 +56,14 @@ func Routes(r chi.Router, h *Handler) {
 }
 
 type startBody struct {
-	Next  string `json:"next" validate:"max=300"`
-	Fresh bool   `json:"fresh"`
+	Next string `json:"next" validate:"max=1000"`
 }
 
 type finishBody struct {
 	Flow  string `json:"flow" validate:"required,max=64"`
 	Code  string `json:"code" validate:"required,max=1024"`
 	State string `json:"state" validate:"required,max=128"`
-	Agent string `json:"agent" validate:"max=512"`
+	Agent string `json:"agent"` // cut to maxAgentChars, never refused: some app browsers send very long ones
 	Visit string `json:"visit" validate:"max=40"`
 }
 
@@ -69,7 +78,8 @@ type signOutBody struct {
 	Visit      string `json:"visit" validate:"max=40"`
 }
 
-type visitBody struct {
+type deleteBody struct {
+	Email string `json:"email" validate:"max=320"`
 	Visit string `json:"visit" validate:"max=40"`
 }
 
@@ -85,7 +95,7 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &in) {
 		return
 	}
-	out, err := h.Service.Start(r.Context(), in.Next, in.Fresh)
+	out, err := h.Service.Start(r.Context(), in.Next)
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -100,8 +110,12 @@ func (h *Handler) finish(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &in) {
 		return
 	}
+	agent := in.Agent
+	if len(agent) > maxAgentChars {
+		agent = agent[:maxAgentChars]
+	}
 	out, err := h.Service.Finish(r.Context(), FinishIn{FlowSecret: in.Flow, Code: in.Code, State: in.State,
-		OldToken: r.Header.Get(SessionHeader), UserAgent: in.Agent, Visit: in.Visit})
+		OldToken: r.Header.Get(SessionHeader), UserAgent: agent, Visit: in.Visit})
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -162,11 +176,11 @@ func (h *Handler) signOut(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
-	var in visitBody
-	if r.ContentLength != 0 && !httpapi.Decode(w, r, &in) {
+	var in deleteBody
+	if !httpapi.Decode(w, r, &in) {
 		return
 	}
-	if err := h.Service.Delete(r.Context(), r.Header.Get(SessionHeader), in.Visit); err != nil {
+	if err := h.Service.Delete(r.Context(), r.Header.Get(SessionHeader), in.Email, in.Visit); err != nil {
 		fail(w, r, err)
 		return
 	}
@@ -194,8 +208,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "EMAIL_TAKEN", "This email is already used by another Google account here. Please write to us from the contact page.", nil)
 	case errors.Is(err, ErrSignedOut):
 		httpapi.Error(w, r, http.StatusUnauthorized, "SIGNED_OUT", "You are signed out.", nil)
-	case errors.Is(err, ErrNotFresh):
-		httpapi.Error(w, r, http.StatusForbidden, "SIGN_IN_AGAIN", "Please sign in with Google again to delete your account.", nil)
+	case errors.Is(err, ErrWrongEmail):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "WRONG_EMAIL", "That is not this account's email. Type it exactly as shown to delete the account.", nil)
 	case errors.Is(err, ErrHasOrders):
 		httpapi.Error(w, r, http.StatusConflict, "HAS_ORDERS", "Your account has orders, so please write to us to remove it.", nil)
 	default:

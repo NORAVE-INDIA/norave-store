@@ -33,8 +33,7 @@ CREATE TABLE commerce.customer_identities (
 CREATE INDEX customer_identities_customer_idx ON commerce.customer_identities (customer_id);
 
 -- A signed in browser. The token lives only in the shopper's HttpOnly cookie; only its SHA-256 is kept. A session
--- ends 30 days after its last use and never lasts more than 90 days. fresh_at is set when the shopper signed in
--- again with their password at Google, which deleting the account asks for.
+-- ends 30 days after its last use and never lasts more than 90 days.
 CREATE TABLE commerce.shopper_sessions (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
     token_hash          bytea NOT NULL UNIQUE CHECK (length(token_hash) = 32),
@@ -44,8 +43,7 @@ CREATE TABLE commerce.shopper_sessions (
     created_at          timestamptz NOT NULL DEFAULT now(),
     last_seen_at        timestamptz NOT NULL DEFAULT now(),
     idle_expires_at     timestamptz NOT NULL,
-    absolute_expires_at timestamptz NOT NULL,
-    fresh_at            timestamptz
+    absolute_expires_at timestamptz NOT NULL
 );
 CREATE INDEX shopper_sessions_customer_idx ON commerce.shopper_sessions (customer_id, created_at DESC);
 CREATE INDEX shopper_sessions_idle_idx ON commerce.shopper_sessions (idle_expires_at);
@@ -59,7 +57,6 @@ CREATE TABLE commerce.auth_flows (
     nonce       text NOT NULL CHECK (length(nonce) BETWEEN 32 AND 128),
     verifier    text NOT NULL CHECK (length(verifier) BETWEEN 43 AND 128),
     next_path   text NOT NULL CHECK (length(next_path) BETWEEN 1 AND 300 AND left(next_path, 1) = '/'),
-    fresh       boolean NOT NULL DEFAULT false,
     expires_at  timestamptz NOT NULL
 );
 CREATE INDEX auth_flows_expires_idx ON commerce.auth_flows (expires_at);
@@ -83,22 +80,22 @@ CREATE UNIQUE INDEX bags_customer_key ON commerce.bags (customer_id) WHERE custo
 -- +goose StatementBegin
 -- Keeps a sign in flow for 10 minutes.
 CREATE FUNCTION commerce.auth_flow_put(
-    p_secret_hash bytea, p_state text, p_nonce text, p_verifier text, p_next text, p_fresh boolean
+    p_secret_hash bytea, p_state text, p_nonce text, p_verifier text, p_next text
 ) RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
     DELETE FROM commerce.auth_flows WHERE expires_at <= now();
-    INSERT INTO commerce.auth_flows (secret_hash, state, nonce, verifier, next_path, fresh, expires_at)
-    VALUES (p_secret_hash, p_state, p_nonce, p_verifier, p_next, p_fresh, now() + interval '10 minutes');
+    INSERT INTO commerce.auth_flows (secret_hash, state, nonce, verifier, next_path, expires_at)
+    VALUES (p_secret_hash, p_state, p_nonce, p_verifier, p_next, now() + interval '10 minutes');
 $$;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
 -- Takes a sign in flow once: it is deleted as it is read, and nothing comes back once it has run out.
 CREATE FUNCTION commerce.auth_flow_take(p_secret_hash bytea)
-RETURNS TABLE (state text, nonce text, verifier text, next_path text, fresh boolean)
+RETURNS TABLE (state text, nonce text, verifier text, next_path text)
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -106,17 +103,20 @@ AS $$
     WITH taken AS (
         DELETE FROM commerce.auth_flows f
         WHERE f.secret_hash = p_secret_hash
-        RETURNING f.state, f.nonce, f.verifier, f.next_path, f.fresh, f.expires_at
+        RETURNING f.state, f.nonce, f.verifier, f.next_path, f.expires_at
     )
-    SELECT t.state, t.nonce, t.verifier, t.next_path, t.fresh FROM taken t WHERE t.expires_at > now()
+    SELECT t.state, t.nonce, t.verifier, t.next_path FROM taken t WHERE t.expires_at > now()
 $$;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
 -- Signs a shopper in after the store has checked Google's signed answer (signature, issuer, audience, expiry, nonce
 -- and a verified email). In one transaction it finds the person by Google's account number; or links a person with
--- the same email who has no sign in yet (a Notify me person), ending their one tap tokens, which were made from
--- typed details; or makes a new person. A blocked person is refused. It then ends the browser's earlier session
+-- the same email who has no sign in yet (a Notify me person); or makes a new person. Linking ends what someone
+-- else could have made by typing that email: the person's one tap tokens, their device links and their first visit
+-- (their lists stay, shown on the account page with Leave). A person erased on request (anonymised) is never
+-- brought back: their old Google sign in is let go and a new person is made. Two sign ins at once for the same Google
+-- account or email wait for each other. A blocked person is refused. It then ends the browser's earlier session
 -- (p_old_hash), makes the new one, keeps the newest 10, and records the sign in.
 -- Refusals: SIGN_IN_BLOCKED (42501), EMAIL_TAKEN (23505, the email belongs to a person with another Google sign in).
 CREATE FUNCTION commerce.sign_in_google(
@@ -126,8 +126,7 @@ CREATE FUNCTION commerce.sign_in_google(
     p_token_hash bytea,
     p_old_hash   bytea,
     p_device     text,
-    p_visit      uuid,
-    p_fresh      boolean
+    p_visit      uuid
 ) RETURNS TABLE (customer_id uuid, is_new boolean, linked boolean)
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -145,7 +144,15 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'INVALID_ARGUMENT',
             DETAIL = 'Subject, email, token and device are all required.';
     END IF;
+    -- One at a time per Google account and per email, always in this order, so two at once never both make a person.
+    PERFORM pg_advisory_xact_lock(hashtextextended('norave.sign_in.google:' || p_subject, 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('norave.sign_in.email:' || lower(p_email), 0));
     SELECT v.id INTO v_visit FROM analytics.visits v WHERE v.id = p_visit;
+
+    -- A Google sign in of a person erased on request is let go: they start again as a new person.
+    DELETE FROM commerce.customer_identities i
+    USING commerce.customers c
+    WHERE i.provider = 'google' AND i.subject = p_subject AND c.id = i.customer_id AND c.anonymised_at IS NOT NULL;
 
     SELECT i.customer_id INTO v_customer
     FROM commerce.customer_identities i
@@ -174,6 +181,8 @@ BEGIN
             END IF;
             v_linked := true;
             DELETE FROM commerce.customer_tokens t WHERE t.customer_id = v_customer;
+            DELETE FROM commerce.customer_visitors cv WHERE cv.customer_id = v_customer;
+            UPDATE commerce.customers c SET first_visit_id = v_visit WHERE c.id = v_customer;
         ELSE
             INSERT INTO commerce.customers (email, full_name, first_visit_id)
             VALUES (p_email::public.citext, v_name, v_visit)
@@ -196,10 +205,8 @@ BEGIN
     IF p_old_hash IS NOT NULL THEN
         DELETE FROM commerce.shopper_sessions s WHERE s.token_hash = p_old_hash;
     END IF;
-    INSERT INTO commerce.shopper_sessions
-        (token_hash, customer_id, device, idle_expires_at, absolute_expires_at, fresh_at)
-    VALUES (p_token_hash, v_customer, left(p_device, 60), now() + interval '30 days', now() + interval '90 days',
-            CASE WHEN p_fresh THEN now() END);
+    INSERT INTO commerce.shopper_sessions (token_hash, customer_id, device, idle_expires_at, absolute_expires_at)
+    VALUES (p_token_hash, v_customer, left(p_device, 60), now() + interval '30 days', now() + interval '90 days');
     DELETE FROM commerce.shopper_sessions s
     WHERE s.customer_id = v_customer
       AND (s.idle_expires_at <= now() OR s.absolute_expires_at <= now()
@@ -218,7 +225,7 @@ $$;
 -- The person a session token belongs to, while the session lasts and the person is not blocked. The session is
 -- marked used, and its 30 days start again, at most once an hour, so reading pages does not write each time.
 CREATE FUNCTION commerce.session_shopper(p_token_hash bytea)
-RETURNS TABLE (customer_id uuid, session_id uuid, fresh_at timestamptz)
+RETURNS TABLE (customer_id uuid, session_id uuid)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -240,7 +247,7 @@ BEGIN
         SET last_seen_at = now(), idle_expires_at = least(now() + interval '30 days', s.absolute_expires_at)
         WHERE s.id = v_session.id;
     END IF;
-    RETURN QUERY SELECT v_session.customer_id, v_session.id, v_session.fresh_at;
+    RETURN QUERY SELECT v_session.customer_id, v_session.id;
 END;
 $$;
 -- +goose StatementEnd
@@ -265,8 +272,8 @@ $$;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
--- Ends sessions of the shopper holding this token: this one (the default), one other device (p_session), or all of
--- them (p_all). Returns how many ended.
+-- Ends sessions of the shopper holding this token: this one (the default, even when it has run out), or, only with a
+-- live session, one other device (p_session) or all of them (p_all). Returns how many ended.
 CREATE FUNCTION commerce.sign_out(p_token_hash bytea, p_session uuid DEFAULT NULL, p_all boolean DEFAULT false)
 RETURNS integer
 LANGUAGE plpgsql
@@ -277,16 +284,19 @@ DECLARE
     v_customer uuid;
     v_ended    integer;
 BEGIN
-    SELECT s.customer_id INTO v_customer FROM commerce.shopper_sessions s WHERE s.token_hash = p_token_hash;
+    IF NOT p_all AND p_session IS NULL THEN
+        DELETE FROM commerce.shopper_sessions s WHERE s.token_hash = p_token_hash;
+        GET DIAGNOSTICS v_ended = ROW_COUNT;
+        RETURN v_ended;
+    END IF;
+    SELECT s.customer_id INTO v_customer FROM commerce.session_shopper(p_token_hash) s;
     IF v_customer IS NULL THEN
         RETURN 0;
     END IF;
     IF p_all THEN
         DELETE FROM commerce.shopper_sessions s WHERE s.customer_id = v_customer;
-    ELSIF p_session IS NOT NULL THEN
-        DELETE FROM commerce.shopper_sessions s WHERE s.customer_id = v_customer AND s.id = p_session;
     ELSE
-        DELETE FROM commerce.shopper_sessions s WHERE s.token_hash = p_token_hash;
+        DELETE FROM commerce.shopper_sessions s WHERE s.customer_id = v_customer AND s.id = p_session;
     END IF;
     GET DIAGNOSTICS v_ended = ROW_COUNT;
     RETURN v_ended;
@@ -323,9 +333,10 @@ $$;
 
 -- +goose StatementBegin
 -- Deletes the account of the shopper holding this token, with their lists, devices and bag (through the foreign
--- keys). Their visits stay without a name. Asks for a fresh sign in at Google in the last 10 minutes on this device.
--- Answers: deleted, not_signed_in, not_fresh, has_orders (a person with orders is anonymised instead, from S9a).
-CREATE FUNCTION commerce.delete_shopper(p_token_hash bytea)
+-- keys). Their visits stay without a name. The shopper confirms by typing the account's email (Google cannot prove
+-- a fresh sign in: it sends no time of the last password).
+-- Answers: deleted, not_signed_in, wrong_email, has_orders (a person with orders is anonymised instead, from S9a).
+CREATE FUNCTION commerce.delete_shopper(p_token_hash bytea, p_email text)
 RETURNS text
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -333,14 +344,14 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
     v_customer uuid;
-    v_fresh    timestamptz;
 BEGIN
-    SELECT s.customer_id, s.fresh_at INTO v_customer, v_fresh FROM commerce.session_shopper(p_token_hash) s;
+    SELECT s.customer_id INTO v_customer FROM commerce.session_shopper(p_token_hash) s;
     IF v_customer IS NULL THEN
         RETURN 'not_signed_in';
     END IF;
-    IF v_fresh IS NULL OR v_fresh < now() - interval '10 minutes' THEN
-        RETURN 'not_fresh';
+    IF p_email IS NULL OR NOT EXISTS (SELECT 1 FROM commerce.customers c WHERE c.id = v_customer
+                                      AND c.email OPERATOR(public.=) btrim(p_email)::public.citext) THEN
+        RETURN 'wrong_email';
     END IF;
     IF EXISTS (SELECT 1 FROM commerce.orders o WHERE o.customer_id = v_customer) THEN
         RETURN 'has_orders';
@@ -421,45 +432,46 @@ $$;
 GRANT USAGE ON SCHEMA analytics TO order_owner;
 GRANT SELECT (id) ON analytics.visits TO order_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON commerce.customers TO order_owner;
-GRANT SELECT, INSERT, UPDATE ON commerce.customer_identities TO order_owner;
+GRANT SELECT, INSERT, UPDATE, DELETE ON commerce.customer_identities TO order_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON commerce.shopper_sessions TO order_owner;
 GRANT SELECT, INSERT, DELETE ON commerce.auth_flows TO order_owner;
 GRANT INSERT ON commerce.sign_ins TO order_owner;
 GRANT SELECT, DELETE ON commerce.customer_tokens TO order_owner;
+GRANT SELECT, DELETE ON commerce.customer_visitors TO order_owner;
 
-REVOKE ALL ON FUNCTION commerce.auth_flow_put(bytea, text, text, text, text, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION commerce.auth_flow_put(bytea, text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.auth_flow_take(bytea) FROM PUBLIC;
-REVOKE ALL ON FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.session_shopper(bytea) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.shopper_devices(bytea) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.sign_out(bytea, uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.update_shopper(bytea, text, boolean) FROM PUBLIC;
-REVOKE ALL ON FUNCTION commerce.delete_shopper(bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION commerce.delete_shopper(bytea, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.mc_end_shopper_sessions(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.mc_set_sign_in_blocked(uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.clear_ended_sign_ins() FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION commerce.auth_flow_put(bytea, text, text, text, text, boolean) TO store_api;
+GRANT EXECUTE ON FUNCTION commerce.auth_flow_put(bytea, text, text, text, text) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.auth_flow_take(bytea) TO store_api;
-GRANT EXECUTE ON FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid, boolean) TO store_api;
+GRANT EXECUTE ON FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.session_shopper(bytea) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.shopper_devices(bytea) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.sign_out(bytea, uuid, boolean) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.update_shopper(bytea, text, boolean) TO store_api;
-GRANT EXECUTE ON FUNCTION commerce.delete_shopper(bytea) TO store_api;
+GRANT EXECUTE ON FUNCTION commerce.delete_shopper(bytea, text) TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.clear_ended_sign_ins() TO store_api;
 GRANT EXECUTE ON FUNCTION commerce.mc_end_shopper_sessions(uuid) TO mc_api;
 GRANT EXECUTE ON FUNCTION commerce.mc_set_sign_in_blocked(uuid, boolean) TO mc_api;
 
 -- Ownership moves last: after it, the migrator can no longer change who may run them.
-ALTER FUNCTION commerce.auth_flow_put(bytea, text, text, text, text, boolean) OWNER TO order_owner;
+ALTER FUNCTION commerce.auth_flow_put(bytea, text, text, text, text) OWNER TO order_owner;
 ALTER FUNCTION commerce.auth_flow_take(bytea) OWNER TO order_owner;
-ALTER FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid, boolean) OWNER TO order_owner;
+ALTER FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid) OWNER TO order_owner;
 ALTER FUNCTION commerce.session_shopper(bytea) OWNER TO order_owner;
 ALTER FUNCTION commerce.shopper_devices(bytea) OWNER TO order_owner;
 ALTER FUNCTION commerce.sign_out(bytea, uuid, boolean) OWNER TO order_owner;
 ALTER FUNCTION commerce.update_shopper(bytea, text, boolean) OWNER TO order_owner;
-ALTER FUNCTION commerce.delete_shopper(bytea) OWNER TO order_owner;
+ALTER FUNCTION commerce.delete_shopper(bytea, text) OWNER TO order_owner;
 ALTER FUNCTION commerce.mc_end_shopper_sessions(uuid) OWNER TO order_owner;
 ALTER FUNCTION commerce.mc_set_sign_in_blocked(uuid, boolean) OWNER TO order_owner;
 ALTER FUNCTION commerce.clear_ended_sign_ins() OWNER TO order_owner;
@@ -487,14 +499,15 @@ GRANT UPDATE ON commerce.customers TO store_api;
 DROP FUNCTION commerce.clear_ended_sign_ins();
 DROP FUNCTION commerce.mc_set_sign_in_blocked(uuid, boolean);
 DROP FUNCTION commerce.mc_end_shopper_sessions(uuid);
-DROP FUNCTION commerce.delete_shopper(bytea);
+DROP FUNCTION commerce.delete_shopper(bytea, text);
 DROP FUNCTION commerce.update_shopper(bytea, text, boolean);
 DROP FUNCTION commerce.sign_out(bytea, uuid, boolean);
 DROP FUNCTION commerce.shopper_devices(bytea);
 DROP FUNCTION commerce.session_shopper(bytea);
-DROP FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid, boolean);
+DROP FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid);
 DROP FUNCTION commerce.auth_flow_take(bytea);
-DROP FUNCTION commerce.auth_flow_put(bytea, text, text, text, text, boolean);
+DROP FUNCTION commerce.auth_flow_put(bytea, text, text, text, text);
+REVOKE SELECT, DELETE ON commerce.customer_visitors FROM order_owner;
 REVOKE SELECT, DELETE ON commerce.customer_tokens FROM order_owner;
 REVOKE SELECT, INSERT, UPDATE, DELETE ON commerce.customers FROM order_owner;
 REVOKE SELECT (id) ON analytics.visits FROM order_owner;

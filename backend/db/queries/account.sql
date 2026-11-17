@@ -4,21 +4,21 @@
 -- name: PutAuthFlow :exec
 SELECT commerce.auth_flow_put(
     sqlc.arg(secret_hash)::bytea, sqlc.arg(state)::text, sqlc.arg(nonce)::text, sqlc.arg(verifier)::text,
-    sqlc.arg(next_path)::text, sqlc.arg(fresh)::boolean);
+    sqlc.arg(next_path)::text);
 
 -- name: TakeAuthFlow :one
 SELECT f.state::text AS state, f.nonce::text AS nonce, f.verifier::text AS verifier,
-       f.next_path::text AS next_path, f.fresh::boolean AS fresh
+       f.next_path::text AS next_path
 FROM commerce.auth_flow_take(sqlc.arg(secret_hash)::bytea) AS f;
 
 -- name: SignInGoogle :one
 SELECT s.customer_id::uuid AS customer_id, s.is_new::boolean AS is_new, s.linked::boolean AS linked
 FROM commerce.sign_in_google(
     sqlc.arg(subject)::text, sqlc.arg(email)::text, sqlc.arg(name)::text, sqlc.arg(token_hash)::bytea,
-    sqlc.narg(old_hash)::bytea, sqlc.arg(device)::text, sqlc.narg(visit_id)::uuid, sqlc.arg(fresh)::boolean) AS s;
+    sqlc.narg(old_hash)::bytea, sqlc.arg(device)::text, sqlc.narg(visit_id)::uuid) AS s;
 
 -- name: SessionShopper :one
-SELECT s.customer_id::uuid AS customer_id, s.session_id::uuid AS session_id, s.fresh_at::timestamptz AS fresh_at
+SELECT s.customer_id::uuid AS customer_id, s.session_id::uuid AS session_id
 FROM commerce.session_shopper(sqlc.arg(token_hash)::bytea) AS s;
 
 -- name: ShopperDevices :many
@@ -33,7 +33,7 @@ SELECT commerce.sign_out(sqlc.arg(token_hash)::bytea, sqlc.narg(session_id)::uui
 SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, sqlc.narg(name)::text, sqlc.narg(contact_ok)::boolean)::boolean AS updated;
 
 -- name: DeleteShopper :one
-SELECT commerce.delete_shopper(sqlc.arg(token_hash)::bytea)::text AS result;
+SELECT commerce.delete_shopper(sqlc.arg(token_hash)::bytea, sqlc.arg(email)::text)::text AS result;
 
 -- name: ClearEndedSignIns :one
 SELECT commerce.clear_ended_sign_ins()::int AS cleared;

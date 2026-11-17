@@ -193,7 +193,6 @@ type CommerceAuthFlow struct {
 	Nonce      string             `json:"nonce"`
 	Verifier   string             `json:"verifier"`
 	NextPath   string             `json:"next_path"`
-	Fresh      bool               `json:"fresh"`
 	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
 }
 
@@ -342,7 +341,6 @@ type CommerceShopperSession struct {
 	LastSeenAt        pgtype.Timestamptz `json:"last_seen_at"`
 	IdleExpiresAt     pgtype.Timestamptz `json:"idle_expires_at"`
 	AbsoluteExpiresAt pgtype.Timestamptz `json:"absolute_expires_at"`
-	FreshAt           pgtype.Timestamptz `json:"fresh_at"`
 }
 
 type CommerceSignIn struct {

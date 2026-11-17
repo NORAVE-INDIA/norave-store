@@ -123,7 +123,7 @@ func (m *memStore) Update(_ context.Context, h []byte, name *string, batch *bool
 	return true, nil
 }
 
-func (m *memStore) Delete(context.Context, []byte) (string, error) { return "not_fresh", nil }
+func (m *memStore) Delete(context.Context, []byte, string) (string, error) { return "wrong_email", nil }
 
 func (m *memStore) VisitKnown(context.Context, string) (bool, error) { return true, nil }
 
@@ -181,7 +181,7 @@ func visitGoogle(t *testing.T, authURL string) (code, state string) {
 func (r *rig) signIn(t *testing.T, next, old string) (Finished, error) {
 	t.Helper()
 	ctx := context.Background()
-	st, err := r.svc.Start(ctx, next, false)
+	st, err := r.svc.Start(ctx, next)
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -254,7 +254,7 @@ func TestGoogleAnswersThatAreRefused(t *testing.T) {
 func TestTheFlowIsTakenOnceAndMustMatch(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
-	st, err := r.svc.Start(ctx, "/", false)
+	st, err := r.svc.Start(ctx, "/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestTheFlowIsTakenOnceAndMustMatch(t *testing.T) {
 	if _, err := r.svc.Finish(ctx, FinishIn{FlowSecret: st.FlowSecret, Code: code, State: state}); !errors.Is(err, ErrFlowGone) {
 		t.Fatalf("a reused flow = %v", err)
 	}
-	other, err := r.svc.Start(ctx, "/", false)
+	other, err := r.svc.Start(ctx, "/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestSignInIsOffWithoutKeys(t *testing.T) {
 	if r.svc.Enabled(context.Background()) {
 		t.Fatal("no keys should mean sign in is off")
 	}
-	if _, err := r.svc.Start(context.Background(), "/", false); !errors.Is(err, ErrOff) {
+	if _, err := r.svc.Start(context.Background(), "/"); !errors.Is(err, ErrOff) {
 		t.Fatalf("start without keys = %v", err)
 	}
 }
@@ -332,6 +332,9 @@ func TestSafeNext(t *testing.T) {
 		"/sign-in?next=/x":             "/",
 		"/account":                     "/account",
 		"/a\nb":                        "/",
+		"/%2F/elsewhere.example":       "/",
+		"/%5celsewhere.example":        "/",
+		"/x%0d%0aSet-Cookie:a=b":       "/",
 		"products":                     "/",
 		"/" + strings.Repeat("a", 300): "/",
 	} {

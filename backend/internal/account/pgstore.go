@@ -38,7 +38,7 @@ func timeOf(t pgtype.Timestamptz) time.Time {
 // PutAuthFlow keeps a sign in flow for 10 minutes.
 func (s PGStore) PutAuthFlow(ctx context.Context, secretHash []byte, f Flow) error {
 	return s.q().PutAuthFlow(ctx, dbq.PutAuthFlowParams{SecretHash: secretHash, State: f.State, Nonce: f.Nonce,
-		Verifier: f.Verifier, NextPath: f.Next, Fresh: f.Fresh})
+		Verifier: f.Verifier, NextPath: f.Next})
 }
 
 // TakeAuthFlow takes a flow once.
@@ -50,13 +50,13 @@ func (s PGStore) TakeAuthFlow(ctx context.Context, secretHash []byte) (Flow, err
 	if err != nil {
 		return Flow{}, err
 	}
-	return Flow{State: r.State, Nonce: r.Nonce, Verifier: r.Verifier, Next: r.NextPath, Fresh: r.Fresh}, nil
+	return Flow{State: r.State, Nonce: r.Nonce, Verifier: r.Verifier, Next: r.NextPath}, nil
 }
 
 // SignInGoogle signs the person in, turning the function's refusals into ErrBlocked and ErrEmailTaken.
 func (s PGStore) SignInGoogle(ctx context.Context, in SignIn) (SignedIn, error) {
 	p := dbq.SignInGoogleParams{Subject: in.Subject, Email: in.Email, Name: in.Name, TokenHash: in.TokenHash,
-		OldHash: in.OldHash, Device: in.Device, Fresh: in.Fresh}
+		OldHash: in.OldHash, Device: in.Device}
 	if in.Visit != "" {
 		p.VisitID = uid(in.Visit)
 	}
@@ -68,6 +68,10 @@ func (s PGStore) SignInGoogle(ctx context.Context, in SignIn) (SignedIn, error) 
 			case "SIGN_IN_BLOCKED":
 				return SignedIn{}, ErrBlocked
 			case "EMAIL_TAKEN":
+				return SignedIn{}, ErrEmailTaken
+			}
+			// Two people's first sign ins with one email at the very same moment: the second finds it taken.
+			if pe.Code == "23505" && pe.ConstraintName == "customers_email_key" {
 				return SignedIn{}, ErrEmailTaken
 			}
 		}
@@ -85,8 +89,7 @@ func (s PGStore) SessionShopper(ctx context.Context, tokenHash []byte) (Session,
 	if err != nil {
 		return Session{}, err
 	}
-	return Session{CustomerID: visits.FormatUUID(r.CustomerID), SessionID: visits.FormatUUID(r.SessionID),
-		FreshAt: timeOf(r.FreshAt)}, nil
+	return Session{CustomerID: visits.FormatUUID(r.CustomerID), SessionID: visits.FormatUUID(r.SessionID)}, nil
 }
 
 // Shopper is the person's details for the account page.
@@ -136,8 +139,8 @@ func (s PGStore) Update(ctx context.Context, tokenHash []byte, name *string, bat
 }
 
 // Delete removes the account and says how it went.
-func (s PGStore) Delete(ctx context.Context, tokenHash []byte) (string, error) {
-	return s.q().DeleteShopper(ctx, tokenHash)
+func (s PGStore) Delete(ctx context.Context, tokenHash []byte, email string) (string, error) {
+	return s.q().DeleteShopper(ctx, dbq.DeleteShopperParams{TokenHash: tokenHash, Email: email})
 }
 
 // VisitKnown says whether the store counted this visit.

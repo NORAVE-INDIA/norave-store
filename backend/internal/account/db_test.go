@@ -67,11 +67,11 @@ func (r *dbRig) token(t *testing.T) (string, []byte) {
 	return tok, HashToken(tok)
 }
 
-func (r *dbRig) signIn(t *testing.T, subject, email string, fresh bool) (SignedIn, string) {
+func (r *dbRig) signIn(t *testing.T, subject, email string) (SignedIn, string) {
 	t.Helper()
 	tok, h := r.token(t)
 	got, err := r.store.SignInGoogle(context.Background(), SignIn{Subject: r.tag + subject, Email: email, Name: "Test Shopper",
-		TokenHash: h, Device: "Mac, Safari", Fresh: fresh})
+		TokenHash: h, Device: "Mac, Safari"})
 	if err != nil {
 		t.Fatalf("sign in %s: %v", subject, err)
 	}
@@ -86,11 +86,11 @@ func refused(err error) bool {
 func TestDBSignInMakesOnePersonAndFindsThemAgain(t *testing.T) {
 	r := newDBRig(t)
 	ctx := context.Background()
-	first, tok := r.signIn(t, "a", r.email("a"), false)
+	first, tok := r.signIn(t, "a", r.email("a"))
 	if !first.IsNew || first.Linked {
 		t.Fatalf("first = %+v", first)
 	}
-	again, _ := r.signIn(t, "a", strings.ToUpper(r.email("a")), false)
+	again, _ := r.signIn(t, "a", strings.ToUpper(r.email("a")))
 	if again.IsNew || again.CustomerID != first.CustomerID {
 		t.Fatalf("second sign in = %+v, want the same person", again)
 	}
@@ -119,7 +119,15 @@ func TestDBSignInLinksANotifyMePersonAndEndsTheirTokens(t *testing.T) {
 	if _, err := r.pool.Exec(ctx, `INSERT INTO commerce.customer_tokens (token_hash, customer_id, expires_at) VALUES ($1, $2, now() + interval '1 day')`, h, id); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := r.signIn(t, "n", strings.ToUpper(r.email("n")), false)
+	visitor := "test-acct-visitor-" + r.tag[len("test-acct-"):] + "-abcdef"
+	if _, err := r.pool.Exec(ctx, `INSERT INTO commerce.customer_visitors (visitor_id, customer_id) VALUES ($1, $2)`, visitor, id); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := r.signIn(t, "n", strings.ToUpper(r.email("n")))
+	var links int
+	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_visitors WHERE customer_id = $1`, id).Scan(&links); err != nil || links != 0 {
+		t.Fatalf("device links someone else could have made are still there: %d, %v", links, err)
+	}
 	if got.CustomerID != id || !got.Linked || got.IsNew {
 		t.Fatalf("sign in = %+v, want the Notify me person %s linked", got, id)
 	}
@@ -138,7 +146,7 @@ func TestDBSignInLinksANotifyMePersonAndEndsTheirTokens(t *testing.T) {
 func TestDBBlockFromMissionControl(t *testing.T) {
 	r := newDBRig(t)
 	ctx := context.Background()
-	got, tok := r.signIn(t, "b", r.email("b"), false)
+	got, tok := r.signIn(t, "b", r.email("b"))
 	var changed bool
 	if err := r.peer.QueryRow(ctx, `SELECT commerce.mc_set_sign_in_blocked($1, true)`, got.CustomerID).Scan(&changed); err != nil || !changed {
 		t.Fatalf("block = %v, %v", changed, err)
@@ -153,7 +161,7 @@ func TestDBBlockFromMissionControl(t *testing.T) {
 	if err := r.peer.QueryRow(ctx, `SELECT commerce.mc_set_sign_in_blocked($1, false)`, got.CustomerID).Scan(&changed); err != nil || !changed {
 		t.Fatalf("unblock = %v, %v", changed, err)
 	}
-	r.signIn(t, "b", r.email("b"), false)
+	r.signIn(t, "b", r.email("b"))
 	var ended int
 	if err := r.peer.QueryRow(ctx, `SELECT commerce.mc_end_shopper_sessions($1)`, got.CustomerID).Scan(&ended); err != nil || ended != 1 {
 		t.Fatalf("sign out everywhere from Mission Control = %d, %v", ended, err)
@@ -163,7 +171,7 @@ func TestDBBlockFromMissionControl(t *testing.T) {
 func TestDBWhoMayReadWhat(t *testing.T) {
 	r := newDBRig(t)
 	ctx := context.Background()
-	got, _ := r.signIn(t, "w", r.email("w"), false)
+	got, _ := r.signIn(t, "w", r.email("w"))
 	for _, q := range []string{
 		`SELECT count(*) FROM commerce.shopper_sessions`,
 		`SELECT count(*) FROM commerce.customer_identities`,
@@ -222,9 +230,9 @@ func TestDBFlowIsTakenOnce(t *testing.T) {
 func TestDBDevicesAndSignOutStayWithTheirOwner(t *testing.T) {
 	r := newDBRig(t)
 	ctx := context.Background()
-	a, tokA1 := r.signIn(t, "d", r.email("d"), false)
-	_, tokA2 := r.signIn(t, "d", r.email("d"), false)
-	_, tokB := r.signIn(t, "e", r.email("e"), false)
+	a, tokA1 := r.signIn(t, "d", r.email("d"))
+	_, tokA2 := r.signIn(t, "d", r.email("d"))
+	_, tokB := r.signIn(t, "e", r.email("e"))
 	list, err := r.store.Devices(ctx, HashToken(tokA1))
 	if err != nil || len(list) != 2 {
 		t.Fatalf("devices = %+v, %v", list, err)
@@ -255,22 +263,104 @@ func TestDBDevicesAndSignOutStayWithTheirOwner(t *testing.T) {
 	}
 }
 
-func TestDBDeleteAsksForAFreshSignIn(t *testing.T) {
+func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	r := newDBRig(t)
 	ctx := context.Background()
-	old, tok := r.signIn(t, "x", r.email("x"), false)
-	if res, err := r.store.Delete(ctx, HashToken(tok)); err != nil || res != "not_fresh" {
-		t.Fatalf("delete without a fresh sign in = %q, %v", res, err)
+	got, tok := r.signIn(t, "x", r.email("x"))
+	if res, err := r.store.Delete(ctx, HashToken(tok), "someone-else@account.invalid"); err != nil || res != "wrong_email" {
+		t.Fatalf("delete with another email = %q, %v", res, err)
 	}
-	_, fresh := r.signIn(t, "x", r.email("x"), true)
-	if res, err := r.store.Delete(ctx, HashToken(fresh)); err != nil || res != "deleted" {
+	if res, err := r.store.Delete(ctx, HashToken(tok), "  "+strings.ToUpper(r.email("x"))+" "); err != nil || res != "deleted" {
 		t.Fatalf("delete = %q, %v", res, err)
 	}
-	if _, err := r.store.Shopper(ctx, old.CustomerID); !errors.Is(err, errNoSuchPerson) {
+	if _, err := r.store.Shopper(ctx, got.CustomerID); !errors.Is(err, errNoSuchPerson) {
 		t.Fatalf("the person is still there: %v", err)
 	}
 	var left int
-	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_identities WHERE customer_id = $1`, old.CustomerID).Scan(&left); err != nil || left != 0 {
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_identities WHERE customer_id = $1`, got.CustomerID).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("Google sign ins left = %d, %v", left, err)
+	}
+}
+
+func TestDBAnErasedPersonIsNeverBroughtBack(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	old, _ := r.signIn(t, "z", r.email("z"))
+	if _, err := r.pool.Exec(ctx, `UPDATE commerce.customers SET anonymised_at = now(), email = NULL WHERE id = $1`, old.CustomerID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = r.pool.Exec(context.Background(), `DELETE FROM commerce.customers WHERE id = $1`, old.CustomerID)
+	})
+	again, tok := r.signIn(t, "z", r.email("z"))
+	if again.CustomerID == old.CustomerID || !again.IsNew {
+		t.Fatalf("sign in after erasure = %+v, want a new person", again)
+	}
+	var email *string
+	if err := r.pool.QueryRow(ctx, `SELECT email::text FROM commerce.customers WHERE id = $1`, old.CustomerID).Scan(&email); err != nil || email != nil {
+		t.Fatalf("the erased row got an email back: %v, %v", email, err)
+	}
+	if _, err := r.store.SessionShopper(ctx, HashToken(tok)); err != nil {
+		t.Fatalf("the new person's session = %v", err)
+	}
+}
+
+func TestDBAnEndedSessionCannotSignOutOtherDevices(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	_, old := r.signIn(t, "o", r.email("o"))
+	_, live := r.signIn(t, "o", r.email("o"))
+	// Make the first session run out, as the clock would. Only the migrator, which owns the table, may.
+	owner, err := pgx.Connect(ctx, os.Getenv("MIGRATION_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = owner.Close(ctx) }()
+	if _, err := owner.Exec(ctx, `UPDATE commerce.shopper_sessions SET idle_expires_at = now() - interval '1 minute' WHERE token_hash = $1`, HashToken(old)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := r.store.SignOut(ctx, HashToken(old), "", true); err != nil || n != 0 {
+		t.Fatalf("an ended session signed out everywhere: %d, %v", n, err)
+	}
+	if _, err := r.store.SessionShopper(ctx, HashToken(live)); err != nil {
+		t.Fatalf("the other device was signed out: %v", err)
+	}
+	if n, err := r.store.SignOut(ctx, HashToken(old), "", false); err != nil || n != 1 {
+		t.Fatalf("ending the run out session itself = %d, %v", n, err)
+	}
+}
+
+func TestDBManySignInsAtOnceMakeOnePerson(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	const n = 12
+	errs := make(chan error, n)
+	ids := make(chan string, n)
+	for range n {
+		go func() {
+			tok, err := randomToken()
+			if err != nil {
+				errs <- err
+				return
+			}
+			got, err := r.store.SignInGoogle(ctx, SignIn{Subject: r.tag + "race", Email: r.email("race"), TokenHash: HashToken(tok), Device: "Mac"})
+			errs <- err
+			ids <- got.CustomerID
+		}()
+	}
+	seen := map[string]bool{}
+	for range n {
+		if err := <-errs; err != nil {
+			t.Errorf("a sign in at the same moment failed: %v", err)
+		}
+	}
+	close(ids)
+	for id := range ids {
+		if id != "" {
+			seen[id] = true
+		}
+	}
+	if len(seen) != 1 {
+		t.Fatalf("people made = %d, want 1", len(seen))
 	}
 }

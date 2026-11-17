@@ -143,7 +143,13 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.OriginSecret != "" && len(c.OriginSecret) < minOriginSecret {
 		errs = append(errs, fmt.Errorf("ORIGIN_SECRET must be at least %d characters", minOriginSecret))
 	}
-	if c.IsDev() {
+	// A development run is only ever on this computer: never on Cloud Run (K_SERVICE is set there) and never behind the
+	// Worker (ORIGIN_SECRET). So a missing APP_ENV in production can never open the stand-in Google or the local keys.
+	localDev := c.IsDev() && strings.TrimSpace(getenv("K_SERVICE")) == "" && c.OriginSecret == ""
+	if c.IsDev() && !localDev {
+		errs = append(errs, fmt.Errorf("APP_ENV is development but this is not a local run: set APP_ENV to staging or production"))
+	}
+	if localDev {
 		c.GoogleDevClientID = strings.TrimSpace(getenv("GOOGLE_OAUTH_CLIENT_ID"))
 		c.GoogleDevClientSecret = strings.TrimSpace(getenv("GOOGLE_OAUTH_CLIENT_SECRET"))
 		if u, err := url.Parse(c.GoogleIssuer); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
@@ -153,6 +159,10 @@ func Load(getenv func(string) string) (Config, error) {
 		errs = append(errs, fmt.Errorf("GOOGLE_ISSUER must be %s outside development", GoogleAccounts))
 	}
 	if !c.IsDev() {
+		// The Google sign in return address is built from it, so it must be the store's own https address.
+		if u, err := url.Parse(c.PublicBaseURL); err != nil || u.Scheme != "https" || u.Host == "" {
+			errs = append(errs, fmt.Errorf("PUBLIC_BASE_URL must be the store's https address outside development"))
+		}
 		if c.OriginSecret == "" {
 			errs = append(errs, fmt.Errorf("ORIGIN_SECRET is required outside development"))
 		}
