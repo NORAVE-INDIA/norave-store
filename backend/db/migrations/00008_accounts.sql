@@ -425,7 +425,7 @@ GRANT SELECT, INSERT, UPDATE ON commerce.customer_identities TO order_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON commerce.shopper_sessions TO order_owner;
 GRANT SELECT, INSERT, DELETE ON commerce.auth_flows TO order_owner;
 GRANT INSERT ON commerce.sign_ins TO order_owner;
-GRANT DELETE ON commerce.customer_tokens TO order_owner;
+GRANT SELECT, DELETE ON commerce.customer_tokens TO order_owner;
 
 REVOKE ALL ON FUNCTION commerce.auth_flow_put(bytea, text, text, text, text, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION commerce.auth_flow_take(bytea) FROM PUBLIC;
@@ -465,12 +465,13 @@ ALTER FUNCTION commerce.mc_set_sign_in_blocked(uuid, boolean) OWNER TO order_own
 ALTER FUNCTION commerce.clear_ended_sign_ins() OWNER TO order_owner;
 
 -- The store's login reaches sessions, sign ins and flows only through the functions above. It may still read a
--- person (the account page shows their name and email) and change only the columns Notify me fills in; the account
--- columns move only through the functions.
+-- person (the account page shows their name and email) and change only the columns Notify me fills in, plus
+-- anonymised_at (anonymising a person on request stays the store's job); the account columns, the name and a block
+-- move only through the functions.
 REVOKE ALL ON commerce.customer_identities, commerce.shopper_sessions, commerce.auth_flows, commerce.sign_ins
     FROM store_api;
 REVOKE UPDATE ON commerce.customers FROM store_api;
-GRANT UPDATE (phone, email, contact_ok, first_visit_id) ON commerce.customers TO store_api;
+GRANT UPDATE (phone, email, contact_ok, first_visit_id, anonymised_at) ON commerce.customers TO store_api;
 
 -- Mission Control reads what it shows: never a token hash, a flow, or Google's account number.
 REVOKE ALL ON commerce.customer_identities, commerce.shopper_sessions, commerce.auth_flows FROM mc_api;
@@ -481,7 +482,7 @@ GRANT SELECT (customer_id) ON commerce.bags TO mc_api;
 
 -- +goose Down
 REVOKE SELECT (customer_id) ON commerce.bags FROM mc_api;
-REVOKE UPDATE (phone, email, contact_ok, first_visit_id) ON commerce.customers FROM store_api;
+REVOKE UPDATE (phone, email, contact_ok, first_visit_id, anonymised_at) ON commerce.customers FROM store_api;
 GRANT UPDATE ON commerce.customers TO store_api;
 DROP FUNCTION commerce.clear_ended_sign_ins();
 DROP FUNCTION commerce.mc_set_sign_in_blocked(uuid, boolean);
@@ -494,7 +495,7 @@ DROP FUNCTION commerce.session_shopper(bytea);
 DROP FUNCTION commerce.sign_in_google(text, text, text, bytea, bytea, text, uuid, boolean);
 DROP FUNCTION commerce.auth_flow_take(bytea);
 DROP FUNCTION commerce.auth_flow_put(bytea, text, text, text, text, boolean);
-REVOKE DELETE ON commerce.customer_tokens FROM order_owner;
+REVOKE SELECT, DELETE ON commerce.customer_tokens FROM order_owner;
 REVOKE SELECT, INSERT, UPDATE, DELETE ON commerce.customers FROM order_owner;
 REVOKE SELECT (id) ON analytics.visits FROM order_owner;
 REVOKE USAGE ON SCHEMA analytics FROM order_owner;
