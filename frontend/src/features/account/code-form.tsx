@@ -91,7 +91,7 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
       className="flex w-full flex-col gap-4 text-left"
     >
       <p className="text-sm text-pretty text-muted-foreground">
-        We sent a six digit code to <span className="break-all text-foreground">{email}</span>. It works once, for ten minutes.
+        We sent a six digit code to <span className="break-words text-foreground">{email}</span>. It works once, for ten minutes.
       </p>
       <div className="flex flex-col gap-3">
         <label htmlFor={fieldId} className={FIELD_LABEL}>

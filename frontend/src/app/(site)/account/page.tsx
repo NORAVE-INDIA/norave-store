@@ -56,8 +56,8 @@ export default async function AccountPage() {
       <div className="mt-10 grid max-w-2xl gap-14 md:mt-14">
         <LabelledBlock id="details" title="Your details">
           <div className="flex flex-col gap-1">
-            <p className="break-all text-base text-foreground">{me.email}</p>
-            <p className="text-sm text-muted-foreground">Your email comes from your Google account, so it changes there.</p>
+            <p className="break-words text-base text-foreground">{me.email}</p>
+            <p className="text-sm text-muted-foreground">This is the email you sign in with and receive your codes at.</p>
           </div>
           <div className="mt-4">
             <DetailsForm name={me.name} batchEmails={me.batch_emails} mode={{ kind: "account" }} />

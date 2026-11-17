@@ -54,15 +54,25 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
             {SIGN_IN_PROBLEMS[shown]}
           </p>
         ) : null}
-        {google ? <GoogleButton next={next} /> : null}
-        {google && ways.email ? (
-          <p className="flex w-full items-center gap-4 text-xs text-muted-foreground" aria-hidden>
-            <span className="h-px flex-1 bg-border" />
-            or
-            <span className="h-px flex-1 bg-border" />
-          </p>
+        {google && !ways.email ? <GoogleButton next={next} /> : null}
+        {ways.email ? (
+          <EmailSignIn
+            next={next}
+            lead={!google}
+            before={
+              google ? (
+                <>
+                  <GoogleButton next={next} />
+                  <p className="flex w-full items-center gap-4 text-xs text-muted-foreground" aria-hidden>
+                    <span className="h-px flex-1 bg-border" />
+                    or
+                    <span className="h-px flex-1 bg-border" />
+                  </p>
+                </>
+              ) : null
+            }
+          />
         ) : null}
-        {ways.email ? <EmailSignIn next={next} lead={!google} /> : null}
         {app && ways.google && ways.email ? (
           <p className="text-xs text-pretty text-muted-foreground">
             <MarkdownLine text={ACCOUNT_WORDS.inAppEmailLine.replace("{app}", app.app ?? "this app")} />

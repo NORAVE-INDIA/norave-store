@@ -163,7 +163,7 @@ func codeMail(to, code string) Mail {
 		`<div style="border-top:1px solid #000000;width:32px;margin:0 auto 40px"></div>` +
 		`<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">Good to see you.</p>` +
 		`<p style="margin:0 0 28px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">Here is your code to continue.</p>` +
-		`<p style="margin:0 0 28px;font-size:34px;letter-spacing:0.3em;text-align:center">` + c + `</p>` +
+		`<p style="margin:0 0 28px;` + sans + `font-size:34px;font-weight:300;letter-spacing:0.32em;font-variant-numeric:lining-nums tabular-nums;text-align:center">` + c + `</p>` +
 		`<p style="margin:0 0 12px;` + sans + `font-size:14px;line-height:1.7;color:#000000;text-align:center">Enter it on the page you came from. It is for you alone, works once, and stays valid for ten minutes.</p>` +
 		`<p style="margin:0 0 48px;` + sans + `font-size:13px;line-height:1.7;color:#7a7a7a;text-align:center">If you did not ask for this code, there is nothing you need to do. No one can sign in without it.</p>` +
 		`<div style="border-top:1px solid #e5e5e5;margin:0 0 24px"></div>` +

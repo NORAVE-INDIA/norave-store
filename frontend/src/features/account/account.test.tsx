@@ -55,6 +55,15 @@ describe("welcome", () => {
     expect(call(fetchMock)).toEqual({ path: "/api/account", method: "PATCH", body: { batch_emails: true } });
   });
 
+  it("lets an account made by email code go on without a name", async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DetailsForm name="" batchEmails={false} mode={{ kind: "welcome", next: "/" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(replace).toHaveBeenCalledWith("/");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("offers Skip for now when saving failed", async () => {
     vi.stubGlobal("fetch", answer(503, { error: { code: "UNAVAILABLE", message: "Your account could not be reached just now. Please try again." } }));
     render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "welcome", next: "/" }} />);

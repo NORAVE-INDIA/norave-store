@@ -28,9 +28,10 @@ function afterSignIn(done: CodeDone) {
  * 2. a password, or "Email me a code instead" (an empty password sends a code too);
  * 3. the six digit code;
  * 4. for an account with no password, "Set a password for next time?" (Not now goes straight on).
- * A new account goes to the welcome after the code.
+ * A new account goes to the welcome after the code. `before` (Continue with Google and the "or" line) shows only on the
+ * first step: once the shopper chose email, it would only distract.
  */
-export function EmailSignIn({ next, lead }: { next: string; lead: boolean }) {
+export function EmailSignIn({ next, lead, before }: { next: string; lead: boolean; before?: React.ReactNode }) {
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -136,7 +137,7 @@ export function EmailSignIn({ next, lead }: { next: string; lead: boolean }) {
           className="flex flex-col gap-4"
         >
           <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm text-muted-foreground">
-            <span className="break-all text-foreground">{email.trim()}</span>
+            <span className="break-words text-foreground">{email.trim()}</span>
             <button type="button" onClick={() => setStep("email")} className={TEXT_BUTTON}>
               Change
             </button>
@@ -203,10 +204,13 @@ export function EmailSignIn({ next, lead }: { next: string; lead: boolean }) {
   );
 
   return (
-    <LazyMotion features={domAnimation}>
-      <AnimatePresence mode="wait" initial={false}>
-        {view}
-      </AnimatePresence>
-    </LazyMotion>
+    <>
+      {step === "email" ? before : null}
+      <LazyMotion features={domAnimation}>
+        <AnimatePresence mode="wait" initial={false}>
+          {view}
+        </AnimatePresence>
+      </LazyMotion>
+    </>
   );
 }

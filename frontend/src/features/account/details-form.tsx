@@ -45,13 +45,15 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
 
   const submit = async () => {
     const clean = name.trim().replace(/\s+/g, " ");
-    if (!clean) {
+    // On the welcome a name is optional (someone who signed up by email code has none yet); on the account page a
+    // name, once there, cannot be emptied.
+    if (!clean && !(welcome && !saved.name)) {
       setNameError("Please write a name, so we know what to call you.");
       return;
     }
     setNameError("");
     const change: { name?: string; batch_emails?: boolean } = {};
-    if (clean !== saved.name) change.name = clean;
+    if (clean && clean !== saved.name) change.name = clean;
     if (batch !== saved.batch) change.batch_emails = batch;
     if (!change.name && change.batch_emails === undefined) {
       if (welcome) goOn();
