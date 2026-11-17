@@ -23,7 +23,8 @@ import (
 // Person is who signs in at the stand-in.
 type Person struct {
 	Subject, Email, Name string
-	Unverified           bool // email_verified false
+	Picture              string // the profile photo address; left out of the token when empty
+	Unverified           bool   // email_verified false
 }
 
 // Tamper makes the next ID tokens wrong in one way, for the refusal tests.
@@ -196,6 +197,9 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		"iss": s.Issuer, "aud": g.clientID, "sub": g.person.Subject, "email": g.person.Email,
 		"email_verified": !g.person.Unverified, "name": g.person.Name, "nonce": g.nonce,
 		"iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "auth_time": g.authTime.Unix(),
+	}
+	if g.person.Picture != "" {
+		claims["picture"] = g.person.Picture
 	}
 	if s.Tamper.Audience != "" {
 		claims["aud"] = s.Tamper.Audience

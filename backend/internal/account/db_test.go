@@ -128,8 +128,10 @@ func TestDBSignInLinksANotifyMePersonAndEndsTheirTokens(t *testing.T) {
 	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_visitors WHERE customer_id = $1`, id).Scan(&links); err != nil || links != 0 {
 		t.Fatalf("device links someone else could have made are still there: %d, %v", links, err)
 	}
-	if got.CustomerID != id || !got.Linked || got.IsNew {
-		t.Fatalf("sign in = %+v, want the Notify me person %s linked", got, id)
+	// The Notify me person becomes an account here for the first time, so it counts as new (the welcome shows and
+	// Live says "signed up"), and it is the same person, linked.
+	if got.CustomerID != id || !got.Linked || !got.IsNew {
+		t.Fatalf("sign in = %+v, want the Notify me person %s linked as a new account", got, id)
 	}
 	var tokens int
 	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_tokens WHERE customer_id = $1`, id).Scan(&tokens); err != nil || tokens != 0 {

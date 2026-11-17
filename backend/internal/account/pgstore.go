@@ -57,6 +57,9 @@ func (s PGStore) TakeAuthFlow(ctx context.Context, secretHash []byte) (Flow, err
 func (s PGStore) SignInGoogle(ctx context.Context, in SignIn) (SignedIn, error) {
 	p := dbq.SignInGoogleParams{Subject: in.Subject, Email: in.Email, Name: in.Name, TokenHash: in.TokenHash,
 		OldHash: in.OldHash, Device: in.Device}
+	if in.Photo != "" {
+		p.Photo = &in.Photo
+	}
 	if in.Visit != "" {
 		p.VisitID = uid(in.Visit)
 	}
@@ -101,7 +104,7 @@ func (s PGStore) Shopper(ctx context.Context, customerID string) (Shopper, error
 	if err != nil {
 		return Shopper{}, fmt.Errorf("read the shopper: %w", err)
 	}
-	out := Shopper{Name: r.Name, Email: r.Email, BatchEmails: r.ContactOk}
+	out := Shopper{Name: r.Name, Email: r.Email, BatchEmails: r.ContactOk, Photo: r.Photo}
 	if r.SignedUpAt.Valid {
 		t := r.SignedUpAt.Time
 		out.SignedUpAt = &t
@@ -174,4 +177,64 @@ func ClearEnded(ctx context.Context, q interface {
 		return 0, fmt.Errorf("clear ended sign ins: %w", err)
 	}
 	return int(n), nil
+}
+
+// PutEmailCode keeps a sign in code; false when the hourly limit for the email is reached (send nothing).
+func (s PGStore) PutEmailCode(ctx context.Context, secretHash []byte, email string, codeHash []byte, next string) (bool, error) {
+	return s.q().PutEmailCode(ctx, dbq.PutEmailCodeParams{SecretHash: secretHash, Email: email, CodeHash: codeHash, NextPath: next})
+}
+
+// SignInEmailCode signs in with a code: ok, wrong, expired or blocked.
+func (s PGStore) SignInEmailCode(ctx context.Context, in CodeSignIn) (CodeSignedIn, error) {
+	p := dbq.SignInEmailCodeParams{SecretHash: in.SecretHash, CodeHash: in.CodeHash, TokenHash: in.TokenHash,
+		OldHash: in.OldHash, Device: in.Device}
+	if in.Visit != "" {
+		p.VisitID = uid(in.Visit)
+	}
+	r, err := s.q().SignInEmailCode(ctx, p)
+	if err != nil {
+		return CodeSignedIn{}, err
+	}
+	out := CodeSignedIn{Result: r.Result, IsNew: r.IsNew, Next: r.NextPath, HasPassword: r.HasPassword}
+	if r.CustomerID.Valid {
+		out.CustomerID = visits.FormatUUID(r.CustomerID)
+	}
+	return out, nil
+}
+
+// PasswordLookup reads an email's password hash ("" when none) and its recent wrong tries.
+func (s PGStore) PasswordLookup(ctx context.Context, email string) (PasswordLook, error) {
+	r, err := s.q().PasswordLookup(ctx, email)
+	if err != nil {
+		return PasswordLook{}, err
+	}
+	return PasswordLook{Hash: r.Hash, RecentWrong: int(r.RecentWrong)}, nil
+}
+
+// PasswordWrong counts one wrong password for the email.
+func (s PGStore) PasswordWrong(ctx context.Context, email string) error {
+	return s.q().PasswordWrong(ctx, email)
+}
+
+// SignInPassword signs in with a checked password: ok, changed or blocked.
+func (s PGStore) SignInPassword(ctx context.Context, in PasswordSignInRow) (string, error) {
+	p := dbq.SignInPasswordParams{Email: in.Email, Hash: in.Hash, TokenHash: in.TokenHash, OldHash: in.OldHash, Device: in.Device}
+	if in.Visit != "" {
+		p.VisitID = uid(in.Visit)
+	}
+	return s.q().SignInPassword(ctx, p)
+}
+
+// SetPassword sets the password: set, not_signed_in or not_fresh.
+func (s PGStore) SetPassword(ctx context.Context, tokenHash []byte, hash string) (string, error) {
+	return s.q().SetPassword(ctx, dbq.SetPasswordParams{TokenHash: tokenHash, Hash: hash})
+}
+
+// SignInState says whether a password is set and whether this browser may set one now.
+func (s PGStore) SignInState(ctx context.Context, tokenHash []byte) (SignInState, error) {
+	r, err := s.q().SignInState(ctx, tokenHash)
+	if err != nil {
+		return SignInState{}, err
+	}
+	return SignInState{HasPassword: r.HasPassword, CanSetPassword: r.CanSetPassword}, nil
 }

@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -55,6 +56,9 @@ type Config struct {
 	// (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET). Everywhere else the keys come from Mission Control's Integrations.
 	GoogleDevClientID     string
 	GoogleDevClientSecret string
+	// DevMailAddr is the stand-in mail catcher (cmd/devmail) that sign in codes go to, read only in development
+	// (DEV_MAIL_ADDR, a host:port on this computer). Everywhere else codes go by Resend or Gmail, from Integrations.
+	DevMailAddr string
 }
 
 // GoogleAccounts is Google's own sign in address, the only one allowed outside development.
@@ -152,6 +156,13 @@ func Load(getenv func(string) string) (Config, error) {
 	if localDev {
 		c.GoogleDevClientID = strings.TrimSpace(getenv("GOOGLE_OAUTH_CLIENT_ID"))
 		c.GoogleDevClientSecret = strings.TrimSpace(getenv("GOOGLE_OAUTH_CLIENT_SECRET"))
+		if a := strings.TrimSpace(getenv("DEV_MAIL_ADDR")); a != "" {
+			if host, _, err := net.SplitHostPort(a); err != nil || (host != "127.0.0.1" && host != "localhost") {
+				errs = append(errs, fmt.Errorf("DEV_MAIL_ADDR must be a port on this computer, like 127.0.0.1:8191"))
+			} else {
+				c.DevMailAddr = a
+			}
+		}
 		if u, err := url.Parse(c.GoogleIssuer); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			errs = append(errs, fmt.Errorf("GOOGLE_ISSUER must be an http(s) URL"))
 		}

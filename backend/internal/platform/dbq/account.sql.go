@@ -40,7 +40,7 @@ func (q *Queries) DeleteShopper(ctx context.Context, arg DeleteShopperParams) (s
 
 const getShopper = `-- name: GetShopper :one
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
-       c.contact_ok, c.signed_up_at
+       c.contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
 FROM commerce.customers c
 WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
 `
@@ -51,6 +51,7 @@ type GetShopperRow struct {
 	Email      string             `json:"email"`
 	ContactOk  bool               `json:"contact_ok"`
 	SignedUpAt pgtype.Timestamptz `json:"signed_up_at"`
+	Photo      string             `json:"photo"`
 }
 
 // The person behind a session (found through SessionShopper first), for the account page.
@@ -63,8 +64,35 @@ func (q *Queries) GetShopper(ctx context.Context, id pgtype.UUID) (GetShopperRow
 		&i.Email,
 		&i.ContactOk,
 		&i.SignedUpAt,
+		&i.Photo,
 	)
 	return i, err
+}
+
+const passwordLookup = `-- name: PasswordLookup :one
+SELECT coalesce(p.hash, '')::text AS hash, coalesce(p.recent_wrong, 0)::int AS recent_wrong
+FROM commerce.password_lookup($1::text) AS p
+`
+
+type PasswordLookupRow struct {
+	Hash        string `json:"hash"`
+	RecentWrong int32  `json:"recent_wrong"`
+}
+
+func (q *Queries) PasswordLookup(ctx context.Context, email string) (PasswordLookupRow, error) {
+	row := q.db.QueryRow(ctx, passwordLookup, email)
+	var i PasswordLookupRow
+	err := row.Scan(&i.Hash, &i.RecentWrong)
+	return i, err
+}
+
+const passwordWrong = `-- name: PasswordWrong :exec
+SELECT commerce.password_wrong($1::text)
+`
+
+func (q *Queries) PasswordWrong(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, passwordWrong, email)
+	return err
 }
 
 const putAuthFlow = `-- name: PutAuthFlow :exec
@@ -95,6 +123,32 @@ func (q *Queries) PutAuthFlow(ctx context.Context, arg PutAuthFlowParams) error 
 	return err
 }
 
+const putEmailCode = `-- name: PutEmailCode :one
+
+SELECT commerce.email_code_put($1::bytea, $2::text, $3::bytea,
+    $4::text)::boolean AS send
+`
+
+type PutEmailCodeParams struct {
+	SecretHash []byte `json:"secret_hash"`
+	Email      string `json:"email"`
+	CodeHash   []byte `json:"code_hash"`
+	NextPath   string `json:"next_path"`
+}
+
+// S8b-6: email codes and passwords (migration 00009).
+func (q *Queries) PutEmailCode(ctx context.Context, arg PutEmailCodeParams) (bool, error) {
+	row := q.db.QueryRow(ctx, putEmailCode,
+		arg.SecretHash,
+		arg.Email,
+		arg.CodeHash,
+		arg.NextPath,
+	)
+	var send bool
+	err := row.Scan(&send)
+	return send, err
+}
+
 const sessionShopper = `-- name: SessionShopper :one
 SELECT s.customer_id::uuid AS customer_id, s.session_id::uuid AS session_id
 FROM commerce.session_shopper($1::bytea) AS s
@@ -110,6 +164,22 @@ func (q *Queries) SessionShopper(ctx context.Context, tokenHash []byte) (Session
 	var i SessionShopperRow
 	err := row.Scan(&i.CustomerID, &i.SessionID)
 	return i, err
+}
+
+const setPassword = `-- name: SetPassword :one
+SELECT commerce.set_password($1::bytea, $2::text)::text AS result
+`
+
+type SetPasswordParams struct {
+	TokenHash []byte `json:"token_hash"`
+	Hash      string `json:"hash"`
+}
+
+func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) (string, error) {
+	row := q.db.QueryRow(ctx, setPassword, arg.TokenHash, arg.Hash)
+	var result string
+	err := row.Scan(&result)
+	return result, err
 }
 
 const shopperDevices = `-- name: ShopperDevices :many
@@ -152,17 +222,63 @@ func (q *Queries) ShopperDevices(ctx context.Context, tokenHash []byte) ([]Shopp
 	return items, nil
 }
 
+const signInEmailCode = `-- name: SignInEmailCode :one
+SELECT s.result::text AS result, s.customer_id::uuid AS customer_id, s.is_new::boolean AS is_new,
+       coalesce(s.next_path, '/')::text AS next_path, s.has_password::boolean AS has_password
+FROM commerce.sign_in_email_code(
+    $1::bytea, $2::bytea, $3::bytea, $4::bytea,
+    $5::text, $6::uuid) AS s
+`
+
+type SignInEmailCodeParams struct {
+	SecretHash []byte      `json:"secret_hash"`
+	CodeHash   []byte      `json:"code_hash"`
+	TokenHash  []byte      `json:"token_hash"`
+	OldHash    []byte      `json:"old_hash"`
+	Device     string      `json:"device"`
+	VisitID    pgtype.UUID `json:"visit_id"`
+}
+
+type SignInEmailCodeRow struct {
+	Result      string      `json:"result"`
+	CustomerID  pgtype.UUID `json:"customer_id"`
+	IsNew       bool        `json:"is_new"`
+	NextPath    string      `json:"next_path"`
+	HasPassword bool        `json:"has_password"`
+}
+
+func (q *Queries) SignInEmailCode(ctx context.Context, arg SignInEmailCodeParams) (SignInEmailCodeRow, error) {
+	row := q.db.QueryRow(ctx, signInEmailCode,
+		arg.SecretHash,
+		arg.CodeHash,
+		arg.TokenHash,
+		arg.OldHash,
+		arg.Device,
+		arg.VisitID,
+	)
+	var i SignInEmailCodeRow
+	err := row.Scan(
+		&i.Result,
+		&i.CustomerID,
+		&i.IsNew,
+		&i.NextPath,
+		&i.HasPassword,
+	)
+	return i, err
+}
+
 const signInGoogle = `-- name: SignInGoogle :one
 SELECT s.customer_id::uuid AS customer_id, s.is_new::boolean AS is_new, s.linked::boolean AS linked
 FROM commerce.sign_in_google(
-    $1::text, $2::text, $3::text, $4::bytea,
-    $5::bytea, $6::text, $7::uuid) AS s
+    $1::text, $2::text, $3::text, $4::text,
+    $5::bytea, $6::bytea, $7::text, $8::uuid) AS s
 `
 
 type SignInGoogleParams struct {
 	Subject   string      `json:"subject"`
 	Email     string      `json:"email"`
 	Name      string      `json:"name"`
+	Photo     *string     `json:"photo"`
 	TokenHash []byte      `json:"token_hash"`
 	OldHash   []byte      `json:"old_hash"`
 	Device    string      `json:"device"`
@@ -180,6 +296,7 @@ func (q *Queries) SignInGoogle(ctx context.Context, arg SignInGoogleParams) (Sig
 		arg.Subject,
 		arg.Email,
 		arg.Name,
+		arg.Photo,
 		arg.TokenHash,
 		arg.OldHash,
 		arg.Device,
@@ -187,6 +304,54 @@ func (q *Queries) SignInGoogle(ctx context.Context, arg SignInGoogleParams) (Sig
 	)
 	var i SignInGoogleRow
 	err := row.Scan(&i.CustomerID, &i.IsNew, &i.Linked)
+	return i, err
+}
+
+const signInPassword = `-- name: SignInPassword :one
+SELECT s.result::text AS result
+FROM commerce.sign_in_password(
+    $1::text, $2::text, $3::bytea, $4::bytea,
+    $5::text, $6::uuid) AS s
+`
+
+type SignInPasswordParams struct {
+	Email     string      `json:"email"`
+	Hash      string      `json:"hash"`
+	TokenHash []byte      `json:"token_hash"`
+	OldHash   []byte      `json:"old_hash"`
+	Device    string      `json:"device"`
+	VisitID   pgtype.UUID `json:"visit_id"`
+}
+
+func (q *Queries) SignInPassword(ctx context.Context, arg SignInPasswordParams) (string, error) {
+	row := q.db.QueryRow(ctx, signInPassword,
+		arg.Email,
+		arg.Hash,
+		arg.TokenHash,
+		arg.OldHash,
+		arg.Device,
+		arg.VisitID,
+	)
+	var result string
+	err := row.Scan(&result)
+	return result, err
+}
+
+const signInState = `-- name: SignInState :one
+SELECT coalesce(bool_or(s.has_password), false)::boolean AS has_password,
+       coalesce(bool_or(s.can_set_password), false)::boolean AS can_set_password
+FROM commerce.shopper_sign_in_state($1::bytea) AS s
+`
+
+type SignInStateRow struct {
+	HasPassword    bool `json:"has_password"`
+	CanSetPassword bool `json:"can_set_password"`
+}
+
+func (q *Queries) SignInState(ctx context.Context, tokenHash []byte) (SignInStateRow, error) {
+	row := q.db.QueryRow(ctx, signInState, tokenHash)
+	var i SignInStateRow
+	err := row.Scan(&i.HasPassword, &i.CanSetPassword)
 	return i, err
 }
 

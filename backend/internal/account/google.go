@@ -25,6 +25,7 @@ type Claims struct {
 	Email         string
 	EmailVerified bool
 	Name          string
+	Picture       string // the profile photo address, checked by GooglePhoto before it is kept
 }
 
 // Google is the part of Google sign in the service needs, so tests can stand in for it.
@@ -123,6 +124,7 @@ type idClaims struct {
 	Email         string `json:"email"`
 	EmailVerified bool   `json:"email_verified"`
 	Name          string `json:"name"`
+	Picture       string `json:"picture"`
 }
 
 // Exchange trades the code for the shopper's checked details.
@@ -152,5 +154,5 @@ func (g *OIDC) Exchange(ctx context.Context, keys Keys, code, verifier, nonce st
 	if err := idt.Claims(&c); err != nil {
 		return Claims{}, fmt.Errorf("%w: ID token claims: %w", ErrGoogle, err)
 	}
-	return Claims{Subject: idt.Subject, Email: c.Email, EmailVerified: c.EmailVerified, Name: c.Name}, nil
+	return Claims{Subject: idt.Subject, Email: c.Email, EmailVerified: c.EmailVerified, Name: c.Name, Picture: c.Picture}, nil
 }

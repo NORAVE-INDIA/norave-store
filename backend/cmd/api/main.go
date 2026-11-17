@@ -94,10 +94,11 @@ func run() error {
 		joiner = &people.Service{Store: people.PGStore{Pool: pool}}
 		bags = &bag.Service{Store: bag.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}}
 		accounts = &account.Service{Store: account.PGStore{Pool: pool},
-			Google:  &account.OIDC{Issuer: cfg.GoogleIssuer, RedirectURL: cfg.PublicBaseURL + "/auth/google/callback"},
-			DevKeys: account.Keys{ClientID: cfg.GoogleDevClientID, ClientSecret: cfg.GoogleDevClientSecret}}
+			Google:      &account.OIDC{Issuer: cfg.GoogleIssuer, RedirectURL: cfg.PublicBaseURL + "/auth/google/callback"},
+			DevKeys:     account.Keys{ClientID: cfg.GoogleDevClientID, ClientSecret: cfg.GoogleDevClientSecret},
+			DevMailAddr: cfg.DevMailAddr}
 		if cfg.StoreSecretsKey == "" {
-			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in keys cannot be read")
+			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in and email keys cannot be read")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
 			return fmt.Errorf("store secrets: %w", err)
 		} else {

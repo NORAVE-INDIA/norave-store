@@ -26,11 +26,18 @@ type memStore struct {
 	signIns  []SignIn
 	events   []string
 	n        int
+	// Email codes and passwords (email_test.go).
+	codes     map[string]memCode // by secret hash
+	sent      map[string]int     // codes sent per email
+	passwords map[string]string  // by email, lower case
+	wrong     map[string]int     // wrong passwords per email
+	proved    map[string]bool    // by token hash: the inbox was just proved on this session
 }
 
 func newMem() *memStore {
 	return &memStore{flows: map[string]Flow{}, sessions: map[string]Session{}, people: map[string]Shopper{},
-		subjects: map[string]string{}, blocked: map[string]bool{}}
+		subjects: map[string]string{}, blocked: map[string]bool{}, codes: map[string]memCode{}, sent: map[string]int{},
+		passwords: map[string]string{}, wrong: map[string]int{}, proved: map[string]bool{}}
 }
 
 func (m *memStore) PutAuthFlow(_ context.Context, h []byte, f Flow) error {
@@ -70,6 +77,7 @@ func (m *memStore) SignInGoogle(_ context.Context, in SignIn) (SignedIn, error) 
 		delete(m.sessions, string(in.OldHash))
 	}
 	m.sessions[string(in.TokenHash)] = Session{CustomerID: id, SessionID: id}
+	m.proved[string(in.TokenHash)] = true
 	return SignedIn{CustomerID: id, IsNew: isNew}, nil
 }
 

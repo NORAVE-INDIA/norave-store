@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -64,6 +66,7 @@ type Flow struct {
 // SignIn is what the database needs to sign a shopper in.
 type SignIn struct {
 	Subject, Email, Name string
+	Photo                string // Google's profile photo address, "" when none or not Google's
 	TokenHash, OldHash   []byte // OldHash is nil when the browser had no session
 	Device               string
 	Visit                string // "" when the visit is unknown
@@ -88,6 +91,45 @@ type Shopper struct {
 	Email       string     `json:"email"`
 	BatchEmails bool       `json:"batch_emails"`
 	SignedUpAt  *time.Time `json:"signed_up_at"`
+	Photo       string     `json:"photo"`        // Google's profile photo address, "" for none
+	HasPassword bool       `json:"has_password"` // a password is set
+	CanSetPass  bool       `json:"can_set_password"`
+}
+
+// CodeSignIn is what the database needs to sign in with an email code.
+type CodeSignIn struct {
+	SecretHash, CodeHash []byte
+	TokenHash, OldHash   []byte
+	Device               string
+	Visit                string
+}
+
+// CodeSignedIn is how a code sign in ended: ok, wrong, expired or blocked, and on ok who and where to.
+type CodeSignedIn struct {
+	Result      string
+	CustomerID  string
+	IsNew       bool
+	Next        string
+	HasPassword bool
+}
+
+// PasswordLook is a person's stored password hash ("" when none) and their recent wrong tries.
+type PasswordLook struct {
+	Hash        string
+	RecentWrong int
+}
+
+// PasswordSignInRow is what the database needs to sign in with a checked password.
+type PasswordSignInRow struct {
+	Email, Hash        string
+	TokenHash, OldHash []byte
+	Device             string
+	Visit              string
+}
+
+// SignInState is whether a password is set, and whether this browser may set one now.
+type SignInState struct {
+	HasPassword, CanSetPassword bool
 }
 
 // Device is one browser the shopper is signed in on.
@@ -112,6 +154,14 @@ type Store interface {
 	Delete(ctx context.Context, tokenHash []byte, email string) (string, error)
 	VisitKnown(ctx context.Context, visit string) (bool, error)
 	AddEvent(ctx context.Context, visit, name, path string, at time.Time) error
+	// Email codes and passwords (migration 00009).
+	PutEmailCode(ctx context.Context, secretHash []byte, email string, codeHash []byte, next string) (bool, error)
+	SignInEmailCode(ctx context.Context, in CodeSignIn) (CodeSignedIn, error)
+	PasswordLookup(ctx context.Context, email string) (PasswordLook, error)
+	PasswordWrong(ctx context.Context, email string) error
+	SignInPassword(ctx context.Context, in PasswordSignInRow) (string, error)
+	SetPassword(ctx context.Context, tokenHash []byte, hash string) (string, error)
+	SignInState(ctx context.Context, tokenHash []byte) (SignInState, error)
 }
 
 // KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.
@@ -121,11 +171,14 @@ type KeySource interface {
 
 // Service is the account rules.
 type Service struct {
-	Store   Store
-	Google  Google
-	Secrets KeySource // nil when STORE_SECRETS_KEY is not set
-	DevKeys Keys      // development only fallback (GOOGLE_OAUTH_CLIENT_ID and _SECRET)
-	Now     func() time.Time
+	Store       Store
+	Google      Google
+	Secrets     KeySource // nil when STORE_SECRETS_KEY is not set
+	DevKeys     Keys      // development only fallback (GOOGLE_OAUTH_CLIENT_ID and _SECRET)
+	DevMailAddr string    // development only: the stand-in mail catcher (go run ./cmd/devmail)
+	Mailer      Mailer    // tests only: sends instead of Resend, Gmail or the mail catcher
+	HTTP        *http.Client
+	Now         func() time.Time
 }
 
 func (s *Service) now() time.Time {
@@ -290,7 +343,7 @@ func (s *Service) Finish(ctx context.Context, in FinishIn) (Finished, error) {
 	if tokenRe.MatchString(in.OldToken) {
 		old = HashToken(in.OldToken)
 	}
-	got, err := s.Store.SignInGoogle(ctx, SignIn{Subject: c.Subject, Email: email, Name: CleanName(c.Name),
+	got, err := s.Store.SignInGoogle(ctx, SignIn{Subject: c.Subject, Email: email, Name: CleanName(c.Name), Photo: GooglePhoto(c.Picture),
 		TokenHash: HashToken(token), OldHash: old, Device: DeviceName(in.UserAgent), Visit: visit})
 	if err != nil {
 		return Finished{}, err
@@ -360,7 +413,31 @@ func (s *Service) Me(ctx context.Context, token string) (Shopper, error) {
 	if errors.Is(err, errNoSuchPerson) {
 		return Shopper{}, ErrSignedOut
 	}
-	return me, err
+	if err != nil {
+		return Shopper{}, err
+	}
+	st, err := s.Store.SignInState(ctx, HashToken(token))
+	if err != nil {
+		return Shopper{}, fmt.Errorf("read sign in state: %w", err)
+	}
+	me.HasPassword, me.CanSetPass = st.HasPassword, st.CanSetPassword
+	return me, nil
+}
+
+// GooglePhoto keeps a profile photo address only when it is Google's own (https, on googleusercontent.com), so the
+// store's image server never fetches from anywhere else. Anything else is no photo.
+func GooglePhoto(raw string) string {
+	if raw == "" || len(raw) > 500 {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return ""
+	}
+	if h := strings.ToLower(u.Hostname()); h != "googleusercontent.com" && !strings.HasSuffix(h, ".googleusercontent.com") {
+		return ""
+	}
+	return u.String()
 }
 
 // Devices lists the browsers the shopper is signed in on.

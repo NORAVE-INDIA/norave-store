@@ -187,6 +187,13 @@ type CatalogPublicVariantsV2 struct {
 	LowStockThreshold *int32      `json:"low_stock_threshold"`
 }
 
+type CommerceAuthAttempt struct {
+	ID    int64              `json:"id"`
+	Kind  string             `json:"kind"`
+	Email interface{}        `json:"email"`
+	At    pgtype.Timestamptz `json:"at"`
+}
+
 type CommerceAuthFlow struct {
 	SecretHash []byte             `json:"secret_hash"`
 	State      string             `json:"state"`
@@ -233,6 +240,7 @@ type CommerceCustomer struct {
 	SignInBlockedAt pgtype.Timestamptz `json:"sign_in_blocked_at"`
 	TermsAcceptedAt pgtype.Timestamptz `json:"terms_accepted_at"`
 	ContactOkAt     pgtype.Timestamptz `json:"contact_ok_at"`
+	PhotoUrl        *string            `json:"photo_url"`
 }
 
 type CommerceCustomerIdentity struct {
@@ -242,6 +250,12 @@ type CommerceCustomerIdentity struct {
 	Subject    string             `json:"subject"`
 	LinkedAt   pgtype.Timestamptz `json:"linked_at"`
 	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
+}
+
+type CommerceCustomerPassword struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	Hash       string             `json:"hash"`
+	SetAt      pgtype.Timestamptz `json:"set_at"`
 }
 
 type CommerceCustomerToken struct {
@@ -255,6 +269,15 @@ type CommerceCustomerVisitor struct {
 	VisitorID  string             `json:"visitor_id"`
 	CustomerID pgtype.UUID        `json:"customer_id"`
 	LinkedAt   pgtype.Timestamptz `json:"linked_at"`
+}
+
+type CommerceEmailCode struct {
+	SecretHash []byte             `json:"secret_hash"`
+	Email      interface{}        `json:"email"`
+	CodeHash   []byte             `json:"code_hash"`
+	Tries      int16              `json:"tries"`
+	NextPath   string             `json:"next_path"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
 }
 
 type CommerceInternalEvent struct {
@@ -341,6 +364,7 @@ type CommerceShopperSession struct {
 	LastSeenAt        pgtype.Timestamptz `json:"last_seen_at"`
 	IdleExpiresAt     pgtype.Timestamptz `json:"idle_expires_at"`
 	AbsoluteExpiresAt pgtype.Timestamptz `json:"absolute_expires_at"`
+	ProvedAt          pgtype.Timestamptz `json:"proved_at"`
 }
 
 type CommerceSignIn struct {
