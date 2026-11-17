@@ -44,7 +44,7 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const body = await readBody(request, deleteSchema);
   if (body instanceof NextResponse) return body;
-  const res = await callAccount("DELETE", "/v1/account/me", body);
+  const res = await callAccount("DELETE", "/v1/account/me", body, true);
   if (res.ok) await forgetSession();
   return answer(res);
 }

@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return fail(400, "BAD_REQUEST", "Something in that was not right.");
   }
-  const res = await callAccount("POST", "/v1/account/sign-out", body);
+  const res = await callAccount("POST", "/v1/account/sign-out", body, true);
   // A session that has already ended is as good as signed out, everywhere included.
   const ended = res.ok || res.status === 401;
   if (body.everywhere) {

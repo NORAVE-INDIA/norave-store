@@ -16,9 +16,16 @@ const UNREACHABLE: AccountAnswer = { ok: false, status: 503, code: "UNAVAILABLE"
 
 /**
  * One account call to the store API on the shopper's behalf: the session token from the HttpOnly cookie (never from
- * the page), and the shopper's address for the limits. Used by the store's own routes and server pages only.
+ * the page), the shopper's address for the limits, and the visit when asked. Used by the store's own routes and server
+ * pages only.
  */
-export async function callAccount(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: Record<string, unknown>): Promise<AccountAnswer> {
+export async function callAccount(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: Record<string, unknown>,
+  /** Add the visit the shopper is on, for the calls that write an event on it (finish, sign out, delete). The store API refuses it elsewhere. */
+  withVisit = false,
+): Promise<AccountAnswer> {
   const jar = await cookies();
   const token = jar.get(ACCOUNT_COOKIE)?.value ?? "";
   const visit = jar.get(COOKIE.visit)?.value ?? "";
@@ -33,7 +40,7 @@ export async function callAccount(method: "GET" | "POST" | "PATCH" | "DELETE", p
         ...shopperHeaders(await headers()),
         ...(TOKEN.test(token) ? { "x-norave-session": token } : {}),
       },
-      body: body ? JSON.stringify({ ...body, ...(method === "GET" ? {} : { visit: VISIT_ID.test(visit) ? visit : "" }) }) : undefined,
+      body: body ? JSON.stringify(withVisit ? { ...body, visit: VISIT_ID.test(visit) ? visit : "" } : body) : undefined,
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
     });

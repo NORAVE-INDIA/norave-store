@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     code,
     state,
     agent: (request.headers.get("user-agent") ?? "").slice(0, 512),
-  });
+  }, true);
   if (!res.ok) return signInPage(request, problemOf(res.code));
   const done = finishedSchema.safeParse(res.body);
   if (!done.success) return signInPage(request, "unknown");
