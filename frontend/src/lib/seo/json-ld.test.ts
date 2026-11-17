@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+
+import type { Product } from "@/lib/api/products";
+import type { Site } from "@/lib/api/site";
+
+import { breadcrumbJsonLd, homeJsonLd, productJsonLd, serializeJsonLd } from "./json-ld";
+
+const SITE = "https://shop.example";
+
+describe("serializeJsonLd", () => {
+  it("escapes < so a name can never close the script tag", () => {
+    const out = serializeJsonLd({ name: "</script><script>alert(1)</script>" });
+    expect(out).not.toContain("<");
+    expect(out).toContain("\\u003c/script>");
+    expect(JSON.parse(out).name).toBe("</script><script>alert(1)</script>");
+  });
+  it("escapes the line separators that break older parsers", () => {
+    const out = serializeJsonLd({ a: "x\u2028y\u2029z" });
+    expect(out).not.toMatch(/[\u2028\u2029]/);
+    expect(JSON.parse(out).a).toBe("x\u2028y\u2029z");
+  });
+});
+
+const img = (n: number) => ({ alt: "", width: 2000, height: 1000, sources: [{ width: 400, src: `https://cdn.x/${n}-400.jpg` }, { width: 1600, src: `https://cdn.x/${n}-1600.jpg` }] });
+const variant = (over: Partial<Product["variants"][number]> = {}) => ({ id: "v", sku: "SKU1", size: "32", colour: null, price_paise: 149900, mrp_paise: null, stock: "in_stock" as const, left: null, ...over });
+const product = (over: Partial<Product> = {}): Product => ({
+  slug: "classic-belt",
+  batch: null,
+  name: "Classic Belt",
+  seo_title: "",
+  seo_description: "",
+  description: "A **full grain** belt.",
+  images: [img(1), img(2)],
+  lookbook: [],
+  variants: [variant()],
+  price_paise: 149900,
+  mrp_paise: null,
+  stock: "in_stock",
+  sell_state: "ready",
+  legal: null,
+  collections: [],
+  ...over,
+});
+
+describe("productJsonLd selling state", () => {
+  const offerOf = (over: Partial<Product>) => {
+    const ld = productJsonLd(product(over), { brand: "NORAVE", siteUrl: SITE }) as { offers: { availability: string } };
+    return ld.offers.availability;
+  };
+  const open = { label: "Batch 01", pieces: 30, reserved: 4, go_ahead: 20, closes_on: "2026-11-30", dispatch_by: "2027-01-15", new_date: false, state: "taking" as const };
+  it("shows Notify me as out of stock, Pre-order as pre-order and Ready to ship by its stock", () => {
+    expect(offerOf({ sell_state: "notify" })).toBe("https://schema.org/OutOfStock");
+    expect(offerOf({ sell_state: "preorder", batch: open })).toBe("https://schema.org/PreOrder");
+    // A Pre-order piece whose batch is not taking reservations cannot be bought now.
+    expect(offerOf({ sell_state: "preorder", batch: null })).toBe("https://schema.org/OutOfStock");
+    expect(offerOf({ sell_state: "preorder", batch: { ...open, state: "full" } })).toBe("https://schema.org/OutOfStock");
+    expect(offerOf({ sell_state: "ready" })).toBe("https://schema.org/InStock");
+    expect(offerOf({ sell_state: "ready", variants: [variant({ stock: "sold_out" })] })).toBe("https://schema.org/OutOfStock");
+  });
+  it("names the dispatch date on a pre-order offer", () => {
+    const ld = productJsonLd(product({ sell_state: "preorder", batch: open }), { brand: "NORAVE", siteUrl: SITE }) as { offers: { availabilityStarts?: string } };
+    expect(ld.offers.availabilityStarts).toBe("2027-01-15");
+  });
+});
+
+describe("productJsonLd", () => {
+  it("builds a Product with plain description, absolute largest images, brand and url", () => {
+    const ld = productJsonLd(product(), { brand: "NORAVE", siteUrl: SITE });
+    expect(ld).toMatchObject({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "Classic Belt",
+      description: "A full grain belt.",
+      image: ["https://cdn.x/1-1600.jpg", "https://cdn.x/2-1600.jpg"],
+      brand: { "@type": "Brand", name: "NORAVE" },
+      url: `${SITE}/products/classic-belt`,
+      sku: "SKU1",
+    });
+  });
+  it("makes one Offer for a single variant with price in rupees as a decimal string", () => {
+    const ld = productJsonLd(product(), { brand: "NORAVE", siteUrl: SITE });
+    expect(ld.offers).toEqual({
+      "@type": "Offer",
+      url: `${SITE}/products/classic-belt`,
+      priceCurrency: "INR",
+      price: "1499.00",
+      availability: "https://schema.org/InStock",
+      itemCondition: "https://schema.org/NewCondition",
+      sku: "SKU1",
+    });
+  });
+  it("keeps paise in the decimal", () => {
+    const ld = productJsonLd(product({ variants: [variant({ price_paise: 149950 })] }), { brand: "B", siteUrl: SITE });
+    expect((ld.offers as { price: string }).price).toBe("1499.50");
+  });
+  it("makes an array of Offers when every variant costs the same, with no sku on the product", () => {
+    const ld = productJsonLd(product({ variants: [variant({ sku: "A" }), variant({ sku: "B", stock: "sold_out" })] }), { brand: "B", siteUrl: SITE });
+    expect(ld.sku).toBeUndefined();
+    const offers = ld.offers as { sku: string; availability: string }[];
+    expect(offers.map((o) => o.sku)).toEqual(["A", "B"]);
+    expect(offers[1].availability).toBe("https://schema.org/OutOfStock");
+  });
+  it("makes an AggregateOffer when prices differ", () => {
+    const ld = productJsonLd(product({ variants: [variant({ sku: "A", price_paise: 100000 }), variant({ sku: "B", price_paise: 250000 })] }), { brand: "B", siteUrl: SITE });
+    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: "1000.00", highPrice: "2500.00", offerCount: 2 });
+    expect((ld.offers as { offers: unknown[] }).offers).toHaveLength(2);
+  });
+  it("treats low stock as in stock", () => {
+    const ld = productJsonLd(product({ variants: [variant({ stock: "low", left: 2 })] }), { brand: "B", siteUrl: SITE });
+    expect((ld.offers as { availability: string }).availability).toBe("https://schema.org/InStock");
+  });
+  it("falls back to the product price when there are no variants, and omits empty fields", () => {
+    const ld = productJsonLd(product({ variants: [], images: [], description: "", stock: "sold_out" }), { brand: "B", siteUrl: SITE });
+    expect(ld.image).toBeUndefined();
+    expect(ld.description).toBeUndefined();
+    expect(ld.sku).toBeUndefined();
+    expect(ld.offers).toMatchObject({ "@type": "Offer", price: "1499.00", availability: "https://schema.org/OutOfStock" });
+    expect((ld.offers as Record<string, unknown>).sku).toBeUndefined();
+  });
+  it("omits sku when the single variant has none", () => {
+    const ld = productJsonLd(product({ variants: [variant({ sku: "" })] }), { brand: "B", siteUrl: SITE });
+    expect(ld.sku).toBeUndefined();
+  });
+  it("leaves out the brand when the site has no name yet", () => {
+    expect(productJsonLd(product(), { brand: "", siteUrl: SITE })).not.toHaveProperty("brand");
+  });
+  it("never adds ratings or reviews", () => {
+    const ld = productJsonLd(product(), { brand: "B", siteUrl: SITE });
+    expect(ld).not.toHaveProperty("aggregateRating");
+    expect(ld).not.toHaveProperty("review");
+  });
+});
+
+const site = (over: Partial<Site> = {}): Site =>
+  ({
+    brand: { name: "NORAVE", tagline: "" },
+    announcement: null,
+    nav: [],
+    footer: { columns: [], social: [{ network: "instagram", label: "Instagram", href: "https://instagram.com/x" }, { network: "x", label: "Local", href: "/local" }], note: "" },
+    contact: { email: "care@x.co", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } },
+    fonts: { heading: "", body: "" },
+    theme: { greys: "" },
+    home: { eyebrow: "", headline: "h", body: "", cta: null },
+    seo: { title: "", title_template: "", description: "" },
+    preview: false,
+    ...over,
+  }) as Site;
+
+describe("homeJsonLd", () => {
+  it("builds Organization and WebSite with stable ids", () => {
+    const ld = homeJsonLd(site(), SITE) as { "@graph": Record<string, unknown>[] };
+    const [org, web] = ld["@graph"];
+    expect(org).toMatchObject({
+      "@type": "Organization",
+      "@id": `${SITE}/#organization`,
+      name: "NORAVE",
+      url: `${SITE}/`,
+      sameAs: ["https://instagram.com/x"],
+      contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "care@x.co" },
+    });
+    expect(web).toMatchObject({ "@type": "WebSite", "@id": `${SITE}/#website`, name: "NORAVE", url: `${SITE}/`, publisher: { "@id": `${SITE}/#organization` } });
+    expect(org).not.toHaveProperty("logo");
+  });
+  it("leaves out contactPoint and sameAs when there is nothing to say", () => {
+    const s = site();
+    s.contact.email = "";
+    s.footer.social = [];
+    const org = (homeJsonLd(s, `${SITE}/`) as { "@graph": Record<string, unknown>[] })["@graph"][0];
+    expect(org).not.toHaveProperty("contactPoint");
+    expect(org).not.toHaveProperty("sameAs");
+    expect(org.url).toBe(`${SITE}/`);
+  });
+  it("uses the phone when there is no email, and never an empty field", () => {
+    const s = site();
+    s.contact.email = "";
+    s.contact.phone = "+911234567890";
+    const org = (homeJsonLd(s, SITE) as { "@graph": Record<string, unknown>[] })["@graph"][0];
+    expect(org.contactPoint).toEqual({ "@type": "ContactPoint", contactType: "customer support", telephone: "+911234567890" });
+  });
+});
+
+describe("breadcrumbJsonLd", () => {
+  it("numbers the trail from 1 with absolute urls", () => {
+    expect(breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Contact", path: "/contact" }], SITE)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${SITE}/` },
+        { "@type": "ListItem", position: 2, name: "Contact", item: `${SITE}/contact` },
+      ],
+    });
+  });
+});

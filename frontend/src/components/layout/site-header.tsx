@@ -1,4 +1,7 @@
+import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
+import { BagButton } from "@/features/bag/bag-drawer";
+import { SearchButton } from "@/features/search/search-panel";
 import type { Site } from "@/lib/api/site";
 
 import { MobileMenu } from "./mobile-menu";
@@ -9,14 +12,25 @@ export function SiteHeader({ site }: { site: Site }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
-      <div className="container-page">
-        {/* Phones and small tablets: menu, centred wordmark, balancing space. */}
-        <div className="grid h-16 grid-cols-[2.75rem_1fr_2.75rem] items-center md:hidden">
+      <div className="container-page relative">
+        {/* Tablets and up: search and the theme switch sit at the right end of the bar. */}
+        <div className="absolute top-1/2 right-(--gutter) hidden -translate-y-1/2 items-center gap-1 md:flex">
+          <SearchButton />
+          <BagButton />
+          <ThemeSwitch side="bottom" align="end" />
+        </div>
+        {/* Phones and small tablets: menu, centred wordmark, then search, the bag and the theme switch. The two sides
+            share the space left over, so the wordmark stays centred whether the bag shows or not. */}
+        <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center md:hidden">
           <MobileMenu brandName={site.brand.name} nav={site.nav} secondary={secondary} />
           <div className="flex justify-center">
             <Wordmark name={site.brand.name} size="sm" />
           </div>
-          <span aria-hidden />
+          <div className="flex items-center justify-end">
+            <SearchButton />
+            <BagButton />
+            <ThemeSwitch side="bottom" align="end" />
+          </div>
         </div>
 
         {/* Tablets and up: wordmark over a centred menu. */}

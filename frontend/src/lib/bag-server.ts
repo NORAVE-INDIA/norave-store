@@ -1,0 +1,59 @@
+import { cookies } from "next/headers";
+import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+import { COOKIE, cookieBase, VISIT_ID } from "@/lib/analytics/ids";
+import { BAG_COOKIE, BAG_KEY, BAG_MARK, BAG_S } from "@/lib/api/bag";
+import { env } from "@/lib/env";
+import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
+
+const NO_STORE = { "cache-control": "no-store" };
+const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+
+/** A plain refusal in the store's error envelope. */
+export function bagFail(status: number, code: string, message: string) {
+  return NextResponse.json({ error: { code, message } }, { status, headers: NO_STORE });
+}
+
+/**
+ * Passes one bag request to the store API on the shopper's behalf: the bag key from the HttpOnly cookie (never from
+ * the page), the visit for the event, and the shopper's address for the rate limit. A new bag's key comes back once
+ * and is kept in the cookie for 30 days; the page never sees it.
+ */
+export async function callBag(request: NextRequest, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: Record<string, unknown>) {
+  const jar = await cookies();
+  const key = jar.get(BAG_COOKIE)?.value ?? "";
+  const visit = jar.get(COOKIE.visit)?.value ?? "";
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, env.API_URL_INTERNAL), {
+      method,
+      headers: {
+        accept: "application/json",
+        ...(body ? { "content-type": "application/json" } : {}),
+        ...originHeaders(env.ORIGIN_SECRET),
+        ...shopperHeaders(request.headers),
+        ...(BAG_KEY.test(key) ? { "x-norave-bag-key": key } : {}),
+      },
+      body: body ? JSON.stringify({ ...body, visit: VISIT_ID.test(visit) ? visit : "" }) : undefined,
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+  } catch {
+    return bagFail(503, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
+  }
+  const json: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 429) return bagFail(429, "RATE_LIMITED", "Too many changes. Please wait a moment.");
+    const err = errorSchema.safeParse(json);
+    return err.success ? bagFail(res.status, err.data.error.code, err.data.error.message) : bagFail(502, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
+  }
+  const { key: made, ...bag } = (json ?? {}) as { key?: unknown } & Record<string, unknown>;
+  const kept = typeof made === "string" && BAG_KEY.test(made) ? made : method !== "GET" && BAG_KEY.test(key) ? key : "";
+  // A change keeps the bag 30 more days on the server; the cookie and the page's mark follow.
+  if (kept) {
+    jar.set(BAG_COOKIE, kept, { ...cookieBase(), maxAge: BAG_S });
+    jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
+  }
+  return NextResponse.json(bag, { headers: NO_STORE });
+}

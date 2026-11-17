@@ -16,6 +16,18 @@ export function originAllowed(got: string | null, secret: string | undefined, ap
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** The shopper's address, set by our Cloudflare Worker on every request it passes on. */
+export const CLIENT_IP_HEADER = "x-norave-client-ip";
+
+/**
+ * The shopper's address for a call made on their behalf, so the store API counts its limit per shopper. A call
+ * without it (a cached page, the sitemap) counts against the website server's own, larger allowance.
+ */
+export function shopperHeaders(headers: Headers): Record<string, string> {
+  const ip = headers.get(CLIENT_IP_HEADER) ?? headers.get("cf-connecting-ip");
+  return ip ? { [CLIENT_IP_HEADER]: ip } : {};
+}
+
 /** Headers for server side calls to our own API's run.app address. */
 export function originHeaders(secret: string | undefined): Record<string, string> {
   return secret ? { [ORIGIN_HEADER]: secret } : {};

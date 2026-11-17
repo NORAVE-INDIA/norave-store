@@ -1,14 +1,15 @@
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 
-/** Header link with a hairline that grows from the centre on hover and focus. */
+/** Header link with a hairline that grows from the centre on hover and focus. An outside address opens a new tab and says so. */
 export function NavLink({ href, label, className }: { href: string; label: string; className?: string }) {
   const external = href.startsWith("https://");
   return (
     <Link
       href={href}
-      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer", "aria-label": `${label} (opens in a new tab)` } : {})}
       className={cn(
         "tracking-label group relative inline-flex min-h-11 items-center text-[0.7rem] uppercase text-foreground",
         "outline-none focus-visible:outline-none",
@@ -16,6 +17,7 @@ export function NavLink({ href, label, className }: { href: string; label: strin
       )}
     >
       {label}
+      {external ? <ArrowUpRight aria-hidden strokeWidth={1.5} className="ml-1 size-3" /> : null}
       <span
         aria-hidden
         className={cn(

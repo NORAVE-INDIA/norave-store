@@ -1,12 +1,11 @@
+import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { loadSite } from "@/lib/api/site";
 
-import { AnnouncementBar } from "./announcement-bar";
 import { RetryButton } from "./retry-button";
-import { SiteFooter } from "./site-footer";
-import { SiteHeader } from "./site-header";
+import { SiteFrame, siteStyleCSS } from "./site-frame";
 import { StatusPage } from "./status-page";
 
-/** Header, page and footer, built entirely from what Mission Control published. */
+/** Loads the site, shows the unpublished, unavailable and closed store messages, or else the page in its frame. */
 export async function SiteShell({ children }: { children: React.ReactNode }) {
   const result = await loadSite();
 
@@ -31,20 +30,19 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
   }
 
   const { site } = result;
-  return (
-    <>
-      <a
-        href="#main"
-        className="sr-only z-50 bg-background px-4 py-3 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-2 focus:ring-ring"
-      >
-        Skip to content
-      </a>
-      {site.announcement ? <AnnouncementBar announcement={site.announcement} /> : null}
-      <SiteHeader site={site} />
-      <main id="main" className="flex flex-1 flex-col">
-        {children}
-      </main>
-      <SiteFooter site={site} />
-    </>
-  );
+  const fonts = siteStyleCSS(site);
+  if (site.mode.state === "coming_soon" || site.mode.state === "maintenance") {
+    // Closed from Mission Control: every address shows only the owner's message (the layout adds noindex).
+    return (
+      <>
+        {fonts ? <style>{fonts}</style> : null}
+        <StatusPage
+          eyebrow={site.mode.state === "coming_soon" ? "Opening soon" : "Back shortly"}
+          title={site.mode.title.trim() ? <MarkdownLine text={site.mode.title} /> : site.brand.name}
+          body={site.mode.body.trim() ? <Markdown text={site.mode.body} /> : null}
+        />
+      </>
+    );
+  }
+  return <SiteFrame site={site}>{children}</SiteFrame>;
 }

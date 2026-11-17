@@ -2,8 +2,11 @@ package httpapi
 
 import (
 	"crypto/subtle"
+	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/cors"
@@ -17,7 +20,9 @@ const OriginHeader = "X-Norave-Origin"
 
 // originLock refuses any request that did not come through our Cloudflare
 // Worker, so the public run.app address cannot bypass Cloudflare. It is off
-// when no secret is set (local development).
+// when no secret is set (local development). Mission Control's calls to
+// /internal/v1/ come straight to this address and are let through here: each
+// one must carry a valid HMAC signature, checked by the internal handler.
 func originLock(secret string) func(http.Handler) http.Handler {
 	want := []byte(secret)
 	return func(next http.Handler) http.Handler {
@@ -25,6 +30,10 @@ func originLock(secret string) func(http.Handler) http.Handler {
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, internalPrefix) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			got := []byte(r.Header.Get(OriginHeader))
 			if subtle.ConstantTimeCompare(got, want) != 1 {
 				Error(w, r, http.StatusForbidden, "DIRECT_ACCESS_REFUSED", "This address only answers through the NORAVE website.", nil)
@@ -79,11 +88,78 @@ func bodyLimit(next http.Handler) http.Handler {
 	})
 }
 
-// rateLimit is the general per IP limit. Login, codes and checkout get their
-// own tighter limits on their routes (Redis backed from S5c on).
+// websiteServerFactor is how much larger the website server's allowance is than one shopper's. Its pages are
+// cached, so it asks only when a cache runs out, but it asks for every shopper at once.
+const websiteServerFactor = 50
+
+// rateLimit is the general limit. A shopper (the Worker always names their address) gets perMin a minute, an IPv6
+// network counted as one. A request with no shopper address can only be the store's own website server, because
+// the origin lock lets nothing else in: it gets its own, larger allowance, so one shopper repeating a search can
+// never use up an allowance every other shopper's pages depend on. Login, codes and checkout get their own
+// tighter limits on their routes (Redis backed from S5c on).
 func rateLimit(perMin int) func(http.Handler) http.Handler {
+	shopper := limitBy(perMin, func(r *http.Request) string { return networkKey(logging.ClientIP(r)) })
+	server := limitBy(perMin*websiteServerFactor, func(*http.Request) string { return "website-server" })
+	return func(next http.Handler) http.Handler {
+		forShopper, forServer := shopper(next), server(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if fromWebsiteServer(r) {
+				forServer.ServeHTTP(w, r)
+				return
+			}
+			forShopper.ServeHTTP(w, r)
+		})
+	}
+}
+
+// fromWebsiteServer is true when no shopper address came with the request: the Worker sets one on everything it
+// passes on, and the website server sets one only when it asks on a shopper's behalf.
+func fromWebsiteServer(r *http.Request) bool {
+	return strings.TrimSpace(r.Header.Get(logging.EdgeClientIPHeader)) == "" && strings.TrimSpace(r.Header.Get("CF-Connecting-IP")) == ""
+}
+
+// RateLimit is a per address limit a single route can add on top of the general one.
+func RateLimit(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string { return logging.ClientIP(r) })
+}
+
+// RateLimitNetwork is RateLimit for routes where spam is the risk (joining a list). An IPv6 visitor owns a whole /64,
+// so keying on the full address lets one person rotate through billions of "different" addresses; here every
+// address in the same /64 shares one allowance. IPv4 is keyed on the address itself.
+func RateLimitNetwork(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string { return networkKey(logging.ClientIP(r)) })
+}
+
+// networkKey is the address, or for IPv6 the /64 it sits in. Anything that is not an address is kept as it is.
+func networkKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap()
+	if addr.Is6() {
+		if p, err := addr.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return addr.String()
+}
+
+// internalRateLimit is the limit on /internal/v1. These calls skip the origin lock, so the forwarding
+// headers cannot be trusted there: the limit is keyed on the connection's own address.
+func internalRateLimit(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			return r.RemoteAddr
+		}
+		return host
+	})
+}
+
+func limitBy(perMin int, key func(r *http.Request) string) func(http.Handler) http.Handler {
 	return httprate.LimitBy(perMin, time.Minute,
-		func(r *http.Request) (string, error) { return logging.ClientIP(r), nil },
+		func(r *http.Request) (string, error) { return key(r), nil },
 		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
 			if w.Header().Get("Retry-After") == "" {
 				w.Header().Set("Retry-After", strconv.Itoa(60))

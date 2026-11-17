@@ -27,6 +27,10 @@
 
   --primary: #111111;
   --primary-foreground: #ffffff;
+
+  /* The house hat in 3D: black grained leather with a tan band. */
+  --hat-felt: #161412;
+  --hat-band: #6b4a2b;
 }
 
 :root[data-theme="dark"] {
@@ -49,6 +53,10 @@
 
   --primary: #f2f2f2;
   --primary-foreground: #0a0a0a;
+
+  /* Light brown felt at night, with a darker band. */
+  --hat-felt: #8f6a43;
+  --hat-band: #4a2f1c;
 }
 
 /* No JavaScript and no saved choice: follow the device. */
@@ -71,6 +79,8 @@
     --success: #47cd89;
     --primary: #f2f2f2;
     --primary-foreground: #0a0a0a;
+    --hat-felt: #8f6a43;
+    --hat-band: #4a2f1c;
   }
 }
 
@@ -91,6 +101,10 @@
   /* Type. Fonts are bundled by next/font and passed in as variables. */
   --font-display: var(--font-gelasio), Georgia, "Times New Roman", serif;
   --font-body: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Big headlines (class font-luxe) and the wordmark. A font picked in Mission Control replaces the display and
+     headline fonts (src/lib/fonts.ts); the wordmark is the logo and keeps Gelasio. */
+  --font-headline: var(--font-cormorant), var(--font-gelasio), Georgia, serif;
+  --font-wordmark: var(--font-gelasio), Georgia, "Times New Roman", serif;
   --tracking-wordmark: 0.42em;
   --tracking-label: 0.22em;
 
@@ -103,6 +117,13 @@
   --duration-fast: 160ms;
   --duration-base: 320ms;
   --duration-slow: 700ms;
+  --duration-menu: 220ms;       /* dropdowns unfolding */
+
+  /* Theme switch: the Glow Rocker scene. The same in both themes, it shows both. */
+  --rocker-day: #cfcfcf;       /* floor and plate in daylight */
+  --rocker-night: #141414;     /* floor and plate at night */
+  --rocker-glow: #f2f2f2;      /* the light under the lifted edge */
+  --rocker-label: #ffffff;     /* lit labels and dots */
 
   /* Layout */
   --gutter: clamp(1rem, 4vw, 3rem);
@@ -115,5 +136,6 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-slow: 0ms;
+    --duration-menu: 0ms;
   }
 }

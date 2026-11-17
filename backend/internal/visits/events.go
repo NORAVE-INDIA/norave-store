@@ -1,0 +1,171 @@
+package visits
+
+import (
+	"encoding/json"
+	"math"
+	"strings"
+	"time"
+)
+
+// MaxEvents is the most events one batch may carry.
+const MaxEvents = 50
+
+type propKind int
+
+const (
+	kindSlug propKind = iota // text up to 120 characters
+	kindText                 // text up to 60 characters
+	kindBool
+	kindInt
+	kindChoice
+)
+
+type propRule struct {
+	kind    propKind
+	max     int      // kindInt, from 0 up to max
+	choices []string // kindChoice
+}
+
+var (
+	slugProp = propRule{kind: kindSlug}
+	textProp = propRule{kind: kindText}
+	boolProp = propRule{kind: kindBool}
+)
+
+func intProp(max int) propRule { return propRule{kind: kindInt, max: max} }
+
+// allowed is the whole list of events the store accepts, with the props each may carry. Anything else is dropped.
+var allowed = map[string]map[string]propRule{
+	"page_view":       {},
+	"page_leave":      {"ms": intProp(3600000), "depth": intProp(100)},
+	"product_view":    {"slug": slugProp},
+	"collection_view": {"slug": slugProp},
+	"filter":          {"slug": slugProp, "size": textProp, "colour": textProp, "available": boolProp},
+	"sort":            {"slug": slugProp, "sort": textProp},
+	"search":          {"q": textProp, "results": intProp(100000)},
+	"size_pick":       {"slug": slugProp, "size": textProp, "colour": textProp},
+	"photo_swipe":     {"slug": slugProp, "index": intProp(1000)},
+	"look_open":       {"look": textProp, "slug": slugProp},
+	"rail_open":       {"slug": slugProp},
+	"link_out":        {"host": textProp},
+	"notice":          {"choice": {kind: kindChoice, choices: []string{"all", "day"}}},
+}
+
+// RawEvent is one event as the website sends it.
+type RawEvent struct {
+	Name  string         `json:"name"`
+	Path  string         `json:"path"`
+	At    string         `json:"at"`
+	Props map[string]any `json:"props"`
+}
+
+// Event is one cleaned event, ready to store.
+type Event struct {
+	Name  string
+	Path  string
+	At    time.Time
+	Props json.RawMessage
+}
+
+// CleanEvents keeps the events on the allow list with a good path, trims and caps their props, and puts times
+// outside "an hour ago to five minutes ahead" at now.
+func CleanEvents(raw []RawEvent, now time.Time) []Event {
+	out := make([]Event, 0, len(raw))
+	for _, r := range raw {
+		rules, ok := allowed[r.Name]
+		if !ok {
+			continue
+		}
+		path, ok := CleanPath(r.Path)
+		if !ok {
+			continue
+		}
+		cleaned := cleanProps(rules, r.Props)
+		if r.Name == "search" {
+			dropPersonalSearch(cleaned)
+		}
+		props, err := json.Marshal(cleaned)
+		if err != nil {
+			continue
+		}
+		out = append(out, Event{Name: r.Name, Path: path, At: cleanTime(r.At, now), Props: props})
+	}
+	return out
+}
+
+// CleanPath keeps only the pathname: it must start with "/", the query and fragment are dropped, 300 characters at most.
+func CleanPath(p string) (string, bool) {
+	p = Clean(p, 2000)
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		p = p[:i]
+	}
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {
+		return "", false
+	}
+	return Clean(p, 300), true
+}
+
+func cleanTime(s string, now time.Time) time.Time {
+	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(s))
+	if err != nil || t.Before(now.Add(-time.Hour)) || t.After(now.Add(5*time.Minute)) {
+		return now
+	}
+	return t.UTC()
+}
+
+// dropPersonalSearch removes the search text when it looks like a phone number or an email (an "@" or seven or
+// more digits), so contact details a shopper types into the search box are never kept. The event and its result
+// count stay.
+func dropPersonalSearch(props map[string]any) {
+	q, _ := props["q"].(string)
+	digits := 0
+	for _, c := range q {
+		if c >= '0' && c <= '9' {
+			digits++
+		}
+	}
+	if strings.Contains(q, "@") || digits >= 7 {
+		delete(props, "q")
+	}
+}
+
+func cleanProps(rules map[string]propRule, in map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range in {
+		rule, ok := rules[k]
+		if !ok {
+			continue
+		}
+		switch rule.kind {
+		case kindSlug, kindText:
+			s, ok := v.(string)
+			if !ok {
+				continue
+			}
+			limit := 60
+			if rule.kind == kindSlug {
+				limit = 120
+			}
+			if s = Clean(s, limit); s != "" {
+				out[k] = s
+			}
+		case kindBool:
+			if b, ok := v.(bool); ok {
+				out[k] = b
+			}
+		case kindInt:
+			if f, ok := v.(float64); ok && f == math.Trunc(f) && f >= float64(0) && f <= float64(rule.max) {
+				out[k] = int64(f)
+			}
+		case kindChoice:
+			if s, ok := v.(string); ok {
+				for _, c := range rule.choices {
+					if s == c {
+						out[k] = s
+					}
+				}
+			}
+		}
+	}
+	return out
+}

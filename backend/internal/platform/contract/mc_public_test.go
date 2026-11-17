@@ -14,14 +14,50 @@ func mcPublicColumns() []Column {
 			cols = append(cols, Column{Schema: schema, Table: table, Name: pairs[i], Type: pairs[i+1]})
 		}
 	}
+	add("catalog_public", "batches_v1",
+		"id", "uuid", "product_id", "uuid", "number", "integer", "pieces", "integer", "go_ahead", "integer",
+		"closes_at", "timestamp with time zone", "dispatch_by", "date", "extended", "boolean", "held", "integer", "taking", "boolean")
+	add("catalog_public", "clothing_rail_v1",
+		"product_id", "uuid", "position", "integer", "hang", "text", "front_variants", "jsonb", "front_width", "integer",
+		"front_height", "integer", "back_variants", "jsonb", "side_variants", "jsonb", "model_key", "text", "model_credit", "text")
+	add("catalog_public", "collection_products_v1", "collection_id", "uuid", "product_id", "uuid", "position", "integer")
+	add("catalog_public", "collections_v1",
+		"id", "uuid", "slug", "text", "name", "text", "description", "text", "position", "integer",
+		"seo_title", "text", "seo_description", "text", "cover_asset_id", "uuid", "cover_alt", "text",
+		"cover_width", "integer", "cover_height", "integer", "cover_variants", "jsonb")
+	add("catalog_public", "product_legal_v1",
+		"id", "uuid", "country_of_origin", "text", "maker_kind", "text", "maker_name", "text", "maker_address", "text",
+		"net_quantity_count", "integer", "net_quantity_unit", "text", "made_on", "date", "made_kind", "text",
+		"care_name", "text", "care_phone", "text", "care_email", "text")
 	add("catalog_public", "products_v1",
 		"id", "uuid", "slug", "text", "name", "text", "description", "text",
-		"updated_at", "timestamp with time zone")
+		"updated_at", "timestamp with time zone", "sell_state", "text")
 	add("catalog_public", "variants_v1",
 		"id", "uuid", "product_id", "uuid", "sku", "text", "size", "text", "colour", "text",
 		"price_paise", "bigint", "mrp_paise", "bigint", "position", "integer", "available", "integer")
+	add("catalog_public", "variants_v2",
+		"id", "uuid", "product_id", "uuid", "sku", "text", "size", "text", "colour", "text",
+		"price_paise", "bigint", "mrp_paise", "bigint", "position", "integer", "available", "integer",
+		"low_stock_threshold", "integer")
+	add("catalog_public", "product_images_v1",
+		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
+		"width", "integer", "height", "integer", "variants", "jsonb")
+	add("catalog_public", "looks_v1",
+		"id", "uuid", "position", "integer", "title", "text", "asset_id", "uuid", "alt_text", "text",
+		"width", "integer", "height", "integer", "variants", "jsonb", "pieces", "jsonb")
+	add("catalog_public", "product_looks_v1",
+		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
+		"width", "integer", "height", "integer", "variants", "jsonb", "piece_product_ids", "uuid[]")
+	add("catalog_public", "product_seo_v1", "id", "uuid", "seo_title", "text", "seo_description", "text")
+	add("catalog_public", "trending_v1", "product_id", "uuid", "position", "integer")
 	add("content_public", "site_v1",
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
+	add("content_public", "trending_rail_v1", "enabled", "boolean", "eyebrow", "text", "heading", "text")
+	add("content_public", "trending_rail_v2", "enabled", "boolean", "eyebrow", "text", "heading", "text", "style", "text")
+	add("vault", "store_secrets",
+		"id", "uuid", "name", "text", "ciphertext", "bytea", "nonce", "bytea",
+		"key_version", "integer", "updated_by", "uuid",
+		"created_at", "timestamp with time zone", "updated_at", "timestamp with time zone")
 	return cols
 }
 

@@ -29,13 +29,14 @@ const TIMEOUT_MS = 8000;
 
 /**
  * Server side GET to the store API, parsed with the given schema. Network
- * failures and timeouts become ApiError with code "UNREACHABLE".
+ * failures and timeouts become ApiError with code "UNREACHABLE". extraHeaders is for the few calls that carry
+ * their own credential (the preview link).
  */
-export async function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+export async function apiGet<T>(path: string, schema: z.ZodType<T>, extraHeaders?: Record<string, string>): Promise<T> {
   let res: Response;
   try {
     res = await fetch(new URL(path, env.API_URL_INTERNAL), {
-      headers: { Accept: "application/json", ...originHeaders(env.ORIGIN_SECRET) },
+      headers: { Accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...extraHeaders },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });

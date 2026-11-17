@@ -10,9 +10,15 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
 
 // jobs maps a job name to its function. Every job is safe to run twice.
@@ -21,6 +27,47 @@ var jobs = map[string]func(ctx context.Context) error{
 		slog.InfoContext(ctx, "Worker is set up, no real jobs yet")
 		return nil
 	},
+	// Run every hour. Each is safe to run twice.
+	"rollup_visits": func(ctx context.Context) error {
+		return withQueries(ctx, func(q *dbq.Queries) error { return visits.RollupDays(ctx, q, time.Now()) })
+	},
+	"prune_events": func(ctx context.Context) error {
+		return withQueries(ctx, func(q *dbq.Queries) error {
+			_, err := visits.PruneEvents(ctx, q, time.Now())
+			return err
+		})
+	},
+	// visits_hourly is both of the above plus the old one tap tokens, for one scheduler entry.
+	"visits_hourly": func(ctx context.Context) error {
+		return withQueries(ctx, func(q *dbq.Queries) error {
+			if err := visits.RollupDays(ctx, q, time.Now()); err != nil {
+				return err
+			}
+			if _, err := visits.PruneEvents(ctx, q, time.Now()); err != nil {
+				return err
+			}
+			// One tap tokens and bags past their time are cleared in the same run.
+			if _, err := people.PruneTokens(ctx, q); err != nil {
+				return err
+			}
+			_, err := bag.PruneBags(ctx, q)
+			return err
+		})
+	},
+}
+
+// withQueries opens the database for one job run.
+func withQueries(_ context.Context, fn func(q *dbq.Queries) error) error {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return fmt.Errorf("DATABASE_URL is not set")
+	}
+	pool, err := db.Open(url, "norave-store-worker")
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return fn(dbq.New(pool))
 }
 
 func main() {

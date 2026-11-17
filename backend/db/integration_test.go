@@ -28,10 +28,13 @@ import (
 // Off unless NORAVE_DB_TESTS=1. NORAVE_DB_MIGRATION_CYCLE=1 also runs the
 // up, down to zero, up cycle, which wipes the store's tables on dev.
 //
-// Cleanup limits: the store migrator owns commerce, so it removes orders. The
-// peer role (mc_api) removes catalog fixtures but can never delete stock
-// movements. So the paid path of transition_order (which writes a movement)
-// is not run here. The full stock lifecycle is tested in Mission Control.
+// Cleanup limits: the store migrator owns commerce, so it removes orders.
+// Catalog fixtures (products and variants with stock) are made and removed
+// with Mission Control's migrator, PEER_MIGRATION_DATABASE_URL, because the
+// peer app role mc_api may not write stock or delete them. When that variable
+// is unset, the tests that need a fixture skip. The paid path of
+// transition_order is not run here. The full stock lifecycle is tested in
+// Mission Control.
 
 const (
 	opTimeout = 30 * time.Second
@@ -44,6 +47,9 @@ type dbEnv struct {
 	api      *pgx.Conn // store_api, the app role
 	migrator *pgx.Conn // store_migrator, owns commerce and analytics
 	peer     *pgx.Conn // mc_api, the other app's role
+	// peerMig is Mission Control's migrator, which owns catalog. It makes and removes test products and variants,
+	// because mc_api may not write stock or delete them. Nil when PEER_MIGRATION_DATABASE_URL is not set.
+	peerMig *pgx.Conn
 }
 
 func TestDatabase(t *testing.T) {
@@ -62,7 +68,10 @@ func TestDatabase(t *testing.T) {
 	}
 
 	t.Run("store_api_privileges", func(t *testing.T) { testAPIPrivileges(t, env) })
+	t.Run("site_draft_function", func(t *testing.T) { testSiteDraftFunction(t, env) })
+	t.Run("store_api_cannot_read_vault_items", func(t *testing.T) { testVaultItemsDenied(t, env) })
 	t.Run("store_migrator_privileges", func(t *testing.T) { testMigratorPrivileges(t, env) })
+	t.Run("mission_control_cannot_read_bag_keys", func(t *testing.T) { testBagKeysHidden(t, env) })
 	t.Run("append_only", func(t *testing.T) { testAppendOnly(t, env) })
 	t.Run("transition_order", func(t *testing.T) { testTransitionOrder(t, env) })
 	t.Run("contract_snapshot", func(t *testing.T) { testContract(t, env) })
@@ -78,6 +87,9 @@ func connectAll(t *testing.T) dbEnv {
 	open := func(name string) *pgx.Conn {
 		url := os.Getenv(name)
 		if url == "" {
+			if name == "PEER_MIGRATION_DATABASE_URL" {
+				return nil // optional, the tests that need it skip
+			}
 			t.Fatalf("%s is empty: it is needed when NORAVE_DB_TESTS=1", name)
 		}
 		cfg, err := pgx.ParseConfig(url)
@@ -94,7 +106,7 @@ func connectAll(t *testing.T) dbEnv {
 		t.Cleanup(func() { _ = conn.Close(context.Background()) })
 		return conn
 	}
-	return dbEnv{api: open("DATABASE_URL"), migrator: open("MIGRATION_DATABASE_URL"), peer: open("PEER_DATABASE_URL")}
+	return dbEnv{api: open("DATABASE_URL"), migrator: open("MIGRATION_DATABASE_URL"), peer: open("PEER_DATABASE_URL"), peerMig: open("PEER_MIGRATION_DATABASE_URL")}
 }
 
 func tctx(t *testing.T) context.Context {
@@ -256,6 +268,47 @@ func testAPIPrivileges(t *testing.T, env dbEnv) {
 	noSchemaCreate(t, env.api, allSchemas(t, env.api))
 }
 
+// testVaultItemsDenied checks the business records table directly. The generic
+// check above would also catch it, but this one names the table and says why.
+func testVaultItemsDenied(t *testing.T, env dbEnv) {
+	if !relationExists(t, env.api, "vault", "items") {
+		t.Skip("vault.items does not exist yet: run Mission Control's migrations (step S4b) and rerun")
+	}
+	_, err := env.api.Exec(tctx(t), "SELECT 1 FROM vault.items LIMIT 1")
+	wantCode(t, err, "42501")
+	_, err = env.api.Exec(tctx(t), "SELECT value_ciphertext, wrapped_key FROM vault.items LIMIT 1")
+	wantCode(t, err, "42501")
+	var can bool
+	if err := env.api.QueryRow(tctx(t),
+		"SELECT has_table_privilege(current_user, 'vault.items', 'SELECT')").Scan(&can); err != nil {
+		t.Fatalf("privilege check: %v", err)
+	}
+	if can {
+		t.Error("store_api must not hold SELECT on vault.items")
+	}
+}
+
+// testBagKeysHidden: Mission Control reads bags for Bags left behind, but never the key that opens one. It is granted
+// the other columns one by one, so a whole-table grant added later would show up here.
+func testBagKeysHidden(t *testing.T, env dbEnv) {
+	var tableRead, keyRead, ageRead bool
+	if err := env.api.QueryRow(tctx(t), `SELECT
+		has_table_privilege('mc_api', 'commerce.bags', 'SELECT'),
+		has_column_privilege('mc_api', 'commerce.bags', 'key_hash', 'SELECT'),
+		has_column_privilege('mc_api', 'commerce.bags', 'expires_at', 'SELECT')`).Scan(&tableRead, &keyRead, &ageRead); err != nil {
+		t.Fatalf("privilege check: %v", err)
+	}
+	if tableRead || keyRead {
+		t.Errorf("mc_api can read the bag keys (table %v, key_hash %v)", tableRead, keyRead)
+	}
+	if !ageRead {
+		t.Error("mc_api lost the bag columns Bags left behind needs")
+	}
+	if env.peer != nil {
+		wantCode(t, execInTx(t, env.peer, "SELECT key_hash FROM commerce.bags LIMIT 1"), "42501")
+	}
+}
+
 func testMigratorPrivileges(t *testing.T, env dbEnv) {
 	noSchemaCreate(t, env.migrator, mcSchemaList)
 	wantCode(t, execInTx(t, env.migrator, "CREATE TABLE catalog.x (id int)"), "42501")
@@ -285,20 +338,24 @@ func testAppendOnly(t *testing.T, env dbEnv) {
 	}
 }
 
-// catalogFixture is an active product with one variant, made through the peer role.
+// catalogFixture is an active product with one variant, made through Mission Control's migrator, because the
+// peer app role may not write stock or delete products and variants.
 type catalogFixture struct{ productID, variantID string }
 
 func newCatalogFixture(t *testing.T, env dbEnv, stock int) catalogFixture {
 	t.Helper()
+	if env.peerMig == nil {
+		t.Skip("PEER_MIGRATION_DATABASE_URL is not set: it is Mission Control's migrator url, needed to create and remove test products with stock")
+	}
 	r := randHex(t, 6)
 	var f catalogFixture
-	err := env.peer.QueryRow(tctx(t),
+	err := env.peerMig.QueryRow(tctx(t),
 		"INSERT INTO catalog.products (slug, name, status) VALUES ($1, $2, 'active') RETURNING id::text",
 		"test-"+r, "Test product "+r).Scan(&f.productID)
 	if err != nil {
 		t.Fatalf("create test product: %v", err)
 	}
-	err = env.peer.QueryRow(tctx(t),
+	err = env.peerMig.QueryRow(tctx(t),
 		"INSERT INTO catalog.variants (product_id, sku, price_paise, stock_on_hand) VALUES ($1::uuid, $2, 149900, $3) RETURNING id::text",
 		f.productID, "TEST-"+strings.ToUpper(r), stock).Scan(&f.variantID)
 	if err != nil {
@@ -308,14 +365,15 @@ func newCatalogFixture(t *testing.T, env dbEnv, stock int) catalogFixture {
 		ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 		defer cancel()
 		for _, q := range []string{
+			"DELETE FROM catalog.stock_movements WHERE variant_id = $1::uuid",
 			"DELETE FROM catalog.stock_reservations WHERE variant_id = $1::uuid",
 			"DELETE FROM catalog.variants WHERE id = $1::uuid",
 		} {
-			if _, err := env.peer.Exec(ctx, q, f.variantID); err != nil {
+			if _, err := env.peerMig.Exec(ctx, q, f.variantID); err != nil {
 				t.Errorf("clean up test variant (%s): %v", q, err)
 			}
 		}
-		if _, err := env.peer.Exec(ctx, "DELETE FROM catalog.products WHERE id = $1::uuid", f.productID); err != nil {
+		if _, err := env.peerMig.Exec(ctx, "DELETE FROM catalog.products WHERE id = $1::uuid", f.productID); err != nil {
 			t.Errorf("clean up test product: %v", err)
 		}
 	})
@@ -465,5 +523,40 @@ func testMigrationCycle(t *testing.T) {
 		if err := goose.RunContext(ctx, step, conn, "migrations"); err != nil {
 			t.Fatalf("goose %s: %v", step, err)
 		}
+	}
+}
+
+// testSiteDraftFunction checks the one door to the unpublished site: the preview function exists, the store can
+// run it, it hands back nothing for a draft that does not exist, and nobody else can run it by default.
+func testSiteDraftFunction(t *testing.T, env dbEnv) {
+	var exists bool
+	if err := env.api.QueryRow(tctx(t), `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
+		JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+		WHERE n.nspname = 'content_public' AND p.proname = 'site_draft_v1')`).Scan(&exists); err != nil {
+		t.Fatalf("look up site_draft_v1: %v", err)
+	}
+	if !exists {
+		t.Skip("Mission Control migration 00026 is not applied here, so there is no preview function yet")
+	}
+	var canRun, publicCanRun bool
+	if err := env.api.QueryRow(tctx(t), `SELECT
+		has_function_privilege('content_public.site_draft_v1(integer, integer)', 'EXECUTE'),
+		EXISTS (SELECT 1 FROM pg_catalog.pg_proc p, aclexplode(p.proacl) a
+			WHERE p.oid = 'content_public.site_draft_v1(integer, integer)'::regprocedure
+			AND a.grantee = 0 AND a.privilege_type = 'EXECUTE')`).Scan(&canRun, &publicCanRun); err != nil {
+		t.Fatalf("check privileges: %v", err)
+	}
+	if !canRun {
+		t.Error("store_api cannot run content_public.site_draft_v1")
+	}
+	if publicCanRun {
+		t.Error("PUBLIC can run content_public.site_draft_v1")
+	}
+	var n int
+	if err := env.api.QueryRow(tctx(t), `SELECT count(*) FROM content_public.site_draft_v1(-1, -1)`).Scan(&n); err != nil {
+		t.Fatalf("call site_draft_v1: %v", err)
+	}
+	if n != 0 {
+		t.Errorf("a draft that does not exist returned %d rows", n)
 	}
 }

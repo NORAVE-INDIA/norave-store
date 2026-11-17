@@ -1,0 +1,81 @@
+-- name: ListCatalogProducts :many
+-- One page of live products, ordered by name then id. The first page passes an
+-- empty name and the nil uuid, which sort before every real product.
+SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state
+FROM catalog_public.products_v1
+WHERE (name, id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::uuid)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+ORDER BY name, id
+LIMIT sqlc.arg(page_size)::int;
+
+-- name: GetCatalogProductBySlug :one
+-- Products with no variants have no price, so the store does not show them. The search title and description
+-- the owner wrote in Mission Control come along, empty when there are none.
+SELECT p.id, p.slug, p.name, p.description, coalesce(p.sell_state, 'notify')::text AS sell_state,
+       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description
+FROM catalog_public.products_v1 p
+LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
+WHERE p.slug = $1
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id);
+
+-- name: ListCatalogVariants :many
+SELECT id, product_id, sku, size, colour, price_paise, mrp_paise, position, available, low_stock_threshold
+FROM catalog_public.variants_v2
+WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
+ORDER BY product_id, position, id;
+
+-- name: ListCatalogImages :many
+SELECT product_id, position, alt_text, width, height, variants
+FROM catalog_public.product_images_v1
+WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
+ORDER BY product_id, position;
+
+-- name: ListLooks :many
+-- Every look the owner has switched on, in runway order. The view already holds back looks without a ready photo
+-- and pieces of products that are not live, and has no look left with no piece. pieces is a list of
+-- {product_id, x, y} in pin order.
+SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
+FROM catalog_public.looks_v1
+ORDER BY position, id;
+
+-- name: ListLooksWithProduct :many
+-- The looks a product is tagged in, in runway order, for its product page.
+SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
+FROM catalog_public.looks_v1
+WHERE pieces @> jsonb_build_array(jsonb_build_object('product_id', sqlc.arg(product_id)::uuid))
+ORDER BY position, id;
+
+-- name: ListCatalogProductsByIDs :many
+-- Live products by id, for the pieces worn in a look.
+SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
+FROM catalog_public.products_v1
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id);
+
+-- name: GetTrendingRail :one
+-- The trending rail's switch, words and style (one row).
+SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2;
+
+-- name: ListClothingRail :many
+-- The clothing rail's own live products in rail order, with their cut-outs (none hangs the normal photo). Empty
+-- while the rail is switched off.
+SELECT product_id, position, hang, front_variants, front_width, front_height, back_variants, side_variants, model_key, model_credit
+FROM catalog_public.clothing_rail_v1
+ORDER BY position;
+
+-- name: ListTrendingIDs :many
+-- Starred live products in rail order. Empty while the rail is switched off.
+SELECT product_id FROM catalog_public.trending_v1 ORDER BY position;
+
+-- name: GetProductBatch :one
+-- The latest batch of a live product that has opened (S8c), counted live: never cached, so the store's count is
+-- the database's count.
+SELECT b.number, b.pieces, b.held, b.go_ahead, b.closes_at, b.dispatch_by, b.extended, b.taking
+FROM catalog_public.batches_v1 b
+WHERE b.product_id = sqlc.arg(product_id)::uuid;
+
+-- name: GetProductBatchBySlug :one
+SELECT b.number, b.pieces, b.held, b.go_ahead, b.closes_at, b.dispatch_by, b.extended, b.taking
+FROM catalog_public.batches_v1 b
+JOIN catalog_public.products_v1 p ON p.id = b.product_id
+WHERE p.slug = sqlc.arg(slug)::text;

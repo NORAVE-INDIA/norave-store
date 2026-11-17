@@ -33,7 +33,7 @@ The store renders content, it never contains content. Every product, price, imag
 - **SQL:** sqlc only. No string built SQL, ever. Every list query has an index behind its filter and sort, checked with `EXPLAIN` when added. Cursor pagination for shopper facing lists.
 - **Validation:** every body and query param through `validator` tags plus service rules. Reject unknown JSON fields. 1 MB body limit.
 - **Errors:** one envelope `{"error":{"code","message","fields","request_id"}}`, correct status codes (400, 401, 403, 404, 409, 422, 429, 500, 503). Never 200 with an error. Never leak internals; log them.
-- **Money:** integer paise, never floats. Prices shown as Rs 1,299. GST math in one package with tests.
+- **Money:** integer paise, never floats. Prices shown as ₹1,299. GST math in one package with tests.
 - **Payments:** an order is paid only after Razorpay signature verification (webhook or server check). Idempotency key on order and payment creation. Stock reserved with row locks, released on failure or after 15 minutes.
 - **Timeouts:** context deadline on every DB call and outside call (10s), retries with backoff, circuit breaker for Razorpay, Shiprocket, Resend. Graceful shutdown on SIGTERM.
 - **Secrets:** read once into config. Integration keys come from `vault.store_secrets`, written by Mission Control and decrypted with `STORE_SECRETS_KEY` (in memory, cached briefly); the store never holds the Vault master key. `.env` values are local fallbacks only. Never log or return a secret.
@@ -43,7 +43,7 @@ The store renders content, it never contains content. Every product, price, imag
 
 - `log/slog` only. Never `log.Printf` or `fmt.Printf`. Use `InfoContext`, `WarnContext`, `ErrorContext` with the request `ctx` so request ID and user follow.
 - Dev output is the pretty terminal view: 12 hour time, coloured level, emoji per event kind, one plain sentence, details on an indented line, this service in its own colour. Production is JSON. Set by `LOG_FORMAT`.
-- A good line reads like a sentence to a non developer: "Order NRV-1042 paid, Rs 2,499 by UPI". Message is a fixed phrase, details go in fields (`order`, `amount_paise`, `duration_ms`). Names over raw IDs.
+- A good line reads like a sentence to a non developer: "Order NRV-1042 paid, ₹2,499 by UPI". Message is a fixed phrase, details go in fields (`order`, `amount_paise`, `duration_ms`). Names over raw IDs.
 - Levels: ERROR someone must act, WARN handled problem or user mistake, INFO worth knowing, DEBUG noise.
 - Already automatic, do not duplicate: every request, outside HTTP call, failed or slow query, panic, job run. New goroutines and jobs go through the logging job helpers.
 - Never log secrets, tokens, request bodies, card data, OTP codes, full addresses or phone numbers.
@@ -57,12 +57,19 @@ The store renders content, it never contains content. Every product, price, imag
 - **Motion:** Motion (`motion/react`) with shared tokens in one file (durations, easings). Slow, soft, rare. Respect `prefers-reduced-motion`. No `motion.div` per item in lists of 10 or more (use CSS). `will-change` only while animating.
 - **Loading:** every loading state is a skeleton that mirrors the real layout with varied widths `W = [55, 70, 48, 65, 58, 72]`, exported beside the view. Never a spinner or blank space.
 - **Shared components first.** Search `components/` before building. If a pattern appears twice, extract it. Never a native `<select>`, `window.confirm()` or `alert()`.
+- **Dropdowns:** every dropdown, now and later, is the shared Pixel Select style, the same in the store and Mission Control. Pick one lists use `components/shared/px-select.tsx`; action menus use `components/ui/dropdown-menu.tsx`; both use the pieces in `components/shared/dropdown/`. A button that grows into a panel uses `dropdown/expanding-popup.tsx`. Never build another dropdown.
+- **Fonts:** defaults are Gelasio (`--font-display`) and Inter (`--font-body`); the owner may switch them in Mission Control from the bundled set (S6f), so components always use the two tokens, never a font name. Components brought in from 21st.dev, shadcn or elsewhere lose their own fonts, canvas text included.
+- **Reading pages (owner rule, 2026-11-16):** every long reading page (privacy, terms, and later policies, guides or the story) uses the editorial setting in `src/styles/document.css` through the Document section: spaced labels after a short ink rule, numbered parts under a hairline, an italic lede in the display face, justified and hyphenated body from 640 px up, old style figures, lists marked with a short rule, a numbered contents list, a closing ornament. The fonts and sizes stay the theme's tokens. Reuse it, never restyle a reading page from scratch.
+- **Text from Mission Control is Markdown:** every shopper facing text is stored as Markdown and shown through the one shared Markdown component (no raw HTML, links only to store paths or https). SEO title and description, alt text, link addresses, button labels, SKUs and prices stay plain text.
+- **Animation:** always Motion (`motion/react`), never hand written CSS keyframes. Heavy content (WebGL, canvas) starts after the motion finishes.
 - **Data:** server fetch parsed with Zod. TanStack Query for cart and account. One API client in `lib/api`.
 - **Images:** `next/image` with real width and height, AVIF and WebP, `sizes` set, alt text from Mission Control.
 - **SEO and accessibility:** metadata from the API, structured data, semantic HTML, labelled controls, visible focus, contrast AA in both themes.
 - **Performance:** Lighthouse mobile 90 plus on home, collection and product pages. Server Components by default, client components only where needed.
 - **Code:** TypeScript strict, no `any`. Never define a component inside another's body. `React.memo` list items. No file over 700 lines, plan a split past 500.
-- **Copy:** no em dashes or double dashes on screen. Prices like Rs 499. Times 12 hour with uppercase AM/PM.
+- **No location, ever (owner rule, 2026-11-12):** never write where NORAVE or its owner is based (Ludhiana, Patiala, Punjab, or India as a place) in code, copy, READMEs, banners, docs, commits or posts. It reads cheap for a luxury house. Write Amazon.in for the marketplace and IST for the time zone. Only where the exact word is needed to work: real handles and emails (@norave.india, norave.india@gmail.com), the GitHub organisation NORAVE-INDIA, official bodies (IP India, GS1 India), and country of origin on product data (a legal field).
+- **No technical details on screen:** copy never shows pixel sizes, file sizes in KB or MB, formats or other internals (for example "Saved as 512 by 512 pixels"). Say only what the person needs, in plain words.
+- **Copy:** no em dashes or double dashes on screen. Prices like ₹499. Times 12 hour with uppercase AM/PM.
 
 ## Testing
 
@@ -91,6 +98,7 @@ Plan with `ecc:plan` and `ecc:blueprint`. Build with `ecc:golang-patterns`, `ecc
 ## Git and docs
 
 - Work on `dev`. Never touch `main` unless asked by name. Commit and push only when asked. No force push, hard reset or branch deletion without asking.
+- **Commit at once, push only when asked, checks alongside (owner rule, 2026-11-15):** commit the moment a change works, in small commits, then start `golangci-lint run`, `go test ./...` and the frontend `npm run lint`, `typecheck` and `test` in the background at the same time. Anything that fails is fixed as its own follow up commit. Nothing waits for a check before committing. Never push on your own: push to `dev` only when the owner asks, then watch the GitHub "CI and staging deploy" run (`gh run watch`) in the background and fix anything it finds as a new commit. Reason: the page builder work was pushed on 2026-11-14 without the lint ever being run locally, and staging deploys stopped for a day before anyone saw it; and the owner decides what reaches staging.
 - After every task give a one line commit message: `FEATURE:`, `ENHANCEMENT:`, `BUG:`, `REFACTOR:`, `STYLE:`, `CHORE:`. Written for users, plain words, no internal names, no em dashes. Never mention Claude or AI.
 - `.env` and `.env.local` are gitignored; never print or commit them, back them up before any reset. Keep `.env.example` in step with every new setting.
 - Scratch scripts and debug logging stay local and are removed when done.

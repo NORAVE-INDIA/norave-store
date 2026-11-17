@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -63,11 +64,60 @@ func TestLoadDotEnvMissingFileIsFine(t *testing.T) {
 
 func TestLoadOriginSecret(t *testing.T) {
 	secret := strings.Repeat("a", 40)
-	c, err := Load(env(map[string]string{"APP_ENV": "staging", "DATABASE_URL": "postgres://x/y", "ORIGIN_SECRET": secret}))
+	c, err := Load(env(map[string]string{"APP_ENV": "staging", "DATABASE_URL": "postgres://x/y", "ORIGIN_SECRET": secret, "INTERNAL_HMAC_KEYS": "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.OriginSecret != secret {
 		t.Fatalf("origin secret not read")
+	}
+}
+
+func TestLoadInternalKeys(t *testing.T) {
+	key := "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
+	base := map[string]string{"APP_ENV": "staging", "DATABASE_URL": "postgres://x/y", "ORIGIN_SECRET": strings.Repeat("a", 40)}
+	with := func(extra map[string]string) map[string]string {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	c, err := Load(env(with(map[string]string{"INTERNAL_HMAC_KEYS": key})))
+	if err != nil || len(c.InternalKeys) != 1 || c.InternalKeysRaw != key {
+		t.Fatalf("good keys: %v %+v", err, c.InternalKeys)
+	}
+	if _, err := Load(env(with(nil))); err == nil || !strings.Contains(err.Error(), "INTERNAL_HMAC_KEYS") {
+		t.Fatalf("missing keys outside development should fail, got %v", err)
+	}
+	if _, err := Load(env(with(map[string]string{"INTERNAL_HMAC_KEYS": "k1:short"}))); err == nil || strings.Contains(err.Error(), "k1:short") {
+		t.Fatalf("a bad key list must stop the app without repeating it, got %v", err)
+	}
+	// Development may leave it empty.
+	if c, err := Load(env(map[string]string{})); err != nil || len(c.InternalKeys) != 0 {
+		t.Fatalf("development without keys: %v", err)
+	}
+}
+
+func TestReadCacheIsOnUnlessOff(t *testing.T) {
+	for _, tc := range []struct {
+		val  string
+		want bool
+	}{{"", true}, {"on", true}, {"off", false}, {" OFF ", false}, {"no", true}} {
+		c, err := Load(func(k string) string {
+			if k == "READ_CACHE" {
+				return tc.val
+			}
+			return ""
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.ReadCache != tc.want {
+			t.Errorf("READ_CACHE=%q gave %v", tc.val, tc.want)
+		}
 	}
 }

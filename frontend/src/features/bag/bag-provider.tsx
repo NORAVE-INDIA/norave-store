@@ -1,0 +1,141 @@
+"use client";
+
+import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useMemo, useState } from "react";
+
+import { settle } from "@/lib/analytics/track";
+import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
+
+const BAG_QUERY = ["bag"] as const;
+const BAG_CHANGE = ["bag-change"] as const;
+
+type BagUi = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  /** The last thing that went wrong, in plain words, shown in the drawer until the next change works. */
+  problem: string;
+  setProblem: (problem: string) => void;
+};
+
+const BagUiContext = createContext<BagUi | null>(null);
+
+/**
+ * The bag for every page: one query client, and whether the drawer is open. The bag itself is read from the
+ * store's own /api/bag, only once this browser has one (the readable mark beside the private key cookie).
+ */
+export function BagProvider({ children }: { children: React.ReactNode }) {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }));
+  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState("");
+  const ui = useMemo(() => ({ open, setOpen, problem, setProblem }), [open, problem]);
+  return (
+    <QueryClientProvider client={client}>
+      <BagUiContext.Provider value={ui}>{children}</BagUiContext.Provider>
+    </QueryClientProvider>
+  );
+}
+
+export function useBagUi(): BagUi {
+  const ui = useContext(BagUiContext);
+  if (!ui) throw new Error("useBagUi must be used inside BagProvider");
+  return ui;
+}
+
+function hasBag(): boolean {
+  return typeof document !== "undefined" && document.cookie.split(";").some((c) => c.trim() === `${BAG_MARK}=1`);
+}
+
+const TRY_AGAIN = "Your bag could not be reached just now. Please try again.";
+
+/** The store's answer to a bag request, or the plain words of its refusal as the error. */
+async function send(method: string, path: string, body?: unknown): Promise<Bag> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new Error("Your bag could not be reached. Check your connection and try again.");
+  }
+  const json: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = (json as { error?: { message?: unknown } } | null)?.error?.message;
+    throw new Error(typeof message === "string" ? message : TRY_AGAIN);
+  }
+  const parsed = bagSchema.safeParse(json);
+  if (!parsed.success) throw new Error(TRY_AGAIN);
+  return parsed.data;
+}
+
+/**
+ * The bag, rechecked by the store. Empty until this browser has one. It is read again when the shopper comes back to
+ * the tab, and the open bag passes a short freshFor so opening it always shows today's prices and stock.
+ */
+export function useBag(freshFor = 30_000) {
+  return useQuery({
+    queryKey: BAG_QUERY,
+    queryFn: () => (hasBag() ? send("GET", "/api/bag") : Promise.resolve(EMPTY_BAG)),
+    staleTime: freshFor,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Adding, changing and removing. A change shows at once and the store's answer wins; a refusal puts it back. Changes
+ * go to the store one after another (one scope), so quick taps on the stepper never race, and while more are on the
+ * way only the last answer is drawn, so the number never jumps back and forth.
+ */
+export function useBagActions() {
+  const client = useQueryClient();
+  const { setOpen, setProblem } = useBagUi();
+  // This change is still counted while its own answer is handled, so 1 means no other change is waiting.
+  const last = () => client.isMutating({ mutationKey: BAG_CHANGE }) <= 1;
+
+  const done = (bag: Bag) => {
+    if (last()) client.setQueryData(BAG_QUERY, bag);
+    setProblem("");
+  };
+  const showAtOnce = async (apply: (bag: Bag) => Bag) => {
+    await client.cancelQueries({ queryKey: BAG_QUERY });
+    const before = client.getQueryData<Bag>(BAG_QUERY) ?? EMPTY_BAG;
+    client.setQueryData(BAG_QUERY, apply(before));
+    return { before };
+  };
+  const putBack = (e: Error, ctx: { before: Bag } | undefined) => {
+    if (ctx && last()) client.setQueryData(BAG_QUERY, ctx.before);
+    setProblem(e.message);
+  };
+  const inTurn = { mutationKey: BAG_CHANGE, scope: { id: "bag" } };
+
+  const add = useMutation({
+    ...inTurn,
+    // The visit is made known first (as a Notify me join does), so even an add in the first seconds lands on it.
+    mutationFn: async ({ variant, quantity }: { variant: string; quantity: number }) => {
+      await settle();
+      return send("POST", "/api/bag", { variant, quantity });
+    },
+    onSuccess: (bag) => {
+      done(bag);
+      setOpen(true);
+    },
+  });
+  const setQuantity = useMutation({
+    ...inTurn,
+    mutationFn: ({ line, quantity }: { line: string; quantity: number }) => send("PATCH", `/api/bag/lines/${line}`, { quantity }),
+    onMutate: ({ line, quantity }) => showAtOnce((b) => withQuantity(b, line, quantity)),
+    onError: (e, _v, ctx) => putBack(e, ctx),
+    onSuccess: done,
+  });
+  const remove = useMutation({
+    ...inTurn,
+    mutationFn: ({ line }: { line: string }) => send("DELETE", `/api/bag/lines/${line}`),
+    onMutate: ({ line }) => showAtOnce((b) => withoutLine(b, line)),
+    onError: (e, _v, ctx) => putBack(e, ctx),
+    onSuccess: done,
+  });
+
+  return { add, setQuantity, remove };
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import worker, { CLIENT_IP_HEADER, ORIGIN_HEADER, isApiPath } from "./index.js";
+import worker, { CLIENT_IP_HEADER, isBlockedPath, ORIGIN_HEADER, isApiPath } from "./index.js";
 
 const env = {
   ORIGIN_SECRET: "s".repeat(40),
@@ -35,6 +35,34 @@ describe("isApiPath", () => {
   ]) {
     it(`${path} -> ${want}`, () => assert.equal(isApiPath(path), want));
   }
+});
+
+describe("paths only the website's server may call", () => {
+  for (const path of ["/v1/events", "/v1/notify", "/v1/team-devices/check", "/v1/notify/", "/v1/events//", "/v1//notify", "/v1/./notify", "/v1/x/../notify", "/v1/%6eotify", "/v1/NOTIFY", "/v1/bag", "/v1/bag/", "/v1/bag/lines", "/v1/bag/lines/abc", "/v1/BAG/lines", "/v1//bag", "/v1/%62ag"]) {
+    it(`${path} answers 404 and never reaches the API`, async () => {
+      for (const method of ["POST", "GET"]) {
+        const res = await worker.fetch(new Request(`https://edge.example${path}`, { method, body: method === "POST" ? "{}" : undefined }), env);
+        assert.equal(res.status, 404, `${method} ${path}`);
+      }
+      assert.equal(calls.length, 0);
+    });
+  }
+  it("a query string does not get past the block", async () => {
+    const res = await worker.fetch(new Request("https://edge.example/v1/notify?x=1", { method: "POST", body: "{}" }), env);
+    assert.equal(res.status, 404);
+    assert.equal(calls.length, 0);
+  });
+  it("other API paths still go through", async () => {
+    for (const path of ["/v1/site", "/v1/products/x", "/v1/notifyx", "/v1/events-list", "/v1/bags", "/v1/bagx", "/health"]) {
+      const res = await worker.fetch(new Request(`https://edge.example${path}`), env);
+      assert.equal(res.status, 200, path);
+    }
+    assert.equal(calls.length, 7);
+  });
+  it("isBlockedPath", () => {
+    assert.equal(isBlockedPath("/v1/notify"), true);
+    assert.equal(isBlockedPath("/v1/site"), false);
+  });
 });
 
 describe("fetch", () => {
@@ -71,5 +99,32 @@ describe("fetch", () => {
     const res = await worker.fetch(new Request("https://edge.example/"), {});
     assert.equal(res.status, 503);
     assert.equal(calls.length, 0);
+  });
+});
+
+describe("the visitor's place", () => {
+  it("comes from Cloudflare's lookup, never from what the visitor sent", async () => {
+    const req = new Request("https://store.example/products/hat", { headers: { "cf-ipcity": "Faketown", "cf-region": "Nowhere", "cf-connecting-ip": "203.0.113.9" } });
+    Object.defineProperty(req, "cf", { value: { city: "Sample City", region: "Sample Region" } });
+    await worker.fetch(req, env);
+    const sent = calls[0].init.headers;
+    assert.equal(decodeURIComponent(sent.get("cf-ipcity")), "Sample City");
+    assert.equal(decodeURIComponent(sent.get("cf-region")), "Sample Region");
+  });
+
+  it("carries a name with accents without failing the page", async () => {
+    const req = new Request("https://store.example/", { headers: { "cf-connecting-ip": "203.0.113.9" } });
+    Object.defineProperty(req, "cf", { value: { city: "São Paulo", region: "Łódź" } });
+    const res = await worker.fetch(req, env);
+    assert.equal(res.status, 200);
+    assert.equal(decodeURIComponent(calls[0].init.headers.get("cf-ipcity")), "São Paulo");
+    assert.equal(decodeURIComponent(calls[0].init.headers.get("cf-region")), "Łódź");
+  });
+
+  it("is dropped when Cloudflare has none", async () => {
+    await worker.fetch(new Request("https://store.example/", { headers: { "cf-ipcity": "Faketown", "cf-region": "Nowhere" } }), env);
+    const sent = calls[0].init.headers;
+    assert.equal(sent.get("cf-ipcity"), null);
+    assert.equal(sent.get("cf-region"), null);
   });
 });

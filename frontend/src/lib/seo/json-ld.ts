@@ -1,0 +1,137 @@
+import type { CollectionPage } from "@/lib/api/collections";
+import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products";
+import type { Site } from "@/lib/api/site";
+
+import { plainDescription } from "./meta";
+
+type Json = Record<string, unknown>;
+
+const CONTEXT = "https://schema.org";
+/** A description in structured data is the whole text, not the short meta cut. */
+const DESCRIPTION_MAX = 5000;
+
+/** JSON for a script tag: `<` and the line separators are escaped so no value can close the tag or break a parser. */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
+
+const trimSlash = (url: string) => url.replace(/\/+$/, "");
+
+/** Paise as rupees in a plain decimal string, like 1499.00. */
+function rupees(paise: number): string {
+  return (paise / 100).toFixed(2);
+}
+
+/** Notify me is out of stock (nothing to buy yet), Pre-order is pre-order, and Ready to ship follows its stock. */
+/** A Pre-order piece can be bought only while its batch takes reservations; otherwise it is out of stock for now. */
+const availability = (stock: Stock, state: SellState, taking: boolean) =>
+  state === "notify"
+    ? "https://schema.org/OutOfStock"
+    : state === "preorder"
+      ? taking
+        ? "https://schema.org/PreOrder"
+        : "https://schema.org/OutOfStock"
+      : stock === "sold_out"
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock";
+
+/** The largest photo size of each picture. */
+function imageUrls(images: ProductImage[]): string[] {
+  return images.map((i) => [...i.sources].sort((a, b) => b.width - a.width)[0]?.src).filter((s): s is string => !!s);
+}
+
+type Offer = { price_paise: number; stock: Stock; sku: string };
+
+/** Product, with one Offer per size, or an AggregateOffer when the sizes cost different amounts. */
+export function productJsonLd(product: Product, opts: { brand: string; siteUrl: string }): Json {
+  const url = `${trimSlash(opts.siteUrl)}/products/${product.slug}`;
+  const taking = product.sell_state === "preorder" && product.batch?.state === "taking";
+  const offerOf = (o: Offer): Json => ({
+    "@type": "Offer",
+    url,
+    priceCurrency: "INR",
+    price: rupees(o.price_paise),
+    availability: availability(o.stock, product.sell_state, taking),
+    // A reserved piece is dispatched by this day.
+    ...(taking && product.batch ? { availabilityStarts: product.batch.dispatch_by } : {}),
+    itemCondition: "https://schema.org/NewCondition",
+    ...(o.sku ? { sku: o.sku } : {}),
+  });
+  const rows: Offer[] = product.variants.length
+    ? product.variants.map((v) => ({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }))
+    : [{ price_paise: product.price_paise, stock: product.stock, sku: "" }];
+  const prices = rows.map((r) => r.price_paise);
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const offers: Json | Json[] =
+    low !== high
+      ? { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length, offers: rows.map(offerOf) }
+      : rows.length === 1
+        ? offerOf(rows[0])
+        : rows.map(offerOf);
+  const description = plainDescription(product.description, DESCRIPTION_MAX);
+  const images = imageUrls(product.images);
+  const sku = product.variants.length === 1 ? product.variants[0].sku : "";
+  return {
+    "@context": CONTEXT,
+    "@type": "Product",
+    name: product.name,
+    ...(description ? { description } : {}),
+    ...(images.length ? { image: images } : {}),
+    ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
+    ...(sku ? { sku } : {}),
+    url,
+    offers,
+  };
+}
+
+/** Organization and WebSite for the home page. Only what the site publishes: no logo until the API has one. */
+export function homeJsonLd(site: Site, siteUrl: string): Json {
+  const home = `${trimSlash(siteUrl)}/`;
+  const orgId = `${home}#organization`;
+  const sameAs = site.footer.social.map((s) => s.href).filter((h) => h.startsWith("https://"));
+  const { email, phone } = site.contact;
+  const contactPoint = email || phone ? { "@type": "ContactPoint", contactType: "customer support", ...(email ? { email } : {}), ...(phone ? { telephone: phone } : {}) } : null;
+  return {
+    "@context": CONTEXT,
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": orgId,
+        name: site.brand.name,
+        url: home,
+        ...(sameAs.length ? { sameAs } : {}),
+        ...(contactPoint ? { contactPoint } : {}),
+      },
+      { "@type": "WebSite", "@id": `${home}#website`, name: site.brand.name, url: home, publisher: { "@id": orgId } },
+    ],
+  };
+}
+
+/** A trail of pages from Home, each a site path. */
+export function breadcrumbJsonLd(trail: { name: string; path: string }[], siteUrl: string): Json {
+  const base = trimSlash(siteUrl);
+  return {
+    "@context": CONTEXT,
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.name, item: `${base}${t.path}` })),
+  };
+}
+
+/** A collection page and the pieces on its first page, as a list in the order they are shown. */
+export function collectionJsonLd(page: CollectionPage, siteUrl: string): Json {
+  const base = trimSlash(siteUrl);
+  const description = plainDescription(page.collection.description, DESCRIPTION_MAX);
+  return {
+    "@context": CONTEXT,
+    "@type": "CollectionPage",
+    name: page.collection.name,
+    url: `${base}/collections/${page.collection.slug}`,
+    ...(description ? { description } : {}),
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: page.total,
+      itemListElement: page.products.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${base}/products/${p.slug}`, name: p.name })),
+    },
+  };
+}

@@ -1,0 +1,122 @@
+/*
+ * The editorial setting of every Document page (privacy, terms and any long reading page), adopted 16 Nov 2026
+ * from the typography-pdf system and kept as the house style for reading pages. The fonts and text sizes are the
+ * theme's own; the setting is: spaced labels after a short ink rule, numbered parts under a hairline, an italic
+ * opening line in the display face, justified text with hyphens on wider screens, old style figures, lists marked
+ * with a short rule, a numbered contents list and a closing ornament.
+ */
+
+/* Labels use .rule-label from brand.css. */
+
+/* The title block: the last updated day sits above the title, as its label. */
+.doc-article .doc-head {
+  display: flex;
+  flex-direction: column;
+}
+.doc-article .doc-updated {
+  order: -1;
+  margin-top: 0;
+  margin-bottom: 1.75rem;
+}
+
+/* The words. */
+.doc-article .doc-body {
+  counter-reset: doc-part;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+}
+.doc-article .doc-body p {
+  widows: 2;
+  orphans: 2;
+}
+@media (min-width: 640px) {
+  .doc-article .doc-body > p,
+  .doc-article .doc-body li {
+    text-align: justify;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+  }
+}
+
+/* The opening paragraph is the lede: the display face in italic, quieter. */
+.doc-article .doc-body > p:first-child {
+  font-family: var(--font-headline);
+  font-style: italic;
+  font-size: 1.4em;
+  line-height: 1.38;
+  letter-spacing: -0.005em;
+  color: var(--muted-foreground);
+  text-align: left;
+  hyphens: manual;
+}
+
+/* Each part opens under a hairline with its number as a label. */
+.doc-article .doc-body > h2 {
+  counter-increment: doc-part;
+  border-top: 1px solid var(--border-strong);
+  padding-top: 1.1em;
+}
+.doc-article .doc-body > h2::before {
+  content: "Part " counter(doc-part, decimal-leading-zero);
+  display: block;
+  margin-bottom: 1.1rem;
+  padding-inline-start: 3.15rem;
+  background: linear-gradient(var(--ink), var(--ink)) left center / 2.25rem 1px no-repeat;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--muted-foreground);
+}
+
+/* A smaller heading inside a part: the display face in italic. */
+.doc-article .doc-body > h3 {
+  font-family: var(--font-headline);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.35em;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+/* Lists marked with a short dash rule, not bullets. */
+.doc-article .doc-body ul {
+  list-style: none;
+  padding-inline-start: 1.5em;
+}
+.doc-article .doc-body ul > li {
+  position: relative;
+  padding-inline-start: 0;
+}
+.doc-article .doc-body ul > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -1.5em;
+  top: 0.86em;
+  width: 0.55em;
+  border-top: 1px solid var(--ink);
+}
+.doc-article .doc-body ol {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* The contents: each part's number as a small label, its title in the display face. */
+.doc-article .doc-num {
+  flex: none;
+  width: 2rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--muted-foreground);
+}
+.doc-article .doc-contents a {
+  font-family: var(--font-headline);
+  font-size: 1.05rem;
+  letter-spacing: -0.005em;
+  align-items: baseline;
+}

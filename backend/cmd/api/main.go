@@ -7,19 +7,30 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/storesecrets"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/site"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -44,7 +55,23 @@ func run() error {
 		return fmt.Errorf("settings: %w", err)
 	}
 
+	logging.RegisterSecrets(internalcall.RawSecrets(cfg.InternalKeysRaw)...)
+	logging.RegisterSecrets(cfg.StoreSecretsKey)
+	if len(cfg.InternalKeys) == 0 {
+		slog.Warn("INTERNAL_HMAC_KEYS is not set, Mission Control change notices will be refused")
+	}
+
+	cache := readcache.New(cfg.ReadCache, nil)
+	slog.Info("Store read cache ready", "ttl_seconds", int(readcache.DefaultTTL.Seconds()), "max_entries", readcache.MaxEntries, "enabled", cfg.ReadCache)
+
 	var pinger httpapi.Pinger
+	var products *catalog.Service
+	var events internalcall.Recorder
+	var siteDB site.Reader
+	var drafts pages.DraftReader
+	var counter *visits.Service
+	var joiner *people.Service
+	var bags *bag.Service
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -54,23 +81,57 @@ func run() error {
 		}
 		defer pool.Close()
 		pinger = pool
+		if cfg.MediaBaseURL == "" {
+			slog.Warn("MEDIA_PUBLIC_BASE_URL is empty, product pictures will not be shown")
+		}
+		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL).WithCache(cache)
+		siteDB = dbq.New(pool)
+		drafts = dbq.New(pool)
+		events = internalcall.NewPGStore(pool)
+		counter = &visits.Service{Store: visits.PGStore{Pool: pool}, OwnHosts: ownHosts(cfg.PublicBaseURL)}
+		joiner = &people.Service{Store: people.PGStore{Pool: pool}}
+		bags = &bag.Service{Store: bag.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}}
+		if cfg.StoreSecretsKey == "" {
+			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised")
+		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
+			return fmt.Errorf("store secrets: %w", err)
+		} else {
+			counter.Secrets = secrets
+		}
 		if cfg.IsDev() {
 			go checkDatabase(pool, db.Name(pool))
 		}
 	}
 
-	var src site.Source = site.Unpublished{}
-	if cfg.IsDev() {
-		if src, err = site.NewDevPreview(); err != nil {
-			return err
-		}
+	src, err := site.PickSource(cfg.IsDev(), siteDB)
+	if err != nil {
+		return err
 	}
 
 	handler := httpapi.NewRouter(httpapi.Deps{
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
 		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
-		Mount: func(r chi.Router) { site.Routes(r, src) },
+		MountInternal: func(r chi.Router) {
+			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache})
+		},
+		Mount: func(r chi.Router) {
+			site.Routes(r, src, cache)
+			pages.Routes(r, src, cache, cfg.MediaBaseURL)
+			pages.PreviewRoutes(r, cfg.InternalKeys, drafts, cfg.MediaBaseURL, time.Now)
+			if counter != nil {
+				visits.Routes(r, &visits.Handler{Service: counter})
+			}
+			if joiner != nil {
+				people.Routes(r, &people.Handler{Service: joiner})
+			}
+			if bags != nil {
+				bag.Routes(r, &bag.Handler{Service: bags})
+			}
+			if products != nil {
+				catalog.Routes(r, products)
+			}
+		},
 	})
 
 	srv := &http.Server{
@@ -125,4 +186,13 @@ func checkDatabase(pool httpapi.Pinger, name string) {
 		return
 	}
 	slog.Info("database ready", "database", name, "duration_ms", time.Since(start).Milliseconds())
+}
+
+// ownHosts is the store's own host from PUBLIC_BASE_URL, which is never counted as where a visit came from.
+func ownHosts(publicBaseURL string) []string {
+	u, err := url.Parse(publicBaseURL)
+	if err != nil || u.Hostname() == "" {
+		return nil
+	}
+	return []string{strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")}
 }

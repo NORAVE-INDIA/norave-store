@@ -1,0 +1,82 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  // Any call to the API for a redirect or missing page lookup is recorded, then answered as "nothing special".
+  fetchMock.mockResolvedValue(new Response(JSON.stringify({ redirects: [{ from: "/preview", to: "/elsewhere" }] }), { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("ORIGIN_SECRET", "s3cret");
+  vi.stubEnv("APP_ENV", "production");
+});
+afterEach(() => vi.unstubAllEnvs());
+
+async function run(path: string, origin: string | null = "s3cret", method = "GET") {
+  const { proxy } = await import("./proxy");
+  const headers = new Headers();
+  if (origin) headers.set("x-norave-origin", origin);
+  return proxy(new NextRequest(new URL(path, "https://store.example"), { headers, method }));
+}
+
+describe("proxy and /preview", () => {
+  it("lets /preview through with no redirect and no API lookup, even when a redirect is published for it", async () => {
+    for (const path of ["/preview", "/preview?t=v1.k1.a.b", "/preview/"]) {
+      const res = await run(path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sets no-store, noindex and no-referrer on the preview", async () => {
+    const res = await run("/preview?t=x");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
+  it("keeps the origin lock first: without the secret the preview is refused", async () => {
+    const res = await run("/preview?t=x", null);
+    expect(res.status).toBe(403);
+    expect(res.headers.get("x-robots-tag")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("a wrong secret is refused too", async () => {
+    expect((await run("/preview", "nope")).status).toBe(403);
+  });
+
+  it("does not treat a similar public path as the preview", async () => {
+    const res = await run("/previews");
+    expect(res.headers.get("x-robots-tag")).toBeNull();
+    expect(fetchMock).toHaveBeenCalled(); // public paths still ask for redirects
+  });
+
+  it("public pages do not get the private headers", async () => {
+    const res = await run("/contact");
+    expect(res.headers.get("cache-control")).not.toBe("private, no-store");
+    expect(res.headers.get("referrer-policy")).toBeNull();
+  });
+});
+
+describe("proxy and the shopper's allowance", () => {
+  async function ask(extra: Record<string, string>) {
+    const { proxy } = await import("./proxy");
+    const headers = new Headers({ "x-norave-origin": "s3cret", "x-norave-client-ip": "203.0.113.9", ...extra });
+    await proxy(new NextRequest(new URL("/products/ranch-hat", "https://store.example"), { headers }));
+    const lookup = fetchMock.mock.calls.find(([url]) => String(url).includes("/v1/products/"));
+    return (lookup?.[1]?.headers ?? {}) as Record<string, string>;
+  }
+
+  it("asks for an opened page with the shopper's address", async () => {
+    expect((await ask({}))["x-norave-client-ip"]).toBe("203.0.113.9");
+  });
+
+  const prefetches: Record<string, string>[] = [{ "next-router-prefetch": "1" }, { "sec-purpose": "prefetch" }, { purpose: "prefetch" }];
+  it.each(prefetches)("asks for a link loaded ahead of a tap without it (%o)", async (h) => {
+    expect((await ask(h))["x-norave-client-ip"]).toBeUndefined();
+  });
+});

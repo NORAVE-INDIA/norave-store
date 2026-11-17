@@ -16,7 +16,7 @@ import (
 func router(src Source) http.Handler {
 	return httpapi.NewRouter(httpapi.Deps{
 		Env: "development", RateLimitPerMin: 100, RequestTimeout: time.Second, Started: time.Now(),
-		Mount: func(r chi.Router) { Routes(r, src) },
+		Mount: func(r chi.Router) { Routes(r, src, nil) },
 	})
 }
 

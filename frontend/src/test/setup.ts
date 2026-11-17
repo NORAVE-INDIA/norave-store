@@ -22,3 +22,19 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: vi.fn(),
   })),
 });
+
+// jsdom cannot draw. Dropdown pixels and the theme rocker skip drawing when there is no context.
+Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { writable: true, value: () => null });
+
+// Entrances (motion's useInView) watch the viewport; jsdom has no such observer.
+if (typeof globalThis.IntersectionObserver === "undefined") {
+  class StillObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+  globalThis.IntersectionObserver = StillObserver as unknown as typeof IntersectionObserver;
+}

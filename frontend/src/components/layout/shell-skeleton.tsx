@@ -1,9 +1,13 @@
-import { HomeIntroSkeleton } from "@/features/home/home-intro";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
+import { HeroSkeleton } from "@/components/sections/hero-section";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** First paint while the shell content loads: header, page and footer shapes. */
-export function ShellSkeleton() {
+/**
+ * First paint while the shell content loads: header, page and footer shapes. Without the intro it fits any page,
+ * for the wait while picked fonts load.
+ */
+export function ShellSkeleton({ intro = true }: { intro?: boolean }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="border-b border-border">
@@ -21,7 +25,7 @@ export function ShellSkeleton() {
           </div>
         </div>
       </div>
-      <HomeIntroSkeleton />
+      {intro ? <HeroSkeleton /> : <PageSkeleton />}
       <div className="mt-auto border-t border-border">
         <div className="container-page grid gap-3 py-14">
           {[0, 1, 2].map((i) => (

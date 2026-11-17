@@ -1,0 +1,159 @@
+"use client";
+
+import { SlidersHorizontal } from "lucide-react";
+import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+
+import { PxSelect } from "@/components/shared/px-select";
+import { ProductCard, ProductCardSkeleton } from "@/features/products/product-card";
+import { GRID_BESIDE_FILTERS } from "@/features/products/product-grid";
+import { track } from "@/lib/analytics/track";
+import { type CollectionQuery, DEFAULT_QUERY, filterCount, hasFilters, queryString, type Sort, SORT_OPTIONS } from "@/lib/api/collection-query";
+import type { CollectionPage } from "@/lib/api/collections";
+import { duration, ease } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+import { type Facets, FilterPanel, FilterSheet } from "./collection-filters";
+import { type MoreState, useMoreProducts } from "./use-more-products";
+
+/** The quiet outlined button, the store's second action. */
+const LINE_BUTTON =
+  "tracking-label inline-flex min-h-12 items-center justify-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
+
+type Props = {
+  slug: string;
+  initial: CollectionPage;
+  query: CollectionQuery;
+  /** The page's own spacing, shared with its loading placeholder. */
+  layout: { body: string; columns: string };
+};
+
+/** The pieces of a collection with their filters and order. The picks live in the page address, so a shared link keeps them. */
+export function CollectionBrowser({ slug, initial, query, layout }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [pending, startTransition] = useTransition();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const more = useMoreProducts(slug, initial, query);
+  const facets: Facets = { sizes: initial.sizes, colours: initial.colours };
+  // A collection that can be joined has nothing to buy yet, so "In stock only" would only ever show an empty page.
+  const showInStock = !initial.collection.can_join;
+  const picked = filterCount(query);
+
+  const apply = (next: CollectionQuery) => {
+    if (next.sort !== query.sort) track("sort", { slug, sort: next.sort });
+    else track("filter", { slug, size: next.sizes.join(", ").slice(0, 60), colour: next.colours.join(", ").slice(0, 60), available: next.available });
+    const qs = queryString(next);
+    startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
+  };
+  const clear = () => apply({ ...DEFAULT_QUERY, sort: query.sort });
+
+  return (
+    <section aria-labelledby="pieces-heading" className={layout.body}>
+      <h2 id="pieces-heading" className="sr-only">
+        Pieces
+      </h2>
+      <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-2">
+        <Count total={more.total} />
+        <div className="ml-auto flex items-center gap-1 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-haspopup="dialog"
+            className="tracking-label inline-flex min-h-11 items-center gap-2 px-2 text-[0.7rem] uppercase text-foreground transition-[scale] duration-(--duration-fast) active:scale-[0.97] lg:hidden"
+          >
+            <SlidersHorizontal aria-hidden className="size-4" strokeWidth={1.5} />
+            Filter
+            {picked > 0 ? <span className="tabular-nums">({picked})</span> : null}
+          </button>
+          <PxSelect label="Sort by" value={query.sort} onChange={(v) => apply({ ...query, sort: v as Sort })} items={SORT_OPTIONS} className="min-h-11 w-48 sm:w-56" />
+        </div>
+      </div>
+      <div className={layout.columns}>
+        <aside aria-label="Filters" className="hidden lg:block">
+          <div className="sticky top-32">
+            <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} showInStock={showInStock} />
+          </div>
+        </aside>
+        <div aria-busy={pending || more.loading} className={cn("transition-opacity duration-(--duration-base) motion-reduce:transition-none", pending && "opacity-50")}>
+          {more.products.length === 0 ? (
+            <Empty filtered={hasFilters(query)} onClear={clear} />
+          ) : (
+            <ul className={GRID_BESIDE_FILTERS}>
+              {more.products.map((card, i) => (
+                <ProductCard key={card.slug} card={card} priority={i < 2} rising={i >= initial.products.length} />
+              ))}
+              {more.loading ? [0, 1, 2].map((i) => <ProductCardSkeleton key={`more-${i}`} index={i} />) : null}
+            </ul>
+          )}
+          <More cursor={more.cursor} loading={more.loading} failed={more.failed} sentinel={more.sentinel} onMore={more.loadMore} />
+        </div>
+      </div>
+      <FilterSheet open={sheetOpen} onOpenChange={setSheetOpen} facets={facets} query={query} total={more.total} pending={pending} onChange={apply} onClear={clear} showInStock={showInStock} />
+    </section>
+  );
+}
+
+/** How many pieces the picks leave. The number settles in once each time it changes, never on the first view. */
+function Count({ total }: { total: number }) {
+  const still = useReducedMotion() ?? false;
+  const [start] = useState(total);
+  const [moved, setMoved] = useState(false);
+  if (!moved && total !== start) setMoved(true);
+  return (
+    <LazyMotion features={domAnimation}>
+      <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+        <m.span
+          key={total}
+          className="inline-block text-foreground tabular-nums"
+          initial={still || !moved ? false : { opacity: 0, y: 8, filter: "blur(2px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: duration.base, ease }}
+        >
+          {total}
+        </m.span>{" "}
+        {total === 1 ? "piece" : "pieces"}
+      </p>
+    </LazyMotion>
+  );
+}
+
+function Empty({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-6 py-12">
+      <p className="font-luxe text-3xl leading-tight text-balance text-ink md:text-4xl">
+        {filtered ? "No pieces match these choices." : "This collection has nothing in it yet."}
+      </p>
+      {filtered ? (
+        <button type="button" onClick={onClear} className={LINE_BUTTON}>
+          Clear all
+        </button>
+      ) : (
+        <Link href="/collections" className={LINE_BUTTON}>
+          See every collection
+        </Link>
+      )}
+    </div>
+  );
+}
+
+type MoreProps = Pick<MoreState, "cursor" | "loading" | "failed" | "sentinel"> & { onMore: () => void };
+
+/** The end of the list: it loads the next page as it nears the screen, and the button does the same by hand. */
+function More({ cursor, loading, failed, sentinel, onMore }: MoreProps) {
+  if (!cursor) return null;
+  return (
+    <div ref={sentinel} className="mt-16 flex flex-col items-center gap-4">
+      {failed ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          The next pieces could not load.
+        </p>
+      ) : null}
+      <button type="button" onClick={onMore} disabled={loading} className={LINE_BUTTON}>
+        {loading ? "Loading" : failed ? "Try again" : "Show more"}
+      </button>
+    </div>
+  );
+}

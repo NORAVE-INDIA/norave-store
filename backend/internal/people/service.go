@@ -1,0 +1,296 @@
+package people
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"time"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
+)
+
+// The two kinds of list.
+const (
+	KindProduct    = "product"
+	KindCollection = "collection"
+)
+
+// Answers the website turns into words. The handler maps each to a status and a code.
+var (
+	ErrContactNeeded = errors.New("contact needed")
+	ErrListNotFound  = errors.New("list not found")
+	ErrListClosed    = errors.New("list closed")
+	ErrBadContact    = errors.New("bad contact")
+)
+
+// MaxTokensPerPerson is how many one tap tokens a person keeps, the newest ones. More than that is a browser per
+// token for a handful of devices, or someone piling tokens up.
+const MaxTokensPerPerson = 5
+
+// yearOfTap is how long one tap lasts with Allow. Without it a token ends at midnight IST.
+const yearOfTap = 365 * 24 * time.Hour
+
+var (
+	slugRe  = regexp.MustCompile(`^[a-z0-9-]{1,120}$`)
+	tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
+	ist     = time.FixedZone("IST", 5*3600+30*60)
+)
+
+// Request is the body of POST /v1/notify.
+type Request struct {
+	List     ListRef `json:"list"`
+	Contact  string  `json:"contact"`
+	Token    string  `json:"token"`
+	Visit    string  `json:"visit"`
+	Visitor  string  `json:"visitor"`
+	Consent  string  `json:"consent"`
+	Honeypot string  `json:"nv_hp_x"`
+}
+
+// ListRef names a product or collection by its address word.
+type ListRef struct {
+	Kind string `json:"kind"`
+	Slug string `json:"slug"`
+}
+
+// Result is what a join answers.
+type Result struct {
+	Joined bool `json:"joined"`
+	// Already is for the log line only. The answer never says whether a number or email was on the list before,
+	// so nobody can use a join to find out who has joined.
+	Already bool `json:"-"`
+	// Contact is the masked form of what was typed. A one tap join has none: nothing was typed.
+	Contact string `json:"contact,omitempty"`
+	// Token is the one tap token. It only lets a browser join lists again without typing. It is never proof of
+	// who someone is: anyone can type a stranger's number and receive a token for that person, so sign in (S8b)
+	// and orders (S9) must never accept it.
+	Token string `json:"token,omitempty"`
+	// Saved is false only for a filled honeypot: nothing was kept, and the website is told 202.
+	Saved bool `json:"-"`
+}
+
+// List is a product or collection found for a join.
+type List struct {
+	ID   string
+	Open bool // a product in Notify me, or a collection with nothing to reserve or buy
+}
+
+// Person is a customer row as the join reads it.
+type Person struct {
+	ID    string
+	Phone string
+	Email string
+}
+
+// Tx is the work of one join, inside one transaction.
+type Tx interface {
+	FindList(ctx context.Context, kind, slug string) (List, bool, error)
+	PersonByContact(ctx context.Context, c Contact) (Person, bool, error)
+	PersonByToken(ctx context.Context, hash []byte) (Person, bool, error)
+	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
+	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
+	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
+	// AddJoin returns true when the join is new.
+	AddJoin(ctx context.Context, personID, kind, listID, visitID string) (bool, error)
+	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
+	DropToken(ctx context.Context, hash []byte) error
+	LinkVisitor(ctx context.Context, visitorID, personID string) error
+	VisitKnown(ctx context.Context, visitID string) (bool, error)
+	// AddJoinEvent writes the list_join event into the visit: the list and its word, never the person.
+	AddJoinEvent(ctx context.Context, visitID, kind, slug string, at time.Time) error
+}
+
+// Store runs fn in one transaction, committed only when fn returns nil.
+type Store interface {
+	InTx(ctx context.Context, fn func(Tx) error) error
+}
+
+// Service joins lists.
+type Service struct {
+	Store Store
+	Now   func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// HashToken is how a one tap token is kept: its SHA-256.
+func HashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+func newToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("make token: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// TokenExpiry is when a new token stops working: a year with Allow, otherwise midnight IST.
+func TokenExpiry(now time.Time, consent string) time.Time {
+	if consent == "all" {
+		return now.Add(yearOfTap)
+	}
+	n := now.In(ist)
+	return time.Date(n.Year(), n.Month(), n.Day()+1, 0, 0, 0, 0, ist).UTC()
+}
+
+func pagePath(kind, slug string) string {
+	if kind == KindCollection {
+		return "/collections/" + slug
+	}
+	return "/products/" + slug
+}
+
+// Join puts a person on a list. A typed contact finds or makes the person; with none, the token does. The person,
+// the join, the one tap token, the device link and the list_join event are saved together or not at all.
+func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
+	if req.Honeypot != "" {
+		return Result{}, nil // a robot filled the hidden field: nothing is kept
+	}
+	if (req.List.Kind != KindProduct && req.List.Kind != KindCollection) || !slugRe.MatchString(req.List.Slug) {
+		return Result{}, ErrListNotFound
+	}
+	var typed Contact
+	hasTyped := req.Contact != ""
+	if hasTyped {
+		c, ok := ParseContact(req.Contact)
+		if !ok {
+			return Result{}, ErrBadContact
+		}
+		typed = c
+	}
+	token := ""
+	if tokenRe.MatchString(req.Token) {
+		token = req.Token
+	}
+	if !hasTyped && token == "" {
+		return Result{}, ErrContactNeeded
+	}
+	now := s.now()
+	visit, visitor := "", ""
+	if id, ok := visits.ParseUUID(req.Visit); ok {
+		visit = visits.FormatUUID(id)
+	}
+	if req.Consent == "all" && visits.ValidVisitor(req.Visitor) {
+		visitor = req.Visitor
+	}
+	var out Result
+	err := s.Store.InTx(ctx, func(tx Tx) error {
+		out = Result{Saved: true}
+		list, found, err := tx.FindList(ctx, req.List.Kind, req.List.Slug)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrListNotFound
+		}
+		if !list.Open {
+			return ErrListClosed
+		}
+		if visit != "" {
+			if known, err := tx.VisitKnown(ctx, visit); err != nil {
+				return err
+			} else if !known {
+				visit = ""
+			}
+		}
+		person, created, err := s.person(ctx, tx, hasTyped, typed, token, visit)
+		if err != nil {
+			return err
+		}
+		fresh, err := tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit)
+		if err != nil {
+			return err
+		}
+		out.Joined, out.Already = true, !fresh
+		if hasTyped {
+			out.Contact = typed.Masked() // what was typed, never the person's other contact
+			// A token this browser holds for the same person stays; one for anyone else (Not you) goes.
+			keep := false
+			if token != "" {
+				if holder, ok, err := tx.PersonByToken(ctx, HashToken(token)); err != nil {
+					return err
+				} else if ok && holder.ID == person.ID {
+					keep = true
+				} else if err := tx.DropToken(ctx, HashToken(token)); err != nil {
+					return err
+				}
+			}
+			// A new token only for a person this join made. Typing a number that is already on a list proves
+			// nothing about who is typing, so it never earns a token: otherwise a stranger's number would give the
+			// typist one tap joins, a device link and a way to push out that person's own tokens.
+			if created && !keep {
+				if out.Token, err = newToken(); err != nil {
+					return err
+				}
+				if err := tx.AddToken(ctx, person.ID, HashToken(out.Token), TokenExpiry(now, req.Consent)); err != nil {
+					return err
+				}
+			}
+		}
+		// A visitor number is tied only to a person this browser made or already holds a token for. A typed
+		// contact that belongs to an existing person never takes over that person's device link.
+		if visitor != "" && (created || !hasTyped) {
+			if err := tx.LinkVisitor(ctx, visitor, person.ID); err != nil {
+				return err
+			}
+		}
+		if fresh && visit != "" {
+			return tx.AddJoinEvent(ctx, visit, req.List.Kind, req.List.Slug, now)
+		}
+		return nil
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	slog.InfoContext(ctx, "Someone joined a list", "kind", req.List.Kind, "list", req.List.Slug, "already", out.Already, "one_tap", !hasTyped)
+	return out, nil
+}
+
+// person finds the person by the typed contact, else by the token, or makes one for a new contact.
+func (s *Service) person(ctx context.Context, tx Tx, hasTyped bool, typed Contact, token, visit string) (p Person, created bool, err error) {
+	if !hasTyped {
+		p, ok, err := tx.PersonByToken(ctx, HashToken(token))
+		if err != nil {
+			return Person{}, false, err
+		}
+		if !ok {
+			return Person{}, false, ErrContactNeeded
+		}
+		return p, false, nil
+	}
+	p, ok, err := tx.PersonByContact(ctx, typed)
+	if err != nil || ok {
+		return p, false, err
+	}
+	return tx.AddPerson(ctx, typed, visit)
+}
+
+// TokenPruner is what the hourly job needs to clear old tokens. *dbq.Queries satisfies it.
+type TokenPruner interface {
+	RemoveAllExpiredCustomerTokens(ctx context.Context) (int64, error)
+}
+
+// PruneTokens removes every one tap token past its time and returns how many went. Safe to run twice.
+func PruneTokens(ctx context.Context, q TokenPruner) (int64, error) {
+	n, err := q.RemoveAllExpiredCustomerTokens(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("remove expired tokens: %w", err)
+	}
+	if n > 0 {
+		slog.InfoContext(ctx, "Old one tap tokens removed", "count", n)
+	}
+	return n, nil
+}

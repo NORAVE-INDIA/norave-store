@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
+import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
+
 import { ApiError, apiGet } from "./client";
 
 /** Internal paths start with one slash; outside links must be https. */
@@ -19,11 +21,52 @@ export const siteSchema = z.object({
     social: z.array(z.object({ network: z.string(), label: z.string(), href })),
     note: z.string(),
   }),
+  // Customer care and the grievance officer, for the contact page. Empty until Mission Control publishes them.
+  contact: z
+    .object({
+      email: z.string(),
+      phone: z.string(),
+      hours: z.string(),
+      grievance: z.object({ name: z.string(), designation: z.string(), email: z.string(), phone: z.string() }),
+    })
+    .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
+  // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
+  fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
+  // The greys picked in Mission Control, by key (lib/greys.ts). Empty or unknown means today's neutral greys.
+  theme: z.object({ greys: z.string() }).default({ greys: "" }),
+  // The first visit's notice words from Mission Control. Empty means the store's own plain words.
+  notice: z
+    .object({ text: z.string().default(""), allow: z.string().default(""), day: z.string().default("") })
+    .default({ text: "", allow: "", day: "" }),
+  // The Notify me words: the button, the line on how the details are used (Markdown) and the thank you line. Any
+  // missing or empty one is the store's own plain words.
+  notify: z
+    .object({ button: z.string().nullish(), line: z.string().nullish(), done: z.string().nullish() })
+    .nullish()
+    .transform((n) => ({
+      button: n?.button?.trim() || NOTIFY_DEFAULTS.button,
+      line: n?.line?.trim() || NOTIFY_DEFAULTS.line,
+      done: n?.done?.trim() || NOTIFY_DEFAULTS.done,
+    })),
+  // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
+  mode: z
+    .object({ state: z.string(), title: z.string(), body: z.string() })
+    .default({ state: "open", title: "", body: "" })
+    // Anything but the two closed states is open, so an old site with no state never hides the store.
+    .transform((m) => ({ ...m, state: m.state === "coming_soon" || m.state === "maintenance" ? m.state : "open" })),
+  // Old store addresses and where they now lead (used by proxy.ts). A bad row is dropped, never the whole store.
+  redirects: z
+    .array(z.unknown())
+    .default([])
+    .transform((list) => list.filter((r): r is { from: string; to: string } => z.object({ from: z.string(), to: href }).safeParse(r).success)),
   home: z.object({
     eyebrow: z.string(),
-    headline: z.string().min(1),
+    // May be empty: a home made only of sections leaves the old opening words blank.
+    headline: z.string(),
     body: z.string(),
     cta: link.nullable(),
+    // The opening photograph, chosen in Mission Control's media library. Optional.
+    hero: z.object({ image: z.url(), alt: z.string(), focus: z.string().optional() }).optional(),
   }),
   seo: z.object({ title: z.string(), title_template: z.string(), description: z.string() }),
   preview: z.boolean(),

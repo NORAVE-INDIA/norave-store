@@ -1,29 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Gelasio, Inter } from "next/font/google";
-import { Suspense } from "react";
 
-import { ShellSkeleton } from "@/components/layout/shell-skeleton";
-import { SiteShell } from "@/components/layout/site-shell";
 import { InlineScript } from "@/components/shared/inline-script";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
+import { fontVariables } from "@/lib/fonts";
+import { siteDescription, socialMetadata } from "@/lib/seo/meta";
 import { themeScript } from "@/lib/theme/theme";
 
 import "./globals.css";
-
-const gelasio = Gelasio({ variable: "--font-gelasio", subsets: ["latin"], weight: ["400", "500"], display: "swap" });
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
+import "@/styles/brand.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const result = await loadSite();
   const base: Metadata = { metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL) };
-  if (result.state !== "ready") return { ...base, title: "Store", robots: { index: false } };
+  if (result.state !== "ready")
+    return { ...base, title: "Store", robots: { index: false } };
   const { seo, preview } = result.site;
+  const description = siteDescription(result.site);
   return {
     ...base,
     title: { default: seo.title, template: seo.title_template },
-    description: seo.description,
-    robots: preview ? { index: false, follow: false } : undefined,
+    description,
+    ...socialMetadata({ siteName: result.site.brand.name, title: seo.title, description, url: "/", images: [] }),
+    // A store closed from Mission Control (opening soon or back shortly) is kept out of search results too.
+    robots: preview || result.site.mode.state === "coming_soon" || result.site.mode.state === "maintenance" ? { index: false, follow: false } : undefined,
   };
 }
 
@@ -38,14 +38,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" suppressHydrationWarning className={`${gelasio.variable} ${inter.variable}`}>
+    <html lang="en-IN" suppressHydrationWarning className={fontVariables}>
       <head>
         <InlineScript html={themeScript} />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <Suspense fallback={<ShellSkeleton />}>
-          <SiteShell>{children}</SiteShell>
-        </Suspense>
+        {/* The store frame lives in app/(site)/layout.tsx, the draft preview has its own in app/(preview). */}
+        {children}
       </body>
     </html>
   );

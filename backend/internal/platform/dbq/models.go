@@ -22,6 +22,130 @@ type AnalyticsEvent struct {
 	SessionKey *string            `json:"session_key"`
 	Props      []byte             `json:"props"`
 	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
+	VisitID    pgtype.UUID        `json:"visit_id"`
+}
+
+type AnalyticsVisit struct {
+	ID               pgtype.UUID        `json:"id"`
+	VisitorID        *string            `json:"visitor_id"`
+	DayID            string             `json:"day_id"`
+	StartedAt        pgtype.Timestamptz `json:"started_at"`
+	LastAt           pgtype.Timestamptz `json:"last_at"`
+	LandingPath      string             `json:"landing_path"`
+	LastPath         string             `json:"last_path"`
+	Source           string             `json:"source"`
+	Medium           *string            `json:"medium"`
+	Campaign         *string            `json:"campaign"`
+	Content          *string            `json:"content"`
+	Term             *string            `json:"term"`
+	ReferrerHost     *string            `json:"referrer_host"`
+	Device           string             `json:"device"`
+	City             *string            `json:"city"`
+	Region           *string            `json:"region"`
+	ReturningVisitor bool               `json:"returning_visitor"`
+	Consent          bool               `json:"consent"`
+	Pages            int32              `json:"pages"`
+}
+
+type CatalogPublicBatchesV1 struct {
+	ID         pgtype.UUID        `json:"id"`
+	ProductID  pgtype.UUID        `json:"product_id"`
+	Number     *int32             `json:"number"`
+	Pieces     *int32             `json:"pieces"`
+	GoAhead    *int32             `json:"go_ahead"`
+	ClosesAt   pgtype.Timestamptz `json:"closes_at"`
+	DispatchBy pgtype.Date        `json:"dispatch_by"`
+	Extended   *bool              `json:"extended"`
+	Held       *int32             `json:"held"`
+	Taking     *bool              `json:"taking"`
+}
+
+type CatalogPublicClothingRailV1 struct {
+	ProductID     pgtype.UUID `json:"product_id"`
+	Position      *int32      `json:"position"`
+	Hang          *string     `json:"hang"`
+	FrontVariants []byte      `json:"front_variants"`
+	FrontWidth    *int32      `json:"front_width"`
+	FrontHeight   *int32      `json:"front_height"`
+	BackVariants  []byte      `json:"back_variants"`
+	SideVariants  []byte      `json:"side_variants"`
+	ModelKey      *string     `json:"model_key"`
+	ModelCredit   *string     `json:"model_credit"`
+}
+
+type CatalogPublicCollectionProductsV1 struct {
+	CollectionID pgtype.UUID `json:"collection_id"`
+	ProductID    pgtype.UUID `json:"product_id"`
+	Position     *int32      `json:"position"`
+}
+
+type CatalogPublicCollectionsV1 struct {
+	ID             pgtype.UUID `json:"id"`
+	Slug           *string     `json:"slug"`
+	Name           *string     `json:"name"`
+	Description    *string     `json:"description"`
+	Position       *int32      `json:"position"`
+	SeoTitle       *string     `json:"seo_title"`
+	SeoDescription *string     `json:"seo_description"`
+	CoverAssetID   pgtype.UUID `json:"cover_asset_id"`
+	CoverAlt       *string     `json:"cover_alt"`
+	CoverWidth     *int32      `json:"cover_width"`
+	CoverHeight    *int32      `json:"cover_height"`
+	CoverVariants  []byte      `json:"cover_variants"`
+}
+
+type CatalogPublicLooksV1 struct {
+	ID       pgtype.UUID `json:"id"`
+	Position *int32      `json:"position"`
+	Title    *string     `json:"title"`
+	AssetID  pgtype.UUID `json:"asset_id"`
+	AltText  *string     `json:"alt_text"`
+	Width    *int32      `json:"width"`
+	Height   *int32      `json:"height"`
+	Variants []byte      `json:"variants"`
+	Pieces   []byte      `json:"pieces"`
+}
+
+type CatalogPublicProductImagesV1 struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	Position  *int32      `json:"position"`
+	AssetID   pgtype.UUID `json:"asset_id"`
+	AltText   *string     `json:"alt_text"`
+	Width     *int32      `json:"width"`
+	Height    *int32      `json:"height"`
+	Variants  []byte      `json:"variants"`
+}
+
+type CatalogPublicProductLegalV1 struct {
+	ID               pgtype.UUID `json:"id"`
+	CountryOfOrigin  *string     `json:"country_of_origin"`
+	MakerKind        *string     `json:"maker_kind"`
+	MakerName        *string     `json:"maker_name"`
+	MakerAddress     *string     `json:"maker_address"`
+	NetQuantityCount *int32      `json:"net_quantity_count"`
+	NetQuantityUnit  *string     `json:"net_quantity_unit"`
+	MadeOn           pgtype.Date `json:"made_on"`
+	MadeKind         *string     `json:"made_kind"`
+	CareName         *string     `json:"care_name"`
+	CarePhone        *string     `json:"care_phone"`
+	CareEmail        *string     `json:"care_email"`
+}
+
+type CatalogPublicProductLooksV1 struct {
+	ProductID       pgtype.UUID   `json:"product_id"`
+	Position        *int32        `json:"position"`
+	AssetID         pgtype.UUID   `json:"asset_id"`
+	AltText         *string       `json:"alt_text"`
+	Width           *int32        `json:"width"`
+	Height          *int32        `json:"height"`
+	Variants        []byte        `json:"variants"`
+	PieceProductIds []pgtype.UUID `json:"piece_product_ids"`
+}
+
+type CatalogPublicProductSeoV1 struct {
+	ID             pgtype.UUID `json:"id"`
+	SeoTitle       *string     `json:"seo_title"`
+	SeoDescription *string     `json:"seo_description"`
 }
 
 type CatalogPublicProductsV1 struct {
@@ -30,6 +154,12 @@ type CatalogPublicProductsV1 struct {
 	Name        *string            `json:"name"`
 	Description *string            `json:"description"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	SellState   *string            `json:"sell_state"`
+}
+
+type CatalogPublicTrendingV1 struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	Position  *int32      `json:"position"`
 }
 
 type CatalogPublicVariantsV1 struct {
@@ -44,6 +174,40 @@ type CatalogPublicVariantsV1 struct {
 	Available  *int32      `json:"available"`
 }
 
+type CatalogPublicVariantsV2 struct {
+	ID                pgtype.UUID `json:"id"`
+	ProductID         pgtype.UUID `json:"product_id"`
+	Sku               *string     `json:"sku"`
+	Size              *string     `json:"size"`
+	Colour            *string     `json:"colour"`
+	PricePaise        *int64      `json:"price_paise"`
+	MrpPaise          *int64      `json:"mrp_paise"`
+	Position          *int32      `json:"position"`
+	Available         *int32      `json:"available"`
+	LowStockThreshold *int32      `json:"low_stock_threshold"`
+}
+
+type CommerceBag struct {
+	ID        pgtype.UUID        `json:"id"`
+	KeyHash   []byte             `json:"key_hash"`
+	VisitID   pgtype.UUID        `json:"visit_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceBagLine struct {
+	ID              pgtype.UUID        `json:"id"`
+	BagID           pgtype.UUID        `json:"bag_id"`
+	VariantID       pgtype.UUID        `json:"variant_id"`
+	Quantity        int32              `json:"quantity"`
+	Options         []byte             `json:"options"`
+	PieceNo         *int32             `json:"piece_no"`
+	PricePaiseAdded int32              `json:"price_paise_added"`
+	AddedAt         pgtype.Timestamptz `json:"added_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CommerceCustomer struct {
 	ID           pgtype.UUID        `json:"id"`
 	Email        interface{}        `json:"email"`
@@ -52,6 +216,47 @@ type CommerceCustomer struct {
 	AnonymisedAt pgtype.Timestamptz `json:"anonymised_at"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ContactOk    bool               `json:"contact_ok"`
+	FirstVisitID pgtype.UUID        `json:"first_visit_id"`
+}
+
+type CommerceCustomerToken struct {
+	TokenHash  []byte             `json:"token_hash"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceCustomerVisitor struct {
+	VisitorID  string             `json:"visitor_id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	LinkedAt   pgtype.Timestamptz `json:"linked_at"`
+}
+
+type CommerceInternalEvent struct {
+	EventID       pgtype.UUID        `json:"event_id"`
+	Event         string             `json:"event"`
+	Entity        string             `json:"entity"`
+	EntityID      string             `json:"entity_id"`
+	EntityVersion *int32             `json:"entity_version"`
+	Tags          []string           `json:"tags"`
+	ReceivedAt    pgtype.Timestamptz `json:"received_at"`
+}
+
+type CommerceInternalNonce struct {
+	Nonce     string             `json:"nonce"`
+	KeyID     string             `json:"key_id"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceListJoin struct {
+	ID         pgtype.UUID        `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	ListKind   string             `json:"list_kind"`
+	ListID     pgtype.UUID        `json:"list_id"`
+	VisitID    pgtype.UUID        `json:"visit_id"`
+	JoinedAt   pgtype.Timestamptz `json:"joined_at"`
+	ToldAt     pgtype.Timestamptz `json:"told_at"`
 }
 
 type CommerceOrder struct {
@@ -107,4 +312,28 @@ type ContentPublicSiteV1 struct {
 	Version     *int32             `json:"version"`
 	Payload     []byte             `json:"payload"`
 	PublishedAt pgtype.Timestamptz `json:"published_at"`
+}
+
+type ContentPublicTrendingRailV1 struct {
+	Enabled *bool   `json:"enabled"`
+	Eyebrow *string `json:"eyebrow"`
+	Heading *string `json:"heading"`
+}
+
+type ContentPublicTrendingRailV2 struct {
+	Enabled *bool   `json:"enabled"`
+	Eyebrow *string `json:"eyebrow"`
+	Heading *string `json:"heading"`
+	Style   *string `json:"style"`
+}
+
+type VaultStoreSecret struct {
+	ID         pgtype.UUID        `json:"id"`
+	Name       *string            `json:"name"`
+	Ciphertext []byte             `json:"ciphertext"`
+	Nonce      []byte             `json:"nonce"`
+	KeyVersion *int32             `json:"key_version"`
+	UpdatedBy  pgtype.UUID        `json:"updated_by"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }

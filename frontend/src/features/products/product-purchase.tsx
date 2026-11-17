@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { AddToBag } from "@/features/bag/add-to-bag";
+import type { Batch } from "@/lib/api/batch";
+import { track } from "@/lib/analytics/track";
+import type { Product } from "@/lib/api/products";
+import { formatPrice, formatSaving } from "@/lib/format/price";
+
+import { BatchBlock, batchPause } from "./batch-block";
+import { SizePicker } from "./size-picker";
+import { stockLabel } from "./stock-label";
+import { useLiveBatch } from "./use-live-batch";
+import { addressWith, startVariant } from "./variant-address";
+
+/** The size and colour named in the page address. */
+export type ProductChoice = { size?: string; colour?: string };
+
+type Props = {
+  product: Product;
+  choice?: ProductChoice;
+  sizeGuide?: boolean;
+  /** The Notify me join, drawn on the server. Shown only while the product is in Notify me. */
+  notifySlot?: React.ReactNode;
+};
+
+/**
+ * Price, size choice and what can be done with the piece. The price follows the chosen size, and the choice is kept
+ * in the page address, so a shared link opens on it. By selling state: Notify me shows the join and no stock line,
+ * Pre-order its batch and Reserve yours while the batch takes reservations (and the join for the next batch when it
+ * does not), Ready to ship the stock line and Add to bag.
+ */
+export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot = null }: Props) {
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => startVariant(product.variants, choice?.size, choice?.colour) ?? (product.sell_state === "ready" ? null : (product.variants[0]?.id ?? null)),
+  );
+  const selected = product.variants.find((v) => v.id === selectedId) ?? null;
+  const price = selected?.price_paise ?? product.price_paise;
+  const mrp = selected ? selected.mrp_paise : product.mrp_paise;
+  const saving = formatSaving(price, mrp);
+  const stock = selected?.stock ?? product.stock;
+  const line = stockLabel(stock, selected?.left) ?? "In stock";
+  const state = product.sell_state;
+  const sized = product.variants.some((v) => v.size !== "");
+
+  const pick = (id: string) => {
+    setSelectedId(id);
+    const variant = product.variants.find((v) => v.id === id);
+    if (!variant) return;
+    // The address changes in place: no new step in the history and no page load.
+    window.history.replaceState(null, "", addressWith(window.location.href, variant));
+    track("size_pick", { slug: product.slug, size: variant.size, ...(variant.colour ? { colour: variant.colour } : {}) });
+  };
+
+  return (
+    <div className="flex flex-col gap-8">
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
+        <span>{formatPrice(price)}</span>
+        {mrp !== null && saving ? (
+          <>
+            <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
+            <span className="text-sm text-muted-foreground">{saving}</span>
+          </>
+        ) : null}
+      </p>
+      {product.variants.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
+          {sizeGuide && sized ? (
+            <Link
+              href="/pages/size-guide"
+              className="tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground"
+            >
+              Size guide
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {state === "ready" ? (
+        <div className="flex flex-col gap-4">
+          <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+            {line}
+          </p>
+          <AddToBag variantId={selected?.id ?? null} soldOut={(selected?.stock ?? product.stock) === "sold_out"} />
+        </div>
+      ) : state === "preorder" ? (
+        <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} />
+      ) : (
+        notifySlot
+      )}
+    </div>
+  );
+}
+
+type PreOrderProps = {
+  slug: string;
+  initial: Batch | null;
+  variantId: string | null;
+  notifySlot: React.ReactNode;
+};
+
+/**
+ * A Pre-order piece: while its batch takes reservations, the batch block and Reserve yours (the piece goes in the
+ * bag; its number is given when the payment is confirmed). When the batch is full, closed or not open yet, the
+ * reason in words and the Notify me join, to hear when the next batch opens.
+ */
+function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
+  const batch = useLiveBatch(slug, initial);
+  if (batch?.state === "taking") {
+    return (
+      <div className="flex flex-col gap-6">
+        <BatchBlock batch={batch} />
+        <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Pre-order</p>
+      <p aria-live="polite" className="text-sm text-foreground">
+        {batchPause(batch)} Leave your details to hear when the next batch opens.
+      </p>
+      {notifySlot}
+    </div>
+  );
+}

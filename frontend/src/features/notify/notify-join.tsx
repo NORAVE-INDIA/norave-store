@@ -1,0 +1,215 @@
+"use client";
+
+import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
+import { useRouter } from "next/navigation";
+import { useCallback, useId, useState, useSyncExternalStore } from "react";
+
+import { SOLID_BUTTON } from "@/components/shared/solid-button";
+import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { HONEYPOT, PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
+import { duration, ease } from "@/lib/motion";
+
+import { joinList, type ListRef } from "./join";
+
+const BUTTON = SOLID_BUTTON;
+const LINK =
+  "inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+type Props = {
+  list: ListRef;
+  /** The button words and the thank you line, from Mission Control or the store's own. */
+  button: string;
+  done: string;
+  /** The line on how the details are used, already rendered from Markdown on the server. */
+  children: React.ReactNode;
+};
+
+const subscribe = () => () => {};
+/** True while this browser holds a one tap token. The page can read the flag; only the server reads the token. */
+const readKnown = () => document.cookie.split("; ").includes(`${PEOPLE_COOKIE.known}=1`);
+
+/** Shown while the page asks the store to look again, after a list turned out to be open. */
+const OPENED = "This piece has just opened. The page is updating.";
+
+/**
+ * The loading shape: the first time form (its label, the field, the line on how details are used over two lines on a phone and one on a wide product page
+ * and the button), so nothing jumps when the real form arrives. A one tap shopper gets a shorter button after it.
+ */
+export function NotifyJoinSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-3">
+      <div className="flex h-[1.0625rem] items-center">
+        <Skeleton className="h-3 w-44" />
+      </div>
+      <Skeleton className="h-12 w-full" />
+      <div className="flex flex-col">
+        {[1, 3].map((i) => (
+          <div key={i} className={`flex h-[1.4219rem] items-center ${i === 3 ? "lg:hidden" : ""}`}>
+            <Skeleton className={`h-3 ${skeletonWidth(i)}`} />
+          </div>
+        ))}
+      </div>
+      <Skeleton className="h-12 w-full" />
+    </div>
+  );
+}
+
+/**
+ * Notify me: one tap when this browser already knows the shopper's details, otherwise one small field for a mobile
+ * number or an email, the line on how it is used and the button. Every join answers the same words, so nobody can
+ * learn who is on a list, and "Not you?" starts again with other details.
+ */
+export function NotifyJoin({ list, button, done, children }: Props) {
+  const router = useRouter();
+  const known = useSyncExternalStore(subscribe, readKnown, () => null);
+  const [other, setOther] = useState(false);
+  const [contact, setContact] = useState("");
+  const [website, setWebsite] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [joined, setJoined] = useState<{ contact: string } | null>(null);
+  const [notice, setNotice] = useState("");
+  const still = useReducedMotion() ?? false;
+  const fieldId = useId();
+  const errorId = useId();
+  // The done words take the keyboard focus when they appear, so a keyboard shopper is not left on a button that went.
+  const focusDone = useCallback((el: HTMLParagraphElement | null) => el?.focus({ preventScroll: true }), []);
+
+  const submit = async (typed: string) => {
+    setPending(true);
+    setError("");
+    setNotice("");
+    const out = await joinList(list, typed, website);
+    setPending(false);
+    if (out.ok) {
+      setJoined({ contact: out.contact });
+      setContact("");
+      return;
+    }
+    if (out.reason === "closed") {
+      // The route has already dropped the cached page, so the refresh shows the piece open.
+      setNotice(OPENED);
+      return router.refresh();
+    }
+    if (out.reason === "contact_needed") {
+      setOther(true);
+      return;
+    }
+    setError(out.message);
+  };
+
+  const oneTap = known && !other;
+  const view = joined ? "done" : oneTap ? "tap" : "form";
+
+  const body = (
+    <LazyMotion features={domAnimation}>
+      <AnimatePresence mode="wait" initial={false}>
+        <m.div
+          key={view}
+          initial={still ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: duration.fast } }}
+          transition={{ duration: duration.base, ease }}
+          className="flex flex-col gap-3"
+        >
+          {view === "done" && joined ? (
+            <div className="flex flex-col gap-1">
+              <p ref={focusDone} tabIndex={-1} className="text-base leading-relaxed text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+                {done}
+              </p>
+              {joined.contact ? <p className="text-sm tabular-nums text-muted-foreground">{joined.contact}</p> : null}
+              <button
+                type="button"
+                className={LINK}
+                onClick={() => {
+                  setJoined(null);
+                  setOther(true);
+                  setError("");
+                  setNotice("");
+                }}
+              >
+                Not you? Use another number or email
+              </button>
+            </div>
+          ) : view === "tap" ? (
+            <>
+              <button type="button" disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
+                {button}
+              </button>
+              {error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
+              {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+              <button type="button" className={LINK} onClick={() => setOther(true)}>
+                Not you? Use another number or email
+              </button>
+            </>
+          ) : (
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit(contact.trim());
+              }}
+              className="flex flex-col gap-3"
+            >
+              <label htmlFor={fieldId} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+                Mobile number or email
+              </label>
+              <input
+                id={fieldId}
+                name="contact"
+                type="text"
+                inputMode="email"
+                autoComplete="on"
+                autoFocus={other}
+                value={contact}
+                onChange={(e) => setContact(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? errorId : undefined}
+                maxLength={300}
+                className="h-12 w-full border border-border-strong bg-transparent px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+              {/* A hidden field only a robot fills in. Out of sight, out of the tab order and out of reach of browsers and password managers, so a real shopper never fills it by accident. */}
+              <div aria-hidden inert className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+                <input
+                  type="text"
+                  name={HONEYPOT}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-form-type="other"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+              </div>
+              {error ? (
+                <p id={errorId} role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
+              {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+              <div className="text-sm leading-relaxed text-pretty text-muted-foreground">{children}</div>
+              <button type="submit" disabled={pending} aria-busy={pending} className={BUTTON}>
+                {button}
+              </button>
+            </form>
+          )}
+        </m.div>
+      </AnimatePresence>
+    </LazyMotion>
+  );
+
+  return (
+    <>
+      {/* Always in the page, outside the part that animates, so a screen reader hears these words when they change. */}
+      <p role="status" className="sr-only">
+        {joined ? done : notice}
+      </p>
+      {known === null ? <NotifyJoinSkeleton /> : body}
+    </>
+  );
+}

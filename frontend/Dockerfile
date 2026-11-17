@@ -15,6 +15,10 @@ COPY . .
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_STORE_URL
+# Where product photos live. The 3D rails read photos through the store's own media route, which needs
+# this at build time; without it every photo is refused, so the build stops instead.
+ARG NEXT_PUBLIC_MEDIA_BASE_URL
+RUN test -n "$NEXT_PUBLIC_MEDIA_BASE_URL" || (echo "NEXT_PUBLIC_MEDIA_BASE_URL is missing" && exit 1)
 # public/ may be empty (and so absent in git); the store keeps no brand assets in it.
 RUN mkdir -p public && npm run build
 

@@ -1,13 +1,17 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { SiteLink } from "@/lib/api/site";
+
+/** An outside address opens a new tab and says so. */
+function outside(item: SiteLink) {
+  return item.href.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer", "aria-label": `${item.label} (opens in a new tab)` } : {};
+}
 
 type MobileMenuProps = {
   brandName: string;
@@ -34,7 +38,7 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
         className="w-full gap-0 border-border p-0 data-[side=left]:w-full data-[side=left]:sm:max-w-sm"
       >
         <div className="flex h-16 items-center justify-between px-5">
-          <SheetTitle className="tracking-wordmark font-display text-sm uppercase text-ink">{brandName}</SheetTitle>
+          <SheetTitle className="tracking-wordmark font-wordmark text-sm uppercase text-ink">{brandName}</SheetTitle>
           <SheetClose
             aria-label="Close menu"
             className="-mr-3 inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -50,9 +54,11 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
                 <Link
                   href={item.href}
                   onClick={close}
-                  className="flex min-h-14 items-center border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
+                  {...outside(item)}
+                  className="flex min-h-14 items-center gap-2 border-b border-border font-display text-2xl text-foreground outline-none focus-visible:bg-surface"
                 >
                   {item.label}
+                  {item.href.startsWith("https://") ? <ArrowUpRight aria-hidden strokeWidth={1.25} className="size-4 text-muted-foreground" /> : null}
                 </Link>
               </li>
             ))}
@@ -64,6 +70,7 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
                   <Link
                     href={item.href}
                     onClick={close}
+                    {...outside(item)}
                     className="tracking-label flex min-h-11 items-center text-xs uppercase text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
                   >
                     {item.label}
@@ -73,11 +80,6 @@ export function MobileMenu({ brandName, nav, secondary }: MobileMenuProps) {
             </ul>
           ) : null}
         </nav>
-        <Separator />
-        <div className="flex flex-col gap-3 px-5 py-5">
-          <span className="tracking-label text-[0.65rem] uppercase text-muted-foreground">Theme</span>
-          <ThemeSwitch withLabels stretch />
-        </div>
       </SheetContent>
     </Sheet>
   );

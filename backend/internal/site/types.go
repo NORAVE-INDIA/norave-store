@@ -3,10 +3,14 @@
 // until then a development preview is served locally only.
 package site
 
-// Link is one menu or footer entry.
+import "encoding/json"
+
+// Link is one menu or footer entry. Hidden marks a link switched off in Mission Control until its page is on the
+// store; such links are dropped when the site is read, so shoppers never see them.
 type Link struct {
-	Label string `json:"label"`
-	Href  string `json:"href"`
+	Label  string `json:"label"`
+	Href   string `json:"href"`
+	Hidden bool   `json:"hidden,omitempty"`
 }
 
 // Site is the payload of GET /v1/site.
@@ -15,9 +19,19 @@ type Site struct {
 	Announcement *Announcement `json:"announcement"`
 	Nav          []Link        `json:"nav"`
 	Footer       Footer        `json:"footer"`
+	Contact      Contact       `json:"contact"`
+	Fonts        Fonts         `json:"fonts"`
+	Theme        Theme         `json:"theme"`
+	Mode         Mode          `json:"mode"`
+	Redirects    []Redirect    `json:"redirects"`
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
+	Notice       Notice        `json:"notice"`
+	Notify       Notify        `json:"notify"`
 	Preview      bool          `json:"preview"`
+	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
+	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
+	Pages json.RawMessage `json:"-"`
 }
 
 // Brand is the wordmark and its small line underneath.
@@ -26,10 +40,75 @@ type Brand struct {
 	Tagline string `json:"tagline"`
 }
 
-// Announcement is the thin bar above the header.
+// Notice is the words of the first visit notice about counting visits: the text, and the labels of the two
+// answers (Allow and Only today). Empty strings when Mission Control has not published them, and the website
+// then uses its own words.
+type Notice struct {
+	Text  string `json:"text"`
+	Allow string `json:"allow"`
+	Day   string `json:"day"`
+}
+
+// Notify is the words of the Notify me button on a product or collection that is not open yet: the button, the line
+// (Markdown) that says how the details are used, and the thank you line. Empty strings when Mission Control has not
+// published them, and the website then uses its own words.
+type Notify struct {
+	Button string `json:"button"`
+	Line   string `json:"line"`
+	Done   string `json:"done"`
+}
+
+// Announcement is the thin bar above the header. Its text is a Markdown line (bold and italic). Hidden marks a bar
+// switched off in Mission Control with its words kept; it is dropped when the site is read.
 type Announcement struct {
-	Text string `json:"text"`
-	Href string `json:"href,omitempty"`
+	Text   string `json:"text"`
+	Href   string `json:"href,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"`
+}
+
+// Contact is how shoppers reach the store, shown on its contact page: customer care and the grievance officer the
+// e-commerce rules ask every online seller to name. Empty until Mission Control publishes it.
+type Contact struct {
+	Email     string    `json:"email"`
+	Phone     string    `json:"phone"`
+	Hours     string    `json:"hours"`
+	Grievance Grievance `json:"grievance"`
+}
+
+// Mode is whether shoppers see the store: "open", "coming_soon" or "maintenance", with the headline and message
+// (Markdown) shown on every page while it is not open. Empty means open, as before modes existed.
+type Mode struct {
+	State string `json:"state"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+// Redirect sends an old store address on to a new one. From is lower case with no trailing slash, as Mission
+// Control saves it.
+type Redirect struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// Fonts is the heading font and body font Mission Control picked, by key from the set the store bundles
+// (frontend src/lib/fonts.ts). Empty or unknown keys mean the house fonts.
+type Fonts struct {
+	Heading string `json:"heading"`
+	Body    string `json:"body"`
+}
+
+// Theme is the set of greys Mission Control picked, by key from the sets the store knows (frontend
+// src/lib/greys.ts). Empty or unknown keys mean today's neutral greys.
+type Theme struct {
+	Greys string `json:"greys"`
+}
+
+// Grievance is the grievance officer: who handles complaints, their role and how to reach them.
+type Grievance struct {
+	Name        string `json:"name"`
+	Designation string `json:"designation"`
+	Email       string `json:"email"`
+	Phone       string `json:"phone"`
 }
 
 // Footer holds link columns, social links and the closing note.
@@ -58,6 +137,16 @@ type Home struct {
 	Headline string `json:"headline"`
 	Body     string `json:"body"`
 	CTA      *Link  `json:"cta"`
+	// Hero is the opening photograph, chosen in Mission Control from its media library. Optional.
+	Hero *Hero `json:"hero,omitempty"`
+}
+
+// Hero is a published photograph: its address in the media bucket, its description
+// for people who cannot see it, and which part stays in frame (a CSS object position).
+type Hero struct {
+	Image string `json:"image"`
+	Alt   string `json:"alt"`
+	Focus string `json:"focus,omitempty"`
 }
 
 // SEO holds the default title and description.

@@ -1,8 +1,8 @@
 <a id="top"></a>
 
-<p align="center"><img src="docs/images/banner.svg" alt="NORAVE, the official store. Western wear from Ludhiana. ESTD 2026." width="100%"></p>
+<p align="center"><img src="docs/images/banner.svg" alt="NORAVE, the official store. Western wear. ESTD 2026." width="100%"></p>
 
-<h3 align="center">The shop window of a western wear house from Ludhiana.</h3>
+<h3 align="center">The shop window of a western wear house.</h3>
 
 <p align="center">
   <sub>Hats, belts, boots and wallets, shown exactly as the team publishes them. Nothing on the page is typed into the code.</sub>
@@ -310,7 +310,7 @@ The plan docs live in the private `norave-workspace` repo.
 |---|---|
 | 🔀 | Work on `dev`. `main` is production and moves only when the owner asks. Commit and push only when asked. |
 | 💬 | One line commit messages with a type prefix: `FEATURE:`, `ENHANCEMENT:`, `BUG:`, `REFACTOR:`, `STYLE:`, `CHORE:`. |
-| 💰 | Money is whole paise in the code and shown as Rs 1,299. Never floats. |
+| 💰 | Money is whole paise in the code and shown as ₹1,299. Never floats. |
 | 🧾 | Logging is `log/slog` only. Messages read like plain sentences, details go in fields, secrets never appear. |
 | 🧩 | Queries are sqlc only, never built from strings. Every body is validated and unknown fields are rejected. |
 | 📱 | Phone first at 360, 390, 768, 1024, 1280 and 1536 px, with no sideways scroll and touch targets of at least 44 px. |
@@ -323,7 +323,7 @@ The plan docs live in the private `norave-workspace` repo.
 <p align="center">
   <img src="docs/images/norave-diamond.svg" alt="" width="44"><br>
   <sub><b>QUIET · CLEAN · CRAFTED</b></sub><br>
-  <sub>Built by Simran Dhindsa, Ludhiana, Punjab. ESTD 2026.</sub>
+  <sub>Built by Simran Dhindsa. ESTD 2026.</sub>
 </p>
 
 <p align="center">
