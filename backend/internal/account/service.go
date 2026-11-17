@@ -1,0 +1,468 @@
+// Package account is shopper accounts with Google sign in (S8b). An account is the same person row Notify me
+// makes, with a Google sign in attached. Sessions, sign ins and sign in flows live behind the guarded database
+// functions of migration 00008; every shopper action goes through the hash of the shopper's own session token.
+package account
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/oauth2"
+)
+
+// Refusals the website turns into plain words.
+var (
+	ErrOff          = errors.New("sign in is not set up")
+	ErrBadRequest   = errors.New("bad request")
+	ErrFlowGone     = errors.New("sign in flow is gone")
+	ErrUnverified   = errors.New("google has not verified this email")
+	ErrBlocked      = errors.New("sign in is blocked for this person")
+	ErrEmailTaken   = errors.New("email belongs to another sign in")
+	ErrSignedOut    = errors.New("not signed in")
+	ErrNotFresh     = errors.New("sign in again first")
+	ErrHasOrders    = errors.New("person has orders")
+	errNoSuchFlow   = errors.New("no such flow")
+	errNoSession    = errors.New("no such session")
+	errNoSuchPerson = errors.New("no such person")
+)
+
+// Secret names Mission Control saves under Integrations, Google sign in (integration key + "_" + field key).
+const (
+	SecretClientID     = "google_signin_client_id"
+	SecretClientSecret = "google_signin_client_secret"
+)
+
+// FreshFor is how long a fresh sign in at Google counts for deleting the account.
+const FreshFor = 10 * time.Minute
+
+// Event names on the shopper's visit, for Live and the visit timeline. None holds a name or an email.
+const (
+	EventSignedUp  = "account_signed_up"
+	EventSignedIn  = "account_signed_in"
+	EventSignedOut = "account_signed_out"
+	EventDeleted   = "account_deleted"
+)
+
+var (
+	tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
+	uuidRe  = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+)
+
+// Flow is a sign in that went to Google.
+type Flow struct {
+	State, Nonce, Verifier, Next string
+	Fresh                        bool
+}
+
+// SignIn is what the database needs to sign a shopper in.
+type SignIn struct {
+	Subject, Email, Name string
+	TokenHash, OldHash   []byte // OldHash is nil when the browser had no session
+	Device               string
+	Visit                string // "" when the visit is unknown
+	Fresh                bool
+}
+
+// SignedIn is the person signed in, and whether the account was just made or linked to a Notify me person.
+type SignedIn struct {
+	CustomerID string
+	IsNew      bool
+	Linked     bool
+}
+
+// Session is a live session: whose it is, and when the shopper last signed in again at Google on it.
+type Session struct {
+	CustomerID string
+	SessionID  string
+	FreshAt    time.Time
+}
+
+// Shopper is what the account page shows about the person.
+type Shopper struct {
+	Name        string     `json:"name"`
+	Email       string     `json:"email"`
+	BatchEmails bool       `json:"batch_emails"`
+	SignedUpAt  *time.Time `json:"signed_up_at"`
+}
+
+// Device is one browser the shopper is signed in on.
+type Device struct {
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	SignedInAt time.Time `json:"signed_in_at"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	Current    bool      `json:"current"`
+}
+
+// Store is the database side, one method per guarded function.
+type Store interface {
+	PutAuthFlow(ctx context.Context, secretHash []byte, f Flow) error
+	TakeAuthFlow(ctx context.Context, secretHash []byte) (Flow, error) // errNoSuchFlow when gone or run out
+	SignInGoogle(ctx context.Context, in SignIn) (SignedIn, error)     // ErrBlocked, ErrEmailTaken
+	SessionShopper(ctx context.Context, tokenHash []byte) (Session, error)
+	Shopper(ctx context.Context, customerID string) (Shopper, error)
+	Devices(ctx context.Context, tokenHash []byte) ([]Device, error)
+	SignOut(ctx context.Context, tokenHash []byte, sessionID string, all bool) (int, error)
+	Update(ctx context.Context, tokenHash []byte, name *string, batchEmails *bool) (bool, error)
+	Delete(ctx context.Context, tokenHash []byte) (string, error)
+	VisitKnown(ctx context.Context, visit string) (bool, error)
+	AddEvent(ctx context.Context, visit, name, path string, at time.Time) error
+}
+
+// KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.
+type KeySource interface {
+	Get(ctx context.Context, name string) (string, error)
+}
+
+// Service is the account rules.
+type Service struct {
+	Store   Store
+	Google  Google
+	Secrets KeySource // nil when STORE_SECRETS_KEY is not set
+	DevKeys Keys      // development only fallback (GOOGLE_OAUTH_CLIENT_ID and _SECRET)
+	Now     func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// HashToken is how a session token or flow secret is kept: its SHA-256.
+func HashToken(t string) []byte {
+	h := sha256.Sum256([]byte(t))
+	return h[:]
+}
+
+// randomToken is 32 random bytes as 43 characters of URL safe base64.
+func randomToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("make random token: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// keys are the sign in keys: Mission Control's first, then the development fallback.
+func (s *Service) keys(ctx context.Context) (Keys, error) {
+	if s.Secrets != nil {
+		id, errID := s.Secrets.Get(ctx, SecretClientID)
+		secret, errSecret := s.Secrets.Get(ctx, SecretClientSecret)
+		if errID == nil && errSecret == nil && id != "" && secret != "" {
+			return Keys{ClientID: id, ClientSecret: secret}, nil
+		}
+	}
+	if s.DevKeys.ClientID != "" && s.DevKeys.ClientSecret != "" {
+		return s.DevKeys, nil
+	}
+	return Keys{}, ErrOff
+}
+
+// Enabled says whether sign in works now (the keys are saved).
+func (s *Service) Enabled(ctx context.Context) bool {
+	_, err := s.keys(ctx)
+	return err == nil
+}
+
+// SafeNext keeps a return address only when it is a path on this store, never another site, the sign in routes
+// or the website's own API. Anything else is the home page.
+func SafeNext(next string) string {
+	if next == "" || len(next) > 300 || next[0] != '/' || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\") {
+		return "/"
+	}
+	for _, r := range next {
+		if r < 0x20 || r == 0x7f {
+			return "/"
+		}
+	}
+	for _, p := range []string{"/auth", "/api", "/sign-in"} {
+		if next == p || strings.HasPrefix(next, p+"/") || strings.HasPrefix(next, p+"?") {
+			return "/"
+		}
+	}
+	return next
+}
+
+// Started is where to send the shopper, and the secret their browser keeps until Google sends them back.
+type Started struct {
+	URL        string `json:"url"`
+	FlowSecret string `json:"flow"`
+}
+
+// Start begins a sign in: a one use flow kept for 10 minutes, and Google's address with its state, nonce and PKCE
+// challenge. fresh asks Google to check it is really the shopper now (before deleting the account).
+func (s *Service) Start(ctx context.Context, next string, fresh bool) (Started, error) {
+	keys, err := s.keys(ctx)
+	if err != nil {
+		return Started{}, err
+	}
+	state, err := randomToken()
+	if err != nil {
+		return Started{}, err
+	}
+	nonce, err := randomToken()
+	if err != nil {
+		return Started{}, err
+	}
+	secret, err := randomToken()
+	if err != nil {
+		return Started{}, err
+	}
+	verifier := oauth2.GenerateVerifier()
+	f := Flow{State: state, Nonce: nonce, Verifier: verifier, Next: SafeNext(next), Fresh: fresh}
+	if err := s.Store.PutAuthFlow(ctx, HashToken(secret), f); err != nil {
+		return Started{}, fmt.Errorf("keep sign in flow: %w", err)
+	}
+	u, err := s.Google.AuthURL(ctx, keys, state, nonce, verifier, fresh)
+	if err != nil {
+		return Started{}, err
+	}
+	return Started{URL: u, FlowSecret: secret}, nil
+}
+
+// FinishIn is Google's answer as the browser brought it back, with what the website knows about the browser.
+type FinishIn struct {
+	FlowSecret string
+	Code       string
+	State      string
+	OldToken   string // the session this browser had, ended by the new sign in
+	UserAgent  string // turned into a short device name, never kept itself
+	Visit      string
+}
+
+// Finished is the new session's token (kept only in the browser's HttpOnly cookie), where to go next, and whether
+// the account was just made.
+type Finished struct {
+	Token string `json:"token"`
+	Next  string `json:"next"`
+	IsNew bool   `json:"is_new"`
+}
+
+// Finish completes a sign in: the flow is taken once and its state must match, Google's answer must pass every
+// check and carry an email Google has verified, then the database signs the person in.
+func (s *Service) Finish(ctx context.Context, in FinishIn) (Finished, error) {
+	if !tokenRe.MatchString(in.FlowSecret) || in.Code == "" || len(in.Code) > 1024 || in.State == "" || len(in.State) > 128 {
+		return Finished{}, ErrFlowGone
+	}
+	keys, err := s.keys(ctx)
+	if err != nil {
+		return Finished{}, err
+	}
+	f, err := s.Store.TakeAuthFlow(ctx, HashToken(in.FlowSecret))
+	if errors.Is(err, errNoSuchFlow) {
+		return Finished{}, ErrFlowGone
+	}
+	if err != nil {
+		return Finished{}, fmt.Errorf("take sign in flow: %w", err)
+	}
+	if subtle.ConstantTimeCompare([]byte(in.State), []byte(f.State)) != 1 {
+		return Finished{}, ErrFlowGone
+	}
+	c, err := s.Google.Exchange(ctx, keys, in.Code, f.Verifier, f.Nonce)
+	if err != nil {
+		slog.WarnContext(ctx, "Google sign in answer refused", "err", err)
+		return Finished{}, err
+	}
+	email := strings.TrimSpace(c.Email)
+	if !c.EmailVerified || email == "" || len(email) > 254 || c.Subject == "" || len(c.Subject) > 255 {
+		return Finished{}, ErrUnverified
+	}
+	now := s.now()
+	fresh := f.Fresh && (c.AuthTime.IsZero() || now.Sub(c.AuthTime) <= FreshFor)
+	token, err := randomToken()
+	if err != nil {
+		return Finished{}, err
+	}
+	visit := s.knownVisit(ctx, in.Visit)
+	var old []byte
+	if tokenRe.MatchString(in.OldToken) {
+		old = HashToken(in.OldToken)
+	}
+	got, err := s.Store.SignInGoogle(ctx, SignIn{Subject: c.Subject, Email: email, Name: CleanName(c.Name),
+		TokenHash: HashToken(token), OldHash: old, Device: DeviceName(in.UserAgent), Visit: visit, Fresh: fresh})
+	if err != nil {
+		return Finished{}, err
+	}
+	event := EventSignedIn
+	if got.IsNew {
+		event = EventSignedUp
+	}
+	s.event(ctx, visit, event, "/sign-in")
+	slog.InfoContext(ctx, "Shopper signed in with Google", "new_account", got.IsNew, "linked_notify_me", got.Linked, "fresh", fresh)
+	return Finished{Token: token, Next: f.Next, IsNew: got.IsNew}, nil
+}
+
+// knownVisit keeps a visit only when the store counted it.
+func (s *Service) knownVisit(ctx context.Context, visit string) string {
+	if !uuidRe.MatchString(visit) {
+		return ""
+	}
+	ok, err := s.Store.VisitKnown(ctx, visit)
+	if err != nil || !ok {
+		return ""
+	}
+	return visit
+}
+
+// event writes an account event on the visit. Losing one never fails what the shopper did.
+func (s *Service) event(ctx context.Context, visit, name, path string) {
+	if visit == "" {
+		return
+	}
+	if err := s.Store.AddEvent(ctx, visit, name, path, s.now()); err != nil {
+		slog.WarnContext(ctx, "Could not record an account event", "event", name, "err", err)
+	}
+}
+
+// session is the live session behind a token.
+func (s *Service) session(ctx context.Context, token string) (Session, error) {
+	if !tokenRe.MatchString(token) {
+		return Session{}, ErrSignedOut
+	}
+	ses, err := s.Store.SessionShopper(ctx, HashToken(token))
+	if errors.Is(err, errNoSession) {
+		return Session{}, ErrSignedOut
+	}
+	if err != nil {
+		return Session{}, fmt.Errorf("read session: %w", err)
+	}
+	return ses, nil
+}
+
+// Who is the person a session token belongs to, for the bag and Notify me. ErrSignedOut when none.
+func (s *Service) Who(ctx context.Context, token string) (string, error) {
+	ses, err := s.session(ctx, token)
+	if err != nil {
+		return "", err
+	}
+	return ses.CustomerID, nil
+}
+
+// Me is the account page's details.
+func (s *Service) Me(ctx context.Context, token string) (Shopper, error) {
+	ses, err := s.session(ctx, token)
+	if err != nil {
+		return Shopper{}, err
+	}
+	me, err := s.Store.Shopper(ctx, ses.CustomerID)
+	if errors.Is(err, errNoSuchPerson) {
+		return Shopper{}, ErrSignedOut
+	}
+	return me, err
+}
+
+// Devices lists the browsers the shopper is signed in on.
+func (s *Service) Devices(ctx context.Context, token string) ([]Device, error) {
+	if _, err := s.session(ctx, token); err != nil {
+		return nil, err
+	}
+	return s.Store.Devices(ctx, HashToken(token))
+}
+
+// SignOut ends this session, one other device (deviceID), or every session (all).
+func (s *Service) SignOut(ctx context.Context, token, deviceID string, all bool, visit string) (int, error) {
+	if !tokenRe.MatchString(token) {
+		return 0, nil
+	}
+	if deviceID != "" && !uuidRe.MatchString(deviceID) {
+		return 0, ErrBadRequest
+	}
+	n, err := s.Store.SignOut(ctx, HashToken(token), deviceID, all)
+	if err != nil {
+		return 0, fmt.Errorf("sign out: %w", err)
+	}
+	if n > 0 && deviceID == "" {
+		s.event(ctx, s.knownVisit(ctx, visit), EventSignedOut, "/account")
+	}
+	return n, nil
+}
+
+// Update changes the name and the batch emails choice. A nil leaves that part as it is.
+func (s *Service) Update(ctx context.Context, token string, name *string, batchEmails *bool) (Shopper, error) {
+	if name != nil {
+		clean := CleanName(*name)
+		if clean == "" {
+			return Shopper{}, ErrBadRequest
+		}
+		name = &clean
+	}
+	if !tokenRe.MatchString(token) {
+		return Shopper{}, ErrSignedOut
+	}
+	ok, err := s.Store.Update(ctx, HashToken(token), name, batchEmails)
+	if err != nil {
+		return Shopper{}, fmt.Errorf("update account: %w", err)
+	}
+	if !ok {
+		return Shopper{}, ErrSignedOut
+	}
+	return s.Me(ctx, token)
+}
+
+// Delete removes the account after a fresh sign in at Google on this device in the last 10 minutes.
+func (s *Service) Delete(ctx context.Context, token, visit string) error {
+	if !tokenRe.MatchString(token) {
+		return ErrSignedOut
+	}
+	visit = s.knownVisit(ctx, visit)
+	res, err := s.Store.Delete(ctx, HashToken(token))
+	if err != nil {
+		return fmt.Errorf("delete account: %w", err)
+	}
+	switch res {
+	case "deleted":
+		s.event(ctx, visit, EventDeleted, "/account")
+		slog.InfoContext(ctx, "Shopper deleted their account")
+		return nil
+	case "not_fresh":
+		return ErrNotFresh
+	case "has_orders":
+		return ErrHasOrders
+	default:
+		return ErrSignedOut
+	}
+}
+
+// CleanName tidies a name: spaces joined, control characters dropped, at most 80 characters. "" when nothing is
+// left.
+func CleanName(name string) string {
+	var b strings.Builder
+	space := false
+	for _, r := range name {
+		switch {
+		case unicode.IsSpace(r):
+			space = true
+		case unicode.IsControl(r) || r == utf8.RuneError || isBidiControl(r):
+		default:
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space = false
+			b.WriteRune(r)
+		}
+	}
+	out := b.String()
+	if utf8.RuneCountInString(out) > 80 {
+		out = strings.TrimSpace(string([]rune(out)[:80]))
+	}
+	return out
+}
+
+// isBidiControl is a character that flips the direction of the text after it, which could make a name read as
+// something else on Mission Control's screens.
+func isBidiControl(r rune) bool {
+	return (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069) || r == 0x200E || r == 0x200F
+}
