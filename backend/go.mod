@@ -1,6 +1,6 @@
 module github.com/NORAVE-INDIA/norave-store/backend
 
-go 1.26.5
+go 1.26.11
 
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0
