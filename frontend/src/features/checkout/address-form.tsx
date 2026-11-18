@@ -122,6 +122,7 @@ export function AddressForm({
       }}
       className="grid gap-5 sm:grid-cols-2"
     >
+      <p className="text-sm text-pretty text-muted-foreground sm:col-span-2">Please write the address in English letters, the way the courier reads it.</p>
       <Field {...field("full_name")} label="Full name" autoComplete="name" maxLength={80} className="sm:col-span-2" />
       <Field {...field("phone")} label="Mobile number" hint="For the courier only." autoComplete="tel-national" inputMode="tel" maxLength={16} className="sm:col-span-2" />
       <Field {...field("line1")} label="House and street" autoComplete="address-line1" maxLength={120} className="sm:col-span-2" />
