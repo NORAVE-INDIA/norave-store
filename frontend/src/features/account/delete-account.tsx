@@ -119,7 +119,7 @@ export function DeleteAccount({ email }: { email: string }) {
           </m.form>
         ) : (
           <m.div key="closed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.base, ease }} className="flex flex-col gap-3">
-            <p className="text-sm text-pretty text-muted-foreground">Removes your account, your lists and your devices. Your past visits stay, without your name.</p>
+            <p className="text-sm text-pretty text-muted-foreground">Removes your account, your lists, your addresses and your devices. Your past visits stay, without your name. Orders you placed are kept for our tax records.</p>
             <button ref={trigger} type="button" onClick={() => setOpen(true)} className={`${TEXT_BUTTON} self-start`}>
               Delete my account
             </button>
