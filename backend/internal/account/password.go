@@ -33,6 +33,17 @@ const (
 	argonSaltLen = 16
 )
 
+// argonGate lets at most 4 password hashes run at once (about 76 MiB at most on a 256 MiB server). Without it, a
+// burst of guesses from two networks needs more memory than the server has and it restarts. The rest wait their turn.
+var argonGate = make(chan struct{}, 4)
+
+// idKey is argon2.IDKey behind the gate.
+func idKey(password, salt []byte, tim, mem uint32, threads uint8, keyLen uint32) []byte {
+	argonGate <- struct{}{}
+	defer func() { <-argonGate }()
+	return argon2.IDKey(password, salt, tim, mem, threads, keyLen)
+}
+
 // commonPasswords are refused whatever their length.
 var commonPasswords = map[string]bool{
 	"1234567890": true, "0123456789": true, "1111111111": true, "0000000000": true, "12345678910": true,
@@ -48,7 +59,7 @@ func HashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("password salt: %w", err)
 	}
-	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	key := idKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
 }
@@ -82,7 +93,7 @@ func CheckPassword(password, encoded string) (bool, error) {
 	if err != nil || len(want) == 0 || len(want) > 64 {
 		return false, errBadHash
 	}
-	got := argon2.IDKey([]byte(password), salt, tim, mem, threads, uint32(len(want))) // #nosec G115 -- len(want) <= 64
+	got := idKey([]byte(password), salt, tim, mem, threads, uint32(len(want))) // #nosec G115 -- len(want) <= 64
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 
