@@ -1,0 +1,78 @@
+package checkout
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func TestPhoneOf(t *testing.T) {
+	cases := map[string]string{
+		"98765 43210": "+919876543210", "+91 98765-43210": "+919876543210", "09876543210": "+919876543210",
+		"919876543210": "+919876543210", "12345 67890": "", "98765": "", "98765a3210": "",
+	}
+	for in, want := range cases {
+		got, ok := phoneOf(in)
+		if got != want || ok != (want != "") {
+			t.Errorf("phoneOf(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+}
+
+func TestAddressClean(t *testing.T) {
+	good := AddressInput{FullName: "  Asha   Rao ", Phone: "98765 43210", Line1: "12 Hill Road", City: "Pune",
+		StateCode: "27", Pincode: "411001", GSTIN: "27abcde1234f1z5"}
+	a, err := good.clean()
+	if err != nil {
+		t.Fatalf("clean: %v", err)
+	}
+	if a.FullName != "Asha Rao" || a.Phone != "+919876543210" || a.GSTIN != "27ABCDE1234F1Z5" {
+		t.Fatalf("cleaned wrong: %+v", a)
+	}
+
+	tests := []struct {
+		name  string
+		edit  func(*AddressInput)
+		field string
+	}{
+		{"no name", func(i *AddressInput) { i.FullName = " " }, "full_name"},
+		{"not English letters", func(i *AddressInput) { i.City = "पुणे" }, "city"},
+		{"bad pin code", func(i *AddressInput) { i.Pincode = "011001" }, "pincode"},
+		{"unknown state", func(i *AddressInput) { i.StateCode = "99" }, "state_code"},
+		{"GSTIN of another state", func(i *AddressInput) { i.GSTIN = "07ABCDE1234F1Z5" }, "gstin"},
+		{"short GSTIN", func(i *AddressInput) { i.GSTIN = "27ABC" }, "gstin"},
+		{"bad phone", func(i *AddressInput) { i.Phone = "555" }, "phone"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := good
+			tt.edit(&in)
+			_, err := in.clean()
+			var fe FieldsError
+			if !errors.As(err, &fe) || fe.Fields[tt.field] == "" {
+				t.Fatalf("want a mistake on %s, got %v", tt.field, err)
+			}
+		})
+	}
+
+	bad := good
+	bad.ID = "not-a-uuid"
+	if _, err := bad.clean(); !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("a made up id must be refused, got %v", err)
+	}
+}
+
+func TestLinePromise(t *testing.T) {
+	day := pgtype.Date{Time: time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC), Valid: true}
+	if got := linePromise(0, day); got != "Leaves us by 12 Dec 2026" {
+		t.Fatalf("got %q", got)
+	}
+	if got := linePromise(1, day); got != "Batch 01, leaves us by 12 Dec 2026" {
+		t.Fatalf("got %q", got)
+	}
+	if got := linePromise(0, pgtype.Date{}); got != "Leaves us once the batch is made" {
+		t.Fatalf("got %q", got)
+	}
+}

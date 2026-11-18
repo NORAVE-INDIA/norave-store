@@ -179,7 +179,7 @@ func run() error {
 				account.Routes(r, &account.Handler{Service: accounts})
 			}
 			if shop != nil {
-				checkout.Routes(r, &checkout.Handler{Service: shop})
+				checkout.Routes(r, &checkout.Handler{Service: shop, Book: &checkout.Book{Service: shop, Records: shop.Store.(checkout.Records)}})
 			}
 			if products != nil {
 				catalog.Routes(r, products)
