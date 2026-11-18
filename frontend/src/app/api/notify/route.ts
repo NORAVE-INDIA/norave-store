@@ -103,11 +103,11 @@ export async function POST(request: NextRequest) {
     // The piece opened since the page was drawn: its cached page is dropped now, so the refresh shows it open.
     if (res.status === 409) revalidateTag(parsed.list.kind === "collection" ? "collections" : "products", { expire: 0 });
     if (err.success) return fail(res.status, err.data.error.code, err.data.error.message, err.data.error.fields);
-    return res.status === 429 ? fail(429, "RATE_LIMITED", "Too many tries. Please wait a moment.") : fail(502, "UNAVAILABLE", TRY_AGAIN);
+    return res.status === 429 ? fail(429, "RATE_LIMITED", "Too many tries. Please wait a moment.") : fail(503, "UNAVAILABLE", TRY_AGAIN);
   }
 
   const answer = answerSchema.safeParse(await res.json().catch(() => null));
-  if (!answer.success) return fail(502, "UNAVAILABLE", TRY_AGAIN);
+  if (!answer.success) return fail(503, "UNAVAILABLE", TRY_AGAIN);
   const { token, ...shown } = answer.data;
   if (token && TOKEN_FORMAT.test(token)) {
     const maxAge = consent === "all" ? YEAR_S : secondsToIstMidnight();
