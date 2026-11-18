@@ -1,0 +1,230 @@
+package account
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"mime/quotedprintable"
+	"net"
+	"net/http"
+	"net/mail"
+	"net/smtp"
+	"strings"
+	"time"
+)
+
+// Secret names Mission Control saves for sending email (Integrations, Gmail or Resend). As in Mission Control, Gmail
+// is used when it is set up, then Resend. These are the names the settings are saved under, never their values.
+//
+//nolint:gosec // G101: setting names, not credentials
+const (
+	SecretResendKey     = "resend_api_key"
+	SecretResendFrom    = "resend_from"
+	SecretGmailAddress  = "gmail_address"
+	SecretGmailPassword = "gmail_app_password"
+)
+
+// ErrMailOff means no way to send email is set up, so sign in by email code is closed.
+var ErrMailOff = errors.New("email sending is not set up")
+
+// ErrMailFailed means the email could not be sent just now. The log says why; the shopper is asked to try again.
+var ErrMailFailed = errors.New("email could not be sent")
+
+// Mail is one email to one person.
+type Mail struct {
+	To, Subject, Text, HTML string
+}
+
+// Mailer sends an email.
+type Mailer interface {
+	Send(ctx context.Context, m Mail) error
+}
+
+const mailTimeout = 10 * time.Second
+
+// mailer is how the store sends email now: the test mailer, Gmail, Resend, or the stand-in mail catcher on this
+// computer (development only). ErrMailOff when none.
+func (s *Service) mailer(ctx context.Context) (Mailer, error) {
+	if s.Mailer != nil {
+		return s.Mailer, nil
+	}
+	if s.Secrets != nil {
+		addr, errAddr := s.Secrets.Get(ctx, SecretGmailAddress)
+		pass, errPass := s.Secrets.Get(ctx, SecretGmailPassword)
+		if errAddr == nil && errPass == nil && addr != "" && pass != "" {
+			return Gmail{Address: addr, AppPassword: pass}, nil
+		}
+		key, errKey := s.Secrets.Get(ctx, SecretResendKey)
+		from, errFrom := s.Secrets.Get(ctx, SecretResendFrom)
+		if errKey == nil && errFrom == nil && key != "" && from != "" {
+			return Resend{APIKey: key, From: from, HTTP: s.HTTP}, nil
+		}
+	}
+	if s.DevMailAddr != "" {
+		return SMTP{Addr: s.DevMailAddr, From: "NORAVE <codes@norave.localhost>"}, nil
+	}
+	return nil, ErrMailOff
+}
+
+// MailEnabled says whether sign in by email code works now.
+func (s *Service) MailEnabled(ctx context.Context) bool {
+	_, err := s.mailer(ctx)
+	return err == nil
+}
+
+// Resend sends through Resend's API, from NORAVE's own domain.
+type Resend struct {
+	APIKey, From string
+	HTTP         *http.Client
+}
+
+// ResendURL is Resend's send address.
+const ResendURL = "https://api.resend.com/emails"
+
+// Send posts the email to Resend.
+func (r Resend) Send(ctx context.Context, m Mail) error {
+	body, err := json.Marshal(map[string]any{"from": r.From, "to": []string{m.To}, "subject": m.Subject, "text": m.Text, "html": m.HTML})
+	if err != nil {
+		return fmt.Errorf("resend body: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, mailTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ResendURL, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("resend request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+r.APIKey)
+	req.Header.Set("Content-Type", "application/json")
+	c := r.HTTP
+	if c == nil {
+		c = &http.Client{Timeout: mailTimeout}
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: resend: %w", ErrMailFailed, err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4<<10))
+	if res.StatusCode >= 300 {
+		return fmt.Errorf("%w: resend answered %d", ErrMailFailed, res.StatusCode)
+	}
+	return nil
+}
+
+// Gmail sends through Gmail's own server with an app password (the free way, until Resend has the domain).
+type Gmail struct {
+	Address, AppPassword string
+}
+
+// Send sends through smtp.gmail.com with TLS.
+func (g Gmail) Send(ctx context.Context, m Mail) error {
+	const host = "smtp.gmail.com"
+	auth := smtp.PlainAuth("", g.Address, g.AppPassword, host)
+	return sendSMTP(ctx, host+":587", host, auth, "NORAVE <"+g.Address+">", g.Address, m, true)
+}
+
+// SMTP sends to a plain SMTP server with no sign in: the stand-in mail catcher on this computer (development only).
+type SMTP struct {
+	Addr, From string
+}
+
+// Send hands the email to the mail catcher.
+func (s SMTP) Send(ctx context.Context, m Mail) error {
+	host, _, _ := net.SplitHostPort(s.Addr)
+	envelope := "codes@norave.localhost"
+	if a, err := mail.ParseAddress(s.From); err == nil {
+		envelope = a.Address
+	}
+	return sendSMTP(ctx, s.Addr, host, nil, s.From, envelope, m, false)
+}
+
+// sendSMTP sends one email within the mail timeout. With needTLS the server must offer STARTTLS.
+func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from, envelopeFrom string, m Mail, needTLS bool) error {
+	ctx, cancel := context.WithTimeout(ctx, mailTimeout)
+	defer cancel()
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return fmt.Errorf("%w: dial: %w", ErrMailFailed, err)
+	}
+	if dl, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(dl)
+	}
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		_ = conn.Close()
+		return fmt.Errorf("%w: hello: %w", ErrMailFailed, err)
+	}
+	defer func() { _ = c.Close() }()
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return fmt.Errorf("%w: tls: %w", ErrMailFailed, err)
+		}
+	} else if needTLS {
+		return fmt.Errorf("%w: the server offers no TLS", ErrMailFailed)
+	}
+	if auth != nil {
+		if err := c.Auth(auth); err != nil {
+			return fmt.Errorf("%w: sign in to the mail server: %w", ErrMailFailed, err)
+		}
+	}
+	msg, err := buildMessage(from, m)
+	if err != nil {
+		return err
+	}
+	if err := c.Mail(envelopeFrom); err != nil {
+		return fmt.Errorf("%w: from: %w", ErrMailFailed, err)
+	}
+	if err := c.Rcpt(m.To); err != nil {
+		return fmt.Errorf("%w: to: %w", ErrMailFailed, err)
+	}
+	w, err := c.Data()
+	if err != nil {
+		return fmt.Errorf("%w: data: %w", ErrMailFailed, err)
+	}
+	if _, err := w.Write(msg); err != nil {
+		return fmt.Errorf("%w: write: %w", ErrMailFailed, err)
+	}
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("%w: send: %w", ErrMailFailed, err)
+	}
+	// The message was accepted when Close returned. A connection that drops while saying goodbye changes nothing.
+	_ = c.Quit()
+	return nil
+}
+
+// buildMessage writes the email with a plain text part and an HTML part. The address and the subject never carry a
+// line break, so no header can be added through them.
+func buildMessage(from string, m Mail) ([]byte, error) {
+	if strings.ContainsAny(m.To+m.Subject+from, "\r\n") {
+		return nil, fmt.Errorf("%w: a header held a line break", ErrMailFailed)
+	}
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		return nil, fmt.Errorf("mail boundary: %w", err)
+	}
+	boundary := "norave-" + hex.EncodeToString(b)
+	var buf bytes.Buffer
+	fmt.Fprintf(&buf, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
+		from, m.To, mime.QEncoding.Encode("utf-8", m.Subject), time.Now().Format(time.RFC1123Z))
+	fmt.Fprintf(&buf, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", boundary)
+	for _, part := range []struct{ kind, body string }{{"text/plain", m.Text}, {"text/html", m.HTML}} {
+		fmt.Fprintf(&buf, "--%s\r\nContent-Type: %s; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n", boundary, part.kind)
+		qp := quotedprintable.NewWriter(&buf)
+		if _, err := qp.Write([]byte(part.body)); err != nil {
+			return nil, fmt.Errorf("mail body: %w", err)
+		}
+		if err := qp.Close(); err != nil {
+			return nil, fmt.Errorf("mail body: %w", err)
+		}
+		buf.WriteString("\r\n")
+	}
+	fmt.Fprintf(&buf, "--%s--\r\n", boundary)
+	return buf.Bytes(), nil
+}

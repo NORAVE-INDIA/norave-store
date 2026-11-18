@@ -187,13 +187,31 @@ type CatalogPublicVariantsV2 struct {
 	LowStockThreshold *int32      `json:"low_stock_threshold"`
 }
 
+type CommerceAuthAttempt struct {
+	ID      int64              `json:"id"`
+	Kind    string             `json:"kind"`
+	Email   interface{}        `json:"email"`
+	Network string             `json:"network"`
+	At      pgtype.Timestamptz `json:"at"`
+}
+
+type CommerceAuthFlow struct {
+	SecretHash []byte             `json:"secret_hash"`
+	State      string             `json:"state"`
+	Nonce      string             `json:"nonce"`
+	Verifier   string             `json:"verifier"`
+	NextPath   string             `json:"next_path"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+}
+
 type CommerceBag struct {
-	ID        pgtype.UUID        `json:"id"`
-	KeyHash   []byte             `json:"key_hash"`
-	VisitID   pgtype.UUID        `json:"visit_id"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	ID         pgtype.UUID        `json:"id"`
+	KeyHash    []byte             `json:"key_hash"`
+	VisitID    pgtype.UUID        `json:"visit_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
 }
 
 type CommerceBagLine struct {
@@ -209,15 +227,36 @@ type CommerceBagLine struct {
 }
 
 type CommerceCustomer struct {
-	ID           pgtype.UUID        `json:"id"`
-	Email        interface{}        `json:"email"`
-	FullName     *string            `json:"full_name"`
-	Phone        *string            `json:"phone"`
-	AnonymisedAt pgtype.Timestamptz `json:"anonymised_at"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	ContactOk    bool               `json:"contact_ok"`
-	FirstVisitID pgtype.UUID        `json:"first_visit_id"`
+	ID              pgtype.UUID        `json:"id"`
+	Email           interface{}        `json:"email"`
+	FullName        *string            `json:"full_name"`
+	Phone           *string            `json:"phone"`
+	AnonymisedAt    pgtype.Timestamptz `json:"anonymised_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ContactOk       bool               `json:"contact_ok"`
+	FirstVisitID    pgtype.UUID        `json:"first_visit_id"`
+	SignedUpAt      pgtype.Timestamptz `json:"signed_up_at"`
+	LastSignInAt    pgtype.Timestamptz `json:"last_sign_in_at"`
+	SignInBlockedAt pgtype.Timestamptz `json:"sign_in_blocked_at"`
+	TermsAcceptedAt pgtype.Timestamptz `json:"terms_accepted_at"`
+	ContactOkAt     pgtype.Timestamptz `json:"contact_ok_at"`
+	PhotoUrl        *string            `json:"photo_url"`
+}
+
+type CommerceCustomerIdentity struct {
+	ID         pgtype.UUID        `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	Provider   string             `json:"provider"`
+	Subject    string             `json:"subject"`
+	LinkedAt   pgtype.Timestamptz `json:"linked_at"`
+	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
+}
+
+type CommerceCustomerPassword struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	Hash       string             `json:"hash"`
+	SetAt      pgtype.Timestamptz `json:"set_at"`
 }
 
 type CommerceCustomerToken struct {
@@ -231,6 +270,15 @@ type CommerceCustomerVisitor struct {
 	VisitorID  string             `json:"visitor_id"`
 	CustomerID pgtype.UUID        `json:"customer_id"`
 	LinkedAt   pgtype.Timestamptz `json:"linked_at"`
+}
+
+type CommerceEmailCode struct {
+	SecretHash []byte             `json:"secret_hash"`
+	Email      interface{}        `json:"email"`
+	CodeHash   []byte             `json:"code_hash"`
+	Tries      int16              `json:"tries"`
+	NextPath   string             `json:"next_path"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
 }
 
 type CommerceInternalEvent struct {
@@ -306,6 +354,27 @@ type CommerceOrderLine struct {
 	Quantity       int32              `json:"quantity"`
 	LineTotalPaise int64              `json:"line_total_paise"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type CommerceShopperSession struct {
+	ID                pgtype.UUID        `json:"id"`
+	TokenHash         []byte             `json:"token_hash"`
+	CustomerID        pgtype.UUID        `json:"customer_id"`
+	Device            string             `json:"device"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	LastSeenAt        pgtype.Timestamptz `json:"last_seen_at"`
+	IdleExpiresAt     pgtype.Timestamptz `json:"idle_expires_at"`
+	AbsoluteExpiresAt pgtype.Timestamptz `json:"absolute_expires_at"`
+	ProvedAt          pgtype.Timestamptz `json:"proved_at"`
+}
+
+type CommerceSignIn struct {
+	ID         int64              `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	VisitID    pgtype.UUID        `json:"visit_id"`
+	Method     string             `json:"method"`
+	IsNew      bool               `json:"is_new"`
+	At         pgtype.Timestamptz `json:"at"`
 }
 
 type ContentPublicSiteV1 struct {

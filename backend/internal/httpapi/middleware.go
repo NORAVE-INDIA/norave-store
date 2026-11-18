@@ -130,6 +130,15 @@ func RateLimitNetwork(perMin int) func(http.Handler) http.Handler {
 	return limitBy(perMin, func(r *http.Request) string { return networkKey(logging.ClientIP(r)) })
 }
 
+// RateLimitBy is a limit keyed by something of the request's own, such as the hash of a shopper's session, so
+// shoppers behind one shared mobile address never use up each other's allowance.
+func RateLimitBy(perMin int, key func(r *http.Request) string) func(http.Handler) http.Handler {
+	return limitBy(perMin, key)
+}
+
+// NetworkOf is the shopper's network as the rate limits see it: the address, or for IPv6 the /64 it sits in.
+func NetworkOf(r *http.Request) string { return networkKey(logging.ClientIP(r)) }
+
 // networkKey is the address, or for IPv6 the /64 it sits in. Anything that is not an address is kept as it is.
 func networkKey(ip string) string {
 	addr, err := netip.ParseAddr(ip)

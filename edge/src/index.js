@@ -20,8 +20,11 @@ export function isApiPath(pathname) {
  * the internet would skip those rules, so the Worker answers 404 and never forwards them.
  */
 const SERVER_ONLY = ["/v1/events", "/v1/notify", "/v1/team-devices/check"];
-/** Whole areas only the website's server may call: the bag (its key travels only between the two servers). */
-const SERVER_ONLY_AREAS = ["/v1/bag"];
+/**
+ * Whole areas only the website's server may call: the bag and the account (the bag key and the session token travel
+ * only between the two servers).
+ */
+const SERVER_ONLY_AREAS = ["/v1/bag", "/v1/account"];
 
 /** True for a path only the website's server may call. Written out loud (decoded, lower case, tidy slashes) so a trick spelling cannot slip past. */
 export function isBlockedPath(pathname) {

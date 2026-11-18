@@ -13,8 +13,9 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
   return {
-    // Search results are endless variations of the same pieces: crawlers skip them.
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/preview", "/search"] },
+    // Search results are endless variations of the same pieces, and the account pages belong to one shopper each:
+    // crawlers skip them.
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/preview", "/search", "/account", "/sign-in", "/auth/"] },
     sitemap: `${env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "")}/sitemap.xml`,
   };
 }

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
@@ -46,11 +47,14 @@ var jobs = map[string]func(ctx context.Context) error{
 			if _, err := visits.PruneEvents(ctx, q, time.Now()); err != nil {
 				return err
 			}
-			// One tap tokens and bags past their time are cleared in the same run.
+			// One tap tokens, bags, ended sessions and unused sign in flows past their time go in the same run.
 			if _, err := people.PruneTokens(ctx, q); err != nil {
 				return err
 			}
-			_, err := bag.PruneBags(ctx, q)
+			if _, err := bag.PruneBags(ctx, q); err != nil {
+				return err
+			}
+			_, err := account.ClearEnded(ctx, q)
 			return err
 		})
 	},

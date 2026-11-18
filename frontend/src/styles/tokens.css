@@ -31,6 +31,12 @@
   /* The house hat in 3D: black grained leather with a tan band. */
   --hat-felt: #161412;
   --hat-band: #6b4a2b;
+
+  /* The big hat on the home page. By day it is the house hat; at night it turns burgundy (below). The sheen is the
+     colour its felt catches where the light skims it. */
+  --hero-hat-felt: #161412;
+  --hero-hat-band: #6b4a2b;
+  --hero-hat-sheen: #161412;
 }
 
 :root[data-theme="dark"] {
@@ -57,6 +63,11 @@
   /* Light brown felt at night, with a darker band. */
   --hat-felt: #8f6a43;
   --hat-band: #4a2f1c;
+
+  /* The home page hat at night: deep burgundy felt, a dark burgundy band and a rich wine red sheen. */
+  --hero-hat-felt: #521e2a;
+  --hero-hat-band: #2e1218;
+  --hero-hat-sheen: #7a3a48;
 }
 
 /* No JavaScript and no saved choice: follow the device. */
@@ -81,6 +92,9 @@
     --primary-foreground: #0a0a0a;
     --hat-felt: #8f6a43;
     --hat-band: #4a2f1c;
+    --hero-hat-felt: #521e2a;
+    --hero-hat-band: #2e1218;
+    --hero-hat-sheen: #7a3a48;
   }
 }
 

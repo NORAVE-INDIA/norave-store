@@ -14,6 +14,13 @@ describe("robots", () => {
     expect(rule.disallow).toContain("/preview");
   });
 
+  it("closes the account pages and the sign in routes to crawlers", async () => {
+    vi.stubEnv("APP_ENV", "production");
+    const r = await robots();
+    const rule = Array.isArray(r.rules) ? r.rules[0] : r.rules;
+    expect(rule.disallow).toEqual(expect.arrayContaining(["/account", "/sign-in", "/auth/"]));
+  });
+
   it("closes everything outside production", async () => {
     vi.stubEnv("APP_ENV", "staging");
     const r = await robots();

@@ -64,7 +64,7 @@ func TestLoadDotEnvMissingFileIsFine(t *testing.T) {
 
 func TestLoadOriginSecret(t *testing.T) {
 	secret := strings.Repeat("a", 40)
-	c, err := Load(env(map[string]string{"APP_ENV": "staging", "DATABASE_URL": "postgres://x/y", "ORIGIN_SECRET": secret, "INTERNAL_HMAC_KEYS": "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))}))
+	c, err := Load(env(map[string]string{"APP_ENV": "staging", "PUBLIC_BASE_URL": "https://staging.example", "DATABASE_URL": "postgres://x/y", "ORIGIN_SECRET": secret, "INTERNAL_HMAC_KEYS": "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestLoadOriginSecret(t *testing.T) {
 
 func TestLoadInternalKeys(t *testing.T) {
 	key := "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
-	base := map[string]string{"APP_ENV": "staging", "DATABASE_URL": "postgres://x/y", "ORIGIN_SECRET": strings.Repeat("a", 40)}
+	base := map[string]string{"APP_ENV": "staging", "PUBLIC_BASE_URL": "https://staging.example", "DATABASE_URL": "postgres://x/y", "ORIGIN_SECRET": strings.Repeat("a", 40)}
 	with := func(extra map[string]string) map[string]string {
 		m := map[string]string{}
 		for k, v := range base {
@@ -119,5 +119,47 @@ func TestReadCacheIsOnUnlessOff(t *testing.T) {
 		if c.ReadCache != tc.want {
 			t.Errorf("READ_CACHE=%q gave %v", tc.val, tc.want)
 		}
+	}
+}
+
+func TestGoogleSignInGuards(t *testing.T) {
+	key := "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
+	staging := map[string]string{"APP_ENV": "staging", "PUBLIC_BASE_URL": "https://staging.example", "DATABASE_URL": "postgres://x/y",
+		"ORIGIN_SECRET": strings.Repeat("a", 40), "INTERNAL_HMAC_KEYS": key}
+	with := func(base, extra map[string]string) map[string]string {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	c, err := Load(env(staging))
+	if err != nil || c.GoogleIssuer != GoogleAccounts || c.GoogleDevClientID != "" {
+		t.Fatalf("staging = %+v, %v", c, err)
+	}
+	if _, err := Load(env(with(staging, map[string]string{"GOOGLE_ISSUER": "http://localhost:8190"}))); err == nil || !strings.Contains(err.Error(), "GOOGLE_ISSUER") {
+		t.Fatalf("a stand-in Google outside development must fail, got %v", err)
+	}
+	c, err = Load(env(with(staging, map[string]string{"GOOGLE_OAUTH_CLIENT_ID": "x", "GOOGLE_OAUTH_CLIENT_SECRET": "y"})))
+	if err != nil || c.GoogleDevClientID != "" || c.GoogleDevClientSecret != "" {
+		t.Fatalf("local keys must never be read outside development: %+v, %v", c, err)
+	}
+	for _, u := range []string{"", "http://staging.example", "staging.example"} {
+		if _, err := Load(env(with(staging, map[string]string{"PUBLIC_BASE_URL": u}))); err == nil || !strings.Contains(err.Error(), "PUBLIC_BASE_URL") {
+			t.Fatalf("PUBLIC_BASE_URL %q outside development must fail, got %v", u, err)
+		}
+	}
+	// A run that says development but is on Cloud Run or behind the Worker is refused.
+	for _, extra := range []map[string]string{{"K_SERVICE": "norave-store-api"}, {"ORIGIN_SECRET": strings.Repeat("b", 40)}} {
+		if _, err := Load(env(with(map[string]string{"GOOGLE_ISSUER": "http://localhost:8190"}, extra))); err == nil || !strings.Contains(err.Error(), "not a local run") {
+			t.Fatalf("development away from this computer (%v) must fail, got %v", extra, err)
+		}
+	}
+	c, err = Load(env(map[string]string{"GOOGLE_ISSUER": "http://localhost:8190", "GOOGLE_OAUTH_CLIENT_ID": "x", "GOOGLE_OAUTH_CLIENT_SECRET": "y"}))
+	if err != nil || c.GoogleIssuer != "http://localhost:8190" || c.GoogleDevClientID != "x" {
+		t.Fatalf("a local development run = %+v, %v", c, err)
 	}
 }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
@@ -72,6 +73,7 @@ func run() error {
 	var counter *visits.Service
 	var joiner *people.Service
 	var bags *bag.Service
+	var accounts *account.Service
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -91,12 +93,20 @@ func run() error {
 		counter = &visits.Service{Store: visits.PGStore{Pool: pool}, OwnHosts: ownHosts(cfg.PublicBaseURL)}
 		joiner = &people.Service{Store: people.PGStore{Pool: pool}}
 		bags = &bag.Service{Store: bag.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}}
+		accounts = &account.Service{Store: account.PGStore{Pool: pool},
+			Google:      &account.OIDC{Issuer: cfg.GoogleIssuer, RedirectURL: cfg.PublicBaseURL + "/auth/google/callback"},
+			DevKeys:     account.Keys{ClientID: cfg.GoogleDevClientID, ClientSecret: cfg.GoogleDevClientSecret},
+			DevMailAddr: cfg.DevMailAddr}
 		if cfg.StoreSecretsKey == "" {
-			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised")
+			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in and email keys cannot be read")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
 			return fmt.Errorf("store secrets: %w", err)
 		} else {
 			counter.Secrets = secrets
+			accounts.Secrets = secrets
+		}
+		if cfg.GoogleIssuer != config.GoogleAccounts {
+			slog.Warn("Google sign in points at a stand-in Google, for this computer only", "issuer", cfg.GoogleIssuer)
 		}
 		if cfg.IsDev() {
 			go checkDatabase(pool, db.Name(pool))
@@ -127,6 +137,9 @@ func run() error {
 			}
 			if bags != nil {
 				bag.Routes(r, &bag.Handler{Service: bags})
+			}
+			if accounts != nil {
+				account.Routes(r, &account.Handler{Service: accounts})
 			}
 			if products != nil {
 				catalog.Routes(r, products)

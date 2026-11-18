@@ -38,7 +38,7 @@ describe("isApiPath", () => {
 });
 
 describe("paths only the website's server may call", () => {
-  for (const path of ["/v1/events", "/v1/notify", "/v1/team-devices/check", "/v1/notify/", "/v1/events//", "/v1//notify", "/v1/./notify", "/v1/x/../notify", "/v1/%6eotify", "/v1/NOTIFY", "/v1/bag", "/v1/bag/", "/v1/bag/lines", "/v1/bag/lines/abc", "/v1/BAG/lines", "/v1//bag", "/v1/%62ag"]) {
+  for (const path of ["/v1/events", "/v1/notify", "/v1/team-devices/check", "/v1/notify/", "/v1/events//", "/v1//notify", "/v1/./notify", "/v1/x/../notify", "/v1/%6eotify", "/v1/NOTIFY", "/v1/bag", "/v1/bag/", "/v1/bag/lines", "/v1/bag/lines/abc", "/v1/BAG/lines", "/v1//bag", "/v1/%62ag", "/v1/account", "/v1/account/me", "/v1/account/google/finish", "/v1/ACCOUNT/me", "/v1/%61ccount/status", "/v1//account/sign-out"]) {
     it(`${path} answers 404 and never reaches the API`, async () => {
       for (const method of ["POST", "GET"]) {
         const res = await worker.fetch(new Request(`https://edge.example${path}`, { method, body: method === "POST" ? "{}" : undefined }), env);
@@ -53,11 +53,11 @@ describe("paths only the website's server may call", () => {
     assert.equal(calls.length, 0);
   });
   it("other API paths still go through", async () => {
-    for (const path of ["/v1/site", "/v1/products/x", "/v1/notifyx", "/v1/events-list", "/v1/bags", "/v1/bagx", "/health"]) {
+    for (const path of ["/v1/site", "/v1/products/x", "/v1/notifyx", "/v1/events-list", "/v1/bags", "/v1/bagx", "/v1/accounts", "/health"]) {
       const res = await worker.fetch(new Request(`https://edge.example${path}`), env);
       assert.equal(res.status, 200, path);
     }
-    assert.equal(calls.length, 7);
+    assert.equal(calls.length, 8);
   });
   it("isBlockedPath", () => {
     assert.equal(isBlockedPath("/v1/notify"), true);

@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -48,7 +49,20 @@ type Config struct {
 	StoreSecretsKey string
 	// ReadCache keeps the site and product reads in memory (READ_CACHE, on unless set to "off").
 	ReadCache bool
+	// GoogleIssuer is where shoppers sign in (GOOGLE_ISSUER). Outside development it must be Google itself; in
+	// development it may point at the stand-in Google (cmd/devgoogle) on this machine.
+	GoogleIssuer string
+	// GoogleDevClientID and GoogleDevClientSecret are local fallbacks for the sign in keys, read only in development
+	// (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET). Everywhere else the keys come from Mission Control's Integrations.
+	GoogleDevClientID     string
+	GoogleDevClientSecret string
+	// DevMailAddr is the stand-in mail catcher (cmd/devmail) that sign in codes go to, read only in development
+	// (DEV_MAIL_ADDR, a host:port on this computer). Everywhere else codes go by Resend or Gmail, from Integrations.
+	DevMailAddr string
 }
+
+// GoogleAccounts is Google's own sign in address, the only one allowed outside development.
+const GoogleAccounts = "https://accounts.google.com"
 
 // minOriginSecret is the shortest origin secret accepted (a 32 byte random
 // value encoded is longer than this).
@@ -83,6 +97,10 @@ func Load(getenv func(string) string) (Config, error) {
 		ShutdownTimeout: 20 * time.Second,
 		RateLimitPerMin: 120,
 		ReadCache:       !strings.EqualFold(strings.TrimSpace(getenv("READ_CACHE")), "off"),
+		GoogleIssuer:    strings.TrimRight(strings.TrimSpace(getenv("GOOGLE_ISSUER")), "/"),
+	}
+	if c.GoogleIssuer == "" {
+		c.GoogleIssuer = GoogleAccounts
 	}
 	if c.Env == "" {
 		c.Env = EnvDevelopment
@@ -129,7 +147,33 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.OriginSecret != "" && len(c.OriginSecret) < minOriginSecret {
 		errs = append(errs, fmt.Errorf("ORIGIN_SECRET must be at least %d characters", minOriginSecret))
 	}
+	// A development run is only ever on this computer: never on Cloud Run (K_SERVICE is set there) and never behind the
+	// Worker (ORIGIN_SECRET). So a missing APP_ENV in production can never open the stand-in Google or the local keys.
+	localDev := c.IsDev() && strings.TrimSpace(getenv("K_SERVICE")) == "" && c.OriginSecret == ""
+	if c.IsDev() && !localDev {
+		errs = append(errs, fmt.Errorf("APP_ENV is development but this is not a local run: set APP_ENV to staging or production"))
+	}
+	if localDev {
+		c.GoogleDevClientID = strings.TrimSpace(getenv("GOOGLE_OAUTH_CLIENT_ID"))
+		c.GoogleDevClientSecret = strings.TrimSpace(getenv("GOOGLE_OAUTH_CLIENT_SECRET"))
+		if a := strings.TrimSpace(getenv("DEV_MAIL_ADDR")); a != "" {
+			if host, _, err := net.SplitHostPort(a); err != nil || (host != "127.0.0.1" && host != "localhost") {
+				errs = append(errs, fmt.Errorf("DEV_MAIL_ADDR must be a port on this computer, like 127.0.0.1:8191"))
+			} else {
+				c.DevMailAddr = a
+			}
+		}
+		if u, err := url.Parse(c.GoogleIssuer); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			errs = append(errs, fmt.Errorf("GOOGLE_ISSUER must be an http(s) URL"))
+		}
+	} else if c.GoogleIssuer != GoogleAccounts {
+		errs = append(errs, fmt.Errorf("GOOGLE_ISSUER must be %s outside development", GoogleAccounts))
+	}
 	if !c.IsDev() {
+		// The Google sign in return address is built from it, so it must be the store's own https address.
+		if u, err := url.Parse(c.PublicBaseURL); err != nil || u.Scheme != "https" || u.Host == "" {
+			errs = append(errs, fmt.Errorf("PUBLIC_BASE_URL must be the store's https address outside development"))
+		}
 		if c.OriginSecret == "" {
 			errs = append(errs, fmt.Errorf("ORIGIN_SECRET is required outside development"))
 		}
