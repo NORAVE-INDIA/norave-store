@@ -12,10 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
-	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
-	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
+	storejobs "github.com/NORAVE-INDIA/norave-store/backend/internal/jobs"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -38,25 +36,10 @@ var jobs = map[string]func(ctx context.Context) error{
 			return err
 		})
 	},
-	// visits_hourly is both of the above plus the old one tap tokens, for one scheduler entry.
+	// visits_hourly is both of the above plus the old one tap tokens, bags, ended sessions and unused sign in
+	// flows. In production Mission Control's tick asks the API to run the same thing (jobs.Hourly) once an hour.
 	"visits_hourly": func(ctx context.Context) error {
-		return withQueries(ctx, func(q *dbq.Queries) error {
-			if err := visits.RollupDays(ctx, q, time.Now()); err != nil {
-				return err
-			}
-			if _, err := visits.PruneEvents(ctx, q, time.Now()); err != nil {
-				return err
-			}
-			// One tap tokens, bags, ended sessions and unused sign in flows past their time go in the same run.
-			if _, err := people.PruneTokens(ctx, q); err != nil {
-				return err
-			}
-			if _, err := bag.PruneBags(ctx, q); err != nil {
-				return err
-			}
-			_, err := account.ClearEnded(ctx, q)
-			return err
-		})
+		return withQueries(ctx, func(q *dbq.Queries) error { return storejobs.Hourly(ctx, q, time.Now()) })
 	},
 }
 

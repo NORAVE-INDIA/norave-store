@@ -1,7 +1,9 @@
 package internalcall
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -29,7 +31,12 @@ type Handler struct {
 	Cache Purger
 	// Now is the clock; nil means time.Now. Tests set it.
 	Now func() time.Time
+	// Hourly runs the store's hourly clean up when a store.hourly notice arrives; nil means it is not set up.
+	Hourly func(ctx context.Context) error
 }
+
+// hourlyBudget keeps the clean up inside the 15 second request limit. Whatever is left is done next hour.
+const hourlyBudget = 12 * time.Second
 
 // Routes registers POST /events. Mount it under /internal/v1.
 func Routes(r chi.Router, h *Handler) { r.Post("/events", h.events) }
@@ -93,6 +100,18 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 	if out == Replay {
 		refuse(w, r, ReasonReplay)
 		return
+	}
+	// The hourly clean up runs here, inside the request, because the server gets no time between requests. A
+	// failure answers 500 so Mission Control's outbox tries again later; every part is safe to run twice.
+	if ev.Event == "store.hourly" && h.Hourly != nil {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), hourlyBudget)
+		err := h.Hourly(ctx)
+		cancel()
+		if err != nil {
+			httpapi.Internal(w, r, fmt.Errorf("store hourly clean up: %w", err))
+			return
+		}
+		slog.InfoContext(r.Context(), "Store hourly clean up done")
 	}
 	// A repeat is purged again too: a retry may reach another or a restarted instance, and purging twice is harmless.
 	purged := 0

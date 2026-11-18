@@ -28,9 +28,11 @@ var allowedEvents = map[string]bool{
 	"product.changed": true, "product.deleted": true,
 	"collection.published": true, "collection.unpublished": true, "collection.archived": true,
 	"collection.changed": true, "price.changed": true, "site.published": true, "trending.changed": true,
+	// Not a change: Mission Control's scheduled tick asks the store to run its hourly clean up (jobs.Hourly).
+	"store.hourly": true,
 }
 
-var allowedEntities = map[string]bool{"product": true, "collection": true, "site": true, "trending": true}
+var allowedEntities = map[string]bool{"product": true, "collection": true, "site": true, "trending": true, "store": true}
 
 var (
 	tagPattern      = regexp.MustCompile(`^[a-z_]+(:[a-z0-9-]{1,120})?$`)
