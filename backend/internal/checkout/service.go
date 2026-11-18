@@ -242,6 +242,7 @@ type Summary struct {
 	Plan      Plan      `json:"plan"`
 	Addresses []Address `json:"addresses"`
 	Email     string    `json:"email"`
+	States    []State   `json:"states"`
 	// Test says the payment will not be real money, so the page shows a Test payment mark.
 	Test bool `json:"test"`
 }
@@ -268,7 +269,7 @@ func (s *Service) Start(ctx context.Context, token string) (Summary, error) {
 	if err != nil {
 		return Summary{}, ErrUnavailable
 	}
-	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, Test: !e.Live()}, nil
+	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, States: States(), Test: !e.Live()}, nil
 }
 
 // PayRequest is a tap of Pay.

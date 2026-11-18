@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }) });
 
 /** What an account change from the page ended in: done, or the refusal code and the words to show. */
-export type SendResult = { ok: true; body: unknown } | { ok: false; code: string; message: string };
+export type SendResult = { ok: true; body: unknown } | { ok: false; code: string; message: string; fields?: Record<string, string> };
 
 const FAILED = "That could not be saved just now. Please try again.";
 
@@ -20,7 +20,11 @@ export type AccountPath =
   | "/api/account/password"
   | "/api/account/password/sign-in"
   | "/api/account/password/confirm"
-  | `/api/account/lists/${string}`;
+  | `/api/account/lists/${string}`
+  | "/api/addresses"
+  | `/api/addresses/${string}`
+  | `/api/checkout/${"pay" | "confirm" | "simulate"}`
+  | "/api/orders/track";
 
 export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: AccountPath, body: Record<string, unknown>): Promise<SendResult> {
   let res: Response;
@@ -38,7 +42,7 @@ export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: Acc
   if (res.ok) return { ok: true, body: json };
   if (res.status === 429) return { ok: false, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
   const err = errorSchema.safeParse(json);
-  return err.success ? { ok: false, code: err.data.error.code, message: err.data.error.message } : { ok: false, code: "FAILED", message: FAILED };
+  return err.success ? { ok: false, code: err.data.error.code, message: err.data.error.message, fields: err.data.error.fields } : { ok: false, code: "FAILED", message: FAILED };
 }
 
 /**

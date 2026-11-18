@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { RetryButton } from "@/components/layout/retry-button";
 import { LabelledBlock } from "@/components/shared/labelled-block";
@@ -10,21 +12,24 @@ import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
 import { type ListLine, ListsSection } from "@/features/account/lists-section";
 import { PasswordSection } from "@/features/account/password-section";
-import { hasSessionCookie } from "@/lib/account-server";
+import { AddressBook } from "@/features/checkout/address-book";
+import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ACCOUNT_MARK, MARK } from "@/lib/api/account";
 import { loadAccount } from "@/lib/api/account-load";
+import { addressListSchema, orderLineSchema, orderState } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
+import { formatPrice } from "@/lib/format/price";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
 /**
  * Your account: the photo, the name and the batch emails choice, the lists you are on, the password, the devices
  * signed in, and Delete my account. Read fresh on every visit and never kept by any cache, so no other shopper ever
- * sees it. (Orders and addresses arrive with S9a and S10a1; until then there is no empty box for them.)
+ * sees it. Your orders and Addresses came with checkout (S9a); either part is left out if it cannot be read.
  */
 export default async function AccountPage() {
   if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Faccount");
-  const account = await loadAccount();
+  const [account, ordersRes, addressesRes] = await Promise.all([loadAccount(), callAccount("GET", "/v1/orders"), callAccount("GET", "/v1/addresses")]);
   if (account.state === "signed_out") redirect("/auth/ended?next=%2Faccount");
   if (account.state === "unavailable") {
     return (
@@ -42,6 +47,8 @@ export default async function AccountPage() {
   const devices: DeviceLine[] = [...account.devices]
     .sort((a, b) => Number(b.current) - Number(a.current) || Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))
     .map((d) => ({ id: d.id, name: d.name, since: formatInstantDay(d.signed_in_at), lastUsed: formatInstantDay(d.last_seen_at), current: d.current }));
+  const orders = ordersRes.ok ? z.object({ orders: z.array(orderLineSchema) }).safeParse(ordersRes.body) : null;
+  const book = addressesRes.ok ? addressListSchema.safeParse(addressesRes.body) : null;
   const since = me.signed_up_at ? formatInstantDay(me.signed_up_at) : "";
   const lists: ListLine[] | null =
     account.lists?.map((l) => ({
@@ -70,6 +77,38 @@ export default async function AccountPage() {
             <DetailsForm name={me.name} batchEmails={me.batch_emails} mode={{ kind: "account" }} />
           </div>
         </LabelledBlock>
+        {orders?.success ? (
+          <LabelledBlock id="orders" title="Your orders">
+            {orders.data.orders.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No orders yet.</p>
+            ) : (
+              <ul className="flex list-none flex-col divide-y divide-border">
+                {orders.data.orders.map((o) => (
+                  <li key={o.number}>
+                    <Link href={`/orders/${o.number}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4 transition-opacity duration-(--duration-base) hover:opacity-70">
+                      <span className="flex flex-col gap-1">
+                        <span className="text-base text-foreground">{o.number}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {formatInstantDay(o.placed_at)} · {o.pieces === 1 ? "1 piece" : `${o.pieces} pieces`}
+                          {o.test ? " · Test order" : ""}
+                        </span>
+                      </span>
+                      <span className="flex flex-col items-end gap-1 text-right">
+                        <span className="tabular-nums text-foreground">{formatPrice(o.total_paise)}</span>
+                        <span className="text-sm text-muted-foreground">{orderState(o.status, o.refund)}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </LabelledBlock>
+        ) : null}
+        {book?.success ? (
+          <LabelledBlock id="addresses" title="Addresses">
+            <AddressBook initial={book.data} />
+          </LabelledBlock>
+        ) : null}
         <LabelledBlock id="lists" title="Lists you are on">
           <ListsSection lists={lists} />
         </LabelledBlock>

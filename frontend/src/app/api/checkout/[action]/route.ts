@@ -1,0 +1,23 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+import { answer, fail, readBody } from "@/lib/account-route";
+import { callAccount } from "@/lib/account-server";
+
+const ID = z.string().min(1).max(80);
+
+/** What each checkout step may carry. The store API checks it all again; this only keeps junk from going further. */
+const bodies = {
+  pay: z.object({ address_id: z.string().uuid(), key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/), total_paise: z.number().int().positive() }).strict(),
+  confirm: z.object({ razorpay_order_id: ID, razorpay_payment_id: ID, razorpay_signature: ID }).strict(),
+  simulate: z.object({ provider_order_id: ID, outcome: z.enum(["paid", "failed"]) }).strict(),
+} as const;
+
+/** Pay, the payment window's return and the test window's answer, on the signed in shopper's behalf. */
+export async function POST(request: NextRequest, { params }: { params: Promise<{ action: string }> }) {
+  const { action } = await params;
+  if (!(action in bodies)) return fail(404, "NOT_FOUND", "That is not here.");
+  const body = await readBody(request, bodies[action as keyof typeof bodies] as z.ZodType<Record<string, unknown>>);
+  if (body instanceof NextResponse) return body;
+  return answer(await callAccount("POST", `/v1/checkout/${action}`, body));
+}

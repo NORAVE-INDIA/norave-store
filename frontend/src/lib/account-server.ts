@@ -9,10 +9,10 @@ import { keepBagMark } from "@/lib/bag-server";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
-const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }) });
 
 /** An answer from the store API's account routes: what came back, or its refusal code and plain words. */
-export type AccountAnswer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string; message: string };
+export type AccountAnswer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string; message: string; fields?: Record<string, string> };
 
 const UNREACHABLE: AccountAnswer = { ok: false, status: 503, code: "UNAVAILABLE", message: "Your account could not be reached just now. Please try again." };
 
@@ -53,7 +53,7 @@ export async function callAccount(
   if (res.ok) return { ok: true, status: res.status, body: json };
   if (res.status === 429) return { ok: false, status: 429, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
   const err = errorSchema.safeParse(json);
-  return err.success ? { ok: false, status: res.status, code: err.data.error.code, message: err.data.error.message } : UNREACHABLE;
+  return err.success ? { ok: false, status: res.status, code: err.data.error.code, message: err.data.error.message, fields: err.data.error.fields } : UNREACHABLE;
 }
 
 /** Whether this browser holds a session cookie at all (the store API decides whether it still works). */
