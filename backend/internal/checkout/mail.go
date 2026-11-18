@@ -25,8 +25,8 @@ type Letter struct{ To, Subject, Text, HTML string }
 
 // OrderMail writes and sends the order emails. Send is nil when no sender is set up.
 type OrderMail struct {
-	Store   PGStore
-	Send    func(ctx context.Context, l Letter) error
+	Store PGStore
+	Send  func(ctx context.Context, l Letter) error
 	// StoreURL is the store's own address, for the link to the order.
 	StoreURL string
 }
