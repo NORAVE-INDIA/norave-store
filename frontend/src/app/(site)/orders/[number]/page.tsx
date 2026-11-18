@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { RetryButton } from "@/components/layout/retry-button";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { OrderView } from "@/features/checkout/order-view";
+import { CheckoutSkeleton } from "@/features/checkout/skeletons";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ORDER_NUMBER, orderPageSchema } from "@/lib/api/checkout";
 
@@ -14,7 +17,28 @@ export const metadata: Metadata = { title: "Your order", robots: { index: false,
  * One of the shopper's own orders, and the Order confirmed page right after paying (?placed=1). Only its owner sees
  * it signed in; anyone else gets Track your order, which leaves the address out.
  */
-export default async function OrderRoute({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+type Props = { params: Promise<{ number: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default function OrderRoute(props: Props) {
+  return (
+    <Suspense
+      fallback={
+        <section className="container-page flex-1 py-16 md:py-24">
+          <Skeleton className="h-3 w-32 rounded-sm" />
+          <Skeleton className="mt-4 h-10 w-64 max-w-full rounded-sm" />
+          <div className="mt-10 md:mt-14">
+            <CheckoutSkeleton rows={2} />
+          </div>
+        </section>
+      }
+    >
+      <OrderBody {...props} />
+    </Suspense>
+  );
+}
+
+/** The order, read fresh for the signed in owner. */
+async function OrderBody({ params, searchParams }: Props) {
   const { number: raw } = await params;
   const number = decodeURIComponent(raw).toUpperCase();
   if (!ORDER_NUMBER.test(number)) notFound();

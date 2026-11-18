@@ -199,7 +199,7 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
                   </label>
                 ))}
               </fieldset>
-              <button type="button" className={`${TEXT_BUTTON} self-start`} onClick={() => setEditing("new")}>
+              <button type="button" className={`${TEXT_BUTTON} justify-self-start`} onClick={() => setEditing("new")}>
                 Add a new address
               </button>
             </>
@@ -209,7 +209,7 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
 
         <Step n={3} title="Pay">
           {summary.test ? (
-            <p className="self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground">Test payment</p>
+            <p className="justify-self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground">Test payment</p>
           ) : null}
           <p className="flex items-baseline justify-between text-base text-foreground">
             <span>Total</span>

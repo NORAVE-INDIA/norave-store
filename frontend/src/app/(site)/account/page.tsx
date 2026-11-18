@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { z } from "zod";
 
 import { RetryButton } from "@/components/layout/retry-button";
 import { LabelledBlock } from "@/components/shared/labelled-block";
+import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { Avatar } from "@/features/account/avatar";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
@@ -19,6 +21,7 @@ import { loadAccount } from "@/lib/api/account-load";
 import { addressListSchema, orderLineSchema, orderState } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -27,7 +30,37 @@ export const metadata: Metadata = { title: "Your account", robots: { index: fals
  * signed in, and Delete my account. Read fresh on every visit and never kept by any cache, so no other shopper ever
  * sees it. Your orders and Addresses came with checkout (S9a); either part is left out if it cannot be read.
  */
-export default async function AccountPage() {
+export default function AccountPage() {
+  return (
+    <Suspense fallback={<AccountSkeleton />}>
+      <AccountBody />
+    </Suspense>
+  );
+}
+
+/** Your account while it loads: the photo and title, then the parts under their hairlines. */
+function AccountSkeleton() {
+  return (
+    <section aria-hidden className="container-page flex-1 py-16 md:py-24">
+      <div className="flex items-center gap-5">
+        <Skeleton className="size-14 shrink-0 rounded-full md:size-16" />
+        <Skeleton className="h-10 w-64 max-w-full rounded-sm" />
+      </div>
+      <div className="mt-10 grid max-w-2xl gap-14 md:mt-14">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="grid gap-3 border-t border-border pt-6">
+            <Skeleton className="h-3 w-28 rounded-sm" />
+            <Skeleton className={cn("h-5 rounded-sm", skeletonWidth(i * 2))} />
+            <Skeleton className={cn("h-4 rounded-sm", skeletonWidth(i * 2 + 1))} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** The account, read fresh on every visit. */
+async function AccountBody() {
   if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Faccount");
   const [account, ordersRes, addressesRes] = await Promise.all([loadAccount(), callAccount("GET", "/v1/orders"), callAccount("GET", "/v1/addresses")]);
   if (account.state === "signed_out") redirect("/auth/ended?next=%2Faccount");
