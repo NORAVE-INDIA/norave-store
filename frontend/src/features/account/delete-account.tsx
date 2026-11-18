@@ -70,7 +70,7 @@ export function DeleteAccount({ email }: { email: string }) {
             className="flex flex-col gap-4 sm:max-w-md"
           >
             <p className="text-sm text-pretty text-foreground">
-              Your account, the lists you are on and every device signed in are removed. This cannot be undone. To confirm, type <span className="break-words text-ink">{email}</span>
+              Your account, the lists you are on, your addresses and every device signed in are removed. Orders you placed are kept for our tax records, without your account. This cannot be undone. To confirm, type <span className="break-words text-ink">{email}</span>
             </p>
             <div className="flex flex-col gap-3">
               <label htmlFor={fieldId} className={FIELD_LABEL}>
