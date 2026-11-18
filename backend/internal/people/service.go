@@ -52,6 +52,8 @@ type Request struct {
 	Honeypot string  `json:"nv_hp_x"`
 	// Session is a signed in shopper's session token, from the website's server (a header, never the body).
 	Session string `json:"-"`
+	// BatchEmails: a signed in shopper ticked "Also email me when any new batch opens" beside Notify me.
+	BatchEmails bool `json:"batch_emails"`
 }
 
 // ListRef names a product or collection by its address word.
@@ -97,13 +99,13 @@ type Tx interface {
 	PersonByToken(ctx context.Context, hash []byte) (Person, bool, error)
 	// PersonByID is the signed in shopper (S8b-3).
 	PersonByID(ctx context.Context, id string) (Person, bool, error)
-	// AgreeAsShopper records that the signed in shopper holding this session agreed to be told (S8b-3).
+	// AgreeAsShopper records that the signed in shopper holding this session agreed to emails about every new batch.
 	AgreeAsShopper(ctx context.Context, sessionHash []byte) error
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
-	// AddJoin returns true when the join is new.
-	AddJoin(ctx context.Context, personID, kind, listID, visitID string) (bool, error)
+	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
+	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
 	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
 	DropToken(ctx context.Context, hash []byte) error
 	LinkVisitor(ctx context.Context, visitorID, personID string) error
@@ -240,9 +242,8 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			if c, ok := ParseContact(p.Email); ok {
 				out.Contact = c.Masked()
 			}
-			// Tapping Notify me is agreeing to be told, as typing a contact is: without it Mission Control would never
-			// tell them when the list opens.
-			if !p.ContactOK {
+			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it.
+			if req.BatchEmails && !p.ContactOK {
 				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session)); err != nil {
 					return err
 				}
@@ -250,7 +251,7 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 		} else if person, created, err = s.person(ctx, tx, hasTyped, typed, token, visit); err != nil {
 			return err
 		}
-		fresh, err := tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit)
+		fresh, err := tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != "")
 		if err != nil {
 			return err
 		}

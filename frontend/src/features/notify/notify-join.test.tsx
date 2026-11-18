@@ -187,9 +187,21 @@ describe("Notify me join, signed in", () => {
     view();
     expect(screen.queryByLabelText("Mobile number or email")).toBeNull();
     expect(screen.getByRole("button", { name: "Use a mobile number or another email" })).toBeInTheDocument();
+    // A yes to this piece only: the box for every new batch is there, off.
+    expect(screen.getByRole("checkbox", { name: /Also email me when any new batch opens/ })).not.toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Tell me when it opens" }));
     expect(bodyOf(fetchMock)).toMatchObject({ list: LIST, contact: "" });
+    expect(bodyOf(fetchMock)).not.toHaveProperty("batch_emails");
     expect(await screen.findByText("r•••@example.com")).toBeInTheDocument();
+  });
+
+  it("asks for every new batch too only when the box is ticked", async () => {
+    const fetchMock = answer(200, { joined: true, contact: "r•••@example.com" });
+    vi.stubGlobal("fetch", fetchMock);
+    view();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Also email me when any new batch opens/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Tell me when it opens" }));
+    expect(bodyOf(fetchMock)).toMatchObject({ list: LIST, contact: "", batch_emails: true });
   });
 
   it("asks for a contact when the account turned out to be signed out", async () => {

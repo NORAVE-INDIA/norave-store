@@ -29,7 +29,7 @@ const FAILED = "We could not save that just now. Please try again.";
  * Joins a list through the store's own /api/notify. An empty contact is one tap: the server uses the token this
  * browser already holds. Never throws.
  */
-export async function joinList(list: ListRef, contact: string, website = ""): Promise<JoinOutcome> {
+export async function joinList(list: ListRef, contact: string, website = "", batchEmails = false): Promise<JoinOutcome> {
   // The visit the shopper is on is saved first, so the join can be written into it.
   await settle();
   let res: Response;
@@ -37,7 +37,7 @@ export async function joinList(list: ListRef, contact: string, website = ""): Pr
     res = await fetch("/api/notify", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ list, contact, [HONEYPOT]: website }),
+      body: JSON.stringify({ list, contact, [HONEYPOT]: website, ...(batchEmails ? { batch_emails: true } : {}) }),
       credentials: "same-origin",
     });
   } catch {

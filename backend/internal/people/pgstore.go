@@ -154,14 +154,19 @@ func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Pers
 	return person(row.ID, row.Phone, row.Email), true, nil
 }
 
-func (t pgTx) AddJoin(ctx context.Context, personID, kind, listID, visitID string) (bool, error) {
-	p := dbq.InsertListJoinParams{CustomerID: uid(personID), ListKind: kind, ListID: uid(listID)}
+func (t pgTx) AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error) {
+	p := dbq.InsertListJoinParams{CustomerID: uid(personID), ListKind: kind, ListID: uid(listID), ToldOk: toldOK}
 	if visitID != "" {
 		p.VisitID = uid(visitID)
 	}
 	n, err := t.q.InsertListJoin(ctx, p)
 	if err != nil {
 		return false, fmt.Errorf("save join: %w", err)
+	}
+	if n == 0 && toldOK {
+		if err := t.q.MarkJoinToldOK(ctx, dbq.MarkJoinToldOKParams{CustomerID: uid(personID), ListKind: kind, ListID: uid(listID)}); err != nil {
+			return false, fmt.Errorf("save yes to this list: %w", err)
+		}
 	}
 	return n > 0, nil
 }

@@ -24,7 +24,8 @@ type fakeStore struct {
 	links   map[string]string
 	visits  map[string]bool
 	txCount int
-	agreed  []string // session hashes that agreed to be told
+	agreed  []string // session hashes that agreed to emails about every batch
+	toldOK  []string // joins kept with a signed in shopper's yes to that list
 }
 
 func newFake() *fakeStore {
@@ -81,8 +82,11 @@ func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, b
 	f.people[c.Value] = p
 	return p, true, nil
 }
-func (f *fakeStore) AddJoin(_ context.Context, person, kind, list, _ string) (bool, error) {
+func (f *fakeStore) AddJoin(_ context.Context, person, kind, list, _ string, toldOK bool) (bool, error) {
 	k := person + kind + list
+	if toldOK {
+		f.toldOK = append(f.toldOK, k)
+	}
 	if f.joins[k] {
 		return false, nil
 	}
@@ -346,12 +350,18 @@ func TestSignedInJoinsInOneTapWithTheAccount(t *testing.T) {
 	if !f.joins["u-acctproductp1"] || len(f.tokens) != 0 || len(f.links) != 0 {
 		t.Errorf("joins %v, tokens %v, links %v", f.joins, f.tokens, f.links)
 	}
-	// Tapping Notify me records that the shopper agreed to be told; someone who already agreed is left as is.
-	if len(f.agreed) != 1 || f.agreed[0] != string(HashToken("good-session")) {
-		t.Errorf("agreed %v", f.agreed)
+	// Tapping Notify me is a yes to this list only: kept on the join, and no emails about every batch.
+	if len(f.toldOK) != 1 || f.toldOK[0] != "u-acctproductp1" || len(f.agreed) != 0 {
+		t.Errorf("told ok %v, agreed %v", f.toldOK, f.agreed)
 	}
+	// Ticking "Also email me when any new batch opens" agrees to every batch too.
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Session: "good-session", BatchEmails: true}); err != nil ||
+		len(f.agreed) != 1 || f.agreed[0] != string(HashToken("good-session")) {
+		t.Errorf("ticked: %v, agreed %v", err, f.agreed)
+	}
+	// Someone who already agreed is left as is.
 	f.people["acct"] = Person{ID: "u-acct", Email: "ranch@example.com", ContactOK: true}
-	if _, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Session: "good-session"}); err != nil || len(f.agreed) != 1 {
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Session: "good-session", BatchEmails: true}); err != nil || len(f.agreed) != 1 {
 		t.Errorf("already agreed: %v, agreed %v", err, f.agreed)
 	}
 	// A session that is not signed in asks for a contact, as before.

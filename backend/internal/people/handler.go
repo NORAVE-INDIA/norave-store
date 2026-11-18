@@ -35,6 +35,8 @@ type body struct {
 	Visitor  string  `json:"visitor" validate:"max=80"`
 	Consent  string  `json:"consent" validate:"omitempty,oneof=all day"`
 	Honeypot string  `json:"nv_hp_x" validate:"max=300"`
+	// BatchEmails: a signed in shopper also asked for every new batch (S8b-3).
+	BatchEmails bool `json:"batch_emails"`
 }
 
 func (h *Handler) notify(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +46,7 @@ func (h *Handler) notify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := Request{List: b.List, Contact: b.Contact, Token: b.Token, Visit: b.Visit, Visitor: b.Visitor, Consent: b.Consent,
-		Honeypot: b.Honeypot, Session: r.Header.Get(SessionHeader)}
+		Honeypot: b.Honeypot, Session: r.Header.Get(SessionHeader), BatchEmails: b.BatchEmails}
 	res, err := h.Service.Join(r.Context(), req)
 	switch {
 	case errors.Is(err, ErrBadContact):

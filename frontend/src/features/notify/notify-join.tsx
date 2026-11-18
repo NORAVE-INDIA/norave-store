@@ -4,6 +4,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useState, useSyncExternalStore } from "react";
 
+import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { useSignedIn } from "@/features/account/use-signed-in";
@@ -73,6 +74,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
   const [error, setError] = useState("");
   const [joined, setJoined] = useState<{ contact: string } | null>(null);
   const [notice, setNotice] = useState("");
+  const [batchEmails, setBatchEmails] = useState(false);
   const still = useReducedMotion() ?? false;
   const fieldId = useId();
   const errorId = useId();
@@ -83,7 +85,8 @@ export function NotifyJoin({ list, button, done, children }: Props) {
     setPending(true);
     setError("");
     setNotice("");
-    const out = await joinList(list, typed, website);
+    // A signed in one tap is a yes to this piece only; every new batch only when the box is ticked.
+    const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails);
     setPending(false);
     if (out.ok) {
       setJoined({ contact: out.contact });
@@ -140,6 +143,14 @@ export function NotifyJoin({ list, button, done, children }: Props) {
               <button type="button" disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
                 {button}
               </button>
+              {signedIn && !token ? (
+                <BatchEmailsBox
+                  checked={batchEmails}
+                  onChange={setBatchEmails}
+                  label="Also email me when any new batch opens"
+                  hint="Only about new batches. You can turn it off in your account at any time."
+                />
+              ) : null}
               {error ? (
                 <p role="alert" className="text-sm text-destructive">
                   {error}

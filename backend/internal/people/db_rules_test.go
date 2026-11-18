@@ -99,15 +99,19 @@ func TestDBOnlyTheNewestFiveTokensStay(t *testing.T) {
 	if err != nil || made.Token == "" {
 		t.Fatalf("first join = %+v, %v", made, err)
 	}
-	// Typing the same number again earns no new token, so a stranger cannot push the person's tokens out.
+	// Typing the same number again earns no working token (only one that works for nobody, so the answer looks the
+	// same), so a stranger cannot push the person's tokens out.
 	for i := 0; i < 3; i++ {
-		if res, err := r.svc.Join(ctx, Request{List: product(r.a), Contact: "9000000014"}); err != nil || res.Token != "" {
+		if res, err := r.svc.Join(ctx, Request{List: product(r.a), Contact: "9000000014"}); err != nil || res.Token == "" {
 			t.Fatalf("typed again = %+v, %v", res, err)
 		}
 	}
 	var id string
 	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.customers WHERE phone = '+919000000014'`).Scan(&id); err != nil {
 		t.Fatal(err)
+	}
+	if n := r.count(t, `SELECT count(*) FROM commerce.customer_tokens WHERE customer_id = $1`, id); n != 1 {
+		t.Fatalf("tokens after typing again = %d, want 1", n)
 	}
 	// The cap itself: a person's browsers (each made by its own new join) keep only the newest five tokens.
 	tokens := []string{made.Token}

@@ -15,8 +15,8 @@ const agreeAsShopper = `-- name: AgreeAsShopper :one
 SELECT commerce.update_shopper($1::bytea, NULL, true)::boolean AS updated
 `
 
-// S8b-3. A signed in shopper who taps Notify me agrees to be told, as a typed join does. Through the guarded function,
-// so the time they agreed is kept too.
+// S8b-3. A signed in shopper who ticked "Also email me when any new batch opens" beside Notify me. Through the
+// guarded function, so the time they agreed is kept too.
 func (q *Queries) AgreeAsShopper(ctx context.Context, tokenHash []byte) (bool, error) {
 	row := q.db.QueryRow(ctx, agreeAsShopper, tokenHash)
 	var updated bool
@@ -206,8 +206,8 @@ func (q *Queries) InsertCustomerToken(ctx context.Context, arg InsertCustomerTok
 }
 
 const insertListJoin = `-- name: InsertListJoin :execrows
-INSERT INTO commerce.list_joins (customer_id, list_kind, list_id, visit_id)
-VALUES ($1, $2, $3, $4)
+INSERT INTO commerce.list_joins (customer_id, list_kind, list_id, visit_id, told_ok)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (customer_id, list_kind, list_id) DO NOTHING
 `
 
@@ -216,15 +216,18 @@ type InsertListJoinParams struct {
 	ListKind   string      `json:"list_kind"`
 	ListID     pgtype.UUID `json:"list_id"`
 	VisitID    pgtype.UUID `json:"visit_id"`
+	ToldOk     bool        `json:"told_ok"`
 }
 
 // One row per person and list: a second join changes nothing and returns 0.
+// told_ok: a signed in shopper said yes to being told about this list (S8b-3).
 func (q *Queries) InsertListJoin(ctx context.Context, arg InsertListJoinParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertListJoin,
 		arg.CustomerID,
 		arg.ListKind,
 		arg.ListID,
 		arg.VisitID,
+		arg.ToldOk,
 	)
 	if err != nil {
 		return 0, err
@@ -269,6 +272,23 @@ type LinkCustomerVisitorParams struct {
 // Ties a visitor number (only with Allow) to a person. A visitor number belongs to one person: the latest wins.
 func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisitorParams) error {
 	_, err := q.db.Exec(ctx, linkCustomerVisitor, arg.VisitorID, arg.CustomerID)
+	return err
+}
+
+const markJoinToldOK = `-- name: MarkJoinToldOK :exec
+UPDATE commerce.list_joins SET told_ok = true
+WHERE customer_id = $1 AND list_kind = $2 AND list_id = $3 AND NOT told_ok
+`
+
+type MarkJoinToldOKParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ListKind   string      `json:"list_kind"`
+	ListID     pgtype.UUID `json:"list_id"`
+}
+
+// S8b-3. A signed in shopper tapping Notify me on a list they were already on says yes to being told about it.
+func (q *Queries) MarkJoinToldOK(ctx context.Context, arg MarkJoinToldOKParams) error {
+	_, err := q.db.Exec(ctx, markJoinToldOK, arg.CustomerID, arg.ListKind, arg.ListID)
 	return err
 }
 
