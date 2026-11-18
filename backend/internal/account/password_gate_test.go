@@ -35,8 +35,8 @@ func TestArgonGateCapsConcurrentHashes(t *testing.T) {
 		done <- err
 	}()
 	select {
-	case <-done:
-		t.Fatal("a hash ran while the gate was full")
+	case err := <-done:
+		t.Fatalf("a hash ran while the gate was full: %v", err)
 	case <-time.After(100 * time.Millisecond):
 	}
 	free()
