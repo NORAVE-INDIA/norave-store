@@ -143,6 +143,28 @@ func TestGetCachesForFiveMinutes(t *testing.T) {
 	}
 }
 
+func TestGetWithinReadsAgainSooner(t *testing.T) {
+	fs := &fakeStore{rows: map[string]dbq.GetStoreSecretRow{vectorName: vectorRow(t)}}
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	r := newTestReader(t, fs, func() time.Time { return clock })
+	ctx := context.Background()
+	if _, err := r.GetWithin(ctx, vectorName, 30*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	clock = clock.Add(20 * time.Second)
+	if _, err := r.GetWithin(ctx, vectorName, 30*time.Second); err != nil || fs.calls.Load() != 1 {
+		t.Fatalf("within 30 seconds it is remembered: reads %d, %v", fs.calls.Load(), err)
+	}
+	// A plain Get still remembers for five minutes.
+	if _, err := r.Get(ctx, vectorName); err != nil || fs.calls.Load() != 1 {
+		t.Fatalf("Get after 20 seconds: reads %d, %v", fs.calls.Load(), err)
+	}
+	clock = clock.Add(15 * time.Second)
+	if _, err := r.GetWithin(ctx, vectorName, 30*time.Second); err != nil || fs.calls.Load() != 2 {
+		t.Fatalf("after 35 seconds it is read again: reads %d, %v", fs.calls.Load(), err)
+	}
+}
+
 func TestGetNotSet(t *testing.T) {
 	fs := &fakeStore{rows: map[string]dbq.GetStoreSecretRow{}}
 	r := newTestReader(t, fs, time.Now)

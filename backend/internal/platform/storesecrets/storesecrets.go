@@ -42,6 +42,7 @@ type Store interface {
 
 type cached struct {
 	value   string
+	readAt  time.Time
 	expires time.Time
 }
 
@@ -70,8 +71,14 @@ func New(store Store, keyBase64 string) (*Reader, error) {
 
 // Get returns the plaintext saved under name, or ErrNotSet.
 func (r *Reader) Get(ctx context.Context, name string) (string, error) {
+	return r.GetWithin(ctx, name, cacheTTL)
+}
+
+// GetWithin is Get with a shorter memory: a value read more than maxAge ago is read again. The payments switch
+// uses it, so a change in Mission Control reaches checkout within about half a minute.
+func (r *Reader) GetWithin(ctx context.Context, name string, maxAge time.Duration) (string, error) {
 	r.mu.Lock()
-	if c, ok := r.cache[name]; ok && r.now().Before(c.expires) {
+	if c, ok := r.cache[name]; ok && r.now().Before(c.expires) && r.now().Sub(c.readAt) < maxAge {
 		r.mu.Unlock()
 		return c.value, nil
 	}
@@ -96,7 +103,7 @@ func (r *Reader) Get(ctx context.Context, name string) (string, error) {
 	value := string(plain)
 
 	r.mu.Lock()
-	r.cache[name] = cached{value: value, expires: r.now().Add(cacheTTL)}
+	r.cache[name] = cached{value: value, readAt: r.now(), expires: r.now().Add(cacheTTL)}
 	r.mu.Unlock()
 	return value, nil
 }

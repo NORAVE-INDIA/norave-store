@@ -20,9 +20,11 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/checkout"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/jobs"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
@@ -74,6 +76,9 @@ func run() error {
 	var joiner *people.Service
 	var bags *bag.Service
 	var accounts *account.Service
+	var shop *checkout.Service
+	// hourly is the store's clean up Mission Control asks for every hour; nil without a database.
+	var hourly func(ctx context.Context) error
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -81,6 +86,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
+		hourly = func(ctx context.Context) error { return jobs.Hourly(ctx, dbq.New(pool), time.Now()) }
 		defer pool.Close()
 		pinger = pool
 		if cfg.MediaBaseURL == "" {
@@ -106,6 +112,19 @@ func run() error {
 			return id, err
 		}
 		bags.Who, joiner.Who = who, who
+		// The store's own test checkout lets a shopper mark an order paid without money, so it never runs on
+		// production: there, checkout needs Razorpay or it refuses.
+		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool}, HashToken: account.HashToken,
+			AllowSimulator: cfg.Env == config.EnvDevelopment || cfg.Env == config.EnvStaging}
+		// A hosted server may get no time between requests, so Mission Control's hourly signal also lets unpaid
+		// orders go and sends stuck refunds again, besides the five minute loop.
+		cleanUp := hourly
+		hourly = func(ctx context.Context) error {
+			if _, err := shop.Sweep(ctx); err != nil {
+				slog.WarnContext(ctx, "Could not let unpaid orders go", "error", err)
+			}
+			return cleanUp(ctx)
+		}
 		if cfg.StoreSecretsKey == "" {
 			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in and email keys cannot be read")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
@@ -113,6 +132,7 @@ func run() error {
 		} else {
 			counter.Secrets = secrets
 			accounts.Secrets = secrets
+			shop.Secrets = secrets
 		}
 		if cfg.GoogleIssuer != config.GoogleAccounts {
 			slog.Warn("Google sign in points at a stand-in Google, for this computer only", "issuer", cfg.GoogleIssuer)
@@ -131,8 +151,16 @@ func run() error {
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
 		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
+		MountHooks: func(r chi.Router) {
+			if shop != nil {
+				checkout.HookRoutes(r, &checkout.Handler{Service: shop})
+			}
+		},
 		MountInternal: func(r chi.Router) {
-			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache})
+			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache, Hourly: hourly})
+			if shop != nil {
+				checkout.InternalRoutes(r, &checkout.Handler{Service: shop, Keys: cfg.InternalKeys})
+			}
 		},
 		Mount: func(r chi.Router) {
 			site.Routes(r, src, cache)
@@ -149,6 +177,9 @@ func run() error {
 			}
 			if accounts != nil {
 				account.Routes(r, &account.Handler{Service: accounts})
+			}
+			if shop != nil {
+				checkout.Routes(r, &checkout.Handler{Service: shop})
 			}
 			if products != nil {
 				catalog.Routes(r, products)
@@ -168,6 +199,10 @@ func run() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if shop != nil {
+		logging.Go(ctx, "unpaid orders", func() { sweepUnpaid(ctx, shop) })
+	}
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -195,6 +230,27 @@ func run() error {
 	}
 	slog.Info("server stopped", "duration_ms", time.Since(start).Milliseconds())
 	return nil
+}
+
+// sweepUnpaid lets orders go that were never paid, every 5 minutes, so their held stock returns.
+func sweepUnpaid(ctx context.Context, shop *checkout.Service) {
+	t := time.NewTicker(5 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			logging.Tick("unpaid orders", func(jctx context.Context) {
+				n, err := shop.Sweep(jctx)
+				if err != nil {
+					slog.WarnContext(jctx, "Could not let unpaid orders go", "error", err)
+				} else if n > 0 {
+					slog.InfoContext(jctx, "Unpaid orders let go, their pieces are back on sale", "orders", n)
+				}
+			})
+		}
+	}
 }
 
 // checkDatabase pings once at start up in development so a wrong

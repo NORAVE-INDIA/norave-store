@@ -1,0 +1,393 @@
+package checkout
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/storesecrets"
+)
+
+const (
+	alice   = "11111111-1111-4111-8111-111111111111"
+	bob     = "22222222-2222-4222-8222-222222222222"
+	addrID  = "33333333-3333-4333-8333-333333333333"
+	orderID = "44444444-4444-4444-8444-444444444444"
+	payKey  = "pay-key-0123456789abcdef"
+)
+
+// fakeStore keeps one shopper's world in memory.
+type fakeStore struct {
+	bag       []BagLine
+	orders    map[string]OrderRef // by key
+	payments  map[string]*fakePay // by provider order id
+	refunds   map[string]RefundRow
+	cancelled []string
+	events    map[string]bool
+	paidSay   PaidResult
+	stale     []string
+	open      int
+	stuck     []Stuck
+}
+
+type fakePay struct {
+	order  OrderRef
+	owner  string
+	engine string
+	mode   string
+	status string
+}
+
+func newFake() *fakeStore {
+	return &fakeStore{
+		bag:      []BagLine{{VariantID: "v1", Name: "Belt", Quantity: 1, SellState: "ready", PricePaise: 149900, Available: 3}},
+		orders:   map[string]OrderRef{},
+		payments: map[string]*fakePay{},
+		refunds:  map[string]RefundRow{},
+		events:   map[string]bool{},
+	}
+}
+
+func (f *fakeStore) Shopper(_ context.Context, h []byte) (Shopper, error) {
+	switch string(h) {
+	case "alice":
+		return Shopper{CustomerID: alice, Email: "a@example.invalid"}, nil
+	case "bob":
+		return Shopper{CustomerID: bob, Email: "b@example.invalid"}, nil
+	}
+	return Shopper{}, ErrSignedOut
+}
+func (f *fakeStore) Addresses(_ context.Context, h []byte) ([]Address, error) {
+	if string(h) != "alice" {
+		return nil, nil
+	}
+	return []Address{{ID: addrID, FullName: "Alice", Phone: "+919876543210", Line1: "1 Road", City: "Town", StateCode: "07", Pincode: "110001"}}, nil
+}
+func (f *fakeStore) MarkAddressUsed(context.Context, []byte, string) error { return nil }
+func (f *fakeStore) BagLines(context.Context, string) ([]BagLine, error)   { return f.bag, nil }
+func (f *fakeStore) OrderByKey(_ context.Context, _ string, key string) (OrderRef, bool, error) {
+	o, ok := f.orders[key]
+	return o, ok, nil
+}
+func (f *fakeStore) CreateOrder(_ context.Context, o NewOrder) (OrderRef, error) {
+	ref := OrderRef{ID: orderID, Number: "NRV-1001", Status: "pending_payment", Total: o.Plan.TotalPaise,
+		HoldUntil: o.HoldUntil, Engine: o.Engine.Name, Mode: o.Engine.Mode}
+	f.orders[o.Key] = ref
+	return ref, nil
+}
+func (f *fakeStore) CancelUnpaid(_ context.Context, id, _ string) (bool, error) {
+	f.cancelled = append(f.cancelled, id)
+	for k, o := range f.orders {
+		if o.ID == id {
+			o.Status = "cancelled"
+			f.orders[k] = o
+		}
+	}
+	return true, nil
+}
+func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
+	for k, o := range f.orders {
+		if o.ID != id {
+			continue
+		}
+		switch o.Status {
+		case "cancelled":
+			return nil
+		case "paid":
+			f.cancelled = append(f.cancelled, id)
+			o.Status = "cancelled"
+			f.orders[k] = o
+			return nil
+		}
+		return ErrCannotRefund
+	}
+	return ErrNotFound
+}
+func (f *fakeStore) OpenOrders(context.Context, string) (int, error)              { return f.open, nil }
+func (f *fakeStore) ClaimRefund(context.Context, string, time.Time) (bool, error) { return true, nil }
+func (f *fakeStore) Payable(_ context.Context, prov string, amount int64) (bool, error) {
+	p, ok := f.payments[prov]
+	if !ok {
+		return false, ErrNotFound
+	}
+	return p.status != "captured" && p.order.Total == amount && p.order.Status != "cancelled", nil
+}
+func (f *fakeStore) StuckRefunds(context.Context, time.Time) ([]Stuck, error) { return f.stuck, nil }
+func (f *fakeStore) AddPayment(_ context.Context, _ string, e payments.Engine, prov string, amount int64) error {
+	f.payments[prov] = &fakePay{order: OrderRef{ID: orderID, Number: "NRV-1001", Total: amount}, owner: alice, engine: e.Name, mode: e.Mode, status: "created"}
+	return nil
+}
+func (f *fakeStore) OpenPayment(_ context.Context, _ string) (OpenPayment, bool, error) {
+	for prov, p := range f.payments {
+		if p.status == "created" {
+			return OpenPayment{ProviderOrderID: prov, Engine: p.engine, Mode: p.mode, Amount: p.order.Total}, true, nil
+		}
+	}
+	return OpenPayment{}, false, nil
+}
+func (f *fakeStore) PaymentOwner(_ context.Context, prov string) (string, string, error) {
+	p, ok := f.payments[prov]
+	if !ok {
+		return "", "", ErrNotFound
+	}
+	return p.owner, p.engine, nil
+}
+func (f *fakeStore) MarkPaid(_ context.Context, c Capture) (PaidResult, error) {
+	p, ok := f.payments[c.ProviderOrderID]
+	if !ok {
+		return PaidResult{}, ErrNotFound
+	}
+	r := f.paidSay
+	if r.Outcome == "" {
+		r.Outcome = OutcomePaid
+		if p.status == "captured" {
+			r.Outcome = OutcomeAlready
+		}
+	}
+	p.status = "captured"
+	r.OrderID, r.Number, r.PaymentID, r.Engine, r.Mode, r.Amount = orderID, "NRV-1001", "pay-row", p.engine, p.mode, p.order.Total
+	return r, nil
+}
+func (f *fakeStore) MarkFailed(_ context.Context, prov, _, _ string) error {
+	if p, ok := f.payments[prov]; ok {
+		p.status = "failed"
+		return nil
+	}
+	return ErrNotFound
+}
+func (f *fakeStore) CapturedPayment(context.Context, string) (Paid, bool, error) {
+	for _, p := range f.payments {
+		if p.status == "captured" {
+			return Paid{PaymentID: "pay-row", Engine: p.engine, Mode: p.mode, ProviderPaymentID: "x", Amount: p.order.Total}, true, nil
+		}
+	}
+	return Paid{}, false, nil
+}
+func (f *fakeStore) OrderForRefund(_ context.Context, id string) (OrderRef, error) {
+	for _, o := range f.orders {
+		if o.ID == id {
+			return o, nil
+		}
+	}
+	return OrderRef{}, ErrNotFound
+}
+func (f *fakeStore) StartRefund(_ context.Context, _, paymentID string, _ int64, _, _ string) (RefundRow, error) {
+	if r, ok := f.refunds[paymentID]; ok {
+		return r, nil
+	}
+	r := RefundRow{ID: "refund-1", Status: "pending", Created: true}
+	f.refunds[paymentID] = r
+	return r, nil
+}
+func (f *fakeStore) SetRefund(_ context.Context, _, status, prov string) error {
+	f.refunds["pay-row"] = RefundRow{ID: "refund-1", Status: status, Provider: prov}
+	return nil
+}
+func (f *fakeStore) SetRefundByProvider(context.Context, string, string, string) error { return nil }
+func (f *fakeStore) EventSeen(_ context.Context, _, id string) (bool, error) {
+	return f.events[id], nil
+}
+func (f *fakeStore) RecordEvent(_ context.Context, _, id, _ string) error {
+	f.events[id] = true
+	return nil
+}
+func (f *fakeStore) StaleOrders(context.Context, time.Time) ([]string, error) { return f.stale, nil }
+
+type secrets map[string]string
+
+func (s secrets) Get(_ context.Context, n string) (string, error) {
+	if v, ok := s[n]; ok {
+		return v, nil
+	}
+	return "", storesecrets.ErrNotSet
+}
+func (s secrets) GetWithin(ctx context.Context, n string, _ time.Duration) (string, error) {
+	return s.Get(ctx, n)
+}
+
+func newService(f *fakeStore) *Service {
+	return &Service{Store: f, AllowSimulator: true, HashToken: func(t string) []byte { return []byte(t) }}
+}
+
+func TestPay(t *testing.T) {
+	ctx := context.Background()
+	good := PayRequest{AddressID: addrID, Key: payKey, Total: 149900}
+
+	t.Run("signed out", func(t *testing.T) {
+		if _, err := newService(newFake()).Pay(ctx, "", good); !errors.Is(err, ErrSignedOut) {
+			t.Fatal(err)
+		}
+	})
+	t.Run("bad requests", func(t *testing.T) {
+		for _, r := range []PayRequest{{AddressID: addrID, Key: "short", Total: 1}, {AddressID: "x", Key: payKey, Total: 1}, {AddressID: addrID, Key: payKey}} {
+			if _, err := newService(newFake()).Pay(ctx, "alice", r); !errors.Is(err, ErrBadRequest) {
+				t.Errorf("%+v: %v", r, err)
+			}
+		}
+	})
+	t.Run("someone else's address", func(t *testing.T) {
+		if _, err := newService(newFake()).Pay(ctx, "bob", good); !errors.Is(err, ErrNoAddress) {
+			t.Fatal(err)
+		}
+	})
+	t.Run("total changed since the page showed it", func(t *testing.T) {
+		f := newFake()
+		r := good
+		r.Total = 100
+		if _, err := newService(f).Pay(ctx, "alice", r); !errors.Is(err, ErrBagChanged) || len(f.orders) != 0 {
+			t.Fatalf("%v, orders %d", err, len(f.orders))
+		}
+	})
+	t.Run("switch unreadable", func(t *testing.T) {
+		f := newFake()
+		s := newService(f)
+		s.Pick = func(context.Context, payments.Secrets) (payments.Engine, error) {
+			return payments.Engine{}, errors.New("db down")
+		}
+		if _, err := s.Pay(ctx, "alice", good); !errors.Is(err, ErrUnavailable) || len(f.orders) != 0 {
+			t.Fatalf("%v, orders %d", err, len(f.orders))
+		}
+	})
+	t.Run("simulator order, then a double tap finds it", func(t *testing.T) {
+		f := newFake()
+		s := newService(f)
+		w, err := s.Pay(ctx, "alice", good)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w.Engine != payments.EngineSimulator || !w.Test || w.KeyID != "" || w.AmountPaise != 149900 || w.OrderNumber != "NRV-1001" || w.Name != "Alice" {
+			t.Fatalf("window %+v", w)
+		}
+		again, err := s.Pay(ctx, "alice", good)
+		if err != nil || again.ProviderOrderID != w.ProviderOrderID || len(f.payments) != 1 {
+			t.Fatalf("second tap %+v %v, payments %d", again, err, len(f.payments))
+		}
+		f.payments[w.ProviderOrderID].status = "failed"
+		retry, err := s.Pay(ctx, "alice", good)
+		if err != nil || retry.ProviderOrderID == w.ProviderOrderID || len(f.payments) != 2 {
+			t.Fatalf("after a failed try a new payment opens: %+v %v", retry, err)
+		}
+	})
+}
+
+func TestSimulate(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	s := newService(f)
+	w, err := s.Pay(ctx, "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Simulate(ctx, "bob", SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper: %v", err)
+	}
+	if _, err := s.Simulate(ctx, "alice", SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "maybe"}); !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("bad outcome: %v", err)
+	}
+	if _, err := s.Simulate(ctx, "alice", SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "failed"}); !errors.Is(err, ErrNotPaid) {
+		t.Fatalf("declined: %v", err)
+	}
+	f.payments[w.ProviderOrderID].status = "created"
+	d, err := s.Simulate(ctx, "alice", SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"})
+	if err != nil || !d.Paid || d.OrderNumber != "NRV-1001" {
+		t.Fatalf("paid: %+v %v", d, err)
+	}
+	f.payments["rzp_order"] = &fakePay{owner: alice, engine: payments.EngineRazorpay, mode: "test"}
+	if _, err := s.Simulate(ctx, "alice", SimulateRequest{ProviderOrderID: "rzp_order", Outcome: "paid"}); !errors.Is(err, ErrWrongEngine) {
+		t.Fatalf("a Razorpay order cannot be paid in the test window: %v", err)
+	}
+}
+
+func TestPaidButPiecesGoneIsRefunded(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	s := newService(f)
+	w, _ := s.Pay(ctx, "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900})
+	f.paidSay = PaidResult{Outcome: OutcomeNeedsRefund, Why: "Every piece of the batch was reserved while you paid"}
+	d, err := s.Simulate(ctx, "alice", SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"})
+	if err != nil || d.Paid || !d.Refunded {
+		t.Fatalf("%+v %v", d, err)
+	}
+	if r := f.refunds["pay-row"]; r.Status != "processed" || r.Provider == "" {
+		t.Fatalf("the simulator refunds at once: %+v", r)
+	}
+}
+
+func TestMissionControlRefund(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	s := newService(f)
+	if _, err := s.Refund(ctx, orderID, "", "mc:x"); !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("a reason is needed: %v", err)
+	}
+	w, _ := s.Pay(ctx, "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900})
+	if _, err := s.Refund(ctx, orderID, "Changed mind", "mc:x"); !errors.Is(err, ErrCannotRefund) {
+		t.Fatalf("an unpaid order has nothing to refund: %v", err)
+	}
+	if _, err := s.Simulate(ctx, "alice", SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); err != nil {
+		t.Fatal(err)
+	}
+	f.orders[payKey] = OrderRef{ID: orderID, Number: "NRV-1001", Status: "packed", Total: 149900}
+	if _, err := s.Refund(ctx, orderID, "Changed mind", "mc:x"); !errors.Is(err, ErrCannotRefund) {
+		t.Fatalf("a packed order is refunded in S10a1, not here: %v", err)
+	}
+	f.orders[payKey] = OrderRef{ID: orderID, Number: "NRV-1001", Status: "paid", Total: 149900}
+	r, err := s.Refund(ctx, orderID, "Changed mind", "mc:x")
+	if err != nil || r.Status != "processed" || len(f.cancelled) != 1 {
+		t.Fatalf("refund %+v %v, cancelled %v", r, err, f.cancelled)
+	}
+	f.orders[payKey] = OrderRef{ID: orderID, Number: "NRV-1001", Status: "cancelled", Total: 149900}
+	again, err := s.Refund(ctx, orderID, "Changed mind", "mc:x")
+	if err != nil || again.Provider != r.Provider || len(f.cancelled) != 1 {
+		t.Fatalf("a repeat makes no second refund: %+v %v", again, err)
+	}
+}
+
+func hookSign(secret string, body []byte) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write(body)
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+func TestWebhook(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	f.payments["order_R"] = &fakePay{order: OrderRef{ID: orderID, Number: "NRV-1001", Total: 149900}, owner: alice, engine: payments.EngineRazorpay, mode: "test", status: "created"}
+	s := newService(f)
+	s.Secrets = secrets{payments.SecretKeyID: "rzp_test_1", payments.SecretKeySecret: "k", payments.SecretWebhookSecret: "hook"}
+	body := []byte(`{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_R","order_id":"order_R","amount":149900,"status":"captured","method":"upi"}}}}`)
+
+	if err := s.Webhook(ctx, body, hookSign("wrong", body)); !errors.Is(err, payments.ErrBadSignal) {
+		t.Fatalf("wrong signature: %v", err)
+	}
+	if f.payments["order_R"].status != "created" || len(f.events) != 0 {
+		t.Fatal("a refused webhook changes nothing")
+	}
+	if err := s.Webhook(ctx, body, hookSign("hook", body)); err != nil {
+		t.Fatal(err)
+	}
+	if f.payments["order_R"].status != "captured" || len(f.events) != 1 {
+		t.Fatal("captured webhook marks paid and is recorded once")
+	}
+	f.paidSay = PaidResult{Outcome: OutcomeNeedsRefund}
+	if err := s.Webhook(ctx, body, hookSign("hook", body)); err != nil || len(f.refunds) != 0 {
+		t.Fatalf("a replay is ignored: %v, refunds %d", err, len(f.refunds))
+	}
+	if err := (&Service{Store: f}).Webhook(ctx, body, hookSign("hook", body)); !errors.Is(err, payments.ErrBadSignal) {
+		t.Fatalf("no keys saved refuses every webhook: %v", err)
+	}
+}
+
+func TestSweep(t *testing.T) {
+	f := newFake()
+	f.stale = []string{"a", "b"}
+	n, err := newService(f).Sweep(context.Background())
+	if err != nil || n != 2 || len(f.cancelled) != 2 {
+		t.Fatalf("%d %v %v", n, err, f.cancelled)
+	}
+}

@@ -22,7 +22,8 @@ const OriginHeader = "X-Norave-Origin"
 // Worker, so the public run.app address cannot bypass Cloudflare. It is off
 // when no secret is set (local development). Mission Control's calls to
 // /internal/v1/ come straight to this address and are let through here: each
-// one must carry a valid HMAC signature, checked by the internal handler.
+// one must carry a valid HMAC signature, checked by the internal handler. Razorpay's
+// webhooks under /hooks/v1/ likewise, checked against the webhook secret.
 func originLock(secret string) func(http.Handler) http.Handler {
 	want := []byte(secret)
 	return func(next http.Handler) http.Handler {
@@ -30,7 +31,7 @@ func originLock(secret string) func(http.Handler) http.Handler {
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasPrefix(r.URL.Path, internalPrefix) {
+			if strings.HasPrefix(r.URL.Path, internalPrefix) || strings.HasPrefix(r.URL.Path, hooksPrefix) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -158,6 +159,25 @@ func networkKey(ip string) string {
 // headers cannot be trusted there: the limit is keyed on the connection's own address.
 func internalRateLimit(perMin int) func(http.Handler) http.Handler {
 	return limitBy(perMin, func(r *http.Request) string {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			return r.RemoteAddr
+		}
+		return host
+	})
+}
+
+// hooksRateLimit limits outside services' webhooks per sender. They reach the API straight, so the sender is the
+// last X-Forwarded-For entry, the one Google's front end adds and nobody can forge: a flood of fake calls from one
+// place never uses up Razorpay's allowance.
+func hooksRateLimit(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
+				return last
+			}
+		}
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil {
 			return r.RemoteAddr

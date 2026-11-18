@@ -34,7 +34,6 @@ var (
 	ErrEmailTaken   = errors.New("email belongs to another sign in")
 	ErrSignedOut    = errors.New("not signed in")
 	ErrWrongEmail   = errors.New("typed email does not match the account")
-	ErrHasOrders    = errors.New("person has orders")
 	errNoSuchFlow   = errors.New("no such flow")
 	errNoSession    = errors.New("no such session")
 	errNoSuchPerson = errors.New("no such person")
@@ -547,14 +546,13 @@ func (s *Service) Delete(ctx context.Context, token, email, visit string) error 
 		return fmt.Errorf("delete account: %w", err)
 	}
 	switch res {
-	case "deleted":
+	// A person with orders is anonymised instead (orders are kept for GST): for the shopper it is the same.
+	case "deleted", "anonymised":
 		s.event(ctx, visit, EventDeleted, "/account")
 		slog.InfoContext(ctx, "Shopper deleted their account")
 		return nil
 	case "wrong_email":
 		return ErrWrongEmail
-	case "has_orders":
-		return ErrHasOrders
 	default:
 		return ErrSignedOut
 	}
