@@ -57,6 +57,13 @@ type OrderRef struct {
 	// Engine and Mode are what the order was placed to be paid with. Only a payment of the same kind pays it.
 	Engine string
 	Mode   string
+	// ShipTo is the order's address copy as one line (shipToKey), filled when found by its Pay key.
+	ShipTo string
+}
+
+// shipToKey is an address as one line, the same way OrderByIdempotencyKey reads an order's copy.
+func shipToKey(a Address) string {
+	return strings.Join([]string{a.FullName, a.Phone, a.Line1, a.Line2, a.Landmark, a.City, a.StateCode, a.Pincode, a.Note, a.GSTIN}, "|")
 }
 
 // OpenPayment is a payment still waiting for the shopper.
@@ -176,6 +183,14 @@ type Service struct {
 	Pick func(ctx context.Context, s payments.Secrets) (payments.Engine, error)
 	// RazorpayBase points Razorpay calls at a fake in tests; empty is Razorpay itself.
 	RazorpayBase string
+	// Notify sends an order email (MailPaid, MailUnfilled, MailCancelled) in the background; nil sends none.
+	Notify func(ctx context.Context, orderID, kind string)
+}
+
+func (s *Service) notify(ctx context.Context, orderID, kind string) {
+	if s.Notify != nil {
+		s.Notify(ctx, orderID, kind)
+	}
 }
 
 // keys is Razorpay with the saved keys, nil when none are saved.
@@ -242,6 +257,7 @@ type Summary struct {
 	Plan      Plan      `json:"plan"`
 	Addresses []Address `json:"addresses"`
 	Email     string    `json:"email"`
+	States    []State   `json:"states"`
 	// Test says the payment will not be real money, so the page shows a Test payment mark.
 	Test bool `json:"test"`
 }
@@ -268,7 +284,7 @@ func (s *Service) Start(ctx context.Context, token string) (Summary, error) {
 	if err != nil {
 		return Summary{}, ErrUnavailable
 	}
-	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, Test: !e.Live()}, nil
+	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, States: States(), Test: !e.Live()}, nil
 }
 
 // PayRequest is a tap of Pay.
@@ -324,6 +340,13 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	if prior, ok, err := s.Store.OrderByKey(ctx, sh.CustomerID, req.Key); err != nil {
 		return Window{}, err
 	} else if ok {
+		if prior.Status == "pending_payment" && (prior.Total != req.Total || prior.ShipTo != shipToKey(*addr)) {
+			// The same Pay key for another address or another total: never pay the first order for the new choice.
+			if _, err := s.Store.CancelUnpaid(ctx, prior.ID, "The shopper changed the address or the bag"); err != nil {
+				slog.WarnContext(ctx, "Could not let a changed checkout go", "order", prior.Number, "error", err)
+			}
+			return Window{}, ErrStartOver
+		}
 		return s.again(ctx, prior, w)
 	}
 

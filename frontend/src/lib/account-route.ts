@@ -8,8 +8,8 @@ import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
 export const NO_STORE = { "cache-control": "no-store" };
 
 /** A refusal in the store API's shape, so the page reads every answer the same way. */
-export function fail(status: number, code: string, message: string) {
-  return NextResponse.json({ error: { code, message } }, { status, headers: NO_STORE });
+export function fail(status: number, code: string, message: string, fields?: Record<string, string>) {
+  return NextResponse.json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status, headers: NO_STORE });
 }
 
 /**
@@ -30,7 +30,7 @@ export async function readBody<T>(request: Request, schema: z.ZodType<T>, max = 
 
 /** The store API's answer passed on to the page, or its refusal. */
 export function answer(res: AccountAnswer) {
-  return res.ok ? NextResponse.json(res.body, { headers: NO_STORE }) : fail(res.status, res.code, res.message);
+  return res.ok ? NextResponse.json(res.body, { headers: NO_STORE }) : fail(res.status, res.code, res.message, res.fields);
 }
 
 /** The browser's own description, cut short: the store API turns it into a device name and never keeps it. */

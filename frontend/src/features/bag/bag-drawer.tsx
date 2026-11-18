@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { type BagLine, isOut } from "@/lib/api/bag";
@@ -75,7 +76,7 @@ const OPEN_FRESH_FOR = 5_000;
 
 function BagPanel({ signInOn }: { signInOn: boolean }) {
   const { data, isPending } = useBag(OPEN_FRESH_FOR);
-  const { problem } = useBagUi();
+  const { problem, setOpen } = useBagUi();
   const signedIn = useSignedIn();
   const lines = data?.lines ?? [];
   return (
@@ -106,10 +107,13 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
             <span className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Subtotal</span>
             <span className="tabular-nums">{formatPrice(data?.subtotal_paise ?? 0)}</span>
           </p>
+          <Link href="/checkout" onClick={() => setOpen(false)} className={`${SOLID_BUTTON} mt-5`}>
+            Checkout
+          </Link>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             {signedIn
-              ? "Checkout opens with the first batch. Your bag is kept with your account for 30 days, on every device you sign in on."
-              : "Checkout opens with the first batch. Your bag is kept on this device for 30 days."}
+              ? "Your bag is kept with your account for 30 days, on every device you sign in on."
+              : "Checkout asks you to sign in, so your order and its updates reach you. Your bag is kept on this device for 30 days."}
           </p>
           {signInOn && !signedIn ? <KeepEverywhere /> : null}
         </div>

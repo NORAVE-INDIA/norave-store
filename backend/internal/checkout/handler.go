@@ -22,8 +22,9 @@ const (
 	maxBody        = 4 << 10
 	maxWebhookBody = 256 << 10
 	// paysPerMinute bounds Pay, the window's return and the test window per shopper network.
-	paysPerMinute  = 20
-	readsPerMinute = 60
+	paysPerMinute   = 20
+	readsPerMinute  = 60
+	tracksPerMinute = 10
 )
 
 // Handler answers checkout under /v1 and Mission Control's refunds under /internal/v1.
@@ -32,6 +33,8 @@ type Handler struct {
 	// Keys are Mission Control's signing keys for the refund route.
 	Keys internalcall.Keys
 	Now  func() time.Time
+	// Book serves saved addresses and the shopper's orders; nil leaves those routes out.
+	Book *Book
 }
 
 // Routes registers the shopper routes under /v1.
@@ -45,6 +48,67 @@ func Routes(r chi.Router, h *Handler) {
 			r.Post("/simulate", h.simulate)
 		})
 	})
+	if h.Book == nil {
+		return
+	}
+	r.Route("/addresses", func(r chi.Router) {
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.addresses)
+		r.Group(func(r chi.Router) {
+			r.Use(httpapi.RateLimitNetwork(paysPerMinute))
+			r.Post("/", h.saveAddress)
+			r.Delete("/{id}", h.deleteAddress)
+		})
+	})
+	r.Route("/orders", func(r chi.Router) {
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.orders)
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}", h.order)
+		// Track your order needs only a number and an email, so guessing is kept slow.
+		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
+	})
+}
+
+func (h *Handler) addresses(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.Addresses(r.Context(), token(r))
+	answer(w, r, out, err)
+}
+
+func (h *Handler) saveAddress(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in AddressInput
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.SaveAddress(r.Context(), token(r), in)
+	answer(w, r, out, err)
+}
+
+func (h *Handler) deleteAddress(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.DeleteAddress(r.Context(), token(r), chi.URLParam(r, "id"))
+	answer(w, r, out, err)
+}
+
+func (h *Handler) orders(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.Orders(r.Context(), token(r))
+	answer(w, r, map[string]any{"orders": out}, err)
+}
+
+func (h *Handler) order(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.Order(r.Context(), token(r), chi.URLParam(r, "number"))
+	answer(w, r, out, err)
+}
+
+func (h *Handler) track(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in TrackRequest
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.Track(r.Context(), in)
+	if errors.Is(err, ErrNotFound) {
+		httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "We could not find an order with that number and email.", nil)
+		return
+	}
+	answer(w, r, out, err)
 }
 
 // HookRoutes registers Razorpay's webhook under /hooks/v1. Razorpay calls the API straight, not through the
@@ -169,7 +233,12 @@ func (h *Handler) refund(w http.ResponseWriter, r *http.Request) {
 }
 
 func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
+	var fe FieldsError
 	switch {
+	case errors.As(err, &fe):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "VALIDATION", "Please check the address.", fe.Fields)
+	case errors.Is(err, errAddressLimit):
+		httpapi.Error(w, r, http.StatusConflict, "ADDRESS_LIMIT", "You have 20 addresses saved. Please remove one first.", nil)
 	case errors.Is(err, ErrSignedOut):
 		httpapi.Error(w, r, http.StatusUnauthorized, "SIGNED_OUT", "Please sign in to place your order.", nil)
 	case errors.Is(err, ErrBadRequest):

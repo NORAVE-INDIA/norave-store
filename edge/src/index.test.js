@@ -30,6 +30,8 @@ describe("isApiPath", () => {
     ["/ready", true],
     ["/", false],
     ["/v1x", false],
+    ["/hooks/v1/razorpay", true],
+    ["/hooksx", false],
     ["/api/warm", false],
     ["/healthy", false],
   ]) {
@@ -38,7 +40,7 @@ describe("isApiPath", () => {
 });
 
 describe("paths only the website's server may call", () => {
-  for (const path of ["/v1/events", "/v1/notify", "/v1/team-devices/check", "/v1/notify/", "/v1/events//", "/v1//notify", "/v1/./notify", "/v1/x/../notify", "/v1/%6eotify", "/v1/NOTIFY", "/v1/bag", "/v1/bag/", "/v1/bag/lines", "/v1/bag/lines/abc", "/v1/BAG/lines", "/v1//bag", "/v1/%62ag", "/v1/account", "/v1/account/me", "/v1/account/google/finish", "/v1/ACCOUNT/me", "/v1/%61ccount/status", "/v1//account/sign-out"]) {
+  for (const path of ["/v1/events", "/v1/notify", "/v1/team-devices/check", "/v1/notify/", "/v1/events//", "/v1//notify", "/v1/./notify", "/v1/x/../notify", "/v1/%6eotify", "/v1/NOTIFY", "/v1/bag", "/v1/bag/", "/v1/bag/lines", "/v1/bag/lines/abc", "/v1/BAG/lines", "/v1//bag", "/v1/%62ag", "/v1/account", "/v1/account/me", "/v1/account/google/finish", "/v1/ACCOUNT/me", "/v1/%61ccount/status", "/v1//account/sign-out", "/v1/checkout", "/v1/checkout/pay", "/v1/addresses/abc", "/v1/orders/track", "/v1/%6frders"]) {
     it(`${path} answers 404 and never reaches the API`, async () => {
       for (const method of ["POST", "GET"]) {
         const res = await worker.fetch(new Request(`https://edge.example${path}`, { method, body: method === "POST" ? "{}" : undefined }), env);

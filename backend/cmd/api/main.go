@@ -116,6 +116,12 @@ func run() error {
 		// production: there, checkout needs Razorpay or it refuses.
 		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool}, HashToken: account.HashToken,
 			AllowSimulator: cfg.Env == config.EnvDevelopment || cfg.Env == config.EnvStaging}
+		// Order emails go through the same sender as sign in codes.
+		mails := checkout.OrderMail{Store: checkout.PGStore{Pool: pool}, StoreURL: cfg.PublicBaseURL,
+			Send: func(ctx context.Context, l checkout.Letter) error {
+				return accounts.SendMail(ctx, account.Mail{To: l.To, Subject: l.Subject, Text: l.Text, HTML: l.HTML})
+			}}
+		shop.Notify = mails.Notify
 		// A hosted server may get no time between requests, so Mission Control's hourly signal also lets unpaid
 		// orders go and sends stuck refunds again, besides the five minute loop.
 		cleanUp := hourly
@@ -179,7 +185,7 @@ func run() error {
 				account.Routes(r, &account.Handler{Service: accounts})
 			}
 			if shop != nil {
-				checkout.Routes(r, &checkout.Handler{Service: shop})
+				checkout.Routes(r, &checkout.Handler{Service: shop, Book: &checkout.Book{Service: shop, Records: shop.Store.(checkout.Records)}})
 			}
 			if products != nil {
 				catalog.Routes(r, products)

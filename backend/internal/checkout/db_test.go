@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,21 +64,25 @@ func newDBRig(t *testing.T) *dbRig {
 	}
 	t.Cleanup(func() { _ = cat.Close(context.Background()) })
 	r := &dbRig{pool: pool, storeMg: storeMg, catalog: cat, tag: "test-chk-" + hexRand(4)}
-	t.Cleanup(r.cleanup)
+	t.Cleanup(func() { r.cleanup(t) })
 	return r
 }
 
-func (r *dbRig) cleanup() {
+// cleanup removes the test products; a failure is reported, so no test product is ever left on the store.
+func (r *dbRig) cleanup(t *testing.T) {
 	ctx := context.Background()
 	for _, q := range []string{
-		`DELETE FROM catalog.stock_reservations WHERE variant_id IN (SELECT id FROM catalog.variants WHERE product_id = ANY($1::uuid[]))`,
+		// Movements point at reservations, so they go first.
 		`DELETE FROM catalog.stock_movements WHERE variant_id IN (SELECT id FROM catalog.variants WHERE product_id = ANY($1::uuid[]))`,
+		`DELETE FROM catalog.stock_reservations WHERE variant_id IN (SELECT id FROM catalog.variants WHERE product_id = ANY($1::uuid[]))`,
 		`DELETE FROM catalog.batch_pieces WHERE batch_id IN (SELECT id FROM catalog.batches WHERE product_id = ANY($1::uuid[]))`,
 		`DELETE FROM catalog.batches WHERE product_id = ANY($1::uuid[])`,
 		`DELETE FROM catalog.variants WHERE product_id = ANY($1::uuid[])`,
 		`DELETE FROM catalog.products WHERE id = ANY($1::uuid[])`,
 	} {
-		_, _ = r.catalog.Exec(ctx, q, r.prods)
+		if _, err := r.catalog.Exec(ctx, q, r.prods); err != nil {
+			t.Errorf("clean up test products: %v", err)
+		}
 	}
 }
 
@@ -224,6 +229,50 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	}
 	if n := r.num(t, `SELECT count(*)::int FROM commerce.payments p JOIN commerce.orders o ON o.id = p.order_id WHERE o.number = $1 AND p.status = 'captured'`, w.OrderNumber); n != 1 {
 		t.Fatal("exactly one payment is captured")
+	}
+
+	// Your orders, the order page and Track your order (S9a-2), and nobody else's.
+	book := &Book{Service: s, Records: PGStore{Pool: r.pool}}
+	if list, err := book.Orders(ctx, tok); err != nil || len(list) != 1 || list[0].Number != w.OrderNumber || list[0].Pieces != 3 || !list[0].Test {
+		t.Fatalf("your orders %+v %v", list, err)
+	}
+	page, err := book.Order(ctx, tok, w.OrderNumber)
+	if err != nil || page.Address == nil || page.Address.City != "Test City" || page.Address.State != "Delhi" || len(page.Lines) != 2 || page.Total != 3*149900 {
+		t.Fatalf("order page %+v %v", page, err)
+	}
+	pieces := 0
+	for _, l := range page.Lines {
+		pieces += len(l.Pieces)
+	}
+	if pieces != 1 {
+		t.Fatalf("the pre-order line shows its piece number, got %+v", page.Lines)
+	}
+	email := r.tag + "-a@account.invalid"
+	if tr, err := book.Track(ctx, TrackRequest{Number: strings.ToLower(w.OrderNumber), Email: strings.ToUpper(email)}); err != nil || tr.Address != nil || tr.Number != w.OrderNumber {
+		t.Fatalf("track %+v %v", tr, err)
+	}
+	if _, err := book.Track(ctx, TrackRequest{Number: w.OrderNumber, Email: "someone@else.invalid"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("track with another email: %v", err)
+	}
+	other, _ := r.shopper(t, "b", map[string]int{})
+	if _, err := book.Order(ctx, other, w.OrderNumber); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper must not read this order: %v", err)
+	}
+	if list, err := book.Orders(ctx, other); err != nil || len(list) != 0 {
+		t.Fatalf("another shopper's orders %+v %v", list, err)
+	}
+	if _, err := book.DeleteAddress(ctx, other, addr); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper must not remove this address: %v", err)
+	}
+	if _, err := book.SaveAddress(ctx, other, AddressInput{ID: addr, FullName: "X", Phone: "9876543210", Line1: "1", City: "C", StateCode: "07", Pincode: "110001"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper must not change this address: %v", err)
+	}
+	saved, err := book.SaveAddress(ctx, tok, AddressInput{FullName: "Test Two", Phone: "+91 98765 43211", Line1: "2 Test Road", City: "Test City", StateCode: "27", Pincode: "411001"})
+	if err != nil || len(saved.Addresses) != 2 || saved.Saved == "" {
+		t.Fatalf("save a second address %+v %v", saved, err)
+	}
+	if left, err := book.DeleteAddress(ctx, tok, saved.Saved); err != nil || len(left.Addresses) != 1 {
+		t.Fatalf("remove it %+v %v", left, err)
 	}
 
 	// Mission Control's Cancel and refund: the piece goes back to the batch, the stock to the shelf.

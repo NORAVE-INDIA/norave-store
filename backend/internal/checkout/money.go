@@ -111,14 +111,21 @@ func (s *Service) paid(ctx context.Context, c Capture) (Done, error) {
 	switch r.Outcome {
 	case OutcomePaid:
 		slog.InfoContext(ctx, "Order paid", "order", r.Number, "amount_paise", r.Amount, "method", c.Method, "engine", r.Engine, "mode", r.Mode)
+		s.notify(ctx, r.OrderID, MailPaid)
 		return Done{OrderNumber: r.Number, Paid: true}, nil
 	case OutcomeAlready:
 		return Done{OrderNumber: r.Number, Paid: true}, nil
 	}
 	slog.WarnContext(ctx, "Money taken for an order that cannot be filled, refunding it in full", "order", r.Number, "why", r.Why)
-	if _, err := s.refund(ctx, r.OrderID, Paid{PaymentID: r.PaymentID, Engine: r.Engine, Mode: r.Mode, ProviderPaymentID: c.ProviderPaymentID, Amount: r.Amount}, r.Why, "store"); err != nil {
+	row, err := s.refund(ctx, r.OrderID, Paid{PaymentID: r.PaymentID, Engine: r.Engine, Mode: r.Mode, ProviderPaymentID: c.ProviderPaymentID, Amount: r.Amount}, r.Why, "store")
+	if err != nil {
 		// The refund row stays pending and is sent again; the shopper is told it is on its way.
 		slog.ErrorContext(ctx, "The automatic refund could not be sent yet", "order", r.Number, "error", err)
+	}
+	if row.Created {
+		// Only the first time: a repeat of the return or the webhook finds the same refund, and an order cancelled
+		// from Mission Control already got its own email.
+		s.notify(ctx, r.OrderID, MailUnfilled)
 	}
 	return Done{OrderNumber: r.Number, Refunded: true}, nil
 }
