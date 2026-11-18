@@ -6,15 +6,21 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 import { canDraw3D, useCanDraw3D } from "@/lib/three/can-draw-3d";
-import { useAfterPaint } from "@/lib/use-after-paint";
+import { useAfterPageLoad, useAfterPaint } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 // WebGL starts right after the first paint while the drawing sweeps on, so the hand over comes as early as it can.
 const loadScene = () => import("./hat-scene").then((mod) => mod.HatScene);
 const HatScene = dynamic(loadScene, { ssr: false, loading: () => null });
 
-// The 3D hat's code starts downloading as soon as this script runs, but only where it can be drawn and moved.
-if (typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && canDraw3D()) {
+// On computers the 3D hat's code starts downloading as soon as this script runs, where it can be drawn and moved.
+// Phones and tablets wait for the page to finish loading first (useAfterPageLoad below), so their first screen stays
+// quick while the ink drawing shows.
+if (
+  typeof window !== "undefined" &&
+  !window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse), (max-width: 767px)").matches &&
+  canDraw3D()
+) {
   loadScene().catch(() => {});
 }
 
@@ -42,6 +48,8 @@ export function HatHero({ className }: { className?: string }) {
   const painted = useAfterPaint();
   // The server cannot know about reduced motion, so the first paint always matches it; the choice applies after.
   const still = painted && reduced;
+  // When the 3D hat may start: after the first paint on computers, after the whole page has loaded on phones.
+  const sceneTime = useAfterPageLoad();
   const [loaded, setLoaded] = useState(false);
   const [swept, setSwept] = useState(false);
   const [ready, setReady] = useState(false);
@@ -119,7 +127,7 @@ export function HatHero({ className }: { className?: string }) {
             ) : null}
           </div>
         </m.div>
-        {painted && has3D ? (
+        {painted && sceneTime && has3D ? (
           <m.div className="absolute -inset-x-[22%] -inset-y-[8%]" initial={{ opacity: 0 }} animate={{ opacity: begin && ready ? 1 : 0 }} transition={{ duration: still ? 0.2 : 0.3 }}>
             <HatScene still={still} begin={begin} onReady={() => setReady(true)} className="size-full" />
           </m.div>

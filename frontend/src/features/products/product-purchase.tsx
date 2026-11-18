@@ -10,7 +10,7 @@ import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
 import { BatchBlock, batchPause } from "./batch-block";
-import { SizePicker } from "./size-picker";
+import { hasChoice, SizePicker } from "./size-picker";
 import { stockLabel } from "./stock-label";
 import { useLiveBatch } from "./use-live-batch";
 import { addressWith, startVariant } from "./variant-address";
@@ -65,7 +65,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot
           </>
         ) : null}
       </p>
-      {product.variants.length > 0 ? (
+      {hasChoice(product.variants) ? (
         <div className="flex flex-col gap-3">
           <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
           {sizeGuide && sized ? (

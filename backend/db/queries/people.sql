@@ -40,6 +40,17 @@ FROM commerce.customer_tokens t
 JOIN commerce.customers c ON c.id = t.customer_id
 WHERE t.token_hash = sqlc.arg(token_hash)::bytea AND t.expires_at > now() AND c.anonymised_at IS NULL;
 
+-- name: GetCustomerByID :one
+-- S8b-3. The signed in shopper, for a one tap join with the account (the session was checked first).
+SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email, c.contact_ok
+FROM commerce.customers c
+WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
+
+-- name: AgreeAsShopper :one
+-- S8b-3. A signed in shopper who ticked "Also email me when any new batch opens" beside Notify me. Through the
+-- guarded function, so the time they agreed is kept too.
+SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, NULL, true)::boolean AS updated;
+
 -- name: InsertCustomer :one
 -- Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the
 -- number or email was taken a moment ago by someone else; the caller reads that person instead.
@@ -50,9 +61,15 @@ RETURNING id, phone, coalesce(email::text, '')::text AS email;
 
 -- name: InsertListJoin :execrows
 -- One row per person and list: a second join changes nothing and returns 0.
-INSERT INTO commerce.list_joins (customer_id, list_kind, list_id, visit_id)
-VALUES (sqlc.arg(customer_id), sqlc.arg(list_kind), sqlc.arg(list_id), sqlc.narg(visit_id))
+-- told_ok: a signed in shopper said yes to being told about this list (S8b-3).
+INSERT INTO commerce.list_joins (customer_id, list_kind, list_id, visit_id, told_ok)
+VALUES (sqlc.arg(customer_id), sqlc.arg(list_kind), sqlc.arg(list_id), sqlc.narg(visit_id), sqlc.arg(told_ok))
 ON CONFLICT (customer_id, list_kind, list_id) DO NOTHING;
+
+-- name: MarkJoinToldOK :exec
+-- S8b-3. A signed in shopper tapping Notify me on a list they were already on says yes to being told about it.
+UPDATE commerce.list_joins SET told_ok = true
+WHERE customer_id = sqlc.arg(customer_id) AND list_kind = sqlc.arg(list_kind) AND list_id = sqlc.arg(list_id) AND NOT told_ok;
 
 -- name: InsertCustomerToken :exec
 INSERT INTO commerce.customer_tokens (token_hash, customer_id, expires_at)

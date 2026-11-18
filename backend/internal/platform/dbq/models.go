@@ -305,6 +305,7 @@ type CommerceListJoin struct {
 	VisitID    pgtype.UUID        `json:"visit_id"`
 	JoinedAt   pgtype.Timestamptz `json:"joined_at"`
 	ToldAt     pgtype.Timestamptz `json:"told_at"`
+	ToldOk     bool               `json:"told_ok"`
 }
 
 type CommerceOrder struct {

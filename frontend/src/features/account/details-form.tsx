@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
+import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
 import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 
 import { goSignInAgain, sendAccount } from "./send";
@@ -35,7 +36,6 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
   const [done, setDone] = useState(false);
   const nameId = useId();
   const nameErrorId = useId();
-  const boxId = useId();
   const welcome = mode.kind === "welcome";
   const here = welcome ? "/account/welcome" : "/account";
 
@@ -113,23 +113,15 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
           </p>
         ) : null}
       </div>
-      <div className="flex items-start gap-3">
-        <input
-          id={boxId}
-          name="batch_emails"
-          type="checkbox"
-          checked={batch}
-          onChange={(e) => {
-            setBatch(e.target.checked);
-            setDone(false);
-          }}
-          className="mt-0.5 size-5 shrink-0 accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        />
-        <label htmlFor={boxId} className="flex flex-col gap-1 text-base text-foreground">
-          Email me when a new batch opens
-          <span className="text-sm text-pretty text-muted-foreground">Only about new batches, never anything else. You can turn it off here at any time.</span>
-        </label>
-      </div>
+      <BatchEmailsBox
+        checked={batch}
+        onChange={(on) => {
+          setBatch(on);
+          setDone(false);
+        }}
+        label="Email me when a new batch opens"
+        hint="Only about new batches, never anything else. You can turn it off here at any time."
+      />
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

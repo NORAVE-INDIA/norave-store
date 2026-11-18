@@ -43,6 +43,24 @@ describe("/api/bag", () => {
     expect(sentHeaders(f)["x-norave-bag-key"]).toBe(KEY);
   });
 
+  it("sends the session from its cookie, and for the account's bag drops the guest key and keeps the mark", async () => {
+    const TOKEN = "T".repeat(43);
+    jar.set("nv_b", KEY);
+    jar.set("nv_a", TOKEN);
+    const f = api(200, { ...BAG, account: true, merge_full: true, count: 2 });
+    const res = await GET(req("GET", "/api/bag", undefined, { "x-norave-session": "evil" }));
+    expect(sentHeaders(f)["x-norave-session"]).toBe(TOKEN);
+    expect(await res.json()).toEqual({ ...BAG, merge_full: true, count: 2 });
+    expect(jar.has("nv_b")).toBe(false);
+    expect(jar.get("nv_bh")).toBe("1");
+  });
+
+  it("sends no session when the browser is signed out", async () => {
+    const f = api(200, BAG);
+    await GET(req("GET", "/api/bag"));
+    expect(sentHeaders(f)["x-norave-session"]).toBeUndefined();
+  });
+
   it("sends no key when the browser has no bag", async () => {
     const f = api(200, BAG);
     await GET(req("GET", "/api/bag"));

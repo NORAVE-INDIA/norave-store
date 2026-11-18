@@ -58,6 +58,8 @@ describe("email code routes", () => {
     expect(sentBody(f)).toMatchObject({ flow: FLOW, code: "482913" });
     expect(jar.get("nv_a")?.value).toBe(TOKEN);
     expect(jar.has("nv_ac")).toBe(false);
+    // The bag mark is set, so the next page reads the bag and this device's bag joins the account's.
+    expect(jar.get("nv_bh")?.value).toBe("1");
   });
 
   it("keeps the secret after a wrong code, so the shopper can try again", async () => {

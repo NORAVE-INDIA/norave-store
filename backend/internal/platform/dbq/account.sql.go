@@ -78,6 +78,24 @@ func (q *Queries) GetShopper(ctx context.Context, id pgtype.UUID) (GetShopperRow
 	return i, err
 }
 
+const leaveList = `-- name: LeaveList :execrows
+DELETE FROM commerce.list_joins WHERE id = $1::uuid AND customer_id = $2::uuid
+`
+
+type LeaveListParams struct {
+	ID         pgtype.UUID `json:"id"`
+	CustomerID pgtype.UUID `json:"customer_id"`
+}
+
+// S8b-3. Takes the signed in shopper off one list. Only their own join can go.
+func (q *Queries) LeaveList(ctx context.Context, arg LeaveListParams) (int64, error) {
+	result, err := q.db.Exec(ctx, leaveList, arg.ID, arg.CustomerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const passwordTry = `-- name: PasswordTry :one
 SELECT coalesce(p.hash, '')::text AS hash, coalesce(p.recent_tries, 0)::int AS recent_tries
 FROM commerce.password_try($1::text, $2::text) AS p
@@ -218,6 +236,53 @@ func (q *Queries) ShopperDevices(ctx context.Context, tokenHash []byte) ([]Shopp
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.Current,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const shopperLists = `-- name: ShopperLists :many
+SELECT j.id, j.list_kind, j.joined_at,
+       coalesce(p.slug, c.slug, '')::text AS slug, coalesce(p.name, c.name, '')::text AS name
+FROM commerce.list_joins j
+LEFT JOIN catalog_public.products_v1 p ON j.list_kind = 'product' AND p.id = j.list_id
+LEFT JOIN catalog_public.collections_v1 c ON j.list_kind = 'collection' AND c.id = j.list_id
+WHERE j.customer_id = $1::uuid
+ORDER BY j.joined_at DESC, j.id
+LIMIT 100
+`
+
+type ShopperListsRow struct {
+	ID       pgtype.UUID        `json:"id"`
+	ListKind string             `json:"list_kind"`
+	JoinedAt pgtype.Timestamptz `json:"joined_at"`
+	Slug     string             `json:"slug"`
+	Name     string             `json:"name"`
+}
+
+// S8b-3. The Notify me lists of the signed in shopper, newest first, with today's name and address word of the
+// product or collection. One no longer on the store comes back with an empty slug.
+func (q *Queries) ShopperLists(ctx context.Context, customerID pgtype.UUID) ([]ShopperListsRow, error) {
+	rows, err := q.db.Query(ctx, shopperLists, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShopperListsRow{}
+	for rows.Next() {
+		var i ShopperListsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ListKind,
+			&i.JoinedAt,
+			&i.Slug,
+			&i.Name,
 		); err != nil {
 			return nil, err
 		}

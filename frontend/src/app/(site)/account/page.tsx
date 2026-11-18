@@ -8,6 +8,7 @@ import { Avatar } from "@/features/account/avatar";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
+import { type ListLine, ListsSection } from "@/features/account/lists-section";
 import { PasswordSection } from "@/features/account/password-section";
 import { hasSessionCookie } from "@/lib/account-server";
 import { ACCOUNT_MARK, MARK } from "@/lib/api/account";
@@ -17,10 +18,9 @@ import { formatInstantDay } from "@/lib/format/date";
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
 /**
- * Your account: the photo, the name and the batch emails choice, the password, the devices signed in, and Delete my
- * account. Read fresh on
- * every visit and never kept by any cache, so no other shopper ever sees it. (The lists you are on arrive with S8b-3,
- * orders and addresses with S9a and S10a1; until then there is no empty box for them.)
+ * Your account: the photo, the name and the batch emails choice, the lists you are on, the password, the devices
+ * signed in, and Delete my account. Read fresh on every visit and never kept by any cache, so no other shopper ever
+ * sees it. (Orders and addresses arrive with S9a and S10a1; until then there is no empty box for them.)
  */
 export default async function AccountPage() {
   if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Faccount");
@@ -43,6 +43,13 @@ export default async function AccountPage() {
     .sort((a, b) => Number(b.current) - Number(a.current) || Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))
     .map((d) => ({ id: d.id, name: d.name, since: formatInstantDay(d.signed_in_at), lastUsed: formatInstantDay(d.last_seen_at), current: d.current }));
   const since = me.signed_up_at ? formatInstantDay(me.signed_up_at) : "";
+  const lists: ListLine[] | null =
+    account.lists?.map((l) => ({
+      id: l.id,
+      href: l.slug ? `/${l.kind === "collection" ? "collections" : "products"}/${l.slug}` : null,
+      name: l.name,
+      joined: formatInstantDay(l.joined_at),
+    })) ?? null;
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
@@ -62,6 +69,9 @@ export default async function AccountPage() {
           <div className="mt-4">
             <DetailsForm name={me.name} batchEmails={me.batch_emails} mode={{ kind: "account" }} />
           </div>
+        </LabelledBlock>
+        <LabelledBlock id="lists" title="Lists you are on">
+          <ListsSection lists={lists} />
         </LabelledBlock>
         <LabelledBlock id="password" title="Password">
           <PasswordSection email={me.email} hasPassword={me.has_password} canSet={me.can_set_password} />

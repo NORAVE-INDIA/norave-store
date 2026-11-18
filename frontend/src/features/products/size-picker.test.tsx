@@ -94,3 +94,19 @@ describe("selling state in the purchase block", () => {
     expect(screen.queryByText("JOIN BLOCK")).toBeNull();
   });
 });
+
+describe("a product with nothing to choose", () => {
+  it("shows no size buttons when its one piece has no size or colour, and keeps the price", () => {
+    const base = fixtureProduct();
+    const only = { ...base.variants[0], size: "", colour: "" };
+    renderBag(<ProductPurchase product={{ ...base, variants: [only], price_paise: only.price_paise }} />);
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  });
+  it("still shows the button when its one piece has a size, like One size", () => {
+    const base = fixtureProduct();
+    const only = { ...base.variants[0], size: "One size", colour: "", stock: "in_stock" as const };
+    renderBag(<ProductPurchase product={{ ...base, variants: [only] }} />);
+    expect(screen.getByRole("radio", { name: "One size" })).toBeChecked();
+  });
+});

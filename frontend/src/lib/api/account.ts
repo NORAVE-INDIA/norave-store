@@ -54,6 +54,17 @@ export const deviceSchema = z.object({
 
 export const devicesSchema = z.object({ devices: z.array(deviceSchema) });
 
+/** One Notify me list the shopper is on. slug is "" when the piece or collection is no longer on the store. */
+const listJoinSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["product", "collection"]),
+  slug: z.string(),
+  name: z.string(),
+  joined_at: z.string(),
+});
+export const listsSchema = z.object({ lists: z.array(listJoinSchema) });
+export type ListJoin = z.infer<typeof listJoinSchema>;
+
 export type Shopper = z.infer<typeof shopperSchema>;
 export type Device = z.infer<typeof deviceSchema>;
 

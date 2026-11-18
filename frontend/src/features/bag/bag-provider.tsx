@@ -67,26 +67,41 @@ async function send(method: string, path: string, body?: unknown): Promise<Bag> 
   }
   const parsed = bagSchema.safeParse(json);
   if (!parsed.success) throw new Error(TRY_AGAIN);
+  // Signing in left pieces from this device out: kept until the drawer has said so, because the read that merged may
+  // be the header's, long before the shopper opens the bag.
+  if (parsed.data.merge_full) {
+    try {
+      window.localStorage.setItem(MERGE_FULL, "1");
+    } catch {
+      // Storage refused (a private window): the drawer may then miss the note, which only costs the words.
+    }
+  }
   return parsed.data;
 }
+
+/** Remembers, until the drawer shows it, that signing in left some of this device's pieces out. */
+export const MERGE_FULL = "nv-bag-merge-full";
 
 /**
  * The bag, rechecked by the store. Empty until this browser has one. It is read again when the shopper comes back to
  * the tab, and the open bag passes a short freshFor so opening it always shows today's prices and stock.
  */
 export function useBag(freshFor = 30_000) {
+  const client = useQueryClient();
   return useQuery({
     queryKey: BAG_QUERY,
     queryFn: () => (hasBag() ? send("GET", "/api/bag") : Promise.resolve(EMPTY_BAG)),
     staleTime: freshFor,
-    refetchOnWindowFocus: true,
+    // Not while a change is on its way: an older answer would draw over the change the shopper just made.
+    refetchOnWindowFocus: () => client.isMutating({ mutationKey: BAG_CHANGE }) === 0,
   });
 }
 
 /**
- * Adding, changing and removing. A change shows at once and the store's answer wins; a refusal puts it back. Changes
- * go to the store one after another (one scope), so quick taps on the stepper never race, and while more are on the
- * way only the last answer is drawn, so the number never jumps back and forth.
+ * Adding, changing and removing. A change shows at once and the store's answer wins. Changes go to the store one
+ * after another (one scope), so quick taps on the stepper never race, and while more are on the way only the last
+ * answer is drawn, so the number never jumps back and forth. A refusal reads the bag again from the store once the
+ * last change is done, so the drawer always ends on what the store really holds.
  */
 export function useBagActions() {
   const client = useQueryClient();
@@ -100,12 +115,10 @@ export function useBagActions() {
   };
   const showAtOnce = async (apply: (bag: Bag) => Bag) => {
     await client.cancelQueries({ queryKey: BAG_QUERY });
-    const before = client.getQueryData<Bag>(BAG_QUERY) ?? EMPTY_BAG;
-    client.setQueryData(BAG_QUERY, apply(before));
-    return { before };
+    client.setQueryData(BAG_QUERY, apply(client.getQueryData<Bag>(BAG_QUERY) ?? EMPTY_BAG));
   };
-  const putBack = (e: Error, ctx: { before: Bag } | undefined) => {
-    if (ctx && last()) client.setQueryData(BAG_QUERY, ctx.before);
+  const putBack = (e: Error) => {
+    if (last()) void client.invalidateQueries({ queryKey: BAG_QUERY });
     setProblem(e.message);
   };
   const inTurn = { mutationKey: BAG_CHANGE, scope: { id: "bag" } };
@@ -126,14 +139,14 @@ export function useBagActions() {
     ...inTurn,
     mutationFn: ({ line, quantity }: { line: string; quantity: number }) => send("PATCH", `/api/bag/lines/${line}`, { quantity }),
     onMutate: ({ line, quantity }) => showAtOnce((b) => withQuantity(b, line, quantity)),
-    onError: (e, _v, ctx) => putBack(e, ctx),
+    onError: (e) => putBack(e),
     onSuccess: done,
   });
   const remove = useMutation({
     ...inTurn,
     mutationFn: ({ line }: { line: string }) => send("DELETE", `/api/bag/lines/${line}`),
     onMutate: ({ line }) => showAtOnce((b) => withoutLine(b, line)),
-    onError: (e, _v, ctx) => putBack(e, ctx),
+    onError: (e) => putBack(e),
     onSuccess: done,
   });
 

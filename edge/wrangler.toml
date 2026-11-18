@@ -28,3 +28,4 @@ routes = [
 [env.production.vars]
 API_ORIGIN = "https://store-api-fp2jvpxita-as.a.run.app"
 WEB_ORIGIN = "https://store-web-fp2jvpxita-as.a.run.app"
+CANONICAL_HOST = "norave.in"

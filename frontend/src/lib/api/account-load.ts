@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { callAccount } from "@/lib/account-server";
 import { apiGet } from "@/lib/api/client";
 
-import { type Device, devicesSchema, NO_WAYS, type Shopper, shopperSchema, type SignInWays, signInWaysSchema } from "./account";
+import { type Device, devicesSchema, type ListJoin, listsSchema, NO_WAYS, type Shopper, shopperSchema, type SignInWays, signInWaysSchema } from "./account";
 
 /**
  * Which ways in work now: Google (Mission Control has its keys) and email codes (a way to send email is set up).
@@ -28,15 +28,17 @@ export async function loadSignInOn(): Promise<boolean> {
 }
 
 /** The account behind this browser, never cached: ready, signed out (the session ended), or the store could not answer. */
-export type AccountLoad = { state: "ready"; me: Shopper; devices: Device[] } | { state: "signed_out" } | { state: "unavailable" };
+/** lists is null when the lists could not be read just now (the page says so instead of "none"). */
+export type AccountLoad = { state: "ready"; me: Shopper; devices: Device[]; lists: ListJoin[] | null } | { state: "signed_out" } | { state: "unavailable" };
 
-/** The signed in shopper and their devices. */
+/** The signed in shopper, their devices and their Notify me lists. */
 export async function loadAccount(): Promise<AccountLoad> {
   const me = await callAccount("GET", "/v1/account/me");
   if (!me.ok) return me.status === 401 ? { state: "signed_out" } : { state: "unavailable" };
   const parsed = shopperSchema.safeParse(me.body);
   if (!parsed.success) return { state: "unavailable" };
-  const list = await callAccount("GET", "/v1/account/devices");
+  const [list, joined] = await Promise.all([callAccount("GET", "/v1/account/devices"), callAccount("GET", "/v1/account/lists")]);
   const devices = list.ok ? devicesSchema.safeParse(list.body) : null;
-  return { state: "ready", me: parsed.data, devices: devices?.success ? devices.data.devices : [] };
+  const lists = joined.ok ? listsSchema.safeParse(joined.body) : null;
+  return { state: "ready", me: parsed.data, devices: devices?.success ? devices.data.devices : [], lists: lists?.success ? lists.data.lists : null };
 }

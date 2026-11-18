@@ -101,6 +101,30 @@ func (t pgTx) PersonByToken(ctx context.Context, hash []byte) (Person, bool, err
 	return person(row.ID, row.Phone, row.Email), true, nil
 }
 
+func (t pgTx) PersonByID(ctx context.Context, id string) (Person, bool, error) {
+	u, ok := visits.ParseUUID(id)
+	if !ok {
+		return Person{}, false, nil
+	}
+	row, err := t.q.GetCustomerByID(ctx, u)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Person{}, false, nil
+	}
+	if err != nil {
+		return Person{}, false, fmt.Errorf("find signed in person: %w", err)
+	}
+	p := person(row.ID, row.Phone, row.Email)
+	p.ContactOK = row.ContactOk
+	return p, true, nil
+}
+
+func (t pgTx) AgreeAsShopper(ctx context.Context, sessionHash []byte) error {
+	if _, err := t.q.AgreeAsShopper(ctx, sessionHash); err != nil {
+		return fmt.Errorf("record agreement: %w", err)
+	}
+	return nil
+}
+
 func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Person, bool, error) {
 	p := dbq.InsertCustomerParams{}
 	if c.Kind == Email {
@@ -130,14 +154,19 @@ func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Pers
 	return person(row.ID, row.Phone, row.Email), true, nil
 }
 
-func (t pgTx) AddJoin(ctx context.Context, personID, kind, listID, visitID string) (bool, error) {
-	p := dbq.InsertListJoinParams{CustomerID: uid(personID), ListKind: kind, ListID: uid(listID)}
+func (t pgTx) AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error) {
+	p := dbq.InsertListJoinParams{CustomerID: uid(personID), ListKind: kind, ListID: uid(listID), ToldOk: toldOK}
 	if visitID != "" {
 		p.VisitID = uid(visitID)
 	}
 	n, err := t.q.InsertListJoin(ctx, p)
 	if err != nil {
 		return false, fmt.Errorf("save join: %w", err)
+	}
+	if n == 0 && toldOK {
+		if err := t.q.MarkJoinToldOK(ctx, dbq.MarkJoinToldOKParams{CustomerID: uid(personID), ListKind: kind, ListID: uid(listID)}); err != nil {
+			return false, fmt.Errorf("save yes to this list: %w", err)
+		}
 	}
 	return n > 0, nil
 }

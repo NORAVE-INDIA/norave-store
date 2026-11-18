@@ -78,3 +78,19 @@ SELECT commerce.set_password(sqlc.arg(token_hash)::bytea, sqlc.arg(hash)::text):
 SELECT coalesce(bool_or(s.has_password), false)::boolean AS has_password,
        coalesce(bool_or(s.can_set_password), false)::boolean AS can_set_password
 FROM commerce.shopper_sign_in_state(sqlc.arg(token_hash)::bytea) AS s;
+
+-- name: ShopperLists :many
+-- S8b-3. The Notify me lists of the signed in shopper, newest first, with today's name and address word of the
+-- product or collection. One no longer on the store comes back with an empty slug.
+SELECT j.id, j.list_kind, j.joined_at,
+       coalesce(p.slug, c.slug, '')::text AS slug, coalesce(p.name, c.name, '')::text AS name
+FROM commerce.list_joins j
+LEFT JOIN catalog_public.products_v1 p ON j.list_kind = 'product' AND p.id = j.list_id
+LEFT JOIN catalog_public.collections_v1 c ON j.list_kind = 'collection' AND c.id = j.list_id
+WHERE j.customer_id = sqlc.arg(customer_id)::uuid
+ORDER BY j.joined_at DESC, j.id
+LIMIT 100;
+
+-- name: LeaveList :execrows
+-- S8b-3. Takes the signed in shopper off one list. Only their own join can go.
+DELETE FROM commerce.list_joins WHERE id = sqlc.arg(id)::uuid AND customer_id = sqlc.arg(customer_id)::uuid;

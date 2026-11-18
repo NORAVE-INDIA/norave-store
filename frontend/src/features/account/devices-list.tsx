@@ -101,7 +101,7 @@ export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
       {others > 0 ? (
         asking ? (
           <div role="group" aria-label="Sign out everywhere" className="flex flex-col gap-3 sm:max-w-sm">
-            <p ref={focusOnMount} tabIndex={-1} className="text-sm text-pretty text-foreground outline-none">Sign out of every device, this one too? You can sign in again with Google at any time.</p>
+            <p ref={focusOnMount} tabIndex={-1} className="text-sm text-pretty text-foreground outline-none">Sign out of every device, this one too? You can sign in again at any time.</p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <button type="button" disabled={busy !== null} aria-busy={busy === "everywhere"} onClick={() => void signOut("everywhere")} className={`${OUTLINE_BUTTON} sm:w-auto`}>
                 {busy === "everywhere" ? "Signing out" : "Yes, sign out everywhere"}

@@ -11,6 +11,7 @@ import (
 // fake keeps bags in memory, behaving like the queries in db/queries/bag.sql.
 type fake struct {
 	bags     map[string]string // key hash -> bag id
+	owner    map[string]string // bag id -> account, for an account's bag
 	lines    map[string][]*fline
 	variants map[string]Variant
 	visits   map[string]bool
@@ -27,7 +28,7 @@ type fline struct {
 }
 
 func newFake() *fake {
-	return &fake{bags: map[string]string{}, lines: map[string][]*fline{}, variants: map[string]Variant{}, visits: map[string]bool{}}
+	return &fake{bags: map[string]string{}, owner: map[string]string{}, lines: map[string][]*fline{}, variants: map[string]Variant{}, visits: map[string]bool{}}
 }
 
 func (f *fake) InTx(_ context.Context, fn func(Tx) error) error { return fn(f) }
@@ -39,7 +40,61 @@ func (f *fake) next(p string) string {
 
 func (f *fake) BagByKey(_ context.Context, h []byte) (string, bool, error) {
 	id, ok := f.bags[string(h)]
-	return id, ok, nil
+	if !ok || f.owner[id] != "" {
+		return "", false, nil // a key never opens an account's bag
+	}
+	return id, true, nil
+}
+func (f *fake) LockAccount(context.Context, string) error           { return nil }
+func (f *fake) DropExpiredAccountBag(context.Context, string) error { return nil }
+func (f *fake) AccountBag(_ context.Context, customer string) (string, bool, error) {
+	for id, c := range f.owner {
+		if c == customer {
+			return id, true, nil
+		}
+	}
+	return "", false, nil
+}
+func (f *fake) NewAccountBag(_ context.Context, customer, _ string, _ time.Time) (string, error) {
+	id := f.next("b")
+	f.bags["account "+id] = id
+	f.owner[id] = customer
+	return id, nil
+}
+func (f *fake) AdoptBag(_ context.Context, bag, customer string) (bool, error) {
+	if f.owner[bag] != "" {
+		return false, nil
+	}
+	f.owner[bag] = customer
+	return true, nil
+}
+func (f *fake) DeleteBag(_ context.Context, bag string) error {
+	for h, id := range f.bags {
+		if id == bag {
+			delete(f.bags, h)
+		}
+	}
+	delete(f.owner, bag)
+	delete(f.lines, bag)
+	return nil
+}
+func (f *fake) PutLine(_ context.Context, bag, variant string, q int, price int64) error {
+	for _, l := range f.lines[bag] {
+		if l.variant == variant {
+			l.quantity = q
+			return nil
+		}
+	}
+	f.lines[bag] = append(f.lines[bag], &fline{id: f.next("1"), variant: variant, quantity: q, price: price})
+	return nil
+}
+func (f *fake) HasVariant(_ context.Context, bag, variant string) (bool, error) {
+	for _, l := range f.lines[bag] {
+		if l.variant == variant {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 func (f *fake) NewBag(_ context.Context, h []byte, _ string, _ time.Time) (string, error) {
 	id := f.next("b")
@@ -194,13 +249,12 @@ func TestAddEventCountsWhatReallyWentIn(t *testing.T) {
 	f, s := setup()
 	ctx := context.Background()
 	b, _ := s.Add(ctx, Change{Visit: visit}, ready, 1)
-	// Two are left: asking for five more adds one, and asking again adds none and says nothing.
+	// Two are left: asking for five more adds one, and asking again adds none and says so.
 	if _, err := s.Add(ctx, Change{Key: b.Key, Visit: visit}, ready, 5); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Add(ctx, Change{Key: b.Key, Visit: visit}, ready, 1)
-	if err != nil || got.Lines[0].Quantity != 2 {
-		t.Fatalf("add at the limit = %+v, %v", got.Lines, err)
+	if _, err := s.Add(ctx, Change{Key: b.Key, Visit: visit}, ready, 1); !errors.Is(err, ErrNoMore) {
+		t.Fatalf("add at the limit = %v", err)
 	}
 	if fmt.Sprint(f.events) != "[bag_add cognac-boot UK 8 1 bag_add cognac-boot UK 8 1]" {
 		t.Errorf("events %v", f.events)
@@ -269,7 +323,7 @@ func TestAnEventThatFailsNeverUndoesTheChange(t *testing.T) {
 
 func mustGet(t *testing.T, s *Service, key string) Bag {
 	t.Helper()
-	b, err := s.Get(context.Background(), key)
+	b, err := s.Get(context.Background(), Change{Key: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +375,7 @@ func TestChangeAndRemove(t *testing.T) {
 func TestGetWithNoBagIsEmpty(t *testing.T) {
 	_, s := setup()
 	for _, key := range []string{"", "short", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"} {
-		b, err := s.Get(context.Background(), key)
+		b, err := s.Get(context.Background(), Change{Key: key})
 		if err != nil || len(b.Lines) != 0 || b.Lines == nil {
 			t.Errorf("key %q: %+v, %v", key, b, err)
 		}
@@ -378,7 +432,7 @@ func TestPreOrderNeedsABatchTakingReservations(t *testing.T) {
 		if _, err := s.SetQuantity(ctx, Change{Key: b.Key}, b.Lines[0].ID, 2); !errors.Is(err, want) {
 			t.Errorf("change when %s: %v, want %v", state, err, want)
 		}
-		got, err := s.Get(ctx, b.Key)
+		got, err := s.Get(ctx, Change{Key: b.Key})
 		if err != nil || len(got.Lines) != 1 || got.Lines[0].Note != state || got.Lines[0].Max != 0 || got.Count != 0 || got.SubtotalPaise != 0 {
 			t.Errorf("bag when %s: %+v %v", state, got, err)
 		}
@@ -386,8 +440,167 @@ func TestPreOrderNeedsABatchTakingReservations(t *testing.T) {
 }
 
 func TestShowLineKeepsTheBatch(t *testing.T) {
-	r := Row{ID: "l", Quantity: 1, PriceAdded: 100, Price: 100, SellState: "preorder", Batch: &LineBatch{Label: "Batch 01", DispatchBy: "2027-01-15"}}
+	r := Row{ID: "l", Quantity: 1, PriceAdded: 100, Price: 100, SellState: "preorder", Batch: &LineBatch{Label: "Batch 01", DispatchBy: new("2027-01-15")}}
 	if l := ShowLine(r); l.Batch == nil || l.Batch.Label != "Batch 01" || l.Note != "" || l.Max != MaxQuantity {
 		t.Errorf("line %+v", l)
+	}
+}
+
+func TestAddMoreThanIsLeftOfALineThatHasItAllIsRefused(t *testing.T) {
+	f, s := setup()
+	ctx := context.Background()
+	b, _ := s.Add(ctx, Change{}, ready, 2)
+	v := f.variants[ready]
+	v.Available = 1
+	f.variants[ready] = v
+	if _, err := s.Add(ctx, Change{Key: b.Key}, ready, 1); !errors.Is(err, ErrNoMore) {
+		t.Fatalf("add past what is left = %v", err)
+	}
+}
+
+const (
+	shopper = "eeeeeeee-0000-4000-8000-000000000001"
+	other   = "eeeeeeee-0000-4000-8000-000000000002"
+	belt    = "aaaaaaaa-0000-4000-8000-000000000004"
+)
+
+// signedIn is a Service whose sessions "s-<account>" belong to that account.
+func signedIn() (*fake, *Service) {
+	f, s := setup()
+	f.variants[belt] = Variant{ID: belt, Slug: "belt", Size: "34", Price: 249900, Available: 9, SellState: "ready"}
+	s.Who = func(_ context.Context, token string) (string, error) {
+		switch token {
+		case "s-" + shopper:
+			return shopper, nil
+		case "s-" + other:
+			return other, nil
+		}
+		return "", nil
+	}
+	return f, s
+}
+
+func TestSignedInAddsGoToTheAccountsBagWithNoKey(t *testing.T) {
+	f, s := signedIn()
+	ctx := context.Background()
+	b, err := s.Add(ctx, Change{Session: "s-" + shopper, Visit: visit}, pre, 1)
+	if err != nil || b.Key != "" || !b.Account || b.Count != 1 {
+		t.Fatalf("add = %+v, %v", b, err)
+	}
+	// Another device signed in to the same account sees the same bag.
+	got, err := s.Get(ctx, Change{Session: "s-" + shopper})
+	if err != nil || got.Count != 1 || !got.Account {
+		t.Fatalf("other device = %+v, %v", got, err)
+	}
+	// Another account sees its own empty bag.
+	if got, _ := s.Get(ctx, Change{Session: "s-" + other}); got.Count != 0 {
+		t.Fatalf("someone else's bag = %+v", got)
+	}
+	if len(f.events) != 1 {
+		t.Errorf("events %v", f.events)
+	}
+}
+
+func TestSigningInMergesTheDevicesBag(t *testing.T) {
+	f, s := signedIn()
+	ctx := context.Background()
+	// The phone, signed in: 1 hat. The computer, as a guest: 2 hats and 1 belt.
+	if _, err := s.Add(ctx, Change{Session: "s-" + shopper}, pre, 1); err != nil {
+		t.Fatal(err)
+	}
+	guest, _ := s.Add(ctx, Change{}, pre, 2)
+	if _, err := s.Add(ctx, Change{Key: guest.Key}, belt, 1); err != nil {
+		t.Fatal(err)
+	}
+	events := len(f.events)
+	got, err := s.Get(ctx, Change{Key: guest.Key, Session: "s-" + shopper})
+	if err != nil || !got.Account || got.MergeFull || len(got.Lines) != 2 || got.Count != 3 {
+		t.Fatalf("merged = %+v, %v", got, err)
+	}
+	// The same piece keeps the larger quantity.
+	for _, l := range got.Lines {
+		if l.Slug == "ranch-hat" && l.Quantity != 2 {
+			t.Errorf("hat quantity %d, want 2", l.Quantity)
+		}
+	}
+	// The guest bag is gone, so its key now finds nothing, and the merge wrote no events.
+	if b, _ := s.Get(ctx, Change{Key: guest.Key}); b.Count != 0 {
+		t.Errorf("guest key after the merge = %+v", b)
+	}
+	if len(f.events) != events {
+		t.Errorf("a merge wrote events: %v", f.events[events:])
+	}
+}
+
+func TestAGuestBagBecomesTheAccountsWhenItHasNone(t *testing.T) {
+	f, s := signedIn()
+	ctx := context.Background()
+	guest, _ := s.Add(ctx, Change{}, belt, 2)
+	got, err := s.Get(ctx, Change{Key: guest.Key, Session: "s-" + shopper})
+	if err != nil || got.Count != 2 || !got.Account {
+		t.Fatalf("adopted = %+v, %v", got, err)
+	}
+	// Signed out, the same key no longer opens it: the device starts a new bag.
+	if b, _ := s.Get(ctx, Change{Key: guest.Key}); b.Count != 0 || b.Account {
+		t.Errorf("old key after sign out = %+v", b)
+	}
+	if b, _ := s.Add(ctx, Change{Key: guest.Key}, pre, 1); b.Key == "" || b.Count != 1 {
+		t.Errorf("guest add after sign out = %+v", b)
+	}
+	if len(f.owner) != 1 {
+		t.Errorf("account bags %v", f.owner)
+	}
+}
+
+func TestAMergeNeverPassesWhatIsLeftOrTwentyPieces(t *testing.T) {
+	f, s := signedIn()
+	ctx := context.Background()
+	// The account holds 19 different pieces; the device holds 2 boots (1 left now) and 2 new pieces.
+	for i := range 19 {
+		id := fmt.Sprintf("ffffffff-0000-4000-8000-%012d", i)
+		f.variants[id] = Variant{ID: id, Slug: fmt.Sprintf("p%d", i), Size: "M", Price: 1000, Available: 0, SellState: "preorder"}
+		if _, err := s.Add(ctx, Change{Session: "s-" + shopper}, id, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	guest, _ := s.Add(ctx, Change{}, ready, 2)
+	_, _ = s.Add(ctx, Change{Key: guest.Key}, pre, 1)
+	_, _ = s.Add(ctx, Change{Key: guest.Key}, belt, 1)
+	v := f.variants[ready]
+	v.Available = 1
+	f.variants[ready] = v
+	got, err := s.Get(ctx, Change{Key: guest.Key, Session: "s-" + shopper})
+	if err != nil || len(got.Lines) != MaxLines || !got.MergeFull {
+		t.Fatalf("merged = %d lines, full %v, %v", len(got.Lines), got.MergeFull, err)
+	}
+	for _, l := range got.Lines {
+		if l.Slug == "cognac-boot" && l.Quantity != 1 {
+			t.Errorf("boots %d, want what is left (1)", l.Quantity)
+		}
+	}
+}
+
+func TestSignedInChangesWorkOnTheAccountsBagOnly(t *testing.T) {
+	_, s := signedIn()
+	ctx := context.Background()
+	mine, _ := s.Add(ctx, Change{Session: "s-" + shopper}, belt, 1)
+	line := mine.Lines[0].ID
+	if _, err := s.SetQuantity(ctx, Change{Session: "s-" + other}, line, 3); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another account changed my line: %v", err)
+	}
+	if _, err := s.Remove(ctx, Change{}, line); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a guest removed my line: %v", err)
+	}
+	got, err := s.SetQuantity(ctx, Change{Session: "s-" + shopper}, line, 3)
+	if err != nil || got.Count != 3 {
+		t.Fatalf("set = %+v, %v", got, err)
+	}
+}
+
+func TestASessionLookupThatFailsIsAnError(t *testing.T) {
+	_, s := setup()
+	s.Who = func(context.Context, string) (string, error) { return "", errors.New("database down") }
+	if _, err := s.Get(context.Background(), Change{Session: "x"}); err == nil {
+		t.Fatal("a failed session lookup read a bag")
 	}
 }

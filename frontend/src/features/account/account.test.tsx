@@ -8,6 +8,7 @@ import { AccountButton, signInHref } from "./account-button";
 import { DeleteAccount, sameEmail } from "./delete-account";
 import { DetailsForm } from "./details-form";
 import { type DeviceLine, DevicesList } from "./devices-list";
+import { type ListLine, ListsSection } from "./lists-section";
 
 const replace = vi.fn();
 const refresh = vi.fn();
@@ -253,5 +254,45 @@ describe("account in the header", () => {
     expect(signInHref("/sign-in")).toBe("/sign-in");
     expect(signInHref("/auth/google")).toBe("/sign-in");
     expect(signInHref("/")).toBe("/sign-in");
+  });
+});
+
+describe("lists you are on", () => {
+  const lists: ListLine[] = [
+    { id: "aaaaaaaa-0000-4000-8000-000000000001", href: "/products/ranch-hat", name: "Ranch Felt Cowboy Hat", joined: "16 Nov 2026" },
+    { id: "aaaaaaaa-0000-4000-8000-000000000002", href: null, name: "", joined: "12 Nov 2026" },
+  ];
+
+  it("leaves one list and says so", async () => {
+    const fetchMock = answer(200, { left: true });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ListsSection lists={lists} />);
+    expect(screen.getByRole("link", { name: "Ranch Felt Cowboy Hat" })).toHaveAttribute("href", "/products/ranch-hat");
+    expect(screen.getByText("A piece no longer on the store")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Leave the list for Ranch Felt Cowboy Hat" }));
+    expect(call(fetchMock)).toEqual({ path: "/api/account/lists/aaaaaaaa-0000-4000-8000-000000000001", method: "DELETE", body: {} });
+    expect(await screen.findByRole("status")).toHaveTextContent("You left the list for Ranch Felt Cowboy Hat.");
+    expect(screen.queryByRole("link", { name: "Ranch Felt Cowboy Hat" })).toBeNull();
+  });
+
+  it("treats a list already left as left, and keeps the line when the store refuses", async () => {
+    vi.stubGlobal("fetch", answer(404, { error: { code: "NOT_ON_LIST", message: "You are not on that list any more." } }));
+    const { unmount } = render(<ListsSection lists={lists} />);
+    await userEvent.click(screen.getByRole("button", { name: "Leave the list for Ranch Felt Cowboy Hat" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Ranch Felt Cowboy Hat" })).toBeNull());
+    unmount();
+    vi.stubGlobal("fetch", answer(503, { error: { code: "UNAVAILABLE", message: "Your account could not be reached just now. Please try again." } }));
+    render(<ListsSection lists={lists} />);
+    await userEvent.click(screen.getByRole("button", { name: "Leave the list for Ranch Felt Cowboy Hat" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be reached");
+    expect(screen.getByRole("link", { name: "Ranch Felt Cowboy Hat" })).toBeInTheDocument();
+  });
+
+  it("says plainly when there are no lists, or when they could not be read", () => {
+    const { unmount } = render(<ListsSection lists={[]} />);
+    expect(screen.getByText(/You are not on any lists/)).toBeInTheDocument();
+    unmount();
+    render(<ListsSection lists={null} />);
+    expect(screen.getByText(/could not be read just now/)).toBeInTheDocument();
   });
 });

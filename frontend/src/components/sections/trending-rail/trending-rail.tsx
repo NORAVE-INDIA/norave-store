@@ -11,6 +11,7 @@ import type { Trending } from "@/lib/api/trending";
 import { useCanDraw3D } from "@/lib/three/can-draw-3d";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { formatPrice } from "@/lib/format/price";
+import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "./rail-detail";
@@ -48,6 +49,8 @@ export function TrendingRail({ rail }: { rail: Trending }) {
   const [carousel, setCarousel] = useState(false);
   const [centre, setCentre] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
+  // The 3D scene starts loading only as the shopper scrolls towards the rail.
+  const near = useNearView(stage);
   const [active, setActive] = useState<number | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [side, setSide] = useState<"right" | "bottom">("right");
@@ -236,7 +239,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
           )}
         >
           <LoadBoundary fallback={null} onError={() => setFailed3D(true)}>
-            <RailScene items={items} state={state} onLayout={setCarousel} className="absolute inset-0" />
+            {near ? <RailScene items={items} state={state} onLayout={setCarousel} className="absolute inset-0" /> : null}
           </LoadBoundary>
         </div>
       ) : (

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { COOKIE, cookieBase, secondsToIstMidnight, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
 import { HONEYPOT, PEOPLE_COOKIE, TOKEN_FORMAT } from "@/lib/analytics/ids-people";
+import { ACCOUNT_COOKIE, TOKEN } from "@/lib/api/account";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
@@ -16,6 +17,8 @@ const bodySchema = z.object({
   list: z.object({ kind: z.enum(["product", "collection"]), slug: z.string().regex(/^[a-z0-9-]{1,120}$/) }),
   contact: z.string().max(300).default(""),
   [HONEYPOT]: z.string().max(300).default(""),
+  /** A signed in shopper also asked for emails about every new batch (the store API uses it only with a session). */
+  batch_emails: z.boolean().default(false),
 });
 
 /** The store API says only that the shopper joined, the masked form of what was typed (none for one tap) and a token. */
@@ -56,12 +59,20 @@ export async function POST(request: NextRequest) {
   const held = jar.get(PEOPLE_COOKIE.token)?.value ?? "";
   const visit = jar.get(COOKIE.visit)?.value ?? "";
   const visitor = consent === "all" ? (jar.get(COOKIE.visitor)?.value ?? "") : "";
+  // Signed in, the store API joins with the account when nothing was typed (S8b-3).
+  const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
 
   let res: Response;
   try {
     res = await fetch(new URL("/v1/notify", env.API_URL_INTERNAL), {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(request.headers) },
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        ...originHeaders(env.ORIGIN_SECRET),
+        ...shopperHeaders(request.headers),
+        ...(TOKEN.test(session) ? { "x-norave-session": session } : {}),
+      },
       body: JSON.stringify({
         list: parsed.list,
         contact: parsed.contact,
@@ -70,6 +81,7 @@ export async function POST(request: NextRequest) {
         visitor: VISITOR_ID.test(visitor) ? visitor : "",
         consent,
         [HONEYPOT]: parsed[HONEYPOT],
+        batch_emails: parsed.batch_emails,
       }),
       signal: AbortSignal.timeout(8000),
       cache: "no-store",

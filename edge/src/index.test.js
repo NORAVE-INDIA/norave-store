@@ -128,3 +128,36 @@ describe("the visitor's place", () => {
     assert.equal(sent.get("cf-region"), null);
   });
 });
+
+describe("one address for the store", () => {
+  const live = { ...env, CANONICAL_HOST: "norave.in" };
+
+  for (const [from, to] of [
+    ["https://www.norave.in/products/hat?c=1", "https://norave.in/products/hat?c=1"],
+    ["http://norave.in/lookbook", "https://norave.in/lookbook"],
+    ["http://www.norave.in/", "https://norave.in/"],
+  ]) {
+    it(`${from} moves to ${to} for good`, async () => {
+      const res = await worker.fetch(new Request(from), live);
+      assert.equal(res.status, 301);
+      assert.equal(res.headers.get("location"), to);
+      assert.equal(calls.length, 0);
+    });
+  }
+
+  it("a form sent to www keeps its method and body on the move", async () => {
+    const res = await worker.fetch(new Request("https://www.norave.in/api/notify", { method: "POST", body: "x" }), live);
+    assert.equal(res.status, 308);
+  });
+
+  it("norave.in on https is served as usual", async () => {
+    const res = await worker.fetch(new Request("https://norave.in/"), live);
+    assert.equal(res.status, 200);
+    assert.equal(calls.length, 1);
+  });
+
+  it("without the setting (staging) nothing moves", async () => {
+    const res = await worker.fetch(new Request("http://edge.example/"), env);
+    assert.equal(res.status, 200);
+  });
+});

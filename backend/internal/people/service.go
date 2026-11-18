@@ -50,6 +50,10 @@ type Request struct {
 	Visitor  string  `json:"visitor"`
 	Consent  string  `json:"consent"`
 	Honeypot string  `json:"nv_hp_x"`
+	// Session is a signed in shopper's session token, from the website's server (a header, never the body).
+	Session string `json:"-"`
+	// BatchEmails: a signed in shopper ticked "Also email me when any new batch opens" beside Notify me.
+	BatchEmails bool `json:"batch_emails"`
 }
 
 // ListRef names a product or collection by its address word.
@@ -80,11 +84,12 @@ type List struct {
 	Open bool // a product in Notify me, or a collection with nothing to reserve or buy
 }
 
-// Person is a customer row as the join reads it.
+// Person is a customer row as the join reads it. ContactOK is read only for a signed in shopper (S8b-3).
 type Person struct {
-	ID    string
-	Phone string
-	Email string
+	ID        string
+	Phone     string
+	Email     string
+	ContactOK bool
 }
 
 // Tx is the work of one join, inside one transaction.
@@ -92,11 +97,15 @@ type Tx interface {
 	FindList(ctx context.Context, kind, slug string) (List, bool, error)
 	PersonByContact(ctx context.Context, c Contact) (Person, bool, error)
 	PersonByToken(ctx context.Context, hash []byte) (Person, bool, error)
+	// PersonByID is the signed in shopper (S8b-3).
+	PersonByID(ctx context.Context, id string) (Person, bool, error)
+	// AgreeAsShopper records that the signed in shopper holding this session agreed to emails about every new batch.
+	AgreeAsShopper(ctx context.Context, sessionHash []byte) error
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
-	// AddJoin returns true when the join is new.
-	AddJoin(ctx context.Context, personID, kind, listID, visitID string) (bool, error)
+	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
+	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
 	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
 	DropToken(ctx context.Context, hash []byte) error
 	LinkVisitor(ctx context.Context, visitorID, personID string) error
@@ -110,10 +119,12 @@ type Store interface {
 	InTx(ctx context.Context, fn func(Tx) error) error
 }
 
-// Service joins lists.
+// Service joins lists. Who names the account a session token belongs to ("" when signed out); without it nobody is
+// signed in.
 type Service struct {
 	Store Store
 	Now   func() time.Time
+	Who   func(ctx context.Context, token string) (string, error)
 }
 
 func (s *Service) now() time.Time {
@@ -175,7 +186,15 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	if tokenRe.MatchString(req.Token) {
 		token = req.Token
 	}
-	if !hasTyped && token == "" {
+	account := ""
+	if !hasTyped && s.Who != nil && req.Session != "" {
+		id, err := s.Who(ctx, req.Session)
+		if err != nil {
+			return Result{}, err
+		}
+		account = id
+	}
+	if !hasTyped && token == "" && account == "" {
 		return Result{}, ErrContactNeeded
 	}
 	now := s.now()
@@ -206,11 +225,33 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 				visit = ""
 			}
 		}
-		person, created, err := s.person(ctx, tx, hasTyped, typed, token, visit)
-		if err != nil {
+		var (
+			person  Person
+			created bool
+		)
+		if account != "" {
+			// Signed in: one tap with the account itself. No token and no device link (signing in linked the visit).
+			p, ok, err := tx.PersonByID(ctx, account)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return ErrContactNeeded
+			}
+			person = p
+			if c, ok := ParseContact(p.Email); ok {
+				out.Contact = c.Masked()
+			}
+			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it.
+			if req.BatchEmails && !p.ContactOK {
+				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session)); err != nil {
+					return err
+				}
+			}
+		} else if person, created, err = s.person(ctx, tx, hasTyped, typed, token, visit); err != nil {
 			return err
 		}
-		fresh, err := tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit)
+		fresh, err := tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != "")
 		if err != nil {
 			return err
 		}
@@ -231,18 +272,22 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			// A new token only for a person this join made. Typing a number that is already on a list proves
 			// nothing about who is typing, so it never earns a token: otherwise a stranger's number would give the
 			// typist one tap joins, a device link and a way to push out that person's own tokens.
-			if created && !keep {
+			if !keep {
 				if out.Token, err = newToken(); err != nil {
 					return err
 				}
-				if err := tx.AddToken(ctx, person.ID, HashToken(out.Token), TokenExpiry(now, req.Consent)); err != nil {
-					return err
+				// Only a person this join made gets a working token. Everyone else gets one that works for nobody, so
+				// the answer looks the same either way and never says whether the contact was known already.
+				if created {
+					if err := tx.AddToken(ctx, person.ID, HashToken(out.Token), TokenExpiry(now, req.Consent)); err != nil {
+						return err
+					}
 				}
 			}
 		}
 		// A visitor number is tied only to a person this browser made or already holds a token for. A typed
 		// contact that belongs to an existing person never takes over that person's device link.
-		if visitor != "" && (created || !hasTyped) {
+		if visitor != "" && account == "" && (created || !hasTyped) {
 			if err := tx.LinkVisitor(ctx, visitor, person.ID); err != nil {
 				return err
 			}
@@ -255,7 +300,7 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	slog.InfoContext(ctx, "Someone joined a list", "kind", req.List.Kind, "list", req.List.Slug, "already", out.Already, "one_tap", !hasTyped)
+	slog.InfoContext(ctx, "Someone joined a list", "kind", req.List.Kind, "list", req.List.Slug, "already", out.Already, "one_tap", !hasTyped, "account", account != "")
 	return out, nil
 }
 

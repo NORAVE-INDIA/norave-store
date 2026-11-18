@@ -11,6 +11,7 @@ vi.mock("next/headers", () => ({ cookies: async () => jarApi, headers: async () 
 import { NextRequest } from "next/server";
 
 import { GET as start } from "../../auth/google/route";
+import { DELETE as LEAVE } from "./lists/[id]/route";
 import { DELETE, PATCH } from "./route";
 import { POST as signOut } from "./sign-out/route";
 
@@ -55,13 +56,17 @@ describe("/api/account", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("deletes with the visit, then forgets the account here", async () => {
+  it("deletes with the visit, then forgets the account here, its bag cookies too", async () => {
+    jar.set("nv_b", "K".repeat(43));
+    jar.set("nv_bh", "1");
     const f = api(200, { deleted: true });
     const res = await DELETE(req("DELETE", "/api/account", { email: "a@x.co" }));
     expect(res.status).toBe(200);
     expect(sent(f).body).toEqual({ email: "a@x.co", visit: VISIT });
     expect(jar.has("nv_a")).toBe(false);
     expect(jar.has("nv_ah")).toBe(false);
+    expect(jar.has("nv_b")).toBe(false);
+    expect(jar.has("nv_bh")).toBe(false);
   });
 
   it("keeps the account when the store refuses the delete", async () => {
@@ -111,5 +116,26 @@ describe("/auth/google", () => {
     const res = await start(req("GET", "/auth/google", undefined, { "user-agent": "Mozilla/5.0 (Macintosh) Chrome/131.0 Safari/537.36" }));
     expect(res.headers.get("location")).toBe("http://localhost:3100/sign-in?error=google");
     expect(jar.has("nv_af")).toBe(false);
+  });
+});
+
+describe("/api/account/lists/[id]", () => {
+  const JOIN = "aaaaaaaa-0000-4000-8000-000000000001";
+  const at = (id: string) => ({ params: Promise.resolve({ id }) });
+
+  it("leaves one list with the session from the cookie", async () => {
+    const f = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", f);
+    const res = await LEAVE(req("DELETE", `/api/account/lists/${JOIN}`, {}), at(JOIN));
+    expect(res.status).toBe(200);
+    expect(String(f.mock.calls[0][0])).toContain(`/v1/account/lists/${JOIN}`);
+    expect((f.mock.calls[0][1].headers as Record<string, string>)["x-norave-session"]).toBe(TOKEN);
+  });
+
+  it("refuses a made up id or another site before asking the store", async () => {
+    const f = api(200, {});
+    expect((await LEAVE(req("DELETE", "/api/account/lists/x", {}), at("x"))).status).toBe(400);
+    expect((await LEAVE(req("DELETE", `/api/account/lists/${JOIN}`, {}, { "sec-fetch-site": "cross-site", "content-type": "application/json" }), at(JOIN))).status).toBe(403);
+    expect(f).not.toHaveBeenCalled();
   });
 });

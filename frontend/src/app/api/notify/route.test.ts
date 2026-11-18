@@ -82,6 +82,21 @@ describe("POST /api/notify, answers", () => {
     expect(await res.json()).toEqual({ joined: true });
   });
 
+  it("sends a signed in shopper's session from its cookie, never from the page", async () => {
+    const SESSION = "S".repeat(43);
+    jar.set("nv_a", SESSION);
+    const f = api(200, { joined: true, contact: "r•••@example.com" });
+    const res = await POST(req({ list: LIST }, { ...own, "x-norave-session": "evil" }));
+    expect(await res.json()).toEqual({ joined: true, contact: "r•••@example.com" });
+    expect((f.mock.calls[0][1].headers as Record<string, string>)["x-norave-session"]).toBe(SESSION);
+  });
+
+  it("sends no session when signed out", async () => {
+    const f = api(200, { joined: true });
+    await POST(req({ list: LIST, contact: "9876543210" }));
+    expect((f.mock.calls[0][1].headers as Record<string, string>)["x-norave-session"]).toBeUndefined();
+  });
+
   it("tells a robot all is well without saying anything else", async () => {
     api(202, { joined: false });
     const res = await POST(req({ list: LIST, contact: "9876543210", [HONEYPOT]: "x" }));

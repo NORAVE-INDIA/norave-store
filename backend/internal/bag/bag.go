@@ -1,6 +1,7 @@
-// Package bag is the bag without an account (S8a): a browser's pieces, kept for 30 days against a random key the
-// browser holds, rechecked against today's prices, stock and selling state every time it is read. A bag holds no
-// stock (checkout does, S9a) and never a name, phone or email.
+// Package bag is the shopper's bag. A guest's bag (S8a) is a browser's pieces, kept for 30 days against a random key
+// the browser holds. A signed in shopper's bag belongs to the account (S8b-3): a guest bag on the device joins it on
+// the next read. Every read is rechecked against today's prices, stock and selling state. A bag holds no stock
+// (checkout does, S9a) and never a name, phone or email.
 package bag
 
 import (
@@ -34,6 +35,7 @@ var (
 	ErrBatchClosed  = errors.New("bag: the batch is not taking reservations")
 	ErrSoldOut      = errors.New("bag: none left")
 	ErrFull         = errors.New("bag: full")
+	ErrNoMore       = errors.New("bag: the line already holds all that is left")
 	ErrNotFound     = errors.New("bag: not found")
 )
 
@@ -60,8 +62,9 @@ const (
 
 // LineBatch is the batch a Pre-order line belongs to, as the bag says it.
 type LineBatch struct {
-	Label      string `json:"label"`
-	DispatchBy string `json:"dispatch_by"`
+	Label string `json:"label"`
+	// DispatchBy is the day (YYYY-MM-DD) the batch is dispatched by, nil when not set yet.
+	DispatchBy *string `json:"dispatch_by"`
 }
 
 // Line is one piece in the bag as the shopper sees it today.
@@ -82,9 +85,13 @@ type Line struct {
 	Batch *LineBatch `json:"batch"`
 }
 
-// Bag is the whole bag. Key is set only when this answer made a new bag, so the website can keep it.
+// Bag is the whole bag. Key is set only when this answer made a new guest bag, so the website can keep it. Account
+// says the bag belongs to the signed in account, so the website drops any guest key it holds. MergeFull says a merge
+// left pieces from the device out, because the bag already held MaxLines different pieces.
 type Bag struct {
 	Key           string `json:"key,omitempty"`
+	Account       bool   `json:"account,omitempty"`
+	MergeFull     bool   `json:"merge_full,omitempty"`
 	Lines         []Line `json:"lines"`
 	Count         int    `json:"count"`
 	SubtotalPaise int64  `json:"subtotal_paise"`
@@ -139,8 +146,21 @@ type event struct {
 
 // Tx is what one change needs from the database, inside one transaction.
 type Tx interface {
+	// BagByKey finds a guest bag by its key and locks it for the change. An account's bag is never found by a key.
 	BagByKey(ctx context.Context, hash []byte) (id string, ok bool, err error)
 	NewBag(ctx context.Context, hash []byte, visit string, expires time.Time) (string, error)
+	// LockAccount holds the account's bag for this transaction (two tabs at once make one bag).
+	LockAccount(ctx context.Context, customer string) error
+	// AccountBag finds the account's bag while it has not run out.
+	AccountBag(ctx context.Context, customer string) (id string, ok bool, err error)
+	// DropExpiredAccountBag lets go of an account's bag past its 30 days, before a new one is made.
+	DropExpiredAccountBag(ctx context.Context, customer string) error
+	NewAccountBag(ctx context.Context, customer, visit string, expires time.Time) (string, error)
+	AdoptBag(ctx context.Context, bag, customer string) (bool, error)
+	DeleteBag(ctx context.Context, bag string) error
+	// PutLine sets a merged line to exactly quantity, keeping the price a line already there was added at.
+	PutLine(ctx context.Context, bag, variant string, quantity int, price int64) error
+	HasVariant(ctx context.Context, bag, variant string) (bool, error)
 	TouchBag(ctx context.Context, id, visit string, expires time.Time) error
 	Variant(ctx context.Context, id string) (Variant, bool, error)
 	CountLines(ctx context.Context, bag string) (int, error)
@@ -158,10 +178,12 @@ type Store interface {
 	InTx(ctx context.Context, fn func(Tx) error) error
 }
 
-// Service is the bag's rules.
+// Service is the bag's rules. Who names the account a session token belongs to ("" when signed out or no token);
+// without it every bag is a guest bag.
 type Service struct {
 	Store Store
 	Now   func() time.Time
+	Who   func(ctx context.Context, token string) (string, error)
 }
 
 func (s *Service) now() time.Time {
@@ -243,29 +265,49 @@ func Show(rows []Row) Bag {
 	return b
 }
 
-// Get reads a bag. A missing, broken or expired key is an empty bag, never an error.
-func (s *Service) Get(ctx context.Context, key string) (Bag, error) {
-	if !keyRe.MatchString(key) {
+// Change is who asks: the bag key the browser holds (may be empty), the visit it is on (may be empty) and the session
+// token of a signed in shopper (may be empty).
+type Change struct {
+	Key     string
+	Visit   string
+	Session string
+}
+
+// account is the person a change's session belongs to, "" for a guest.
+func (s *Service) account(ctx context.Context, c Change) (string, error) {
+	if s.Who == nil || c.Session == "" {
+		return "", nil
+	}
+	return s.Who(ctx, c.Session)
+}
+
+// Get reads a bag. A missing, broken or expired key is an empty bag, never an error. Signed in, it is the account's
+// bag, and a guest bag still on the device joins it first.
+func (s *Service) Get(ctx context.Context, c Change) (Bag, error) {
+	customer, err := s.account(ctx, c)
+	if err != nil {
+		return Bag{}, err
+	}
+	if customer == "" && !keyRe.MatchString(c.Key) {
 		return Show(nil), nil
 	}
+	full, err := s.settle(ctx, c.Key, customer)
+	if err != nil {
+		return Bag{}, err
+	}
 	var out Bag
-	err := s.Store.InTx(ctx, func(tx Tx) error {
-		id, ok, err := tx.BagByKey(ctx, HashKey(key))
-		if err != nil || !ok {
-			out = Show(nil)
+	err = s.Store.InTx(ctx, func(tx Tx) error {
+		f, err := s.find(ctx, tx, c.Key, customer, "", time.Time{}, false)
+		f.mergeFull = full
+		if err != nil || f.id == "" {
+			out = f.wrap(Show(nil))
 			return err
 		}
-		rows, err := tx.Lines(ctx, id)
-		out = Show(rows)
+		rows, err := tx.Lines(ctx, f.id)
+		out = f.wrap(Show(rows))
 		return err
 	})
 	return out, err
-}
-
-// Change is who asks: the bag key the browser holds (may be empty) and the visit it is on (may be empty).
-type Change struct {
-	Key   string
-	Visit string
 }
 
 // Add puts a size in the bag, making the bag when there is none. A Ready to ship line never holds more than is left.
@@ -273,13 +315,21 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 	if !uuidRe.MatchString(variantID) || quantity < 1 || quantity > MaxQuantity {
 		return Bag{}, ErrBadRequest
 	}
+	customer, err := s.account(ctx, c)
+	if err != nil {
+		return Bag{}, err
+	}
+	full, err := s.settle(ctx, c.Key, customer)
+	if err != nil {
+		return Bag{}, err
+	}
 	now := s.now()
 	var (
 		out   Bag
 		ev    *event
 		added int
 	)
-	err := s.Store.InTx(ctx, func(tx Tx) error {
+	err = s.Store.InTx(ctx, func(tx Tx) error {
 		v, ok, err := tx.Variant(ctx, variantID)
 		if err != nil {
 			return err
@@ -297,14 +347,14 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 		if err != nil {
 			return err
 		}
-		id, made, err := s.bagFor(ctx, tx, c.Key, visit, now)
+		f, err := s.find(ctx, tx, c.Key, customer, visit, now, true)
 		if err != nil {
 			return err
 		}
-		if made == "" {
-			if err := roomFor(ctx, tx, id, variantID); err != nil {
-				return err
-			}
+		f.mergeFull = full
+		id := f.id
+		if err := roomFor(ctx, tx, id, variantID); err != nil {
+			return err
 		}
 		line, err := tx.AddLine(ctx, id, variantID, quantity, v.Price)
 		if err != nil {
@@ -312,6 +362,10 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 		}
 		held := line.Quantity
 		if v.SellState == "ready" && held > v.Available {
+			// The line already holds all that is left: say so, and leave it as it was (the transaction is undone).
+			if line.Before >= v.Available {
+				return ErrNoMore
+			}
 			held = v.Available
 			if _, err := tx.SetQuantity(ctx, id, line.ID, held); err != nil {
 				return err
@@ -326,32 +380,27 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 			ev = &event{visit: visit, name: "bag_add", slug: v.Slug, size: v.Size, quantity: added, at: now}
 		}
 		rows, err := tx.Lines(ctx, id)
-		out = Show(rows)
-		out.Key = made
+		out = f.wrap(Show(rows))
 		return err
 	})
 	if err != nil {
 		return Bag{}, err
 	}
 	s.record(ctx, ev)
-	slog.InfoContext(ctx, "Piece added to a bag", "quantity", max(added, 0), "pieces", out.Count)
+	slog.InfoContext(ctx, "Piece added to a bag", "quantity", max(added, 0), "pieces", out.Count, "account", customer != "")
 	return out, nil
 }
 
-// roomFor refuses a new size once the bag holds MaxLines different pieces. More of a size already in it is fine.
+// roomFor refuses a new size once the bag holds MaxLines different pieces. More of a size already in it is fine. The
+// bag is locked for the change (BagByKey, LockAccount), so two adds at once cannot both pass the limit.
 func roomFor(ctx context.Context, tx Tx, bag, variantID string) error {
 	n, err := tx.CountLines(ctx, bag)
 	if err != nil || n < MaxLines {
 		return err
 	}
-	rows, err := tx.Lines(ctx, bag)
-	if err != nil {
+	has, err := tx.HasVariant(ctx, bag, variantID)
+	if err != nil || has {
 		return err
-	}
-	for _, r := range rows {
-		if r.VariantID == variantID {
-			return nil
-		}
 	}
 	return ErrFull
 }
@@ -404,20 +453,30 @@ func notFoundOr(err error) error {
 
 // change runs one edit of an existing line and writes its event.
 func (s *Service) change(ctx context.Context, c Change, lineID string, edit func(tx Tx, bag string, line LineRef) (string, int, error)) (Bag, error) {
-	if !keyRe.MatchString(c.Key) {
+	customer, err := s.account(ctx, c)
+	if err != nil {
+		return Bag{}, err
+	}
+	if customer == "" && !keyRe.MatchString(c.Key) {
 		return Bag{}, ErrNotFound
+	}
+	full, err := s.settle(ctx, c.Key, customer)
+	if err != nil {
+		return Bag{}, err
 	}
 	now := s.now()
 	var (
 		out Bag
 		ev  *event
 	)
-	err := s.Store.InTx(ctx, func(tx Tx) error {
-		bag, ok, err := tx.BagByKey(ctx, HashKey(c.Key))
+	err = s.Store.InTx(ctx, func(tx Tx) error {
+		f, err := s.find(ctx, tx, c.Key, customer, "", now, false)
 		if err != nil {
 			return err
 		}
-		if !ok {
+		f.mergeFull = full
+		bag := f.id
+		if bag == "" {
 			return ErrNotFound
 		}
 		line, ok, err := tx.Line(ctx, bag, lineID)
@@ -442,7 +501,7 @@ func (s *Service) change(ctx context.Context, c Change, lineID string, edit func
 			ev = &event{visit: visit, name: name, slug: line.Slug, size: line.Size, quantity: quantity, at: now}
 		}
 		rows, err := tx.Lines(ctx, bag)
-		out = Show(rows)
+		out = f.wrap(Show(rows))
 		return err
 	})
 	if err != nil {
@@ -466,23 +525,140 @@ func (s *Service) record(ctx context.Context, ev *event) {
 	}
 }
 
-// bagFor finds the bag of a key, or makes a new one (returning its new key) when the key is missing or unknown.
-func (s *Service) bagFor(ctx context.Context, tx Tx, key, visit string, now time.Time) (id, made string, err error) {
-	if keyRe.MatchString(key) {
-		id, ok, err := tx.BagByKey(ctx, HashKey(key))
+// found is the bag a request works on: its id ("" when there is none yet and none was asked for), the new guest
+// key when one was made, whether it belongs to an account, and whether a merge left pieces out.
+type found struct {
+	id, made           string
+	account, mergeFull bool
+}
+
+// wrap puts what the website must know about the bag on its answer.
+func (f found) wrap(b Bag) Bag {
+	b.Key, b.Account, b.MergeFull = f.made, f.account, f.mergeFull
+	return b
+}
+
+// settle joins a guest bag still on a signed in shopper's device to the account's bag, in its own transaction, so a
+// change refused afterwards never undoes it. The guest bag becomes the account's when the account has none, or is
+// merged into it. full says the merge left pieces out. Nothing to do for a guest or a device with no guest bag.
+func (s *Service) settle(ctx context.Context, key, customer string) (full bool, err error) {
+	if customer == "" || !keyRe.MatchString(key) {
+		return false, nil
+	}
+	err = s.Store.InTx(ctx, func(tx Tx) error {
+		guest, ok, err := tx.BagByKey(ctx, HashKey(key))
+		if err != nil || !ok {
+			return err
+		}
+		if err := tx.LockAccount(ctx, customer); err != nil {
+			return err
+		}
+		own, ok, err := tx.AccountBag(ctx, customer)
 		if err != nil {
-			return "", "", err
+			return err
 		}
 		if ok {
-			return id, "", nil
+			full, err = merge(ctx, tx, guest, own)
+			return err
+		}
+		if err := tx.DropExpiredAccountBag(ctx, customer); err != nil {
+			return err
+		}
+		adopted, err := tx.AdoptBag(ctx, guest, customer)
+		if err == nil && adopted {
+			slog.InfoContext(ctx, "A bag joined an account")
+		}
+		return err
+	})
+	return full, err
+}
+
+// find gives the bag for a request. A guest's bag is found by its key, or made (with a new key) when create is set. A
+// signed in shopper's bag is the account's (settle has already brought in any guest bag on the device); a change that
+// may make it holds the account first, so two tabs at once end with one bag. A plain read takes no lock.
+func (s *Service) find(ctx context.Context, tx Tx, key, customer, visit string, now time.Time, create bool) (found, error) {
+	if customer == "" {
+		var guest string
+		if keyRe.MatchString(key) {
+			id, ok, err := tx.BagByKey(ctx, HashKey(key))
+			if err != nil {
+				return found{}, err
+			}
+			if ok {
+				guest = id
+			}
+		}
+		if guest != "" || !create {
+			return found{id: guest}, nil
+		}
+		made, err := newKey()
+		if err != nil {
+			return found{}, err
+		}
+		id, err := tx.NewBag(ctx, HashKey(made), visit, now.Add(KeepFor))
+		return found{id: id, made: made}, err
+	}
+	if create {
+		if err := tx.LockAccount(ctx, customer); err != nil {
+			return found{}, err
 		}
 	}
-	made, err = newKey()
-	if err != nil {
-		return "", "", err
+	own, ok, err := tx.AccountBag(ctx, customer)
+	if err != nil || ok || !create {
+		return found{id: own, account: true}, err
 	}
-	id, err = tx.NewBag(ctx, HashKey(made), visit, now.Add(KeepFor))
-	return id, made, err
+	if err := tx.DropExpiredAccountBag(ctx, customer); err != nil {
+		return found{}, err
+	}
+	own, err = tx.NewAccountBag(ctx, customer, visit, now.Add(KeepFor))
+	return found{id: own, account: true}, err
+}
+
+// merge moves a guest bag's pieces into the account's bag and removes the guest bag. The same piece in both keeps the
+// larger quantity, never more than is left of a Ready to ship piece. The account's lines come first: past MaxLines
+// different pieces, the rest are left out and full is true. A merge writes no bag events, so signing in never counts
+// as adding to a bag.
+func merge(ctx context.Context, tx Tx, from, into string) (full bool, err error) {
+	have, err := tx.Lines(ctx, into)
+	if err != nil {
+		return false, err
+	}
+	incoming, err := tx.Lines(ctx, from)
+	if err != nil {
+		return false, err
+	}
+	held := make(map[string]int, len(have))
+	for _, r := range have {
+		held[r.VariantID] = r.Quantity
+	}
+	lines, moved := len(have), 0
+	for _, r := range incoming {
+		q, already := held[r.VariantID]
+		if !already && lines >= MaxLines {
+			full = true
+			continue
+		}
+		target := max(q, r.Quantity)
+		if r.SellState == "ready" && r.Available > 0 {
+			target = min(target, r.Available)
+		}
+		target = min(max(target, 1), MaxQuantity)
+		if !already {
+			lines++
+		} else if target == q {
+			continue
+		}
+		if err := tx.PutLine(ctx, into, r.VariantID, target, r.PriceAdded); err != nil {
+			return false, err
+		}
+		held[r.VariantID] = target
+		moved++
+	}
+	if err := tx.DeleteBag(ctx, from); err != nil {
+		return false, err
+	}
+	slog.InfoContext(ctx, "A device's bag joined an account's bag", "lines_moved", moved, "left_out", full)
+	return full, nil
 }
 
 // knownVisit keeps a visit only when the store counted it, so a made up number never lands in the events.

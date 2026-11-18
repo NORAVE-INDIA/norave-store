@@ -57,7 +57,7 @@ export function SiteFrame({
         {children}
       </main>
       <SiteFooter site={site} />
-      <BagDrawer />
+      <BagDrawer signInOn={signInOn} />
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
         // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in

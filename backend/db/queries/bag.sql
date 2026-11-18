@@ -1,7 +1,48 @@
 -- S8a The bag without an account. A bag is found only by the SHA-256 of the key its browser holds.
 
 -- name: GetBagByKey :one
-SELECT id FROM commerce.bags WHERE key_hash = sqlc.arg(key_hash)::bytea AND expires_at > now();
+-- Only a guest bag: a key never opens a bag that belongs to an account (S8b-3), so a device that kept an old key after
+-- signing out starts a new bag. The row is locked for the change, so two adds at once cannot pass the 20 piece limit.
+SELECT id FROM commerce.bags
+WHERE key_hash = sqlc.arg(key_hash)::bytea AND customer_id IS NULL AND expires_at > now()
+FOR UPDATE;
+
+-- name: LockAccountBag :exec
+-- S8b-3. Holds the account's bag for this transaction, so two tabs merging or adding at once make one bag.
+SELECT pg_advisory_xact_lock(hashtextextended('bag:' || sqlc.arg(customer_id)::uuid::text, 0));
+
+-- name: DropExpiredAccountBag :exec
+-- An account's bag past its 30 days is let go before a new one is made (one bag per account).
+DELETE FROM commerce.bags WHERE customer_id = sqlc.arg(customer_id)::uuid AND expires_at <= now();
+
+-- name: GetAccountBag :one
+SELECT id FROM commerce.bags WHERE customer_id = sqlc.arg(customer_id)::uuid AND expires_at > now();
+
+-- name: InsertAccountBag :one
+-- The key is random and never given out: an account's bag is found by the account, never by a key.
+INSERT INTO commerce.bags (key_hash, customer_id, visit_id, expires_at)
+VALUES (sqlc.arg(key_hash)::bytea, sqlc.arg(customer_id)::uuid, sqlc.narg(visit_id)::uuid, sqlc.arg(expires_at))
+RETURNING id;
+
+-- name: AdoptBag :execrows
+-- A guest bag becomes the account's bag when the account has none.
+UPDATE commerce.bags SET customer_id = sqlc.arg(customer_id)::uuid, updated_at = now()
+WHERE id = sqlc.arg(id) AND customer_id IS NULL;
+
+-- name: DeleteBag :exec
+DELETE FROM commerce.bags WHERE id = sqlc.arg(id);
+
+-- name: PutBagLine :exec
+-- A merge (S8b-3): the line at exactly this quantity, keeping the price it was first added at. A line already there
+-- keeps its own price and takes the quantity the merge worked out.
+INSERT INTO commerce.bag_lines (bag_id, variant_id, quantity, price_paise_added)
+VALUES (sqlc.arg(bag_id), sqlc.arg(variant_id), sqlc.arg(quantity), sqlc.arg(price_paise))
+ON CONFLICT (bag_id, variant_id, options) DO UPDATE SET quantity = excluded.quantity, updated_at = now();
+
+-- name: BagHasVariant :one
+SELECT EXISTS (
+    SELECT 1 FROM commerce.bag_lines WHERE bag_id = sqlc.arg(bag_id) AND variant_id = sqlc.arg(variant_id)
+)::boolean;
 
 -- name: InsertBag :one
 INSERT INTO commerce.bags (key_hash, visit_id, expires_at)

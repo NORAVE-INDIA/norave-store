@@ -40,13 +40,15 @@ export const bagLineSchema = z.object({
    */
   note: z.enum(["", "price_changed", "lowered", "gone", "batch_full", "batch_closed"]).catch(""),
   /** The batch of a Pre-order line and the day it is dispatched by. */
-  batch: z.object({ label: z.string(), dispatch_by: z.string() }).nullable().catch(null).default(null),
+  batch: z.object({ label: z.string(), dispatch_by: z.string().nullable().catch(null) }).nullable().catch(null).default(null),
 });
 
 export const bagSchema = z.object({
   lines: z.array(bagLineSchema),
   count: z.number().int(),
   subtotal_paise: z.number(),
+  /** Signing in joined this device's bag to the account's, and some pieces were left out (20 at most). */
+  merge_full: z.boolean().optional(),
 });
 
 export type BagLine = z.infer<typeof bagLineSchema>;

@@ -9,6 +9,7 @@ import { HeadingRise } from "@/components/shared/heading-rise";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
+import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "../trending-rail/rail-detail";
@@ -39,6 +40,8 @@ export function ClothingRail({ rail }: { rail: Trending }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const still = useReducedMotion() ?? false;
   const stage = useRef<HTMLDivElement>(null);
+  // The 3D scene starts loading only as the shopper scrolls towards the rail.
+  const near = useNearView(stage);
   /** The invisible buttons over the pieces: what the pointer, keyboard and screen readers use. */
   const slots = useRef<(HTMLButtonElement | null)[]>([]);
   const sim = useRef(newSim());
@@ -303,7 +306,7 @@ export function ClothingRail({ rail }: { rail: Trending }) {
         className="relative w-full touch-pan-y overflow-x-clip select-none"
         style={{ height: Math.round(railTop + h + h * 0.05 + 12) }}
       >
-        <ClothingScene items={items} sim={sim} live={live} railTop={railTop} h={h} className="pointer-events-none absolute inset-0" />
+        {near ? <ClothingScene items={items} sim={sim} live={live} railTop={railTop} h={h} className="pointer-events-none absolute inset-0" /> : null}
         {items.map((it, i) => (
           <button
             key={it.slug}
