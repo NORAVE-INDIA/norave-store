@@ -1,0 +1,306 @@
+package checkout
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
+)
+
+// Database tests for checkout (S9a-1) on the shared Neon dev branch, off unless NORAVE_DB_TESTS=1. They run the real
+// paid step with the simulator: DATABASE_URL is the store's login, the store's MIGRATION_DATABASE_URL moves an
+// order's clock, and Mission Control's migrator (read from its own .env) makes test- products with stock and a batch.
+// Orders are never deleted: the shopper is anonymised at the end, the catalog rows are removed.
+
+type dbRig struct {
+	pool    *pgxpool.Pool
+	storeMg *pgx.Conn
+	catalog *pgx.Conn
+	tag     string
+	prods   []string
+}
+
+func hexRand(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func newDBRig(t *testing.T) *dbRig {
+	t.Helper()
+	if os.Getenv("NORAVE_DB_TESTS") != "1" {
+		t.Skip("set NORAVE_DB_TESTS=1 to run database tests")
+	}
+	_ = godotenv.Load(filepath.Join("..", "..", ".env"))
+	mcEnv, err := godotenv.Read(filepath.Join("..", "..", "..", "..", "norave-mission-control", "backend", ".env"))
+	if err != nil || mcEnv["MIGRATION_DATABASE_URL"] == "" {
+		t.Skip("Mission Control's .env is needed to make test products")
+	}
+	ctx := context.Background()
+	pool, err := db.Open(os.Getenv("DATABASE_URL"), "norave-store-checkout-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	storeMg, err := pgx.Connect(ctx, os.Getenv("MIGRATION_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = storeMg.Close(context.Background()) })
+	cat, err := pgx.Connect(ctx, mcEnv["MIGRATION_DATABASE_URL"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cat.Close(context.Background()) })
+	r := &dbRig{pool: pool, storeMg: storeMg, catalog: cat, tag: "test-chk-" + hexRand(4)}
+	t.Cleanup(r.cleanup)
+	return r
+}
+
+func (r *dbRig) cleanup() {
+	ctx := context.Background()
+	for _, q := range []string{
+		`DELETE FROM catalog.stock_reservations WHERE variant_id IN (SELECT id FROM catalog.variants WHERE product_id = ANY($1::uuid[]))`,
+		`DELETE FROM catalog.stock_movements WHERE variant_id IN (SELECT id FROM catalog.variants WHERE product_id = ANY($1::uuid[]))`,
+		`DELETE FROM catalog.batch_pieces WHERE batch_id IN (SELECT id FROM catalog.batches WHERE product_id = ANY($1::uuid[]))`,
+		`DELETE FROM catalog.batches WHERE product_id = ANY($1::uuid[])`,
+		`DELETE FROM catalog.variants WHERE product_id = ANY($1::uuid[])`,
+		`DELETE FROM catalog.products WHERE id = ANY($1::uuid[])`,
+	} {
+		_, _ = r.catalog.Exec(ctx, q, r.prods)
+	}
+}
+
+func (r *dbRig) q(t *testing.T, c *pgx.Conn, sql string, args ...any) string {
+	t.Helper()
+	var out string
+	if err := c.QueryRow(context.Background(), sql, args...).Scan(&out); err != nil {
+		t.Fatalf("%s: %v", strings.Fields(sql)[0], err)
+	}
+	return out
+}
+
+// product makes a test product with one size. Ready to ship has stock; Pre-order has an open batch of pieces.
+func (r *dbRig) product(t *testing.T, state string, stock, pieces int) (variant, batch string) {
+	t.Helper()
+	p := r.q(t, r.catalog, `INSERT INTO catalog.products (slug, name, status, sell_state) VALUES ($1, $2, 'active', $3) RETURNING id::text`,
+		r.tag+"-"+hexRand(3), "Test "+state+" "+hexRand(2), state)
+	r.prods = append(r.prods, p)
+	variant = r.q(t, r.catalog, `INSERT INTO catalog.variants (product_id, sku, size, price_paise, stock_on_hand, status)
+		VALUES ($1::uuid, $2, 'M', 149900, $3, 'active') RETURNING id::text`, p, "TEST-"+strings.ToUpper(hexRand(4)), stock)
+	if pieces > 0 {
+		batch = r.q(t, r.catalog, `INSERT INTO catalog.batches (product_id, number, pieces, go_ahead, opens_at, closes_at, dispatch_by, state)
+			VALUES ($1::uuid, 1, $2, 1, now() - interval '1 hour', now() + interval '1 day', current_date + 30, 'open') RETURNING id::text`, p, pieces)
+	}
+	return variant, batch
+}
+
+func sha256Of(s string) []byte {
+	h := sha256.Sum256([]byte(s))
+	return h[:]
+}
+
+// shopper signs a test person in, saves an address and fills their bag. It returns the session token and address.
+func (r *dbRig) shopper(t *testing.T, name string, lines map[string]int) (token, address string) {
+	t.Helper()
+	ctx := context.Background()
+	token = hexRand(32)
+	h := sha256Of(token)
+	email := r.tag + "-" + name + "@account.invalid"
+	var customer string
+	if err := r.pool.QueryRow(ctx, `SELECT customer_id::text FROM commerce.sign_in_google($1, $2, 'Test Shopper', NULL, $3, NULL, 'Mac, Chrome', NULL)`,
+		r.tag+name, email, h).Scan(&customer); err != nil {
+		t.Fatalf("sign in: %v", err)
+	}
+	t.Cleanup(func() {
+		// Orders are kept for tax records, so the person is anonymised, not deleted.
+		_, _ = r.pool.Exec(context.Background(), `SELECT commerce.delete_shopper($1, $2)`, h, email)
+	})
+	if err := r.pool.QueryRow(ctx, `SELECT commerce.address_save($1, NULL, 'Test Shopper', '+919876543210', '1 Test Road', NULL, NULL,
+		'Test City', '07', '110001', NULL, NULL, true)::text`, h).Scan(&address); err != nil {
+		t.Fatalf("save address: %v", err)
+	}
+	var bag string
+	if err := r.pool.QueryRow(ctx, `INSERT INTO commerce.bags (key_hash, customer_id, expires_at) VALUES ($1, $2::uuid, now() + interval '1 day') RETURNING id::text`,
+		sha256Of(hexRand(16)), customer).Scan(&bag); err != nil {
+		t.Fatalf("bag: %v", err)
+	}
+	for v, q := range lines {
+		if _, err := r.pool.Exec(ctx, `INSERT INTO commerce.bag_lines (bag_id, variant_id, quantity, price_paise_added) VALUES ($1::uuid, $2::uuid, $3, 149900)`, bag, v, q); err != nil {
+			t.Fatalf("bag line: %v", err)
+		}
+	}
+	return token, address
+}
+
+func (r *dbRig) service() *Service {
+	return &Service{Store: PGStore{Pool: r.pool}, HashToken: sha256Of}
+}
+
+func (r *dbRig) num(t *testing.T, sql string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := r.pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		t.Fatalf("%v", err)
+	}
+	return n
+}
+
+func (r *dbRig) catalogNum(t *testing.T, sql string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := r.catalog.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		t.Fatalf("%v", err)
+	}
+	return n
+}
+
+func TestDBCheckoutWithTheSimulator(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	ready, _ := r.product(t, "ready", 3, 0)
+	pre, batch := r.product(t, "preorder", 0, 2)
+	tok, addr := r.shopper(t, "a", map[string]int{ready: 2, pre: 1})
+	s := r.service()
+
+	sum, err := s.Start(ctx, tok)
+	if err != nil || sum.Plan.TotalPaise != 3*149900 || len(sum.Addresses) != 1 || !sum.Test {
+		t.Fatalf("start %+v %v", sum, err)
+	}
+	key := "test-key-" + hexRand(8)
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: key, Total: sum.Plan.TotalPaise})
+	if err != nil || !w.Test || w.Engine != "simulator" {
+		t.Fatalf("pay %+v %v", w, err)
+	}
+	again, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: key, Total: sum.Plan.TotalPaise})
+	if err != nil || again.OrderNumber != w.OrderNumber || again.ProviderOrderID != w.ProviderOrderID {
+		t.Fatalf("a double tap makes one order: %+v %v", again, err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.orders WHERE idempotency_key = $1`, key); n != 1 {
+		t.Fatalf("orders for one key = %d", n)
+	}
+	if n := r.num(t, `SELECT available FROM catalog_public.variants_v2 WHERE id = $1::uuid`, ready); n != 1 {
+		t.Fatalf("2 of 3 are held while paying, left %d", n)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.orders WHERE number = $1 AND is_test AND ship_city = 'Test City' AND ship_state_code = '07' AND pay_engine = 'simulator'`, w.OrderNumber); n != 1 {
+		t.Fatal("the order keeps a copy of the address and is a test order")
+	}
+
+	if _, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "failed"}); err == nil {
+		t.Fatal("a declined test payment is not paid")
+	}
+	retry, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: key, Total: sum.Plan.TotalPaise})
+	if err != nil || retry.ProviderOrderID == w.ProviderOrderID {
+		t.Fatalf("after a failed try Pay opens a new payment: %+v %v", retry, err)
+	}
+	d, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: retry.ProviderOrderID, Outcome: "paid"})
+	if err != nil || !d.Paid {
+		t.Fatalf("paid %+v %v", d, err)
+	}
+	if d2, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: retry.ProviderOrderID, Outcome: "paid"}); err != nil || !d2.Paid {
+		t.Fatalf("a repeat of the paid step is safe: %+v %v", d2, err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.orders WHERE number = $1 AND status = 'paid' AND paid_at IS NOT NULL`, w.OrderNumber); n != 1 {
+		t.Fatal("the order is paid")
+	}
+	if n := r.num(t, `SELECT coalesce(cardinality(l.piece_nos), 0) FROM commerce.order_lines l JOIN commerce.orders o ON o.id = l.order_id WHERE o.number = $1 AND l.batch_id = $2::uuid`, w.OrderNumber, batch); n != 1 {
+		t.Fatal("the pre-order line holds its piece number")
+	}
+	if n := r.catalogNum(t, `SELECT stock_on_hand FROM catalog.variants WHERE id = $1::uuid`, ready); n != 1 {
+		t.Fatalf("2 of 3 left the shelf, %d on hand", n)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.bag_lines l JOIN commerce.bags g ON g.id = l.bag_id JOIN commerce.orders o ON o.customer_id = g.customer_id WHERE o.number = $1`, w.OrderNumber); n != 0 {
+		t.Fatal("bought pieces leave the bag")
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.payments p JOIN commerce.orders o ON o.id = p.order_id WHERE o.number = $1 AND p.status = 'captured'`, w.OrderNumber); n != 1 {
+		t.Fatal("exactly one payment is captured")
+	}
+
+	// Mission Control's Cancel and refund: the piece goes back to the batch, the stock to the shelf.
+	var orderID string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.orders WHERE number = $1`, w.OrderNumber).Scan(&orderID); err != nil {
+		t.Fatal(err)
+	}
+	row, err := s.Refund(ctx, orderID, "Test refund", "mc:00000000-0000-4000-8000-000000000000")
+	if err != nil || row.Status != "processed" {
+		t.Fatalf("refund %+v %v", row, err)
+	}
+	if _, err := s.Refund(ctx, orderID, "Test refund", "mc:00000000-0000-4000-8000-000000000000"); err != nil {
+		t.Fatalf("a repeat finds the same refund: %v", err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.refunds WHERE order_id = $1::uuid`, orderID); n != 1 {
+		t.Fatalf("refunds = %d, want 1", n)
+	}
+	if n := r.catalogNum(t, `SELECT count(*)::int FROM catalog.batch_pieces WHERE batch_id = $1::uuid AND state = 'held'`, batch); n != 0 {
+		t.Fatal("the piece number is free again")
+	}
+	if n := r.catalogNum(t, `SELECT stock_on_hand FROM catalog.variants WHERE id = $1::uuid`, ready); n != 3 {
+		t.Fatalf("the stock is back, %d on hand", n)
+	}
+}
+
+func TestDBBatchFilledWhilePayingIsRefunded(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	pre, batch := r.product(t, "preorder", 0, 1)
+	tok, addr := r.shopper(t, "b", map[string]int{pre: 1})
+	s := r.service()
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: "test-key-" + hexRand(8), Total: 149900})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Someone else is given the last piece while this shopper pays.
+	if _, err := r.pool.Exec(ctx, `SELECT catalog.reserve_batch_pieces(gen_random_uuid(), $1::uuid, $2::uuid, 1)`, batch, pre); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"})
+	if err != nil || d.Paid || !d.Refunded {
+		t.Fatalf("%+v %v", d, err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.orders o JOIN commerce.refunds f ON f.order_id = o.id
+		WHERE o.number = $1 AND o.status = 'cancelled' AND f.status = 'processed' AND f.actor = 'store'`, w.OrderNumber); n != 1 {
+		t.Fatal("the order is cancelled and refunded in full")
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.payments p JOIN commerce.orders o ON o.id = p.order_id WHERE o.number = $1 AND p.status = 'captured'`, w.OrderNumber); n != 1 {
+		t.Fatal("the money taken is recorded")
+	}
+}
+
+func TestDBUnpaidOrdersAreLetGo(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	ready, _ := r.product(t, "ready", 1, 0)
+	tok, addr := r.shopper(t, "c", map[string]int{ready: 1})
+	s := r.service()
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: "test-key-" + hexRand(8), Total: 149900})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.storeMg.Exec(ctx, `UPDATE commerce.orders SET hold_expires_at = now() - interval '2 hours' WHERE number = $1 AND email::text LIKE 'test-chk-%'`, w.OrderNumber); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.Sweep(ctx); err != nil || n < 1 {
+		t.Fatalf("sweep %d %v", n, err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.orders WHERE number = $1 AND status = 'cancelled'`, w.OrderNumber); n != 1 {
+		t.Fatal("the unpaid order is let go")
+	}
+	if n := r.num(t, `SELECT available FROM catalog_public.variants_v2 WHERE id = $1::uuid`, ready); n != 1 {
+		t.Fatal("its piece is back on sale")
+	}
+	// A payment arriving after that is taken back in full.
+	d, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"})
+	if err != nil || !d.Refunded {
+		t.Fatalf("late payment %+v %v", d, err)
+	}
+}
