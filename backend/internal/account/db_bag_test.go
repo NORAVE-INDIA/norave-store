@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"testing"
 	"time"
 
@@ -131,5 +132,24 @@ func TestDBAGuestBagBecomesTheAccountsAndItsKeyStopsOpeningIt(t *testing.T) {
 	if err := r.pool.QueryRow(ctx, `SELECT count(DISTINCT b.id), count(l.id) FROM commerce.bags b LEFT JOIN commerce.bag_lines l ON l.bag_id = b.id
 		WHERE b.customer_id = $1::uuid`, who.CustomerID).Scan(&bags, &lines); err != nil || bags != 1 || lines != 3 {
 		t.Fatalf("account bags = %d with %d lines, %v (want 1 with 3)", bags, lines, err)
+	}
+}
+
+func TestDBARefusedChangeKeepsTheMergeThatCameFirst(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	who, _ := r.signIn(t, "keep", r.email("keep"))
+	svc := &bag.Service{Store: bag.PGStore{Pool: r.pool}, Now: time.Now,
+		Who: func(context.Context, string) (string, error) { return who.CustomerID, nil }}
+	key := r.guestBag(t, map[string]int{"dddddddd-0000-4000-8000-000000000006": 2})
+	// The first call after signing in is a change the store refuses (a line that is not there).
+	if _, err := svc.Remove(ctx, bag.Change{Key: key, Session: "signed-in"}, "dddddddd-0000-4000-8000-0000000000ff"); !errors.Is(err, bag.ErrNotFound) {
+		t.Fatalf("remove = %v", err)
+	}
+	// The guest bag still joined the account.
+	var lines int
+	if err := r.pool.QueryRow(ctx, `SELECT count(l.id) FROM commerce.bags b JOIN commerce.bag_lines l ON l.bag_id = b.id
+		WHERE b.customer_id = $1::uuid`, who.CustomerID).Scan(&lines); err != nil || lines != 1 {
+		t.Fatalf("account lines = %d, %v (want 1)", lines, err)
 	}
 }

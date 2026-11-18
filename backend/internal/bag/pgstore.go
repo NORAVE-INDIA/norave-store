@@ -83,10 +83,14 @@ func (t pgTx) LockAccount(ctx context.Context, customer string) error {
 	return nil
 }
 
-func (t pgTx) AccountBag(ctx context.Context, customer string) (string, bool, error) {
+func (t pgTx) DropExpiredAccountBag(ctx context.Context, customer string) error {
 	if err := t.q.DropExpiredAccountBag(ctx, uid(customer)); err != nil {
-		return "", false, fmt.Errorf("let go of an old account bag: %w", err)
+		return fmt.Errorf("let go of an old account bag: %w", err)
 	}
+	return nil
+}
+
+func (t pgTx) AccountBag(ctx context.Context, customer string) (string, bool, error) {
 	id, err := t.q.GetAccountBag(ctx, uid(customer))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil

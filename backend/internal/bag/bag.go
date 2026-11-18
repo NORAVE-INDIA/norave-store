@@ -151,8 +151,10 @@ type Tx interface {
 	NewBag(ctx context.Context, hash []byte, visit string, expires time.Time) (string, error)
 	// LockAccount holds the account's bag for this transaction (two tabs at once make one bag).
 	LockAccount(ctx context.Context, customer string) error
-	// AccountBag finds the account's bag, letting go of one past its 30 days.
+	// AccountBag finds the account's bag while it has not run out.
 	AccountBag(ctx context.Context, customer string) (id string, ok bool, err error)
+	// DropExpiredAccountBag lets go of an account's bag past its 30 days, before a new one is made.
+	DropExpiredAccountBag(ctx context.Context, customer string) error
 	NewAccountBag(ctx context.Context, customer, visit string, expires time.Time) (string, error)
 	AdoptBag(ctx context.Context, bag, customer string) (bool, error)
 	DeleteBag(ctx context.Context, bag string) error
@@ -289,9 +291,14 @@ func (s *Service) Get(ctx context.Context, c Change) (Bag, error) {
 	if customer == "" && !keyRe.MatchString(c.Key) {
 		return Show(nil), nil
 	}
+	full, err := s.settle(ctx, c.Key, customer)
+	if err != nil {
+		return Bag{}, err
+	}
 	var out Bag
 	err = s.Store.InTx(ctx, func(tx Tx) error {
 		f, err := s.find(ctx, tx, c.Key, customer, "", time.Time{}, false)
+		f.mergeFull = full
 		if err != nil || f.id == "" {
 			out = f.wrap(Show(nil))
 			return err
@@ -309,6 +316,10 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 		return Bag{}, ErrBadRequest
 	}
 	customer, err := s.account(ctx, c)
+	if err != nil {
+		return Bag{}, err
+	}
+	full, err := s.settle(ctx, c.Key, customer)
 	if err != nil {
 		return Bag{}, err
 	}
@@ -340,6 +351,7 @@ func (s *Service) Add(ctx context.Context, c Change, variantID string, quantity 
 		if err != nil {
 			return err
 		}
+		f.mergeFull = full
 		id := f.id
 		if err := roomFor(ctx, tx, id, variantID); err != nil {
 			return err
@@ -448,6 +460,10 @@ func (s *Service) change(ctx context.Context, c Change, lineID string, edit func
 	if customer == "" && !keyRe.MatchString(c.Key) {
 		return Bag{}, ErrNotFound
 	}
+	full, err := s.settle(ctx, c.Key, customer)
+	if err != nil {
+		return Bag{}, err
+	}
 	now := s.now()
 	var (
 		out Bag
@@ -458,6 +474,7 @@ func (s *Service) change(ctx context.Context, c Change, lineID string, edit func
 		if err != nil {
 			return err
 		}
+		f.mergeFull = full
 		bag := f.id
 		if bag == "" {
 			return ErrNotFound
@@ -521,21 +538,56 @@ func (f found) wrap(b Bag) Bag {
 	return b
 }
 
-// find gives the bag for a request. A guest's bag is found by its key, or made (with a new key) when create is set.
-// A signed in shopper's bag is the account's: a guest bag on the device becomes it when the account has none, or
-// joins it (merge). The account is locked first, so two tabs at once end with one bag.
-func (s *Service) find(ctx context.Context, tx Tx, key, customer, visit string, now time.Time, create bool) (found, error) {
-	var guest string
-	if keyRe.MatchString(key) {
-		id, ok, err := tx.BagByKey(ctx, HashKey(key))
+// settle joins a guest bag still on a signed in shopper's device to the account's bag, in its own transaction, so a
+// change refused afterwards never undoes it. The guest bag becomes the account's when the account has none, or is
+// merged into it. full says the merge left pieces out. Nothing to do for a guest or a device with no guest bag.
+func (s *Service) settle(ctx context.Context, key, customer string) (full bool, err error) {
+	if customer == "" || !keyRe.MatchString(key) {
+		return false, nil
+	}
+	err = s.Store.InTx(ctx, func(tx Tx) error {
+		guest, ok, err := tx.BagByKey(ctx, HashKey(key))
+		if err != nil || !ok {
+			return err
+		}
+		if err := tx.LockAccount(ctx, customer); err != nil {
+			return err
+		}
+		own, ok, err := tx.AccountBag(ctx, customer)
 		if err != nil {
-			return found{}, err
+			return err
 		}
 		if ok {
-			guest = id
+			full, err = merge(ctx, tx, guest, own)
+			return err
 		}
-	}
+		if err := tx.DropExpiredAccountBag(ctx, customer); err != nil {
+			return err
+		}
+		adopted, err := tx.AdoptBag(ctx, guest, customer)
+		if err == nil && adopted {
+			slog.InfoContext(ctx, "A bag joined an account")
+		}
+		return err
+	})
+	return full, err
+}
+
+// find gives the bag for a request. A guest's bag is found by its key, or made (with a new key) when create is set. A
+// signed in shopper's bag is the account's (settle has already brought in any guest bag on the device); a change that
+// may make it holds the account first, so two tabs at once end with one bag. A plain read takes no lock.
+func (s *Service) find(ctx context.Context, tx Tx, key, customer, visit string, now time.Time, create bool) (found, error) {
 	if customer == "" {
+		var guest string
+		if keyRe.MatchString(key) {
+			id, ok, err := tx.BagByKey(ctx, HashKey(key))
+			if err != nil {
+				return found{}, err
+			}
+			if ok {
+				guest = id
+			}
+		}
 		if guest != "" || !create {
 			return found{id: guest}, nil
 		}
@@ -546,38 +598,20 @@ func (s *Service) find(ctx context.Context, tx Tx, key, customer, visit string, 
 		id, err := tx.NewBag(ctx, HashKey(made), visit, now.Add(KeepFor))
 		return found{id: id, made: made}, err
 	}
-	f := found{account: true}
-	if err := tx.LockAccount(ctx, customer); err != nil {
-		return found{}, err
+	if create {
+		if err := tx.LockAccount(ctx, customer); err != nil {
+			return found{}, err
+		}
 	}
 	own, ok, err := tx.AccountBag(ctx, customer)
-	if err != nil {
+	if err != nil || ok || !create {
+		return found{id: own, account: true}, err
+	}
+	if err := tx.DropExpiredAccountBag(ctx, customer); err != nil {
 		return found{}, err
 	}
-	switch {
-	case ok && guest != "":
-		f.id = own
-		if f.mergeFull, err = merge(ctx, tx, guest, own); err != nil {
-			return found{}, err
-		}
-	case ok:
-		f.id = own
-	case guest != "":
-		adopted, err := tx.AdoptBag(ctx, guest, customer)
-		if err != nil {
-			return found{}, err
-		}
-		if adopted {
-			f.id = guest
-			slog.InfoContext(ctx, "A bag joined an account")
-		}
-	}
-	if f.id == "" && create {
-		if f.id, err = tx.NewAccountBag(ctx, customer, visit, now.Add(KeepFor)); err != nil {
-			return found{}, err
-		}
-	}
-	return f, nil
+	own, err = tx.NewAccountBag(ctx, customer, visit, now.Add(KeepFor))
+	return found{id: own, account: true}, err
 }
 
 // merge moves a guest bag's pieces into the account's bag and removes the guest bag. The same piece in both keeps the

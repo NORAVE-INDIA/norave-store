@@ -42,9 +42,14 @@ WHERE t.token_hash = sqlc.arg(token_hash)::bytea AND t.expires_at > now() AND c.
 
 -- name: GetCustomerByID :one
 -- S8b-3. The signed in shopper, for a one tap join with the account (the session was checked first).
-SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email
+SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email, c.contact_ok
 FROM commerce.customers c
 WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
+
+-- name: AgreeAsShopper :one
+-- S8b-3. A signed in shopper who taps Notify me agrees to be told, as a typed join does. Through the guarded function,
+-- so the time they agreed is kept too.
+SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, NULL, true)::boolean AS updated;
 
 -- name: InsertCustomer :one
 -- Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the

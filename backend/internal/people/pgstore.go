@@ -113,7 +113,16 @@ func (t pgTx) PersonByID(ctx context.Context, id string) (Person, bool, error) {
 	if err != nil {
 		return Person{}, false, fmt.Errorf("find signed in person: %w", err)
 	}
-	return person(row.ID, row.Phone, row.Email), true, nil
+	p := person(row.ID, row.Phone, row.Email)
+	p.ContactOK = row.ContactOk
+	return p, true, nil
+}
+
+func (t pgTx) AgreeAsShopper(ctx context.Context, sessionHash []byte) error {
+	if _, err := t.q.AgreeAsShopper(ctx, sessionHash); err != nil {
+		return fmt.Errorf("record agreement: %w", err)
+	}
+	return nil
 }
 
 func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Person, bool, error) {

@@ -202,12 +202,22 @@ describe("the bag with accounts", () => {
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
   });
 
-  it("says when signing in left some pieces from this device out", async () => {
+  it("says once, even later, when signing in left some pieces from this device out", async () => {
     document.cookie = "nv_bh=1";
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => answer({ ...bagOf([line()]), merge_full: true })));
-    render(<Page />);
+    // Only the first read (the header's, on page load) says so; the drawer reads the bag again when it opens.
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(answer({ ...bagOf([line()]), merge_full: true }))
+      .mockImplementation(async () => answer(bagOf([line()])));
+    vi.stubGlobal("fetch", f);
+    const first = render(<Page />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
     expect(await screen.findByRole("status")).toHaveTextContent("Some pieces from this device could not be added.");
+    first.unmount();
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    await screen.findByRole("dialog");
+    expect(screen.queryByText(/Some pieces from this device could not be added/)).toBeNull();
   });
 
   it("shows no price for a piece that is gone, and no dispatch day when the batch has none", async () => {

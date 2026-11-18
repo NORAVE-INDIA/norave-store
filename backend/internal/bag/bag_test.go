@@ -45,7 +45,8 @@ func (f *fake) BagByKey(_ context.Context, h []byte) (string, bool, error) {
 	}
 	return id, true, nil
 }
-func (f *fake) LockAccount(context.Context, string) error { return nil }
+func (f *fake) LockAccount(context.Context, string) error           { return nil }
+func (f *fake) DropExpiredAccountBag(context.Context, string) error { return nil }
 func (f *fake) AccountBag(_ context.Context, customer string) (string, bool, error) {
 	for id, c := range f.owner {
 		if c == customer {

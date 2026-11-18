@@ -11,6 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const agreeAsShopper = `-- name: AgreeAsShopper :one
+SELECT commerce.update_shopper($1::bytea, NULL, true)::boolean AS updated
+`
+
+// S8b-3. A signed in shopper who taps Notify me agrees to be told, as a typed join does. Through the guarded function,
+// so the time they agreed is kept too.
+func (q *Queries) AgreeAsShopper(ctx context.Context, tokenHash []byte) (bool, error) {
+	row := q.db.QueryRow(ctx, agreeAsShopper, tokenHash)
+	var updated bool
+	err := row.Scan(&updated)
+	return updated, err
+}
+
 const findJoinableCollection = `-- name: FindJoinableCollection :one
 SELECT c.id,
        NOT EXISTS (
@@ -83,22 +96,28 @@ func (q *Queries) GetCustomerByEmail(ctx context.Context, email string) (GetCust
 }
 
 const getCustomerByID = `-- name: GetCustomerByID :one
-SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email
+SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email, c.contact_ok
 FROM commerce.customers c
 WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
 `
 
 type GetCustomerByIDRow struct {
-	ID    pgtype.UUID `json:"id"`
-	Phone *string     `json:"phone"`
-	Email string      `json:"email"`
+	ID        pgtype.UUID `json:"id"`
+	Phone     *string     `json:"phone"`
+	Email     string      `json:"email"`
+	ContactOk bool        `json:"contact_ok"`
 }
 
 // S8b-3. The signed in shopper, for a one tap join with the account (the session was checked first).
 func (q *Queries) GetCustomerByID(ctx context.Context, id pgtype.UUID) (GetCustomerByIDRow, error) {
 	row := q.db.QueryRow(ctx, getCustomerByID, id)
 	var i GetCustomerByIDRow
-	err := row.Scan(&i.ID, &i.Phone, &i.Email)
+	err := row.Scan(
+		&i.ID,
+		&i.Phone,
+		&i.Email,
+		&i.ContactOk,
+	)
 	return i, err
 }
 

@@ -14,7 +14,7 @@ import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { useSignedIn } from "../account/use-signed-in";
-import { useBag, useBagActions, useBagUi } from "./bag-provider";
+import { MERGE_FULL, useBag, useBagActions, useBagUi } from "./bag-provider";
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const WIDE = "(min-width: 768px)";
@@ -88,11 +88,7 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
           {problem}
         </p>
       ) : null}
-      {data?.merge_full ? (
-        <p role="status" className="border-b border-border px-6 py-3 text-sm text-foreground">
-          Some pieces from this device could not be added. Your bag holds 20 different pieces at most.
-        </p>
-      ) : null}
+      <MergeNote />
       {isPending ? (
         <BagSkeleton />
       ) : lines.length === 0 ? (
@@ -136,6 +132,33 @@ export function BagSkeleton() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Said once after signing in joined this device's bag to the account's and some pieces did not fit (20 at most).
+ * Read when the drawer opens and cleared at once, so it is shown for this opening only.
+ */
+function MergeNote() {
+  const [show] = useState(() => {
+    try {
+      return window.localStorage.getItem(MERGE_FULL) === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem(MERGE_FULL);
+    } catch {
+      // Nothing to clear when storage is refused.
+    }
+  }, []);
+  if (!show) return null;
+  return (
+    <p role="status" className="border-b border-border px-6 py-3 text-sm text-foreground">
+      Some pieces from this device could not be added. Your bag holds 20 different pieces at most.
+    </p>
   );
 }
 

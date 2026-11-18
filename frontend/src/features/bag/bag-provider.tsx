@@ -67,8 +67,20 @@ async function send(method: string, path: string, body?: unknown): Promise<Bag> 
   }
   const parsed = bagSchema.safeParse(json);
   if (!parsed.success) throw new Error(TRY_AGAIN);
+  // Signing in left pieces from this device out: kept until the drawer has said so, because the read that merged may
+  // be the header's, long before the shopper opens the bag.
+  if (parsed.data.merge_full) {
+    try {
+      window.localStorage.setItem(MERGE_FULL, "1");
+    } catch {
+      // Storage refused (a private window): the drawer may then miss the note, which only costs the words.
+    }
+  }
   return parsed.data;
 }
+
+/** Remembers, until the drawer shows it, that signing in left some of this device's pieces out. */
+export const MERGE_FULL = "nv-bag-merge-full";
 
 /**
  * The bag, rechecked by the store. Empty until this browser has one. It is read again when the shopper comes back to

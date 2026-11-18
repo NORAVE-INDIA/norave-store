@@ -82,11 +82,12 @@ type List struct {
 	Open bool // a product in Notify me, or a collection with nothing to reserve or buy
 }
 
-// Person is a customer row as the join reads it.
+// Person is a customer row as the join reads it. ContactOK is read only for a signed in shopper (S8b-3).
 type Person struct {
-	ID    string
-	Phone string
-	Email string
+	ID        string
+	Phone     string
+	Email     string
+	ContactOK bool
 }
 
 // Tx is the work of one join, inside one transaction.
@@ -96,6 +97,8 @@ type Tx interface {
 	PersonByToken(ctx context.Context, hash []byte) (Person, bool, error)
 	// PersonByID is the signed in shopper (S8b-3).
 	PersonByID(ctx context.Context, id string) (Person, bool, error)
+	// AgreeAsShopper records that the signed in shopper holding this session agreed to be told (S8b-3).
+	AgreeAsShopper(ctx context.Context, sessionHash []byte) error
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
@@ -236,6 +239,13 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			person = p
 			if c, ok := ParseContact(p.Email); ok {
 				out.Contact = c.Masked()
+			}
+			// Tapping Notify me is agreeing to be told, as typing a contact is: without it Mission Control would never
+			// tell them when the list opens.
+			if !p.ContactOK {
+				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session)); err != nil {
+					return err
+				}
 			}
 		} else if person, created, err = s.person(ctx, tx, hasTyped, typed, token, visit); err != nil {
 			return err

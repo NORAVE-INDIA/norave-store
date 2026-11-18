@@ -4,7 +4,8 @@ import { z } from "zod";
 import { COOKIE, cookieBase, randomId, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
 import { PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
 import { ACCOUNT_COOKIE, ACCOUNT_MARK, ACCOUNT_S, CODE_COOKIE, CODE_COOKIE_PATH, FLOW_S, TOKEN } from "@/lib/api/account";
-import { BAG_COOKIE, BAG_MARK, BAG_S } from "@/lib/api/bag";
+import { BAG_COOKIE, BAG_MARK } from "@/lib/api/bag";
+import { keepBagMark } from "@/lib/bag-server";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -68,7 +69,7 @@ export async function keepSession(token: string) {
   const jar = await cookies();
   jar.set(ACCOUNT_COOKIE, token, { ...cookieBase(), maxAge: ACCOUNT_S });
   jar.set(ACCOUNT_MARK, randomId().replace(/[^a-z0-9]/gi, "").slice(0, 12).toLowerCase(), { ...cookieBase(false), maxAge: ACCOUNT_S });
-  jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
+  keepBagMark(jar);
 }
 
 /**

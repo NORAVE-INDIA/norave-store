@@ -11,6 +11,13 @@ import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 const NO_STORE = { "cache-control": "no-store" };
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
+type Jar = Awaited<ReturnType<typeof cookies>>;
+
+/** Keeps the readable bag mark, so the page reads the bag (the one place its name and life are set). */
+export function keepBagMark(jar: Jar) {
+  jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
+}
+
 /** A plain refusal in the store's error envelope. */
 export function bagFail(status: number, code: string, message: string) {
   return NextResponse.json({ error: { code, message } }, { status, headers: NO_STORE });
@@ -56,14 +63,14 @@ export async function callBag(request: NextRequest, method: "GET" | "POST" | "PA
   if (account === true) {
     // The account's bag: the guest key is no longer needed, and the mark keeps the page reading the bag.
     jar.delete(BAG_COOKIE);
-    jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
+    keepBagMark(jar);
     return NextResponse.json(bag, { headers: NO_STORE });
   }
   const kept = typeof made === "string" && BAG_KEY.test(made) ? made : method !== "GET" && BAG_KEY.test(key) ? key : "";
   // A change keeps the bag 30 more days on the server; the cookie and the page's mark follow.
   if (kept) {
     jar.set(BAG_COOKIE, kept, { ...cookieBase(), maxAge: BAG_S });
-    jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
+    keepBagMark(jar);
   }
   return NextResponse.json(bag, { headers: NO_STORE });
 }

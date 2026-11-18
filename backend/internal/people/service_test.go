@@ -24,6 +24,7 @@ type fakeStore struct {
 	links   map[string]string
 	visits  map[string]bool
 	txCount int
+	agreed  []string // session hashes that agreed to be told
 }
 
 func newFake() *fakeStore {
@@ -57,6 +58,10 @@ func (f *fakeStore) PersonByToken(_ context.Context, h []byte) (Person, bool, er
 		}
 	}
 	return Person{}, false, nil
+}
+func (f *fakeStore) AgreeAsShopper(_ context.Context, h []byte) error {
+	f.agreed = append(f.agreed, string(h))
+	return nil
 }
 func (f *fakeStore) PersonByID(_ context.Context, id string) (Person, bool, error) {
 	for _, p := range f.people {
@@ -340,6 +345,14 @@ func TestSignedInJoinsInOneTapWithTheAccount(t *testing.T) {
 	}
 	if !f.joins["u-acctproductp1"] || len(f.tokens) != 0 || len(f.links) != 0 {
 		t.Errorf("joins %v, tokens %v, links %v", f.joins, f.tokens, f.links)
+	}
+	// Tapping Notify me records that the shopper agreed to be told; someone who already agreed is left as is.
+	if len(f.agreed) != 1 || f.agreed[0] != string(HashToken("good-session")) {
+		t.Errorf("agreed %v", f.agreed)
+	}
+	f.people["acct"] = Person{ID: "u-acct", Email: "ranch@example.com", ContactOK: true}
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Session: "good-session"}); err != nil || len(f.agreed) != 1 {
+		t.Errorf("already agreed: %v, agreed %v", err, f.agreed)
 	}
 	// A session that is not signed in asks for a contact, as before.
 	if _, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Session: "stale"}); !errors.Is(err, ErrContactNeeded) {
