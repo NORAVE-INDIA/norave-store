@@ -134,6 +134,23 @@ func (q *Queries) OrderLinesForShopper(ctx context.Context, orderID pgtype.UUID)
 	return items, nil
 }
 
+const orderMailHead = `-- name: OrderMailHead :one
+SELECT o.number, o.email::text AS email FROM commerce.orders o WHERE o.id = $1::uuid
+`
+
+type OrderMailHeadRow struct {
+	Number string `json:"number"`
+	Email  string `json:"email"`
+}
+
+// Where an order's email goes: the email it was placed with.
+func (q *Queries) OrderMailHead(ctx context.Context, id pgtype.UUID) (OrderMailHeadRow, error) {
+	row := q.db.QueryRow(ctx, orderMailHead, id)
+	var i OrderMailHeadRow
+	err := row.Scan(&i.Number, &i.Email)
+	return i, err
+}
+
 const shopperOrders = `-- name: ShopperOrders :many
 
 SELECT o.number, o.status, o.total_paise, o.is_test, coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,

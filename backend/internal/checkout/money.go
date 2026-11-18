@@ -111,6 +111,7 @@ func (s *Service) paid(ctx context.Context, c Capture) (Done, error) {
 	switch r.Outcome {
 	case OutcomePaid:
 		slog.InfoContext(ctx, "Order paid", "order", r.Number, "amount_paise", r.Amount, "method", c.Method, "engine", r.Engine, "mode", r.Mode)
+		s.notify(ctx, r.OrderID, MailPaid)
 		return Done{OrderNumber: r.Number, Paid: true}, nil
 	case OutcomeAlready:
 		return Done{OrderNumber: r.Number, Paid: true}, nil
@@ -120,6 +121,7 @@ func (s *Service) paid(ctx context.Context, c Capture) (Done, error) {
 		// The refund row stays pending and is sent again; the shopper is told it is on its way.
 		slog.ErrorContext(ctx, "The automatic refund could not be sent yet", "order", r.Number, "error", err)
 	}
+	s.notify(ctx, r.OrderID, MailUnfilled)
 	return Done{OrderNumber: r.Number, Refunded: true}, nil
 }
 

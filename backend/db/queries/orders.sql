@@ -34,3 +34,7 @@ FROM commerce.order_lines l
 LEFT JOIN catalog_public.batches_v1 b ON b.id = l.batch_id
 WHERE l.order_id = sqlc.arg(order_id)::uuid
 ORDER BY l.id;
+
+-- name: OrderMailHead :one
+-- Where an order's email goes: the email it was placed with.
+SELECT o.number, o.email::text AS email FROM commerce.orders o WHERE o.id = sqlc.arg(id)::uuid;

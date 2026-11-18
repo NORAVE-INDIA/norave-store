@@ -2,6 +2,7 @@ package checkout
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,5 +75,32 @@ func TestLinePromise(t *testing.T) {
 	}
 	if got := linePromise(0, pgtype.Date{}); got != "Leaves us once the batch is made" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestRupees(t *testing.T) {
+	for paise, want := range map[int64]string{49900: "₹499", 249900: "₹2,499", 12345678: "₹1,23,456.78", 100000000: "₹10,00,000"} {
+		if got := rupees(paise); got != want {
+			t.Errorf("rupees(%d) = %q, want %q", paise, got, want)
+		}
+	}
+}
+
+func TestOrderLetter(t *testing.T) {
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Total: 299900}, Lines: []OrderPiece{
+		{Name: "Felt <Hat>", Size: "M", Quantity: 1, Total: 299900, Preorder: true, BatchNo: 1, Pieces: []int{7}, Promise: "Batch 01, leaves us by 12 Dec 2026"},
+	}}
+	l := orderLetter("a@b.test", o, MailPaid, "https://norave.in/")
+	if l.Subject != "Order NRV-1001 confirmed" || !strings.Contains(l.Text, "Piece 07 of Batch 01") || !strings.Contains(l.Text, "https://norave.in/orders/NRV-1001") {
+		t.Fatalf("paid letter wrong:\n%s", l.Text)
+	}
+	if strings.Contains(l.HTML, "<Hat>") || !strings.Contains(l.HTML, "Felt &lt;Hat&gt;") {
+		t.Fatal("product names must be escaped in the HTML")
+	}
+	if strings.Contains(l.Text, "—") || strings.Contains(l.HTML, "—") {
+		t.Fatal("no em dashes in emails")
+	}
+	if got := orderLetter("a@b.test", o, MailUnfilled, "").Subject; got != "Your order NRV-1001 could not be filled" {
+		t.Fatalf("unfilled subject %q", got)
 	}
 }

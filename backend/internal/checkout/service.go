@@ -176,6 +176,14 @@ type Service struct {
 	Pick func(ctx context.Context, s payments.Secrets) (payments.Engine, error)
 	// RazorpayBase points Razorpay calls at a fake in tests; empty is Razorpay itself.
 	RazorpayBase string
+	// Notify sends an order email (MailPaid, MailUnfilled, MailCancelled) in the background; nil sends none.
+	Notify func(ctx context.Context, orderID, kind string)
+}
+
+func (s *Service) notify(ctx context.Context, orderID, kind string) {
+	if s.Notify != nil {
+		s.Notify(ctx, orderID, kind)
+	}
 }
 
 // keys is Razorpay with the saved keys, nil when none are saved.

@@ -34,7 +34,12 @@ func (s *Service) Refund(ctx context.Context, orderID, reason, actor string) (Re
 	if err := s.Store.CancelPaid(ctx, orderID, strings.TrimSpace(reason)); err != nil {
 		return RefundRow{}, err
 	}
-	return s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
+	row, err := s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
+	if row.Created {
+		// The first Cancel and refund tells the shopper; a repeat from Mission Control finds the same refund and stays quiet.
+		s.notify(ctx, orderID, MailCancelled)
+	}
+	return row, err
 }
 
 // refund writes the refund row (one live refund per payment) and sends it to the engine.
