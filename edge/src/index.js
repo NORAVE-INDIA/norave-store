@@ -44,6 +44,13 @@ export default {
       return new Response("This site is being set up. Please try again soon.", { status: 503 });
     }
     const url = new URL(request.url);
+    // One address for the store (production only): www and plain http move to https://norave.in, so search engines
+    // see one site and every visit is encrypted. 308 keeps a form's method and body; pages get the classic 301.
+    if (env.CANONICAL_HOST && (url.hostname !== env.CANONICAL_HOST || url.protocol !== "https:")) {
+      const target = `https://${env.CANONICAL_HOST}${url.pathname}${url.search}`;
+      const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
+      return new Response(null, { status, headers: { location: target } });
+    }
     if (isBlockedPath(url.pathname)) return new Response("Not found", { status: 404 });
     const upstreamBase = isApiPath(url.pathname) ? env.API_ORIGIN : env.WEB_ORIGIN;
     const upstream = new URL(url.pathname + url.search, upstreamBase);
