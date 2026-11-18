@@ -152,7 +152,9 @@ func (f *fakeStore) SetRefund(_ context.Context, _, status, prov string) error {
 	return nil
 }
 func (f *fakeStore) SetRefundByProvider(context.Context, string, string) error { return nil }
-func (f *fakeStore) EventSeen(_ context.Context, _, id string) (bool, error)  { return f.events[id], nil }
+func (f *fakeStore) EventSeen(_ context.Context, _, id string) (bool, error) {
+	return f.events[id], nil
+}
 func (f *fakeStore) RecordEvent(_ context.Context, _, id, _ string) error {
 	f.events[id] = true
 	return nil
@@ -207,7 +209,9 @@ func TestPay(t *testing.T) {
 	t.Run("switch unreadable", func(t *testing.T) {
 		f := newFake()
 		s := newService(f)
-		s.Pick = func(context.Context, payments.Secrets) (payments.Engine, error) { return payments.Engine{}, errors.New("db down") }
+		s.Pick = func(context.Context, payments.Secrets) (payments.Engine, error) {
+			return payments.Engine{}, errors.New("db down")
+		}
 		if _, err := s.Pay(ctx, "alice", good); !errors.Is(err, ErrUnavailable) || len(f.orders) != 0 {
 			t.Fatalf("%v, orders %d", err, len(f.orders))
 		}

@@ -165,6 +165,7 @@ var (
 	provRe  = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 	signRe  = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 	eventRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}$`)
+	actorRe = regexp.MustCompile(`^mc:[0-9a-f-]{36}$`)
 )
 
 func randomID(prefix string) (string, error) {
