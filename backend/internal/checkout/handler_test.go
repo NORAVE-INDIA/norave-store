@@ -15,6 +15,7 @@ func router(h *Handler) http.Handler {
 	r := chi.NewRouter()
 	r.Route("/v1", func(r chi.Router) { Routes(r, h) })
 	r.Route("/internal/v1", func(r chi.Router) { InternalRoutes(r, h) })
+	r.Route("/hooks/v1", func(r chi.Router) { HookRoutes(r, h) })
 	return r
 }
 
@@ -32,7 +33,7 @@ func TestHandlerRefusals(t *testing.T) {
 		{"checkout signed out", "GET", "/v1/checkout/", "", nil, 401, "SIGNED_OUT"},
 		{"pay with unknown field", "POST", "/v1/checkout/pay", `{"address_id":"x","key":"k","total_paise":1,"price":1}`, map[string]string{SessionHeader: "alice"}, 400, "BAD_JSON"},
 		{"pay with a short key", "POST", "/v1/checkout/pay", `{"address_id":"` + addrID + `","key":"short","total_paise":1}`, map[string]string{SessionHeader: "alice"}, 400, "BAD_REQUEST"},
-		{"webhook unsigned", "POST", "/v1/payments/razorpay/webhook", `{"event":"payment.captured"}`, map[string]string{"X-Razorpay-Event-Id": "evt_1"}, 400, "INVALID_SIGNATURE"},
+		{"webhook unsigned", "POST", "/hooks/v1/razorpay", `{"event":"payment.captured"}`, map[string]string{"X-Razorpay-Event-Id": "evt_1"}, 400, "INVALID_SIGNATURE"},
 		{"refund unsigned", "POST", "/internal/v1/orders/" + orderID + "/refund", `{"reason":"x","actor":"mc:00000000-0000-0000-0000-000000000000"}`, nil, 401, "INVALID_SIGNATURE"},
 	}
 	for _, c := range cases {

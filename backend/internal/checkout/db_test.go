@@ -144,7 +144,7 @@ func (r *dbRig) shopper(t *testing.T, name string, lines map[string]int) (token,
 }
 
 func (r *dbRig) service() *Service {
-	return &Service{Store: PGStore{Pool: r.pool}, HashToken: sha256Of}
+	return &Service{Store: PGStore{Pool: r.pool}, HashToken: sha256Of, AllowSimulator: true}
 }
 
 func (r *dbRig) num(t *testing.T, sql string, args ...any) int {

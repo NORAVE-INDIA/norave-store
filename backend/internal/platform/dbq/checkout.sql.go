@@ -134,6 +134,19 @@ func (q *Queries) CheckoutShopper(ctx context.Context, tokenHash []byte) (Checko
 	return i, err
 }
 
+const countOpenOrders = `-- name: CountOpenOrders :one
+SELECT count(*)::int FROM commerce.orders
+WHERE customer_id = $1::uuid AND status = 'pending_payment' AND hold_expires_at > now()
+`
+
+// Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock.
+func (q *Queries) CountOpenOrders(ctx context.Context, customerID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countOpenOrders, customerID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertOrder = `-- name: InsertOrder :one
 INSERT INTO commerce.orders (
     customer_id, email, subtotal_paise, shipping_paise, total_paise,
@@ -326,6 +339,17 @@ func (q *Queries) LiveRefundForPayment(ctx context.Context, paymentID pgtype.UUI
 	return i, err
 }
 
+const lockOrderStep = `-- name: LockOrderStep :exec
+SELECT pg_advisory_xact_lock(hashtextextended('order-step:' || $1::uuid::text, 0))
+`
+
+// One money step per order at a time (paid, cancel, refund), so two payments or a payment and the unpaid sweep
+// never act on the same order together. Held until the transaction ends. The status is read again after it.
+func (q *Queries) LockOrderStep(ctx context.Context, orderID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockOrderStep, orderID)
+	return err
+}
+
 const lockPaymentByProviderOrder = `-- name: LockPaymentByProviderOrder :one
 SELECT p.id, p.order_id, p.engine, p.mode, p.status, p.amount_paise, p.provider_payment_id,
        o.number, o.status AS order_status, o.total_paise, o.customer_id, o.email::text AS email
@@ -369,6 +393,26 @@ func (q *Queries) LockPaymentByProviderOrder(ctx context.Context, providerOrderI
 		&i.Email,
 	)
 	return i, err
+}
+
+const lowerBoughtInBag = `-- name: LowerBoughtInBag :exec
+UPDATE commerce.bag_lines l
+SET quantity = l.quantity - ol.quantity, updated_at = now()
+FROM commerce.bags g, commerce.order_lines ol
+WHERE l.bag_id = g.id AND g.customer_id = $1::uuid AND l.options = '{}'::jsonb
+  AND ol.order_id = $2 AND ol.variant_id = l.variant_id AND l.quantity > ol.quantity
+`
+
+type LowerBoughtInBagParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	OrderID    pgtype.UUID `json:"order_id"`
+}
+
+// Once paid, as many pieces as were bought leave the shopper's bag: a line holding more (added while paying) keeps
+// the rest. Lines with options are never the ones bought.
+func (q *Queries) LowerBoughtInBag(ctx context.Context, arg LowerBoughtInBagParams) error {
+	_, err := q.db.Exec(ctx, lowerBoughtInBag, arg.CustomerID, arg.OrderID)
+	return err
 }
 
 const markPaymentCaptured = `-- name: MarkPaymentCaptured :exec
@@ -439,7 +483,8 @@ func (q *Queries) OpenPaymentForOrder(ctx context.Context, orderID pgtype.UUID) 
 }
 
 const orderByIdempotencyKey = `-- name: OrderByIdempotencyKey :one
-SELECT o.id, o.number, o.status, o.total_paise
+SELECT o.id, o.number, o.status, o.total_paise, o.hold_expires_at,
+       coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode
 FROM commerce.orders o
 WHERE o.customer_id = $1::uuid AND o.idempotency_key = $2
 `
@@ -450,13 +495,16 @@ type OrderByIdempotencyKeyParams struct {
 }
 
 type OrderByIdempotencyKeyRow struct {
-	ID         pgtype.UUID `json:"id"`
-	Number     string      `json:"number"`
-	Status     string      `json:"status"`
-	TotalPaise int64       `json:"total_paise"`
+	ID            pgtype.UUID        `json:"id"`
+	Number        string             `json:"number"`
+	Status        string             `json:"status"`
+	TotalPaise    int64              `json:"total_paise"`
+	HoldExpiresAt pgtype.Timestamptz `json:"hold_expires_at"`
+	PayEngine     string             `json:"pay_engine"`
+	PayMode       string             `json:"pay_mode"`
 }
 
-// A second tap of the same Pay finds the order the first one made.
+// A second tap of the same Pay finds the order the first one made, with when its held stock runs out.
 func (q *Queries) OrderByIdempotencyKey(ctx context.Context, arg OrderByIdempotencyKeyParams) (OrderByIdempotencyKeyRow, error) {
 	row := q.db.QueryRow(ctx, orderByIdempotencyKey, arg.CustomerID, arg.IdempotencyKey)
 	var i OrderByIdempotencyKeyRow
@@ -465,6 +513,9 @@ func (q *Queries) OrderByIdempotencyKey(ctx context.Context, arg OrderByIdempote
 		&i.Number,
 		&i.Status,
 		&i.TotalPaise,
+		&i.HoldExpiresAt,
+		&i.PayEngine,
+		&i.PayMode,
 	)
 	return i, err
 }
@@ -495,6 +546,35 @@ func (q *Queries) OrderForRefund(ctx context.Context, id pgtype.UUID) (OrderForR
 		&i.CustomerID,
 		&i.Email,
 		&i.IsTest,
+	)
+	return i, err
+}
+
+const orderNow = `-- name: OrderNow :one
+SELECT o.status, coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode, o.is_test,
+       EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured') AS has_capture
+FROM commerce.orders o
+WHERE o.id = $1
+`
+
+type OrderNowRow struct {
+	Status     string `json:"status"`
+	PayEngine  string `json:"pay_engine"`
+	PayMode    string `json:"pay_mode"`
+	IsTest     bool   `json:"is_test"`
+	HasCapture bool   `json:"has_capture"`
+}
+
+// The order as it is now, read after LockOrderStep.
+func (q *Queries) OrderNow(ctx context.Context, id pgtype.UUID) (OrderNowRow, error) {
+	row := q.db.QueryRow(ctx, orderNow, id)
+	var i OrderNowRow
+	err := row.Scan(
+		&i.Status,
+		&i.PayEngine,
+		&i.PayMode,
+		&i.IsTest,
+		&i.HasCapture,
 	)
 	return i, err
 }
@@ -577,9 +657,9 @@ func (q *Queries) RecordPaymentEvent(ctx context.Context, arg RecordPaymentEvent
 
 const removeBoughtFromBag = `-- name: RemoveBoughtFromBag :exec
 DELETE FROM commerce.bag_lines l
-USING commerce.bags g
-WHERE l.bag_id = g.id AND g.customer_id = $1::uuid
-  AND l.variant_id IN (SELECT ol.variant_id FROM commerce.order_lines ol WHERE ol.order_id = $2)
+USING commerce.bags g, commerce.order_lines ol
+WHERE l.bag_id = g.id AND g.customer_id = $1::uuid AND l.options = '{}'::jsonb
+  AND ol.order_id = $2 AND ol.variant_id = l.variant_id AND l.quantity <= ol.quantity
 `
 
 type RemoveBoughtFromBagParams struct {
@@ -587,7 +667,6 @@ type RemoveBoughtFromBagParams struct {
 	OrderID    pgtype.UUID `json:"order_id"`
 }
 
-// Once paid, the pieces bought leave the shopper's bag. Anything added since stays.
 func (q *Queries) RemoveBoughtFromBag(ctx context.Context, arg RemoveBoughtFromBagParams) error {
 	_, err := q.db.Exec(ctx, removeBoughtFromBag, arg.CustomerID, arg.OrderID)
 	return err
@@ -672,7 +751,8 @@ func (q *Queries) SetLineReservation(ctx context.Context, arg SetLineReservation
 
 const setRefund = `-- name: SetRefund :exec
 UPDATE commerce.refunds
-SET status = $1, provider_refund_id = coalesce($2, provider_refund_id)
+SET status = CASE WHEN status = 'processed' THEN status ELSE $1 END,
+    provider_refund_id = coalesce(provider_refund_id, $2)
 WHERE id = $3
 `
 
@@ -682,33 +762,48 @@ type SetRefundParams struct {
 	ID               pgtype.UUID `json:"id"`
 }
 
+// A refund Razorpay already confirmed (its webhook can arrive first) is never taken back to pending.
 func (q *Queries) SetRefund(ctx context.Context, arg SetRefundParams) error {
 	_, err := q.db.Exec(ctx, setRefund, arg.Status, arg.ProviderRefundID, arg.ID)
 	return err
 }
 
-const setRefundByProvider = `-- name: SetRefundByProvider :one
-UPDATE commerce.refunds SET status = $1
-WHERE provider_refund_id = $2 AND status <> $1
-RETURNING id, order_id
+const setRefundByProvider = `-- name: SetRefundByProvider :many
+UPDATE commerce.refunds f
+SET status = CASE WHEN f.status = 'processed' THEN f.status ELSE $1 END,
+    provider_refund_id = coalesce(f.provider_refund_id, $2)
+WHERE f.provider_refund_id = $2
+   OR (f.provider_refund_id IS NULL AND f.status = 'pending'
+       AND f.payment_id IN (SELECT p.id FROM commerce.payments p WHERE p.provider_payment_id = $3))
+RETURNING f.id
 `
 
 type SetRefundByProviderParams struct {
-	Status           string  `json:"status"`
-	ProviderRefundID *string `json:"provider_refund_id"`
+	Status            string  `json:"status"`
+	ProviderRefundID  *string `json:"provider_refund_id"`
+	ProviderPaymentID *string `json:"provider_payment_id"`
 }
 
-type SetRefundByProviderRow struct {
-	ID      pgtype.UUID `json:"id"`
-	OrderID pgtype.UUID `json:"order_id"`
-}
-
-// A refund webhook: Razorpay names its own refund id.
-func (q *Queries) SetRefundByProvider(ctx context.Context, arg SetRefundByProviderParams) (SetRefundByProviderRow, error) {
-	row := q.db.QueryRow(ctx, setRefundByProvider, arg.Status, arg.ProviderRefundID)
-	var i SetRefundByProviderRow
-	err := row.Scan(&i.ID, &i.OrderID)
-	return i, err
+// A refund webhook: found by Razorpay's refund id, or, when it arrives before that id was saved, by its payment's
+// refund still waiting without one. A processed refund is never taken back.
+func (q *Queries) SetRefundByProvider(ctx context.Context, arg SetRefundByProviderParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, setRefundByProvider, arg.Status, arg.ProviderRefundID, arg.ProviderPaymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const staleOrders = `-- name: StaleOrders :many
@@ -733,6 +828,59 @@ func (q *Queries) StaleOrders(ctx context.Context, before pgtype.Timestamptz) ([
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const stuckRefunds = `-- name: StuckRefunds :many
+SELECT f.id, f.order_id, f.payment_id, f.amount_paise, f.reason, f.actor,
+       p.engine, p.mode, coalesce(p.provider_payment_id, '')::text AS provider_payment_id
+FROM commerce.refunds f
+JOIN commerce.payments p ON p.id = f.payment_id
+WHERE f.status = 'pending' AND f.provider_refund_id IS NULL AND f.created_at < $1
+ORDER BY f.created_at
+LIMIT 20
+`
+
+type StuckRefundsRow struct {
+	ID                pgtype.UUID `json:"id"`
+	OrderID           pgtype.UUID `json:"order_id"`
+	PaymentID         pgtype.UUID `json:"payment_id"`
+	AmountPaise       int64       `json:"amount_paise"`
+	Reason            string      `json:"reason"`
+	Actor             string      `json:"actor"`
+	Engine            string      `json:"engine"`
+	Mode              string      `json:"mode"`
+	ProviderPaymentID string      `json:"provider_payment_id"`
+}
+
+// Refunds written but never sent (the engine was down, or the keys were of the other kind): sent again by the sweep.
+func (q *Queries) StuckRefunds(ctx context.Context, before pgtype.Timestamptz) ([]StuckRefundsRow, error) {
+	rows, err := q.db.Query(ctx, stuckRefunds, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StuckRefundsRow{}
+	for rows.Next() {
+		var i StuckRefundsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.PaymentID,
+			&i.AmountPaise,
+			&i.Reason,
+			&i.Actor,
+			&i.Engine,
+			&i.Mode,
+			&i.ProviderPaymentID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

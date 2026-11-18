@@ -47,12 +47,16 @@ type NewOrder struct {
 	SessionKey string
 }
 
-// OrderRef names an order.
+// OrderRef names an order. HoldUntil is when its held Ready to ship pieces are let go.
 type OrderRef struct {
-	ID     string
-	Number string
-	Status string
-	Total  int64
+	ID        string
+	Number    string
+	Status    string
+	Total     int64
+	HoldUntil time.Time
+	// Engine and Mode are what the order was placed to be paid with. Only a payment of the same kind pays it.
+	Engine string
+	Mode   string
 }
 
 // OpenPayment is a payment still waiting for the shopper.
@@ -70,6 +74,8 @@ type Capture struct {
 	ProviderPaymentID string
 	Method            string
 	AmountPaise       int64
+	// Currency is what the engine says was paid in; anything but INR is refunded, never paid.
+	Currency string
 }
 
 // Outcome of the paid step.
@@ -118,7 +124,14 @@ type Store interface {
 	OrderByKey(ctx context.Context, customerID, key string) (OrderRef, bool, error)
 	// CreateOrder writes the order, its lines and holds Ready to ship stock. Not enough stock is ErrBagChanged.
 	CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error)
-	CancelOrder(ctx context.Context, orderID, note string) error
+	// CancelUnpaid lets an order go only while it is still waiting and no money was taken, checked under the
+	// order's lock; it answers false and changes nothing otherwise.
+	CancelUnpaid(ctx context.Context, orderID, note string) (bool, error)
+	// CancelPaid cancels a paid order that is not packed yet, for a refund. Already cancelled is fine; any other
+	// state is ErrCannotRefund.
+	CancelPaid(ctx context.Context, orderID, note string) error
+	// OpenOrders counts the shopper's checkouts still holding pieces.
+	OpenOrders(ctx context.Context, customerID string) (int, error)
 	AddPayment(ctx context.Context, orderID string, engine payments.Engine, providerOrderID string, amount int64) error
 	OpenPayment(ctx context.Context, orderID string) (OpenPayment, bool, error)
 	PaymentOwner(ctx context.Context, providerOrderID string) (customerID, engine string, err error)
@@ -128,21 +141,44 @@ type Store interface {
 	OrderForRefund(ctx context.Context, orderID string) (OrderRef, error)
 	StartRefund(ctx context.Context, orderID, paymentID string, amount int64, reason, actor string) (RefundRow, error)
 	SetRefund(ctx context.Context, refundID, status, providerRefundID string) error
-	SetRefundByProvider(ctx context.Context, providerRefundID, status string) error
+	SetRefundByProvider(ctx context.Context, providerRefundID, providerPaymentID, status string) error
+	StuckRefunds(ctx context.Context, before time.Time) ([]Stuck, error)
 	EventSeen(ctx context.Context, engine, eventID string) (bool, error)
 	RecordEvent(ctx context.Context, engine, eventID, kind string) error
 	StaleOrders(ctx context.Context, before time.Time) ([]string, error)
+}
+
+// Stuck is a refund written but never sent.
+type Stuck struct {
+	OrderID string
+	Reason  string
+	Actor   string
+	Paid    Paid
 }
 
 // Service is checkout. Secrets is nil when STORE_SECRETS_KEY is not set: then only the simulator works.
 type Service struct {
 	Store   Store
 	Secrets payments.Secrets
+	// AllowSimulator lets the store's own test window take orders. Off in production, where a shopper could
+	// otherwise mark an order paid without paying: there, no Razorpay means no checkout.
+	AllowSimulator bool
 	// HashToken turns a session token into the hash the database keeps.
 	HashToken func(string) []byte
 	Now       func() time.Time
 	// Pick chooses the engine; tests replace it.
 	Pick func(ctx context.Context, s payments.Secrets) (payments.Engine, error)
+	// RazorpayBase points Razorpay calls at a fake in tests; empty is Razorpay itself.
+	RazorpayBase string
+}
+
+// keys is Razorpay with the saved keys, nil when none are saved.
+func (s *Service) keys(ctx context.Context) (*payments.Razorpay, error) {
+	rz, err := payments.Keys(ctx, s.Secrets)
+	if rz != nil && s.RazorpayBase != "" {
+		rz.Base = s.RazorpayBase
+	}
+	return rz, err
 }
 
 func (s *Service) now() time.Time {
@@ -153,11 +189,22 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) pick(ctx context.Context) (payments.Engine, error) {
+	pick := payments.Pick
 	if s.Pick != nil {
-		return s.Pick(ctx, s.Secrets)
+		pick = s.Pick
 	}
-	return payments.Pick(ctx, s.Secrets)
+	e, err := pick(ctx, s.Secrets)
+	if err != nil {
+		return payments.Engine{}, err
+	}
+	if e.Name == payments.EngineSimulator && !s.AllowSimulator {
+		return payments.Engine{}, errNoEngine
+	}
+	return e, nil
 }
+
+// errNoEngine is no Razorpay set up where the simulator is not allowed.
+var errNoEngine = errors.New("checkout: no payment engine is set up")
 
 var (
 	keyRe   = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
@@ -277,8 +324,15 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 
 	engine, err := s.pick(ctx)
 	if err != nil {
-		slog.ErrorContext(ctx, "Checkout could not read the payments switch, Pay is refused until it can", "error", err)
+		if !errors.Is(err, errNoEngine) {
+			slog.ErrorContext(ctx, "Checkout could not read the payments switch, Pay is refused until it can", "error", err)
+		}
 		return Window{}, ErrUnavailable
+	}
+	if open, err := s.Store.OpenOrders(ctx, sh.CustomerID); err != nil {
+		return Window{}, err
+	} else if open >= MaxOpenOrders {
+		return Window{}, ErrTooManyOpen
 	}
 	lines, err := s.Store.BagLines(ctx, sh.CustomerID)
 	if err != nil {
@@ -293,8 +347,17 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	}
 	order, err := s.Store.CreateOrder(ctx, NewOrder{
 		Shopper: sh, Address: *addr, Plan: plan, Engine: engine, Key: req.Key,
-		HoldUntil: s.now().Add(HoldFor), SessionKey: "order:" + req.Key,
+		// Holds are counted per shopper, so one account can never hold more than 20 sizes at once.
+		HoldUntil: s.now().Add(HoldFor), SessionKey: "shopper:" + sh.CustomerID,
 	})
+	if errors.Is(err, errDuplicateKey) {
+		// The other tap made the order a moment ago: answer with it.
+		prior, ok, ferr := s.Store.OrderByKey(ctx, sh.CustomerID, req.Key)
+		if ferr != nil || !ok {
+			return Window{}, ErrStartOver
+		}
+		return s.again(ctx, prior, w)
+	}
 	if err != nil {
 		return Window{}, err
 	}
@@ -303,7 +366,7 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	}
 	provider, err := s.openWith(ctx, engine, order)
 	if err != nil {
-		if cerr := s.Store.CancelOrder(ctx, order.ID, "The payment could not be started"); cerr != nil {
+		if _, cerr := s.Store.CancelUnpaid(ctx, order.ID, "The payment could not be started"); cerr != nil {
 			slog.ErrorContext(ctx, "Could not cancel an order whose payment would not start", "order", order.Number, "error", cerr)
 		}
 		return Window{}, ErrUnavailable
@@ -341,18 +404,33 @@ func (s *Service) again(ctx context.Context, prior OrderRef, w Window) (Window, 
 	switch prior.Status {
 	case "pending_payment":
 	case "cancelled":
-		return Window{}, ErrBagChanged
+		return Window{}, ErrStartOver
 	default:
 		w.Paid = true
 		return w, nil
 	}
-	open, ok, err := s.Store.OpenPayment(ctx, prior.ID)
-	if err != nil {
-		return Window{}, err
+	if !prior.HoldUntil.IsZero() && s.now().After(prior.HoldUntil) {
+		// The pieces held for this checkout were let go: paying now could buy a piece already sold.
+		if _, err := s.Store.CancelUnpaid(ctx, prior.ID, "The checkout ran out of time"); err != nil {
+			slog.WarnContext(ctx, "Could not let a timed out checkout go", "order", prior.Number, "error", err)
+		}
+		return Window{}, ErrStartOver
 	}
 	engine, err := s.pick(ctx)
 	if err != nil {
 		return Window{}, ErrUnavailable
+	}
+	if prior.Engine != engine.Name || prior.Mode != engine.Mode {
+		// The payments switch moved since this order was placed. A real order is never paid with test money (and
+		// a test order never takes real money): this checkout ends and a fresh one is made the new way.
+		if _, err := s.Store.CancelUnpaid(ctx, prior.ID, "The way of paying changed during checkout"); err != nil {
+			slog.WarnContext(ctx, "Could not let a checkout go after the payments switch moved", "order", prior.Number, "error", err)
+		}
+		return Window{}, ErrStartOver
+	}
+	open, ok, err := s.Store.OpenPayment(ctx, prior.ID)
+	if err != nil {
+		return Window{}, err
 	}
 	if ok && open.Engine == engine.Name && open.Mode == engine.Mode {
 		w.Engine, w.Test, w.ProviderOrderID = open.Engine, !engine.Live(), open.ProviderOrderID
@@ -407,7 +485,7 @@ func (s *Service) Confirm(ctx context.Context, token string, req ConfirmRequest)
 	if engine != payments.EngineRazorpay {
 		return Done{}, ErrWrongEngine
 	}
-	rz, err := payments.Keys(ctx, s.Secrets)
+	rz, err := s.keys(ctx)
 	if err != nil || rz == nil {
 		return Done{}, ErrUnavailable
 	}
@@ -419,6 +497,10 @@ func (s *Service) Confirm(ctx context.Context, token string, req ConfirmRequest)
 	if err != nil {
 		return Done{}, ErrUnavailable
 	}
+	if p.OrderID != req.ProviderOrderID {
+		slog.WarnContext(ctx, "A payment return named a payment of another order, not marked paid", "provider_order", req.ProviderOrderID)
+		return Done{}, ErrNotPaid
+	}
 	return s.settle(ctx, rz, p)
 }
 
@@ -427,8 +509,13 @@ func (s *Service) settle(ctx context.Context, rz *payments.Razorpay, p payments.
 	if p.Status == "authorized" {
 		captured, err := rz.Capture(ctx, p.ID, p.AmountPaise)
 		if err != nil {
-			slog.ErrorContext(ctx, "Razorpay would not take an authorised payment", "payment", p.ID, "error", err)
-			return Done{}, ErrUnavailable
+			// Taken already (the account captures by itself, or the webhook got there first): read it again.
+			again, ferr := rz.FetchPayment(ctx, p.ID)
+			if ferr != nil || again.Status != "captured" {
+				slog.ErrorContext(ctx, "Razorpay would not take an authorised payment", "payment", p.ID, "error", err)
+				return Done{}, ErrUnavailable
+			}
+			captured = again
 		}
 		p = captured
 	}
@@ -441,7 +528,7 @@ func (s *Service) settle(ctx context.Context, rz *payments.Razorpay, p payments.
 	if p.Status != "captured" {
 		return Done{}, ErrNotPaid
 	}
-	return s.paid(ctx, Capture{ProviderOrderID: p.OrderID, ProviderPaymentID: p.ID, Method: p.Method, AmountPaise: p.AmountPaise})
+	return s.paid(ctx, Capture{ProviderOrderID: p.OrderID, ProviderPaymentID: p.ID, Method: p.Method, AmountPaise: p.AmountPaise, Currency: p.Currency})
 }
 
 // paid runs the paid step and refunds at once when the order could not be filled.
@@ -490,6 +577,9 @@ func (s *Service) Simulate(ctx context.Context, token string, req SimulateReques
 	if engine != payments.EngineSimulator {
 		return Done{}, ErrWrongEngine
 	}
+	if !s.AllowSimulator {
+		return Done{}, ErrUnavailable
+	}
 	payID, err := randomID("sim_pay_")
 	if err != nil {
 		return Done{}, err
@@ -501,13 +591,13 @@ func (s *Service) Simulate(ctx context.Context, token string, req SimulateReques
 		return Done{}, ErrNotPaid
 	}
 	// The amount is the payment's own (0 here means "as recorded"): the simulator never takes a number from the browser.
-	return s.paid(ctx, Capture{ProviderOrderID: req.ProviderOrderID, ProviderPaymentID: payID, Method: "test"})
+	return s.paid(ctx, Capture{ProviderOrderID: req.ProviderOrderID, ProviderPaymentID: payID, Method: "test", Currency: "INR"})
 }
 
 // Webhook handles one Razorpay webhook. A wrong signature is refused before anything is read. Each event is
 // handled once; a repeat after it was handled is ignored, and a repeat of one that failed is tried again.
 func (s *Service) Webhook(ctx context.Context, body []byte, signature, eventID string) error {
-	rz, err := payments.Keys(ctx, s.Secrets)
+	rz, err := s.keys(ctx)
 	if err != nil {
 		return err
 	}
@@ -528,7 +618,7 @@ func (s *Service) Webhook(ctx context.Context, body []byte, signature, eventID s
 	}
 	switch ev.Kind {
 	case "payment.captured":
-		if _, err := s.paid(ctx, Capture{ProviderOrderID: ev.Payment.OrderID, ProviderPaymentID: ev.Payment.ID, Method: ev.Payment.Method, AmountPaise: ev.Payment.AmountPaise}); err != nil && !errors.Is(err, ErrNotFound) {
+		if _, err := s.paid(ctx, Capture{ProviderOrderID: ev.Payment.OrderID, ProviderPaymentID: ev.Payment.ID, Method: ev.Payment.Method, AmountPaise: ev.Payment.AmountPaise, Currency: ev.Payment.Currency}); err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
 	case "payment.authorized":
@@ -541,7 +631,7 @@ func (s *Service) Webhook(ctx context.Context, body []byte, signature, eventID s
 		}
 	case "refund.processed", "refund.failed":
 		status := strings.TrimPrefix(ev.Kind, "refund.")
-		if err := s.Store.SetRefundByProvider(ctx, ev.Refund.ID, status); err != nil {
+		if err := s.Store.SetRefundByProvider(ctx, ev.Refund.ID, ev.Refund.PaymentID, status); err != nil {
 			return err
 		}
 	}
@@ -565,14 +655,12 @@ func (s *Service) Refund(ctx context.Context, orderID, reason, actor string) (Re
 	if !ok {
 		return RefundRow{}, ErrCannotRefund
 	}
-	switch o.Status {
-	case "paid":
-		if err := s.Store.CancelOrder(ctx, orderID, strings.TrimSpace(reason)); err != nil {
-			return RefundRow{}, err
-		}
-	case "cancelled":
-	default:
+	if o.Status != "paid" && o.Status != "cancelled" {
 		return RefundRow{}, ErrCannotRefund
+	}
+	// Checked again under the order's lock: packed in the meantime is refused.
+	if err := s.Store.CancelPaid(ctx, orderID, strings.TrimSpace(reason)); err != nil {
+		return RefundRow{}, err
 	}
 	return s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
 }
@@ -594,12 +682,19 @@ func (s *Service) refund(ctx context.Context, orderID string, p Paid, reason, ac
 		row.Status, row.Provider = "processed", id
 		return row, s.Store.SetRefund(ctx, row.ID, row.Status, id)
 	}
-	rz, err := payments.Keys(ctx, s.Secrets)
+	rz, err := s.keys(ctx)
 	if err != nil || rz == nil || rz.Mode() != p.Mode {
 		// The keys changed since the payment (test keys now, a live payment then): it waits for the right keys.
 		return row, ErrRefundNotReady
 	}
 	out, err := rz.RefundPayment(ctx, p.ProviderPaymentID, p.Amount, row.ID)
+	if errors.Is(err, payments.ErrRefused) {
+		// Refused because it was refunded already (a send whose answer was lost): then it is done, not failed.
+		if again, ferr := rz.FetchPayment(ctx, p.ProviderPaymentID); ferr == nil && again.Status == "refunded" {
+			row.Status = "processed"
+			return row, s.Store.SetRefund(ctx, row.ID, "processed", "")
+		}
+	}
 	switch {
 	case errors.Is(err, payments.ErrRefused):
 		row.Status = "failed"
@@ -621,19 +716,32 @@ func (s *Service) refund(ctx context.Context, orderID string, p Paid, reason, ac
 // StaleAfter is how long after its hold an unpaid order is let go. A payment arriving later is refunded.
 const StaleAfter = 45 * time.Minute
 
-// Sweep cancels orders that were never paid, so their held stock goes back. It answers how many.
+// Sweep cancels orders that were never paid, so their held stock goes back, and sends again any refund that was
+// written but never reached the engine. It answers how many orders it let go.
 func (s *Service) Sweep(ctx context.Context) (int, error) {
+	stuck, err := s.Store.StuckRefunds(ctx, s.now().Add(-2*time.Minute))
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range stuck {
+		if _, err := s.refund(ctx, r.OrderID, r.Paid, r.Reason, r.Actor); err != nil {
+			slog.WarnContext(ctx, "A refund is still waiting to be sent", "order_id", r.OrderID, "error", err)
+		}
+	}
 	ids, err := s.Store.StaleOrders(ctx, s.now().Add(-StaleAfter))
 	if err != nil {
 		return 0, err
 	}
 	n := 0
 	for _, id := range ids {
-		if err := s.Store.CancelOrder(ctx, id, "Payment not received in time"); err != nil {
+		done, err := s.Store.CancelUnpaid(ctx, id, "Payment not received in time")
+		if err != nil {
 			slog.WarnContext(ctx, "Could not let an unpaid order go", "order_id", id, "error", err)
 			continue
 		}
-		n++
+		if done {
+			n++
+		}
 	}
 	return n, nil
 }

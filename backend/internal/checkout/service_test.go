@@ -31,6 +31,8 @@ type fakeStore struct {
 	events    map[string]bool
 	paidSay   PaidResult
 	stale     []string
+	open      int
+	stuck     []Stuck
 }
 
 type fakePay struct {
@@ -73,14 +75,41 @@ func (f *fakeStore) OrderByKey(_ context.Context, _ string, key string) (OrderRe
 	return o, ok, nil
 }
 func (f *fakeStore) CreateOrder(_ context.Context, o NewOrder) (OrderRef, error) {
-	ref := OrderRef{ID: orderID, Number: "NRV-1001", Status: "pending_payment", Total: o.Plan.TotalPaise}
+	ref := OrderRef{ID: orderID, Number: "NRV-1001", Status: "pending_payment", Total: o.Plan.TotalPaise,
+		HoldUntil: o.HoldUntil, Engine: o.Engine.Name, Mode: o.Engine.Mode}
 	f.orders[o.Key] = ref
 	return ref, nil
 }
-func (f *fakeStore) CancelOrder(_ context.Context, id, _ string) error {
+func (f *fakeStore) CancelUnpaid(_ context.Context, id, _ string) (bool, error) {
 	f.cancelled = append(f.cancelled, id)
-	return nil
+	for k, o := range f.orders {
+		if o.ID == id {
+			o.Status = "cancelled"
+			f.orders[k] = o
+		}
+	}
+	return true, nil
 }
+func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
+	for k, o := range f.orders {
+		if o.ID != id {
+			continue
+		}
+		switch o.Status {
+		case "cancelled":
+			return nil
+		case "paid":
+			f.cancelled = append(f.cancelled, id)
+			o.Status = "cancelled"
+			f.orders[k] = o
+			return nil
+		}
+		return ErrCannotRefund
+	}
+	return ErrNotFound
+}
+func (f *fakeStore) OpenOrders(context.Context, string) (int, error)        { return f.open, nil }
+func (f *fakeStore) StuckRefunds(context.Context, time.Time) ([]Stuck, error) { return f.stuck, nil }
 func (f *fakeStore) AddPayment(_ context.Context, _ string, e payments.Engine, prov string, amount int64) error {
 	f.payments[prov] = &fakePay{order: OrderRef{ID: orderID, Number: "NRV-1001", Total: amount}, owner: alice, engine: e.Name, mode: e.Mode, status: "created"}
 	return nil
@@ -151,7 +180,7 @@ func (f *fakeStore) SetRefund(_ context.Context, _, status, prov string) error {
 	f.refunds["pay-row"] = RefundRow{ID: "refund-1", Status: status, Provider: prov}
 	return nil
 }
-func (f *fakeStore) SetRefundByProvider(context.Context, string, string) error { return nil }
+func (f *fakeStore) SetRefundByProvider(context.Context, string, string, string) error { return nil }
 func (f *fakeStore) EventSeen(_ context.Context, _, id string) (bool, error) {
 	return f.events[id], nil
 }
@@ -174,7 +203,7 @@ func (s secrets) GetWithin(ctx context.Context, n string, _ time.Duration) (stri
 }
 
 func newService(f *fakeStore) *Service {
-	return &Service{Store: f, HashToken: func(t string) []byte { return []byte(t) }}
+	return &Service{Store: f, AllowSimulator: true, HashToken: func(t string) []byte { return []byte(t) }}
 }
 
 func TestPay(t *testing.T) {

@@ -108,7 +108,10 @@ func run() error {
 			return id, err
 		}
 		bags.Who, joiner.Who = who, who
-		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool}, HashToken: account.HashToken}
+		// The store's own test checkout lets a shopper mark an order paid without money, so it never runs on
+		// production: there, checkout needs Razorpay or it refuses.
+		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool}, HashToken: account.HashToken,
+			AllowSimulator: cfg.Env == config.EnvDevelopment || cfg.Env == config.EnvStaging}
 		if cfg.StoreSecretsKey == "" {
 			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in and email keys cannot be read")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
@@ -135,6 +138,11 @@ func run() error {
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
 		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
+		MountHooks: func(r chi.Router) {
+			if shop != nil {
+				checkout.HookRoutes(r, &checkout.Handler{Service: shop})
+			}
+		},
 		MountInternal: func(r chi.Router) {
 			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache})
 			if shop != nil {

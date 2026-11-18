@@ -23,10 +23,19 @@ var (
 	ErrWrongEngine    = errors.New("checkout: this order is not paid that way")
 	ErrCannotRefund   = errors.New("checkout: this order cannot be refunded here")
 	ErrRefundNotReady = errors.New("checkout: the refund could not be sent yet")
+	// ErrStartOver means this checkout ran out of time or could not start: the page makes a fresh one.
+	ErrStartOver = errors.New("checkout: start the checkout again")
+	// ErrTooManyOpen is a shopper with several checkouts still holding pieces.
+	ErrTooManyOpen = errors.New("checkout: too many checkouts open")
+	// errDuplicateKey is a second tap that raced the first to make the order.
+	errDuplicateKey = errors.New("checkout: the order for this key was just made")
 )
 
 // ReadyDispatch is the promise for a Ready to ship piece, in working days.
 const ReadyDispatch = "Leaves us in 2 to 4 working days"
+
+// MaxOpenOrders is how many checkouts one shopper may have holding pieces at once.
+const MaxOpenOrders = 3
 
 // HoldFor is how long Ready to ship pieces are held while the shopper pays.
 const HoldFor = 15 * time.Minute

@@ -149,7 +149,11 @@ func (s PGStore) OrderByKey(ctx context.Context, customerID, key string) (OrderR
 	if err != nil {
 		return OrderRef{}, false, fmt.Errorf("find order by key: %w", err)
 	}
-	return OrderRef{ID: idOf(r.ID), Number: r.Number, Status: r.Status, Total: r.TotalPaise}, true, nil
+	ref := OrderRef{ID: idOf(r.ID), Number: r.Number, Status: r.Status, Total: r.TotalPaise, Engine: r.PayEngine, Mode: r.PayMode}
+	if r.HoldExpiresAt.Valid {
+		ref.HoldUntil = r.HoldExpiresAt.Time
+	}
+	return ref, true, nil
 }
 
 func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) {
@@ -169,11 +173,12 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 		if err != nil {
 			var pg *pgconn.PgError
 			if errors.As(err, &pg) && pg.Code == "23505" {
-				return ErrBagChanged // the same key twice at the same moment: the other tap made the order
+				return errDuplicateKey // the same key twice at the same moment: the other tap made the order
 			}
 			return fmt.Errorf("insert order: %w", err)
 		}
-		ref = OrderRef{ID: idOf(row.ID), Number: row.Number, Status: "pending_payment", Total: o.Plan.TotalPaise}
+		ref = OrderRef{ID: idOf(row.ID), Number: row.Number, Status: "pending_payment", Total: o.Plan.TotalPaise,
+			HoldUntil: o.HoldUntil, Engine: engine, Mode: mode}
 		for _, l := range o.Plan.Lines {
 			params := dbq.InsertOrderLineParams{
 				OrderID: row.ID, VariantID: uid(l.VariantID), ProductName: l.Name, Sku: l.SKU, Size: l.Size,
@@ -209,12 +214,66 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 	return ref, err
 }
 
-func (s PGStore) CancelOrder(ctx context.Context, orderID, note string) error {
-	_, err := s.q().TransitionOrder(ctx, dbq.TransitionOrderParams{OrderID: uid(orderID), ToStatus: "cancelled", Note: ptr(note)})
-	if err != nil {
-		return fmt.Errorf("cancel order: %w", err)
+// lockOrder takes the order's money step lock and reads the order as it is now.
+func lockOrder(ctx context.Context, q *dbq.Queries, orderID pgtype.UUID) (dbq.OrderNowRow, error) {
+	if err := q.LockOrderStep(ctx, orderID); err != nil {
+		return dbq.OrderNowRow{}, fmt.Errorf("lock order: %w", err)
 	}
-	return nil
+	now, err := q.OrderNow(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return dbq.OrderNowRow{}, ErrNotFound
+	}
+	if err != nil {
+		return dbq.OrderNowRow{}, fmt.Errorf("read order: %w", err)
+	}
+	return now, nil
+}
+
+func (s PGStore) CancelUnpaid(ctx context.Context, orderID, note string) (bool, error) {
+	done := false
+	err := s.inTx(ctx, func(q *dbq.Queries) error {
+		now, err := lockOrder(ctx, q, uid(orderID))
+		if err != nil {
+			return err
+		}
+		if now.Status != "pending_payment" || now.HasCapture {
+			return nil // paid a moment ago, or money arrived: never let it go here
+		}
+		if _, err := q.TransitionOrder(ctx, dbq.TransitionOrderParams{OrderID: uid(orderID), ToStatus: "cancelled", Note: ptr(note)}); err != nil {
+			return fmt.Errorf("cancel order: %w", err)
+		}
+		done = true
+		return nil
+	})
+	return done, err
+}
+
+func (s PGStore) CancelPaid(ctx context.Context, orderID, note string) error {
+	return s.inTx(ctx, func(q *dbq.Queries) error {
+		now, err := lockOrder(ctx, q, uid(orderID))
+		if err != nil {
+			return err
+		}
+		switch now.Status {
+		case "cancelled":
+			return nil
+		case "paid":
+		default:
+			return ErrCannotRefund
+		}
+		if _, err := q.TransitionOrder(ctx, dbq.TransitionOrderParams{OrderID: uid(orderID), ToStatus: "cancelled", Note: ptr(note)}); err != nil {
+			return fmt.Errorf("cancel order: %w", err)
+		}
+		return nil
+	})
+}
+
+func (s PGStore) OpenOrders(ctx context.Context, customerID string) (int, error) {
+	n, err := s.q().CountOpenOrders(ctx, uid(customerID))
+	if err != nil {
+		return 0, fmt.Errorf("count open checkouts: %w", err)
+	}
+	return int(n), nil
 }
 
 func (s PGStore) AddPayment(ctx context.Context, orderID string, engine payments.Engine, providerOrderID string, amount int64) error {
@@ -269,8 +328,15 @@ func (s PGStore) MarkPaid(ctx context.Context, c Capture) (PaidResult, error) {
 			return fmt.Errorf("lock payment: %w", err)
 		}
 		res = PaidResult{OrderID: idOf(p.OrderID), Number: p.Number, PaymentID: idOf(p.ID), Engine: p.Engine, Mode: p.Mode, Amount: p.AmountPaise}
+		// One money step per order: a second payment, the unpaid sweep or a refund waits here, then reads the
+		// order as the first left it.
+		now, err := lockOrder(ctx, q, p.OrderID)
+		if err != nil {
+			return err
+		}
+		p.OrderStatus = now.Status
 		if p.Status == "captured" {
-			if deref(p.ProviderPaymentID) != c.ProviderPaymentID {
+			if deref(p.ProviderPaymentID) != c.ProviderPaymentID && p.Engine != payments.EngineSimulator {
 				return errSecondPayment
 			}
 			res.Outcome = OutcomeAlready
@@ -283,8 +349,20 @@ func (s PGStore) MarkPaid(ctx context.Context, c Capture) (PaidResult, error) {
 		if c.AmountPaise == 0 && p.Engine == payments.EngineSimulator {
 			c.AmountPaise = p.AmountPaise
 		}
+		// The payment must be of the kind the order was placed for: a real order is only ever paid with real
+		// money, and only Razorpay with live keys is real.
+		live := p.Engine == payments.EngineRazorpay && p.Mode == "live"
+		if p.Engine != now.PayEngine || p.Mode != now.PayMode || now.IsTest == live {
+			why = "The payment was not of the kind the order was placed with"
+			return errUnfillable
+		}
+		if c.Currency != "" && c.Currency != "INR" {
+			why = "The payment was not in rupees"
+			return errUnfillable
+		}
 		if c.AmountPaise != p.AmountPaise || p.AmountPaise != p.TotalPaise {
-			return fmt.Errorf("payment of %d paise does not match order %s of %d paise", c.AmountPaise, p.Number, p.TotalPaise)
+			why = "The amount paid did not match the order"
+			return errUnfillable
 		}
 		if p.OrderStatus != "pending_payment" {
 			why = "The order was no longer waiting for payment"
@@ -319,6 +397,9 @@ func (s PGStore) MarkPaid(ctx context.Context, c Capture) (PaidResult, error) {
 			Method: ptr(c.Method), ID: p.ID}); err != nil {
 			return fmt.Errorf("record payment: %w", err)
 		}
+		if err := q.LowerBoughtInBag(ctx, dbq.LowerBoughtInBagParams{CustomerID: p.CustomerID, OrderID: p.OrderID}); err != nil {
+			return fmt.Errorf("lower the bag: %w", err)
+		}
 		if err := q.RemoveBoughtFromBag(ctx, dbq.RemoveBoughtFromBagParams{CustomerID: p.CustomerID, OrderID: p.OrderID}); err != nil {
 			return fmt.Errorf("empty the bag: %w", err)
 		}
@@ -349,8 +430,17 @@ func (s PGStore) cannotFill(ctx context.Context, c Capture, why string) (PaidRes
 		if err != nil {
 			return fmt.Errorf("lock payment: %w", err)
 		}
+		taken := p.AmountPaise
+		if c.AmountPaise > 0 {
+			taken = c.AmountPaise // refund exactly what was taken
+		}
 		res = PaidResult{Outcome: OutcomeNeedsRefund, OrderID: idOf(p.OrderID), Number: p.Number, PaymentID: idOf(p.ID),
-			Engine: p.Engine, Mode: p.Mode, Amount: p.AmountPaise, Why: why}
+			Engine: p.Engine, Mode: p.Mode, Amount: taken, Why: why}
+		now, err := lockOrder(ctx, q, p.OrderID)
+		if err != nil {
+			return err
+		}
+		p.OrderStatus = now.Status
 		if p.Status != "captured" {
 			if err := q.MarkPaymentCaptured(ctx, dbq.MarkPaymentCapturedParams{ProviderPaymentID: &c.ProviderPaymentID,
 				Method: ptr(c.Method), ID: p.ID}); err != nil {
@@ -440,12 +530,28 @@ func (s PGStore) SetRefund(ctx context.Context, refundID, status, providerRefund
 	return s.q().SetRefund(ctx, dbq.SetRefundParams{Status: status, ProviderRefundID: ptr(providerRefundID), ID: uid(refundID)})
 }
 
-func (s PGStore) SetRefundByProvider(ctx context.Context, providerRefundID, status string) error {
-	_, err := s.q().SetRefundByProvider(ctx, dbq.SetRefundByProviderParams{Status: status, ProviderRefundID: &providerRefundID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil // already in that state, or not one of ours
+// SetRefundByProvider applies a refund webhook. A refund that is not ours (made by hand in Razorpay) matches no
+// row and is ignored.
+func (s PGStore) SetRefundByProvider(ctx context.Context, providerRefundID, providerPaymentID, status string) error {
+	_, err := s.q().SetRefundByProvider(ctx, dbq.SetRefundByProviderParams{Status: status, ProviderRefundID: &providerRefundID,
+		ProviderPaymentID: &providerPaymentID})
+	if err != nil {
+		return fmt.Errorf("record refund: %w", err)
 	}
-	return err
+	return nil
+}
+
+func (s PGStore) StuckRefunds(ctx context.Context, before time.Time) ([]Stuck, error) {
+	rows, err := s.q().StuckRefunds(ctx, pgtype.Timestamptz{Time: before, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("read waiting refunds: %w", err)
+	}
+	out := make([]Stuck, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Stuck{OrderID: idOf(r.OrderID), Reason: r.Reason, Actor: r.Actor, Paid: Paid{
+			PaymentID: idOf(r.PaymentID), Engine: r.Engine, Mode: r.Mode, ProviderPaymentID: r.ProviderPaymentID, Amount: r.AmountPaise}})
+	}
+	return out, nil
 }
 
 func (s PGStore) EventSeen(ctx context.Context, engine, eventID string) (bool, error) {

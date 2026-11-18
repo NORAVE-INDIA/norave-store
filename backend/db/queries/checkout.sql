@@ -28,8 +28,9 @@ WHERE g.customer_id = sqlc.arg(customer_id)::uuid AND g.expires_at > now()
 ORDER BY l.added_at, l.id;
 
 -- name: OrderByIdempotencyKey :one
--- A second tap of the same Pay finds the order the first one made.
-SELECT o.id, o.number, o.status, o.total_paise
+-- A second tap of the same Pay finds the order the first one made, with when its held stock runs out.
+SELECT o.id, o.number, o.status, o.total_paise, o.hold_expires_at,
+       coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode
 FROM commerce.orders o
 WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.idempotency_key = sqlc.arg(idempotency_key);
 
@@ -115,12 +116,20 @@ SELECT catalog.reserve_batch_pieces(sqlc.arg(order_id)::uuid, sqlc.arg(batch_id)
 -- name: SetLinePieces :exec
 UPDATE commerce.order_lines SET piece_nos = sqlc.arg(piece_nos)::int[] WHERE id = sqlc.arg(id);
 
+-- name: LowerBoughtInBag :exec
+-- Once paid, as many pieces as were bought leave the shopper's bag: a line holding more (added while paying) keeps
+-- the rest. Lines with options are never the ones bought.
+UPDATE commerce.bag_lines l
+SET quantity = l.quantity - ol.quantity, updated_at = now()
+FROM commerce.bags g, commerce.order_lines ol
+WHERE l.bag_id = g.id AND g.customer_id = sqlc.arg(customer_id)::uuid AND l.options = '{}'::jsonb
+  AND ol.order_id = sqlc.arg(order_id) AND ol.variant_id = l.variant_id AND l.quantity > ol.quantity;
+
 -- name: RemoveBoughtFromBag :exec
--- Once paid, the pieces bought leave the shopper's bag. Anything added since stays.
 DELETE FROM commerce.bag_lines l
-USING commerce.bags g
-WHERE l.bag_id = g.id AND g.customer_id = sqlc.arg(customer_id)::uuid
-  AND l.variant_id IN (SELECT ol.variant_id FROM commerce.order_lines ol WHERE ol.order_id = sqlc.arg(order_id));
+USING commerce.bags g, commerce.order_lines ol
+WHERE l.bag_id = g.id AND g.customer_id = sqlc.arg(customer_id)::uuid AND l.options = '{}'::jsonb
+  AND ol.order_id = sqlc.arg(order_id) AND ol.variant_id = l.variant_id AND l.quantity <= ol.quantity;
 
 -- name: InsertRefund :one
 -- One live refund per payment: a second ask finds none made and reads the first.
@@ -134,15 +143,32 @@ SELECT id, status, provider_refund_id, amount_paise FROM commerce.refunds
 WHERE payment_id = sqlc.arg(payment_id) AND status IN ('pending', 'processed');
 
 -- name: SetRefund :exec
+-- A refund Razorpay already confirmed (its webhook can arrive first) is never taken back to pending.
 UPDATE commerce.refunds
-SET status = sqlc.arg(status), provider_refund_id = coalesce(sqlc.narg(provider_refund_id), provider_refund_id)
+SET status = CASE WHEN status = 'processed' THEN status ELSE sqlc.arg(status) END,
+    provider_refund_id = coalesce(provider_refund_id, sqlc.narg(provider_refund_id))
 WHERE id = sqlc.arg(id);
 
--- name: SetRefundByProvider :one
--- A refund webhook: Razorpay names its own refund id.
-UPDATE commerce.refunds SET status = sqlc.arg(status)
-WHERE provider_refund_id = sqlc.arg(provider_refund_id) AND status <> sqlc.arg(status)
-RETURNING id, order_id;
+-- name: SetRefundByProvider :many
+-- A refund webhook: found by Razorpay's refund id, or, when it arrives before that id was saved, by its payment's
+-- refund still waiting without one. A processed refund is never taken back.
+UPDATE commerce.refunds f
+SET status = CASE WHEN f.status = 'processed' THEN f.status ELSE sqlc.arg(status) END,
+    provider_refund_id = coalesce(f.provider_refund_id, sqlc.arg(provider_refund_id))
+WHERE f.provider_refund_id = sqlc.arg(provider_refund_id)
+   OR (f.provider_refund_id IS NULL AND f.status = 'pending'
+       AND f.payment_id IN (SELECT p.id FROM commerce.payments p WHERE p.provider_payment_id = sqlc.arg(provider_payment_id)))
+RETURNING f.id;
+
+-- name: StuckRefunds :many
+-- Refunds written but never sent (the engine was down, or the keys were of the other kind): sent again by the sweep.
+SELECT f.id, f.order_id, f.payment_id, f.amount_paise, f.reason, f.actor,
+       p.engine, p.mode, coalesce(p.provider_payment_id, '')::text AS provider_payment_id
+FROM commerce.refunds f
+JOIN commerce.payments p ON p.id = f.payment_id
+WHERE f.status = 'pending' AND f.provider_refund_id IS NULL AND f.created_at < sqlc.arg(before)
+ORDER BY f.created_at
+LIMIT 20;
 
 -- name: CapturedPaymentForOrder :one
 SELECT id, engine, mode, provider_payment_id, amount_paise FROM commerce.payments
@@ -171,3 +197,20 @@ LIMIT 50;
 
 -- name: PaymentEventSeen :one
 SELECT count(*)::int FROM commerce.payment_events WHERE engine = sqlc.arg(engine) AND event_id = sqlc.arg(event_id);
+
+-- name: LockOrderStep :exec
+-- One money step per order at a time (paid, cancel, refund), so two payments or a payment and the unpaid sweep
+-- never act on the same order together. Held until the transaction ends. The status is read again after it.
+SELECT pg_advisory_xact_lock(hashtextextended('order-step:' || sqlc.arg(order_id)::uuid::text, 0));
+
+-- name: OrderNow :one
+-- The order as it is now, read after LockOrderStep.
+SELECT o.status, coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode, o.is_test,
+       EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured') AS has_capture
+FROM commerce.orders o
+WHERE o.id = sqlc.arg(id);
+
+-- name: CountOpenOrders :one
+-- Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock.
+SELECT count(*)::int FROM commerce.orders
+WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now();

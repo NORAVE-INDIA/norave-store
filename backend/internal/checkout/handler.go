@@ -34,7 +34,7 @@ type Handler struct {
 	Now  func() time.Time
 }
 
-// Routes registers the shopper routes and Razorpay's webhook under /v1.
+// Routes registers the shopper routes under /v1.
 func Routes(r chi.Router, h *Handler) {
 	r.Route("/checkout", func(r chi.Router) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.start)
@@ -45,7 +45,12 @@ func Routes(r chi.Router, h *Handler) {
 			r.Post("/simulate", h.simulate)
 		})
 	})
-	r.Post("/payments/razorpay/webhook", h.webhook)
+}
+
+// HookRoutes registers Razorpay's webhook under /hooks/v1. Razorpay calls the API straight, not through the
+// website, so this path skips the origin lock; the signature over the body is what lets a call in.
+func HookRoutes(r chi.Router, h *Handler) {
+	r.Post("/razorpay", h.webhook)
 }
 
 // InternalRoutes registers Mission Control's Cancel and refund under /internal/v1.
@@ -183,6 +188,10 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusPaymentRequired, "NOT_PAID", "The payment did not go through. Nothing was charged, so you can try again.", nil)
 	case errors.Is(err, ErrUnavailable):
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "PAYMENTS_UNAVAILABLE", "Payments are not available for a moment. Please try again shortly.", nil)
+	case errors.Is(err, ErrStartOver):
+		httpapi.Error(w, r, http.StatusConflict, "START_OVER", "This checkout ran out of time. Please check your bag and pay again.", nil)
+	case errors.Is(err, ErrTooManyOpen):
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", "You have checkouts still open. Finish one, or try again in a few minutes.", nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
 	case err != nil:

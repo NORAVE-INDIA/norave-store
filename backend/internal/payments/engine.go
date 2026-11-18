@@ -66,15 +66,16 @@ func Keys(ctx context.Context, s Secrets) (*Razorpay, error) {
 	if s == nil {
 		return nil, nil
 	}
-	id, err := read(ctx, s, SecretKeyID, 0)
+	// Keys are read as fresh as the switch, so a switch and a key change always agree.
+	id, err := read(ctx, s, SecretKeyID, switchMaxAge)
 	if err != nil {
 		return nil, err
 	}
-	secret, err := read(ctx, s, SecretKeySecret, 0)
+	secret, err := read(ctx, s, SecretKeySecret, switchMaxAge)
 	if err != nil {
 		return nil, err
 	}
-	hook, err := read(ctx, s, SecretWebhookSecret, 0)
+	hook, err := read(ctx, s, SecretWebhookSecret, switchMaxAge)
 	if err != nil {
 		return nil, err
 	}

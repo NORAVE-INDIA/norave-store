@@ -29,6 +29,9 @@ type Deps struct {
 	OriginSecret string
 	// Mount adds the domain routes under /v1.
 	Mount func(r chi.Router)
+	// MountHooks adds outside services' signed webhooks under /hooks/v1 (Razorpay). Like the internal routes they
+	// skip the origin lock and get their own rate limit: each handler checks its own signature.
+	MountHooks func(r chi.Router)
 	// MountInternal adds the signed Mission Control routes under /internal/v1.
 	// They sit outside the shopper rules and get their own, smaller rate limit.
 	MountInternal func(r chi.Router)
@@ -39,6 +42,12 @@ const internalRatePerMin = 60
 
 // internalPrefix is where Mission Control's signed calls arrive. They skip the origin lock (see originLock).
 const internalPrefix = "/internal/v1/"
+
+// hooksPrefix is where outside services' signed webhooks arrive. They skip the origin lock too.
+const hooksPrefix = "/hooks/v1/"
+
+// hooksRatePerMin is the per IP limit on /hooks/v1.
+const hooksRatePerMin = 300
 
 // NewRouter builds the chain in the order from CLAUDE.md: request ID, logger
 // and recover (one middleware), origin lock, security headers, CORS, body
@@ -73,6 +82,13 @@ func NewRouter(d Deps) http.Handler {
 			}
 		})
 	})
+
+	if d.MountHooks != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(internalRateLimit(hooksRatePerMin))
+			r.Route("/hooks/v1", d.MountHooks)
+		})
+	}
 
 	if d.MountInternal != nil {
 		r.Group(func(r chi.Router) {
