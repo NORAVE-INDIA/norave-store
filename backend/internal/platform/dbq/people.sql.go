@@ -82,6 +82,26 @@ func (q *Queries) GetCustomerByEmail(ctx context.Context, email string) (GetCust
 	return i, err
 }
 
+const getCustomerByID = `-- name: GetCustomerByID :one
+SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email
+FROM commerce.customers c
+WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
+`
+
+type GetCustomerByIDRow struct {
+	ID    pgtype.UUID `json:"id"`
+	Phone *string     `json:"phone"`
+	Email string      `json:"email"`
+}
+
+// S8b-3. The signed in shopper, for a one tap join with the account (the session was checked first).
+func (q *Queries) GetCustomerByID(ctx context.Context, id pgtype.UUID) (GetCustomerByIDRow, error) {
+	row := q.db.QueryRow(ctx, getCustomerByID, id)
+	var i GetCustomerByIDRow
+	err := row.Scan(&i.ID, &i.Phone, &i.Email)
+	return i, err
+}
+
 const getCustomerByPhone = `-- name: GetCustomerByPhone :one
 SELECT id, phone, coalesce(email::text, '')::text AS email
 FROM commerce.customers

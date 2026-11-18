@@ -76,6 +76,70 @@ func (t pgTx) NewBag(ctx context.Context, hash []byte, visit string, expires tim
 	return visits.FormatUUID(id), nil
 }
 
+func (t pgTx) LockAccount(ctx context.Context, customer string) error {
+	if err := t.q.LockAccountBag(ctx, uid(customer)); err != nil {
+		return fmt.Errorf("hold account bag: %w", err)
+	}
+	return nil
+}
+
+func (t pgTx) AccountBag(ctx context.Context, customer string) (string, bool, error) {
+	if err := t.q.DropExpiredAccountBag(ctx, uid(customer)); err != nil {
+		return "", false, fmt.Errorf("let go of an old account bag: %w", err)
+	}
+	id, err := t.q.GetAccountBag(ctx, uid(customer))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("find account bag: %w", err)
+	}
+	return visits.FormatUUID(id), true, nil
+}
+
+func (t pgTx) NewAccountBag(ctx context.Context, customer, visit string, expires time.Time) (string, error) {
+	key, err := newKey()
+	if err != nil {
+		return "", err
+	}
+	id, err := t.q.InsertAccountBag(ctx, dbq.InsertAccountBagParams{KeyHash: HashKey(key), CustomerID: uid(customer), VisitID: nuid(visit), ExpiresAt: ts(expires)})
+	if err != nil {
+		return "", fmt.Errorf("make account bag: %w", err)
+	}
+	return visits.FormatUUID(id), nil
+}
+
+func (t pgTx) AdoptBag(ctx context.Context, bag, customer string) (bool, error) {
+	n, err := t.q.AdoptBag(ctx, dbq.AdoptBagParams{ID: uid(bag), CustomerID: uid(customer)})
+	if err != nil {
+		return false, fmt.Errorf("give bag to account: %w", err)
+	}
+	return n == 1, nil
+}
+
+func (t pgTx) DeleteBag(ctx context.Context, bag string) error {
+	if err := t.q.DeleteBag(ctx, uid(bag)); err != nil {
+		return fmt.Errorf("remove merged bag: %w", err)
+	}
+	return nil
+}
+
+func (t pgTx) PutLine(ctx context.Context, bag, variant string, quantity int, price int64) error {
+	err := t.q.PutBagLine(ctx, dbq.PutBagLineParams{BagID: uid(bag), VariantID: uid(variant), Quantity: int32(quantity), PricePaise: int32(price)}) //nolint:gosec // quantity 1 to 10, price in paise fits
+	if err != nil {
+		return fmt.Errorf("merge line: %w", err)
+	}
+	return nil
+}
+
+func (t pgTx) HasVariant(ctx context.Context, bag, variant string) (bool, error) {
+	ok, err := t.q.BagHasVariant(ctx, dbq.BagHasVariantParams{BagID: uid(bag), VariantID: uid(variant)})
+	if err != nil {
+		return false, fmt.Errorf("check line: %w", err)
+	}
+	return ok, nil
+}
+
 func (t pgTx) TouchBag(ctx context.Context, id, visit string, expires time.Time) error {
 	if err := t.q.TouchBag(ctx, dbq.TouchBagParams{ID: uid(id), VisitID: nuid(visit), ExpiresAt: ts(expires)}); err != nil {
 		return fmt.Errorf("touch bag: %w", err)
@@ -152,7 +216,8 @@ func (t pgTx) Lines(ctx context.Context, bag string) ([]Row, error) {
 		if r.BatchNumber != nil && (r.SellState == "preorder" || r.SellState == stateBatchFull || r.SellState == stateBatchClosed) {
 			row.Batch = &LineBatch{Label: fmt.Sprintf("Batch %02d", *r.BatchNumber)}
 			if r.BatchDispatchBy.Valid {
-				row.Batch.DispatchBy = r.BatchDispatchBy.Time.Format(time.DateOnly)
+				day := r.BatchDispatchBy.Time.Format(time.DateOnly)
+				row.Batch.DispatchBy = &day
 			}
 		}
 		if r.ImageVariants != nil && r.ImageWidth != nil && r.ImageHeight != nil {

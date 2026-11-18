@@ -58,6 +58,14 @@ func (f *fakeStore) PersonByToken(_ context.Context, h []byte) (Person, bool, er
 	}
 	return Person{}, false, nil
 }
+func (f *fakeStore) PersonByID(_ context.Context, id string) (Person, bool, error) {
+	for _, p := range f.people {
+		if p.ID == id {
+			return p, true, nil
+		}
+	}
+	return Person{}, false, nil
+}
 func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, bool, error) {
 	p := Person{ID: "u" + c.Value}
 	if c.Kind == Phone {
@@ -247,9 +255,9 @@ func TestAnswerNeverSaysAlreadyAndMasksWhatWasTyped(t *testing.T) {
 			t.Errorf("contact = %v, want the masked form of what was typed", out["contact"])
 		}
 	}
-	// Typing someone already on a list earns no token; a person this join made does get one.
-	if _, has := first["token"]; has {
-		t.Errorf("an existing person's contact earned a token: %v", first)
+	// Typing someone already known gives a token too, so the answer looks the same, but it works for nobody.
+	if tok, _ := first["token"].(string); tok == "" || f.tokens[string(HashToken(tok))] != "" {
+		t.Errorf("an existing person's contact: token %v, stored %q", first["token"], f.tokens[string(HashToken(tok))])
 	}
 	made := post(`{"list":{"kind":"product","slug":"open"},"contact":"bo@example.com"}`)
 	tap := post(`{"list":{"kind":"product","slug":"shut"},"token":"` + made["token"].(string) + `"}`)
@@ -290,11 +298,15 @@ func TestTypedNumberOfSomeoneElseEarnsNoToken(t *testing.T) {
 	svc := &Service{Store: f}
 	ctx := context.Background()
 	const visitor = "abcdefghijklmnopqrstu"
-	// A stranger types that number five times: no token, so no one tap, no device link and the owner's token stays.
+	// A stranger types that number five times: a token that works for nobody (so the answer looks like a new
+	// person's), no one tap, no device link, and the owner's token stays.
 	for range MaxTokensPerPerson {
 		res, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Visitor: visitor, Consent: "all"})
-		if err != nil || !res.Joined || res.Token != "" {
+		if err != nil || !res.Joined || res.Token == "" {
 			t.Fatalf("stranger join = %+v, %v", res, err)
+		}
+		if _, err := svc.Join(ctx, Request{List: ListRef{KindCollection, "c"}, Token: res.Token}); !errors.Is(err, ErrContactNeeded) {
+			t.Fatalf("the stranger's token worked: %v", err)
 		}
 	}
 	if len(f.tokens) != 1 || f.tokens["their-own"] != "u-old" || len(f.links) != 0 {
@@ -303,7 +315,44 @@ func TestTypedNumberOfSomeoneElseEarnsNoToken(t *testing.T) {
 	// A browser holding another person's token that types this number loses that token (Not you) and gets none.
 	f.tokens[string(HashToken("someone-else-token-000000000000000000000000"))] = "u-other"
 	res, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "9876543210", Token: "someone-else-token-000000000000000000000000"})
-	if err != nil || res.Token != "" {
+	if err != nil || res.Token == "" || f.tokens[string(HashToken(res.Token))] != "" {
 		t.Fatalf("not you join = %+v, %v", res, err)
+	}
+	if _, ok := f.tokens[string(HashToken("someone-else-token-000000000000000000000000"))]; ok {
+		t.Error("the other person's token stayed")
+	}
+}
+
+func TestSignedInJoinsInOneTapWithTheAccount(t *testing.T) {
+	f := newFake()
+	f.people["acct"] = Person{ID: "u-acct", Email: "ranch@example.com"}
+	svc := &Service{Store: f, Who: func(_ context.Context, token string) (string, error) {
+		if token == "good-session" {
+			return "u-acct", nil
+		}
+		return "", nil
+	}}
+	ctx := context.Background()
+	const visitor = "abcdefghijklmnopqrstu"
+	res, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Session: "good-session", Visitor: visitor, Consent: "all", Visit: "11111111-1111-4111-8111-111111111111"})
+	if err != nil || !res.Joined || res.Token != "" || res.Contact != "r•••@example.com" {
+		t.Fatalf("signed in join = %+v, %v", res, err)
+	}
+	if !f.joins["u-acctproductp1"] || len(f.tokens) != 0 || len(f.links) != 0 {
+		t.Errorf("joins %v, tokens %v, links %v", f.joins, f.tokens, f.links)
+	}
+	// A session that is not signed in asks for a contact, as before.
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Session: "stale"}); !errors.Is(err, ErrContactNeeded) {
+		t.Errorf("stale session = %v", err)
+	}
+	// A typed contact while signed in still goes on its own person.
+	typed, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Session: "good-session", Contact: "9876543210"})
+	if err != nil || typed.Contact != "+91 98••• ••210" || !f.joins["u+919876543210productp1"] {
+		t.Errorf("typed while signed in = %+v, %v, joins %v", typed, err, f.joins)
+	}
+	// A session lookup that fails is an error, not a guest join.
+	svc.Who = func(context.Context, string) (string, error) { return "", errors.New("database down") }
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Session: "good-session"}); err == nil {
+		t.Error("a failed session lookup joined")
 	}
 }

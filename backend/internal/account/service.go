@@ -27,6 +27,7 @@ import (
 var (
 	ErrOff          = errors.New("sign in is not set up")
 	ErrBadRequest   = errors.New("bad request")
+	ErrNotOnList    = errors.New("not on that list")
 	ErrFlowGone     = errors.New("sign in flow is gone")
 	ErrUnverified   = errors.New("google has not verified this email")
 	ErrBlocked      = errors.New("sign in is blocked for this person")
@@ -83,6 +84,15 @@ type SignedIn struct {
 type Session struct {
 	CustomerID string
 	SessionID  string
+}
+
+// ListJoin is one Notify me list the shopper is on. Slug is "" when the piece or collection is no longer on the store.
+type ListJoin struct {
+	ID       string    `json:"id"`
+	Kind     string    `json:"kind"`
+	Slug     string    `json:"slug"`
+	Name     string    `json:"name"`
+	JoinedAt time.Time `json:"joined_at"`
 }
 
 // Shopper is what the account page shows about the person.
@@ -148,6 +158,10 @@ type Store interface {
 	SignInGoogle(ctx context.Context, in SignIn) (SignedIn, error)     // ErrBlocked, ErrEmailTaken
 	SessionShopper(ctx context.Context, tokenHash []byte) (Session, error)
 	Shopper(ctx context.Context, customerID string) (Shopper, error)
+	// Lists are the person's Notify me lists, newest first (S8b-3).
+	Lists(ctx context.Context, customerID string) ([]ListJoin, error)
+	// Leave takes the person off one list; false when that join is not theirs or is gone.
+	Leave(ctx context.Context, customerID, joinID string) (bool, error)
 	Devices(ctx context.Context, tokenHash []byte) ([]Device, error)
 	SignOut(ctx context.Context, tokenHash []byte, sessionID string, all bool) (int, error)
 	Update(ctx context.Context, tokenHash []byte, name *string, batchEmails *bool) (bool, error)
@@ -438,6 +452,35 @@ func GooglePhoto(raw string) string {
 		return ""
 	}
 	return u.String()
+}
+
+// Lists are the Notify me lists the signed in shopper is on.
+func (s *Service) Lists(ctx context.Context, token string) ([]ListJoin, error) {
+	ses, err := s.session(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	return s.Store.Lists(ctx, ses.CustomerID)
+}
+
+// Leave takes the signed in shopper off one of their lists.
+func (s *Service) Leave(ctx context.Context, token, joinID string) error {
+	if !uuidRe.MatchString(joinID) {
+		return ErrBadRequest
+	}
+	ses, err := s.session(ctx, token)
+	if err != nil {
+		return err
+	}
+	left, err := s.Store.Leave(ctx, ses.CustomerID, joinID)
+	if err != nil {
+		return err
+	}
+	if !left {
+		return ErrNotOnList
+	}
+	slog.InfoContext(ctx, "A shopper left a list")
+	return nil
 }
 
 // Devices lists the browsers the shopper is signed in on.

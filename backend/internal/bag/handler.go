@@ -13,6 +13,10 @@ import (
 // /v1/bag from the internet, and the website reads the key from its own HttpOnly cookie.
 const KeyHeader = "X-Norave-Bag-Key"
 
+// SessionHeader carries a signed in shopper's session token from the website's server (the account routes use the
+// same header). With it the bag is the account's.
+const SessionHeader = "X-Norave-Session"
+
 // MaxBodyBytes is the largest bag request accepted.
 const MaxBodyBytes = 2 << 10
 
@@ -55,7 +59,7 @@ type removeBody struct {
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	b, err := h.Service.Get(r.Context(), r.Header.Get(KeyHeader))
+	b, err := h.Service.Get(r.Context(), Change{Key: r.Header.Get(KeyHeader), Session: r.Header.Get(SessionHeader)})
 	answer(w, r, b, err)
 }
 
@@ -65,7 +69,7 @@ func (h *Handler) add(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &in) {
 		return
 	}
-	b, err := h.Service.Add(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit}, in.Variant, in.Quantity)
+	b, err := h.Service.Add(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit, Session: r.Header.Get(SessionHeader)}, in.Variant, in.Quantity)
 	answer(w, r, b, err)
 }
 
@@ -75,7 +79,7 @@ func (h *Handler) set(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &in) {
 		return
 	}
-	b, err := h.Service.SetQuantity(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit}, chi.URLParam(r, "id"), in.Quantity)
+	b, err := h.Service.SetQuantity(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit, Session: r.Header.Get(SessionHeader)}, chi.URLParam(r, "id"), in.Quantity)
 	answer(w, r, b, err)
 }
 
@@ -85,7 +89,7 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !httpapi.Decode(w, r, &in) {
 		return
 	}
-	b, err := h.Service.Remove(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit}, chi.URLParam(r, "id"))
+	b, err := h.Service.Remove(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit, Session: r.Header.Get(SessionHeader)}, chi.URLParam(r, "id"))
 	answer(w, r, b, err)
 }
 
@@ -101,6 +105,8 @@ func answer(w http.ResponseWriter, r *http.Request, b Bag, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "BATCH_CLOSED", "Reservations for this piece are closed for now.", nil)
 	case errors.Is(err, ErrSoldOut):
 		httpapi.Error(w, r, http.StatusConflict, "SOLD_OUT", "This size has just sold out.", nil)
+	case errors.Is(err, ErrNoMore):
+		httpapi.Error(w, r, http.StatusConflict, "NO_MORE", "Your bag already holds all that is left of this size.", nil)
 	case errors.Is(err, ErrFull):
 		httpapi.Error(w, r, http.StatusConflict, "BAG_FULL", "Your bag holds 20 different pieces at most.", nil)
 	case errors.Is(err, ErrNotFound):

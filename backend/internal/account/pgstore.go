@@ -112,6 +112,28 @@ func (s PGStore) Shopper(ctx context.Context, customerID string) (Shopper, error
 	return out, nil
 }
 
+// Lists reads the person's Notify me lists.
+func (s PGStore) Lists(ctx context.Context, customerID string) ([]ListJoin, error) {
+	rows, err := s.q().ShopperLists(ctx, uid(customerID))
+	if err != nil {
+		return nil, fmt.Errorf("read lists: %w", err)
+	}
+	out := make([]ListJoin, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ListJoin{ID: visits.FormatUUID(r.ID), Kind: r.ListKind, Slug: r.Slug, Name: r.Name, JoinedAt: timeOf(r.JoinedAt)})
+	}
+	return out, nil
+}
+
+// Leave removes one of the person's joins.
+func (s PGStore) Leave(ctx context.Context, customerID, joinID string) (bool, error) {
+	n, err := s.q().LeaveList(ctx, dbq.LeaveListParams{ID: uid(joinID), CustomerID: uid(customerID)})
+	if err != nil {
+		return false, fmt.Errorf("leave list: %w", err)
+	}
+	return n == 1, nil
+}
+
 // Devices lists the shopper's live sessions.
 func (s PGStore) Devices(ctx context.Context, tokenHash []byte) ([]Device, error) {
 	rows, err := s.q().ShopperDevices(ctx, tokenHash)

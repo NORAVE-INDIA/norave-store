@@ -40,6 +40,12 @@ FROM commerce.customer_tokens t
 JOIN commerce.customers c ON c.id = t.customer_id
 WHERE t.token_hash = sqlc.arg(token_hash)::bytea AND t.expires_at > now() AND c.anonymised_at IS NULL;
 
+-- name: GetCustomerByID :one
+-- S8b-3. The signed in shopper, for a one tap join with the account (the session was checked first).
+SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email
+FROM commerce.customers c
+WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
+
 -- name: InsertCustomer :one
 -- Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the
 -- number or email was taken a moment ago by someone else; the caller reads that person instead.

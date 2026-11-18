@@ -97,6 +97,15 @@ func run() error {
 			Google:      &account.OIDC{Issuer: cfg.GoogleIssuer, RedirectURL: cfg.PublicBaseURL + "/auth/google/callback"},
 			DevKeys:     account.Keys{ClientID: cfg.GoogleDevClientID, ClientSecret: cfg.GoogleDevClientSecret},
 			DevMailAddr: cfg.DevMailAddr}
+		// The bag and Notify me ask the account who a session belongs to: "" when signed out, so they act as a guest.
+		who := func(ctx context.Context, token string) (string, error) {
+			id, err := accounts.Who(ctx, token)
+			if errors.Is(err, account.ErrSignedOut) {
+				return "", nil
+			}
+			return id, err
+		}
+		bags.Who, joiner.Who = who, who
 		if cfg.StoreSecretsKey == "" {
 			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in and email keys cannot be read")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {

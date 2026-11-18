@@ -101,6 +101,21 @@ func (t pgTx) PersonByToken(ctx context.Context, hash []byte) (Person, bool, err
 	return person(row.ID, row.Phone, row.Email), true, nil
 }
 
+func (t pgTx) PersonByID(ctx context.Context, id string) (Person, bool, error) {
+	u, ok := visits.ParseUUID(id)
+	if !ok {
+		return Person{}, false, nil
+	}
+	row, err := t.q.GetCustomerByID(ctx, u)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Person{}, false, nil
+	}
+	if err != nil {
+		return Person{}, false, fmt.Errorf("find signed in person: %w", err)
+	}
+	return person(row.ID, row.Phone, row.Email), true, nil
+}
+
 func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Person, bool, error) {
 	p := dbq.InsertCustomerParams{}
 	if c.Kind == Email {

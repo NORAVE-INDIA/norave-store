@@ -52,6 +52,43 @@ func (q *Queries) AddBagLine(ctx context.Context, arg AddBagLineParams) (AddBagL
 	return i, err
 }
 
+const adoptBag = `-- name: AdoptBag :execrows
+UPDATE commerce.bags SET customer_id = $1::uuid, updated_at = now()
+WHERE id = $2 AND customer_id IS NULL
+`
+
+type AdoptBagParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ID         pgtype.UUID `json:"id"`
+}
+
+// A guest bag becomes the account's bag when the account has none.
+func (q *Queries) AdoptBag(ctx context.Context, arg AdoptBagParams) (int64, error) {
+	result, err := q.db.Exec(ctx, adoptBag, arg.CustomerID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bagHasVariant = `-- name: BagHasVariant :one
+SELECT EXISTS (
+    SELECT 1 FROM commerce.bag_lines WHERE bag_id = $1 AND variant_id = $2
+)::boolean
+`
+
+type BagHasVariantParams struct {
+	BagID     pgtype.UUID `json:"bag_id"`
+	VariantID pgtype.UUID `json:"variant_id"`
+}
+
+func (q *Queries) BagHasVariant(ctx context.Context, arg BagHasVariantParams) (bool, error) {
+	row := q.db.QueryRow(ctx, bagHasVariant, arg.BagID, arg.VariantID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countBagLines = `-- name: CountBagLines :one
 SELECT count(*)::int FROM commerce.bag_lines WHERE bag_id = $1
 `
@@ -61,6 +98,25 @@ func (q *Queries) CountBagLines(ctx context.Context, bagID pgtype.UUID) (int32, 
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const deleteBag = `-- name: DeleteBag :exec
+DELETE FROM commerce.bags WHERE id = $1
+`
+
+func (q *Queries) DeleteBag(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteBag, id)
+	return err
+}
+
+const dropExpiredAccountBag = `-- name: DropExpiredAccountBag :exec
+DELETE FROM commerce.bags WHERE customer_id = $1::uuid AND expires_at <= now()
+`
+
+// An account's bag past its 30 days is let go before a new one is made (one bag per account).
+func (q *Queries) DropExpiredAccountBag(ctx context.Context, customerID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, dropExpiredAccountBag, customerID)
+	return err
 }
 
 const findBagVariant = `-- name: FindBagVariant :one
@@ -101,12 +157,27 @@ func (q *Queries) FindBagVariant(ctx context.Context, variantID pgtype.UUID) (Fi
 	return i, err
 }
 
+const getAccountBag = `-- name: GetAccountBag :one
+SELECT id FROM commerce.bags WHERE customer_id = $1::uuid AND expires_at > now()
+`
+
+func (q *Queries) GetAccountBag(ctx context.Context, customerID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getAccountBag, customerID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getBagByKey = `-- name: GetBagByKey :one
 
-SELECT id FROM commerce.bags WHERE key_hash = $1::bytea AND expires_at > now()
+SELECT id FROM commerce.bags
+WHERE key_hash = $1::bytea AND customer_id IS NULL AND expires_at > now()
+FOR UPDATE
 `
 
 // S8a The bag without an account. A bag is found only by the SHA-256 of the key its browser holds.
+// Only a guest bag: a key never opens a bag that belongs to an account (S8b-3), so a device that kept an old key after
+// signing out starts a new bag. The row is locked for the change, so two adds at once cannot pass the 20 piece limit.
 func (q *Queries) GetBagByKey(ctx context.Context, keyHash []byte) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, getBagByKey, keyHash)
 	var id pgtype.UUID
@@ -155,6 +226,32 @@ func (q *Queries) GetBagLine(ctx context.Context, arg GetBagLineParams) (GetBagL
 		&i.Available,
 	)
 	return i, err
+}
+
+const insertAccountBag = `-- name: InsertAccountBag :one
+INSERT INTO commerce.bags (key_hash, customer_id, visit_id, expires_at)
+VALUES ($1::bytea, $2::uuid, $3::uuid, $4)
+RETURNING id
+`
+
+type InsertAccountBagParams struct {
+	KeyHash    []byte             `json:"key_hash"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	VisitID    pgtype.UUID        `json:"visit_id"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+}
+
+// The key is random and never given out: an account's bag is found by the account, never by a key.
+func (q *Queries) InsertAccountBag(ctx context.Context, arg InsertAccountBagParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertAccountBag,
+		arg.KeyHash,
+		arg.CustomerID,
+		arg.VisitID,
+		arg.ExpiresAt,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertBag = `-- name: InsertBag :one
@@ -263,6 +360,41 @@ func (q *Queries) ListBagLines(ctx context.Context, bagID pgtype.UUID) ([]ListBa
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAccountBag = `-- name: LockAccountBag :exec
+SELECT pg_advisory_xact_lock(hashtextextended('bag:' || $1::uuid::text, 0))
+`
+
+// S8b-3. Holds the account's bag for this transaction, so two tabs merging or adding at once make one bag.
+func (q *Queries) LockAccountBag(ctx context.Context, customerID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockAccountBag, customerID)
+	return err
+}
+
+const putBagLine = `-- name: PutBagLine :exec
+INSERT INTO commerce.bag_lines (bag_id, variant_id, quantity, price_paise_added)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (bag_id, variant_id, options) DO UPDATE SET quantity = excluded.quantity, updated_at = now()
+`
+
+type PutBagLineParams struct {
+	BagID      pgtype.UUID `json:"bag_id"`
+	VariantID  pgtype.UUID `json:"variant_id"`
+	Quantity   int32       `json:"quantity"`
+	PricePaise int32       `json:"price_paise"`
+}
+
+// A merge (S8b-3): the line at exactly this quantity, keeping the price it was first added at. A line already there
+// keeps its own price and takes the quantity the merge worked out.
+func (q *Queries) PutBagLine(ctx context.Context, arg PutBagLineParams) error {
+	_, err := q.db.Exec(ctx, putBagLine,
+		arg.BagID,
+		arg.VariantID,
+		arg.Quantity,
+		arg.PricePaise,
+	)
+	return err
 }
 
 const removeBagLine = `-- name: RemoveBagLine :execrows

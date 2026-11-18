@@ -27,17 +27,18 @@ type memStore struct {
 	events   []string
 	n        int
 	// Email codes and passwords (email_test.go).
-	codes     map[string]memCode // by secret hash
-	sent      map[string]int     // codes sent per email
-	passwords map[string]string  // by email, lower case
-	wrong     map[string]int     // password tries per email
-	proved    map[string]bool    // by token hash: the inbox was just proved on this session
+	codes     map[string]memCode    // by secret hash
+	sent      map[string]int        // codes sent per email
+	passwords map[string]string     // by email, lower case
+	wrong     map[string]int        // password tries per email
+	proved    map[string]bool       // by token hash: the inbox was just proved on this session
+	joins     map[string][]ListJoin // Notify me lists by person
 }
 
 func newMem() *memStore {
 	return &memStore{flows: map[string]Flow{}, sessions: map[string]Session{}, people: map[string]Shopper{},
 		subjects: map[string]string{}, blocked: map[string]bool{}, codes: map[string]memCode{}, sent: map[string]int{},
-		passwords: map[string]string{}, wrong: map[string]int{}, proved: map[string]bool{}}
+		passwords: map[string]string{}, wrong: map[string]int{}, proved: map[string]bool{}, joins: map[string][]ListJoin{}}
 }
 
 func (m *memStore) PutAuthFlow(_ context.Context, h []byte, f Flow) error {
@@ -102,6 +103,24 @@ func (m *memStore) Shopper(_ context.Context, id string) (Shopper, error) {
 }
 
 func (m *memStore) Devices(context.Context, []byte) ([]Device, error) { return []Device{}, nil }
+
+func (m *memStore) Lists(_ context.Context, customer string) ([]ListJoin, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]ListJoin{}, m.joins[customer]...), nil
+}
+
+func (m *memStore) Leave(_ context.Context, customer, id string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, j := range m.joins[customer] {
+		if j.ID == id {
+			m.joins[customer] = append(m.joins[customer][:i], m.joins[customer][i+1:]...)
+			return true, nil
+		}
+	}
+	return false, nil
+}
 
 func (m *memStore) SignOut(_ context.Context, h []byte, _ string, _ bool) (int, error) {
 	m.mu.Lock()
@@ -380,5 +399,37 @@ func TestDeviceName(t *testing.T) {
 		if got := DeviceName(ua); got != want {
 			t.Errorf("DeviceName(%q) = %q, want %q", ua, got, want)
 		}
+	}
+}
+
+func TestListsAndLeaveAreTheShoppersOwn(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	f, err := r.signIn(t, "/", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	me, err := r.svc.Who(ctx, f.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const mine, theirs = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
+	r.mem.joins[me] = []ListJoin{{ID: mine, Kind: "product", Slug: "ranch-hat", Name: "Ranch hat"}}
+	r.mem.joins["someone-else"] = []ListJoin{{ID: theirs, Kind: "product", Slug: "belt", Name: "Belt"}}
+	got, err := r.svc.Lists(ctx, f.Token)
+	if err != nil || len(got) != 1 || got[0].Slug != "ranch-hat" {
+		t.Fatalf("lists = %+v, %v", got, err)
+	}
+	if err := r.svc.Leave(ctx, f.Token, theirs); !errors.Is(err, ErrNotOnList) {
+		t.Errorf("left someone else's list: %v", err)
+	}
+	if err := r.svc.Leave(ctx, f.Token, "not-a-uuid"); !errors.Is(err, ErrBadRequest) {
+		t.Errorf("bad id = %v", err)
+	}
+	if err := r.svc.Leave(ctx, "x", mine); !errors.Is(err, ErrSignedOut) {
+		t.Errorf("no session = %v", err)
+	}
+	if err := r.svc.Leave(ctx, f.Token, mine); err != nil || len(r.mem.joins[me]) != 0 || len(r.mem.joins["someone-else"]) != 1 {
+		t.Fatalf("leave = %v, joins %v", err, r.mem.joins)
 	}
 }

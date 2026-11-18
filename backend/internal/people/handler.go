@@ -9,6 +9,10 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 )
 
+// SessionHeader carries a signed in shopper's session token from the website's server, as on the bag and account
+// routes. With it, a join with nothing typed uses the account.
+const SessionHeader = "X-Norave-Session"
+
 // MaxBodyBytes is the largest join request accepted.
 const MaxBodyBytes = 4 << 10
 
@@ -39,7 +43,9 @@ func (h *Handler) notify(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &b) {
 		return
 	}
-	res, err := h.Service.Join(r.Context(), Request(b))
+	req := Request{List: b.List, Contact: b.Contact, Token: b.Token, Visit: b.Visit, Visitor: b.Visitor, Consent: b.Consent,
+		Honeypot: b.Honeypot, Session: r.Header.Get(SessionHeader)}
+	res, err := h.Service.Join(r.Context(), req)
 	switch {
 	case errors.Is(err, ErrBadContact):
 		httpapi.Error(w, r, http.StatusBadRequest, "VALIDATION", "Please check the highlighted fields.",
