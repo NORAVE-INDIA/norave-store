@@ -3,7 +3,6 @@ package internalcall
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -35,8 +34,9 @@ type Handler struct {
 	Hourly func(ctx context.Context) error
 }
 
-// hourlyBudget keeps the clean up inside the 15 second request limit. Whatever is left is done next hour.
-const hourlyBudget = 12 * time.Second
+// hourlyBudget keeps the clean up inside Mission Control's 5 second wait for an answer. Whatever is left is done
+// next hour.
+const hourlyBudget = 4 * time.Second
 
 // Routes registers POST /events. Mount it under /internal/v1.
 func Routes(r chi.Router, h *Handler) { r.Post("/events", h.events) }
@@ -101,17 +101,18 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, ReasonReplay)
 		return
 	}
-	// The hourly clean up runs here, inside the request, because the server gets no time between requests. A
-	// failure answers 500 so Mission Control's outbox tries again later; every part is safe to run twice.
-	if ev.Event == "store.hourly" && h.Hourly != nil {
+	// The hourly clean up runs here, inside the request, because the server gets no time between requests. It is
+	// best effort: a step that fails or runs out of time is logged and done next hour, and the answer is still 200,
+	// so Mission Control never piles up retries or marks the notice dead.
+	if ev.Event == EventStoreHourly && h.Hourly != nil {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), hourlyBudget)
 		err := h.Hourly(ctx)
 		cancel()
 		if err != nil {
-			httpapi.Internal(w, r, fmt.Errorf("store hourly clean up: %w", err))
-			return
+			slog.WarnContext(r.Context(), "Store hourly clean up not finished, the rest is done next hour", "err", err)
+		} else {
+			slog.InfoContext(r.Context(), "Store hourly clean up done")
 		}
-		slog.InfoContext(r.Context(), "Store hourly clean up done")
 	}
 	// A repeat is purged again too: a retry may reach another or a restarted instance, and purging twice is harmless.
 	purged := 0

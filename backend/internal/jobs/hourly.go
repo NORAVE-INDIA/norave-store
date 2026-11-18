@@ -4,6 +4,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
@@ -14,20 +15,12 @@ import (
 )
 
 // Hourly adds up the visit days, removes raw events past 90 days, and clears one tap tokens, bags, ended sessions
-// and unused sign in flows past their time. Every part is safe to run twice.
+// and unused sign in flows past their time. Every step runs even when one before it fails (they do not depend on
+// each other), and every step is safe to run twice. The errors come back joined.
 func Hourly(ctx context.Context, q *dbq.Queries, now time.Time) error {
-	if err := visits.RollupDays(ctx, q, now); err != nil {
-		return err
-	}
-	if _, err := visits.PruneEvents(ctx, q, now); err != nil {
-		return err
-	}
-	if _, err := people.PruneTokens(ctx, q); err != nil {
-		return err
-	}
-	if _, err := bag.PruneBags(ctx, q); err != nil {
-		return err
-	}
-	_, err := account.ClearEnded(ctx, q)
-	return err
+	_, events := visits.PruneEvents(ctx, q, now)
+	_, tokens := people.PruneTokens(ctx, q)
+	_, bags := bag.PruneBags(ctx, q)
+	_, signIns := account.ClearEnded(ctx, q)
+	return errors.Join(visits.RollupDays(ctx, q, now), events, tokens, bags, signIns)
 }

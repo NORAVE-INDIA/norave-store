@@ -9,8 +9,8 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// A signed store.hourly notice runs the hourly clean up once; a clean up that fails answers 500 so Mission
-// Control's outbox sends it again; other notices never run it.
+// A signed store.hourly notice runs the hourly clean up once; one that fails still answers 200 (it is done next
+// hour, so Mission Control never piles up retries); other notices never run it.
 func TestStoreHourlyRunsTheCleanUp(t *testing.T) {
 	hourly := `{"event_id":"` + vectorEventID + `","event":"store.hourly","entity":"store","entity_id":"hourly","entity_version":null,"tags":["jobs"]}`
 	for _, tc := range []struct {
@@ -21,7 +21,7 @@ func TestStoreHourlyRunsTheCleanUp(t *testing.T) {
 		runs   int
 	}{
 		{"runs", hourly, nil, 200, 1},
-		{"fails, so it is sent again", hourly, errors.New("database asleep"), 500, 1},
+		{"fails, done next hour", hourly, errors.New("database asleep"), 200, 1},
 		{"other notices do not run it", vectorBody, nil, 200, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

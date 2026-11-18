@@ -21,6 +21,9 @@ type Event struct {
 
 const maxTags = 50
 
+// EventStoreHourly is not a change: Mission Control's scheduled tick asks the store to run its hourly clean up.
+const EventStoreHourly = "store.hourly"
+
 // allowedEvents and allowedEntities are the allowlists. To accept a new kind
 // of change, add it here and in the Mission Control outbox CHECK.
 var allowedEvents = map[string]bool{
@@ -29,7 +32,7 @@ var allowedEvents = map[string]bool{
 	"collection.published": true, "collection.unpublished": true, "collection.archived": true,
 	"collection.changed": true, "price.changed": true, "site.published": true, "trending.changed": true,
 	// Not a change: Mission Control's scheduled tick asks the store to run its hourly clean up (jobs.Hourly).
-	"store.hourly": true,
+	EventStoreHourly: true,
 }
 
 var allowedEntities = map[string]bool{"product": true, "collection": true, "site": true, "trending": true, "store": true}

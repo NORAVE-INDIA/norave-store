@@ -345,6 +345,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "PASSWORD_WEAK", "Please choose a password of at least 10 characters that is not easy to guess.", nil)
 	case errors.Is(err, ErrNotFresh):
 		httpapi.Error(w, r, http.StatusForbidden, "CONFIRM_FIRST", "For your safety, please confirm it is you with a code first.", nil)
+	case errors.Is(err, ErrBusy):
+		httpapi.Error(w, r, http.StatusServiceUnavailable, "BUSY", "A lot of people are signing in right now. Please try again in a moment.", nil)
 	default:
 		httpapi.Internal(w, r, err)
 	}
