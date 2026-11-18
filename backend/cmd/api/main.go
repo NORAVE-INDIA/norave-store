@@ -24,6 +24,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/config"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/jobs"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
@@ -76,6 +77,8 @@ func run() error {
 	var bags *bag.Service
 	var accounts *account.Service
 	var shop *checkout.Service
+	// hourly is the store's clean up Mission Control asks for every hour; nil without a database.
+	var hourly func(ctx context.Context) error
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -83,6 +86,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
+		hourly = func(ctx context.Context) error { return jobs.Hourly(ctx, dbq.New(pool), time.Now()) }
 		defer pool.Close()
 		pinger = pool
 		if cfg.MediaBaseURL == "" {
@@ -144,7 +148,7 @@ func run() error {
 			}
 		},
 		MountInternal: func(r chi.Router) {
-			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache})
+			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache, Hourly: hourly})
 			if shop != nil {
 				checkout.InternalRoutes(r, &checkout.Handler{Service: shop, Keys: cfg.InternalKeys})
 			}
