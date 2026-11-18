@@ -7,6 +7,11 @@ export function variantLabel(v: ProductVariant): string {
   return v.colour ? `${v.size}, ${v.colour}` : v.size;
 }
 
+/** Whether there is anything to pick: more than one piece, or one with a size or colour (like One size). A lone piece with neither shows no buttons. */
+export function hasChoice(variants: readonly ProductVariant[]): boolean {
+  return variants.length > 1 || variants.some((v) => variantLabel(v).trim() !== "");
+}
+
 type Props = {
   variants: ProductVariant[];
   selectedId: string | null;
