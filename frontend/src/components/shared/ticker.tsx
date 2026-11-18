@@ -30,13 +30,21 @@ function Row({ items, hidden }: { items: string[]; hidden?: boolean }) {
 /**
  * A slow band of names gliding past between two hairlines, the house's
  * window display. Pauses while the pointer rests on it, and stands still for
- * people who ask for less motion.
+ * people who ask for less motion. A single name stands still, once, centred.
  */
 export function Ticker({ items, className, seconds = 36 }: Props) {
   // Reduced motion applies after the first paint, so the page always matches what the server sent.
   const reduced = useReducedMotion() ?? false;
   const still = useAfterPaint() && reduced;
   if (items.length === 0) return null;
+  // One name looping would follow itself round the band; it stands still, once, in the middle instead.
+  if (items.length === 1) {
+    return (
+      <div className={cn("border-y border-border py-5 sm:py-6", className)}>
+        <p className="font-luxe container-page text-center text-2xl font-light text-ink sm:text-3xl">{items[0]}</p>
+      </div>
+    );
+  }
   return (
     <div className={cn("overflow-hidden border-y border-border py-5 sm:py-6", className)}>
       {still ? (
