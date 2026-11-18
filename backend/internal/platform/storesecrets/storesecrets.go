@@ -35,6 +35,10 @@ const (
 // ErrNotSet means Mission Control has not saved a value under that name.
 var ErrNotSet = errors.New("store secret is not set")
 
+// ErrUnreadable means a value is saved but this server's STORE_SECRETS_KEY cannot open it: it was saved by a
+// Mission Control with another key (the local one and staging share the development database).
+var ErrUnreadable = errors.New("store secret was saved with another key")
+
 // Store is the one query the reader needs (satisfied by *dbq.Queries).
 type Store interface {
 	GetStoreSecret(ctx context.Context, name *string) (dbq.GetStoreSecretRow, error)
@@ -98,7 +102,7 @@ func (r *Reader) GetWithin(ctx context.Context, name string, maxAge time.Duratio
 	}
 	plain, err := openWith(r.aead, row.Nonce, name, row.Ciphertext)
 	if err != nil {
-		return "", fmt.Errorf("decrypt store secret %s: %w", name, err)
+		return "", fmt.Errorf("decrypt store secret %s: %w: %w", name, ErrUnreadable, err)
 	}
 	value := string(plain)
 

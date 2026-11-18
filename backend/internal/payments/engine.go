@@ -3,6 +3,7 @@ package payments
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -51,6 +52,12 @@ func Simulator() Engine { return Engine{Name: EngineSimulator, Mode: "test"} }
 func read(ctx context.Context, s Secrets, name string) (string, error) {
 	v, err := s.GetWithin(ctx, name, switchMaxAge)
 	if errors.Is(err, storesecrets.ErrNotSet) {
+		return "", nil
+	}
+	if errors.Is(err, storesecrets.ErrUnreadable) {
+		// Counted as not saved, so the switch falls back to the test checkout (never to live) and production, where
+		// the simulator is off, refuses checkout. Someone must save the keys again from this server's Mission Control.
+		slog.ErrorContext(ctx, "A payment setting cannot be opened on this server, it was saved with another key: save it again in Mission Control", "name", name)
 		return "", nil
 	}
 	return strings.TrimSpace(v), err

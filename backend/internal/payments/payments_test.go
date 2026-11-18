@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -158,5 +159,26 @@ func TestRazorpayCalls(t *testing.T) {
 	}
 	if len(seen) == 0 {
 		t.Fatal("no calls made")
+	}
+}
+
+// lockedSecrets are saved, but with another server's key.
+type lockedSecrets struct{}
+
+func (lockedSecrets) Get(context.Context, string) (string, error) {
+	return "", fmt.Errorf("decrypt store secret x: %w: authentication failed", storesecrets.ErrUnreadable)
+}
+func (l lockedSecrets) GetWithin(ctx context.Context, name string, _ time.Duration) (string, error) {
+	return l.Get(ctx, name)
+}
+
+func TestSettingsSavedWithAnotherKeyCountAsNotSaved(t *testing.T) {
+	ctx := context.Background()
+	e, err := Pick(ctx, lockedSecrets{})
+	if err != nil || e.Name != EngineSimulator || e.Live() {
+		t.Fatalf("unreadable settings must fall back to the test checkout, never live: %+v %v", e, err)
+	}
+	if rz, err := Keys(ctx, lockedSecrets{}); err != nil || rz != nil {
+		t.Fatalf("unreadable keys are no keys: %+v %v", rz, err)
 	}
 }
