@@ -38,6 +38,7 @@ The store renders content, it never contains content. Every product, price, imag
 - **Timeouts:** context deadline on every DB call and outside call (10s), retries with backoff, circuit breaker for Razorpay, Shiprocket, Resend. Graceful shutdown on SIGTERM.
 - **Secrets:** read once into config. Integration keys come from `vault.store_secrets`, written by Mission Control and decrypted with `STORE_SECRETS_KEY` (in memory, cached briefly); the store never holds the Vault master key. `.env` values are local fallbacks only. Never log or return a secret.
 - **Internal endpoints** (`/internal/v1/*`) accept only HMAC signed, timestamped requests from Mission Control (5 minute window, replay rejected).
+- **Periodic work:** the store has no scheduler. Mission Control's worker sends a signed `store.hourly` notice once an hour and the API runs `internal/jobs/hourly.go` (best effort, under 4 seconds, always answers 200). Add any new hourly clean up there, safe to run twice; a step that needs longer belongs in Mission Control's worker instead.
 
 ## Logging (every change ships its logs, like it ships a commit message)
 
