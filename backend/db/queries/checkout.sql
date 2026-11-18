@@ -168,3 +168,6 @@ WHERE o.status = 'pending_payment' AND o.hold_expires_at < sqlc.arg(before)
   AND NOT EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured')
 ORDER BY o.hold_expires_at
 LIMIT 50;
+
+-- name: PaymentEventSeen :one
+SELECT count(*)::int FROM commerce.payment_events WHERE engine = sqlc.arg(engine) AND event_id = sqlc.arg(event_id);

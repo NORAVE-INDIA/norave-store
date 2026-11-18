@@ -538,6 +538,22 @@ func (q *Queries) PaidStepLines(ctx context.Context, orderID pgtype.UUID) ([]Pai
 	return items, nil
 }
 
+const paymentEventSeen = `-- name: PaymentEventSeen :one
+SELECT count(*)::int FROM commerce.payment_events WHERE engine = $1 AND event_id = $2
+`
+
+type PaymentEventSeenParams struct {
+	Engine  string `json:"engine"`
+	EventID string `json:"event_id"`
+}
+
+func (q *Queries) PaymentEventSeen(ctx context.Context, arg PaymentEventSeenParams) (int32, error) {
+	row := q.db.QueryRow(ctx, paymentEventSeen, arg.Engine, arg.EventID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const recordPaymentEvent = `-- name: RecordPaymentEvent :one
 INSERT INTO commerce.payment_events (engine, event_id, kind)
 VALUES ($1, $2, $3)
