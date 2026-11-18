@@ -172,3 +172,30 @@ describe("Notify me join, one tap", () => {
     await act(async () => {});
   });
 });
+
+describe("Notify me join, signed in", () => {
+  beforeEach(() => {
+    document.cookie = "nv_ah=abc123; path=/";
+  });
+  afterEach(() => {
+    document.cookie = "nv_ah=; max-age=0; path=/";
+  });
+
+  it("joins in one tap with the account, nothing typed, and shows its email partly hidden", async () => {
+    const fetchMock = answer(200, { joined: true, contact: "r•••@example.com" });
+    vi.stubGlobal("fetch", fetchMock);
+    view();
+    expect(screen.queryByLabelText("Mobile number or email")).toBeNull();
+    expect(screen.getByRole("button", { name: "Use a mobile number or another email" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Tell me when it opens" }));
+    expect(bodyOf(fetchMock)).toMatchObject({ list: LIST, contact: "" });
+    expect(await screen.findByText("r•••@example.com")).toBeInTheDocument();
+  });
+
+  it("asks for a contact when the account turned out to be signed out", async () => {
+    vi.stubGlobal("fetch", answer(401, { error: { code: "CONTACT_NEEDED", message: "Please enter your mobile number or email." } }));
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "Tell me when it opens" }));
+    expect(await screen.findByLabelText("Mobile number or email")).toBeInTheDocument();
+  });
+});

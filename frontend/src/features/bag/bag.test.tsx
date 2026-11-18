@@ -8,6 +8,8 @@ import { AddToBag } from "./add-to-bag";
 import { BagButton, BagDrawer, noteWords } from "./bag-drawer";
 import { BagProvider } from "./bag-provider";
 
+vi.mock("next/navigation", () => ({ usePathname: () => "/products/ranch-hat", useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+
 const line = (over: Partial<BagLine> = {}): BagLine => ({
   id: "bbbbbbbb-0000-4000-8000-000000000001",
   slug: "ranch-hat",
@@ -35,12 +37,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function Page({ variant = "aaaaaaaa-0000-4000-8000-000000000001" }: { variant?: string | null }) {
+function Page({ variant = "aaaaaaaa-0000-4000-8000-000000000001", signInOn = false }: { variant?: string | null; signInOn?: boolean }) {
   return (
     <BagProvider>
       <BagButton />
       <BagButton />
-      <BagDrawer />
+      <BagDrawer signInOn={signInOn} />
       <AddToBag variantId={variant} soldOut={false} />
     </BagProvider>
   );
@@ -77,18 +79,21 @@ describe("the bag", () => {
     expect(screen.getAllByRole("button", { name: "Bag, 1 piece", hidden: true })).toHaveLength(2);
   });
 
-  it("changes a quantity at once, and puts it back with the store's words when refused", async () => {
+  it("changes a quantity at once, and reads the store's bag again with its words when refused", async () => {
     document.cookie = "nv_bh=1";
     const f = vi
       .fn()
       .mockResolvedValueOnce(answer(bagOf([line()])))
-      .mockResolvedValueOnce(answer({ error: { code: "NOT_FOUND", message: "That is not in your bag any more." } }, 404));
+      .mockResolvedValueOnce(answer({ error: { code: "NOT_FOUND", message: "That is not in your bag any more." } }, 404))
+      .mockResolvedValueOnce(answer(bagOf([line()])));
     vi.stubGlobal("fetch", f);
     render(<Page />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
     await userEvent.click(screen.getByRole("button", { name: "One more Ranch Felt Cowboy Hat" }));
-    expect(f).toHaveBeenLastCalledWith("/api/bag/lines/bbbbbbbb-0000-4000-8000-000000000001", expect.objectContaining({ method: "PATCH" }));
+    expect(f).toHaveBeenNthCalledWith(2, "/api/bag/lines/bbbbbbbb-0000-4000-8000-000000000001", expect.objectContaining({ method: "PATCH" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That is not in your bag any more.");
+    // The bag is read again, so the drawer ends on what the store really holds.
+    await waitFor(() => expect(f).toHaveBeenLastCalledWith("/api/bag", expect.objectContaining({ method: "GET" })));
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Bag, 1 piece", hidden: true })).toHaveLength(2));
   });
 
@@ -158,5 +163,62 @@ describe("noteWords", () => {
     const b = totals([line(), line({ id: "x", note: "batch_full" }), line({ id: "y", note: "batch_closed" })]);
     expect(b.count).toBe(1);
     expect(b.subtotal_paise).toBe(349900);
+  });
+});
+
+describe("the bag with accounts", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.cookie = "nv_ah=; max-age=0";
+  });
+
+  it("tells a guest once, quietly, that signing in keeps the bag on every device", async () => {
+    document.cookie = "nv_bh=1";
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => answer(bagOf([line()]))));
+    const first = render(<Page signInOn />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    const link = await screen.findByRole("link", { name: "Sign in" });
+    expect(link).toHaveAttribute("href", "/sign-in?next=%2Fproducts%2Franch-hat");
+    expect(screen.getByRole("dialog")).toHaveTextContent("to keep your bag on every device.");
+    first.unmount();
+    // Seen once: never again on this browser.
+    render(<Page signInOn />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Your bag is kept on this device for 30 days.");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+
+  it("says nothing about signing in when sign in is off, or to a signed in shopper", async () => {
+    document.cookie = "nv_bh=1";
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => answer(bagOf([line()]))));
+    const off = render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    off.unmount();
+    document.cookie = "nv_ah=abc123";
+    render(<Page signInOn />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Your bag is kept with your account for 30 days");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+
+  it("says when signing in left some pieces from this device out", async () => {
+    document.cookie = "nv_bh=1";
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => answer({ ...bagOf([line()]), merge_full: true })));
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    expect(await screen.findByRole("status")).toHaveTextContent("Some pieces from this device could not be added.");
+  });
+
+  it("shows no price for a piece that is gone, and no dispatch day when the batch has none", async () => {
+    document.cookie = "nv_bh=1";
+    const lines = [line({ note: "gone", price_paise: 0, max: 0 }), line({ id: "bbbbbbbb-0000-4000-8000-000000000002", batch: { label: "Batch 01", dispatch_by: null } })];
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => answer({ ...totals(lines) })));
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).not.toHaveTextContent("₹0");
+    expect(within(dialog).getByText("Batch 01")).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("dispatched by");
   });
 });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { COOKIE, cookieBase, randomId, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
 import { PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
 import { ACCOUNT_COOKIE, ACCOUNT_MARK, ACCOUNT_S, CODE_COOKIE, CODE_COOKIE_PATH, FLOW_S, TOKEN } from "@/lib/api/account";
+import { BAG_COOKIE, BAG_MARK, BAG_S } from "@/lib/api/bag";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -59,22 +60,26 @@ export async function hasSessionCookie(): Promise<boolean> {
   return TOKEN.test((await cookies()).get(ACCOUNT_COOKIE)?.value ?? "");
 }
 
-/** Keeps a new session: the token in the HttpOnly cookie and the readable mark beside it. */
+/**
+ * Keeps a new session: the token in the HttpOnly cookie and the readable mark beside it. The bag mark is set too, so
+ * the next page reads the bag: that read joins this device's bag to the account's.
+ */
 export async function keepSession(token: string) {
   const jar = await cookies();
   jar.set(ACCOUNT_COOKIE, token, { ...cookieBase(), maxAge: ACCOUNT_S });
   jar.set(ACCOUNT_MARK, randomId().replace(/[^a-z0-9]/gi, "").slice(0, 12).toLowerCase(), { ...cookieBase(false), maxAge: ACCOUNT_S });
+  jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
 }
 
 /**
- * Forgets this browser's account after signing out or deleting it: the session cookies and the Notify me one tap
- * cookies (so nobody can join a list as the account holder). A device that allowed remembering gets a new visitor
- * number, so the next person's visits are never put on the account. (The bag joins the account in part 3, S8b-3,
- * and is let go here then.)
+ * Forgets this browser's account after signing out or deleting it: the session cookies, the Notify me one tap
+ * cookies (so nobody can join a list as the account holder) and the bag cookies (the bag stays with the account, so
+ * the next person on this device starts with an empty one). A device that allowed remembering gets a new visitor
+ * number, so the next person's visits are never put on the account.
  */
 export async function forgetSession() {
   const jar = await cookies();
-  for (const name of [ACCOUNT_COOKIE, ACCOUNT_MARK, PEOPLE_COOKIE.token, PEOPLE_COOKIE.known]) {
+  for (const name of [ACCOUNT_COOKIE, ACCOUNT_MARK, PEOPLE_COOKIE.token, PEOPLE_COOKIE.known, BAG_COOKIE, BAG_MARK]) {
     jar.delete(name);
   }
   if (jar.get(COOKIE.choice)?.value === "all" && VISITOR_ID.test(jar.get(COOKIE.visitor)?.value ?? "")) {

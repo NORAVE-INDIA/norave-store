@@ -3,14 +3,17 @@
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { type BagLine, isOut } from "@/lib/api/bag";
 import { formatDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
+import { useSignedIn } from "../account/use-signed-in";
 import { useBag, useBagActions, useBagUi } from "./bag-provider";
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -51,14 +54,17 @@ export function BagButton() {
   );
 }
 
-/** The bag drawer, once per page: from the right on a computer, up from the bottom on a phone. */
-export function BagDrawer() {
+/**
+ * The bag drawer, once per page: from the right on a computer, up from the bottom on a phone. signInOn: sign in is
+ * set up, so a guest can be told once that signing in keeps the bag on every device.
+ */
+export function BagDrawer({ signInOn = false }: { signInOn?: boolean }) {
   const { open, setOpen } = useBagUi();
   const wide = useWide();
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-md" : "max-h-[85dvh]")}>
-        <BagPanel />
+        <BagPanel signInOn={signInOn} />
       </SheetContent>
     </Sheet>
   );
@@ -67,9 +73,10 @@ export function BagDrawer() {
 /** How fresh the bag must be when it opens: just added is fine, anything older is read again. */
 const OPEN_FRESH_FOR = 5_000;
 
-function BagPanel() {
-  const { data } = useBag(OPEN_FRESH_FOR);
+function BagPanel({ signInOn }: { signInOn: boolean }) {
+  const { data, isPending } = useBag(OPEN_FRESH_FOR);
   const { problem } = useBagUi();
+  const signedIn = useSignedIn();
   const lines = data?.lines ?? [];
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -81,7 +88,14 @@ function BagPanel() {
           {problem}
         </p>
       ) : null}
-      {lines.length === 0 ? (
+      {data?.merge_full ? (
+        <p role="status" className="border-b border-border px-6 py-3 text-sm text-foreground">
+          Some pieces from this device could not be added. Your bag holds 20 different pieces at most.
+        </p>
+      ) : null}
+      {isPending ? (
+        <BagSkeleton />
+      ) : lines.length === 0 ? (
         <p className="px-6 py-10 text-base text-muted-foreground">Your bag is empty.</p>
       ) : (
         <ul className="min-h-0 flex-1 list-none divide-y divide-border overflow-y-auto px-6">
@@ -96,10 +110,68 @@ function BagPanel() {
             <span className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Subtotal</span>
             <span className="tabular-nums">{formatPrice(data?.subtotal_paise ?? 0)}</span>
           </p>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Checkout opens with the first batch. Your bag is kept on this device for 30 days.</p>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {signedIn
+              ? "Checkout opens with the first batch. Your bag is kept with your account for 30 days, on every device you sign in on."
+              : "Checkout opens with the first batch. Your bag is kept on this device for 30 days."}
+          </p>
+          {signInOn && !signedIn ? <KeepEverywhere /> : null}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The bag while it loads: three rows shaped like the real ones, never a spinner or "empty". */
+export function BagSkeleton() {
+  return (
+    <ul aria-hidden className="list-none divide-y divide-border px-6">
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="flex gap-4 py-5">
+          <Skeleton className="aspect-[4/5] w-20 flex-none rounded-sm" />
+          <div className="flex flex-1 flex-col gap-2 pt-1">
+            <Skeleton className={cn("h-4 rounded-sm", skeletonWidth(i * 2))} />
+            <Skeleton className={cn("h-3 rounded-sm", skeletonWidth(i * 2 + 1))} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const KEEP_SEEN = "nv-bag-keep-seen";
+
+function seenBefore(): boolean {
+  try {
+    return window.localStorage.getItem(KEEP_SEEN) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Said once, quietly, to a guest: signing in keeps the bag on every device. Once seen it never shows again on this
+ * browser (never a wall, and never nagging).
+ */
+function KeepEverywhere() {
+  const path = usePathname();
+  // Read once when the drawer opens; the line stays for this opening even though it is marked seen at once.
+  const [show] = useState(() => !seenBefore());
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(KEEP_SEEN, "1");
+    } catch {
+      // Private windows may refuse storage: the line may then show again, which is harmless.
+    }
+  }, []);
+  if (!show) return null;
+  return (
+    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+      <Link href={`/sign-in?next=${encodeURIComponent(path || "/")}`} className="text-foreground underline underline-offset-4">
+        Sign in
+      </Link>{" "}
+      to keep your bag on every device.
+    </p>
   );
 }
 
@@ -142,12 +214,12 @@ function BagRow({ line: l }: { line: BagLine }) {
           <Link href={`/products/${l.slug}`} className="truncate font-luxe text-lg text-ink">
             {l.name}
           </Link>
-          <span className="text-sm tabular-nums text-foreground">{formatPrice(l.price_paise * Math.max(1, l.quantity))}</span>
+          {gone ? null : <span className="text-sm tabular-nums text-foreground">{formatPrice(l.price_paise * Math.max(1, l.quantity))}</span>}
         </div>
         {details ? <p className="text-sm text-muted-foreground">{details}</p> : null}
         {l.batch && !gone ? (
           <p className="text-sm text-muted-foreground">
-            {l.batch.label}, dispatched by {formatDay(l.batch.dispatch_by)}
+            {l.batch.dispatch_by ? `${l.batch.label}, dispatched by ${formatDay(l.batch.dispatch_by)}` : l.batch.label}
           </p>
         ) : null}
         {note ? <p className="text-sm text-foreground">{note}</p> : null}

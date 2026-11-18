@@ -6,6 +6,7 @@ import { useCallback, useId, useState, useSyncExternalStore } from "react";
 
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { useSignedIn } from "@/features/account/use-signed-in";
 import { HONEYPOT, PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
 import { duration, ease } from "@/lib/motion";
 
@@ -61,7 +62,10 @@ export function NotifyJoinSkeleton() {
  */
 export function NotifyJoin({ list, button, done, children }: Props) {
   const router = useRouter();
-  const known = useSyncExternalStore(subscribe, readKnown, () => null);
+  const token = useSyncExternalStore(subscribe, readKnown, () => null);
+  // Signed in, the account's own email is used: one tap, with nothing to type (S8b-3).
+  const signedIn = useSignedIn();
+  const known = token === null ? null : token || signedIn;
   const [other, setOther] = useState(false);
   const [contact, setContact] = useState("");
   const [website, setWebsite] = useState("");
@@ -143,7 +147,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
               ) : null}
               {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
               <button type="button" className={LINK} onClick={() => setOther(true)}>
-                Not you? Use another number or email
+                {signedIn && !token ? "Use a mobile number or another email" : "Not you? Use another number or email"}
               </button>
             </>
           ) : (

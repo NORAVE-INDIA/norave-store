@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { COOKIE, cookieBase, secondsToIstMidnight, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
 import { HONEYPOT, PEOPLE_COOKIE, TOKEN_FORMAT } from "@/lib/analytics/ids-people";
+import { ACCOUNT_COOKIE, TOKEN } from "@/lib/api/account";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
@@ -56,12 +57,20 @@ export async function POST(request: NextRequest) {
   const held = jar.get(PEOPLE_COOKIE.token)?.value ?? "";
   const visit = jar.get(COOKIE.visit)?.value ?? "";
   const visitor = consent === "all" ? (jar.get(COOKIE.visitor)?.value ?? "") : "";
+  // Signed in, the store API joins with the account when nothing was typed (S8b-3).
+  const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
 
   let res: Response;
   try {
     res = await fetch(new URL("/v1/notify", env.API_URL_INTERNAL), {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(request.headers) },
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        ...originHeaders(env.ORIGIN_SECRET),
+        ...shopperHeaders(request.headers),
+        ...(TOKEN.test(session) ? { "x-norave-session": session } : {}),
+      },
       body: JSON.stringify({
         list: parsed.list,
         contact: parsed.contact,

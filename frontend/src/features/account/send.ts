@@ -19,7 +19,8 @@ export type AccountPath =
   | "/api/account/email/finish"
   | "/api/account/password"
   | "/api/account/password/sign-in"
-  | "/api/account/password/confirm";
+  | "/api/account/password/confirm"
+  | `/api/account/lists/${string}`;
 
 export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: AccountPath, body: Record<string, unknown>): Promise<SendResult> {
   let res: Response;
