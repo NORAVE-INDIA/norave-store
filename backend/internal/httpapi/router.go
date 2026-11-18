@@ -85,7 +85,7 @@ func NewRouter(d Deps) http.Handler {
 
 	if d.MountHooks != nil {
 		r.Group(func(r chi.Router) {
-			r.Use(internalRateLimit(hooksRatePerMin))
+			r.Use(hooksRateLimit(hooksRatePerMin))
 			r.Route("/hooks/v1", d.MountHooks)
 		})
 	}

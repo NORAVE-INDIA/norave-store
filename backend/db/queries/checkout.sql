@@ -166,15 +166,36 @@ SELECT f.id, f.order_id, f.payment_id, f.amount_paise, f.reason, f.actor,
        p.engine, p.mode, coalesce(p.provider_payment_id, '')::text AS provider_payment_id
 FROM commerce.refunds f
 JOIN commerce.payments p ON p.id = f.payment_id
-WHERE f.status = 'pending' AND f.provider_refund_id IS NULL AND f.created_at < sqlc.arg(before)
-ORDER BY f.created_at
+WHERE f.status = 'pending' AND f.provider_refund_id IS NULL AND f.updated_at < sqlc.arg(before)
+ORDER BY f.updated_at
 LIMIT 20;
 
 -- name: CapturedPaymentForOrder :one
-SELECT id, engine, mode, provider_payment_id, amount_paise FROM commerce.payments
-WHERE order_id = sqlc.arg(order_id) AND status = 'captured'
-ORDER BY captured_at DESC
+-- The payment that paid the order: one not refunded yet comes first, then the earliest taken. An extra payment
+-- refunded on its own is never mistaken for it.
+SELECT p.id, p.engine, p.mode, p.provider_payment_id, p.amount_paise FROM commerce.payments p
+WHERE p.order_id = sqlc.arg(order_id) AND p.status = 'captured'
+ORDER BY EXISTS (SELECT 1 FROM commerce.refunds f WHERE f.payment_id = p.id AND f.status IN ('pending', 'processed')),
+         p.captured_at
 LIMIT 1;
+
+-- name: PaymentPayable :one
+-- Whether a payment may be taken: its order still waits and the amount is the order's. Read before capturing an
+-- authorised payment, so money is never taken for an order that cannot be filled.
+SELECT p.status, p.amount_paise, o.status AS order_status, o.total_paise
+FROM commerce.payments p
+JOIN commerce.orders o ON o.id = p.order_id
+WHERE p.provider_order_id = sqlc.arg(provider_order_id);
+
+-- name: SetPaymentAmount :exec
+-- What was really taken, when it differs from what was asked, so a refund returns exactly that.
+UPDATE commerce.payments SET amount_paise = sqlc.arg(amount_paise) WHERE id = sqlc.arg(id);
+
+-- name: ClaimStuckRefund :one
+-- One sender at a time: a refund is sent again only by whoever claims it, and not again for two minutes.
+UPDATE commerce.refunds SET updated_at = now()
+WHERE id = sqlc.arg(id) AND status = 'pending' AND provider_refund_id IS NULL AND updated_at < sqlc.arg(before)
+RETURNING id;
 
 -- name: OrderForRefund :one
 SELECT id, number, status, total_paise, customer_id, email::text AS email, is_test FROM commerce.orders

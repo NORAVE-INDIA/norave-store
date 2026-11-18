@@ -103,10 +103,10 @@ func (h *Handler) webhook(w http.ResponseWriter, r *http.Request) {
 		httpapi.Error(w, r, http.StatusRequestEntityTooLarge, "TOO_LARGE", "The request is too large.", nil)
 		return
 	}
-	err = h.Service.Webhook(r.Context(), body, r.Header.Get("X-Razorpay-Signature"), r.Header.Get("X-Razorpay-Event-Id"))
+	err = h.Service.Webhook(r.Context(), body, r.Header.Get("X-Razorpay-Signature"))
 	switch {
 	case errors.Is(err, payments.ErrBadSignal), errors.Is(err, ErrBadRequest):
-		slog.WarnContext(r.Context(), "A payment webhook was refused: the signature or event id is wrong")
+		slog.WarnContext(r.Context(), "A payment webhook was refused: the signature is wrong")
 		httpapi.Error(w, r, http.StatusBadRequest, "INVALID_SIGNATURE", "Not allowed.", nil)
 	case err != nil:
 		httpapi.Internal(w, r, err)

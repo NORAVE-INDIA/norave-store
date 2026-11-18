@@ -122,3 +122,24 @@ func TestDBTheSweepNeverCancelsAPaidOrder(t *testing.T) {
 		t.Fatal("the order is still paid")
 	}
 }
+
+func TestDBAPaymentNotInRupeesIsRefunded(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	ready, _ := r.product(t, "ready", 1, 0)
+	tok, addr := r.shopper(t, "g", map[string]int{ready: 1})
+	s := r.service()
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: "test-key-" + hexRand(8), Total: 149900})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cur := range []string{"USD", ""} {
+		res, err := (PGStore{Pool: r.pool}).MarkPaid(ctx, Capture{ProviderOrderID: w.ProviderOrderID, ProviderPaymentID: "sim_pay_" + hexRand(6), AmountPaise: 149900, Currency: cur})
+		if err != nil || res.Outcome != OutcomeNeedsRefund {
+			t.Fatalf("currency %q: %+v %v", cur, res, err)
+		}
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.orders WHERE number = $1 AND paid_at IS NULL`, w.OrderNumber); n != 1 {
+		t.Fatal("an order paid in another currency is never marked paid")
+	}
+}

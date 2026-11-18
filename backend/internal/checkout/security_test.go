@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -105,5 +106,55 @@ func TestConfirmRefusesAPaymentOfAnotherOrder(t *testing.T) {
 	}
 	if f.payments["order_A"].status != "created" {
 		t.Fatal("nothing was paid")
+	}
+}
+
+func TestAuthorisedPaymentIsNotTakenForAnOrderThatCannotBeFilled(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	f.payments["order_C"] = &fakePay{order: OrderRef{ID: orderID, Total: 149900, Status: "cancelled"}, owner: alice, engine: payments.EngineRazorpay, mode: "test", status: "created"}
+	captures := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/payments/pay_C/capture" {
+			captures++
+		}
+		_, _ = w.Write([]byte(`{"id":"pay_C","order_id":"order_C","amount":149900,"currency":"INR","status":"captured"}`))
+	}))
+	defer srv.Close()
+	s := newService(f)
+	s.Secrets = secrets{payments.SecretKeyID: "rzp_test_1", payments.SecretKeySecret: "k", payments.SecretWebhookSecret: "hook"}
+	s.RazorpayBase = srv.URL
+	body := []byte(`{"event":"payment.authorized","payload":{"payment":{"entity":{"id":"pay_C","order_id":"order_C","amount":149900,"currency":"INR","status":"authorized"}}}}`)
+	if err := s.Webhook(ctx, body, hookSign("hook", body)); err != nil {
+		t.Fatal(err)
+	}
+	if captures != 0 || f.payments["order_C"].status != "created" {
+		t.Fatalf("money was taken for a cancelled order: captures %d", captures)
+	}
+}
+
+func TestARefusedRefundWaitsAndIsSentAgain(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	f.orders[payKey] = OrderRef{ID: orderID, Number: "NRV-1001", Status: "paid", Total: 149900}
+	f.payments["order_R"] = &fakePay{order: OrderRef{ID: orderID, Total: 149900}, owner: alice, engine: payments.EngineRazorpay, mode: "test", status: "captured"}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/refund") {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"description":"Your account does not have enough balance"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"x","status":"captured","currency":"INR"}`))
+	}))
+	defer srv.Close()
+	s := newService(f)
+	s.Secrets = secrets{payments.SecretKeyID: "rzp_test_1", payments.SecretKeySecret: "k"}
+	s.RazorpayBase = srv.URL
+	row, err := s.Refund(ctx, orderID, "Changed mind", "mc:00000000-0000-4000-8000-000000000000")
+	if !errors.Is(err, ErrRefundNotReady) || row.Status != "pending" {
+		t.Fatalf("a refusal for now is never final: %+v %v", row, err)
+	}
+	if r := f.refunds["pay-row"]; r.Status != "pending" {
+		t.Fatalf("the refund still waits to be sent: %+v", r)
 	}
 }

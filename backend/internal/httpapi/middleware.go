@@ -167,6 +167,25 @@ func internalRateLimit(perMin int) func(http.Handler) http.Handler {
 	})
 }
 
+// hooksRateLimit limits outside services' webhooks per sender. They reach the API straight, so the sender is the
+// last X-Forwarded-For entry, the one Google's front end adds and nobody can forge: a flood of fake calls from one
+// place never uses up Razorpay's allowance.
+func hooksRateLimit(perMin int) func(http.Handler) http.Handler {
+	return limitBy(perMin, func(r *http.Request) string {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
+				return last
+			}
+		}
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			return r.RemoteAddr
+		}
+		return host
+	})
+}
+
 func limitBy(perMin int, key func(r *http.Request) string) func(http.Handler) http.Handler {
 	return httprate.LimitBy(perMin, time.Minute,
 		func(r *http.Request) (string, error) { return key(r), nil },

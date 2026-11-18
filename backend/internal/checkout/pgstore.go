@@ -276,6 +276,30 @@ func (s PGStore) CancelPaid(ctx context.Context, orderID, note string) error {
 	})
 }
 
+// ClaimRefund implements Store.
+func (s PGStore) ClaimRefund(ctx context.Context, refundID string, before time.Time) (bool, error) {
+	_, err := s.q().ClaimStuckRefund(ctx, dbq.ClaimStuckRefundParams{ID: uid(refundID), Before: pgtype.Timestamptz{Time: before, Valid: true}})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("claim refund: %w", err)
+	}
+	return true, nil
+}
+
+// Payable implements Store.
+func (s PGStore) Payable(ctx context.Context, providerOrderID string, amount int64) (bool, error) {
+	r, err := s.q().PaymentPayable(ctx, providerOrderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("read payment: %w", err)
+	}
+	return r.Status != "captured" && r.OrderStatus == "pending_payment" && r.AmountPaise == amount && r.TotalPaise == amount, nil
+}
+
 // OpenOrders implements Store.
 func (s PGStore) OpenOrders(ctx context.Context, customerID string) (int, error) {
 	n, err := s.q().CountOpenOrders(ctx, uid(customerID))
@@ -368,7 +392,7 @@ func (s PGStore) MarkPaid(ctx context.Context, c Capture) (PaidResult, error) {
 			why = "The payment was not of the kind the order was placed with"
 			return errUnfillable
 		}
-		if c.Currency != "" && c.Currency != "INR" {
+		if c.Currency != "INR" {
 			why = "The payment was not in rupees"
 			return errUnfillable
 		}
@@ -448,6 +472,11 @@ func (s PGStore) cannotFill(ctx context.Context, c Capture, why string) (PaidRes
 		}
 		res = PaidResult{Outcome: OutcomeNeedsRefund, OrderID: idOf(p.OrderID), Number: p.Number, PaymentID: idOf(p.ID),
 			Engine: p.Engine, Mode: p.Mode, Amount: taken, Why: why}
+		if taken != p.AmountPaise {
+			if err := q.SetPaymentAmount(ctx, dbq.SetPaymentAmountParams{AmountPaise: taken, ID: p.ID}); err != nil {
+				return fmt.Errorf("record the amount taken: %w", err)
+			}
+		}
 		now, err := lockOrder(ctx, q, p.OrderID)
 		if err != nil {
 			return err
@@ -566,7 +595,7 @@ func (s PGStore) StuckRefunds(ctx context.Context, before time.Time) ([]Stuck, e
 	}
 	out := make([]Stuck, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Stuck{OrderID: idOf(r.OrderID), Reason: r.Reason, Actor: r.Actor, Paid: Paid{
+		out = append(out, Stuck{ID: idOf(r.ID), OrderID: idOf(r.OrderID), Reason: r.Reason, Actor: r.Actor, Paid: Paid{
 			PaymentID: idOf(r.PaymentID), Engine: r.Engine, Mode: r.Mode, ProviderPaymentID: r.ProviderPaymentID, Amount: r.AmountPaise}})
 	}
 	return out, nil

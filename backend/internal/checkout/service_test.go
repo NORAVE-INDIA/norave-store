@@ -108,7 +108,15 @@ func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
 	}
 	return ErrNotFound
 }
-func (f *fakeStore) OpenOrders(context.Context, string) (int, error)          { return f.open, nil }
+func (f *fakeStore) OpenOrders(context.Context, string) (int, error)              { return f.open, nil }
+func (f *fakeStore) ClaimRefund(context.Context, string, time.Time) (bool, error) { return true, nil }
+func (f *fakeStore) Payable(_ context.Context, prov string, amount int64) (bool, error) {
+	p, ok := f.payments[prov]
+	if !ok {
+		return false, ErrNotFound
+	}
+	return p.status != "captured" && p.order.Total == amount && p.order.Status != "cancelled", nil
+}
 func (f *fakeStore) StuckRefunds(context.Context, time.Time) ([]Stuck, error) { return f.stuck, nil }
 func (f *fakeStore) AddPayment(_ context.Context, _ string, e payments.Engine, prov string, amount int64) error {
 	f.payments[prov] = &fakePay{order: OrderRef{ID: orderID, Number: "NRV-1001", Total: amount}, owner: alice, engine: e.Name, mode: e.Mode, status: "created"}
@@ -354,23 +362,23 @@ func TestWebhook(t *testing.T) {
 	s.Secrets = secrets{payments.SecretKeyID: "rzp_test_1", payments.SecretKeySecret: "k", payments.SecretWebhookSecret: "hook"}
 	body := []byte(`{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_R","order_id":"order_R","amount":149900,"status":"captured","method":"upi"}}}}`)
 
-	if err := s.Webhook(ctx, body, hookSign("wrong", body), "evt_1"); !errors.Is(err, payments.ErrBadSignal) {
+	if err := s.Webhook(ctx, body, hookSign("wrong", body)); !errors.Is(err, payments.ErrBadSignal) {
 		t.Fatalf("wrong signature: %v", err)
 	}
 	if f.payments["order_R"].status != "created" || len(f.events) != 0 {
 		t.Fatal("a refused webhook changes nothing")
 	}
-	if err := s.Webhook(ctx, body, hookSign("hook", body), "evt_1"); err != nil {
+	if err := s.Webhook(ctx, body, hookSign("hook", body)); err != nil {
 		t.Fatal(err)
 	}
-	if f.payments["order_R"].status != "captured" || !f.events["evt_1"] {
+	if f.payments["order_R"].status != "captured" || len(f.events) != 1 {
 		t.Fatal("captured webhook marks paid and is recorded once")
 	}
 	f.paidSay = PaidResult{Outcome: OutcomeNeedsRefund}
-	if err := s.Webhook(ctx, body, hookSign("hook", body), "evt_1"); err != nil || len(f.refunds) != 0 {
+	if err := s.Webhook(ctx, body, hookSign("hook", body)); err != nil || len(f.refunds) != 0 {
 		t.Fatalf("a replay is ignored: %v, refunds %d", err, len(f.refunds))
 	}
-	if err := (&Service{Store: f}).Webhook(ctx, body, hookSign("hook", body), "evt_2"); !errors.Is(err, payments.ErrBadSignal) {
+	if err := (&Service{Store: f}).Webhook(ctx, body, hookSign("hook", body)); !errors.Is(err, payments.ErrBadSignal) {
 		t.Fatalf("no keys saved refuses every webhook: %v", err)
 	}
 }

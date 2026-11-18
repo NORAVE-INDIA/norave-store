@@ -12,9 +12,10 @@ import (
 )
 
 const capturedPaymentForOrder = `-- name: CapturedPaymentForOrder :one
-SELECT id, engine, mode, provider_payment_id, amount_paise FROM commerce.payments
-WHERE order_id = $1 AND status = 'captured'
-ORDER BY captured_at DESC
+SELECT p.id, p.engine, p.mode, p.provider_payment_id, p.amount_paise FROM commerce.payments p
+WHERE p.order_id = $1 AND p.status = 'captured'
+ORDER BY EXISTS (SELECT 1 FROM commerce.refunds f WHERE f.payment_id = p.id AND f.status IN ('pending', 'processed')),
+         p.captured_at
 LIMIT 1
 `
 
@@ -26,6 +27,8 @@ type CapturedPaymentForOrderRow struct {
 	AmountPaise       int64       `json:"amount_paise"`
 }
 
+// The payment that paid the order: one not refunded yet comes first, then the earliest taken. An extra payment
+// refunded on its own is never mistaken for it.
 func (q *Queries) CapturedPaymentForOrder(ctx context.Context, orderID pgtype.UUID) (CapturedPaymentForOrderRow, error) {
 	row := q.db.QueryRow(ctx, capturedPaymentForOrder, orderID)
 	var i CapturedPaymentForOrderRow
@@ -132,6 +135,25 @@ func (q *Queries) CheckoutShopper(ctx context.Context, tokenHash []byte) (Checko
 	var i CheckoutShopperRow
 	err := row.Scan(&i.CustomerID, &i.Email)
 	return i, err
+}
+
+const claimStuckRefund = `-- name: ClaimStuckRefund :one
+UPDATE commerce.refunds SET updated_at = now()
+WHERE id = $1 AND status = 'pending' AND provider_refund_id IS NULL AND updated_at < $2
+RETURNING id
+`
+
+type ClaimStuckRefundParams struct {
+	ID     pgtype.UUID        `json:"id"`
+	Before pgtype.Timestamptz `json:"before"`
+}
+
+// One sender at a time: a refund is sent again only by whoever claims it, and not again for two minutes.
+func (q *Queries) ClaimStuckRefund(ctx context.Context, arg ClaimStuckRefundParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, claimStuckRefund, arg.ID, arg.Before)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const countOpenOrders = `-- name: CountOpenOrders :one
@@ -634,6 +656,34 @@ func (q *Queries) PaymentEventSeen(ctx context.Context, arg PaymentEventSeenPara
 	return column_1, err
 }
 
+const paymentPayable = `-- name: PaymentPayable :one
+SELECT p.status, p.amount_paise, o.status AS order_status, o.total_paise
+FROM commerce.payments p
+JOIN commerce.orders o ON o.id = p.order_id
+WHERE p.provider_order_id = $1
+`
+
+type PaymentPayableRow struct {
+	Status      string `json:"status"`
+	AmountPaise int64  `json:"amount_paise"`
+	OrderStatus string `json:"order_status"`
+	TotalPaise  int64  `json:"total_paise"`
+}
+
+// Whether a payment may be taken: its order still waits and the amount is the order's. Read before capturing an
+// authorised payment, so money is never taken for an order that cannot be filled.
+func (q *Queries) PaymentPayable(ctx context.Context, providerOrderID string) (PaymentPayableRow, error) {
+	row := q.db.QueryRow(ctx, paymentPayable, providerOrderID)
+	var i PaymentPayableRow
+	err := row.Scan(
+		&i.Status,
+		&i.AmountPaise,
+		&i.OrderStatus,
+		&i.TotalPaise,
+	)
+	return i, err
+}
+
 const recordPaymentEvent = `-- name: RecordPaymentEvent :one
 INSERT INTO commerce.payment_events (engine, event_id, kind)
 VALUES ($1, $2, $3)
@@ -749,6 +799,21 @@ func (q *Queries) SetLineReservation(ctx context.Context, arg SetLineReservation
 	return err
 }
 
+const setPaymentAmount = `-- name: SetPaymentAmount :exec
+UPDATE commerce.payments SET amount_paise = $1 WHERE id = $2
+`
+
+type SetPaymentAmountParams struct {
+	AmountPaise int64       `json:"amount_paise"`
+	ID          pgtype.UUID `json:"id"`
+}
+
+// What was really taken, when it differs from what was asked, so a refund returns exactly that.
+func (q *Queries) SetPaymentAmount(ctx context.Context, arg SetPaymentAmountParams) error {
+	_, err := q.db.Exec(ctx, setPaymentAmount, arg.AmountPaise, arg.ID)
+	return err
+}
+
 const setRefund = `-- name: SetRefund :exec
 UPDATE commerce.refunds
 SET status = CASE WHEN status = 'processed' THEN status ELSE $1 END,
@@ -840,8 +905,8 @@ SELECT f.id, f.order_id, f.payment_id, f.amount_paise, f.reason, f.actor,
        p.engine, p.mode, coalesce(p.provider_payment_id, '')::text AS provider_payment_id
 FROM commerce.refunds f
 JOIN commerce.payments p ON p.id = f.payment_id
-WHERE f.status = 'pending' AND f.provider_refund_id IS NULL AND f.created_at < $1
-ORDER BY f.created_at
+WHERE f.status = 'pending' AND f.provider_refund_id IS NULL AND f.updated_at < $1
+ORDER BY f.updated_at
 LIMIT 20
 `
 

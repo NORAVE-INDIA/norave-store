@@ -116,6 +116,15 @@ func run() error {
 		// production: there, checkout needs Razorpay or it refuses.
 		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool}, HashToken: account.HashToken,
 			AllowSimulator: cfg.Env == config.EnvDevelopment || cfg.Env == config.EnvStaging}
+		// A hosted server may get no time between requests, so Mission Control's hourly signal also lets unpaid
+		// orders go and sends stuck refunds again, besides the five minute loop.
+		cleanUp := hourly
+		hourly = func(ctx context.Context) error {
+			if _, err := shop.Sweep(ctx); err != nil {
+				slog.WarnContext(ctx, "Could not let unpaid orders go", "error", err)
+			}
+			return cleanUp(ctx)
+		}
 		if cfg.StoreSecretsKey == "" {
 			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in and email keys cannot be read")
 		} else if secrets, err := storesecrets.New(dbq.New(pool), cfg.StoreSecretsKey); err != nil {
