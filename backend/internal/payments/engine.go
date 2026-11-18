@@ -12,9 +12,9 @@ import (
 // The store secrets Mission Control writes for payments.
 const (
 	SecretEngine        = "payments_engine"
-	SecretKeyID         = "razorpay_key_id"
-	SecretKeySecret     = "razorpay_key_secret"
-	SecretWebhookSecret = "razorpay_webhook_secret"
+	SecretKeyID         = "razorpay_key_id"         //nolint:gosec // the name of a stored setting, not a credential
+	SecretKeySecret     = "razorpay_key_secret"     //nolint:gosec // the name of a stored setting, not a credential
+	SecretWebhookSecret = "razorpay_webhook_secret" //nolint:gosec // the name of a stored setting, not a credential
 )
 
 // switchMaxAge is how long the payments switch is remembered, so a change reaches checkout quickly.
@@ -46,15 +46,10 @@ func (e Engine) Live() bool { return e.Name == EngineRazorpay && e.Mode == "live
 // Simulator is the engine used when nothing else is set up.
 func Simulator() Engine { return Engine{Name: EngineSimulator, Mode: "test"} }
 
-// read is one secret, "" when it is not saved.
-func read(ctx context.Context, s Secrets, name string, within time.Duration) (string, error) {
-	var v string
-	var err error
-	if within > 0 {
-		v, err = s.GetWithin(ctx, name, within)
-	} else {
-		v, err = s.Get(ctx, name)
-	}
+// read is one secret, "" when it is not saved. Every payment setting is read as fresh as the switch, so a switch
+// and a key change always agree.
+func read(ctx context.Context, s Secrets, name string) (string, error) {
+	v, err := s.GetWithin(ctx, name, switchMaxAge)
 	if errors.Is(err, storesecrets.ErrNotSet) {
 		return "", nil
 	}
@@ -66,16 +61,15 @@ func Keys(ctx context.Context, s Secrets) (*Razorpay, error) {
 	if s == nil {
 		return nil, nil
 	}
-	// Keys are read as fresh as the switch, so a switch and a key change always agree.
-	id, err := read(ctx, s, SecretKeyID, switchMaxAge)
+	id, err := read(ctx, s, SecretKeyID)
 	if err != nil {
 		return nil, err
 	}
-	secret, err := read(ctx, s, SecretKeySecret, switchMaxAge)
+	secret, err := read(ctx, s, SecretKeySecret)
 	if err != nil {
 		return nil, err
 	}
-	hook, err := read(ctx, s, SecretWebhookSecret, switchMaxAge)
+	hook, err := read(ctx, s, SecretWebhookSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +85,7 @@ func Pick(ctx context.Context, s Secrets) (Engine, error) {
 	if s == nil {
 		return Simulator(), nil
 	}
-	want, err := read(ctx, s, SecretEngine, switchMaxAge)
+	want, err := read(ctx, s, SecretEngine)
 	if err != nil {
 		return Engine{}, err
 	}

@@ -86,6 +86,7 @@ var unfillable = map[string]string{
 	"RESERVATION_NOT_FOUND": "The pieces held for you were let go before the payment arrived",
 }
 
+// Shopper implements Store.
 func (s PGStore) Shopper(ctx context.Context, tokenHash []byte) (Shopper, error) {
 	r, err := s.q().CheckoutShopper(ctx, tokenHash)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -97,6 +98,7 @@ func (s PGStore) Shopper(ctx context.Context, tokenHash []byte) (Shopper, error)
 	return Shopper{CustomerID: idOf(r.CustomerID), Email: r.Email}, nil
 }
 
+// Addresses implements Store.
 func (s PGStore) Addresses(ctx context.Context, tokenHash []byte) ([]Address, error) {
 	rows, err := s.q().ShopperAddresses(ctx, tokenHash)
 	if err != nil {
@@ -111,11 +113,13 @@ func (s PGStore) Addresses(ctx context.Context, tokenHash []byte) ([]Address, er
 	return out, nil
 }
 
+// MarkAddressUsed implements Store.
 func (s PGStore) MarkAddressUsed(ctx context.Context, tokenHash []byte, id string) error {
 	_, err := s.q().AddressUsed(ctx, dbq.AddressUsedParams{TokenHash: tokenHash, ID: uid(id)})
 	return err
 }
 
+// BagLines implements Store.
 func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, error) {
 	rows, err := s.q().CheckoutLines(ctx, uid(customerID))
 	if err != nil {
@@ -141,6 +145,7 @@ func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, er
 	return out, nil
 }
 
+// OrderByKey implements Store.
 func (s PGStore) OrderByKey(ctx context.Context, customerID, key string) (OrderRef, bool, error) {
 	r, err := s.q().OrderByIdempotencyKey(ctx, dbq.OrderByIdempotencyKeyParams{CustomerID: uid(customerID), IdempotencyKey: &key})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -156,6 +161,7 @@ func (s PGStore) OrderByKey(ctx context.Context, customerID, key string) (OrderR
 	return ref, true, nil
 }
 
+// CreateOrder implements Store.
 func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) {
 	var ref OrderRef
 	err := s.inTx(ctx, func(q *dbq.Queries) error {
@@ -182,7 +188,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 		for _, l := range o.Plan.Lines {
 			params := dbq.InsertOrderLineParams{
 				OrderID: row.ID, VariantID: uid(l.VariantID), ProductName: l.Name, Sku: l.SKU, Size: l.Size,
-				Colour: l.Colour, UnitPricePaise: l.PricePaise, Quantity: int32(l.Quantity), LineTotalPaise: l.TotalPaise,
+				Colour: l.Colour, UnitPricePaise: l.PricePaise, Quantity: int32(l.Quantity), LineTotalPaise: l.TotalPaise, //nolint:gosec // 1 to 10, checked by the bag and the database
 			}
 			if l.Preorder {
 				params.BatchID = nuid(l.BatchID)
@@ -198,7 +204,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 				continue
 			}
 			res, err := q.ReserveStock(ctx, dbq.ReserveStockParams{OrderID: row.ID, VariantID: uid(l.VariantID),
-				Quantity: int32(l.Quantity), SessionKey: o.SessionKey})
+				Quantity: int32(l.Quantity), SessionKey: o.SessionKey}) //nolint:gosec // 1 to 10, checked by the bag and the database
 			if err != nil {
 				if dbCode(err) != "" {
 					return ErrBagChanged
@@ -229,6 +235,7 @@ func lockOrder(ctx context.Context, q *dbq.Queries, orderID pgtype.UUID) (dbq.Or
 	return now, nil
 }
 
+// CancelUnpaid implements Store.
 func (s PGStore) CancelUnpaid(ctx context.Context, orderID, note string) (bool, error) {
 	done := false
 	err := s.inTx(ctx, func(q *dbq.Queries) error {
@@ -248,6 +255,7 @@ func (s PGStore) CancelUnpaid(ctx context.Context, orderID, note string) (bool, 
 	return done, err
 }
 
+// CancelPaid implements Store.
 func (s PGStore) CancelPaid(ctx context.Context, orderID, note string) error {
 	return s.inTx(ctx, func(q *dbq.Queries) error {
 		now, err := lockOrder(ctx, q, uid(orderID))
@@ -268,6 +276,7 @@ func (s PGStore) CancelPaid(ctx context.Context, orderID, note string) error {
 	})
 }
 
+// OpenOrders implements Store.
 func (s PGStore) OpenOrders(ctx context.Context, customerID string) (int, error) {
 	n, err := s.q().CountOpenOrders(ctx, uid(customerID))
 	if err != nil {
@@ -276,6 +285,7 @@ func (s PGStore) OpenOrders(ctx context.Context, customerID string) (int, error)
 	return int(n), nil
 }
 
+// AddPayment implements Store.
 func (s PGStore) AddPayment(ctx context.Context, orderID string, engine payments.Engine, providerOrderID string, amount int64) error {
 	_, err := s.q().InsertPayment(ctx, dbq.InsertPaymentParams{OrderID: uid(orderID), Engine: engine.Name, Mode: engine.Mode,
 		ProviderOrderID: providerOrderID, AmountPaise: amount})
@@ -285,6 +295,7 @@ func (s PGStore) AddPayment(ctx context.Context, orderID string, engine payments
 	return nil
 }
 
+// OpenPayment implements Store.
 func (s PGStore) OpenPayment(ctx context.Context, orderID string) (OpenPayment, bool, error) {
 	r, err := s.q().OpenPaymentForOrder(ctx, uid(orderID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -296,6 +307,7 @@ func (s PGStore) OpenPayment(ctx context.Context, orderID string) (OpenPayment, 
 	return OpenPayment{ID: idOf(r.ID), ProviderOrderID: r.ProviderOrderID, Engine: r.Engine, Mode: r.Mode, Amount: r.AmountPaise}, true, nil
 }
 
+// PaymentOwner implements Store.
 func (s PGStore) PaymentOwner(ctx context.Context, providerOrderID string) (string, string, error) {
 	var owner, engine string
 	err := s.inTx(ctx, func(q *dbq.Queries) error {
@@ -466,6 +478,7 @@ func (s PGStore) extraPayment(ctx context.Context, res PaidResult, c Capture) (P
 	return res, nil
 }
 
+// MarkFailed implements Store.
 func (s PGStore) MarkFailed(ctx context.Context, providerOrderID, providerPaymentID, reason string) error {
 	return s.inTx(ctx, func(q *dbq.Queries) error {
 		p, err := q.LockPaymentByProviderOrder(ctx, providerOrderID)
@@ -482,6 +495,7 @@ func (s PGStore) MarkFailed(ctx context.Context, providerOrderID, providerPaymen
 	})
 }
 
+// CapturedPayment implements Store.
 func (s PGStore) CapturedPayment(ctx context.Context, orderID string) (Paid, bool, error) {
 	r, err := s.q().CapturedPaymentForOrder(ctx, uid(orderID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -493,6 +507,7 @@ func (s PGStore) CapturedPayment(ctx context.Context, orderID string) (Paid, boo
 	return Paid{PaymentID: idOf(r.ID), Engine: r.Engine, Mode: r.Mode, ProviderPaymentID: deref(r.ProviderPaymentID), Amount: r.AmountPaise}, true, nil
 }
 
+// OrderForRefund implements Store.
 func (s PGStore) OrderForRefund(ctx context.Context, orderID string) (OrderRef, error) {
 	r, err := s.q().OrderForRefund(ctx, uid(orderID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -504,6 +519,7 @@ func (s PGStore) OrderForRefund(ctx context.Context, orderID string) (OrderRef, 
 	return OrderRef{ID: idOf(r.ID), Number: r.Number, Status: r.Status, Total: r.TotalPaise}, nil
 }
 
+// StartRefund implements Store.
 func (s PGStore) StartRefund(ctx context.Context, orderID, paymentID string, amount int64, reason, actor string) (RefundRow, error) {
 	var out RefundRow
 	err := s.inTx(ctx, func(q *dbq.Queries) error {
@@ -526,6 +542,7 @@ func (s PGStore) StartRefund(ctx context.Context, orderID, paymentID string, amo
 	return out, err
 }
 
+// SetRefund implements Store.
 func (s PGStore) SetRefund(ctx context.Context, refundID, status, providerRefundID string) error {
 	return s.q().SetRefund(ctx, dbq.SetRefundParams{Status: status, ProviderRefundID: ptr(providerRefundID), ID: uid(refundID)})
 }
@@ -541,6 +558,7 @@ func (s PGStore) SetRefundByProvider(ctx context.Context, providerRefundID, prov
 	return nil
 }
 
+// StuckRefunds implements Store.
 func (s PGStore) StuckRefunds(ctx context.Context, before time.Time) ([]Stuck, error) {
 	rows, err := s.q().StuckRefunds(ctx, pgtype.Timestamptz{Time: before, Valid: true})
 	if err != nil {
@@ -554,6 +572,7 @@ func (s PGStore) StuckRefunds(ctx context.Context, before time.Time) ([]Stuck, e
 	return out, nil
 }
 
+// EventSeen implements Store.
 func (s PGStore) EventSeen(ctx context.Context, engine, eventID string) (bool, error) {
 	n, err := s.q().PaymentEventSeen(ctx, dbq.PaymentEventSeenParams{Engine: engine, EventID: eventID})
 	if err != nil {
@@ -562,6 +581,7 @@ func (s PGStore) EventSeen(ctx context.Context, engine, eventID string) (bool, e
 	return n > 0, nil
 }
 
+// RecordEvent implements Store.
 func (s PGStore) RecordEvent(ctx context.Context, engine, eventID, kind string) error {
 	_, err := s.q().RecordPaymentEvent(ctx, dbq.RecordPaymentEventParams{Engine: engine, EventID: eventID, Kind: kind})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -570,6 +590,7 @@ func (s PGStore) RecordEvent(ctx context.Context, engine, eventID, kind string) 
 	return err
 }
 
+// StaleOrders implements Store.
 func (s PGStore) StaleOrders(ctx context.Context, before time.Time) ([]string, error) {
 	ids, err := s.q().StaleOrders(ctx, pgtype.Timestamptz{Time: before, Valid: true})
 	if err != nil {
