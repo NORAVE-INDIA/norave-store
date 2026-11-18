@@ -63,11 +63,12 @@ func newDBRig(t *testing.T) *dbRig {
 	}
 	t.Cleanup(func() { _ = cat.Close(context.Background()) })
 	r := &dbRig{pool: pool, storeMg: storeMg, catalog: cat, tag: "test-chk-" + hexRand(4)}
-	t.Cleanup(r.cleanup)
+	t.Cleanup(func() { r.cleanup(t) })
 	return r
 }
 
-func (r *dbRig) cleanup() {
+// cleanup removes the test products; a failure is reported, so no test product is ever left on the store.
+func (r *dbRig) cleanup(t *testing.T) {
 	ctx := context.Background()
 	for _, q := range []string{
 		`DELETE FROM catalog.stock_reservations WHERE variant_id IN (SELECT id FROM catalog.variants WHERE product_id = ANY($1::uuid[]))`,
@@ -77,7 +78,9 @@ func (r *dbRig) cleanup() {
 		`DELETE FROM catalog.variants WHERE product_id = ANY($1::uuid[])`,
 		`DELETE FROM catalog.products WHERE id = ANY($1::uuid[])`,
 	} {
-		_, _ = r.catalog.Exec(ctx, q, r.prods)
+		if _, err := r.catalog.Exec(ctx, q, r.prods); err != nil {
+			t.Errorf("clean up test products: %v", err)
+		}
 	}
 }
 

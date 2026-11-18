@@ -76,7 +76,7 @@ func (f *fakeStore) OrderByKey(_ context.Context, _ string, key string) (OrderRe
 }
 func (f *fakeStore) CreateOrder(_ context.Context, o NewOrder) (OrderRef, error) {
 	ref := OrderRef{ID: orderID, Number: "NRV-1001", Status: "pending_payment", Total: o.Plan.TotalPaise,
-		HoldUntil: o.HoldUntil, Engine: o.Engine.Name, Mode: o.Engine.Mode}
+		HoldUntil: o.HoldUntil, Engine: o.Engine.Name, Mode: o.Engine.Mode, ShipTo: shipToKey(o.Address)}
 	f.orders[o.Key] = ref
 	return ref, nil
 }
@@ -251,6 +251,21 @@ func TestPay(t *testing.T) {
 		}
 		if _, err := s.Pay(ctx, "alice", good); !errors.Is(err, ErrUnavailable) || len(f.orders) != 0 {
 			t.Fatalf("%v, orders %d", err, len(f.orders))
+		}
+	})
+	t.Run("the same key for a changed total starts over and lets the first order go", func(t *testing.T) {
+		f := newFake()
+		s := newService(f)
+		if _, err := s.Pay(ctx, "alice", good); err != nil {
+			t.Fatal(err)
+		}
+		changed := good
+		changed.Total = good.Total + 100
+		if _, err := s.Pay(ctx, "alice", changed); !errors.Is(err, ErrStartOver) {
+			t.Fatalf("want start over, got %v", err)
+		}
+		if len(f.cancelled) != 1 || len(f.payments) != 1 {
+			t.Fatalf("the first order must be let go and no new payment opened: cancelled %v, payments %d", f.cancelled, len(f.payments))
 		}
 	})
 	t.Run("simulator order, then a double tap finds it", func(t *testing.T) {

@@ -154,7 +154,7 @@ func (s PGStore) OrderByKey(ctx context.Context, customerID, key string) (OrderR
 	if err != nil {
 		return OrderRef{}, false, fmt.Errorf("find order by key: %w", err)
 	}
-	ref := OrderRef{ID: idOf(r.ID), Number: r.Number, Status: r.Status, Total: r.TotalPaise, Engine: r.PayEngine, Mode: r.PayMode}
+	ref := OrderRef{ID: idOf(r.ID), Number: r.Number, Status: r.Status, Total: r.TotalPaise, Engine: r.PayEngine, Mode: r.PayMode, ShipTo: r.ShipTo}
 	if r.HoldExpiresAt.Valid {
 		ref.HoldUntil = r.HoldExpiresAt.Time
 	}

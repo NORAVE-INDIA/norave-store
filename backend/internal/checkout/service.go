@@ -57,6 +57,13 @@ type OrderRef struct {
 	// Engine and Mode are what the order was placed to be paid with. Only a payment of the same kind pays it.
 	Engine string
 	Mode   string
+	// ShipTo is the order's address copy as one line (shipToKey), filled when found by its Pay key.
+	ShipTo string
+}
+
+// shipToKey is an address as one line, the same way OrderByIdempotencyKey reads an order's copy.
+func shipToKey(a Address) string {
+	return strings.Join([]string{a.FullName, a.Phone, a.Line1, a.Line2, a.Landmark, a.City, a.StateCode, a.Pincode, a.Note, a.GSTIN}, "|")
 }
 
 // OpenPayment is a payment still waiting for the shopper.
@@ -333,6 +340,13 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	if prior, ok, err := s.Store.OrderByKey(ctx, sh.CustomerID, req.Key); err != nil {
 		return Window{}, err
 	} else if ok {
+		if prior.Status == "pending_payment" && (prior.Total != req.Total || prior.ShipTo != shipToKey(*addr)) {
+			// The same Pay key for another address or another total: never pay the first order for the new choice.
+			if _, err := s.Store.CancelUnpaid(ctx, prior.ID, "The shopper changed the address or the bag"); err != nil {
+				slog.WarnContext(ctx, "Could not let a changed checkout go", "order", prior.Number, "error", err)
+			}
+			return Window{}, ErrStartOver
+		}
 		return s.again(ctx, prior, w)
 	}
 

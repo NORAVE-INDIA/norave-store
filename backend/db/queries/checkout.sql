@@ -30,7 +30,11 @@ ORDER BY l.added_at, l.id;
 -- name: OrderByIdempotencyKey :one
 -- A second tap of the same Pay finds the order the first one made, with when its held stock runs out.
 SELECT o.id, o.number, o.status, o.total_paise, o.hold_expires_at,
-       coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode
+       coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode,
+       -- The address copy as one line, so a second tap for another address is told apart (shipToKey in Go).
+       concat_ws('|', coalesce(o.ship_name, ''), coalesce(o.ship_phone, ''), coalesce(o.ship_line1, ''), coalesce(o.ship_line2, ''),
+                 coalesce(o.ship_landmark, ''), coalesce(o.ship_city, ''), coalesce(o.ship_state_code, ''),
+                 coalesce(o.ship_pincode, ''), coalesce(o.ship_note, ''), coalesce(o.gstin, ''))::text AS ship_to
 FROM commerce.orders o
 WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.idempotency_key = sqlc.arg(idempotency_key);
 

@@ -51,7 +51,8 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
   const [problem, setProblem] = useState("");
   const [test, setTest] = useState<{ order: string; provider: string; amount: number } | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const key = useRef("");
+  // One key per address and total: a new choice after a closed window is a new order, never the old one.
+  const key = useRef({ value: "", for: "" });
   const stateName = (code: string) => summary.states.find((s) => s.code === code)?.name ?? "";
   const { plan } = summary;
   const editingAddress = editing && editing !== "new" ? addresses.find((a) => a.id === editing) : undefined;
@@ -61,7 +62,7 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
   /** A refusal from the store, in plain words; a changed bag reloads the summary so the shopper sees today's. */
   const refused = (code: string, message: string) => {
     if (code === "SIGNED_OUT") return goSignInAgain("/checkout");
-    if (code === "START_OVER") key.current = "";
+    if (code === "START_OVER") key.current = { value: "", for: "" };
     if (code === "BAG_CHANGED" || code === "EMPTY_BAG" || code === "START_OVER") router.refresh();
     setProblem(message);
   };
@@ -73,8 +74,9 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
     }
     setPending(true);
     setProblem("");
-    key.current ||= newKey();
-    const res = await sendAccount("POST", "/api/checkout/pay", { address_id: chosen, key: key.current, total_paise: plan.total_paise });
+    const choice = `${chosen}|${plan.total_paise}`;
+    if (key.current.for !== choice) key.current = { value: newKey(), for: choice };
+    const res = await sendAccount("POST", "/api/checkout/pay", { address_id: chosen, key: key.current.value, total_paise: plan.total_paise });
     if (!res.ok) {
       setPending(false);
       return refused(res.code, res.message);
@@ -166,6 +168,8 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
               onSaved={(list) => {
                 setAddresses(list.addresses);
                 setChosen(list.saved ?? firstChoice(list.addresses));
+                // A changed address, even under the same id, is a new order.
+                key.current = { value: "", for: "" };
                 setEditing(null);
               }}
             />
