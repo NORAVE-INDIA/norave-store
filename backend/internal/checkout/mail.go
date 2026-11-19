@@ -6,6 +6,9 @@ import (
 	"html"
 	"log/slog"
 	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -77,13 +80,33 @@ func (m OrderMail) Notify(ctx context.Context, orderID, kind string) {
 	}
 	// shortcut: the row is written after the send, so a server stopped in between leaves an email sent with no
 	// row; write an "attempted" row first if that is ever seen.
-	logging.Go(ctx, "order email", func() {
-		err := m.send(ctx, orderID, kind)
-		if err != nil {
-			slog.WarnContext(ctx, "Order email not sent", "kind", kind, "error", err)
-		}
-		m.record(ctx, orderID, kind, emailStatus(err, m.Off))
-	})
+	logging.Go(ctx, "order email", func() { m.try(ctx, orderID, kind) })
+}
+
+// try sends one order email and writes down how it went.
+func (m OrderMail) try(ctx context.Context, orderID, kind string) {
+	err := m.send(ctx, orderID, kind)
+	if err != nil {
+		slog.WarnContext(ctx, "Order email not sent", "kind", kind, "error", err)
+	}
+	m.record(ctx, orderID, kind, emailStatus(err, m.Off))
+}
+
+// Resend sends again the dispatch emails that failed, from the hourly clean up, and answers how many it tried. Each
+// email gets at most 3 tries an hour apart (FailedOrderEmails), so an email service that stays down is never hit in a
+// loop; after that the order shows "could not be sent" in Mission Control for a person to follow up.
+func (m OrderMail) Resend(ctx context.Context, now time.Time) (int, error) {
+	if m.Send == nil {
+		return 0, nil
+	}
+	rows, err := m.Store.q().FailedOrderEmails(ctx, pgtype.Timestamptz{Time: now.Add(-50 * time.Minute), Valid: true})
+	if err != nil {
+		return 0, fmt.Errorf("read failed order emails: %w", err)
+	}
+	for _, r := range rows {
+		m.try(ctx, r.OrderID, r.Kind)
+	}
+	return len(rows), nil
 }
 
 func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
