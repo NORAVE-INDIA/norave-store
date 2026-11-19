@@ -1,4 +1,4 @@
-// Theme switch hidden (owner, 19 Nov 2026): the store always follows the device theme. Uncomment to bring it back.
+// Theme switch hidden (owner, 19 Nov 2026): the store always follows the device theme. To bring it back, uncomment it here and restore the cookie loop in lib/theme/theme.ts.
 // import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
 import { AccountButton } from "@/features/account/account-button";
