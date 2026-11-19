@@ -56,9 +56,11 @@ func (m OrderMail) record(ctx context.Context, orderID, kind, status string) {
 func (m OrderMail) Notify(ctx context.Context, orderID, kind string) {
 	ctx = context.WithoutCancel(ctx)
 	if m.Send == nil {
-		m.record(ctx, orderID, kind, "not_set_up")
+		logging.Go(ctx, "order email record", func() { m.record(ctx, orderID, kind, "not_set_up") })
 		return
 	}
+	// shortcut: the row is written after the send, so a server stopped in between leaves an email sent with no
+	// row; write an "attempted" row first if that is ever seen.
 	logging.Go(ctx, "order email", func() {
 		err := m.send(ctx, orderID, kind)
 		if err != nil {
