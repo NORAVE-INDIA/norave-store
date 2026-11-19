@@ -38,3 +38,7 @@ ORDER BY l.id;
 -- name: OrderMailHead :one
 -- Where an order's email goes: the email it was placed with.
 SELECT o.number, o.email::text AS email FROM commerce.orders o WHERE o.id = sqlc.arg(id)::uuid;
+
+-- name: InsertOrderEmail :exec
+-- How one order email went: sent, failed, or not sent because email is not set up.
+INSERT INTO commerce.order_emails (order_id, kind, status) VALUES (sqlc.arg(order_id)::uuid, sqlc.arg(kind)::text, sqlc.arg(status)::text);

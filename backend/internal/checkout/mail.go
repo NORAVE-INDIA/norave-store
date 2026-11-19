@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
 )
 
@@ -29,18 +30,43 @@ type OrderMail struct {
 	Send  func(ctx context.Context, l Letter) error
 	// StoreURL is the store's own address, for the link to the order.
 	StoreURL string
+	// Off says whether a send failed only because email is not set up (account.ErrMailOff).
+	Off func(error) bool
+}
+
+// emailStatus is how one order email went, as Mission Control shows it on the order.
+func emailStatus(err error, off func(error) bool) string {
+	switch {
+	case err == nil:
+		return "sent"
+	case off != nil && off(err):
+		return "not_set_up"
+	}
+	return "failed"
+}
+
+// record writes how an order email went. A record that cannot be written is logged and never undoes anything.
+func (m OrderMail) record(ctx context.Context, orderID, kind, status string) {
+	if err := m.Store.q().InsertOrderEmail(ctx, dbq.InsertOrderEmailParams{OrderID: uid(orderID), Kind: kind, Status: status}); err != nil {
+		slog.WarnContext(ctx, "Could not write down an order email", "kind", kind, "status", status, "error", err)
+	}
 }
 
 // Notify sends one order email in the background, so the shopper's page never waits for the mail.
 func (m OrderMail) Notify(ctx context.Context, orderID, kind string) {
+	ctx = context.WithoutCancel(ctx)
 	if m.Send == nil {
+		logging.Go(ctx, "order email record", func() { m.record(ctx, orderID, kind, "not_set_up") })
 		return
 	}
-	ctx = context.WithoutCancel(ctx)
+	// shortcut: the row is written after the send, so a server stopped in between leaves an email sent with no
+	// row; write an "attempted" row first if that is ever seen.
 	logging.Go(ctx, "order email", func() {
-		if err := m.send(ctx, orderID, kind); err != nil {
+		err := m.send(ctx, orderID, kind)
+		if err != nil {
 			slog.WarnContext(ctx, "Order email not sent", "kind", kind, "error", err)
 		}
+		m.record(ctx, orderID, kind, emailStatus(err, m.Off))
 	})
 }
 
