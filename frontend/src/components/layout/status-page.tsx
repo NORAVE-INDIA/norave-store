@@ -1,5 +1,6 @@
 import { Ornament } from "@/components/shared/ornament";
-import { ThemeSwitch } from "@/components/shared/theme-switch";
+// Theme switch hidden (owner, 19 Nov 2026): the store always follows the device theme. Uncomment to bring it back.
+// import { ThemeSwitch } from "@/components/shared/theme-switch";
 
 type StatusPageProps = {
   eyebrow?: string;
@@ -26,9 +27,9 @@ export function StatusPage({ eyebrow, title, body, action, reference }: StatusPa
         {action ? <div className="mt-10">{action}</div> : null}
         {reference ? <p className="mt-8 font-mono text-[0.7rem] text-muted-foreground">Reference {reference}</p> : null}
       </div>
-      <div className="container-page flex justify-center pb-8">
+      {/* <div className="container-page flex justify-center pb-8">
         <ThemeSwitch side="top" align="center" />
-      </div>
+      </div> */}
     </main>
   );
 }

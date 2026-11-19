@@ -32,4 +32,7 @@ export function readThemeCookie(cookie: string): ThemePreference {
  * The inline script placed in <head>. It must stay tiny, dependency free and
  * in sync with the functions above (covered by theme.test.ts).
  */
-export const themeScript = `(function(){try{var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),p="system",c=document.cookie.split(";");for(var i=0;i<c.length;i++){var kv=c[i].trim().split("=");if(kv[0]==="${THEME_COOKIE}"&&(kv[1]==="light"||kv[1]==="dark"||kv[1]==="system"))p=kv[1]}var a=function(){var t=p==="system"?(m.matches?"dark":"light"):p;d.setAttribute("data-theme",t);d.setAttribute("data-theme-pref",p)};a();m.addEventListener("change",function(){p=d.getAttribute("data-theme-pref")||p;if(p==="system")a()})}catch(e){}})();`;
+// Always follows the device (owner, 19 Nov 2026): a choice saved earlier with the theme switch is ignored, so
+// every visitor sees their phone or computer's light or dark setting. To bring choices back, restore the cookie loop
+// from git history (it read THEME_COOKIE into p before applying).
+export const themeScript = `(function(){try{var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),a=function(){d.setAttribute("data-theme",m.matches?"dark":"light");d.setAttribute("data-theme-pref","system")};a();m.addEventListener("change",a)}catch(e){}})();`;

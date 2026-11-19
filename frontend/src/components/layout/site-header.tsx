@@ -1,4 +1,5 @@
-import { ThemeSwitch } from "@/components/shared/theme-switch";
+// Theme switch hidden (owner, 19 Nov 2026): the store always follows the device theme. Uncomment to bring it back.
+// import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
 import { AccountButton } from "@/features/account/account-button";
 import { BagButton } from "@/features/bag/bag-drawer";
@@ -20,7 +21,7 @@ export function SiteHeader({ site, signInOn = false }: { site: Site; signInOn?: 
           <SearchButton />
           <AccountButton signInOn={signInOn} />
           <BagButton />
-          <ThemeSwitch side="bottom" align="end" />
+          {/* <ThemeSwitch side="bottom" align="end" /> */}
         </div>
         {/* Phones and small tablets: menu, centred wordmark, then search, the bag and the theme switch. The two sides
             share the space left over, so the wordmark stays centred whether the bag shows or not. The account sits in
@@ -33,7 +34,7 @@ export function SiteHeader({ site, signInOn = false }: { site: Site; signInOn?: 
           <div className="flex items-center justify-end">
             <SearchButton />
             <BagButton />
-            <ThemeSwitch side="bottom" align="end" />
+            {/* <ThemeSwitch side="bottom" align="end" /> */}
           </div>
         </div>
 
