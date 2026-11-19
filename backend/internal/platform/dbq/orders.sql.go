@@ -11,6 +11,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const failedOrderEmails = `-- name: FailedOrderEmails :many
+SELECT e.order_id::text AS order_id, e.kind
+FROM (SELECT DISTINCT ON (order_id, kind) order_id, kind, status, at
+      FROM commerce.order_emails
+      WHERE kind IN ('shipped', 'delivered', 'tracking') AND at > now() - interval '3 days'
+      ORDER BY order_id, kind, at DESC) e
+JOIN commerce.orders o ON o.id = e.order_id
+WHERE e.status = 'failed' AND e.at < $1::timestamptz
+  AND o.status = CASE e.kind WHEN 'delivered' THEN 'delivered' ELSE 'shipped' END
+  AND (SELECT count(*) FROM commerce.order_emails f WHERE f.order_id = e.order_id AND f.kind = e.kind AND f.status = 'failed') < 3
+ORDER BY e.at
+LIMIT 20
+`
+
+type FailedOrderEmailsRow struct {
+	OrderID string `json:"order_id"`
+	Kind    string `json:"kind"`
+}
+
+// Dispatch emails to send again from the hourly clean up (S10a1-1): the latest try for the order and kind failed, it
+// has failed fewer than 3 times, the last try is older than sqlc.arg(before), it is from the last 3 days, and the order
+// is still at that step. Each try writes a row, so an email is tried at most 3 times and then left for a person.
+func (q *Queries) FailedOrderEmails(ctx context.Context, before pgtype.Timestamptz) ([]FailedOrderEmailsRow, error) {
+	rows, err := q.db.Query(ctx, failedOrderEmails, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FailedOrderEmailsRow{}
+	for rows.Next() {
+		var i FailedOrderEmailsRow
+		if err := rows.Scan(&i.OrderID, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertOrderEmail = `-- name: InsertOrderEmail :exec
 INSERT INTO commerce.order_emails (order_id, kind, status) VALUES ($1::uuid, $2::text, $3::text)
 `

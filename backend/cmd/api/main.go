@@ -137,6 +137,9 @@ func run() error {
 			if _, err := shop.Sweep(ctx); err != nil {
 				slog.WarnContext(ctx, "Could not let unpaid orders go", "error", err)
 			}
+			if _, err := mails.Resend(ctx, time.Now()); err != nil {
+				slog.WarnContext(ctx, "Could not send failed order emails again", "error", err)
+			}
 			return cleanUp(ctx)
 		}
 		if cfg.StoreSecretsKey == "" {
