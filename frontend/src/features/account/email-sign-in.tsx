@@ -194,7 +194,7 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
       ) : done ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 text-center">
-            <p className="font-display text-2xl text-ink">You already have a NORAVE account</p>
+            <p className="font-display text-2xl text-ink">You already have a NORAVÉ account</p>
             <p className="text-sm text-pretty text-muted-foreground">You are signed in. Set a password for next time, and you can sign in without waiting for a code.</p>
           </div>
           <PasswordForm label="Set a password" onDone={() => afterSignIn(done)} onConfirmFirst={() => afterSignIn(done)} onSkip={() => afterSignIn(done)} />

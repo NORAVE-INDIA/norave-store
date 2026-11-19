@@ -104,3 +104,29 @@ func TestOrderLetter(t *testing.T) {
 		t.Fatalf("unfilled subject %q", got)
 	}
 }
+
+// The emails Mission Control's pack and dispatch ask for (S10a1-1).
+func TestFulfilmentLetters(t *testing.T) {
+	day := time.Date(2026, 11, 21, 20, 0, 0, 0, time.UTC) // 22 Nov 1:30 AM IST
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Total: 149900}, Courier: "Delhivery", Tracking: "AWB123456",
+		TrackURL: "https://track.example/AWB123456?a=1&b=2", DeliveredAt: &day,
+		Lines: []OrderPiece{{Name: "Classic Leather Belt", Size: "M", Quantity: 1, Total: 149900}}}
+	l := orderLetter("a@b.test", o, MailShipped, "https://norave.in")
+	if l.Subject != "Your order NRV-1001 is on its way" || !strings.Contains(l.Text, "with Delhivery, tracking number AWB123456") ||
+		!strings.Contains(l.Text, "Track your parcel: https://track.example/AWB123456?a=1&b=2") || !strings.Contains(l.HTML, `href="https://track.example/AWB123456?a=1&amp;b=2"`) {
+		t.Fatalf("shipped letter wrong:\n%s\n%s", l.Text, l.HTML)
+	}
+	noLink := o
+	noLink.TrackURL = ""
+	if l := orderLetter("a@b.test", noLink, MailTracking, "https://norave.in"); !strings.Contains(l.Text, "See your order: https://norave.in/orders/NRV-1001") {
+		t.Fatalf("a courier without a tracking address links to the order:\n%s", l.Text)
+	}
+	if l := orderLetter("a@b.test", o, MailDelivered, ""); l.Subject != "Your order NRV-1001 is delivered" || !strings.Contains(l.Text, "arrived on 22 Nov 2026") {
+		t.Fatalf("delivered letter wrong (the day is in IST):\n%s", l.Text)
+	}
+	for event, want := range map[string]string{"order.shipped": MailShipped, "order.delivered": MailDelivered, "order.tracking": MailTracking, "product.changed": ""} {
+		if got := MailKindOf(event); got != want {
+			t.Errorf("MailKindOf(%q) = %q, want %q", event, got, want)
+		}
+	}
+}

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setDeviceDark } from "@/test/setup";
 
@@ -42,11 +42,22 @@ describe("theme", () => {
     expect(document.documentElement.dataset.themePref).toBe("system");
   });
 
-  it("script applies a saved choice over the device", () => {
+  it("script ignores a saved choice and follows the device", () => {
     setDeviceDark(true);
     document.cookie = `${THEME_COOKIE}=light; Path=/`;
     runScript();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.dataset.themePref).toBe("system");
+  });
+
+  it("script follows the device when it changes", () => {
+    runScript();
     expect(document.documentElement.dataset.theme).toBe("light");
+    // The device switches to dark: the script's own listener applies it.
+    const mq = vi.mocked(window.matchMedia).mock.results.at(-1)!.value;
+    mq.matches = true;
+    mq.addEventListener.mock.calls[0][1]();
+    expect(document.documentElement.dataset.theme).toBe("dark");
   });
 
   it("script ignores a tampered cookie", () => {

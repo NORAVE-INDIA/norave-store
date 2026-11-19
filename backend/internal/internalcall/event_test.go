@@ -42,7 +42,7 @@ func TestParseEvent(t *testing.T) {
 			m["event"], m["entity"], m["entity_id"], m["tags"] = `"site.published"`, `"site"`, `"site"`, `["site"]`
 		}, "", false},
 		{"bad event", func(m map[string]string) { m["event"] = `"product.exploded"` }, "", true},
-		{"bad entity", func(m map[string]string) { m["entity"] = `"order"` }, "", true},
+		{"bad entity", func(m map[string]string) { m["entity"] = `"invoice"` }, "", true},
 		{"bad event id", func(m map[string]string) { m["event_id"] = `"not-a-uuid"` }, "", true},
 		{"bad entity id", func(m map[string]string) { m["entity_id"] = `"a b"` }, "", true},
 		{"negative version", func(m map[string]string) { m["version"] = "-1" }, "", true},

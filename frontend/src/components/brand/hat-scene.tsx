@@ -28,7 +28,7 @@ function houseMark(colour: string): CanvasTexture {
   ctx.font = "500 86px " + family;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const word = "NORAVE";
+  const word = "NORAVÉ";
   const tracking = 36;
   const widths = [...word].map((c) => ctx.measureText(c).width);
   const total = widths.reduce((a, b) => a + b, 0) + tracking * (word.length - 1);

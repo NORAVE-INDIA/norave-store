@@ -79,6 +79,8 @@ func run() error {
 	var shop *checkout.Service
 	// hourly is the store's clean up Mission Control asks for every hour; nil without a database.
 	var hourly func(ctx context.Context) error
+	// orderMail sends the shopper's email when Mission Control moves an order; nil while there is no database.
+	var orderMail func(ctx context.Context, event, orderID string)
 	if cfg.DatabaseURL == "" {
 		slog.Warn("database not configured")
 	} else {
@@ -123,6 +125,11 @@ func run() error {
 			},
 			Off: func(err error) bool { return errors.Is(err, account.ErrMailOff) }}
 		shop.Notify = mails.Notify
+		orderMail = func(ctx context.Context, event, orderID string) {
+			if kind := checkout.MailKindOf(event); kind != "" {
+				mails.Notify(ctx, orderID, kind)
+			}
+		}
 		// A hosted server may get no time between requests, so Mission Control's hourly signal also lets unpaid
 		// orders go and sends stuck refunds again, besides the five minute loop.
 		cleanUp := hourly
@@ -164,7 +171,7 @@ func run() error {
 			}
 		},
 		MountInternal: func(r chi.Router) {
-			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache, Hourly: hourly})
+			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache, Hourly: hourly, Order: orderMail})
 			if shop != nil {
 				checkout.InternalRoutes(r, &checkout.Handler{Service: shop, Keys: cfg.InternalKeys})
 			}

@@ -95,6 +95,10 @@ export const orderPageSchema = orderLineSchema.extend({
     .optional(),
   courier: z.string(),
   tracking_number: z.string(),
+  // The courier's tracking page for this parcel, kept when it left us; empty when the courier has none.
+  tracking_url: z.string().default(""),
+  shipped_at: z.string().nullable().default(null),
+  delivered_at: z.string().nullable().default(null),
 });
 export type OrderPage = z.infer<typeof orderPageSchema>;
 

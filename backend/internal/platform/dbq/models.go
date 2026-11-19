@@ -363,6 +363,7 @@ type CommerceOrder struct {
 	IsTest         bool               `json:"is_test"`
 	IdempotencyKey *string            `json:"idempotency_key"`
 	HoldExpiresAt  pgtype.Timestamptz `json:"hold_expires_at"`
+	TrackUrl       *string            `json:"track_url"`
 }
 
 type CommerceOrderEmail struct {
@@ -458,6 +459,12 @@ type CommerceSignIn struct {
 	Method     string             `json:"method"`
 	IsNew      bool               `json:"is_new"`
 	At         pgtype.Timestamptz `json:"at"`
+}
+
+type ContentPublicDeliveryV1 struct {
+	Version      *int32 `json:"version"`
+	ReadyMinDays *int32 `json:"ready_min_days"`
+	ReadyMaxDays *int32 `json:"ready_max_days"`
 }
 
 type ContentPublicSiteV1 struct {
