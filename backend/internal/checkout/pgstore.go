@@ -119,6 +119,20 @@ func (s PGStore) MarkAddressUsed(ctx context.Context, tokenHash []byte, id strin
 	return err
 }
 
+// DeliveryWindow implements Store: the window from Mission Control, or the default when there is none or it cannot
+// be read (for example while Mission Control's migration has not reached this database yet), so checkout never
+// stops over the promise's words.
+func (s PGStore) DeliveryWindow(ctx context.Context) (DeliveryWindow, error) {
+	r, err := s.q().GetDeliveryWindow(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		slog.WarnContext(ctx, "Checkout could not read the delivery window, using 2 to 4 working days", "error", err)
+	}
+	if err != nil || r.ReadyMinDays == nil || r.ReadyMaxDays == nil || *r.ReadyMinDays < 1 || *r.ReadyMaxDays < *r.ReadyMinDays {
+		return DefaultWindow, nil
+	}
+	return DeliveryWindow{Min: int(*r.ReadyMinDays), Max: int(*r.ReadyMaxDays)}, nil
+}
+
 // BagLines implements Store.
 func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, error) {
 	rows, err := s.q().CheckoutLines(ctx, uid(customerID))
@@ -192,9 +206,9 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 			}
 			if l.Preorder {
 				params.BatchID = nuid(l.BatchID)
-				if l.DispatchBy != nil {
-					params.DispatchBy = pgtype.Date{Time: *l.DispatchBy, Valid: true}
-				}
+			}
+			if l.DispatchBy != nil {
+				params.DispatchBy = pgtype.Date{Time: *l.DispatchBy, Valid: true}
 			}
 			lineID, err := q.InsertOrderLine(ctx, params)
 			if err != nil {

@@ -31,8 +31,40 @@ var (
 	errDuplicateKey = errors.New("checkout: the order for this key was just made")
 )
 
-// ReadyDispatch is the promise for a Ready to ship piece, in working days.
-const ReadyDispatch = "Leaves us in 2 to 4 working days"
+// DeliveryWindow is how many working days a Ready to ship piece takes to leave us, set in Mission Control's
+// delivery settings (S9c).
+type DeliveryWindow struct{ Min, Max int }
+
+// DefaultWindow is the window before Mission Control has saved one.
+var DefaultWindow = DeliveryWindow{Min: 2, Max: 4}
+
+// Promise is the window as the shopper reads it before paying, for example "Leaves us in 2 to 4 working days".
+func (w DeliveryWindow) Promise() string {
+	switch {
+	case w.Min == w.Max && w.Max == 1:
+		return "Leaves us in 1 working day"
+	case w.Min == w.Max:
+		return "Leaves us in " + itoa(w.Max) + " working days"
+	}
+	return "Leaves us in " + itoa(w.Min) + " to " + itoa(w.Max) + " working days"
+}
+
+var ist = time.FixedZone("IST", 5*3600+30*60)
+
+// LeaveBy is the last day a Ready to ship piece bought at now may leave us: the window's last working day, counted
+// in IST from the next day. Working days are Monday to Saturday.
+// shortcut: public holidays are not skipped, add a holiday list in the delivery settings if a promise is missed.
+func (w DeliveryWindow) LeaveBy(now time.Time) time.Time {
+	t := now.In(ist)
+	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	for n := 0; n < w.Max; {
+		d = d.AddDate(0, 0, 1)
+		if d.Weekday() != time.Sunday {
+			n++
+		}
+	}
+	return d
+}
 
 // MaxOpenOrders is how many checkouts one shopper may have holding pieces at once.
 const MaxOpenOrders = 3
@@ -69,9 +101,11 @@ type Line struct {
 	PricePaise int64  `json:"price_paise"`
 	TotalPaise int64  `json:"total_paise"`
 	// Preorder lines carry their batch; Ready to ship lines are held from stock.
-	Preorder   bool       `json:"preorder"`
-	BatchID    string     `json:"-"`
-	BatchNo    int        `json:"batch_number,omitempty"`
+	Preorder bool   `json:"preorder"`
+	BatchID  string `json:"-"`
+	BatchNo  int    `json:"batch_number,omitempty"`
+	// DispatchBy is the batch's date for a Pre-order line and the window's last working day for a Ready to ship
+	// one; the order line keeps it, so a later change to the window never moves a paid order.
 	DispatchBy *time.Time `json:"-"`
 	// Promise is the dispatch promise shown before paying.
 	Promise string `json:"promise"`
@@ -126,8 +160,9 @@ func itoa(n int) string {
 // PlanOf is the order the bag makes today. A line that can no longer be bought (gone, back to Notify me, its batch
 // closed) is left out and counted. A line asking for more than is left (Ready to ship) or than the batch has free
 // is refused as a whole with ErrBagChanged, so the shopper sees the bag again instead of a quietly smaller order.
-func PlanOf(lines []BagLine) (Plan, error) {
+func PlanOf(lines []BagLine, w DeliveryWindow, now time.Time) (Plan, error) {
 	p := Plan{Lines: []Line{}}
+	leaveBy := w.LeaveBy(now)
 	for _, b := range lines {
 		switch b.SellState {
 		case "ready":
@@ -156,7 +191,7 @@ func PlanOf(lines []BagLine) (Plan, error) {
 		}
 		l := Line{
 			VariantID: b.VariantID, Name: b.Name, SKU: b.SKU, Size: b.Size, Colour: b.Colour, Quantity: b.Quantity,
-			PricePaise: b.PricePaise, TotalPaise: b.PricePaise * int64(b.Quantity), Promise: ReadyDispatch,
+			PricePaise: b.PricePaise, TotalPaise: b.PricePaise * int64(b.Quantity), Promise: w.Promise(), DispatchBy: &leaveBy,
 		}
 		if b.SellState == "preorder" {
 			l.Preorder, l.BatchID, l.BatchNo, l.DispatchBy = true, b.BatchID, b.BatchNo, b.DispatchBy

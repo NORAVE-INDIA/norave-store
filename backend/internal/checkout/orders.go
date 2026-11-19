@@ -381,12 +381,12 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	for _, r := range rows {
 		l := OrderPiece{Name: r.ProductName, Size: r.Size, Colour: r.Colour, Quantity: int(r.Quantity),
 			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
-			Pieces: make([]int, 0, len(r.PieceNos)), Promise: ReadyDispatch}
+			Pieces: make([]int, 0, len(r.PieceNos)), Promise: DefaultWindow.Promise()}
 		for _, n := range r.PieceNos {
 			l.Pieces = append(l.Pieces, int(n))
 		}
-		if r.Preorder {
-			l.Promise = linePromise(l.BatchNo, r.DispatchBy)
+		if r.Preorder || r.DispatchBy.Valid {
+			l.Promise = linePromise(l.BatchNo, r.DispatchBy) // a Ready to ship line keeps the day promised when paid
 		}
 		page.Lines = append(page.Lines, l)
 		page.Pieces += l.Quantity

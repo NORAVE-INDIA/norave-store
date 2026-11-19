@@ -70,6 +70,9 @@ func (f *fakeStore) Addresses(_ context.Context, h []byte) ([]Address, error) {
 }
 func (f *fakeStore) MarkAddressUsed(context.Context, []byte, string) error { return nil }
 func (f *fakeStore) BagLines(context.Context, string) ([]BagLine, error)   { return f.bag, nil }
+func (f *fakeStore) DeliveryWindow(context.Context) (DeliveryWindow, error) {
+	return DefaultWindow, nil
+}
 func (f *fakeStore) OrderByKey(_ context.Context, _ string, key string) (OrderRef, bool, error) {
 	o, ok := f.orders[key]
 	return o, ok, nil

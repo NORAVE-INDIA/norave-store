@@ -128,6 +128,8 @@ type Store interface {
 	Addresses(ctx context.Context, tokenHash []byte) ([]Address, error)
 	MarkAddressUsed(ctx context.Context, tokenHash []byte, id string) error
 	BagLines(ctx context.Context, customerID string) ([]BagLine, error)
+	// DeliveryWindow is the working days a Ready to ship piece takes to leave us.
+	DeliveryWindow(ctx context.Context) (DeliveryWindow, error)
 	OrderByKey(ctx context.Context, customerID, key string) (OrderRef, bool, error)
 	// CreateOrder writes the order, its lines and holds Ready to ship stock. Not enough stock is ErrBagChanged.
 	CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error)
@@ -272,7 +274,11 @@ func (s *Service) Start(ctx context.Context, token string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
-	plan, err := PlanOf(lines)
+	w, err := s.Store.DeliveryWindow(ctx)
+	if err != nil {
+		return Summary{}, err
+	}
+	plan, err := PlanOf(lines, w, s.now())
 	if err != nil {
 		return Summary{}, err
 	}
@@ -366,7 +372,11 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	if err != nil {
 		return Window{}, err
 	}
-	plan, err := PlanOf(lines)
+	dw, err := s.Store.DeliveryWindow(ctx)
+	if err != nil {
+		return Window{}, err
+	}
+	plan, err := PlanOf(lines, dw, s.now())
 	if err != nil {
 		return Window{}, err
 	}

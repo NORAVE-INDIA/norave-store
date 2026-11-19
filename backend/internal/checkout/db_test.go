@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -182,6 +183,16 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	if err != nil || sum.Plan.TotalPaise != 3*149900 || len(sum.Addresses) != 1 || !sum.Test {
 		t.Fatalf("start %+v %v", sum, err)
 	}
+	// The window comes from Mission Control's delivery settings (S9c), and the order line keeps its leave-by day.
+	win, err := PGStore{Pool: r.pool}.DeliveryWindow(ctx)
+	if err != nil || win.Min < 1 || win.Max < win.Min {
+		t.Fatalf("delivery window %+v %v", win, err)
+	}
+	for _, l := range sum.Plan.Lines {
+		if !l.Preorder && l.Promise != win.Promise() {
+			t.Fatalf("ready line promise %q, want %q", l.Promise, win.Promise())
+		}
+	}
 	key := "test-key-" + hexRand(8)
 	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: key, Total: sum.Plan.TotalPaise})
 	if err != nil || !w.Test || w.Engine != "simulator" {
@@ -217,6 +228,9 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	}
 	if n := r.num(t, `SELECT count(*)::int FROM commerce.orders WHERE number = $1 AND status = 'paid' AND paid_at IS NOT NULL`, w.OrderNumber); n != 1 {
 		t.Fatal("the order is paid")
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.order_lines l JOIN commerce.orders o ON o.id = l.order_id WHERE o.number = $1 AND l.batch_id IS NULL AND l.dispatch_by = $2::date`, w.OrderNumber, win.LeaveBy(time.Now()).Format(time.DateOnly)); n != 1 {
+		t.Fatal("the Ready to ship line keeps the window's last working day")
 	}
 	if n := r.num(t, `SELECT coalesce(cardinality(l.piece_nos), 0) FROM commerce.order_lines l JOIN commerce.orders o ON o.id = l.order_id WHERE o.number = $1 AND l.batch_id = $2::uuid`, w.OrderNumber, batch); n != 1 {
 		t.Fatal("the pre-order line holds its piece number")

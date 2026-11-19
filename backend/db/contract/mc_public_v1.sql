@@ -148,6 +148,12 @@ CREATE TABLE catalog_public.variants_v2 (
   low_stock_threshold integer
 );
 
+CREATE TABLE content_public.delivery_v1 (
+  version integer,
+  ready_min_days integer,
+  ready_max_days integer
+);
+
 CREATE TABLE content_public.site_v1 (
   version integer,
   payload jsonb,
