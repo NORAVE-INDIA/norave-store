@@ -460,6 +460,12 @@ type CommerceSignIn struct {
 	At         pgtype.Timestamptz `json:"at"`
 }
 
+type ContentPublicDeliveryV1 struct {
+	Version      *int32 `json:"version"`
+	ReadyMinDays *int32 `json:"ready_min_days"`
+	ReadyMaxDays *int32 `json:"ready_max_days"`
+}
+
 type ContentPublicSiteV1 struct {
 	Version     *int32             `json:"version"`
 	Payload     []byte             `json:"payload"`
