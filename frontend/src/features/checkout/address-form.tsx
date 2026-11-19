@@ -12,6 +12,12 @@ type TextName = Exclude<keyof Values, "make_default">;
 
 const EMPTY: Values = { full_name: "", phone: "", line1: "", line2: "", landmark: "", city: "", state_code: "", pincode: "", note: "", gstin: "", make_default: false };
 
+/** A saved address as the form edits it: only the fields the store takes back, since it refuses any other. */
+export function fromAddress(a: Address): Values {
+  const { full_name, line1, line2, landmark, city, state_code, pincode, note, gstin } = a;
+  return { full_name, phone: localPhone(a.phone), line1, line2, landmark, city, state_code, pincode, note, gstin, make_default: a.is_default };
+}
+
 /** The phone as the shopper types it: the 10 digits, without the +91 kept on the server. */
 function localPhone(p: string): string {
   return p.startsWith("+91") ? p.slice(3) : p;
@@ -86,7 +92,7 @@ export function AddressForm({
   next: string;
   saveLabel?: string;
 }) {
-  const [values, setValues] = useState<Values>(() => (address ? { ...address, phone: localPhone(address.phone), make_default: address.is_default } : EMPTY));
+  const [values, setValues] = useState<Values>(() => (address ? fromAddress(address) : EMPTY));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);
