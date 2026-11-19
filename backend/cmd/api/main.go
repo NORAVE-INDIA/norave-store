@@ -120,7 +120,8 @@ func run() error {
 		mails := checkout.OrderMail{Store: checkout.PGStore{Pool: pool}, StoreURL: cfg.PublicBaseURL,
 			Send: func(ctx context.Context, l checkout.Letter) error {
 				return accounts.SendMail(ctx, account.Mail{To: l.To, Subject: l.Subject, Text: l.Text, HTML: l.HTML})
-			}}
+			},
+			Off: func(err error) bool { return errors.Is(err, account.ErrMailOff) }}
 		shop.Notify = mails.Notify
 		// A hosted server may get no time between requests, so Mission Control's hourly signal also lets unpaid
 		// orders go and sends stuck refunds again, besides the five minute loop.

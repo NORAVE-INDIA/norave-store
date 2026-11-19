@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const insertOrderEmail = `-- name: InsertOrderEmail :exec
+INSERT INTO commerce.order_emails (order_id, kind, status) VALUES ($1::uuid, $2::text, $3::text)
+`
+
+type InsertOrderEmailParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Kind    string      `json:"kind"`
+	Status  string      `json:"status"`
+}
+
+// How one order email went: sent, failed, or not sent because email is not set up.
+func (q *Queries) InsertOrderEmail(ctx context.Context, arg InsertOrderEmailParams) error {
+	_, err := q.db.Exec(ctx, insertOrderEmail, arg.OrderID, arg.Kind, arg.Status)
+	return err
+}
+
 const orderForShopper = `-- name: OrderForShopper :one
 SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_paise, o.is_test,
        coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
