@@ -94,10 +94,10 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 	switch kind {
 	case MailUnfilled:
 		subject, title = "Your order "+o.Number+" could not be filled", "We are sorry."
-		lead = "The last pieces were taken by someone else while you paid, so we could not fill this order. We have sent your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
+		lead = "The last pieces were taken by someone else while you paid, so we could not fill this order. We are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
 	case MailCancelled:
 		subject, title = "Your order "+o.Number+" is cancelled", "Your order is cancelled."
-		lead = "We have cancelled this order and sent your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
+		lead = "We have cancelled this order and are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
 	default:
 		subject, title = "Order "+o.Number+" confirmed", "Thank you."
 		lead = "Your order is confirmed. We email you again when it leaves us, with the courier and the tracking number."
