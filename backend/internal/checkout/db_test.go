@@ -64,6 +64,14 @@ func newDBRig(t *testing.T) *dbRig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cat.Close(context.Background()) })
+	// A run stopped before its clean up leaves its products live on the store (nine were found on 20 Nov 2026), so
+	// any older than an hour go first. A run still going is younger than that.
+	var stale []string
+	if err := cat.QueryRow(ctx, `SELECT coalesce(array_agg(id::text), '{}') FROM catalog.products
+		WHERE slug LIKE 'test-chk-%' AND created_at < now() - interval '1 hour'`).Scan(&stale); err != nil {
+		t.Fatal(err)
+	}
+	(&dbRig{catalog: cat, prods: stale}).cleanup(t)
 	r := &dbRig{pool: pool, storeMg: storeMg, catalog: cat, tag: "test-chk-" + hexRand(4)}
 	t.Cleanup(func() { r.cleanup(t) })
 	return r
