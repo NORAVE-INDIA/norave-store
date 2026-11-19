@@ -14,12 +14,20 @@ import (
 // MaxBodyBytes is the largest batch accepted.
 const MaxBodyBytes = 16 << 10
 
+// eventsPerNetworkMinute is how many batches one network may send a minute. One shopper's page sends up to about
+// 15 (a flush every 4 seconds plus leaving pages), so this leaves room for four busy shoppers on one network.
+const eventsPerNetworkMinute = 60
+
 // Handler answers POST /v1/events and POST /v1/team-devices/check.
 type Handler struct{ Service *Service }
 
 // Routes registers both endpoints under /v1.
 func Routes(r chi.Router, h *Handler) {
-	r.Post("/events", h.events)
+	// Each batch holds up to 50 events, so the general limit alone lets one script store 6,000 rows a minute.
+	// This halves it; the hourly clean up removes raw events after 90 days.
+	// shortcut: keyed per network, so many shoppers behind one mobile network address share it; if Live ever
+	// misses real visits, raise this or key it on the visit.
+	r.With(httpapi.RateLimitNetwork(eventsPerNetworkMinute)).Post("/events", h.events)
 	r.Post("/team-devices/check", h.teamCheck)
 }
 

@@ -74,7 +74,7 @@ describe("sign in with an email", () => {
     expect(sent(f, 0)).toEqual({ path: "/api/account/email/start", body: { email: "shopper@example.com", next: "/" } });
     // Six digits are checked at once, with no button press.
     await userEvent.type(screen.getByLabelText("Code"), "48 29 13");
-    expect(await screen.findByText("You already have a NORAVE account")).toBeInTheDocument();
+    expect(await screen.findByText("You already have a NORAVÉ account")).toBeInTheDocument();
     expect(sent(f, 1)).toEqual({ path: "/api/account/email/finish", body: { code: "482913" } });
     await userEvent.type(screen.getByLabelText("New password"), "boots and a felt hat");
     await userEvent.click(screen.getByRole("button", { name: "Set a password" }));

@@ -1,0 +1,426 @@
+package checkout
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+)
+
+// Saved addresses, Your orders, the order page and Track your order (S9a-2).
+
+// Records is what the address book and the order pages need from the database.
+type Records interface {
+	SaveAddress(ctx context.Context, tokenHash []byte, a Address, makeDefault bool) (string, error)
+	DeleteAddress(ctx context.Context, tokenHash []byte, id string) (bool, error)
+	Orders(ctx context.Context, customerID string) ([]OrderLine, error)
+	// Order finds one order by number for its owner, or by the email it was placed with. ErrNotFound otherwise.
+	Order(ctx context.Context, number, customerID, email string) (OrderPage, error)
+}
+
+// FieldsError is an address that cannot be saved, with what to fix per field.
+type FieldsError struct{ Fields map[string]string }
+
+func (e FieldsError) Error() string { return "checkout: the address has mistakes" }
+
+// errAddressLimit is the 21st address.
+var errAddressLimit = errors.New("checkout: at most 20 addresses")
+
+// states are the GST state and union territory codes a delivery address may name.
+var states = map[string]string{
+	"01": "Jammu and Kashmir", "02": "Himachal Pradesh", "03": "Punjab", "04": "Chandigarh", "05": "Uttarakhand",
+	"06": "Haryana", "07": "Delhi", "08": "Rajasthan", "09": "Uttar Pradesh", "10": "Bihar", "11": "Sikkim",
+	"12": "Arunachal Pradesh", "13": "Nagaland", "14": "Manipur", "15": "Mizoram", "16": "Tripura", "17": "Meghalaya",
+	"18": "Assam", "19": "West Bengal", "20": "Jharkhand", "21": "Odisha", "22": "Chhattisgarh", "23": "Madhya Pradesh",
+	"24": "Gujarat", "26": "Dadra and Nagar Haveli and Daman and Diu", "27": "Maharashtra", "29": "Karnataka",
+	"30": "Goa", "31": "Lakshadweep", "32": "Kerala", "33": "Tamil Nadu", "34": "Puducherry",
+	"35": "Andaman and Nicobar Islands", "36": "Telangana", "37": "Andhra Pradesh", "38": "Ladakh",
+}
+
+// State is one choice in the address form's state list.
+type State struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// States lists the states in name order.
+func States() []State {
+	out := make([]State, 0, len(states))
+	for c, n := range states {
+		out = append(out, State{Code: c, Name: n})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+var (
+	printableRe = regexp.MustCompile(`^[ -~]+$`)
+	pincodeRe   = regexp.MustCompile(`^[1-9][0-9]{5}$`)
+	mobileRe    = regexp.MustCompile(`^[6-9][0-9]{9}$`)
+	gstinRe     = regexp.MustCompile(`^[0-9]{2}[A-Z0-9]{13}$`)
+	numberRe    = regexp.MustCompile(`^NRV-[0-9]{1,9}$`)
+)
+
+// AddressInput is the address form as typed.
+type AddressInput struct {
+	ID          string `json:"id" validate:"max=36"`
+	FullName    string `json:"full_name" validate:"max=200"`
+	Phone       string `json:"phone" validate:"max=30"`
+	Line1       string `json:"line1" validate:"max=300"`
+	Line2       string `json:"line2" validate:"max=300"`
+	Landmark    string `json:"landmark" validate:"max=200"`
+	City        string `json:"city" validate:"max=200"`
+	StateCode   string `json:"state_code" validate:"max=2"`
+	Pincode     string `json:"pincode" validate:"max=10"`
+	Note        string `json:"note" validate:"max=400"`
+	GSTIN       string `json:"gstin" validate:"max=20"`
+	MakeDefault bool   `json:"make_default"`
+}
+
+// phoneOf turns a 10 digit mobile number as typed (spaces, dashes, +91 or a leading 0 allowed) into the +91 form kept.
+func phoneOf(s string) (string, bool) {
+	d := strings.Map(func(r rune) rune {
+		switch {
+		case r >= '0' && r <= '9':
+			return r
+		case r == ' ' || r == '-' || r == '+':
+			return -1
+		}
+		return 'x'
+	}, s)
+	switch {
+	case len(d) == 12 && strings.HasPrefix(d, "91"):
+		d = d[2:]
+	case len(d) == 11 && strings.HasPrefix(d, "0"):
+		d = d[1:]
+	}
+	if !mobileRe.MatchString(d) {
+		return "", false
+	}
+	return "+91" + d, true
+}
+
+// clean checks the form the way the database will, and says what to fix in plain words.
+func (in AddressInput) clean() (Address, error) {
+	t := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	a := Address{ID: strings.TrimSpace(in.ID), FullName: t(in.FullName), Line1: t(in.Line1), Line2: t(in.Line2),
+		Landmark: t(in.Landmark), City: t(in.City), StateCode: strings.TrimSpace(in.StateCode),
+		Pincode: strings.TrimSpace(in.Pincode), Note: t(in.Note), GSTIN: strings.ToUpper(strings.TrimSpace(in.GSTIN))}
+	if a.ID != "" && !uuidRe.MatchString(a.ID) {
+		return Address{}, ErrBadRequest
+	}
+	bad := map[string]string{}
+	text := func(field, v string, max int, missing string) {
+		switch {
+		case v == "" && missing != "":
+			bad[field] = missing
+		case len(v) > max:
+			bad[field] = fmt.Sprintf("Please keep this under %d letters.", max)
+		case v != "" && !printableRe.MatchString(v):
+			bad[field] = "Please write this in English letters."
+		}
+	}
+	text("full_name", a.FullName, 80, "Please add the name for delivery.")
+	text("line1", a.Line1, 120, "Please add the house and street.")
+	text("line2", a.Line2, 120, "")
+	text("landmark", a.Landmark, 80, "")
+	text("city", a.City, 60, "Please add the city.")
+	text("note", a.Note, 200, "")
+	if p, ok := phoneOf(in.Phone); ok {
+		a.Phone = p
+	} else {
+		bad["phone"] = "Please add a 10 digit mobile number."
+	}
+	if !pincodeRe.MatchString(a.Pincode) {
+		bad["pincode"] = "Please add the 6 digit pin code."
+	}
+	if _, ok := states[a.StateCode]; !ok {
+		bad["state_code"] = "Please choose the state."
+	}
+	if a.GSTIN != "" {
+		switch {
+		case !gstinRe.MatchString(a.GSTIN):
+			bad["gstin"] = "A GSTIN is 15 letters and numbers. Leave it empty if you do not have one."
+		case a.GSTIN[:2] != a.StateCode:
+			bad["gstin"] = "This GSTIN is for another state than the address."
+		}
+	}
+	if len(bad) > 0 {
+		return Address{}, FieldsError{Fields: bad}
+	}
+	return a, nil
+}
+
+// Book is the address book and the order pages, on top of checkout's Service.
+type Book struct {
+	*Service
+	Records Records
+}
+
+// AddressList is the address book with the state list for its form.
+type AddressList struct {
+	Addresses []Address `json:"addresses"`
+	States    []State   `json:"states"`
+	// Saved names the address just saved.
+	Saved string `json:"saved,omitempty"`
+}
+
+// Addresses lists the shopper's saved addresses.
+func (b *Book) Addresses(ctx context.Context, token string) (AddressList, error) {
+	_, hash, err := b.shopper(ctx, token)
+	if err != nil {
+		return AddressList{}, err
+	}
+	addrs, err := b.Store.Addresses(ctx, hash)
+	if err != nil {
+		return AddressList{}, err
+	}
+	return AddressList{Addresses: addrs, States: States()}, nil
+}
+
+// SaveAddress adds an address, or changes the one the input names, and answers the book.
+func (b *Book) SaveAddress(ctx context.Context, token string, in AddressInput) (AddressList, error) {
+	a, err := in.clean()
+	if err != nil {
+		return AddressList{}, err
+	}
+	_, hash, err := b.shopper(ctx, token)
+	if err != nil {
+		return AddressList{}, err
+	}
+	id, err := b.Records.SaveAddress(ctx, hash, a, in.MakeDefault)
+	if err != nil {
+		return AddressList{}, err
+	}
+	list, err := b.Addresses(ctx, token)
+	list.Saved = id
+	return list, err
+}
+
+// DeleteAddress removes one of the shopper's addresses. Orders keep their own copy.
+func (b *Book) DeleteAddress(ctx context.Context, token, id string) (AddressList, error) {
+	if !uuidRe.MatchString(id) {
+		return AddressList{}, ErrNotFound
+	}
+	_, hash, err := b.shopper(ctx, token)
+	if err != nil {
+		return AddressList{}, err
+	}
+	ok, err := b.Records.DeleteAddress(ctx, hash, id)
+	if err != nil {
+		return AddressList{}, err
+	}
+	if !ok {
+		return AddressList{}, ErrNotFound
+	}
+	return b.Addresses(ctx, token)
+}
+
+// OrderLine is one order in Your orders.
+type OrderLine struct {
+	Number   string    `json:"number"`
+	Status   string    `json:"status"`
+	Total    int64     `json:"total_paise"`
+	Test     bool      `json:"test"`
+	PlacedAt time.Time `json:"placed_at"`
+	Pieces   int       `json:"pieces"`
+	// Refund is "", pending, processed or failed.
+	Refund string `json:"refund"`
+}
+
+// OrderPiece is one line of an order as the shopper sees it.
+type OrderPiece struct {
+	Name     string `json:"name"`
+	Size     string `json:"size"`
+	Colour   string `json:"colour"`
+	Quantity int    `json:"quantity"`
+	Price    int64  `json:"price_paise"`
+	Total    int64  `json:"total_paise"`
+	Preorder bool   `json:"preorder"`
+	BatchNo  int    `json:"batch_number,omitempty"`
+	Pieces   []int  `json:"piece_numbers"`
+	// Promise is when the line leaves us, as promised when it was bought.
+	Promise string `json:"promise"`
+}
+
+// OrderPage is one order in full. The address is only filled for its owner, never for Track your order.
+type OrderPage struct {
+	OrderLine
+	Subtotal int64        `json:"subtotal_paise"`
+	Delivery int64        `json:"delivery_paise"`
+	Lines    []OrderPiece `json:"lines"`
+	Address  *ShipTo      `json:"address,omitempty"`
+	Courier  string       `json:"courier"`
+	Tracking string       `json:"tracking_number"`
+	// TrackURL is the courier's tracking page for this parcel, kept when it was dispatched; empty when the courier
+	// has no tracking address.
+	TrackURL    string     `json:"tracking_url"`
+	ShippedAt   *time.Time `json:"shipped_at"`
+	DeliveredAt *time.Time `json:"delivered_at"`
+}
+
+// ShipTo is the address copy kept on the order.
+type ShipTo struct {
+	Name     string `json:"name"`
+	Line1    string `json:"line1"`
+	Line2    string `json:"line2"`
+	Landmark string `json:"landmark"`
+	City     string `json:"city"`
+	State    string `json:"state"`
+	Pincode  string `json:"pincode"`
+}
+
+// Orders lists the shopper's orders, newest first.
+func (b *Book) Orders(ctx context.Context, token string) ([]OrderLine, error) {
+	sh, _, err := b.shopper(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	return b.Records.Orders(ctx, sh.CustomerID)
+}
+
+// Order is one of the shopper's own orders.
+func (b *Book) Order(ctx context.Context, token, number string) (OrderPage, error) {
+	number = strings.ToUpper(strings.TrimSpace(number))
+	if !numberRe.MatchString(number) {
+		return OrderPage{}, ErrNotFound
+	}
+	sh, _, err := b.shopper(ctx, token)
+	if err != nil {
+		return OrderPage{}, err
+	}
+	return b.Records.Order(ctx, number, sh.CustomerID, "")
+}
+
+// TrackRequest is Track your order: the order number and the email it was placed with.
+type TrackRequest struct {
+	Number string `json:"number" validate:"required,max=20"`
+	Email  string `json:"email" validate:"required,max=320"`
+}
+
+// Track finds an order by number and email, without its address: anyone who knows both may see where it is, so
+// nothing private is shown.
+func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
+	number := strings.ToUpper(strings.TrimSpace(req.Number))
+	email := strings.TrimSpace(req.Email)
+	if !numberRe.MatchString(number) || !strings.Contains(email, "@") {
+		return OrderPage{}, ErrNotFound
+	}
+	o, err := b.Records.Order(ctx, number, "", email)
+	o.Address = nil
+	return o, err
+}
+
+// SaveAddress implements Records.
+func (s PGStore) SaveAddress(ctx context.Context, tokenHash []byte, a Address, makeDefault bool) (string, error) {
+	id, err := s.q().AddressSave(ctx, dbq.AddressSaveParams{
+		TokenHash: tokenHash, ID: nuid(a.ID), FullName: a.FullName, Phone: a.Phone, Line1: a.Line1,
+		Line2: ptr(a.Line2), Landmark: ptr(a.Landmark), City: a.City, StateCode: a.StateCode, Pincode: a.Pincode,
+		Note: ptr(a.Note), Gstin: ptr(a.GSTIN), MakeDefault: makeDefault,
+	})
+	switch dbCode(err) {
+	case "ADDRESS_LIMIT":
+		return "", errAddressLimit
+	case "ADDRESS_NOT_FOUND":
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("save address: %w", err)
+	}
+	if !id.Valid {
+		return "", ErrSignedOut
+	}
+	return idOf(id), nil
+}
+
+// DeleteAddress implements Records.
+func (s PGStore) DeleteAddress(ctx context.Context, tokenHash []byte, id string) (bool, error) {
+	ok, err := s.q().AddressDelete(ctx, dbq.AddressDeleteParams{TokenHash: tokenHash, ID: uid(id)})
+	if err != nil {
+		return false, fmt.Errorf("delete address: %w", err)
+	}
+	return ok, nil
+}
+
+// Orders implements Records.
+func (s PGStore) Orders(ctx context.Context, customerID string) ([]OrderLine, error) {
+	rows, err := s.q().ShopperOrders(ctx, uid(customerID))
+	if err != nil {
+		return nil, fmt.Errorf("read orders: %w", err)
+	}
+	out := make([]OrderLine, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, OrderLine{Number: r.Number, Status: r.Status, Total: r.TotalPaise, Test: r.IsTest,
+			PlacedAt: r.PlacedAt.Time, Pieces: int(r.Pieces), Refund: r.Refund})
+	}
+	return out, nil
+}
+
+// Order implements Records.
+func (s PGStore) Order(ctx context.Context, number, customerID, email string) (OrderPage, error) {
+	o, err := s.q().OrderForShopper(ctx, dbq.OrderForShopperParams{Number: number, CustomerID: nuid(customerID), Email: ptr(email)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return OrderPage{}, ErrNotFound
+	}
+	if err != nil {
+		return OrderPage{}, fmt.Errorf("read order: %w", err)
+	}
+	rows, err := s.q().OrderLinesForShopper(ctx, o.ID)
+	if err != nil {
+		return OrderPage{}, fmt.Errorf("read order lines: %w", err)
+	}
+	page := OrderPage{
+		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time, Refund: o.Refund},
+		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Courier: o.Courier, Tracking: o.Awb, TrackURL: o.TrackUrl,
+		ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt),
+		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
+			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode},
+	}
+	for _, r := range rows {
+		l := OrderPiece{Name: r.ProductName, Size: r.Size, Colour: r.Colour, Quantity: int(r.Quantity),
+			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
+			Pieces: make([]int, 0, len(r.PieceNos)), Promise: DefaultWindow.Promise()}
+		for _, n := range r.PieceNos {
+			l.Pieces = append(l.Pieces, int(n))
+		}
+		if r.Preorder || r.DispatchBy.Valid {
+			l.Promise = linePromise(l.BatchNo, r.DispatchBy) // a Ready to ship line keeps the day promised when paid
+		}
+		page.Lines = append(page.Lines, l)
+		page.Pieces += l.Quantity
+	}
+	return page, nil
+}
+
+// linePromise is a bought Pre-order line's promise; the batch may no longer be on the store, so its number is
+// left out then.
+func linePromise(batchNo int, by pgtype.Date) string {
+	var day *time.Time
+	if by.Valid {
+		day = &by.Time
+	}
+	if batchNo > 0 {
+		return promise(batchNo, day)
+	}
+	if day == nil {
+		return "Leaves us once the batch is made"
+	}
+	return "Leaves us by " + day.Format("2 Jan 2006")
+}
+
+// timeOrNil is a database time as the page sends it: nil when not set.
+func timeOrNil(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time.UTC()
+	return &v
+}

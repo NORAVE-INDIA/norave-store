@@ -57,7 +57,7 @@ export async function callBag(request: NextRequest, method: "GET" | "POST" | "PA
   if (!res.ok) {
     if (res.status === 429) return bagFail(429, "RATE_LIMITED", "Too many changes. Please wait a moment.");
     const err = errorSchema.safeParse(json);
-    return err.success ? bagFail(res.status, err.data.error.code, err.data.error.message) : bagFail(502, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
+    return err.success ? bagFail(res.status, err.data.error.code, err.data.error.message) : bagFail(503, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
   }
   const { key: made, account, ...bag } = (json ?? {}) as { key?: unknown; account?: unknown } & Record<string, unknown>;
   if (account === true) {

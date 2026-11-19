@@ -1,0 +1,81 @@
+package checkout
+
+import (
+	"errors"
+	"testing"
+	"time"
+)
+
+func TestPlanOf(t *testing.T) {
+	now := time.Date(2026, 11, 19, 18, 0, 0, 0, time.UTC) // Thursday 11:30 PM IST
+	by := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	ready := BagLine{VariantID: "v1", Name: "Belt", Quantity: 2, SellState: "ready", PricePaise: 149900, Available: 5}
+	pre := BagLine{VariantID: "v2", Name: "Boot", Quantity: 1, SellState: "preorder", PricePaise: 299900, BatchID: "b1", BatchNo: 1, DispatchBy: &by, BatchLeft: 3}
+
+	p, err := PlanOf([]BagLine{ready, pre, {VariantID: "v3", SellState: "notify", Quantity: 1, PricePaise: 100}}, DefaultWindow, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Lines) != 2 || p.LeftOut != 1 || p.TotalPaise != 2*149900+299900 || p.SubtotalPaise != p.TotalPaise {
+		t.Fatalf("plan %+v", p)
+	}
+	if p.Lines[0].Promise != "Leaves us in 2 to 4 working days" || p.Lines[0].Preorder ||
+		p.Lines[0].DispatchBy == nil || p.Lines[0].DispatchBy.Format(time.DateOnly) != "2026-11-24" {
+		t.Errorf("ready line %+v", p.Lines[0])
+	}
+	if p.Lines[1].Promise != "Batch 01, leaves us by 12 Dec 2026" || !p.Lines[1].Preorder || p.Lines[1].BatchID != "b1" {
+		t.Errorf("pre-order line %+v", p.Lines[1])
+	}
+
+	more := ready
+	more.Quantity = 6
+	if _, err := PlanOf([]BagLine{more}, DefaultWindow, now); !errors.Is(err, ErrBagChanged) {
+		t.Errorf("more than is left: %v", err)
+	}
+	full := pre
+	full.Quantity = 4
+	if _, err := PlanOf([]BagLine{full}, DefaultWindow, now); !errors.Is(err, ErrBagChanged) {
+		t.Errorf("more than the batch has free: %v", err)
+	}
+	soldOut := ready
+	soldOut.Available = 0
+	closed := pre
+	closed.SellState = "batch_closed"
+	if _, err := PlanOf([]BagLine{soldOut, closed}, DefaultWindow, now); !errors.Is(err, ErrEmptyBag) {
+		t.Errorf("nothing buyable: %v", err)
+	}
+	if _, err := PlanOf(nil, DefaultWindow, now); !errors.Is(err, ErrEmptyBag) {
+		t.Errorf("empty bag: %v", err)
+	}
+	noDate := pre
+	noDate.DispatchBy, noDate.BatchNo = nil, 12
+	if p, _ := PlanOf([]BagLine{noDate}, DefaultWindow, now); p.Lines[0].Promise != "Batch 12, leaves us once the batch is made" {
+		t.Errorf("no date: %q", p.Lines[0].Promise)
+	}
+}
+
+func TestDeliveryWindow(t *testing.T) {
+	for _, tt := range []struct {
+		w    DeliveryWindow
+		want string
+	}{{DeliveryWindow{2, 4}, "Leaves us in 2 to 4 working days"}, {DeliveryWindow{3, 3}, "Leaves us in 3 working days"}, {DeliveryWindow{1, 1}, "Leaves us in 1 working day"}} {
+		if got := tt.w.Promise(); got != tt.want {
+			t.Errorf("%v: %q, want %q", tt.w, got, tt.want)
+		}
+	}
+	at := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
+	for _, tt := range []struct {
+		now  string
+		max  int
+		want string
+	}{
+		{"2026-11-19T12:00:00+05:30", 4, "2026-11-24"}, // Thursday: Fri, Sat, (Sun), Mon, Tue
+		{"2026-11-21T12:00:00+05:30", 1, "2026-11-23"}, // Saturday: Sunday is skipped
+		{"2026-11-19T19:00:00Z", 1, "2026-11-21"},      // already Friday 12:30 AM in IST
+		{"2026-11-22T12:00:00+05:30", 2, "2026-11-24"}, // bought on a Sunday
+	} {
+		if got := (DeliveryWindow{1, tt.max}).LeaveBy(at(tt.now)).Format(time.DateOnly); got != tt.want {
+			t.Errorf("%s + %d: %s, want %s", tt.now, tt.max, got, tt.want)
+		}
+	}
+}

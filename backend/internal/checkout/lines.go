@@ -1,0 +1,209 @@
+// Package checkout turns a signed in shopper's bag into an order and takes payment for it (S9a). One page, three
+// steps on the website; here, the order is made when Pay is pressed, Ready to ship pieces are held for 15 minutes,
+// and the order becomes paid only on the server: Razorpay's signature or webhook, or the simulator's own answer.
+// Pre-order pieces get their numbers in the same database step as paid; if the batch filled up meanwhile the
+// payment is refunded in full and the shopper is told.
+package checkout
+
+import (
+	"errors"
+	"time"
+)
+
+// Refusals a checkout meets. The handler turns each into a plain answer.
+var (
+	ErrSignedOut      = errors.New("checkout: not signed in")
+	ErrBadRequest     = errors.New("checkout: bad request")
+	ErrEmptyBag       = errors.New("checkout: nothing in the bag can be bought")
+	ErrBagChanged     = errors.New("checkout: the bag changed")
+	ErrNoAddress      = errors.New("checkout: that address is not saved")
+	ErrNotFound       = errors.New("checkout: not found")
+	ErrUnavailable    = errors.New("checkout: payments are not available right now")
+	ErrNotPaid        = errors.New("checkout: the payment did not go through")
+	ErrWrongEngine    = errors.New("checkout: this order is not paid that way")
+	ErrCannotRefund   = errors.New("checkout: this order cannot be refunded here")
+	ErrRefundNotReady = errors.New("checkout: the refund could not be sent yet")
+	// ErrStartOver means this checkout ran out of time or could not start: the page makes a fresh one.
+	ErrStartOver = errors.New("checkout: start the checkout again")
+	// ErrTooManyOpen is a shopper with several checkouts still holding pieces.
+	ErrTooManyOpen = errors.New("checkout: too many checkouts open")
+	// errDuplicateKey is a second tap that raced the first to make the order.
+	errDuplicateKey = errors.New("checkout: the order for this key was just made")
+)
+
+// DeliveryWindow is how many working days a Ready to ship piece takes to leave us, set in Mission Control's
+// delivery settings (S9c).
+type DeliveryWindow struct{ Min, Max int }
+
+// DefaultWindow is the window before Mission Control has saved one.
+var DefaultWindow = DeliveryWindow{Min: 2, Max: 4}
+
+// Promise is the window as the shopper reads it before paying, for example "Leaves us in 2 to 4 working days".
+func (w DeliveryWindow) Promise() string {
+	switch {
+	case w.Min == w.Max && w.Max == 1:
+		return "Leaves us in 1 working day"
+	case w.Min == w.Max:
+		return "Leaves us in " + itoa(w.Max) + " working days"
+	}
+	return "Leaves us in " + itoa(w.Min) + " to " + itoa(w.Max) + " working days"
+}
+
+var ist = time.FixedZone("IST", 5*3600+30*60)
+
+// LeaveBy is the last day a Ready to ship piece bought at now may leave us: the window's last working day, counted
+// in IST from the next day. Working days are Monday to Saturday.
+// shortcut: public holidays are not skipped, add a holiday list in the delivery settings if a promise is missed.
+func (w DeliveryWindow) LeaveBy(now time.Time) time.Time {
+	t := now.In(ist)
+	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	for n := 0; n < w.Max; {
+		d = d.AddDate(0, 0, 1)
+		if d.Weekday() != time.Sunday {
+			n++
+		}
+	}
+	return d
+}
+
+// MaxOpenOrders is how many checkouts one shopper may have holding pieces at once.
+const MaxOpenOrders = 3
+
+// HoldFor is how long Ready to ship pieces are held while the shopper pays.
+const HoldFor = 15 * time.Minute
+
+// BagLine is one bag line with today's catalog, as checkout reads it.
+type BagLine struct {
+	ID         string
+	VariantID  string
+	Quantity   int
+	Name       string
+	SKU        string
+	Size       string
+	Colour     string
+	SellState  string // preorder, ready, notify, gone, batch_closed
+	PricePaise int64
+	Available  int
+	BatchID    string
+	BatchNo    int
+	DispatchBy *time.Time
+	BatchLeft  int
+}
+
+// Line is a line checkout will buy.
+type Line struct {
+	VariantID  string `json:"-"`
+	Name       string `json:"name"`
+	SKU        string `json:"-"`
+	Size       string `json:"size"`
+	Colour     string `json:"colour"`
+	Quantity   int    `json:"quantity"`
+	PricePaise int64  `json:"price_paise"`
+	TotalPaise int64  `json:"total_paise"`
+	// Preorder lines carry their batch; Ready to ship lines are held from stock.
+	Preorder bool   `json:"preorder"`
+	BatchID  string `json:"-"`
+	BatchNo  int    `json:"batch_number,omitempty"`
+	// DispatchBy is the batch's date for a Pre-order line and the window's last working day for a Ready to ship
+	// one; the order line keeps it, so a later change to the window never moves a paid order.
+	DispatchBy *time.Time `json:"-"`
+	// Promise is the dispatch promise shown before paying.
+	Promise string `json:"promise"`
+}
+
+// Plan is what Pay will charge: the lines that can be bought today and those left out.
+type Plan struct {
+	Lines         []Line `json:"lines"`
+	LeftOut       int    `json:"left_out"`
+	SubtotalPaise int64  `json:"subtotal_paise"`
+	TotalPaise    int64  `json:"total_paise"`
+}
+
+// promise is the dispatch promise of a Pre-order line, for example "Batch 01, leaves us by 12 Dec 2026".
+func promise(batchNo int, by *time.Time) string {
+	label := "Batch " + twoDigits(batchNo)
+	if by == nil {
+		return label + ", leaves us once the batch is made"
+	}
+	return label + ", leaves us by " + by.Format("2 Jan 2006")
+}
+
+func twoDigits(n int) string {
+	if n < 10 && n >= 0 {
+		return "0" + itoa(n)
+	}
+	return itoa(n)
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		b[i] = '-'
+	}
+	return string(b[i:])
+}
+
+// PlanOf is the order the bag makes today. A line that can no longer be bought (gone, back to Notify me, its batch
+// closed) is left out and counted. A line asking for more than is left (Ready to ship) or than the batch has free
+// is refused as a whole with ErrBagChanged, so the shopper sees the bag again instead of a quietly smaller order.
+func PlanOf(lines []BagLine, w DeliveryWindow, now time.Time) (Plan, error) {
+	p := Plan{Lines: []Line{}}
+	leaveBy := w.LeaveBy(now)
+	for _, b := range lines {
+		switch b.SellState {
+		case "ready":
+			if b.Available <= 0 {
+				p.LeftOut++
+				continue
+			}
+			if b.Quantity > b.Available {
+				return Plan{}, ErrBagChanged
+			}
+		case "preorder":
+			if b.BatchID == "" {
+				p.LeftOut++
+				continue
+			}
+			if b.Quantity > b.BatchLeft {
+				return Plan{}, ErrBagChanged
+			}
+		default:
+			p.LeftOut++
+			continue
+		}
+		if b.PricePaise <= 0 || b.Quantity < 1 {
+			p.LeftOut++
+			continue
+		}
+		l := Line{
+			VariantID: b.VariantID, Name: b.Name, SKU: b.SKU, Size: b.Size, Colour: b.Colour, Quantity: b.Quantity,
+			PricePaise: b.PricePaise, TotalPaise: b.PricePaise * int64(b.Quantity), Promise: w.Promise(), DispatchBy: &leaveBy,
+		}
+		if b.SellState == "preorder" {
+			l.Preorder, l.BatchID, l.BatchNo, l.DispatchBy = true, b.BatchID, b.BatchNo, b.DispatchBy
+			l.Promise = promise(b.BatchNo, b.DispatchBy)
+		}
+		p.Lines = append(p.Lines, l)
+		p.SubtotalPaise += l.TotalPaise
+	}
+	if len(p.Lines) == 0 {
+		return Plan{}, ErrEmptyBag
+	}
+	// Delivery is free (owner decision, 18 Nov 2026), so the total is the subtotal.
+	p.TotalPaise = p.SubtotalPaise
+	return p, nil
+}

@@ -9,6 +9,23 @@ import (
 	"context"
 )
 
+const getDeliveryWindow = `-- name: GetDeliveryWindow :one
+SELECT ready_min_days, ready_max_days FROM content_public.delivery_v1
+`
+
+type GetDeliveryWindowRow struct {
+	ReadyMinDays *int32 `json:"ready_min_days"`
+	ReadyMaxDays *int32 `json:"ready_max_days"`
+}
+
+// How many working days a Ready to ship piece takes to leave us, from Mission Control's delivery settings (S9c).
+func (q *Queries) GetDeliveryWindow(ctx context.Context) (GetDeliveryWindowRow, error) {
+	row := q.db.QueryRow(ctx, getDeliveryWindow)
+	var i GetDeliveryWindowRow
+	err := row.Scan(&i.ReadyMinDays, &i.ReadyMaxDays)
+	return i, err
+}
+
 const getPublishedSite = `-- name: GetPublishedSite :one
 SELECT version, payload, published_at
 FROM content_public.site_v1

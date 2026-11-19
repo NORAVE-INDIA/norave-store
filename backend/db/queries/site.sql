@@ -8,3 +8,7 @@ FROM content_public.site_v1;
 -- has changed or is gone.
 SELECT f.payload
 FROM content_public.site_draft_v1(sqlc.arg(version)::int, sqlc.arg(revision)::int) AS f;
+
+-- name: GetDeliveryWindow :one
+-- How many working days a Ready to ship piece takes to leave us, from Mission Control's delivery settings (S9c).
+SELECT ready_min_days, ready_max_days FROM content_public.delivery_v1;

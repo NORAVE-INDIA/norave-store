@@ -1,0 +1,124 @@
+package checkout
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
+)
+
+// Refund cancels a paid order that is not packed yet and refunds it in full (Mission Control's Cancel and refund,
+// and calling off a batch). Actor is "mc:" and the staff id. A repeat finds the refund already made.
+func (s *Service) Refund(ctx context.Context, orderID, reason, actor string) (RefundRow, error) {
+	if !uuidRe.MatchString(orderID) || strings.TrimSpace(reason) == "" || len(reason) > 300 {
+		return RefundRow{}, ErrBadRequest
+	}
+	o, err := s.Store.OrderForRefund(ctx, orderID)
+	if err != nil {
+		return RefundRow{}, err
+	}
+	paid, ok, err := s.Store.CapturedPayment(ctx, orderID)
+	if err != nil {
+		return RefundRow{}, err
+	}
+	if !ok {
+		return RefundRow{}, ErrCannotRefund
+	}
+	if o.Status != "paid" && o.Status != "cancelled" {
+		return RefundRow{}, ErrCannotRefund
+	}
+	// Checked again under the order's lock: packed in the meantime is refused.
+	if err := s.Store.CancelPaid(ctx, orderID, strings.TrimSpace(reason)); err != nil {
+		return RefundRow{}, err
+	}
+	row, err := s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
+	if row.Created {
+		// The first Cancel and refund tells the shopper; a repeat from Mission Control finds the same refund and stays quiet.
+		s.notify(ctx, orderID, MailCancelled)
+	}
+	return row, err
+}
+
+// refund writes the refund row (one live refund per payment) and sends it to the engine.
+func (s *Service) refund(ctx context.Context, orderID string, p Paid, reason, actor string) (RefundRow, error) {
+	row, err := s.Store.StartRefund(ctx, orderID, p.PaymentID, p.Amount, reason, actor)
+	if err != nil {
+		return RefundRow{}, err
+	}
+	if row.Status == "processed" || (!row.Created && row.Provider != "") {
+		return row, nil
+	}
+	if p.Engine == payments.EngineSimulator {
+		id, err := randomID("sim_rfnd_")
+		if err != nil {
+			return row, err
+		}
+		row.Status, row.Provider = "processed", id
+		return row, s.Store.SetRefund(ctx, row.ID, row.Status, id)
+	}
+	rz, err := s.keys(ctx)
+	if err != nil || rz == nil || rz.Mode() != p.Mode {
+		// The keys changed since the payment (test keys now, a live payment then): it waits for the right keys.
+		return row, ErrRefundNotReady
+	}
+	out, err := rz.RefundPayment(ctx, p.ProviderPaymentID, p.Amount, row.ID)
+	if errors.Is(err, payments.ErrRefused) {
+		// Refused because it was refunded already (a send whose answer was lost): then it is done.
+		if again, ferr := rz.FetchPayment(ctx, p.ProviderPaymentID); ferr == nil && again.Status == "refunded" {
+			row.Status = "processed"
+			return row, s.Store.SetRefund(ctx, row.ID, "processed", "")
+		}
+		// Any other refusal (a low balance, a payment just settling) is never taken as final: the refund stays
+		// waiting and the sweep sends it again, so money taken always goes back.
+		slog.WarnContext(ctx, "Razorpay refused a refund for now, it will be sent again", "order_id", orderID, "error", err)
+	}
+	if err != nil {
+		return row, ErrRefundNotReady
+	}
+	status := "pending"
+	if out.Status == "processed" {
+		status = "processed"
+	}
+	row.Status, row.Provider = status, out.ID
+	return row, s.Store.SetRefund(ctx, row.ID, status, out.ID)
+}
+
+// StaleAfter is how long after its hold an unpaid order is let go. A payment arriving later is refunded.
+const StaleAfter = 45 * time.Minute
+
+// Sweep cancels orders that were never paid, so their held stock goes back, and sends again any refund that was
+// written but never reached the engine. It answers how many orders it let go.
+func (s *Service) Sweep(ctx context.Context) (int, error) {
+	stuck, err := s.Store.StuckRefunds(ctx, s.now().Add(-2*time.Minute))
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range stuck {
+		mine, err := s.Store.ClaimRefund(ctx, r.ID, s.now().Add(-2*time.Minute))
+		if err != nil || !mine {
+			continue // another sweep is sending it
+		}
+		if _, err := s.refund(ctx, r.OrderID, r.Paid, r.Reason, r.Actor); err != nil {
+			slog.WarnContext(ctx, "A refund is still waiting to be sent", "order_id", r.OrderID, "error", err)
+		}
+	}
+	ids, err := s.Store.StaleOrders(ctx, s.now().Add(-StaleAfter))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, id := range ids {
+		done, err := s.Store.CancelUnpaid(ctx, id, "Payment not received in time")
+		if err != nil {
+			slog.WarnContext(ctx, "Could not let an unpaid order go", "order_id", id, "error", err)
+			continue
+		}
+		if done {
+			n++
+		}
+	}
+	return n, nil
+}

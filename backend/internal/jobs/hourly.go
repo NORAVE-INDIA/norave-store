@@ -1,0 +1,26 @@
+// Package jobs holds the store's periodic work, run by the worker by hand and by the API when Mission Control's
+// scheduled tick sends the signed store.hourly notice (the store has no scheduler of its own).
+package jobs
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/bag"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
+)
+
+// Hourly adds up the visit days, removes raw events past 90 days, and clears one tap tokens, bags, ended sessions
+// and unused sign in flows past their time. Every step runs even when one before it fails (they do not depend on
+// each other), and every step is safe to run twice. The errors come back joined.
+func Hourly(ctx context.Context, q *dbq.Queries, now time.Time) error {
+	_, events := visits.PruneEvents(ctx, q, now)
+	_, tokens := people.PruneTokens(ctx, q)
+	_, bags := bag.PruneBags(ctx, q)
+	_, signIns := account.ClearEnded(ctx, q)
+	return errors.Join(visits.RollupDays(ctx, q, now), events, tokens, bags, signIns)
+}

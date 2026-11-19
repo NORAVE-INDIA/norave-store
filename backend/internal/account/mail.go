@@ -73,6 +73,15 @@ func (s *Service) mailer(ctx context.Context) (Mailer, error) {
 	return nil, ErrMailOff
 }
 
+// SendMail sends one email through the sender set up now (the order emails use it too). ErrMailOff when none.
+func (s *Service) SendMail(ctx context.Context, m Mail) error {
+	ml, err := s.mailer(ctx)
+	if err != nil {
+		return err
+	}
+	return ml.Send(ctx, m)
+}
+
 // MailEnabled says whether sign in by email code works now.
 func (s *Service) MailEnabled(ctx context.Context) bool {
 	_, err := s.mailer(ctx)

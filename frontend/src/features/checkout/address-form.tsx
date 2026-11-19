@@ -1,0 +1,192 @@
+"use client";
+
+import { useId, useState } from "react";
+
+import { PxSelect } from "@/components/shared/px-select";
+import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { goSignInAgain, sendAccount } from "@/features/account/send";
+import { type Address, type AddressList, addressListSchema, type State } from "@/lib/api/checkout";
+
+type Values = Omit<Address, "id" | "is_default"> & { make_default: boolean };
+type TextName = Exclude<keyof Values, "make_default">;
+
+const EMPTY: Values = { full_name: "", phone: "", line1: "", line2: "", landmark: "", city: "", state_code: "", pincode: "", note: "", gstin: "", make_default: false };
+
+/** A saved address as the form edits it: only the fields the store takes back, since it refuses any other. */
+export function fromAddress(a: Address): Values {
+  const { full_name, line1, line2, landmark, city, state_code, pincode, note, gstin } = a;
+  return { full_name, phone: localPhone(a.phone), line1, line2, landmark, city, state_code, pincode, note, gstin, make_default: a.is_default };
+}
+
+/** The phone as the shopper types it: the 10 digits, without the +91 kept on the server. */
+function localPhone(p: string): string {
+  return p.startsWith("+91") ? p.slice(3) : p;
+}
+
+type FieldProps = {
+  name: TextName;
+  label: string;
+  value: string;
+  set: (name: TextName, v: string) => void;
+  error?: string;
+  hint?: string;
+  optional?: boolean;
+  autoComplete?: string;
+  inputMode?: "numeric" | "tel" | "text";
+  maxLength: number;
+  className?: string;
+};
+
+/** One labelled field with its hint and its own mistake under it. */
+function Field({ name, label, value, set, error, hint, optional, autoComplete, inputMode, maxLength, className = "" }: FieldProps) {
+  const id = useId();
+  const noteId = `${id}-note`;
+  return (
+    <div className={`flex flex-col gap-2 ${className}`}>
+      <label htmlFor={id} className={FIELD_LABEL}>
+        {label}
+        {optional ? <span className="tracking-normal normal-case"> (optional)</span> : null}
+      </label>
+      <input
+        id={id}
+        name={name}
+        value={value}
+        onChange={(e) => set(name, e.target.value)}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        maxLength={maxLength}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? noteId : undefined}
+        className={FIELD}
+      />
+      {error ? (
+        <p id={noteId} className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={noteId} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Add or change a delivery address. Written in English letters, a 10 digit mobile number and a 6 digit pin code; the
+ * store API checks every field again and says what to fix. A GSTIN is only for a business that wants it on the invoice.
+ */
+export function AddressForm({
+  states,
+  address,
+  onSaved,
+  onCancel,
+  next,
+  saveLabel = "Save address",
+}: {
+  states: State[];
+  address?: Address;
+  onSaved: (list: AddressList) => void;
+  onCancel?: () => void;
+  /** Where to come back to after signing in again. */
+  next: string;
+  saveLabel?: string;
+}) {
+  const [values, setValues] = useState<Values>(() => (address ? fromAddress(address) : EMPTY));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState("");
+  const [pending, setPending] = useState(false);
+  const stateId = useId();
+  const set = (name: TextName, v: string) => {
+    setValues((s) => ({ ...s, [name]: v }));
+    setErrors((e) => (e[name] ? { ...e, [name]: "" } : e));
+  };
+  const field = (name: TextName) => ({ name, value: values[name], set, error: errors[name] });
+
+  const save = async () => {
+    setPending(true);
+    setProblem("");
+    const res = await sendAccount("POST", "/api/addresses", { ...values, ...(address ? { id: address.id } : {}) });
+    setPending(false);
+    if (res.ok) {
+      const list = addressListSchema.safeParse(res.body);
+      if (list.success) onSaved(list.data);
+      else setProblem("That could not be saved just now. Please try again.");
+      return;
+    }
+    if (res.code === "SIGNED_OUT") return goSignInAgain(next);
+    setErrors(res.fields ?? {});
+    setProblem(res.fields ? "Please check the fields marked above." : res.message);
+  };
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      className="grid gap-5 sm:grid-cols-2"
+    >
+      <p className="text-sm text-pretty text-muted-foreground sm:col-span-2">Please write the address in English letters, the way the courier reads it.</p>
+      <Field {...field("full_name")} label="Full name" autoComplete="name" maxLength={80} className="sm:col-span-2" />
+      <Field {...field("phone")} label="Mobile number" hint="For the courier only." autoComplete="tel-national" inputMode="tel" maxLength={16} className="sm:col-span-2" />
+      <Field {...field("line1")} label="House and street" autoComplete="address-line1" maxLength={120} className="sm:col-span-2" />
+      <Field {...field("line2")} label="Area" optional autoComplete="address-line2" maxLength={120} className="sm:col-span-2" />
+      <Field {...field("landmark")} label="Landmark" optional maxLength={80} className="sm:col-span-2" />
+      <Field {...field("pincode")} label="Pin code" autoComplete="postal-code" inputMode="numeric" maxLength={6} />
+      <Field {...field("city")} label="City" autoComplete="address-level2" maxLength={60} />
+      <div className="flex flex-col gap-2 sm:col-span-2">
+        <span id={stateId} className={FIELD_LABEL}>
+          State
+        </span>
+        <PxSelect
+          value={values.state_code}
+          onChange={(v) => set("state_code", v)}
+          items={states.map((s) => ({ value: s.code, label: s.name }))}
+          placeholder="Choose the state"
+          invalid={Boolean(errors.state_code)}
+          describedBy={stateId}
+          label="State"
+          className="h-12 w-full"
+        />
+        {errors.state_code ? <p className="text-sm text-destructive">{errors.state_code}</p> : null}
+      </div>
+      <Field {...field("note")} label="Note for delivery" optional maxLength={200} className="sm:col-span-2" />
+      <Field {...field("gstin")} label="GSTIN" optional hint="Only for a business that wants its GSTIN on the invoice." maxLength={15} className="sm:col-span-2" />
+      <label className="flex min-h-11 items-center gap-3 text-sm text-foreground sm:col-span-2">
+        <input type="checkbox" checked={values.make_default} onChange={(e) => setValues((s) => ({ ...s, make_default: e.target.checked }))} className="size-5 accent-foreground" />
+        Use this address first next time
+      </label>
+      {problem ? (
+        <p role="alert" className="text-sm text-destructive sm:col-span-2">
+          {problem}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:col-span-2">
+        <button type="submit" disabled={pending} aria-busy={pending} className={`${SOLID_BUTTON} sm:w-auto`}>
+          {pending ? "Saving" : saveLabel}
+        </button>
+        {onCancel ? (
+          <button type="button" onClick={onCancel} disabled={pending} className={TEXT_BUTTON}>
+            Cancel
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/** A saved address in lines, as the courier will read it. */
+export function AddressText({ a, stateName }: { a: { full_name: string; line1: string; line2: string; landmark: string; city: string; pincode: string }; stateName: string }) {
+  return (
+    <span className="flex flex-col text-sm leading-relaxed text-pretty text-muted-foreground">
+      <span className="text-base text-foreground">{a.full_name}</span>
+      <span>{[a.line1, a.line2].filter(Boolean).join(", ")}</span>
+      {a.landmark ? <span>Near {a.landmark}</span> : null}
+      <span>
+        {a.city}, {stateName} {a.pincode}
+      </span>
+    </span>
+  );
+}

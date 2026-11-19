@@ -3,12 +3,14 @@ import { NextResponse } from "next/server";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { googlePhoto, shopperSchema } from "@/lib/api/account";
 
-const NONE = () => new NextResponse(null, { status: 404, headers: { "cache-control": "no-store" } });
+// No photo is an empty answer, not an error: the picture still fails to load, so the page shows the account mark,
+// but the browser does not report a missing file on every page for a shopper who simply has no photo.
+const NONE = () => new NextResponse(null, { status: 204, headers: { "cache-control": "no-store" } });
 const MAX_BYTES = 512 * 1024;
 
 /**
  * The signed in shopper's Google photo, served from the store's own address so the browser never asks Google for
- * it. Kept by this browser only, for a day. No photo, no session, or Google not answering: 404, and the page shows
+ * it. Kept by this browser only, for a day. No photo, no session, or Google not answering: an empty answer, and the page shows
  * the plain account mark instead.
  */
 export async function GET() {

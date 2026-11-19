@@ -314,7 +314,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrFlowGone):
 		httpapi.Error(w, r, http.StatusBadRequest, "SIGN_IN_EXPIRED", "That sign in took too long or was opened twice. Please try again.", nil)
 	case errors.Is(err, ErrGoogle):
-		httpapi.Error(w, r, http.StatusBadGateway, "GOOGLE_UNAVAILABLE", "Google did not answer just now. Please try again.", nil)
+		// 503, never 502: Cloudflare puts its own page over a 502, and the shopper would lose these words.
+		httpapi.Error(w, r, http.StatusServiceUnavailable, "GOOGLE_UNAVAILABLE", "Google did not answer just now. Please try again.", nil)
 	case errors.Is(err, ErrUnverified):
 		httpapi.Error(w, r, http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Google has not confirmed this email yet, so it cannot be used to sign in.", nil)
 	case errors.Is(err, ErrBlocked):
@@ -330,7 +331,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrMailOff):
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "EMAIL_OFF", "Signing in by email is not open yet.", nil)
 	case errors.Is(err, ErrMailFailed):
-		httpapi.Error(w, r, http.StatusBadGateway, "EMAIL_FAILED", "We could not send the email just now. Please try again in a moment.", nil)
+		httpapi.Error(w, r, http.StatusServiceUnavailable, "EMAIL_FAILED", "We could not send the email just now. Please try again in a moment.", nil)
 	case errors.Is(err, ErrBadEmail):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "EMAIL_INVALID", "Please check the email address.", nil)
 	case errors.Is(err, ErrCodeGone):
@@ -345,8 +346,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "PASSWORD_WEAK", "Please choose a password of at least 10 characters that is not easy to guess.", nil)
 	case errors.Is(err, ErrNotFresh):
 		httpapi.Error(w, r, http.StatusForbidden, "CONFIRM_FIRST", "For your safety, please confirm it is you with a code first.", nil)
-	case errors.Is(err, ErrHasOrders):
-		httpapi.Error(w, r, http.StatusConflict, "HAS_ORDERS", "Your account has orders, so please write to us to remove it.", nil)
+	case errors.Is(err, ErrBusy):
+		httpapi.Error(w, r, http.StatusServiceUnavailable, "BUSY", "A lot of people are signing in right now. Please try again in a moment.", nil)
 	default:
 		httpapi.Internal(w, r, err)
 	}

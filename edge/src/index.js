@@ -7,7 +7,8 @@
 
 export const ORIGIN_HEADER = "x-norave-origin";
 export const CLIENT_IP_HEADER = "x-norave-client-ip";
-const API_PREFIXES = ["/v1", "/health", "/ready"];
+// /hooks is Razorpay calling the API about payments; the API checks its signature, so it passes straight through.
+const API_PREFIXES = ["/v1", "/hooks", "/health", "/ready"];
 
 /** True when a path belongs to the API service. */
 export function isApiPath(pathname) {
@@ -21,10 +22,10 @@ export function isApiPath(pathname) {
  */
 const SERVER_ONLY = ["/v1/events", "/v1/notify", "/v1/team-devices/check"];
 /**
- * Whole areas only the website's server may call: the bag and the account (the bag key and the session token travel
- * only between the two servers).
+ * Whole areas only the website's server may call: the bag, the account, checkout, addresses and orders (the bag key
+ * and the session token travel only between the two servers).
  */
-const SERVER_ONLY_AREAS = ["/v1/bag", "/v1/account"];
+const SERVER_ONLY_AREAS = ["/v1/bag", "/v1/account", "/v1/checkout", "/v1/addresses", "/v1/orders"];
 
 /** True for a path only the website's server may call. Written out loud (decoded, lower case, tidy slashes) so a trick spelling cannot slip past. */
 export function isBlockedPath(pathname) {

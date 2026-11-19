@@ -187,6 +187,25 @@ type CatalogPublicVariantsV2 struct {
 	LowStockThreshold *int32      `json:"low_stock_threshold"`
 }
 
+type CommerceAddress struct {
+	ID         pgtype.UUID        `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	FullName   string             `json:"full_name"`
+	Phone      string             `json:"phone"`
+	Line1      string             `json:"line1"`
+	Line2      *string            `json:"line2"`
+	Landmark   *string            `json:"landmark"`
+	City       string             `json:"city"`
+	StateCode  string             `json:"state_code"`
+	Pincode    string             `json:"pincode"`
+	Note       *string            `json:"note"`
+	Gstin      *string            `json:"gstin"`
+	IsDefault  bool               `json:"is_default"`
+	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CommerceAuthAttempt struct {
 	ID      int64              `json:"id"`
 	Kind    string             `json:"kind"`
@@ -309,26 +328,50 @@ type CommerceListJoin struct {
 }
 
 type CommerceOrder struct {
-	ID            pgtype.UUID        `json:"id"`
-	Number        string             `json:"number"`
-	CustomerID    pgtype.UUID        `json:"customer_id"`
-	Email         interface{}        `json:"email"`
-	Status        string             `json:"status"`
-	SubtotalPaise int64              `json:"subtotal_paise"`
-	ShippingPaise int64              `json:"shipping_paise"`
-	DiscountPaise int64              `json:"discount_paise"`
-	TotalPaise    int64              `json:"total_paise"`
-	Currency      string             `json:"currency"`
-	Courier       *string            `json:"courier"`
-	Awb           *string            `json:"awb"`
-	PaidAt        pgtype.Timestamptz `json:"paid_at"`
-	ShippedAt     pgtype.Timestamptz `json:"shipped_at"`
-	DeliveredAt   pgtype.Timestamptz `json:"delivered_at"`
-	CancelledAt   pgtype.Timestamptz `json:"cancelled_at"`
-	CancelReason  *string            `json:"cancel_reason"`
-	Version       int32              `json:"version"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	ID             pgtype.UUID        `json:"id"`
+	Number         string             `json:"number"`
+	CustomerID     pgtype.UUID        `json:"customer_id"`
+	Email          interface{}        `json:"email"`
+	Status         string             `json:"status"`
+	SubtotalPaise  int64              `json:"subtotal_paise"`
+	ShippingPaise  int64              `json:"shipping_paise"`
+	DiscountPaise  int64              `json:"discount_paise"`
+	TotalPaise     int64              `json:"total_paise"`
+	Currency       string             `json:"currency"`
+	Courier        *string            `json:"courier"`
+	Awb            *string            `json:"awb"`
+	PaidAt         pgtype.Timestamptz `json:"paid_at"`
+	ShippedAt      pgtype.Timestamptz `json:"shipped_at"`
+	DeliveredAt    pgtype.Timestamptz `json:"delivered_at"`
+	CancelledAt    pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason   *string            `json:"cancel_reason"`
+	Version        int32              `json:"version"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ShipName       *string            `json:"ship_name"`
+	ShipPhone      *string            `json:"ship_phone"`
+	ShipLine1      *string            `json:"ship_line1"`
+	ShipLine2      *string            `json:"ship_line2"`
+	ShipLandmark   *string            `json:"ship_landmark"`
+	ShipCity       *string            `json:"ship_city"`
+	ShipStateCode  *string            `json:"ship_state_code"`
+	ShipPincode    *string            `json:"ship_pincode"`
+	ShipNote       *string            `json:"ship_note"`
+	Gstin          *string            `json:"gstin"`
+	PayEngine      *string            `json:"pay_engine"`
+	PayMode        *string            `json:"pay_mode"`
+	IsTest         bool               `json:"is_test"`
+	IdempotencyKey *string            `json:"idempotency_key"`
+	HoldExpiresAt  pgtype.Timestamptz `json:"hold_expires_at"`
+	TrackUrl       *string            `json:"track_url"`
+}
+
+type CommerceOrderEmail struct {
+	ID      int64              `json:"id"`
+	OrderID pgtype.UUID        `json:"order_id"`
+	Kind    string             `json:"kind"`
+	Status  string             `json:"status"`
+	At      pgtype.Timestamptz `json:"at"`
 }
 
 type CommerceOrderEvent struct {
@@ -355,6 +398,46 @@ type CommerceOrderLine struct {
 	Quantity       int32              `json:"quantity"`
 	LineTotalPaise int64              `json:"line_total_paise"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	BatchID        pgtype.UUID        `json:"batch_id"`
+	DispatchBy     pgtype.Date        `json:"dispatch_by"`
+	PieceNos       []int32            `json:"piece_nos"`
+}
+
+type CommercePayment struct {
+	ID                pgtype.UUID        `json:"id"`
+	OrderID           pgtype.UUID        `json:"order_id"`
+	Engine            string             `json:"engine"`
+	Mode              string             `json:"mode"`
+	ProviderOrderID   string             `json:"provider_order_id"`
+	ProviderPaymentID *string            `json:"provider_payment_id"`
+	AmountPaise       int64              `json:"amount_paise"`
+	Status            string             `json:"status"`
+	Method            *string            `json:"method"`
+	FailureReason     *string            `json:"failure_reason"`
+	CapturedAt        pgtype.Timestamptz `json:"captured_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CommercePaymentEvent struct {
+	ID         int64              `json:"id"`
+	Engine     string             `json:"engine"`
+	EventID    string             `json:"event_id"`
+	Kind       string             `json:"kind"`
+	ReceivedAt pgtype.Timestamptz `json:"received_at"`
+}
+
+type CommerceRefund struct {
+	ID               pgtype.UUID        `json:"id"`
+	OrderID          pgtype.UUID        `json:"order_id"`
+	PaymentID        pgtype.UUID        `json:"payment_id"`
+	AmountPaise      int64              `json:"amount_paise"`
+	Reason           string             `json:"reason"`
+	ProviderRefundID *string            `json:"provider_refund_id"`
+	Status           string             `json:"status"`
+	Actor            string             `json:"actor"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
 
 type CommerceShopperSession struct {
@@ -376,6 +459,12 @@ type CommerceSignIn struct {
 	Method     string             `json:"method"`
 	IsNew      bool               `json:"is_new"`
 	At         pgtype.Timestamptz `json:"at"`
+}
+
+type ContentPublicDeliveryV1 struct {
+	Version      *int32 `json:"version"`
+	ReadyMinDays *int32 `json:"ready_min_days"`
+	ReadyMaxDays *int32 `json:"ready_max_days"`
 }
 
 type ContentPublicSiteV1 struct {
