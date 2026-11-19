@@ -260,6 +260,11 @@ type OrderPage struct {
 	Address  *ShipTo      `json:"address,omitempty"`
 	Courier  string       `json:"courier"`
 	Tracking string       `json:"tracking_number"`
+	// TrackURL is the courier's tracking page for this parcel, kept when it was dispatched; empty when the courier
+	// has no tracking address.
+	TrackURL    string     `json:"tracking_url"`
+	ShippedAt   *time.Time `json:"shipped_at"`
+	DeliveredAt *time.Time `json:"delivered_at"`
 }
 
 // ShipTo is the address copy kept on the order.
@@ -374,7 +379,8 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	}
 	page := OrderPage{
 		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time, Refund: o.Refund},
-		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Courier: o.Courier, Tracking: o.Awb,
+		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Courier: o.Courier, Tracking: o.Awb, TrackURL: o.TrackUrl,
+		ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt),
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode},
 	}
@@ -408,4 +414,13 @@ func linePromise(batchNo int, by pgtype.Date) string {
 		return "Leaves us once the batch is made"
 	}
 	return "Leaves us by " + day.Format("2 Jan 2006")
+}
+
+// timeOrNil is a database time as the page sends it: nil when not set.
+func timeOrNil(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time.UTC()
+	return &v
 }

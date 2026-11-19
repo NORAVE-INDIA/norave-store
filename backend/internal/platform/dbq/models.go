@@ -363,6 +363,7 @@ type CommerceOrder struct {
 	IsTest         bool               `json:"is_test"`
 	IdempotencyKey *string            `json:"idempotency_key"`
 	HoldExpiresAt  pgtype.Timestamptz `json:"hold_expires_at"`
+	TrackUrl       *string            `json:"track_url"`
 }
 
 type CommerceOrderEmail struct {

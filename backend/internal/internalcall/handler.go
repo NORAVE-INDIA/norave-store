@@ -32,6 +32,9 @@ type Handler struct {
 	Now func() time.Time
 	// Hourly runs the store's hourly clean up when a store.hourly notice arrives; nil means it is not set up.
 	Hourly func(ctx context.Context) error
+	// Order sends the shopper's email for an order Mission Control moved (event "order.shipped" and the like, the
+	// order's id); nil means order emails are not set up. A repeat of the same notice sends nothing.
+	Order func(ctx context.Context, event, orderID string)
 }
 
 // hourlyBudget keeps the clean up inside Mission Control's 5 second wait for an answer. Whatever is left is done
@@ -113,6 +116,9 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		} else {
 			slog.InfoContext(r.Context(), "Store hourly clean up done")
 		}
+	}
+	if ev.Entity == "order" && out != Duplicate && h.Order != nil {
+		h.Order(r.Context(), ev.Event, ev.EntityID)
 	}
 	// A repeat is purged again too: a retry may reach another or a restarted instance, and purging twice is harmless.
 	purged := 0

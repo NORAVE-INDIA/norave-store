@@ -19,7 +19,23 @@ const (
 	MailPaid      = "paid"      // Order confirmed
 	MailUnfilled  = "unfilled"  // money taken for pieces that were gone, refunded in full
 	MailCancelled = "cancelled" // cancelled by us and refunded in full
+	MailShipped   = "shipped"   // on its way, with the courier and the tracking link (S10a1-1)
+	MailDelivered = "delivered" // delivered on a day
+	MailTracking  = "tracking"  // the tracking number was corrected while on its way
 )
+
+// MailKindOf is the order email Mission Control's notice asks for ("order.shipped" sends MailShipped), or "".
+func MailKindOf(event string) string {
+	switch event {
+	case "order.shipped":
+		return MailShipped
+	case "order.delivered":
+		return MailDelivered
+	case "order.tracking":
+		return MailTracking
+	}
+	return ""
+}
 
 // Letter is one email to one shopper.
 type Letter struct{ To, Subject, Text, HTML string }
@@ -91,7 +107,29 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 // Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and subtext grey #7a7a7a.
 func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 	var subject, title, lead string
+	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
+	button := "See your order"
+	parcel := strings.Join(nonEmpty(o.Courier, "tracking number "+o.Tracking), ", ")
 	switch kind {
+	case MailShipped:
+		subject, title = "Your order "+o.Number+" is on its way", "On its way."
+		lead = "Your order has left us and is with " + parcel + ". It is usually with you in a few days."
+		if o.TrackURL != "" {
+			link, button = o.TrackURL, "Track your parcel"
+		}
+	case MailTracking:
+		subject, title = "New tracking number for order "+o.Number, "A new tracking number."
+		lead = "The tracking number of your parcel has changed. It is with " + parcel + "."
+		if o.TrackURL != "" {
+			link, button = o.TrackURL, "Track your parcel"
+		}
+	case MailDelivered:
+		subject, title = "Your order "+o.Number+" is delivered", "Delivered."
+		lead = "Your order arrived"
+		if o.DeliveredAt != nil {
+			lead += " on " + o.DeliveredAt.In(ist).Format("2 Jan 2006")
+		}
+		lead += ". We hope it becomes a favourite. If anything is not right, reply to this email and we will help."
 	case MailUnfilled:
 		subject, title = "Your order "+o.Number+" could not be filled", "We are sorry."
 		lead = "The last pieces were taken by someone else while you paid, so we could not fill this order. We are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
@@ -102,7 +140,6 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		subject, title = "Order "+o.Number+" confirmed", "Thank you."
 		lead = "Your order is confirmed. We email you again when it leaves us, with the courier and the tracking number."
 	}
-	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
 	lines := make([]string, 0, len(o.Lines))
 	for _, l := range o.Lines {
 		about := strings.Join(nonEmpty(l.Size, l.Colour), ", ")
@@ -127,7 +164,7 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 	}
 
 	text := "NORAVE\n\n" + title + "\n\n" + lead + "\n\nOrder " + o.Number + "\n\n" + strings.Join(lines, "\n\n") +
-		"\n\nTotal paid " + rupees(o.Total) + "\n\nSee your order: " + link + "\n\nWith warm regards,\nNORAVE\nThe House of Western Couture\n"
+		"\n\nTotal paid " + rupees(o.Total) + "\n\n" + button + ": " + link + "\n\nWith warm regards,\nNORAVE\nThe House of Western Couture\n"
 
 	const sans = `font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;`
 	var rows strings.Builder
@@ -154,7 +191,7 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		`<p style="margin:0 0 8px;` + sans + `font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:#7a7a7a">Order ` + html.EscapeString(o.Number) + `</p>` +
 		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">` + rows.String() +
 		`<tr><td style="padding:16px 0;border-top:1px solid #000000;` + sans + `font-size:15px">Total paid <span style="float:right">` + html.EscapeString(rupees(o.Total)) + `</span></td></tr></table>` +
-		`<p style="margin:32px 0 48px;text-align:center"><a href="` + html.EscapeString(link) + `" style="` + sans + `display:inline-block;padding:14px 28px;background:#000000;color:#ffffff;text-decoration:none;font-size:11px;letter-spacing:0.2em;text-transform:uppercase">See your order</a></p>` +
+		`<p style="margin:32px 0 48px;text-align:center"><a href="` + html.EscapeString(link) + `" style="` + sans + `display:inline-block;padding:14px 28px;background:#000000;color:#ffffff;text-decoration:none;font-size:11px;letter-spacing:0.2em;text-transform:uppercase">` + html.EscapeString(button) + `</a></p>` +
 		`<div style="border-top:1px solid #e5e5e5;margin:0 0 24px"></div>` +
 		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVE, The House of Western Couture</p>` +
 		`</div></body></html>`
