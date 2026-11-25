@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { goSignInAgain, goTo, sendAccount } from "@/features/account/send";
+import { MERGE_FULL_NOTE } from "@/features/bag/bag-provider";
 import { type Address, doneSchema, type Summary, windowSchema } from "@/lib/api/checkout";
 import { formatPrice } from "@/lib/format/price";
 
@@ -43,7 +44,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
  * from the store; the page only carries the shopper's choice and the payment window's ids, and paid is decided on
  * the server.
  */
-export function CheckoutView({ summary, brand }: { summary: Summary; brand: string }) {
+export function CheckoutView({ summary, brand, mergeFull = false }: { summary: Summary; brand: string; mergeFull?: boolean }) {
   const router = useRouter();
   const [addresses, setAddresses] = useState(summary.addresses);
   const [chosen, setChosen] = useState(() => firstChoice(summary.addresses));
@@ -148,6 +149,11 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
   return (
     <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16">
       <div className="flex flex-col gap-12">
+        {mergeFull ? (
+          <p role="status" className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground">
+            {MERGE_FULL_NOTE}
+          </p>
+        ) : null}
         <Step n={1} title="You">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <p className="break-words text-base text-foreground">{summary.email}</p>

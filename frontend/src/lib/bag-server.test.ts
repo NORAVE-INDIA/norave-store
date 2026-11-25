@@ -39,10 +39,19 @@ describe("joinGuestBag", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("never stops checkout when the store cannot be reached", async () => {
+  it("passes on that some guest pieces were left out, so checkout can say so", async () => {
+    jar.set("nv_b", KEY);
+    jar.set("nv_a", SESSION);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ merge_full: true }), { status: 200 })));
+    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: true });
+  });
+
+  it("never stops checkout when the store cannot be reached or refuses", async () => {
     jar.set("nv_b", KEY);
     jar.set("nv_a", SESSION);
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
-    await expect(joinGuestBag()).resolves.toBeUndefined();
+    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: false });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ merge_full: true }), { status: 429 })));
+    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: false });
   });
 });

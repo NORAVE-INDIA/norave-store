@@ -18,31 +18,40 @@ export function keepBagMark(jar: Jar) {
   jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
 }
 
+/** What every bag call to the store carries: who sent it, the shopper's network, and the guest key and session. */
+function bagHeaders(from: Headers, key: string, session: string): Record<string, string> {
+  return {
+    accept: "application/json",
+    ...originHeaders(env.ORIGIN_SECRET),
+    ...shopperHeaders(from),
+    ...(BAG_KEY.test(key) ? { "x-norave-bag-key": key } : {}),
+    ...(TOKEN.test(session) ? { "x-norave-session": session } : {}),
+  };
+}
+
 /**
  * Before a page reads the signed in shopper's bag on the server (checkout), a guest bag still on this device joins the
- * account, exactly as a bag read does. Without it, checkout right after signing in finds the account's bag empty
- * until the page is loaded again. A page cannot set cookies, so the guest key stays until the next bag read drops it;
- * the store finds that bag already joined and leaves it be. Nothing to do without both a guest key and a session.
+ * account, exactly as a bag read does. Without it, checkout right after signing in finds the account's bag empty.
+ * A page cannot set cookies, so the guest key stays until the header's bag read drops it a moment later; the store
+ * finds that bag already joined and leaves it be. mergeFull says the account's bag was full and some guest pieces
+ * were left out, so the page can say so (the header's read will not: the guest bag is gone by then). When the store
+ * cannot be reached, checkout opens on the account's bag as it is.
  */
-export async function joinGuestBag(): Promise<void> {
+export async function joinGuestBag(): Promise<{ mergeFull: boolean }> {
   const jar = await cookies();
   const key = jar.get(BAG_COOKIE)?.value ?? "";
   const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
-  if (!BAG_KEY.test(key) || !TOKEN.test(session)) return;
+  if (!BAG_KEY.test(key) || !TOKEN.test(session)) return { mergeFull: false };
   try {
-    await fetch(new URL("/v1/bag", env.API_URL_INTERNAL), {
-      headers: {
-        accept: "application/json",
-        ...originHeaders(env.ORIGIN_SECRET),
-        ...shopperHeaders(await headers()),
-        "x-norave-bag-key": key,
-        "x-norave-session": session,
-      },
-      signal: AbortSignal.timeout(8000),
+    const res = await fetch(new URL("/v1/bag", env.API_URL_INTERNAL), {
+      headers: bagHeaders(await headers(), key, session),
+      signal: AbortSignal.timeout(4000),
       cache: "no-store",
     });
+    const json = (await res.json().catch(() => null)) as { merge_full?: unknown } | null;
+    return { mergeFull: res.ok && json?.merge_full === true };
   } catch {
-    // Checkout still opens on the account's bag; the header's own bag read joins the guest bag a moment later.
+    return { mergeFull: false };
   }
 }
 
@@ -66,14 +75,7 @@ export async function callBag(request: NextRequest, method: "GET" | "POST" | "PA
   try {
     res = await fetch(new URL(path, env.API_URL_INTERNAL), {
       method,
-      headers: {
-        accept: "application/json",
-        ...(body ? { "content-type": "application/json" } : {}),
-        ...originHeaders(env.ORIGIN_SECRET),
-        ...shopperHeaders(request.headers),
-        ...(BAG_KEY.test(key) ? { "x-norave-bag-key": key } : {}),
-        ...(TOKEN.test(session) ? { "x-norave-session": session } : {}),
-      },
+      headers: { ...bagHeaders(request.headers, key, session), ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify({ ...body, visit: VISIT_ID.test(visit) ? visit : "" }) : undefined,
       signal: AbortSignal.timeout(8000),
       cache: "no-store",

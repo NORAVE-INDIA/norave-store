@@ -47,7 +47,7 @@ export default function CheckoutPage() {
 async function CheckoutBody() {
   if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Fcheckout");
   // Straight after signing in, the bag added as a guest is still on the device: it joins the account first.
-  await joinGuestBag();
+  const { mergeFull } = await joinGuestBag();
   const [res, site] = await Promise.all([callAccount("GET", "/v1/checkout"), loadSite()]);
   if (!res.ok) {
     if (res.status === 401) redirect("/auth/ended?next=%2Fcheckout");
@@ -69,5 +69,5 @@ async function CheckoutBody() {
   if (!summary.success) return <Stop title="Checkout could not open." line="Please try again in a moment." action={<RetryButton />} />;
   const brand = site.state === "ready" ? site.site.brand.name : "";
 
-  return <CheckoutView summary={summary.data} brand={brand} />;
+  return <CheckoutView summary={summary.data} brand={brand} mergeFull={mergeFull} />;
 }
