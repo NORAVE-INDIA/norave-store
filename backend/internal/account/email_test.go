@@ -552,3 +552,13 @@ func TestBuildMessageRefusesHeaderTricks(t *testing.T) {
 		t.Fatal("a line break in the subject was taken")
 	}
 }
+
+func TestSenderNameWithAccentIsEncoded(t *testing.T) {
+	msg, err := buildMessage("NORAVÉ <a@example.com>", Mail{To: "b@example.com", Subject: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(msg), "From: =?utf-8?q?NORAV=C3=89?= <a@example.com>\r\n") {
+		t.Fatalf("sender header not encoded:\n%s", msg)
+	}
+}
