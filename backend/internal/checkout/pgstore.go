@@ -218,7 +218,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 				continue
 			}
 			res, err := q.ReserveStock(ctx, dbq.ReserveStockParams{OrderID: row.ID, VariantID: uid(l.VariantID),
-				Quantity: int32(l.Quantity), SessionKey: o.SessionKey}) //nolint:gosec // 1 to 10, checked by the bag and the database
+				Quantity: int32(l.Quantity), SessionKey: o.SessionKey, HoldMinutes: int32(HoldFor / time.Minute)}) //nolint:gosec // 1 to 10, checked by the bag and the database
 			if err != nil {
 				if dbCode(err) != "" {
 					return ErrBagChanged
@@ -315,12 +315,16 @@ func (s PGStore) Payable(ctx context.Context, providerOrderID string, amount int
 }
 
 // OpenOrders implements Store.
-func (s PGStore) OpenOrders(ctx context.Context, customerID string) (int, error) {
-	n, err := s.q().CountOpenOrders(ctx, uid(customerID))
+func (s PGStore) OpenOrders(ctx context.Context, customerID string) ([]OpenHold, error) {
+	rows, err := s.q().OpenOrderHolds(ctx, uid(customerID))
 	if err != nil {
-		return 0, fmt.Errorf("count open checkouts: %w", err)
+		return nil, fmt.Errorf("read open checkouts: %w", err)
 	}
-	return int(n), nil
+	out := make([]OpenHold, len(rows))
+	for i, r := range rows {
+		out[i] = OpenHold{OrderID: idOf(r.ID), Until: r.HoldExpiresAt.Time}
+	}
+	return out, nil
 }
 
 // AddPayment implements Store.

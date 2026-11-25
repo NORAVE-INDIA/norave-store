@@ -62,9 +62,9 @@ VALUES (
 RETURNING id;
 
 -- name: ReserveStock :one
--- Holds Ready to ship pieces for 15 minutes while the shopper pays.
+-- Holds Ready to ship pieces while the shopper pays, for checkout.HoldFor (the same hold the order carries).
 SELECT catalog.reserve_stock(sqlc.arg(order_id)::uuid, sqlc.arg(variant_id)::uuid, sqlc.arg(quantity)::int,
-                             sqlc.arg(session_key)::text, 15)::uuid AS reservation_id;
+                             sqlc.arg(session_key)::text, sqlc.arg(hold_minutes)::int)::uuid AS reservation_id;
 
 -- name: SetLineReservation :exec
 UPDATE commerce.order_lines SET reservation_id = sqlc.arg(reservation_id)::uuid WHERE id = sqlc.arg(id);
@@ -235,7 +235,9 @@ SELECT o.status, coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_
 FROM commerce.orders o
 WHERE o.id = sqlc.arg(id);
 
--- name: CountOpenOrders :one
--- Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock.
-SELECT count(*)::int FROM commerce.orders
-WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now();
+-- name: OpenOrderHolds :many
+-- Checkouts of one shopper still holding pieces, the first to run out first, so one account cannot hold the whole
+-- stock and a new Pay can let the oldest go.
+SELECT id, hold_expires_at FROM commerce.orders
+WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now()
+ORDER BY hold_expires_at, id;

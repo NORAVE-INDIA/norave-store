@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { memo } from "react";
 
+import { Ornament } from "@/components/shared/ornament";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { ProductCard as Card } from "@/lib/api/products";
@@ -47,7 +48,12 @@ function ProductCardView({
                   stock === "sold_out" && "opacity-60",
                 )}
               />
-            ) : null}
+            ) : (
+              // No photo yet (most pieces are still to be shot): the house mark on the card ground, never a blank box.
+              <div aria-hidden className="flex size-full items-center justify-center">
+                <Ornament />
+              </div>
+            )}
             {card.hover_image ? (
               <ProductImage
                 image={{ ...card.hover_image, alt: "" }}
@@ -64,17 +70,18 @@ function ProductCardView({
               <span>{formatPrice(card.price_paise)}</span>
               {card.mrp_paise !== null && saving ? (
                 <>
-                  <s className="text-muted-foreground">
+                  <s className="whitespace-nowrap text-muted-foreground">
                     {formatPrice(card.mrp_paise)}
                   </s>
-                  <span className="text-xs text-muted-foreground">
+                  {/* Two cards across on a phone leave no room, so the saving waits for wider screens and rows stay even. */}
+                  <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">
                     {saving}
                   </span>
                 </>
               ) : null}
             </p>
             {label ? (
-              <p className="tracking-label text-[0.65rem] uppercase text-muted-foreground">
+              <p className="tracking-label text-xs uppercase text-muted-foreground">
                 {label}
               </p>
             ) : null}

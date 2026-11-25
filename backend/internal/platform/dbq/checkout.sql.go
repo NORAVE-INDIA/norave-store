@@ -156,19 +156,6 @@ func (q *Queries) ClaimStuckRefund(ctx context.Context, arg ClaimStuckRefundPara
 	return id, err
 }
 
-const countOpenOrders = `-- name: CountOpenOrders :one
-SELECT count(*)::int FROM commerce.orders
-WHERE customer_id = $1::uuid AND status = 'pending_payment' AND hold_expires_at > now()
-`
-
-// Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock.
-func (q *Queries) CountOpenOrders(ctx context.Context, customerID pgtype.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, countOpenOrders, customerID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const insertOrder = `-- name: InsertOrder :one
 INSERT INTO commerce.orders (
     customer_id, email, subtotal_paise, shipping_paise, total_paise,
@@ -474,6 +461,39 @@ func (q *Queries) MarkPaymentFailed(ctx context.Context, arg MarkPaymentFailedPa
 	return err
 }
 
+const openOrderHolds = `-- name: OpenOrderHolds :many
+SELECT id, hold_expires_at FROM commerce.orders
+WHERE customer_id = $1::uuid AND status = 'pending_payment' AND hold_expires_at > now()
+ORDER BY hold_expires_at, id
+`
+
+type OpenOrderHoldsRow struct {
+	ID            pgtype.UUID        `json:"id"`
+	HoldExpiresAt pgtype.Timestamptz `json:"hold_expires_at"`
+}
+
+// Checkouts of one shopper still holding pieces, the first to run out first, so one account cannot hold the whole
+// stock and a new Pay can let the oldest go.
+func (q *Queries) OpenOrderHolds(ctx context.Context, customerID pgtype.UUID) ([]OpenOrderHoldsRow, error) {
+	rows, err := q.db.Query(ctx, openOrderHolds, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenOrderHoldsRow{}
+	for rows.Next() {
+		var i OpenOrderHoldsRow
+		if err := rows.Scan(&i.ID, &i.HoldExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openPaymentForOrder = `-- name: OpenPaymentForOrder :one
 SELECT p.id, p.provider_order_id, p.engine, p.mode, p.amount_paise
 FROM commerce.payments p
@@ -754,23 +774,25 @@ func (q *Queries) ReserveBatchPieces(ctx context.Context, arg ReserveBatchPieces
 
 const reserveStock = `-- name: ReserveStock :one
 SELECT catalog.reserve_stock($1::uuid, $2::uuid, $3::int,
-                             $4::text, 15)::uuid AS reservation_id
+                             $4::text, $5::int)::uuid AS reservation_id
 `
 
 type ReserveStockParams struct {
-	OrderID    pgtype.UUID `json:"order_id"`
-	VariantID  pgtype.UUID `json:"variant_id"`
-	Quantity   int32       `json:"quantity"`
-	SessionKey string      `json:"session_key"`
+	OrderID     pgtype.UUID `json:"order_id"`
+	VariantID   pgtype.UUID `json:"variant_id"`
+	Quantity    int32       `json:"quantity"`
+	SessionKey  string      `json:"session_key"`
+	HoldMinutes int32       `json:"hold_minutes"`
 }
 
-// Holds Ready to ship pieces for 15 minutes while the shopper pays.
+// Holds Ready to ship pieces while the shopper pays, for checkout.HoldFor (the same hold the order carries).
 func (q *Queries) ReserveStock(ctx context.Context, arg ReserveStockParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, reserveStock,
 		arg.OrderID,
 		arg.VariantID,
 		arg.Quantity,
 		arg.SessionKey,
+		arg.HoldMinutes,
 	)
 	var reservation_id pgtype.UUID
 	err := row.Scan(&reservation_id)

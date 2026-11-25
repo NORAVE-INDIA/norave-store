@@ -68,7 +68,7 @@ func (s *Service) mailer(ctx context.Context) (Mailer, error) {
 		}
 	}
 	if s.DevMailAddr != "" {
-		return SMTP{Addr: s.DevMailAddr, From: "NORAVE <codes@norave.localhost>"}, nil
+		return SMTP{Addr: s.DevMailAddr, From: "NORAVÉ <codes@norave.localhost>"}, nil
 	}
 	return nil, ErrMailOff
 }
@@ -136,7 +136,7 @@ type Gmail struct {
 func (g Gmail) Send(ctx context.Context, m Mail) error {
 	const host = "smtp.gmail.com"
 	auth := smtp.PlainAuth("", g.Address, g.AppPassword, host)
-	return sendSMTP(ctx, host+":587", host, auth, "NORAVE <"+g.Address+">", g.Address, m, true)
+	return sendSMTP(ctx, host+":587", host, auth, "NORAVÉ <"+g.Address+">", g.Address, m, true)
 }
 
 // SMTP sends to a plain SMTP server with no sign in: the stand-in mail catcher on this computer (development only).
@@ -219,6 +219,10 @@ func buildMessage(from string, m Mail) ([]byte, error) {
 		return nil, fmt.Errorf("mail boundary: %w", err)
 	}
 	boundary := "norave-" + hex.EncodeToString(b)
+	// The sender's name carries the accent (NORAVÉ), so it is encoded the way mail headers need.
+	if a, err := mail.ParseAddress(from); err == nil {
+		from = a.String()
+	}
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
 		from, m.To, mime.QEncoding.Encode("utf-8", m.Subject), time.Now().Format(time.RFC1123Z))
