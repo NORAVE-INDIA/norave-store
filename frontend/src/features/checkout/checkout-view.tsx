@@ -89,6 +89,7 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
       setPending(false);
       return refused(res.code, res.message, res.fields);
     }
+    waitFor(0);
     const w = windowSchema.safeParse(res.body);
     if (!w.success) {
       setPending(false);
@@ -240,7 +241,7 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
               {problem}
             </p>
           ) : null}
-          <button type="button" onClick={() => void pay()} disabled={pending || editing !== null || waitLeft > 0} aria-busy={pending} className={`${SOLID_BUTTON} sm:max-w-xs`}>
+          <button type="button" onClick={() => void pay()} disabled={pending || editing !== null} aria-busy={pending} className={`${SOLID_BUTTON} sm:max-w-xs`}>
             {pending ? "Opening payment" : `Pay ${formatPrice(plan.total_paise)}`}
           </button>
           {editing !== null && addresses.length > 0 ? <p className="text-sm text-muted-foreground">Save or cancel the address first.</p> : null}

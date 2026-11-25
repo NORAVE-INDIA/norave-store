@@ -62,9 +62,9 @@ VALUES (
 RETURNING id;
 
 -- name: ReserveStock :one
--- Holds Ready to ship pieces for 5 minutes while the shopper pays (checkout.HoldFor).
+-- Holds Ready to ship pieces while the shopper pays, for checkout.HoldFor (the same hold the order carries).
 SELECT catalog.reserve_stock(sqlc.arg(order_id)::uuid, sqlc.arg(variant_id)::uuid, sqlc.arg(quantity)::int,
-                             sqlc.arg(session_key)::text, 5)::uuid AS reservation_id;
+                             sqlc.arg(session_key)::text, sqlc.arg(hold_minutes)::int)::uuid AS reservation_id;
 
 -- name: SetLineReservation :exec
 UPDATE commerce.order_lines SET reservation_id = sqlc.arg(reservation_id)::uuid WHERE id = sqlc.arg(id);

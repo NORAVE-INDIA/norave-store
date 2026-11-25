@@ -218,7 +218,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 				continue
 			}
 			res, err := q.ReserveStock(ctx, dbq.ReserveStockParams{OrderID: row.ID, VariantID: uid(l.VariantID),
-				Quantity: int32(l.Quantity), SessionKey: o.SessionKey}) //nolint:gosec // 1 to 10, checked by the bag and the database
+				Quantity: int32(l.Quantity), SessionKey: o.SessionKey, HoldMinutes: int32(HoldFor / time.Minute)}) //nolint:gosec // 1 to 10, checked by the bag and the database
 			if err != nil {
 				if dbCode(err) != "" {
 					return ErrBagChanged

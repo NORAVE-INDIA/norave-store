@@ -488,24 +488,34 @@ func (s *Service) again(ctx context.Context, prior OrderRef, w Window) (Window, 
 
 // makeRoom keeps a shopper under MaxOpenOrders before a new checkout: a new Pay means the older unpaid ones were
 // left, so the oldest are let go and their pieces go back. Money that still arrives for one is refunded by the
-// usual paid step. Only when one cannot be let go (money is arriving for it, or the cancel failed) is the shopper
-// asked to wait, until that hold ends.
+// usual paid step. One that cannot be let go (money is arriving for it, or the cancel failed) is passed over for the
+// next. The count is then read again, so a checkout another request just paid or let go never blocks anyone; only
+// when room is still short is the shopper asked to wait, until the first hold ends.
 func (s *Service) makeRoom(ctx context.Context, customerID string) error {
 	holds, err := s.Store.OpenOrders(ctx, customerID)
-	if err != nil {
+	if err != nil || len(holds) < MaxOpenOrders {
 		return err
 	}
-	for len(holds) >= MaxOpenOrders {
-		oldest := holds[0]
-		done, err := s.Store.CancelUnpaid(ctx, oldest.OrderID, "The shopper started a new checkout")
+	toFree := len(holds) - MaxOpenOrders + 1
+	for _, h := range holds {
+		if toFree == 0 {
+			break
+		}
+		done, err := s.Store.CancelUnpaid(ctx, h.OrderID, "The shopper started a new checkout")
 		if err != nil {
-			slog.WarnContext(ctx, "Could not let an older checkout go for a new one", "order_id", oldest.OrderID, "error", err)
+			slog.WarnContext(ctx, "Could not let an older checkout go for a new one", "order_id", h.OrderID, "error", err)
+			continue
 		}
-		if err != nil || !done {
-			return TooManyOpen{FreeAt: oldest.Until}
+		if done {
+			slog.InfoContext(ctx, "Older unpaid checkout let go for a new one", "order_id", h.OrderID)
+			toFree--
 		}
-		slog.InfoContext(ctx, "Older unpaid checkout let go for a new one", "order_id", oldest.OrderID)
-		holds = holds[1:]
+	}
+	if holds, err = s.Store.OpenOrders(ctx, customerID); err != nil {
+		return err
+	}
+	if len(holds) >= MaxOpenOrders {
+		return TooManyOpen{FreeAt: holds[0].Until}
 	}
 	return nil
 }

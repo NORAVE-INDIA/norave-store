@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -116,7 +117,15 @@ func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
 	}
 	return ErrNotFound
 }
-func (f *fakeStore) OpenOrders(context.Context, string) ([]OpenHold, error)       { return f.holds, nil }
+func (f *fakeStore) OpenOrders(context.Context, string) ([]OpenHold, error) {
+	var out []OpenHold
+	for _, h := range f.holds {
+		if !slices.Contains(f.cancelled, h.OrderID) {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
 func (f *fakeStore) ClaimRefund(context.Context, string, time.Time) (bool, error) { return true, nil }
 func (f *fakeStore) Payable(_ context.Context, prov string, amount int64) (bool, error) {
 	p, ok := f.payments[prov]

@@ -774,23 +774,25 @@ func (q *Queries) ReserveBatchPieces(ctx context.Context, arg ReserveBatchPieces
 
 const reserveStock = `-- name: ReserveStock :one
 SELECT catalog.reserve_stock($1::uuid, $2::uuid, $3::int,
-                             $4::text, 5)::uuid AS reservation_id
+                             $4::text, $5::int)::uuid AS reservation_id
 `
 
 type ReserveStockParams struct {
-	OrderID    pgtype.UUID `json:"order_id"`
-	VariantID  pgtype.UUID `json:"variant_id"`
-	Quantity   int32       `json:"quantity"`
-	SessionKey string      `json:"session_key"`
+	OrderID     pgtype.UUID `json:"order_id"`
+	VariantID   pgtype.UUID `json:"variant_id"`
+	Quantity    int32       `json:"quantity"`
+	SessionKey  string      `json:"session_key"`
+	HoldMinutes int32       `json:"hold_minutes"`
 }
 
-// Holds Ready to ship pieces for 5 minutes while the shopper pays (checkout.HoldFor).
+// Holds Ready to ship pieces while the shopper pays, for checkout.HoldFor (the same hold the order carries).
 func (q *Queries) ReserveStock(ctx context.Context, arg ReserveStockParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, reserveStock,
 		arg.OrderID,
 		arg.VariantID,
 		arg.Quantity,
 		arg.SessionKey,
+		arg.HoldMinutes,
 	)
 	var reservation_id pgtype.UUID
 	err := row.Scan(&reservation_id)

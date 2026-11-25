@@ -84,11 +84,25 @@ func TestNewPayLetsTheOldestCheckoutGo(t *testing.T) {
 	}
 }
 
+func TestNewPayPassesOverACheckoutBeingPaid(t *testing.T) {
+	f := newFake()
+	at := time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC)
+	f.holds = []OpenHold{{"paying", at}, {"old-2", at.Add(time.Minute)}, {"old-3", at.Add(2 * time.Minute)}}
+	f.keep = map[string]bool{"paying": true}
+	if _, err := newService(f).Pay(context.Background(), "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900}); err != nil {
+		t.Fatalf("an abandoned checkout behind one being paid should make room: %v", err)
+	}
+	if len(f.cancelled) != 1 || f.cancelled[0] != "old-2" {
+		t.Fatalf("the next oldest is let go, the one being paid is kept: %v", f.cancelled)
+	}
+}
+
 func TestOpenCheckoutsAreCapped(t *testing.T) {
 	f := newFake()
 	free := time.Date(2026, 11, 25, 18, 6, 0, 0, time.UTC)
 	f.holds = []OpenHold{{"paying", free}, {"old-2", free.Add(time.Minute)}, {"old-3", free.Add(2 * time.Minute)}}
-	f.keep = map[string]bool{"paying": true} // money is arriving for it, so it cannot be let go
+	// Money is arriving for every one of them, so none can be let go.
+	f.keep = map[string]bool{"paying": true, "old-2": true, "old-3": true}
 	_, err := newService(f).Pay(context.Background(), "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900})
 	if !errors.Is(err, ErrTooManyOpen) || len(f.orders) != 0 {
 		t.Fatalf("one account cannot hold the whole stock: %v", err)
