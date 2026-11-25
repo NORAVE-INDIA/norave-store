@@ -9,6 +9,13 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
+)
+
+// The most a products section may ask for, as Mission Control allows (backend internal/site pages_types.go).
+const (
+	maxShowCount = 24
+	maxViewAll   = 30
 )
 
 // CTA is a button on a section.
@@ -34,6 +41,11 @@ type Section struct {
 	Focus       string `json:"focus,omitempty"` // CSS object-position, "x% y%"
 	Caption     string `json:"caption,omitempty"`
 	Align       string `json:"align,omitempty"`
+	// Layout, Count and ViewAll are a products section's choices: grid or list, how many pieces (0 for the
+	// store's default) and the words of the link to the shop page (empty for the store's default).
+	Layout  string `json:"layout,omitempty"`
+	Count   int    `json:"count,omitempty"`
+	ViewAll string `json:"view_all,omitempty"`
 	// Updated is the day a document section was last changed, YYYY-MM-DD (S11a).
 	Updated string `json:"updated,omitempty"`
 }
@@ -163,8 +175,20 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 			return out, false
 		}
 		out.ProductSlug = s.ProductSlug
-	case "products", "lookbook":
-		// A heading only: the products section loads the live products, the lookbook section the visible looks.
+	case "products":
+		// The products themselves are the live ones; Mission Control chooses how they show.
+		out.Heading = s.Heading
+		if s.Layout == "grid" || s.Layout == "list" {
+			out.Layout = s.Layout
+		}
+		if s.Count >= 1 && s.Count <= maxShowCount {
+			out.Count = s.Count
+		}
+		if v := strings.TrimSpace(s.ViewAll); utf8.RuneCountInString(v) <= maxViewAll {
+			out.ViewAll = v
+		}
+	case "lookbook":
+		// A heading only: the lookbook section loads the visible looks.
 		out.Heading = s.Heading
 	case "photo":
 		if !mediaImage(s.Image, mediaBase) {

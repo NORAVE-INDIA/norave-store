@@ -243,3 +243,27 @@ func TestDecodePerson(t *testing.T) {
 		t.Errorf("second person %+v", s)
 	}
 }
+
+// TestDecodeProductsChoices pins the products section's choices made in Mission Control: the layout (dropped
+// before 26 Nov 2026, so a list never reached the store), how many pieces, and the words of the shop link.
+func TestDecodeProductsChoices(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[
+{"id":"s_1","type":"products","heading":"Shop","layout":"list","count":12,"view_all":"Every piece"},
+{"id":"s_2","type":"products","layout":"carousel","count":99},
+{"id":"s_3","type":"products","count":-2},
+{"id":"s_4","type":"lookbook","layout":"list","count":4,"view_all":"x"}]}}`)
+	s := Decode(raw, media).Home.Sections
+	if len(s) != 4 {
+		t.Fatalf("sections: %+v", s)
+	}
+	if s[0].Layout != "list" || s[0].Count != 12 || s[0].ViewAll != "Every piece" {
+		t.Errorf("choices lost: %+v", s[0])
+	}
+	// A layout or count the store does not know falls back to the store's own (grid, and 8 pieces).
+	if s[1].Layout != "" || s[1].Count != 0 || s[2].Count != 0 {
+		t.Errorf("bad choices kept: %+v %+v", s[1], s[2])
+	}
+	if s[3].Layout != "" || s[3].Count != 0 || s[3].ViewAll != "" {
+		t.Errorf("a lookbook keeps no products choices: %+v", s[3])
+	}
+}
