@@ -260,7 +260,7 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrStartOver):
 		httpapi.Error(w, r, http.StatusConflict, "START_OVER", "This checkout ran out of time. Please check your bag and pay again.", nil)
 	case errors.Is(err, ErrTooManyOpen):
-		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", "You have checkouts still open. Finish one, or try again in a few minutes.", nil)
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", tooManyOpenMessage(err), nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
 	case err != nil:
@@ -269,4 +269,13 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		w.Header().Set("Cache-Control", "no-store")
 		httpapi.JSON(w, http.StatusOK, v)
 	}
+}
+
+// tooManyOpenMessage says when the shopper can pay again: the moment their first open checkout lets its pieces go.
+func tooManyOpenMessage(err error) string {
+	var t TooManyOpen
+	if !errors.As(err, &t) || t.FreeAt.IsZero() {
+		return "You have checkouts still open. Please try again in a few minutes."
+	}
+	return "You have checkouts still open. You can try again at " + t.FreeAt.In(ist).Format("3:04 PM") + " IST."
 }

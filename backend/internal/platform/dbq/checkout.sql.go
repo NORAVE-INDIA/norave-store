@@ -157,16 +157,22 @@ func (q *Queries) ClaimStuckRefund(ctx context.Context, arg ClaimStuckRefundPara
 }
 
 const countOpenOrders = `-- name: CountOpenOrders :one
-SELECT count(*)::int FROM commerce.orders
+SELECT count(*)::int AS open, min(hold_expires_at)::timestamptz AS free_at FROM commerce.orders
 WHERE customer_id = $1::uuid AND status = 'pending_payment' AND hold_expires_at > now()
 `
 
-// Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock.
-func (q *Queries) CountOpenOrders(ctx context.Context, customerID pgtype.UUID) (int32, error) {
+type CountOpenOrdersRow struct {
+	Open   int32              `json:"open"`
+	FreeAt pgtype.Timestamptz `json:"free_at"`
+}
+
+// Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock, and when the first
+// of those holds ends.
+func (q *Queries) CountOpenOrders(ctx context.Context, customerID pgtype.UUID) (CountOpenOrdersRow, error) {
 	row := q.db.QueryRow(ctx, countOpenOrders, customerID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
+	var i CountOpenOrdersRow
+	err := row.Scan(&i.Open, &i.FreeAt)
+	return i, err
 }
 
 const insertOrder = `-- name: InsertOrder :one
@@ -754,7 +760,7 @@ func (q *Queries) ReserveBatchPieces(ctx context.Context, arg ReserveBatchPieces
 
 const reserveStock = `-- name: ReserveStock :one
 SELECT catalog.reserve_stock($1::uuid, $2::uuid, $3::int,
-                             $4::text, 15)::uuid AS reservation_id
+                             $4::text, 5)::uuid AS reservation_id
 `
 
 type ReserveStockParams struct {
@@ -764,7 +770,7 @@ type ReserveStockParams struct {
 	SessionKey string      `json:"session_key"`
 }
 
-// Holds Ready to ship pieces for 15 minutes while the shopper pays.
+// Holds Ready to ship pieces for 5 minutes while the shopper pays (checkout.HoldFor).
 func (q *Queries) ReserveStock(ctx context.Context, arg ReserveStockParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, reserveStock,
 		arg.OrderID,

@@ -32,6 +32,7 @@ type fakeStore struct {
 	paidSay   PaidResult
 	stale     []string
 	open      int
+	freeAt    time.Time
 	stuck     []Stuck
 }
 
@@ -111,7 +112,9 @@ func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
 	}
 	return ErrNotFound
 }
-func (f *fakeStore) OpenOrders(context.Context, string) (int, error)              { return f.open, nil }
+func (f *fakeStore) OpenOrders(context.Context, string) (int, time.Time, error) {
+	return f.open, f.freeAt, nil
+}
 func (f *fakeStore) ClaimRefund(context.Context, string, time.Time) (bool, error) { return true, nil }
 func (f *fakeStore) Payable(_ context.Context, prov string, amount int64) (bool, error) {
 	p, ok := f.payments[prov]

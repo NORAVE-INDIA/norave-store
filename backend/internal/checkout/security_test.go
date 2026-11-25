@@ -75,8 +75,17 @@ func TestExpiredHoldStartsOver(t *testing.T) {
 func TestOpenCheckoutsAreCapped(t *testing.T) {
 	f := newFake()
 	f.open = MaxOpenOrders
-	if _, err := newService(f).Pay(context.Background(), "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900}); !errors.Is(err, ErrTooManyOpen) || len(f.orders) != 0 {
+	f.freeAt = time.Date(2026, 11, 25, 18, 6, 0, 0, time.UTC)
+	_, err := newService(f).Pay(context.Background(), "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900})
+	if !errors.Is(err, ErrTooManyOpen) || len(f.orders) != 0 {
 		t.Fatalf("one account cannot hold the whole stock: %v", err)
+	}
+	// The shopper is told when they can pay again, on the house's clock.
+	if got := tooManyOpenMessage(err); got != "You have checkouts still open. You can try again at 11:36 PM IST." {
+		t.Fatalf("message %q", got)
+	}
+	if got := tooManyOpenMessage(ErrTooManyOpen); got != "You have checkouts still open. Please try again in a few minutes." {
+		t.Fatalf("message without a time %q", got)
 	}
 }
 

@@ -62,9 +62,9 @@ VALUES (
 RETURNING id;
 
 -- name: ReserveStock :one
--- Holds Ready to ship pieces for 15 minutes while the shopper pays.
+-- Holds Ready to ship pieces for 5 minutes while the shopper pays (checkout.HoldFor).
 SELECT catalog.reserve_stock(sqlc.arg(order_id)::uuid, sqlc.arg(variant_id)::uuid, sqlc.arg(quantity)::int,
-                             sqlc.arg(session_key)::text, 15)::uuid AS reservation_id;
+                             sqlc.arg(session_key)::text, 5)::uuid AS reservation_id;
 
 -- name: SetLineReservation :exec
 UPDATE commerce.order_lines SET reservation_id = sqlc.arg(reservation_id)::uuid WHERE id = sqlc.arg(id);
@@ -236,6 +236,7 @@ FROM commerce.orders o
 WHERE o.id = sqlc.arg(id);
 
 -- name: CountOpenOrders :one
--- Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock.
-SELECT count(*)::int FROM commerce.orders
+-- Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock, and when the first
+-- of those holds ends.
+SELECT count(*)::int AS open, min(hold_expires_at)::timestamptz AS free_at FROM commerce.orders
 WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now();

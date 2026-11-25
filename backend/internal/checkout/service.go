@@ -139,8 +139,8 @@ type Store interface {
 	// CancelPaid cancels a paid order that is not packed yet, for a refund. Already cancelled is fine; any other
 	// state is ErrCannotRefund.
 	CancelPaid(ctx context.Context, orderID, note string) error
-	// OpenOrders counts the shopper's checkouts still holding pieces.
-	OpenOrders(ctx context.Context, customerID string) (int, error)
+	// OpenOrders counts the shopper's checkouts still holding pieces, and when the first of those holds ends.
+	OpenOrders(ctx context.Context, customerID string) (int, time.Time, error)
 	AddPayment(ctx context.Context, orderID string, engine payments.Engine, providerOrderID string, amount int64) error
 	OpenPayment(ctx context.Context, orderID string) (OpenPayment, bool, error)
 	PaymentOwner(ctx context.Context, providerOrderID string) (customerID, engine string, err error)
@@ -363,10 +363,10 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		}
 		return Window{}, ErrUnavailable
 	}
-	if open, err := s.Store.OpenOrders(ctx, sh.CustomerID); err != nil {
+	if open, freeAt, err := s.Store.OpenOrders(ctx, sh.CustomerID); err != nil {
 		return Window{}, err
 	} else if open >= MaxOpenOrders {
-		return Window{}, ErrTooManyOpen
+		return Window{}, TooManyOpen{FreeAt: freeAt}
 	}
 	lines, err := s.Store.BagLines(ctx, sh.CustomerID)
 	if err != nil {
