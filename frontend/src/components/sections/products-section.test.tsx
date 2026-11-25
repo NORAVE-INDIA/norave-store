@@ -33,6 +33,12 @@ describe("ProductsSection", () => {
     expect(screen.getByRole("link", { name: "Every piece" })).toBeInTheDocument();
   });
 
+  it("keeps the link when a full page of pieces loaded, since more may wait on the shop page", () => {
+    render(<ProductsSection section={section({ count: 24 })} products={cards(24)} />);
+    expect(pieceLinks()).toHaveLength(24);
+    expect(screen.getByRole("link", { name: "View all" })).toBeInTheDocument();
+  });
+
   it("leaves the link out when every piece already shows", () => {
     render(<ProductsSection section={section({ count: 12 })} products={cards(5)} />);
     expect(pieceLinks()).toHaveLength(5);
