@@ -506,11 +506,11 @@ func TestGoogleSignInKeepsThePhoto(t *testing.T) {
 
 func TestCodeMailWords(t *testing.T) {
 	m := codeMail("a@example.com", "482913")
-	if m.Subject != "Your NORAVE code: 482913" {
+	if m.Subject != "Your NORAVÉ code: 482913" {
 		t.Fatalf("subject %q", m.Subject)
 	}
 	for _, part := range []string{m.Text, m.HTML} {
-		for _, want := range []string{"Good to see you.", "482913", "ten minutes", "The House of Western Couture"} {
+		for _, want := range []string{"NORAVÉ", "Good to see you.", "482913", "ten minutes", "The House of Western Couture"} {
 			if !strings.Contains(part, want) {
 				t.Errorf("email lacks %q", want)
 			}
@@ -539,7 +539,7 @@ func TestSendThroughSMTPToTheStandInInbox(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	got := inbox.Messages()
-	if len(got) != 1 || got[0].To != "shopper@example.com" || got[0].Subject != "Your NORAVE code: 482913" || !strings.Contains(got[0].Text, "482913") {
+	if len(got) != 1 || got[0].To != "shopper@example.com" || got[0].Subject != "Your NORAVÉ code: 482913" || !strings.Contains(got[0].Text, "482913") {
 		t.Fatalf("inbox = %+v", got)
 	}
 }
