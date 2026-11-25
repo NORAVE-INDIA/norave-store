@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -16,6 +16,34 @@ type Jar = Awaited<ReturnType<typeof cookies>>;
 /** Keeps the readable bag mark, so the page reads the bag (the one place its name and life are set). */
 export function keepBagMark(jar: Jar) {
   jar.set(BAG_MARK, "1", { ...cookieBase(false), maxAge: BAG_S });
+}
+
+/**
+ * Before a page reads the signed in shopper's bag on the server (checkout), a guest bag still on this device joins the
+ * account, exactly as a bag read does. Without it, checkout right after signing in finds the account's bag empty
+ * until the page is loaded again. A page cannot set cookies, so the guest key stays until the next bag read drops it;
+ * the store finds that bag already joined and leaves it be. Nothing to do without both a guest key and a session.
+ */
+export async function joinGuestBag(): Promise<void> {
+  const jar = await cookies();
+  const key = jar.get(BAG_COOKIE)?.value ?? "";
+  const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
+  if (!BAG_KEY.test(key) || !TOKEN.test(session)) return;
+  try {
+    await fetch(new URL("/v1/bag", env.API_URL_INTERNAL), {
+      headers: {
+        accept: "application/json",
+        ...originHeaders(env.ORIGIN_SECRET),
+        ...shopperHeaders(await headers()),
+        "x-norave-bag-key": key,
+        "x-norave-session": session,
+      },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+  } catch {
+    // Checkout still opens on the account's bag; the header's own bag read joins the guest bag a moment later.
+  }
 }
 
 /** A plain refusal in the store's error envelope. */
