@@ -363,9 +363,6 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		}
 		return Window{}, ErrUnavailable
 	}
-	if err := s.makeRoom(ctx, sh.CustomerID); err != nil {
-		return Window{}, err
-	}
 	lines, err := s.Store.BagLines(ctx, sh.CustomerID)
 	if err != nil {
 		return Window{}, err
@@ -380,6 +377,10 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	}
 	if plan.TotalPaise != req.Total {
 		return Window{}, ErrBagChanged
+	}
+	// Only now, with a Pay that will go ahead, is an older checkout let go for it.
+	if err := s.makeRoom(ctx, sh.CustomerID); err != nil {
+		return Window{}, err
 	}
 	order, err := s.Store.CreateOrder(ctx, NewOrder{
 		Shopper: sh, Address: *addr, Plan: plan, Engine: engine, Key: req.Key,
@@ -488,34 +489,34 @@ func (s *Service) again(ctx context.Context, prior OrderRef, w Window) (Window, 
 
 // makeRoom keeps a shopper under MaxOpenOrders before a new checkout: a new Pay means the older unpaid ones were
 // left, so the oldest are let go and their pieces go back. Money that still arrives for one is refunded by the
-// usual paid step. One that cannot be let go (money is arriving for it, or the cancel failed) is passed over for the
-// next. The count is then read again, so a checkout another request just paid or let go never blocks anyone; only
-// when room is still short is the shopper asked to wait, until the first hold ends.
+// usual paid step. The open checkouts are read again after every try, so two Pay taps at once never let go more
+// than needed (the second finds the room the first made), and one that cannot be let go (money is arriving for
+// it, or the cancel failed) is passed over for the next. Only when none can go is the shopper asked to wait, until
+// the first hold ends.
 func (s *Service) makeRoom(ctx context.Context, customerID string) error {
-	holds, err := s.Store.OpenOrders(ctx, customerID)
-	if err != nil || len(holds) < MaxOpenOrders {
-		return err
-	}
-	toFree := len(holds) - MaxOpenOrders + 1
-	for _, h := range holds {
-		if toFree == 0 {
-			break
+	tried := map[string]bool{}
+	for {
+		holds, err := s.Store.OpenOrders(ctx, customerID)
+		if err != nil || len(holds) < MaxOpenOrders {
+			return err
 		}
-		done, err := s.Store.CancelUnpaid(ctx, h.OrderID, "The shopper started a new checkout")
-		if err != nil {
-			slog.WarnContext(ctx, "Could not let an older checkout go for a new one", "order_id", h.OrderID, "error", err)
-			continue
+		next := ""
+		for _, h := range holds {
+			if !tried[h.OrderID] {
+				next = h.OrderID
+				break
+			}
 		}
-		if done {
-			slog.InfoContext(ctx, "Older unpaid checkout let go for a new one", "order_id", h.OrderID)
-			toFree--
+		if next == "" {
+			return TooManyOpen{FreeAt: holds[0].Until}
+		}
+		tried[next] = true
+		done, err := s.Store.CancelUnpaid(ctx, next, "The shopper started a new checkout")
+		switch {
+		case err != nil:
+			slog.WarnContext(ctx, "Could not let an older checkout go for a new one", "order_id", next, "error", err)
+		case done:
+			slog.InfoContext(ctx, "Older unpaid checkout let go for a new one", "order_id", next)
 		}
 	}
-	if holds, err = s.Store.OpenOrders(ctx, customerID); err != nil {
-		return err
-	}
-	if len(holds) >= MaxOpenOrders {
-		return TooManyOpen{FreeAt: holds[0].Until}
-	}
-	return nil
 }

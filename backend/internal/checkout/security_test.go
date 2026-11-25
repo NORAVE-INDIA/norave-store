@@ -84,6 +84,32 @@ func TestNewPayLetsTheOldestCheckoutGo(t *testing.T) {
 	}
 }
 
+func TestRefusedPayLetsNoCheckoutGo(t *testing.T) {
+	f := newFake()
+	at := time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC)
+	f.holds = []OpenHold{{"old-1", at}, {"old-2", at}, {"old-3", at}}
+	if _, err := newService(f).Pay(context.Background(), "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 100}); !errors.Is(err, ErrBagChanged) {
+		t.Fatalf("a page showing an old total must be refused: %v", err)
+	}
+	if len(f.cancelled) != 0 {
+		t.Fatalf("a Pay that is refused must not cost the shopper an older checkout: %v", f.cancelled)
+	}
+}
+
+func TestSecondPayAtOnceFindsTheRoomTheFirstMade(t *testing.T) {
+	f := newFake()
+	at := time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC)
+	f.holds = []OpenHold{{"old-1", at}, {"old-2", at.Add(time.Minute)}, {"old-3", at.Add(2 * time.Minute)}}
+	// Both taps read the same three; the other tap let old-1 go first, so this one finds it no longer open.
+	f.gone = map[string]bool{"old-1": true}
+	if err := newService(f).makeRoom(context.Background(), alice); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.cancelled) != 0 {
+		t.Fatalf("room was already made, so nothing more may go: %v", f.cancelled)
+	}
+}
+
 func TestNewPayPassesOverACheckoutBeingPaid(t *testing.T) {
 	f := newFake()
 	at := time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC)

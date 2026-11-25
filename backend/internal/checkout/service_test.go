@@ -34,7 +34,10 @@ type fakeStore struct {
 	stale     []string
 	holds     []OpenHold
 	// keep lists checkouts CancelUnpaid cannot let go (money arriving for them).
-	keep  map[string]bool
+	keep map[string]bool
+	// gone lists checkouts another request let go a moment ago: CancelUnpaid finds them no longer open.
+	gone  map[string]bool
+	moved []string
 	stuck []Stuck
 }
 
@@ -90,6 +93,10 @@ func (f *fakeStore) CancelUnpaid(_ context.Context, id, _ string) (bool, error) 
 	if f.keep[id] {
 		return false, nil
 	}
+	if f.gone[id] {
+		f.moved = append(f.moved, id)
+		return false, nil
+	}
 	f.cancelled = append(f.cancelled, id)
 	for k, o := range f.orders {
 		if o.ID == id {
@@ -120,7 +127,7 @@ func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
 func (f *fakeStore) OpenOrders(context.Context, string) ([]OpenHold, error) {
 	var out []OpenHold
 	for _, h := range f.holds {
-		if !slices.Contains(f.cancelled, h.OrderID) {
+		if !slices.Contains(f.cancelled, h.OrderID) && !slices.Contains(f.moved, h.OrderID) {
 			out = append(out, h)
 		}
 	}
