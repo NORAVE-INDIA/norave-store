@@ -31,9 +31,10 @@ type fakeStore struct {
 	events    map[string]bool
 	paidSay   PaidResult
 	stale     []string
-	open      int
-	freeAt    time.Time
-	stuck     []Stuck
+	holds     []OpenHold
+	// keep lists checkouts CancelUnpaid cannot let go (money arriving for them).
+	keep  map[string]bool
+	stuck []Stuck
 }
 
 type fakePay struct {
@@ -85,6 +86,9 @@ func (f *fakeStore) CreateOrder(_ context.Context, o NewOrder) (OrderRef, error)
 	return ref, nil
 }
 func (f *fakeStore) CancelUnpaid(_ context.Context, id, _ string) (bool, error) {
+	if f.keep[id] {
+		return false, nil
+	}
 	f.cancelled = append(f.cancelled, id)
 	for k, o := range f.orders {
 		if o.ID == id {
@@ -112,9 +116,7 @@ func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
 	}
 	return ErrNotFound
 }
-func (f *fakeStore) OpenOrders(context.Context, string) (int, time.Time, error) {
-	return f.open, f.freeAt, nil
-}
+func (f *fakeStore) OpenOrders(context.Context, string) ([]OpenHold, error)       { return f.holds, nil }
 func (f *fakeStore) ClaimRefund(context.Context, string, time.Time) (bool, error) { return true, nil }
 func (f *fakeStore) Payable(_ context.Context, prov string, amount int64) (bool, error) {
 	p, ok := f.payments[prov]

@@ -10,6 +10,7 @@ import { formatPrice } from "@/lib/format/price";
 
 import { AddressForm, AddressText } from "./address-form";
 import { openRazorpay } from "./pay-window";
+import { minutesAndSeconds, usePayAgain } from "./use-pay-again";
 import { TestWindow } from "./test-window";
 
 const NOTHING_CHARGED = "Nothing was charged, so you can try again.";
@@ -53,6 +54,7 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
   const [choosing, setChoosing] = useState(false);
   // One key per address and total: a new choice after a closed window is a new order, never the old one.
   const key = useRef({ value: "", for: "" });
+  const { left: waitLeft, waitFor } = usePayAgain();
   const stateName = (code: string) => summary.states.find((s) => s.code === code)?.name ?? "";
   const { plan } = summary;
   const editingAddress = editing && editing !== "new" ? addresses.find((a) => a.id === editing) : undefined;
@@ -60,8 +62,14 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
   const finished = (number: string) => goTo(`/orders/${encodeURIComponent(number)}?placed=1`);
 
   /** A refusal from the store, in plain words; a changed bag reloads the summary so the shopper sees today's. */
-  const refused = (code: string, message: string) => {
+  const refused = (code: string, message: string, fields?: Record<string, string>) => {
     if (code === "SIGNED_OUT") return goSignInAgain("/checkout");
+    const retryIn = Number(fields?.retry_in);
+    if (code === "TOO_MANY_OPEN" && retryIn > 0) {
+      // The countdown below says it, and Pay comes back on its own when it ends.
+      setProblem("");
+      return waitFor(retryIn);
+    }
     if (code === "START_OVER") key.current = { value: "", for: "" };
     if (code === "BAG_CHANGED" || code === "EMPTY_BAG" || code === "START_OVER") router.refresh();
     setProblem(message);
@@ -79,7 +87,7 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
     const res = await sendAccount("POST", "/api/checkout/pay", { address_id: chosen, key: key.current.value, total_paise: plan.total_paise });
     if (!res.ok) {
       setPending(false);
-      return refused(res.code, res.message);
+      return refused(res.code, res.message, res.fields);
     }
     const w = windowSchema.safeParse(res.body);
     if (!w.success) {
@@ -218,12 +226,21 @@ export function CheckoutView({ summary, brand }: { summary: Summary; brand: stri
           <p className="text-sm text-pretty text-muted-foreground">
             You pay in full now, by UPI, card or netbanking. You can cancel for a full refund until your order leaves us.
           </p>
+          {waitLeft > 0 ? (
+            <p role="status" className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground">
+              You have checkouts still open. You can pay again in{" "}
+              <span aria-live="off" className="tabular-nums">
+                {minutesAndSeconds(waitLeft)}
+              </span>
+              .
+            </p>
+          ) : null}
           {problem ? (
             <p role="alert" className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground">
               {problem}
             </p>
           ) : null}
-          <button type="button" onClick={() => void pay()} disabled={pending || editing !== null} aria-busy={pending} className={`${SOLID_BUTTON} sm:max-w-xs`}>
+          <button type="button" onClick={() => void pay()} disabled={pending || editing !== null || waitLeft > 0} aria-busy={pending} className={`${SOLID_BUTTON} sm:max-w-xs`}>
             {pending ? "Opening payment" : `Pay ${formatPrice(plan.total_paise)}`}
           </button>
           {editing !== null && addresses.length > 0 ? <p className="text-sm text-muted-foreground">Save or cancel the address first.</p> : null}

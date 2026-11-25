@@ -72,20 +72,37 @@ func TestExpiredHoldStartsOver(t *testing.T) {
 	}
 }
 
+func TestNewPayLetsTheOldestCheckoutGo(t *testing.T) {
+	f := newFake()
+	at := time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC)
+	f.holds = []OpenHold{{"old-1", at}, {"old-2", at.Add(time.Minute)}, {"old-3", at.Add(2 * time.Minute)}}
+	if _, err := newService(f).Pay(context.Background(), "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900}); err != nil {
+		t.Fatalf("a shopper at the limit must be able to start again: %v", err)
+	}
+	if len(f.cancelled) != 1 || f.cancelled[0] != "old-1" || len(f.orders) != 1 {
+		t.Fatalf("only the oldest checkout is let go, then the new one is made: cancelled %v, orders %d", f.cancelled, len(f.orders))
+	}
+}
+
 func TestOpenCheckoutsAreCapped(t *testing.T) {
 	f := newFake()
-	f.open = MaxOpenOrders
-	f.freeAt = time.Date(2026, 11, 25, 18, 6, 0, 0, time.UTC)
+	free := time.Date(2026, 11, 25, 18, 6, 0, 0, time.UTC)
+	f.holds = []OpenHold{{"paying", free}, {"old-2", free.Add(time.Minute)}, {"old-3", free.Add(2 * time.Minute)}}
+	f.keep = map[string]bool{"paying": true} // money is arriving for it, so it cannot be let go
 	_, err := newService(f).Pay(context.Background(), "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900})
 	if !errors.Is(err, ErrTooManyOpen) || len(f.orders) != 0 {
 		t.Fatalf("one account cannot hold the whole stock: %v", err)
 	}
-	// The shopper is told when they can pay again, on the house's clock.
-	if got := tooManyOpenMessage(err); got != "You have checkouts still open. You can try again at 11:36 PM IST." {
-		t.Fatalf("message %q", got)
+	// The shopper is told when they can pay again, on the house's clock, and the page gets the seconds to count.
+	msg, fields := tooManyOpen(err, free.Add(-2*time.Minute-30*time.Second+time.Millisecond))
+	if msg != "You have checkouts still open. You can try again at 11:36 PM IST." || fields["retry_in"] != "150" {
+		t.Fatalf("message %q, fields %v", msg, fields)
 	}
-	if got := tooManyOpenMessage(ErrTooManyOpen); got != "You have checkouts still open. Please try again in a few minutes." {
-		t.Fatalf("message without a time %q", got)
+	if _, fields := tooManyOpen(err, free.Add(time.Second)); fields["retry_in"] != "1" {
+		t.Fatalf("a hold just ended still waits a second, got %v", fields)
+	}
+	if msg, fields := tooManyOpen(ErrTooManyOpen, free); msg != "You have checkouts still open. Please try again in a few minutes." || fields != nil {
+		t.Fatalf("without a time: %q %v", msg, fields)
 	}
 }
 

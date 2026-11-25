@@ -73,6 +73,12 @@ const MaxOpenOrders = 3
 // HoldFor is how long Ready to ship pieces are held while the shopper pays.
 const HoldFor = 5 * time.Minute
 
+// OpenHold is one of a shopper's unpaid checkouts still holding pieces, and when its hold ends.
+type OpenHold struct {
+	OrderID string
+	Until   time.Time
+}
+
 // TooManyOpen is ErrTooManyOpen with the moment the shopper's first hold ends, so the page can say when to try again.
 type TooManyOpen struct{ FreeAt time.Time }
 

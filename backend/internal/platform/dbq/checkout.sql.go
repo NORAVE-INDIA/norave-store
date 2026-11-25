@@ -156,25 +156,6 @@ func (q *Queries) ClaimStuckRefund(ctx context.Context, arg ClaimStuckRefundPara
 	return id, err
 }
 
-const countOpenOrders = `-- name: CountOpenOrders :one
-SELECT count(*)::int AS open, min(hold_expires_at)::timestamptz AS free_at FROM commerce.orders
-WHERE customer_id = $1::uuid AND status = 'pending_payment' AND hold_expires_at > now()
-`
-
-type CountOpenOrdersRow struct {
-	Open   int32              `json:"open"`
-	FreeAt pgtype.Timestamptz `json:"free_at"`
-}
-
-// Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock, and when the first
-// of those holds ends.
-func (q *Queries) CountOpenOrders(ctx context.Context, customerID pgtype.UUID) (CountOpenOrdersRow, error) {
-	row := q.db.QueryRow(ctx, countOpenOrders, customerID)
-	var i CountOpenOrdersRow
-	err := row.Scan(&i.Open, &i.FreeAt)
-	return i, err
-}
-
 const insertOrder = `-- name: InsertOrder :one
 INSERT INTO commerce.orders (
     customer_id, email, subtotal_paise, shipping_paise, total_paise,
@@ -478,6 +459,39 @@ type MarkPaymentFailedParams struct {
 func (q *Queries) MarkPaymentFailed(ctx context.Context, arg MarkPaymentFailedParams) error {
 	_, err := q.db.Exec(ctx, markPaymentFailed, arg.ProviderPaymentID, arg.FailureReason, arg.ID)
 	return err
+}
+
+const openOrderHolds = `-- name: OpenOrderHolds :many
+SELECT id, hold_expires_at FROM commerce.orders
+WHERE customer_id = $1::uuid AND status = 'pending_payment' AND hold_expires_at > now()
+ORDER BY hold_expires_at, id
+`
+
+type OpenOrderHoldsRow struct {
+	ID            pgtype.UUID        `json:"id"`
+	HoldExpiresAt pgtype.Timestamptz `json:"hold_expires_at"`
+}
+
+// Checkouts of one shopper still holding pieces, the first to run out first, so one account cannot hold the whole
+// stock and a new Pay can let the oldest go.
+func (q *Queries) OpenOrderHolds(ctx context.Context, customerID pgtype.UUID) ([]OpenOrderHoldsRow, error) {
+	rows, err := q.db.Query(ctx, openOrderHolds, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenOrderHoldsRow{}
+	for rows.Next() {
+		var i OpenOrderHoldsRow
+		if err := rows.Scan(&i.ID, &i.HoldExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const openPaymentForOrder = `-- name: OpenPaymentForOrder :one

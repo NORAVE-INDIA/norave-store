@@ -235,8 +235,9 @@ SELECT o.status, coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_
 FROM commerce.orders o
 WHERE o.id = sqlc.arg(id);
 
--- name: CountOpenOrders :one
--- Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock, and when the first
--- of those holds ends.
-SELECT count(*)::int AS open, min(hold_expires_at)::timestamptz AS free_at FROM commerce.orders
-WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now();
+-- name: OpenOrderHolds :many
+-- Checkouts of one shopper still holding pieces, the first to run out first, so one account cannot hold the whole
+-- stock and a new Pay can let the oldest go.
+SELECT id, hold_expires_at FROM commerce.orders
+WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now()
+ORDER BY hold_expires_at, id;

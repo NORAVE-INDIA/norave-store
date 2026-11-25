@@ -315,12 +315,16 @@ func (s PGStore) Payable(ctx context.Context, providerOrderID string, amount int
 }
 
 // OpenOrders implements Store.
-func (s PGStore) OpenOrders(ctx context.Context, customerID string) (int, time.Time, error) {
-	r, err := s.q().CountOpenOrders(ctx, uid(customerID))
+func (s PGStore) OpenOrders(ctx context.Context, customerID string) ([]OpenHold, error) {
+	rows, err := s.q().OpenOrderHolds(ctx, uid(customerID))
 	if err != nil {
-		return 0, time.Time{}, fmt.Errorf("count open checkouts: %w", err)
+		return nil, fmt.Errorf("read open checkouts: %w", err)
 	}
-	return int(r.Open), r.FreeAt.Time, nil
+	out := make([]OpenHold, len(rows))
+	for i, r := range rows {
+		out[i] = OpenHold{OrderID: idOf(r.ID), Until: r.HoldExpiresAt.Time}
+	}
+	return out, nil
 }
 
 // AddPayment implements Store.

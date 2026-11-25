@@ -139,8 +139,8 @@ type Store interface {
 	// CancelPaid cancels a paid order that is not packed yet, for a refund. Already cancelled is fine; any other
 	// state is ErrCannotRefund.
 	CancelPaid(ctx context.Context, orderID, note string) error
-	// OpenOrders counts the shopper's checkouts still holding pieces, and when the first of those holds ends.
-	OpenOrders(ctx context.Context, customerID string) (int, time.Time, error)
+	// OpenOrders lists the shopper's checkouts still holding pieces, the first to run out first.
+	OpenOrders(ctx context.Context, customerID string) ([]OpenHold, error)
 	AddPayment(ctx context.Context, orderID string, engine payments.Engine, providerOrderID string, amount int64) error
 	OpenPayment(ctx context.Context, orderID string) (OpenPayment, bool, error)
 	PaymentOwner(ctx context.Context, providerOrderID string) (customerID, engine string, err error)
@@ -363,10 +363,8 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		}
 		return Window{}, ErrUnavailable
 	}
-	if open, freeAt, err := s.Store.OpenOrders(ctx, sh.CustomerID); err != nil {
+	if err := s.makeRoom(ctx, sh.CustomerID); err != nil {
 		return Window{}, err
-	} else if open >= MaxOpenOrders {
-		return Window{}, TooManyOpen{FreeAt: freeAt}
 	}
 	lines, err := s.Store.BagLines(ctx, sh.CustomerID)
 	if err != nil {
@@ -486,4 +484,28 @@ func (s *Service) again(ctx context.Context, prior OrderRef, w Window) (Window, 
 		w.KeyID = engine.Razorpay.KeyID
 	}
 	return w, nil
+}
+
+// makeRoom keeps a shopper under MaxOpenOrders before a new checkout: a new Pay means the older unpaid ones were
+// left, so the oldest are let go and their pieces go back. Money that still arrives for one is refunded by the
+// usual paid step. Only when one cannot be let go (money is arriving for it, or the cancel failed) is the shopper
+// asked to wait, until that hold ends.
+func (s *Service) makeRoom(ctx context.Context, customerID string) error {
+	holds, err := s.Store.OpenOrders(ctx, customerID)
+	if err != nil {
+		return err
+	}
+	for len(holds) >= MaxOpenOrders {
+		oldest := holds[0]
+		done, err := s.Store.CancelUnpaid(ctx, oldest.OrderID, "The shopper started a new checkout")
+		if err != nil {
+			slog.WarnContext(ctx, "Could not let an older checkout go for a new one", "order_id", oldest.OrderID, "error", err)
+		}
+		if err != nil || !done {
+			return TooManyOpen{FreeAt: oldest.Until}
+		}
+		slog.InfoContext(ctx, "Older unpaid checkout let go for a new one", "order_id", oldest.OrderID)
+		holds = holds[1:]
+	}
+	return nil
 }
