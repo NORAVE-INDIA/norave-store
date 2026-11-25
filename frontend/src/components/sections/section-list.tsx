@@ -1,4 +1,4 @@
-import type { ProductCard } from "@/lib/api/products";
+import { PRODUCTS_PAGE, type ProductCard } from "@/lib/api/products";
 import { loadProduct, loadProducts } from "@/lib/api/products-load";
 import { getLooks } from "@/lib/api/looks";
 import type { Section } from "@/lib/api/sections";
@@ -62,7 +62,7 @@ export async function SectionList({ sections }: { sections: Section[] }) {
           case "featured":
             return <FeaturedSection key={key} id={s.id} card={featured.get(s.product_slug)} />;
           case "products":
-            return <ProductsSection key={key} section={s} products={shop} />;
+            return <ProductsSection key={key} section={s} products={shop} fullPage={products.length >= PRODUCTS_PAGE} />;
           case "trending":
             return i === places.rail ? <TrendingSection key={key} trending={trending} /> : null;
           case "text":
