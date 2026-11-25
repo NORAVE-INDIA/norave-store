@@ -143,15 +143,15 @@ func (s *Service) CodeStart(ctx context.Context, rawEmail, next, network string)
 // the notification. Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and
 // subtext grey #7a7a7a.
 func codeMail(to, code string) Mail {
-	subject := "Your NORAVE code: " + code
-	text := "NORAVE\n\n" +
+	subject := "Your NORAVÉ code: " + code
+	text := "◆\nNORAVÉ\n\n" +
 		"Good to see you.\n\n" +
 		"Here is your code to continue:\n\n" +
 		"    " + code + "\n\n" +
 		"Enter it on the page you came from. It is for you alone, works once, and stays valid for ten minutes.\n\n" +
 		"If you did not ask for this code, there is nothing you need to do. No one can sign in without it.\n\n" +
 		"With warm regards,\n" +
-		"NORAVE\n" +
+		"NORAVÉ\n" +
 		"The House of Western Couture\n"
 	c := html.EscapeString(code)
 	const sans = `font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;`
@@ -159,7 +159,10 @@ func codeMail(to, code string) Mail {
 		`<meta name="color-scheme" content="light"><title>` + html.EscapeString(subject) + `</title></head>` +
 		`<body style="margin:0;padding:0;background:#ffffff;color:#000000">` +
 		`<div style="max-width:480px;margin:0 auto;padding:48px 24px;font-family:Georgia,'Times New Roman',serif">` +
-		`<p style="margin:0 0 40px;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVE</p>` +
+		// The store's lockup: a small solid diamond above the wordmark. Text, not an image, so it shows even when the
+		// inbox holds back pictures. The left padding balances the tracking after the last letter.
+		`<p style="margin:0 0 10px;text-align:center;font-size:10px;line-height:1">&#9670;</p>` +
+		`<p style="margin:0 0 40px;padding-left:0.42em;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVÉ</p>` +
 		`<div style="border-top:1px solid #000000;width:32px;margin:0 auto 40px"></div>` +
 		`<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">Good to see you.</p>` +
 		`<p style="margin:0 0 28px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">Here is your code to continue.</p>` +
@@ -167,7 +170,7 @@ func codeMail(to, code string) Mail {
 		`<p style="margin:0 0 12px;` + sans + `font-size:14px;line-height:1.7;color:#000000;text-align:center">Enter it on the page you came from. It is for you alone, works once, and stays valid for ten minutes.</p>` +
 		`<p style="margin:0 0 48px;` + sans + `font-size:13px;line-height:1.7;color:#7a7a7a;text-align:center">If you did not ask for this code, there is nothing you need to do. No one can sign in without it.</p>` +
 		`<div style="border-top:1px solid #e5e5e5;margin:0 0 24px"></div>` +
-		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVE, The House of Western Couture</p>` +
+		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVÉ, The House of Western Couture</p>` +
 		`</div></body></html>`
 	return Mail{To: to, Subject: subject, Text: text, HTML: body}
 }

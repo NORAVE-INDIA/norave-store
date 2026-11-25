@@ -100,6 +100,9 @@ func TestOrderLetter(t *testing.T) {
 	if strings.Contains(l.Text, "—") || strings.Contains(l.HTML, "—") {
 		t.Fatal("no em dashes in emails")
 	}
+	if !strings.HasPrefix(l.Text, "◆\nNORAVÉ\n\n") || !strings.Contains(l.HTML, "&#9670;") || strings.Count(l.HTML, "NORAVÉ") != 2 {
+		t.Fatal("the email must open with the diamond and the NORAVÉ wordmark, and sign off as NORAVÉ")
+	}
 	if got := orderLetter("a@b.test", o, MailUnfilled, "").Subject; got != "Your order NRV-1001 could not be filled" {
 		t.Fatalf("unfilled subject %q", got)
 	}

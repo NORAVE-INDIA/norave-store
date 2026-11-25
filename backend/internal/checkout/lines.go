@@ -1,5 +1,5 @@
 // Package checkout turns a signed in shopper's bag into an order and takes payment for it (S9a). One page, three
-// steps on the website; here, the order is made when Pay is pressed, Ready to ship pieces are held for 15 minutes,
+// steps on the website; here, the order is made when Pay is pressed, Ready to ship pieces are held for 5 minutes,
 // and the order becomes paid only on the server: Razorpay's signature or webhook, or the simulator's own answer.
 // Pre-order pieces get their numbers in the same database step as paid; if the batch filled up meanwhile the
 // payment is refunded in full and the shopper is told.
@@ -25,7 +25,8 @@ var (
 	ErrRefundNotReady = errors.New("checkout: the refund could not be sent yet")
 	// ErrStartOver means this checkout ran out of time or could not start: the page makes a fresh one.
 	ErrStartOver = errors.New("checkout: start the checkout again")
-	// ErrTooManyOpen is a shopper with several checkouts still holding pieces.
+	// ErrTooManyOpen is a shopper with several checkouts still holding pieces. Pay answers it as a TooManyOpen,
+	// which says when the first hold ends.
 	ErrTooManyOpen = errors.New("checkout: too many checkouts open")
 	// errDuplicateKey is a second tap that raced the first to make the order.
 	errDuplicateKey = errors.New("checkout: the order for this key was just made")
@@ -70,7 +71,19 @@ func (w DeliveryWindow) LeaveBy(now time.Time) time.Time {
 const MaxOpenOrders = 3
 
 // HoldFor is how long Ready to ship pieces are held while the shopper pays.
-const HoldFor = 15 * time.Minute
+const HoldFor = 5 * time.Minute
+
+// OpenHold is one of a shopper's unpaid checkouts still holding pieces, and when its hold ends.
+type OpenHold struct {
+	OrderID string
+	Until   time.Time
+}
+
+// TooManyOpen is ErrTooManyOpen with the moment the shopper's first hold ends, so the page can say when to try again.
+type TooManyOpen struct{ FreeAt time.Time }
+
+func (TooManyOpen) Error() string { return ErrTooManyOpen.Error() }
+func (TooManyOpen) Unwrap() error { return ErrTooManyOpen }
 
 // BagLine is one bag line with today's catalog, as checkout reads it.
 type BagLine struct {

@@ -40,8 +40,10 @@ export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: Acc
   }
   const json: unknown = await res.json().catch(() => null);
   if (res.ok) return { ok: true, body: json };
-  if (res.status === 429) return { ok: false, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
   const err = errorSchema.safeParse(json);
+  // A 429 with its own reason (checkouts still open) says it; only the plain speed limit gets the general line.
+  if (res.status === 429 && (!err.success || err.data.error.code === "RATE_LIMITED"))
+    return { ok: false, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
   return err.success ? { ok: false, code: err.data.error.code, message: err.data.error.message, fields: err.data.error.fields } : { ok: false, code: "FAILED", message: FAILED };
 }
 
