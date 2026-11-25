@@ -95,6 +95,15 @@ export function searchLength(q: string): number {
  * /collections, else "Collections".
  */
 export function collectionsLabel(site: Pick<Site, "nav" | "footer"> | null): string {
+  return menuLabel(site, "/collections", "Collections");
+}
+
+/** The shop page's name: the label of its menu or footer link, else "Shop". */
+export function shopLabel(site: Pick<Site, "nav" | "footer"> | null): string {
+  return menuLabel(site, "/shop", "Shop");
+}
+
+function menuLabel(site: Pick<Site, "nav" | "footer"> | null, href: string, fallback: string): string {
   const links = site ? [...site.nav, ...site.footer.columns.flatMap((c) => c.links)] : [];
-  return links.find((l) => l.href === "/collections")?.label ?? "Collections";
+  return links.find((l) => l.href === href)?.label ?? fallback;
 }

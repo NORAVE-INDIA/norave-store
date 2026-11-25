@@ -24,6 +24,8 @@ const LINE_BUTTON =
 
 type Props = {
   slug: string;
+  /** Where the next pages come from; a collection's own by default. */
+  source?: string;
   initial: CollectionPage;
   query: CollectionQuery;
   /** The page's own spacing, shared with its loading placeholder. */
@@ -31,12 +33,12 @@ type Props = {
 };
 
 /** The pieces of a collection with their filters and order. The picks live in the page address, so a shared link keeps them. */
-export function CollectionBrowser({ slug, initial, query, layout }: Props) {
+export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, initial, query, layout }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const more = useMoreProducts(slug, initial, query);
+  const more = useMoreProducts(source, initial, query);
   const facets: Facets = { sizes: initial.sizes, colours: initial.colours };
   // A collection that can be joined has nothing to buy yet, so "In stock only" would only ever show an empty page.
   const showInStock = !initial.collection.can_join;

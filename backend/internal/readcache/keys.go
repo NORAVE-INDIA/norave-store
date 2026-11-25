@@ -37,6 +37,9 @@ const CollectionsKey = "collections:list"
 // CollectionsTag clears anything that shows a collection: Mission Control sends it for any collection change.
 const CollectionsTag = "collections"
 
+// ShopKey is the shop page: every live product, cleared by ProductListTag.
+const ShopKey = "shop"
+
 // CollectionKey is one whole collection (its row and every product in it), by its web address.
 func CollectionKey(slug string) string { return "collection:" + slug }
 

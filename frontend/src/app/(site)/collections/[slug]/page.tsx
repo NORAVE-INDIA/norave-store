@@ -51,7 +51,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
     <>
       <JsonLd data={collectionJsonLd(page, siteUrl)} />
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
-      <CollectionView page={page} query={query} collectionsLabel={label} notify={site.state === "ready" ? site.site.notify : undefined} />
+      <CollectionView page={page} query={query} trail={[{ label, href: "/collections" }]} notify={site.state === "ready" ? site.site.notify : undefined} />
     </>
   );
 }

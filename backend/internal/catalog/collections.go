@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 )
 
@@ -135,20 +136,26 @@ func (s *Service) loadCollection(ctx context.Context, slug string) (*collectionD
 	if err != nil {
 		return nil, fmt.Errorf("list collection products: %w", err)
 	}
-	ids := make([]pgtype.UUID, len(members))
-	for i, m := range members {
-		ids[i] = m.ID
-	}
-	variants, images, err := s.load(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
 	d := &collectionData{id: uuidString(row.ID), head: CollectionHead{
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
 		SEOTitle: str(row.SeoTitle), SEODescription: str(row.SeoDescription),
 		Cover: buildLookImage(s.mediaBase, str(row.CoverAlt), num(row.CoverWidth), num(row.CoverHeight), row.CoverVariants),
 	}}
 	d.head.CanJoin = true
+	return d, s.fill(ctx, d, members)
+}
+
+// fill turns live products into the cards and facts a page of pieces filters and sorts, in the order given. A
+// product with nothing to buy is left out.
+func (s *Service) fill(ctx context.Context, d *collectionData, members []dbq.ListCollectionProductsRow) error {
+	ids := make([]pgtype.UUID, len(members))
+	for i, m := range members {
+		ids[i] = m.ID
+	}
+	variants, images, err := s.load(ctx, ids)
+	if err != nil {
+		return err
+	}
 	for _, m := range members {
 		vs := variants[m.ID]
 		if len(vs) == 0 {
@@ -168,5 +175,5 @@ func (s *Service) loadCollection(ctx context.Context, slug string) (*collectionD
 		d.items = append(d.items, it)
 	}
 	d.sizes, d.colours = optionsOf(d.items)
-	return d, nil
+	return nil
 }

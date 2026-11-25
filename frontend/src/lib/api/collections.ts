@@ -72,6 +72,11 @@ export async function listCollections(): Promise<CollectionCard[]> {
 }
 
 /** One page of a live collection for a query string from queryString, or null when it does not exist. */
+/** One page of the shop: every live piece, with the same picks as a collection page. */
+export async function getShop(query: string, headers?: Record<string, string>): Promise<CollectionPage> {
+  return apiGet(`/v1/shop${query ? `?${query}` : ""}`, collectionPageSchema, headers);
+}
+
 export async function getCollection(slug: string, query: string, headers?: Record<string, string>): Promise<CollectionPage | null> {
   if (!SLUG.test(slug)) return null;
   try {

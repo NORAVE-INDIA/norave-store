@@ -27,7 +27,7 @@ const AHEAD = "800px 0px";
  * Show more. New picks bring a new first page from the server, and the list starts again from it. Every state here
  * belongs to one first page, so an answer for the old picks never blocks or changes the new list.
  */
-export function useMoreProducts(slug: string, initial: CollectionPage, query: CollectionQuery): MoreState {
+export function useMoreProducts(source: string, initial: CollectionPage, query: CollectionQuery): MoreState {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingFor, setLoadingFor] = useState<CollectionPage | null>(null);
   const [failedFor, setFailedFor] = useState<CollectionPage | null>(null);
@@ -51,7 +51,7 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
     busy.current = from;
     setLoadingFor(from);
     try {
-      const res = await fetch(`/api/collections/${slug}?${queryString(query, { cursor: after, limit: PAGE_SIZE })}`, {
+      const res = await fetch(`${source}?${queryString(query, { cursor: after, limit: PAGE_SIZE })}`, {
         headers: { accept: "application/json" },
       });
       if (!res.ok) throw new Error(`The next page answered ${res.status}`);
@@ -67,7 +67,7 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
       if (busy.current === from) busy.current = null;
       setLoadingFor((now) => (now === from ? null : now));
     }
-  }, [slug, query]);
+  }, [source, query]);
 
   const loadRef = useRef(loadMore);
   useEffect(() => {
