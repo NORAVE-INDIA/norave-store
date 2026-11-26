@@ -10,6 +10,7 @@ import { CheckoutSkeleton } from "@/features/checkout/skeletons";
 import { hasSessionCookie, readCheckout } from "@/lib/account-server";
 import { summarySchema } from "@/lib/api/checkout";
 import { loadSite } from "@/lib/api/site";
+import { CHECKOUT_WORDS } from "@/lib/checkout-words";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -34,7 +35,7 @@ export default function CheckoutPage() {
     <section className="container-page flex-1 py-16 md:py-24">
       <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Checkout</h1>
       <div className="mt-10 md:mt-14">
-        <Suspense fallback={<CheckoutSkeleton />}>
+        <Suspense fallback={<CheckoutSkeleton photos />}>
           <CheckoutBody />
         </Suspense>
       </div>
@@ -65,6 +66,7 @@ async function CheckoutBody() {
   const summary = summarySchema.safeParse(res.body);
   if (!summary.success) return <Stop title="Checkout could not open." line="Please try again in a moment." action={<RetryButton />} />;
   const brand = site.state === "ready" ? site.site.brand.name : "";
+  const words = site.state === "ready" ? site.site.checkout : CHECKOUT_WORDS;
 
-  return <CheckoutView summary={summary.data} brand={brand} mergeFull={mergeFull} />;
+  return <CheckoutView summary={summary.data} brand={brand} words={words} mergeFull={mergeFull} />;
 }

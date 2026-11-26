@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
+import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
 
 import { ApiError, apiGet } from "./client";
@@ -48,6 +49,15 @@ export const siteSchema = z.object({
       line: n?.line?.trim() || NOTIFY_DEFAULTS.line,
       done: n?.done?.trim() || NOTIFY_DEFAULTS.done,
     })),
+  // The checkout words: the line under the title, the three reassurances beside Pay (lines in Markdown) and the
+  // closing line. Any missing or empty one is the store's own words.
+  checkout: z
+    .record(z.string(), z.unknown())
+    .nullish()
+    .transform((c): CheckoutWords => {
+      const pick = (k: keyof CheckoutWords) => (typeof c?.[k] === "string" ? (c[k] as string).trim() : "") || CHECKOUT_WORDS[k];
+      return Object.fromEntries((Object.keys(CHECKOUT_WORDS) as (keyof CheckoutWords)[]).map((k) => [k, pick(k)])) as CheckoutWords;
+    }),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

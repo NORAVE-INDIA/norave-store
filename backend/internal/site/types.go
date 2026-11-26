@@ -28,6 +28,7 @@ type Site struct {
 	SEO          SEO           `json:"seo"`
 	Notice       Notice        `json:"notice"`
 	Notify       Notify        `json:"notify"`
+	Checkout     Checkout      `json:"checkout"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -56,6 +57,20 @@ type Notify struct {
 	Button string `json:"button"`
 	Line   string `json:"line"`
 	Done   string `json:"done"`
+}
+
+// Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
+// in Markdown), and the closing line under the order. Empty strings when Mission Control has not published them, and
+// the website then uses its own words.
+type Checkout struct {
+	Lede       string `json:"lede"`
+	Note1Title string `json:"note1_title"`
+	Note1Line  string `json:"note1_line"`
+	Note2Title string `json:"note2_title"`
+	Note2Line  string `json:"note2_line"`
+	Note3Title string `json:"note3_title"`
+	Note3Line  string `json:"note3_line"`
+	Closing    string `json:"closing"`
 }
 
 // Announcement is the thin bar above the header. Its text is a Markdown line (bold and italic). Hidden marks a bar

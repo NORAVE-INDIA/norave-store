@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { imageSchema } from "@/lib/api/products";
+
 /** Checkout, saved addresses and the shopper's orders, as the store API sends them (S9a). */
 
 export const addressSchema = z.object({
@@ -34,6 +36,9 @@ export const planLineSchema = z.object({
   preorder: z.boolean(),
   batch_number: z.number().optional(),
   promise: z.string(),
+  // The piece's link and first photo, as in the bag; no photo shows the house mark.
+  slug: z.string().default(""),
+  image: imageSchema.nullable().catch(null).default(null),
 });
 export type PlanLine = z.infer<typeof planLineSchema>;
 
