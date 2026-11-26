@@ -365,7 +365,7 @@ export function CheckoutView({
             title="Pay"
             aside={
               summary.test ? (
-                <span className="border border-foreground px-2.5 py-1 text-xs tracking-label uppercase text-foreground">
+                <span className="shrink-0 whitespace-nowrap border border-foreground px-2.5 py-1 text-xs tracking-label uppercase text-foreground">
                   Test payment
                 </span>
               ) : null
@@ -408,7 +408,7 @@ export function CheckoutView({
                 Save or cancel the address first.
               </p>
             ) : null}
-            <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6">
+            <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 lg:grid-cols-3">
               {([1, 2, 3] as const).map((n) => (
                 <li
                   key={n}
