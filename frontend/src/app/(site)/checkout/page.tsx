@@ -7,10 +7,9 @@ import { RetryButton } from "@/components/layout/retry-button";
 import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { CheckoutView } from "@/features/checkout/checkout-view";
 import { CheckoutSkeleton } from "@/features/checkout/skeletons";
-import { callAccount, hasSessionCookie } from "@/lib/account-server";
+import { hasSessionCookie, readCheckout } from "@/lib/account-server";
 import { summarySchema } from "@/lib/api/checkout";
 import { loadSite } from "@/lib/api/site";
-import { joinGuestBag } from "@/lib/bag-server";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -46,9 +45,7 @@ export default function CheckoutPage() {
 /** The part read fresh: who is signed in, the bag as it will be charged and the saved addresses. */
 async function CheckoutBody() {
   if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Fcheckout");
-  // Straight after signing in, the bag added as a guest is still on the device: it joins the account first.
-  const { mergeFull } = await joinGuestBag();
-  const [res, site] = await Promise.all([callAccount("GET", "/v1/checkout"), loadSite()]);
+  const [{ res, mergeFull }, site] = await Promise.all([readCheckout(), loadSite()]);
   if (!res.ok) {
     if (res.status === 401) redirect("/auth/ended?next=%2Fcheckout");
     if (res.code === "EMPTY_BAG")
