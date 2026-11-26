@@ -34,14 +34,15 @@ function bagHeaders(from: Headers, key: string, session: string): Record<string,
  * account, exactly as a bag read does. Without it, checkout right after signing in finds the account's bag empty.
  * A page cannot set cookies, so the guest key stays until the header's bag read drops it a moment later; the store
  * finds that bag already joined and leaves it be. mergeFull says the account's bag was full and some guest pieces
- * were left out, so the page can say so (the header's read will not: the guest bag is gone by then). When the store
- * cannot be reached, checkout opens on the account's bag as it is.
+ * were left out, so the page can say so, once (the header's read will not: the guest bag is gone by then, as in the
+ * drawer). failed says a guest bag was there but could not join, so the page must not show the account's bag as all
+ * there is.
  */
-export async function joinGuestBag(): Promise<{ mergeFull: boolean }> {
+export async function joinGuestBag(): Promise<{ mergeFull: boolean; failed: boolean }> {
   const jar = await cookies();
   const key = jar.get(BAG_COOKIE)?.value ?? "";
   const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
-  if (!BAG_KEY.test(key) || !TOKEN.test(session)) return { mergeFull: false };
+  if (!BAG_KEY.test(key) || !TOKEN.test(session)) return { mergeFull: false, failed: false };
   try {
     const res = await fetch(new URL("/v1/bag", env.API_URL_INTERNAL), {
       headers: bagHeaders(await headers(), key, session),
@@ -49,9 +50,10 @@ export async function joinGuestBag(): Promise<{ mergeFull: boolean }> {
       cache: "no-store",
     });
     const json = (await res.json().catch(() => null)) as { merge_full?: unknown } | null;
-    return { mergeFull: res.ok && json?.merge_full === true };
+    // A session that has ended (401) is not a failed join: checkout's own read sends the shopper to sign in again.
+    return { mergeFull: res.ok && json?.merge_full === true, failed: !res.ok && res.status !== 401 };
   } catch {
-    return { mergeFull: false };
+    return { mergeFull: false, failed: true };
   }
 }
 

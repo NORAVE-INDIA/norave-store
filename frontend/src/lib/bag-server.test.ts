@@ -43,15 +43,15 @@ describe("joinGuestBag", () => {
     jar.set("nv_b", KEY);
     jar.set("nv_a", SESSION);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ merge_full: true }), { status: 200 })));
-    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: true });
+    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: true, failed: false });
   });
 
-  it("never stops checkout when the store cannot be reached or refuses", async () => {
+  it("says the join failed when the store cannot be reached or refuses", async () => {
     jar.set("nv_b", KEY);
     jar.set("nv_a", SESSION);
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
-    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: false });
+    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: false, failed: true });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ merge_full: true }), { status: 429 })));
-    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: false });
+    await expect(joinGuestBag()).resolves.toEqual({ mergeFull: false, failed: true });
   });
 });
