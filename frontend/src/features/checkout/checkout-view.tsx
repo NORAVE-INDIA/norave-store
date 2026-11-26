@@ -400,7 +400,7 @@ export function CheckoutView({
             <div className="hidden flex-col gap-3 md:flex">
               {payButton}
               <p className="text-center text-sm text-muted-foreground">
-                UPI, cards and netbanking, secured by Razorpay.
+                {words.pay_line}
               </p>
             </div>
             {editing !== null && addresses.length > 0 ? (

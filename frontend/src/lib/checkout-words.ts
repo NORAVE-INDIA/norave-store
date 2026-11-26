@@ -10,6 +10,7 @@ export const CHECKOUT_WORDS = {
   note2_line: "Packed by hand and sent to your door.",
   note3_title: "Full refund",
   note3_line: "Cancel any time until your order leaves us.",
+  pay_line: "UPI, cards and netbanking, secured by Razorpay.",
   closing: "Made in small batches. Each piece is numbered.",
 } as const;
 

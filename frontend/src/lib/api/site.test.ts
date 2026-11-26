@@ -34,6 +34,7 @@ describe("siteSchema checkout words", () => {
     const r = siteSchema.parse({ ...base, home, checkout: { note2_title: "Free shipping", lede: 5 } });
     expect(r.checkout.note2_title).toBe("Free shipping");
     expect(r.checkout.lede).toBe(CHECKOUT_WORDS.lede);
+    expect(siteSchema.parse({ ...base, home, checkout: { pay_line: "Cards and UPI." } }).checkout.pay_line).toBe("Cards and UPI.");
   });
 });
 

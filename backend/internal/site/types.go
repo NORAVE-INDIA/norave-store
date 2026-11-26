@@ -60,7 +60,7 @@ type Notify struct {
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
-// in Markdown), and the closing line under the order. Empty strings when Mission Control has not published them, and
+// in Markdown), the line under Pay, and the closing line under the order. Empty strings when Mission Control has not published them, and
 // the website then uses its own words.
 type Checkout struct {
 	Lede       string `json:"lede"`
@@ -70,6 +70,7 @@ type Checkout struct {
 	Note2Line  string `json:"note2_line"`
 	Note3Title string `json:"note3_title"`
 	Note3Line  string `json:"note3_line"`
+	PayLine    string `json:"pay_line"`
 	Closing    string `json:"closing"`
 }
 
