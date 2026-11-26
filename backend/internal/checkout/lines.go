@@ -8,6 +8,8 @@ package checkout
 import (
 	"errors"
 	"time"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 )
 
 // Refusals a checkout meets. The handler turns each into a plain answer.
@@ -90,6 +92,7 @@ type BagLine struct {
 	ID         string
 	VariantID  string
 	Quantity   int
+	Slug       string
 	Name       string
 	SKU        string
 	Size       string
@@ -101,11 +104,13 @@ type BagLine struct {
 	BatchNo    int
 	DispatchBy *time.Time
 	BatchLeft  int
+	Image      *catalog.Image
 }
 
 // Line is a line checkout will buy.
 type Line struct {
 	VariantID  string `json:"-"`
+	Slug       string `json:"slug"`
 	Name       string `json:"name"`
 	SKU        string `json:"-"`
 	Size       string `json:"size"`
@@ -122,6 +127,8 @@ type Line struct {
 	DispatchBy *time.Time `json:"-"`
 	// Promise is the dispatch promise shown before paying.
 	Promise string `json:"promise"`
+	// Image is the product's first picture, shown beside the line; nil when it has none (the page shows the mark).
+	Image *catalog.Image `json:"image"`
 }
 
 // Plan is what Pay will charge: the lines that can be bought today and those left out.
@@ -203,7 +210,7 @@ func PlanOf(lines []BagLine, w DeliveryWindow, now time.Time) (Plan, error) {
 			continue
 		}
 		l := Line{
-			VariantID: b.VariantID, Name: b.Name, SKU: b.SKU, Size: b.Size, Colour: b.Colour, Quantity: b.Quantity,
+			VariantID: b.VariantID, Slug: b.Slug, Image: b.Image, Name: b.Name, SKU: b.SKU, Size: b.Size, Colour: b.Colour, Quantity: b.Quantity,
 			PricePaise: b.PricePaise, TotalPaise: b.PricePaise * int64(b.Quantity), Promise: w.Promise(), DispatchBy: &leaveBy,
 		}
 		if b.SellState == "preorder" {

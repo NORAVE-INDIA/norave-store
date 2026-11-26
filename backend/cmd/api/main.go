@@ -116,7 +116,7 @@ func run() error {
 		bags.Who, joiner.Who = who, who
 		// The store's own test checkout lets a shopper mark an order paid without money, so it never runs on
 		// production: there, checkout needs Razorpay or it refuses.
-		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool}, HashToken: account.HashToken,
+		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}, HashToken: account.HashToken,
 			AllowSimulator: cfg.Env == config.EnvDevelopment || cfg.Env == config.EnvStaging}
 		// Order emails go through the same sender as sign in codes.
 		mails := checkout.OrderMail{Store: checkout.PGStore{Pool: pool}, StoreURL: cfg.PublicBaseURL,
