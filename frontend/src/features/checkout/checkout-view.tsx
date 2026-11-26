@@ -408,7 +408,7 @@ export function CheckoutView({
                 Save or cancel the address first.
               </p>
             ) : null}
-            <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 lg:grid-cols-3">
+            <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 xl:grid-cols-3">
               {([1, 2, 3] as const).map((n) => (
                 <li
                   key={n}
@@ -444,6 +444,9 @@ export function CheckoutView({
             </span>
           </p>
           {payButton}
+          {editing !== null && addresses.length > 0 ? (
+            <p className="mt-2 text-center text-sm text-muted-foreground">Save or cancel the address first.</p>
+          ) : null}
         </div>
 
         <TestWindow

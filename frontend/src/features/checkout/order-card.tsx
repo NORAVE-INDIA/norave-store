@@ -16,10 +16,11 @@ function PiecePhoto({ line, small = false }: { line: PlanLine; small?: boolean }
   return (
     <span className={`relative block shrink-0 overflow-hidden bg-surface-strong ${small ? "h-10 w-8" : "h-[105px] w-[84px]"}`}>
       {line.image ? (
-        <ProductImage image={line.image} sizes={small ? "32px" : "84px"} className="size-full object-cover" />
-      ) : small ? null : (
+        // The name beside it already says what the piece is, so the photo is not read out a second time.
+        <ProductImage image={{ ...line.image, alt: "" }} sizes={small ? "32px" : "84px"} className="size-full object-cover" />
+      ) : (
         <span aria-hidden className="flex size-full items-center justify-center">
-          <Ornament className="scale-50" />
+          {small ? <span className="size-1.5 rotate-45 bg-ink" /> : <Ornament className="scale-50" />}
         </span>
       )}
     </span>
