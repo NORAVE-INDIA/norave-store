@@ -22,7 +22,7 @@ function CollectionTileView({ collection, priority, level: Name = "h2" }: { coll
             />
           ) : null}
         </div>
-        <div className="mt-5 flex items-baseline justify-between gap-4">
+        <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <Name className="font-luxe text-2xl leading-snug font-normal text-balance text-ink sm:text-3xl">{collection.name}</Name>
           <p className="tracking-label shrink-0 text-[0.65rem] uppercase text-muted-foreground tabular-nums">
             {count === 0 ? "Coming soon" : `${count} ${count === 1 ? "piece" : "pieces"}`}
