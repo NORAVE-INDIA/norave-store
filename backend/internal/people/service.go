@@ -113,7 +113,8 @@ type Tx interface {
 	DropToken(ctx context.Context, hash []byte) error
 	LinkVisitor(ctx context.Context, visitorID, personID string) error
 	VisitKnown(ctx context.Context, visitID string) (bool, error)
-	// AddJoinEvent writes the list_join event into the visit: the list and its word, never the person.
+	// AddJoinEvent writes the list_join event into the visit (a signup event for a signup, so Demand's join counts stay
+	// pieces only): the list and its word, never the person.
 	AddJoinEvent(ctx context.Context, visitID, kind, slug string, at time.Time) error
 }
 
@@ -161,6 +162,12 @@ func TokenExpiry(now time.Time, consent string) time.Time {
 }
 
 func pagePath(kind, slug string) string {
+	if kind == KindSignup {
+		if slug == "home" {
+			return "/"
+		}
+		return "/pages/" + slug
+	}
 	if kind == KindCollection {
 		return "/collections/" + slug
 	}
@@ -305,8 +312,7 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 				return err
 			}
 		}
-		// shortcut: a signup writes no visit event yet, so Demand's join counts stay product and collection only; P7 adds one.
-		if fresh && visit != "" && !signup {
+		if fresh && visit != "" {
 			return tx.AddJoinEvent(ctx, visit, req.List.Kind, req.List.Slug, now)
 		}
 		return nil

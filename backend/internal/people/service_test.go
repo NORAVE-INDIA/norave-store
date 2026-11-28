@@ -402,7 +402,7 @@ func TestSignupForEveryBatch(t *testing.T) {
 	if err != nil || !res.Joined || res.Token == "" || f.signups["u+919876543210"] != "home" {
 		t.Fatalf("signup = %+v, %v, signups %v", res, err, f.signups)
 	}
-	if len(f.joins) != 0 || len(f.events) != 0 {
+	if len(f.joins) != 0 || len(f.events) != 1 || f.events[0] != "signup/home" {
 		t.Errorf("a signup wrote joins %v, events %v", f.joins, f.events)
 	}
 	// The same number again answers the same and changes nothing: a signup never says who is known.

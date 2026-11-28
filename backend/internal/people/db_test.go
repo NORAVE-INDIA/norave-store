@@ -365,6 +365,9 @@ func TestDBSignupKeepsThePage(t *testing.T) {
 	if n := r.count(t, `SELECT count(*) FROM commerce.list_joins j JOIN commerce.customers c ON c.id = j.customer_id WHERE c.email = 'test-signup@example.invalid'`); n != 0 {
 		t.Errorf("a signup made %d list joins", n)
 	}
+	if n := r.count(t, `SELECT count(*) FROM analytics.events WHERE visit_id = $1 AND name = 'signup' AND path = '/' AND props->>'slug' = 'home'`, visit); n != 1 {
+		t.Errorf("signup events in the visit = %d, want 1", n)
+	}
 	if _, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Contact: "test-signup@example.invalid"}); err != nil {
 		t.Fatal(err)
 	}

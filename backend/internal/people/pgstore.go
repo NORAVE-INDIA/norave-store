@@ -215,8 +215,12 @@ func (t pgTx) VisitKnown(ctx context.Context, visitID string) (bool, error) {
 func (t pgTx) AddJoinEvent(ctx context.Context, visitID, kind, slug string, at time.Time) error {
 	path := pagePath(kind, slug)
 	props := fmt.Sprintf(`{"list":%q,"slug":%q}`, kind, slug)
+	name := "list_join"
+	if kind == KindSignup {
+		name = "signup"
+	}
 	if err := t.q.InsertVisitEvent(ctx, dbq.InsertVisitEventParams{
-		VisitID: uid(visitID), Name: "list_join", Path: &path, Props: []byte(props),
+		VisitID: uid(visitID), Name: name, Path: &path, Props: []byte(props),
 		OccurredAt: pgtype.Timestamptz{Time: at, Valid: true},
 	}); err != nil {
 		return fmt.Errorf("save join event: %w", err)
