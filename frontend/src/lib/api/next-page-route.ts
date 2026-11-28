@@ -16,7 +16,7 @@ export async function nextPageResponse(request: NextRequest, load: (query: strin
   try {
     const page = await load(query);
     if (!page) {
-      return NextResponse.json({ error: { code: "NOT_FOUND", message: "This collection is not on the store." } }, { status: 404, headers: NO_STORE });
+      return NextResponse.json({ error: { code: "NOT_FOUND", message: "These pieces are not on the store." } }, { status: 404, headers: NO_STORE });
     }
     return NextResponse.json({ products: page.products, next_cursor: page.next_cursor, total: page.total }, { headers: NO_STORE });
   } catch (e) {

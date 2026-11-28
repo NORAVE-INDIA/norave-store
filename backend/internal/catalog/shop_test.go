@@ -7,7 +7,8 @@ import (
 )
 
 // TestShopListsEveryLivePiece: the shop page is every live product in name order, filtered, sorted and paged like a
-// collection, with a plain head the store renames from its menu.
+// collection, with a plain head the store renames from its menu. The test pieces are all Notify me, so nothing can
+// be bought yet and the head says so (the store then hides "In stock only").
 func TestShopListsEveryLivePiece(t *testing.T) {
 	h := routerFor(fakeStore{}, nil)
 	shop := func(query string) CollectionPage {
@@ -23,7 +24,7 @@ func TestShopListsEveryLivePiece(t *testing.T) {
 		return p
 	}
 	all := shop("")
-	if got := slugs(all); len(got) == 0 || all.Total != len(got) || all.Collection.Name != "Shop" || all.Collection.CanJoin {
+	if got := slugs(all); len(got) == 0 || all.Total != len(got) || all.Collection.Name != "Shop" || !all.Collection.CanJoin {
 		t.Fatalf("shop: %v total %d head %+v", got, all.Total, all.Collection)
 	}
 	// Paged by cursor: two at a time, the second page carries on where the first stopped.

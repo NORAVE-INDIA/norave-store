@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
@@ -34,6 +35,10 @@ func (s *Service) loadShop(ctx context.Context) (*collectionData, error) {
 	for i, r := range rows {
 		members[i] = dbq.ListCollectionProductsRow{ID: r.ID, Slug: r.Slug, Name: r.Name, SellState: r.SellState}
 	}
-	d := &collectionData{head: CollectionHead{Slug: "shop", Name: "Shop"}}
+	if len(rows) == shopCap {
+		slog.WarnContext(ctx, "shop page is full, later pieces left out", "cap", shopCap)
+	}
+	// CanJoin says no piece can be bought yet (so the store hides "In stock only"); the shop has no list to join.
+	d := &collectionData{head: CollectionHead{Slug: "shop", Name: "Shop", CanJoin: true}}
 	return d, s.fill(ctx, d, members)
 }

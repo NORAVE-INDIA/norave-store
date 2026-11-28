@@ -34,7 +34,11 @@ export function SortFilterBar({ toolbar, sort, picked, onSort, onFilter }: Props
   useEffect(() => {
     if (!toolbar) return;
     // Only when the row is above the screen: before the shopper reaches it, the top row is still to come.
-    const watch = new IntersectionObserver(([e]) => setShown(!e.isIntersecting && e.boundingClientRect.top < 0));
+    // The newest entry wins: a busy page can hand over several at once.
+    const watch = new IntersectionObserver((entries) => {
+      const e = entries[entries.length - 1];
+      setShown(!e.isIntersecting && e.boundingClientRect.top < 0);
+    });
     watch.observe(toolbar);
     return () => watch.disconnect();
   }, [toolbar]);

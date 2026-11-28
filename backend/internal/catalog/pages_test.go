@@ -301,6 +301,8 @@ func TestOrderSizes(t *testing.T) {
 		{[]string{"M", "32", "S"}, []string{"32", "S", "M"}},
 		{[]string{"One size", "34", "32", "38", "UK 4", "UK 10", "UK 5", "S", "M", "L"}, []string{"UK 4", "UK 5", "UK 10", "32", "34", "38", "S", "M", "L", "One size"}},
 		{[]string{"Free", "L", "One size", "8"}, []string{"8", "L", "Free", "One size"}},
+		// Each prefix keeps its own scale, before plain numbers.
+		{[]string{"7", "UK 8", "32", "EU 41", "UK 9"}, []string{"EU 41", "UK 8", "UK 9", "7", "32"}},
 		{[]string{"Small", "Large"}, []string{"Small", "Large"}},
 		{[]string{}, []string{}},
 	}

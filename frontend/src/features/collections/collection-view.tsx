@@ -44,7 +44,7 @@ export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEF
             <Markdown text={collection.description} className="max-w-prose text-base leading-relaxed text-pretty text-muted-foreground" />
           ) : null}
           {/* While nothing in it can be reserved or bought, the collection has its own list. */}
-          {collection.can_join ? (
+          {collection.can_join && !source ? (
             <div className="w-full max-w-sm">
               <NotifyBlock list={{ kind: "collection", slug: collection.slug }} words={notify} />
             </div>

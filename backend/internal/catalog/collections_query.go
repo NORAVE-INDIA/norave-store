@@ -225,32 +225,37 @@ var numberSizeRe = regexp.MustCompile(`^(?:[A-Za-z]{1,4}\s*)?(\d+(?:\.\d+)?)$`)
 
 var letterRank = map[string]int{"XXS": 0, "XS": 1, "S": 2, "M": 3, "L": 4, "XL": 5, "XXL": 6, "XXXL": 7}
 
-// orderSizes puts number sizes first, by number (a short prefix like UK is allowed), then letter sizes on the
+// orderSizes puts number sizes first (each prefix like UK or EU as its own scale, then plain numbers), then letter sizes on the
 // ladder (XS, S, M ...), then any other words in the order they first came. One collection is usually one kind;
 // the shop page mixes belts, boots and hats, so each kind keeps its own order.
 func orderSizes(in []string) []string {
 	type ranked struct {
-		s     string
-		group int
-		key   float64
+		s      string
+		group  int
+		prefix string // UK, EU ...; empty for a plain number
+		key    float64
 	}
 	rs := make([]ranked, len(in))
 	for i, s := range in {
 		switch m := numberSizeRe.FindStringSubmatch(s); {
 		case m != nil:
 			n, _ := strconv.ParseFloat(m[1], 64)
-			rs[i] = ranked{s, 0, n}
+			rs[i] = ranked{s, 0, strings.ToUpper(strings.TrimSpace(strings.TrimSuffix(s, m[1]))), n}
 		default:
 			if r, ok := letterRank[strings.ToUpper(s)]; ok {
-				rs[i] = ranked{s, 1, float64(r)}
+				rs[i] = ranked{s, 1, "", float64(r)}
 			} else {
-				rs[i] = ranked{s, 2, float64(i)}
+				rs[i] = ranked{s, 2, "", float64(i)}
 			}
 		}
 	}
 	sort.SliceStable(rs, func(a, b int) bool {
 		if rs[a].group != rs[b].group {
 			return rs[a].group < rs[b].group
+		}
+		if pa, pb := rs[a].prefix, rs[b].prefix; pa != pb {
+			// Prefixed scales first, by name, then plain numbers.
+			return pb == "" || (pa != "" && pa < pb)
 		}
 		return rs[a].key < rs[b].key
 	})
