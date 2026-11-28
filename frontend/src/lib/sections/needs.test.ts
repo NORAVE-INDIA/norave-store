@@ -8,7 +8,7 @@ import { sectionNeeds, shownFeatured, shopCards } from "./needs";
 const band: Section = { id: "b", type: "band" };
 const text: Section = { id: "t", type: "text", eyebrow: "", heading: "", body: "x", cta: null, align: "left" };
 const hero: Section = { id: "h", type: "hero", eyebrow: "", headline: "Hi", body: "", cta: null, hat: false };
-const featured = (slug: string, id = slug): Section => ({ id, type: "featured", product_slug: slug });
+const featured = (slug: string, id = slug): Section => ({ id, type: "featured", product_slug: slug, button_label: "" });
 const products: Section = { id: "p", type: "products", heading: "", layout: "grid", view_all: "" };
 const trending: Section = { id: "tr", type: "trending" };
 

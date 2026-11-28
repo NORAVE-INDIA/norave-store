@@ -106,3 +106,7 @@ ON CONFLICT (visitor_id) DO UPDATE SET customer_id = EXCLUDED.customer_id, linke
 
 -- name: VisitKnown :one
 SELECT EXISTS (SELECT 1 FROM analytics.visits WHERE id = sqlc.arg(id)) AS known;
+
+-- name: MarkCustomerSignup :exec
+-- A person a signup form just made: the page they signed up on.
+UPDATE commerce.customers SET signup_page = sqlc.arg(page)::text WHERE id = sqlc.arg(id)::uuid;

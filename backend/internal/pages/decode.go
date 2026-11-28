@@ -15,7 +15,7 @@ import (
 // The most a products section may ask for, as Mission Control allows (backend internal/site pages_types.go).
 const (
 	maxShowCount = 24
-	maxViewAll   = 30
+	maxViewAll   = 30 // also a button's words: the same limit as Mission Control's button labels
 )
 
 // CTA is a button on a section.
@@ -46,6 +46,8 @@ type Section struct {
 	Layout  string `json:"layout,omitempty"`
 	Count   int    `json:"count,omitempty"`
 	ViewAll string `json:"view_all,omitempty"`
+	// ButtonLabel is the words of a featured or signup section's button; empty leaves the store's own.
+	ButtonLabel string `json:"button_label,omitempty"`
 	// Updated is the day a document section was last changed, YYYY-MM-DD (S11a).
 	Updated string `json:"updated,omitempty"`
 }
@@ -175,6 +177,7 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 			return out, false
 		}
 		out.ProductSlug = s.ProductSlug
+		out.ButtonLabel = buttonWords(s.ButtonLabel)
 	case "products":
 		// The products themselves are the live ones; Mission Control chooses how they show.
 		out.Heading = s.Heading
@@ -184,12 +187,14 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 		if s.Count >= 1 && s.Count <= maxShowCount {
 			out.Count = s.Count
 		}
-		if v := strings.TrimSpace(s.ViewAll); utf8.RuneCountInString(v) <= maxViewAll {
-			out.ViewAll = v
-		}
+		out.ViewAll = buttonWords(s.ViewAll)
 	case "lookbook", "tiles":
 		// A heading only: the lookbook section loads the visible looks, the tiles the categories on the store.
 		out.Heading = s.Heading
+	case "signup":
+		// Notify me for every new batch. Empty words fall back to the store's Notify me words.
+		out.Heading, out.Body = s.Heading, s.Body
+		out.ButtonLabel = buttonWords(s.ButtonLabel)
 	case "photo":
 		if !mediaImage(s.Image, mediaBase) {
 			return out, false
@@ -225,6 +230,14 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 		return out, false
 	}
 	return out, true
+}
+
+// buttonWords keeps a link's or button's plain words when they fit, else none (the store's own words show).
+func buttonWords(raw string) string {
+	if v := strings.TrimSpace(raw); utf8.RuneCountInString(v) <= maxViewAll {
+		return v
+	}
+	return ""
 }
 
 // cleanCTA drops a button with no label or an unsafe link. The section itself stays.

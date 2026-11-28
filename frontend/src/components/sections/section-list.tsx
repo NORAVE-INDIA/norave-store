@@ -6,6 +6,7 @@ import { loadCollections } from "@/lib/api/collections-load";
 import type { Section } from "@/lib/api/sections";
 import { loadTrending } from "@/lib/api/trending";
 import { cardOfProduct, sectionNeeds, shopCards, shownFeatured } from "@/lib/sections/needs";
+import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
 import { groupPeople } from "@/lib/sections/people";
 import { sectionPlaces } from "@/lib/sections/places";
 
@@ -18,6 +19,7 @@ import { PhotoSection } from "./photo-section";
 import { ProductsSection } from "./products-section";
 import { TeamSection } from "./team-section";
 import { TextSection } from "./text-section";
+import { SignupSection } from "./signup-section";
 import { TilesSection } from "./tiles-section";
 import { TrendingSection } from "./trending-section";
 
@@ -37,7 +39,7 @@ async function featuredCards(sections: Section[], products: ProductCard[]): Prom
  * section shows them. The page keeps to one 3D hat and one trending rail, the first of each, so two heavy scenes
  * never compete (each also waits until the page has painted). People next to each other show as one grid.
  */
-export async function SectionList({ sections }: { sections: Section[] }) {
+export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS }: { sections: Section[]; page: string; notify?: NotifyWords }) {
   const needs = sectionNeeds(sections);
   const [products, trending, looks, collections] = await Promise.all([
     needs.products ? loadProducts() : Promise.resolve([]),
@@ -64,7 +66,7 @@ export async function SectionList({ sections }: { sections: Section[] }) {
           case "band":
             return <BandSection key={key} products={products} />;
           case "featured":
-            return <FeaturedSection key={key} id={s.id} card={featured.get(s.product_slug)} />;
+            return <FeaturedSection key={key} id={s.id} card={featured.get(s.product_slug)} button={s.button_label} />;
           case "products":
             return <ProductsSection key={key} section={s} products={shop} fullPage={products.length >= PRODUCTS_PAGE} />;
           case "trending":
@@ -75,6 +77,8 @@ export async function SectionList({ sections }: { sections: Section[] }) {
             return <TilesSection key={key} section={s} collections={collections} />;
           case "lookbook":
             return <LookbookSection key={key} section={s} looks={looks} />;
+          case "signup":
+            return <SignupSection key={key} section={s} page={page} notify={notify} />;
           case "document":
             return <DocumentSection key={key} section={s} level={level(i)} />;
         }

@@ -14,10 +14,12 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
 
-// The two kinds of list.
+// The kinds of list. A signup is the Notify me form for every new batch on a page (its slug is the page's address
+// word, "home" for the home page): it has no list row and no join, only the person and their yes to every batch.
 const (
 	KindProduct    = "product"
 	KindCollection = "collection"
+	KindSignup     = "signup"
 )
 
 // Answers the website turns into words. The handler maps each to a status and a code.
@@ -110,6 +112,8 @@ type Tx interface {
 	DropToken(ctx context.Context, hash []byte) error
 	LinkVisitor(ctx context.Context, visitorID, personID string) error
 	VisitKnown(ctx context.Context, visitID string) (bool, error)
+	// MarkSignup keeps the page a signup made this person on.
+	MarkSignup(ctx context.Context, personID, page string) error
 	// AddJoinEvent writes the list_join event into the visit: the list and its word, never the person.
 	AddJoinEvent(ctx context.Context, visitID, kind, slug string, at time.Time) error
 }
@@ -170,7 +174,7 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	if req.Honeypot != "" {
 		return Result{}, nil // a robot filled the hidden field: nothing is kept
 	}
-	if (req.List.Kind != KindProduct && req.List.Kind != KindCollection) || !slugRe.MatchString(req.List.Slug) {
+	if (req.List.Kind != KindProduct && req.List.Kind != KindCollection && req.List.Kind != KindSignup) || !slugRe.MatchString(req.List.Slug) {
 		return Result{}, ErrListNotFound
 	}
 	var typed Contact
@@ -208,15 +212,20 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	var out Result
 	err := s.Store.InTx(ctx, func(tx Tx) error {
 		out = Result{Saved: true}
-		list, found, err := tx.FindList(ctx, req.List.Kind, req.List.Slug)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return ErrListNotFound
-		}
-		if !list.Open {
-			return ErrListClosed
+		signup := req.List.Kind == KindSignup
+		list := List{Open: true}
+		var err error
+		if !signup {
+			found := false
+			if list, found, err = tx.FindList(ctx, req.List.Kind, req.List.Slug); err != nil {
+				return err
+			}
+			if !found {
+				return ErrListNotFound
+			}
+			if !list.Open {
+				return ErrListClosed
+			}
 		}
 		if visit != "" {
 			if known, err := tx.VisitKnown(ctx, visit); err != nil {
@@ -242,8 +251,9 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			if c, ok := ParseContact(p.Email); ok {
 				out.Contact = c.Masked()
 			}
-			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it.
-			if req.BatchEmails && !p.ContactOK {
+			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it,
+			// or signed up for every new batch.
+			if (req.BatchEmails || signup) && !p.ContactOK {
 				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session)); err != nil {
 					return err
 				}
@@ -251,8 +261,17 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 		} else if person, created, err = s.person(ctx, tx, hasTyped, typed, token, visit); err != nil {
 			return err
 		}
-		fresh, err := tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != "")
-		if err != nil {
+		// A signup has no join. A person it made agreed to every batch (contact_ok) and keeps the page; details
+		// already known change nothing, so nobody can sign a stranger up.
+		fresh := false
+		if signup {
+			fresh = created
+			if created {
+				if err := tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
+					return err
+				}
+			}
+		} else if fresh, err = tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != ""); err != nil {
 			return err
 		}
 		out.Joined, out.Already = true, !fresh
@@ -292,7 +311,8 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 				return err
 			}
 		}
-		if fresh && visit != "" {
+		// shortcut: a signup writes no visit event yet, so Demand's join counts stay product and collection only; P7 adds one.
+		if fresh && visit != "" && !signup {
 			return tx.AddJoinEvent(ctx, visit, req.List.Kind, req.List.Slug, now)
 		}
 		return nil

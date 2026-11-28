@@ -229,3 +229,10 @@ func (t pgTx) AddJoinEvent(ctx context.Context, visitID, kind, slug string, at t
 func listOpen(sellState string, taking bool) bool {
 	return sellState == "notify" || (sellState == "preorder" && !taking)
 }
+
+func (t pgTx) MarkSignup(ctx context.Context, personID, page string) error {
+	if err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page}); err != nil {
+		return fmt.Errorf("save signup page: %w", err)
+	}
+	return nil
+}

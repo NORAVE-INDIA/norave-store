@@ -24,8 +24,9 @@ type fakeStore struct {
 	links   map[string]string
 	visits  map[string]bool
 	txCount int
-	agreed  []string // session hashes that agreed to emails about every batch
-	toldOK  []string // joins kept with a signed in shopper's yes to that list
+	agreed  []string          // session hashes that agreed to emails about every batch
+	toldOK  []string          // joins kept with a signed in shopper's yes to that list
+	signups map[string]string // person id -> page
 }
 
 func newFake() *fakeStore {
@@ -103,6 +104,13 @@ func (f *fakeStore) DropToken(_ context.Context, h []byte) error {
 }
 func (f *fakeStore) LinkVisitor(_ context.Context, v, p string) error {
 	f.links[v] = p
+	return nil
+}
+func (f *fakeStore) MarkSignup(_ context.Context, person, page string) error {
+	if f.signups == nil {
+		f.signups = map[string]string{}
+	}
+	f.signups[person] = page
 	return nil
 }
 func (f *fakeStore) VisitKnown(_ context.Context, id string) (bool, error) { return f.visits[id], nil }
@@ -377,5 +385,40 @@ func TestSignedInJoinsInOneTapWithTheAccount(t *testing.T) {
 	svc.Who = func(context.Context, string) (string, error) { return "", errors.New("database down") }
 	if _, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Session: "good-session"}); err == nil {
 		t.Error("a failed session lookup joined")
+	}
+}
+
+func TestSignupForEveryBatch(t *testing.T) {
+	f := newFake()
+	svc := &Service{Store: f, Who: func(_ context.Context, token string) (string, error) {
+		if token == "good-session" {
+			return "u-acct", nil
+		}
+		return "", nil
+	}}
+	ctx := context.Background()
+	const visit = "11111111-1111-4111-8111-111111111111"
+	// A new number: a person on no list, who keeps the page, gets a token, and writes no join or event.
+	res, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Contact: "9876543210", Visit: visit})
+	if err != nil || !res.Joined || res.Token == "" || f.signups["u+919876543210"] != "home" {
+		t.Fatalf("signup = %+v, %v, signups %v", res, err, f.signups)
+	}
+	if len(f.joins) != 0 || len(f.events) != 0 {
+		t.Errorf("a signup wrote joins %v, events %v", f.joins, f.events)
+	}
+	// The same number again answers the same and changes nothing: a signup never says who is known.
+	f.signups = nil
+	again, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Contact: "9876543210"})
+	if err != nil || !again.Joined || again.Contact != res.Contact || len(f.signups) != 0 {
+		t.Errorf("again = %+v, %v, signups %v", again, err, f.signups)
+	}
+	// Signed in: one tap agrees to every batch for the account.
+	f.people["acct"] = Person{ID: "u-acct", Email: "ranch@example.com"}
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Session: "good-session"}); err != nil || len(f.agreed) != 1 {
+		t.Errorf("signed in signup: %v, agreed %v", err, f.agreed)
+	}
+	// A page word that is not an address word is refused before anything is saved.
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "../home"}, Contact: "9000000009"}); !errors.Is(err, ErrListNotFound) {
+		t.Errorf("bad page = %v", err)
 	}
 }

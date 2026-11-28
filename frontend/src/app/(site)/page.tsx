@@ -24,7 +24,7 @@ export default async function HomePage() {
   return (
     <>
       <JsonLd data={homeJsonLd(result.site, env.NEXT_PUBLIC_SITE_URL)} />
-      <SectionList sections={sections} />
+      <SectionList sections={sections} page="home" notify={result.site.notify} />
     </>
   );
 }

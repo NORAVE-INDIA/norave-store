@@ -2,6 +2,7 @@ package pages
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -274,5 +275,20 @@ func TestDecodeTiles(t *testing.T) {
 	s := Decode(raw, media).Home.Sections
 	if len(s) != 1 || s[0].Type != "tiles" || s[0].Heading != "Shop by category" || s[0].Body != "" || s[0].Count != 0 {
 		t.Fatalf("tiles: %+v", s)
+	}
+}
+
+// TestDecodeSignupAndFeaturedButton keeps the signup words and the featured button's words, and drops words too long.
+func TestDecodeSignupAndFeaturedButton(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[` +
+		`{"id":"s_1","type":"signup","heading":"Hear first","body":"Only when a batch opens.","button_label":"Tell me","count":4},` +
+		`{"id":"s_2","type":"featured","product_slug":"belt","button_label":"See the belt"},` +
+		`{"id":"s_3","type":"featured","product_slug":"hat","button_label":"` + strings.Repeat("a", maxViewAll+1) + `"}]}}`)
+	s := Decode(raw, "").Home.Sections
+	if len(s) != 3 || s[0].Heading != "Hear first" || s[0].Body != "Only when a batch opens." || s[0].ButtonLabel != "Tell me" || s[0].Count != 0 {
+		t.Fatalf("signup: %+v", s)
+	}
+	if s[1].ButtonLabel != "See the belt" || s[2].ButtonLabel != "" || s[2].ProductSlug != "hat" {
+		t.Errorf("featured: %+v %+v", s[1], s[2])
 	}
 }

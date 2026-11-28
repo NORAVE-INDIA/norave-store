@@ -275,6 +275,21 @@ func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisit
 	return err
 }
 
+const markCustomerSignup = `-- name: MarkCustomerSignup :exec
+UPDATE commerce.customers SET signup_page = $1::text WHERE id = $2::uuid
+`
+
+type MarkCustomerSignupParams struct {
+	Page string      `json:"page"`
+	ID   pgtype.UUID `json:"id"`
+}
+
+// A person a signup form just made: the page they signed up on.
+func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) error {
+	_, err := q.db.Exec(ctx, markCustomerSignup, arg.Page, arg.ID)
+	return err
+}
+
 const markJoinToldOK = `-- name: MarkJoinToldOK :exec
 UPDATE commerce.list_joins SET told_ok = true
 WHERE customer_id = $1 AND list_kind = $2 AND list_id = $3 AND NOT told_ok

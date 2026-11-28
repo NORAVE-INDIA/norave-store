@@ -11,12 +11,14 @@ import { formatPrice, formatSaving } from "@/lib/format/price";
 import { stockLabel, stockToShow } from "../products/stock-label";
 
 export const FEATURED_SIZES = "(min-width: 1024px) 55vw, 100vw";
+/** The button's words when Mission Control sets none. */
+export const FEATURED_BUTTON = "View the piece";
 
 /**
  * One product shown large: its photo floats above the page with a reflection, its second photo rests beside it
  * and lifts when pointed at, the name rises into place with the price under a short rule.
  */
-export function FeaturedProduct({ card, headingId = "featured-heading" }: { card: Card; headingId?: string }) {
+export function FeaturedProduct({ card, headingId = "featured-heading", button = FEATURED_BUTTON }: { card: Card; headingId?: string; button?: string }) {
   if (!card.image) return null;
   const label = stockLabel(stockToShow(card.sell_state, card.stock));
   const saving = formatSaving(card.price_paise, card.mrp_paise);
@@ -47,7 +49,8 @@ export function FeaturedProduct({ card, headingId = "featured-heading" }: { card
             ) : null}
           </p>
           <Magnetic className="mt-2">
-            <span className="inline-flex size-14 items-center justify-center border border-foreground text-foreground transition-colors duration-(--duration-base) group-hover:bg-foreground group-hover:text-background">
+            <span className="tracking-label inline-flex min-h-14 items-center justify-center gap-3 border border-foreground px-7 text-[0.7rem] uppercase text-foreground transition-colors duration-(--duration-base) group-hover:bg-foreground group-hover:text-background">
+              {button}
               <ArrowUpRight aria-hidden className="size-4 transition-transform duration-(--duration-base) ease-(--ease-soft) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </span>
           </Magnetic>

@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/pages/[slug]">): 
 
 export default async function ContentPage({ params }: PageProps<"/pages/[slug]">) {
   const { slug } = await params;
-  const result = await loadPage(slug);
+  const [result, site] = await Promise.all([loadPage(slug), loadSite()]);
   // A hidden or unknown page is a real 404 with the header and footer (the proxy answers the status first).
   if (result.state === "missing") notFound();
   if (result.state === "unavailable") {
@@ -46,7 +46,7 @@ export default async function ContentPage({ params }: PageProps<"/pages/[slug]">
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: page.title, path: `/pages/${page.slug}` }], env.NEXT_PUBLIC_SITE_URL)} />
       {sectionPlaces(page.sections).title === -1 ? <h1 className="sr-only">{page.title}</h1> : null}
-      <SectionList sections={page.sections} />
+      <SectionList sections={page.sections} page={page.slug} notify={site.state === "ready" ? site.site.notify : undefined} />
     </>
   );
 }

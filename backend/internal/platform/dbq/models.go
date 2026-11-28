@@ -261,6 +261,7 @@ type CommerceCustomer struct {
 	TermsAcceptedAt pgtype.Timestamptz `json:"terms_accepted_at"`
 	ContactOkAt     pgtype.Timestamptz `json:"contact_ok_at"`
 	PhotoUrl        *string            `json:"photo_url"`
+	SignupPage      *string            `json:"signup_page"`
 }
 
 type CommerceCustomerIdentity struct {
