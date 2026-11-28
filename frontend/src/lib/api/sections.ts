@@ -56,6 +56,7 @@ export const sectionSchema = z.discriminatedUnion("type", [
     view_all: z.string().trim().max(30).catch("").default(""),
   }),
   z.object({ type: z.literal("lookbook"), id, heading: text }),
+  z.object({ type: z.literal("tiles"), id, heading: text }),
   z.object({ type: z.literal("trending"), id }),
   // The photo's eyebrow is not sent by the API; only the old home (legacy.ts) uses it.
   z.object({ type: z.literal("photo"), id, image: mediaImage, alt: text, focus, caption: text, eyebrow: text }),

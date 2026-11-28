@@ -7,7 +7,7 @@ import type { CollectionCard } from "@/lib/api/collections";
 const SIZES = "(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw";
 
 /** One collection on the page of every collection: its cover, its name and how many pieces it holds. */
-function CollectionTileView({ collection, priority }: { collection: CollectionCard; priority?: boolean }) {
+function CollectionTileView({ collection, priority, level: Name = "h2" }: { collection: CollectionCard; priority?: boolean; level?: "h2" | "h3" }) {
   const { count } = collection;
   return (
     <li>
@@ -23,7 +23,7 @@ function CollectionTileView({ collection, priority }: { collection: CollectionCa
           ) : null}
         </div>
         <div className="mt-5 flex items-baseline justify-between gap-4">
-          <h2 className="font-luxe text-2xl leading-snug font-normal text-balance text-ink sm:text-3xl">{collection.name}</h2>
+          <Name className="font-luxe text-2xl leading-snug font-normal text-balance text-ink sm:text-3xl">{collection.name}</Name>
           <p className="tracking-label shrink-0 text-[0.65rem] uppercase text-muted-foreground tabular-nums">
             {count === 0 ? "Coming soon" : `${count} ${count === 1 ? "piece" : "pieces"}`}
           </p>

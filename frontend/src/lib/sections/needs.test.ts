@@ -14,7 +14,7 @@ const trending: Section = { id: "tr", type: "trending" };
 
 describe("sectionNeeds", () => {
   it("needs nothing for words and pictures only", () => {
-    expect(sectionNeeds([hero, text])).toEqual({ products: false, trending: false, looks: false });
+    expect(sectionNeeds([hero, text])).toEqual({ products: false, trending: false, looks: false, collections: false });
   });
   it("needs products for a band, featured or products section", () => {
     expect(sectionNeeds([band]).products).toBe(true);
@@ -22,7 +22,9 @@ describe("sectionNeeds", () => {
     expect(sectionNeeds([products]).products).toBe(true);
   });
   it("needs the rail only for a trending section", () => {
-    expect(sectionNeeds([trending])).toEqual({ products: false, trending: true, looks: false });
+    expect(sectionNeeds([trending])).toEqual({ products: false, trending: true, looks: false, collections: false });
+    // The categories load only for a category tiles section.
+    expect(sectionNeeds([{ id: "t", type: "tiles", heading: "" }]).collections).toBe(true);
   });
 });
 

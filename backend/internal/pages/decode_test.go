@@ -267,3 +267,12 @@ func TestDecodeProductsChoices(t *testing.T) {
 		t.Errorf("a lookbook keeps no products choices: %+v", s[3])
 	}
 }
+
+// TestDecodeTiles keeps the category tiles section and its heading, and nothing else of it.
+func TestDecodeTiles(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[{"id":"s_1","type":"tiles","heading":"Shop by category","body":"x","count":4}]}}`)
+	s := Decode(raw, media).Home.Sections
+	if len(s) != 1 || s[0].Type != "tiles" || s[0].Heading != "Shop by category" || s[0].Body != "" || s[0].Count != 0 {
+		t.Fatalf("tiles: %+v", s)
+	}
+}

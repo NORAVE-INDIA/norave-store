@@ -1,6 +1,8 @@
 import { PRODUCTS_PAGE, type ProductCard } from "@/lib/api/products";
 import { loadProduct, loadProducts } from "@/lib/api/products-load";
 import { getLooks } from "@/lib/api/looks";
+import type { CollectionCard } from "@/lib/api/collections";
+import { loadCollections } from "@/lib/api/collections-load";
 import type { Section } from "@/lib/api/sections";
 import { loadTrending } from "@/lib/api/trending";
 import { cardOfProduct, sectionNeeds, shopCards, shownFeatured } from "@/lib/sections/needs";
@@ -16,6 +18,7 @@ import { PhotoSection } from "./photo-section";
 import { ProductsSection } from "./products-section";
 import { TeamSection } from "./team-section";
 import { TextSection } from "./text-section";
+import { TilesSection } from "./tiles-section";
 import { TrendingSection } from "./trending-section";
 
 /** Cards for the featured products, from the live list when they are in it, else one by one. */
@@ -36,10 +39,11 @@ async function featuredCards(sections: Section[], products: ProductCard[]): Prom
  */
 export async function SectionList({ sections }: { sections: Section[] }) {
   const needs = sectionNeeds(sections);
-  const [products, trending, looks] = await Promise.all([
+  const [products, trending, looks, collections] = await Promise.all([
     needs.products ? loadProducts() : Promise.resolve([]),
     needs.trending ? loadTrending() : Promise.resolve(null),
     needs.looks ? getLooks() : Promise.resolve([]),
+    needs.collections ? loadCollections().then((r) => (r.state === "ready" ? r.collections : [])) : Promise.resolve<CollectionCard[]>([]),
   ]);
   const featured = shownFeatured(sections, await featuredCards(sections, products));
   const shop = shopCards(products, new Set(featured.keys()));
@@ -67,6 +71,8 @@ export async function SectionList({ sections }: { sections: Section[] }) {
             return i === places.rail ? <TrendingSection key={key} trending={trending} /> : null;
           case "text":
             return <TextSection key={key} section={s} level={level(i)} />;
+          case "tiles":
+            return <TilesSection key={key} section={s} collections={collections} />;
           case "lookbook":
             return <LookbookSection key={key} section={s} looks={looks} />;
           case "document":

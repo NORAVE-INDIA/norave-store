@@ -187,8 +187,8 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 		if v := strings.TrimSpace(s.ViewAll); utf8.RuneCountInString(v) <= maxViewAll {
 			out.ViewAll = v
 		}
-	case "lookbook":
-		// A heading only: the lookbook section loads the visible looks.
+	case "lookbook", "tiles":
+		// A heading only: the lookbook section loads the visible looks, the tiles the categories on the store.
 		out.Heading = s.Heading
 	case "photo":
 		if !mediaImage(s.Image, mediaBase) {
