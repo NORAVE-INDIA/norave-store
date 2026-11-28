@@ -271,9 +271,9 @@ func TestDecodeProductsChoices(t *testing.T) {
 
 // TestDecodeTiles keeps the category tiles section and its heading, and nothing else of it.
 func TestDecodeTiles(t *testing.T) {
-	raw := []byte(`{"home":{"sections":[{"id":"s_1","type":"tiles","heading":"Shop by category","body":"x","count":4}]}}`)
+	raw := []byte(`{"home":{"sections":[{"id":"s_1","type":"tiles","heading":"Shop by category","body":"x","count":4,"view_all":"Every piece"}]}}`)
 	s := Decode(raw, media).Home.Sections
-	if len(s) != 1 || s[0].Type != "tiles" || s[0].Heading != "Shop by category" || s[0].Body != "" || s[0].Count != 0 {
+	if len(s) != 1 || s[0].Type != "tiles" || s[0].Heading != "Shop by category" || s[0].Body != "" || s[0].Count != 0 || s[0].ViewAll != "Every piece" {
 		t.Fatalf("tiles: %+v", s)
 	}
 }

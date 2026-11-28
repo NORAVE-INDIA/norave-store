@@ -24,7 +24,7 @@ describe("sectionNeeds", () => {
   it("needs the rail only for a trending section", () => {
     expect(sectionNeeds([trending])).toEqual({ products: false, trending: true, looks: false, collections: false });
     // The categories load only for a category tiles section.
-    expect(sectionNeeds([{ id: "t", type: "tiles", heading: "" }]).collections).toBe(true);
+    expect(sectionNeeds([{ id: "t", type: "tiles", heading: "", view_all: "" }]).collections).toBe(true);
   });
 });
 

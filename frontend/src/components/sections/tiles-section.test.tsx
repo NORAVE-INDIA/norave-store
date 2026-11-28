@@ -10,14 +10,15 @@ const card = (slug: string, name: string, withCover: boolean): CollectionCard =>
 
 describe("TilesSection", () => {
   it("shows a tile for each category with a cover, in order, under the heading", () => {
-    render(<TilesSection section={{ id: "t", type: "tiles", heading: "Shop by category" }} collections={[card("hats", "Hats", true), card("belts", "Belts", false), card("boots", "Boots", true)]} />);
+    render(<TilesSection section={{ id: "t", type: "tiles", heading: "Shop by category", view_all: "" }} collections={[card("hats", "Hats", true), card("belts", "Belts", false), card("boots", "Boots", true)]} />);
     expect(screen.getByRole("heading", { level: 2, name: "Shop by category" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Hats", "Boots"]);
     expect(screen.getByRole("link", { name: /Hats/ })).toHaveAttribute("href", "/collections/hats");
+    expect(screen.getByRole("link", { name: "Shop all" })).toHaveAttribute("href", "/shop");
   });
 
   it("shows nothing when no category has a cover", () => {
-    const { container } = render(<TilesSection section={{ id: "t", type: "tiles", heading: "Shop by category" }} collections={[card("belts", "Belts", false)]} />);
+    const { container } = render(<TilesSection section={{ id: "t", type: "tiles", heading: "Shop by category", view_all: "" }} collections={[card("belts", "Belts", false)]} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

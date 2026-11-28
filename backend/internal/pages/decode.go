@@ -188,9 +188,13 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 			out.Count = s.Count
 		}
 		out.ViewAll = buttonWords(s.ViewAll)
-	case "lookbook", "tiles":
-		// A heading only: the lookbook section loads the visible looks, the tiles the categories on the store.
+	case "lookbook":
+		// A heading only: the section loads the visible looks.
 		out.Heading = s.Heading
+	case "tiles":
+		// The heading and the shop page link's words: the tiles themselves are the categories on the store.
+		out.Heading = s.Heading
+		out.ViewAll = buttonWords(s.ViewAll)
 	case "signup":
 		// Notify me for every new batch. Empty words fall back to the store's Notify me words.
 		out.Heading, out.Body = s.Heading, s.Body

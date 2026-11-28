@@ -57,7 +57,7 @@ export const sectionSchema = z.discriminatedUnion("type", [
     view_all: z.string().trim().max(30).catch("").default(""),
   }),
   z.object({ type: z.literal("lookbook"), id, heading: text }),
-  z.object({ type: z.literal("tiles"), id, heading: text }),
+  z.object({ type: z.literal("tiles"), id, heading: text, view_all: z.string().trim().max(30).catch("").default("") }),
   // Notify me for every new batch: empty words fall back to the store's Notify me words.
   z.object({ type: z.literal("signup"), id, heading: text, body: text, button_label: z.string().trim().max(30).catch("").default("") }),
   z.object({ type: z.literal("trending"), id }),

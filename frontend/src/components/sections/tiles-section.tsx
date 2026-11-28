@@ -1,9 +1,13 @@
 import { HeadingRise } from "@/components/shared/heading-rise";
+import { ViewAllLink } from "@/components/shared/view-all-link";
 import { CollectionTile } from "@/features/collections/collection-tile";
 import type { CollectionCard } from "@/lib/api/collections";
 import type { SectionOf } from "@/lib/api/sections";
 
-/** A photo tile for each category on the store that has a cover, in the owner's order. Nothing when none has one. */
+/**
+ * A photo tile for each category on the store that has a cover, in the owner's order, and a link to the shop page
+ * under them (a fifth tile would leave a gap in the grid). Nothing when no category has a cover.
+ */
 export function TilesSection({ section, collections }: { section: SectionOf<"tiles">; collections: CollectionCard[] }) {
   const shown = collections.filter((c) => c.cover);
   if (shown.length === 0) return null;
@@ -18,6 +22,7 @@ export function TilesSection({ section, collections }: { section: SectionOf<"til
           <CollectionTile key={c.slug} collection={c} level={section.heading ? "h3" : "h2"} />
         ))}
       </ul>
+      <ViewAllLink label={section.view_all || "Shop all"} />
     </section>
   );
 }
