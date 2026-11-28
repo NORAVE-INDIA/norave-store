@@ -17,6 +17,13 @@ describe("TilesSection", () => {
     expect(screen.getByRole("link", { name: "Shop all" })).toHaveAttribute("href", "/shop");
   });
 
+  it("sizes the wide grid to the number of categories, so two sit centred", () => {
+    render(<TilesSection section={{ id: "t", type: "tiles", heading: "", view_all: "" }} collections={[card("hats", "Hats", true), card("boots", "Boots", true)]} />);
+    const grid = screen.getByRole("list");
+    expect(grid.className).toContain("lg:max-w-3xl");
+    expect(grid.className).not.toContain("lg:grid-cols-4");
+  });
+
   it("shows nothing when no category has a cover", () => {
     const { container } = render(<TilesSection section={{ id: "t", type: "tiles", heading: "Shop by category", view_all: "" }} collections={[card("belts", "Belts", false)]} />);
     expect(container).toBeEmptyDOMElement();
