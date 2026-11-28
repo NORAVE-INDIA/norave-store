@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { track } from "@/lib/analytics/track";
 import { type CollectionQuery, PAGE_SIZE, queryString } from "@/lib/api/collection-query";
 import { type CollectionPage, morePageSchema } from "@/lib/api/collections";
 import type { ProductCard } from "@/lib/api/products";
@@ -59,7 +60,10 @@ export function useMoreProducts(source: string, initial: CollectionPage, query: 
       // The picks changed while this page was on its way: its cards belong to the old list.
       if (latest.current.initial !== from) return;
       const seen = new Set(have.map((p) => p.slug));
-      setLoaded({ from, products: [...have, ...page.products.filter((p) => !seen.has(p.slug))], cursor: page.next_cursor, total: page.total });
+      const next = [...have, ...page.products.filter((p) => !seen.has(p.slug))];
+      setLoaded({ from, products: next, cursor: page.next_cursor, total: page.total });
+      // The shop page and a collection share this list; the event's page tells them apart.
+      track("load_more", { slug: from.collection.slug, shown: next.length });
       setFailedFor(null);
     } catch {
       if (latest.current.initial === from) setFailedFor(from);
