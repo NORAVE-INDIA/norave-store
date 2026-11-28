@@ -73,8 +73,14 @@ func (f *fakeStore) PersonByID(_ context.Context, id string) (Person, bool, erro
 	}
 	return Person{}, false, nil
 }
-func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, bool, error) {
+func (f *fakeStore) AddPerson(_ context.Context, c Contact, _, page string) (Person, bool, error) {
 	p := Person{ID: "u" + c.Value}
+	if page != "" {
+		if f.signups == nil {
+			f.signups = map[string]string{}
+		}
+		f.signups[p.ID] = page
+	}
 	if c.Kind == Phone {
 		p.Phone = c.Value
 	} else {
@@ -104,13 +110,6 @@ func (f *fakeStore) DropToken(_ context.Context, h []byte) error {
 }
 func (f *fakeStore) LinkVisitor(_ context.Context, v, p string) error {
 	f.links[v] = p
-	return nil
-}
-func (f *fakeStore) MarkSignup(_ context.Context, person, page string) error {
-	if f.signups == nil {
-		f.signups = map[string]string{}
-	}
-	f.signups[person] = page
 	return nil
 }
 func (f *fakeStore) VisitKnown(_ context.Context, id string) (bool, error) { return f.visits[id], nil }

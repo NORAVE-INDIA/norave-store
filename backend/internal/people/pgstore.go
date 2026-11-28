@@ -125,8 +125,11 @@ func (t pgTx) AgreeAsShopper(ctx context.Context, sessionHash []byte) error {
 	return nil
 }
 
-func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit string) (Person, bool, error) {
+func (t pgTx) AddPerson(ctx context.Context, c Contact, firstVisit, signupPage string) (Person, bool, error) {
 	p := dbq.InsertCustomerParams{}
+	if signupPage != "" {
+		p.SignupPage = &signupPage
+	}
 	if c.Kind == Email {
 		p.Email = c.Value
 	} else {
@@ -228,11 +231,4 @@ func (t pgTx) AddJoinEvent(ctx context.Context, visitID, kind, slug string, at t
 // with no batch taking reservations (so shoppers can ask to hear when the next batch opens).
 func listOpen(sellState string, taking bool) bool {
 	return sellState == "notify" || (sellState == "preorder" && !taking)
-}
-
-func (t pgTx) MarkSignup(ctx context.Context, personID, page string) error {
-	if err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page}); err != nil {
-		return fmt.Errorf("save signup page: %w", err)
-	}
-	return nil
 }

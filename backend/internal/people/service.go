@@ -105,15 +105,14 @@ type Tx interface {
 	AgreeAsShopper(ctx context.Context, sessionHash []byte) error
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
-	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
+	// signupPage is the page a signup form made them on, "" for a list join.
+	AddPerson(ctx context.Context, c Contact, firstVisit, signupPage string) (p Person, created bool, err error)
 	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
 	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
 	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
 	DropToken(ctx context.Context, hash []byte) error
 	LinkVisitor(ctx context.Context, visitorID, personID string) error
 	VisitKnown(ctx context.Context, visitID string) (bool, error)
-	// MarkSignup keeps the page a signup made this person on.
-	MarkSignup(ctx context.Context, personID, page string) error
 	// AddJoinEvent writes the list_join event into the visit: the list and its word, never the person.
 	AddJoinEvent(ctx context.Context, visitID, kind, slug string, at time.Time) error
 }
@@ -258,21 +257,16 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 					return err
 				}
 			}
-		} else if person, created, err = s.person(ctx, tx, hasTyped, typed, token, visit); err != nil {
+		} else if person, created, err = s.person(ctx, tx, hasTyped, typed, token, visit, signupPage(req.List)); err != nil {
 			return err
 		}
 		// A signup has no join. A person it made agreed to every batch (contact_ok) and keeps the page; details
 		// already known change nothing, so nobody can sign a stranger up.
-		fresh := false
-		if signup {
-			fresh = created
-			if created {
-				if err := tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
-					return err
-				}
+		fresh := created
+		if !signup {
+			if fresh, err = tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != ""); err != nil {
+				return err
 			}
-		} else if fresh, err = tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != ""); err != nil {
-			return err
 		}
 		out.Joined, out.Already = true, !fresh
 		if hasTyped {
@@ -325,7 +319,15 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 }
 
 // person finds the person by the typed contact, else by the token, or makes one for a new contact.
-func (s *Service) person(ctx context.Context, tx Tx, hasTyped bool, typed Contact, token, visit string) (p Person, created bool, err error) {
+// signupPage is the page word a signup keeps on the person it makes; a list join keeps none.
+func signupPage(l ListRef) string {
+	if l.Kind == KindSignup {
+		return l.Slug
+	}
+	return ""
+}
+
+func (s *Service) person(ctx context.Context, tx Tx, hasTyped bool, typed Contact, token, visit, page string) (p Person, created bool, err error) {
 	if !hasTyped {
 		p, ok, err := tx.PersonByToken(ctx, HashToken(token))
 		if err != nil {
@@ -340,7 +342,7 @@ func (s *Service) person(ctx context.Context, tx Tx, hasTyped bool, typed Contac
 	if err != nil || ok {
 		return p, false, err
 	}
-	return tx.AddPerson(ctx, typed, visit)
+	return tx.AddPerson(ctx, typed, visit, page)
 }
 
 // TokenPruner is what the hourly job needs to clear old tokens. *dbq.Queries satisfies it.

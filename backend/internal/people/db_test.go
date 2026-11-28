@@ -343,3 +343,32 @@ func TestDBRemovedPersonTakesTheirListsAway(t *testing.T) {
 		t.Errorf("err = %v, want ErrContactNeeded", err)
 	}
 }
+
+// TestDBSignupKeepsThePage runs a signup through the real role: the person is made with the page, on no list, and a
+// second signup with the same details changes nothing.
+func TestDBSignupKeepsThePage(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	visit := r.visit(t)
+	res, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Contact: "test-signup@example.invalid", Visit: visit})
+	if err != nil || !res.Joined || len(res.Token) != 43 {
+		t.Fatalf("signup = %+v, %v", res, err)
+	}
+	var page *string
+	var ok bool
+	if err := r.pool.QueryRow(ctx, `SELECT signup_page, contact_ok FROM commerce.customers WHERE email = 'test-signup@example.invalid'`).Scan(&page, &ok); err != nil {
+		t.Fatal(err)
+	}
+	if page == nil || *page != "home" || !ok {
+		t.Errorf("signup page = %v, contact_ok = %v", page, ok)
+	}
+	if n := r.count(t, `SELECT count(*) FROM commerce.list_joins j JOIN commerce.customers c ON c.id = j.customer_id WHERE c.email = 'test-signup@example.invalid'`); n != 0 {
+		t.Errorf("a signup made %d list joins", n)
+	}
+	if _, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Contact: "test-signup@example.invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.pool.QueryRow(ctx, `SELECT signup_page FROM commerce.customers WHERE email = 'test-signup@example.invalid'`).Scan(&page); err != nil || *page != "home" {
+		t.Errorf("second signup changed the page to %v, %v", page, err)
+	}
+}

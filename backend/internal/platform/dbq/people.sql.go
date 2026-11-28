@@ -162,8 +162,8 @@ func (q *Queries) GetCustomerByToken(ctx context.Context, tokenHash []byte) (Get
 }
 
 const insertCustomer = `-- name: InsertCustomer :one
-INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id)
-VALUES ($1::text, nullif($2::text, '')::citext, true, $3::uuid)
+INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id, signup_page)
+VALUES ($1::text, nullif($2::text, '')::citext, true, $3::uuid, $4::text)
 ON CONFLICT DO NOTHING
 RETURNING id, phone, coalesce(email::text, '')::text AS email
 `
@@ -172,6 +172,7 @@ type InsertCustomerParams struct {
 	Phone        *string     `json:"phone"`
 	Email        string      `json:"email"`
 	FirstVisitID pgtype.UUID `json:"first_visit_id"`
+	SignupPage   *string     `json:"signup_page"`
 }
 
 type InsertCustomerRow struct {
@@ -181,9 +182,15 @@ type InsertCustomerRow struct {
 }
 
 // Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the
-// number or email was taken a moment ago by someone else; the caller reads that person instead.
+// number or email was taken a moment ago by someone else; the caller reads that person instead. signup_page is the
+// page a signup form made them on, kept in the same insert: store_api may not update that column afterwards.
 func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) (InsertCustomerRow, error) {
-	row := q.db.QueryRow(ctx, insertCustomer, arg.Phone, arg.Email, arg.FirstVisitID)
+	row := q.db.QueryRow(ctx, insertCustomer,
+		arg.Phone,
+		arg.Email,
+		arg.FirstVisitID,
+		arg.SignupPage,
+	)
 	var i InsertCustomerRow
 	err := row.Scan(&i.ID, &i.Phone, &i.Email)
 	return i, err
@@ -272,21 +279,6 @@ type LinkCustomerVisitorParams struct {
 // Ties a visitor number (only with Allow) to a person. A visitor number belongs to one person: the latest wins.
 func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisitorParams) error {
 	_, err := q.db.Exec(ctx, linkCustomerVisitor, arg.VisitorID, arg.CustomerID)
-	return err
-}
-
-const markCustomerSignup = `-- name: MarkCustomerSignup :exec
-UPDATE commerce.customers SET signup_page = $1::text WHERE id = $2::uuid
-`
-
-type MarkCustomerSignupParams struct {
-	Page string      `json:"page"`
-	ID   pgtype.UUID `json:"id"`
-}
-
-// A person a signup form just made: the page they signed up on.
-func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) error {
-	_, err := q.db.Exec(ctx, markCustomerSignup, arg.Page, arg.ID)
 	return err
 }
 
