@@ -1,5 +1,2 @@
-import { CollectionSkeleton } from "@/features/collections/collection-view";
-
-export default function Loading() {
-  return <CollectionSkeleton />;
-}
+// The shop loads like a collection page, so it shows the same placeholder.
+export { default } from "../collections/[slug]/loading";
