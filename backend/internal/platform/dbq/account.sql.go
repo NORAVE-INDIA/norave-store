@@ -49,7 +49,7 @@ func (q *Queries) DropEmailCode(ctx context.Context, secretHash []byte) error {
 
 const getShopper = `-- name: GetShopper :one
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
-       (c.contact_ok AND (c.contact_ok_at IS NOT NULL OR c.signup_page IS NOT NULL))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
+       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
 FROM commerce.customers c
 WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
 `

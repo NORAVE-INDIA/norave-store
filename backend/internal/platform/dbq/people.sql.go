@@ -113,7 +113,7 @@ func (q *Queries) GetCustomerByEmail(ctx context.Context, email string) (GetCust
 
 const getCustomerByID = `-- name: GetCustomerByID :one
 SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email,
-       (c.contact_ok AND (c.contact_ok_at IS NOT NULL OR c.signup_page IS NOT NULL))::boolean AS contact_ok
+       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok
 FROM commerce.customers c
 WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
 `

@@ -44,7 +44,7 @@ WHERE t.token_hash = sqlc.arg(token_hash)::bytea AND t.expires_at > now() AND c.
 -- S8b-3. The signed in shopper, for a one tap join with the account (the session was checked first).
 -- contact_ok as on the account page (GetShopper), so a guest's list consent does not skip AgreeAsShopper.
 SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email,
-       (c.contact_ok AND (c.contact_ok_at IS NOT NULL OR c.signup_page IS NOT NULL))::boolean AS contact_ok
+       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok
 FROM commerce.customers c
 WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 
