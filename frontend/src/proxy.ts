@@ -70,7 +70,7 @@ const OWN_PATHS = /^\/(_next|api|media)\/|\.[a-z0-9]+$/i;
  */
 export async function proxy(request: NextRequest) {
   if (!originAllowed(request.headers.get(ORIGIN_HEADER), process.env.ORIGIN_SECRET, process.env.APP_ENV)) {
-    return new NextResponse("This address only answers through the NORAVE website.", {
+    return new NextResponse("This address only answers through the NORAVÉ website.", {
       status: 403,
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
     });
