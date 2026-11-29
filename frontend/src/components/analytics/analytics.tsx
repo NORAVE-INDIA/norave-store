@@ -11,6 +11,7 @@ export function pageEvents(pathname: string, q: string): { name: string; props: 
   if (product) return [{ name: "product_view", props: { slug: product[1] } }];
   const collection = /^\/collections\/([a-z0-9-]{1,120})$/.exec(pathname);
   if (collection) return [{ name: "collection_view", props: { slug: collection[1] } }];
+  if (pathname === "/shop") return [{ name: "shop_view", props: {} }];
   if (pathname === "/search" && q.trim()) return [{ name: "search", props: { q: q.trim().slice(0, 60) } }];
   return [];
 }
@@ -92,7 +93,7 @@ export function Analytics() {
     };
   }, []);
 
-  // Links out, and pieces opened from a rail, from one listener for the whole store.
+  // Links out, pieces opened from a rail and categories opened from the home tiles, from one listener for the whole store.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
@@ -105,6 +106,8 @@ export function Analytics() {
       }
       const slug = /^\/products\/([a-z0-9-]{1,120})$/.exec(url.pathname)?.[1];
       if (slug && a.closest("[data-track-from='rail']")) track("rail_open", { slug });
+      const category = /^\/collections\/([a-z0-9-]{1,120})$/.exec(url.pathname)?.[1];
+      if (category && a.closest("[data-track-from='tiles']")) track("tile_open", { slug: category });
     };
     document.addEventListener("click", onClick, { capture: true });
     return () => document.removeEventListener("click", onClick, { capture: true });

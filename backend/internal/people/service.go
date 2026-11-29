@@ -14,10 +14,12 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
 
-// The two kinds of list.
+// The kinds of list. A signup is the Notify me form for every new batch on a page (its slug is the page's address
+// word, "home" for the home page): it has no list row and no join, only the person and their yes to every batch.
 const (
 	KindProduct    = "product"
 	KindCollection = "collection"
+	KindSignup     = "signup"
 )
 
 // Answers the website turns into words. The handler maps each to a status and a code.
@@ -104,13 +106,17 @@ type Tx interface {
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
+	// MarkSignup keeps a signup form's yes on the person: agreed to be contacted again, and the page, once. True when it
+	// was their first signup.
+	MarkSignup(ctx context.Context, personID, page string) (bool, error)
 	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
 	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
 	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
 	DropToken(ctx context.Context, hash []byte) error
 	LinkVisitor(ctx context.Context, visitorID, personID string) error
 	VisitKnown(ctx context.Context, visitID string) (bool, error)
-	// AddJoinEvent writes the list_join event into the visit: the list and its word, never the person.
+	// AddJoinEvent writes the list_join event into the visit (a signup event for a signup, so Demand's join counts stay
+	// pieces only): the list and its word, never the person.
 	AddJoinEvent(ctx context.Context, visitID, kind, slug string, at time.Time) error
 }
 
@@ -158,6 +164,12 @@ func TokenExpiry(now time.Time, consent string) time.Time {
 }
 
 func pagePath(kind, slug string) string {
+	if kind == KindSignup {
+		if slug == "home" {
+			return "/"
+		}
+		return "/pages/" + slug
+	}
 	if kind == KindCollection {
 		return "/collections/" + slug
 	}
@@ -170,7 +182,7 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	if req.Honeypot != "" {
 		return Result{}, nil // a robot filled the hidden field: nothing is kept
 	}
-	if (req.List.Kind != KindProduct && req.List.Kind != KindCollection) || !slugRe.MatchString(req.List.Slug) {
+	if (req.List.Kind != KindProduct && req.List.Kind != KindCollection && req.List.Kind != KindSignup) || !slugRe.MatchString(req.List.Slug) {
 		return Result{}, ErrListNotFound
 	}
 	var typed Contact
@@ -208,6 +220,8 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	var out Result
 	err := s.Store.InTx(ctx, func(tx Tx) error {
 		out = Result{Saved: true}
+		signup := req.List.Kind == KindSignup
+		// A signup's "list" is its page, which must be a real one; it is always open.
 		list, found, err := tx.FindList(ctx, req.List.Kind, req.List.Slug)
 		if err != nil {
 			return err
@@ -242,8 +256,9 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			if c, ok := ParseContact(p.Email); ok {
 				out.Contact = c.Masked()
 			}
-			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it.
-			if req.BatchEmails && !p.ContactOK {
+			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it,
+			// or signed up for every new batch.
+			if (req.BatchEmails || signup) && !p.ContactOK {
 				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session)); err != nil {
 					return err
 				}
@@ -251,9 +266,19 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 		} else if person, created, err = s.person(ctx, tx, hasTyped, typed, token, visit); err != nil {
 			return err
 		}
-		fresh, err := tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != "")
-		if err != nil {
-			return err
+		// A signup has no join: the person keeps the page. A new person, this browser's own token or the signed in
+		// account may sign up; a typed contact that is already known changes nothing, so nobody signs up a stranger.
+		fresh := false
+		if signup {
+			if created || !hasTyped {
+				if fresh, err = tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
+					return err
+				}
+			}
+		} else {
+			if fresh, err = tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != ""); err != nil {
+				return err
+			}
 		}
 		out.Joined, out.Already = true, !fresh
 		if hasTyped {

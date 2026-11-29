@@ -9,6 +9,13 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
+)
+
+// The most a products section may ask for, as Mission Control allows (backend internal/site pages_types.go).
+const (
+	maxShowCount = 24
+	maxViewAll   = 30 // also a button's words: the same limit as Mission Control's button labels
 )
 
 // CTA is a button on a section.
@@ -34,6 +41,13 @@ type Section struct {
 	Focus       string `json:"focus,omitempty"` // CSS object-position, "x% y%"
 	Caption     string `json:"caption,omitempty"`
 	Align       string `json:"align,omitempty"`
+	// Layout, Count and ViewAll are a products section's choices: grid or list, how many pieces (0 for the
+	// store's default) and the words of the link to the shop page (empty for the store's default).
+	Layout  string `json:"layout,omitempty"`
+	Count   int    `json:"count,omitempty"`
+	ViewAll string `json:"view_all,omitempty"`
+	// ButtonLabel is the words of a featured or signup section's button; empty leaves the store's own.
+	ButtonLabel string `json:"button_label,omitempty"`
 	// Updated is the day a document section was last changed, YYYY-MM-DD (S11a).
 	Updated string `json:"updated,omitempty"`
 }
@@ -163,9 +177,28 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 			return out, false
 		}
 		out.ProductSlug = s.ProductSlug
-	case "products", "lookbook":
-		// A heading only: the products section loads the live products, the lookbook section the visible looks.
+		out.ButtonLabel = buttonWords(s.ButtonLabel)
+	case "products":
+		// The products themselves are the live ones; Mission Control chooses how they show.
 		out.Heading = s.Heading
+		if s.Layout == "grid" || s.Layout == "list" {
+			out.Layout = s.Layout
+		}
+		if s.Count >= 1 && s.Count <= maxShowCount {
+			out.Count = s.Count
+		}
+		out.ViewAll = buttonWords(s.ViewAll)
+	case "lookbook":
+		// A heading only: the section loads the visible looks.
+		out.Heading = s.Heading
+	case "tiles":
+		// The heading and the shop page link's words: the tiles themselves are the categories on the store.
+		out.Heading = s.Heading
+		out.ViewAll = buttonWords(s.ViewAll)
+	case "signup":
+		// Notify me for every new batch. Empty words fall back to the store's Notify me words.
+		out.Heading, out.Body = s.Heading, s.Body
+		out.ButtonLabel = buttonWords(s.ButtonLabel)
 	case "photo":
 		if !mediaImage(s.Image, mediaBase) {
 			return out, false
@@ -201,6 +234,14 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 		return out, false
 	}
 	return out, true
+}
+
+// buttonWords keeps a link's or button's plain words when they fit, else none (the store's own words show).
+func buttonWords(raw string) string {
+	if v := strings.TrimSpace(raw); utf8.RuneCountInString(v) <= maxViewAll {
+		return v
+	}
+	return ""
 }
 
 // cleanCTA drops a button with no label or an unsafe link. The section itself stays.

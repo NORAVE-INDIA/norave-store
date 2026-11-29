@@ -225,40 +225,43 @@ var numberSizeRe = regexp.MustCompile(`^(?:[A-Za-z]{1,4}\s*)?(\d+(?:\.\d+)?)$`)
 
 var letterRank = map[string]int{"XXS": 0, "XS": 1, "S": 2, "M": 3, "L": 4, "XL": 5, "XXL": 6, "XXXL": 7}
 
-// orderSizes sorts by number when every size is a number (or a short prefix and a number), by the letter ladder
-// when every size is a letter size, and otherwise leaves the first appearance order alone.
+// orderSizes puts number sizes first (each prefix like UK or EU as its own scale, then plain numbers), then letter sizes on the
+// ladder (XS, S, M ...), then any other words in the order they first came. One collection is usually one kind;
+// the shop page mixes belts, boots and hats, so each kind keeps its own order.
 func orderSizes(in []string) []string {
-	out := append([]string{}, in...)
-	if len(out) < 2 {
-		return out
+	type ranked struct {
+		s      string
+		group  int
+		prefix string // UK, EU ...; empty for a plain number
+		key    float64
 	}
-	nums := make([]float64, len(out))
-	allNum := true
-	for i, s := range out {
-		m := numberSizeRe.FindStringSubmatch(s)
-		if m == nil {
-			allNum = false
-			break
-		}
-		nums[i], _ = strconv.ParseFloat(m[1], 64)
-	}
-	if allNum {
-		idx := make([]int, len(out))
-		for i := range idx {
-			idx[i] = i
-		}
-		sort.SliceStable(idx, func(a, b int) bool { return nums[idx[a]] < nums[idx[b]] })
-		sorted := make([]string, len(out))
-		for i, j := range idx {
-			sorted[i] = out[j]
-		}
-		return sorted
-	}
-	for _, s := range out {
-		if _, ok := letterRank[strings.ToUpper(s)]; !ok {
-			return out
+	rs := make([]ranked, len(in))
+	for i, s := range in {
+		switch m := numberSizeRe.FindStringSubmatch(s); {
+		case m != nil:
+			n, _ := strconv.ParseFloat(m[1], 64)
+			rs[i] = ranked{s, 0, strings.ToUpper(strings.TrimSpace(strings.TrimSuffix(s, m[1]))), n}
+		default:
+			if r, ok := letterRank[strings.ToUpper(s)]; ok {
+				rs[i] = ranked{s, 1, "", float64(r)}
+			} else {
+				rs[i] = ranked{s, 2, "", float64(i)}
+			}
 		}
 	}
-	sort.SliceStable(out, func(a, b int) bool { return letterRank[strings.ToUpper(out[a])] < letterRank[strings.ToUpper(out[b])] })
+	sort.SliceStable(rs, func(a, b int) bool {
+		if rs[a].group != rs[b].group {
+			return rs[a].group < rs[b].group
+		}
+		if pa, pb := rs[a].prefix, rs[b].prefix; pa != pb {
+			// Prefixed scales first, by name, then plain numbers.
+			return pb == "" || (pa != "" && pa < pb)
+		}
+		return rs[a].key < rs[b].key
+	})
+	out := make([]string, len(rs))
+	for i, r := range rs {
+		out[i] = r.s
+	}
 	return out
 }

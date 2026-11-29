@@ -25,7 +25,7 @@ export function legacyHomeSections(home: Site["home"], featuredSlug?: string, ti
     });
   }
   out.push({ id: "legacy-band", type: "band" });
-  if (featuredSlug) out.push({ id: "legacy-featured", type: "featured", product_slug: featuredSlug });
-  out.push({ id: "shop", type: "products", heading: "", layout: "grid" }, { id: "legacy-trending", type: "trending" });
+  if (featuredSlug) out.push({ id: "legacy-featured", type: "featured", product_slug: featuredSlug, button_label: "" });
+  out.push({ id: "shop", type: "products", heading: "", layout: "grid", view_all: "" }, { id: "legacy-trending", type: "trending" });
   return out;
 }

@@ -2,7 +2,7 @@
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { ProductImage } from "@/components/shared/product-image";
@@ -30,7 +30,7 @@ function touchFirst(): boolean {
  * The products as a quiet numbered list (01, 02, ...). Pointing at or focusing a name brings its photo up beside the
  * list with a wipe; on a phone the photo stays in view above the list, the first tap shows a piece and the second opens it.
  */
-export function LuminaList({ products, heading, headingId }: { products: ProductCard[]; heading: string; headingId: string }) {
+export function LuminaList({ products, heading, headingId, more }: { products: ProductCard[]; heading: string; headingId: string; more?: ReactNode }) {
   const still = useReducedMotion() ?? false;
   const [active, setActive] = useState(0);
   if (products.length === 0) return null;
@@ -98,6 +98,7 @@ export function LuminaList({ products, heading, headingId }: { products: Product
           </ol>
         </div>
       </LazyMotion>
+      {more}
     </section>
   );
 }

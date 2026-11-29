@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
@@ -21,6 +22,8 @@ import (
 // PGStore keeps orders, payments and refunds in the commerce schema through the store's login.
 type PGStore struct {
 	Pool *pgxpool.Pool
+	// MediaBase is the media host checkout's line pictures are built from, as for the bag.
+	MediaBase string
 }
 
 func (s PGStore) inTx(ctx context.Context, fn func(q *dbq.Queries) error) error {
@@ -141,7 +144,7 @@ func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, er
 	}
 	out := make([]BagLine, 0, len(rows))
 	for _, r := range rows {
-		l := BagLine{ID: idOf(r.ID), VariantID: idOf(r.VariantID), Quantity: int(r.Quantity), Name: r.Name, SKU: r.Sku,
+		l := BagLine{ID: idOf(r.ID), VariantID: idOf(r.VariantID), Quantity: int(r.Quantity), Slug: r.Slug, Name: r.Name, SKU: r.Sku,
 			Size: r.Size, Colour: r.Colour, SellState: r.SellState, PricePaise: r.PricePaise, Available: int(r.Available),
 			BatchLeft: int(r.BatchLeft)}
 		if r.BatchID.Valid {
@@ -153,6 +156,13 @@ func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, er
 		if r.BatchDispatchBy.Valid {
 			d := r.BatchDispatchBy.Time
 			l.DispatchBy = &d
+		}
+		if r.ImageVariants != nil && r.ImageWidth != nil && r.ImageHeight != nil {
+			alt := ""
+			if r.ImageAlt != nil {
+				alt = *r.ImageAlt
+			}
+			l.Image = catalog.CardImage(s.MediaBase, alt, int(*r.ImageWidth), int(*r.ImageHeight), r.ImageVariants)
 		}
 		out = append(out, l)
 	}

@@ -75,6 +75,22 @@ func (q *Queries) FindJoinableProduct(ctx context.Context, slug string) (FindJoi
 	return i, err
 }
 
+const findSignupPage = `-- name: FindSignupPage :one
+SELECT ($1::text = 'home' OR EXISTS (
+    SELECT 1 FROM content_public.site_v1 s, jsonb_array_elements(COALESCE(s.payload->'pages'->'list', '[]'::jsonb)) p
+    WHERE p->>'slug' = $1::text AND COALESCE(p->>'hidden', 'false') <> 'true'
+))::boolean AS found
+`
+
+// A signup form's page: the home page, or a published page that is not hidden. Anything else is not a real page, so
+// nobody can label a person with a made up one.
+func (q *Queries) FindSignupPage(ctx context.Context, slug string) (bool, error) {
+	row := q.db.QueryRow(ctx, findSignupPage, slug)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const getCustomerByEmail = `-- name: GetCustomerByEmail :one
 SELECT id, phone, coalesce(email::text, '')::text AS email
 FROM commerce.customers
@@ -273,6 +289,33 @@ type LinkCustomerVisitorParams struct {
 func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisitorParams) error {
 	_, err := q.db.Exec(ctx, linkCustomerVisitor, arg.VisitorID, arg.CustomerID)
 	return err
+}
+
+const markCustomerSignup = `-- name: MarkCustomerSignup :one
+WITH before AS (
+    SELECT c.signup_page IS NULL AS first FROM commerce.customers c WHERE c.id = $2::uuid FOR UPDATE
+)
+UPDATE commerce.customers c
+SET contact_ok  = true,
+    signup_page = COALESCE(c.signup_page, $1::text),
+    signup_at   = COALESCE(c.signup_at, now())
+FROM before
+WHERE c.id = $2::uuid
+RETURNING before.first::boolean AS first
+`
+
+type MarkCustomerSignupParams struct {
+	Page string      `json:"page"`
+	ID   pgtype.UUID `json:"id"`
+}
+
+// A signup form's yes to every new batch. It agrees again (someone who once turned batch emails off and signs up now
+// means it); the first page and time stay. first is true when this was their first signup.
+func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) (bool, error) {
+	row := q.db.QueryRow(ctx, markCustomerSignup, arg.Page, arg.ID)
+	var first bool
+	err := row.Scan(&first)
+	return first, err
 }
 
 const markJoinToldOK = `-- name: MarkJoinToldOK :exec

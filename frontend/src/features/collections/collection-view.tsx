@@ -19,22 +19,32 @@ const TITLE = "font-luxe text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.98] font-li
 const BODY = "container-page pb-24";
 const COLUMNS = "mt-10 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12 xl:gap-16";
 
-type Props = { page: CollectionPage; query: CollectionQuery; collectionsLabel: string; notify?: NotifyWords };
+type Crumb = { label: string; href: string };
+
+type Props = {
+  page: CollectionPage;
+  query: CollectionQuery;
+  /** Where the page sits, after Home. A collection sits under the page of every collection. */
+  trail: Crumb[];
+  /** Where the next pages come from, for a page that is not a collection (the shop). */
+  source?: string;
+  notify?: NotifyWords;
+};
 
 /** A collection page: where it sits, its name, words and cover, then its pieces with their filters. */
-export function CollectionView({ page, query, collectionsLabel, notify = NOTIFY_DEFAULTS }: Props) {
+export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEFAULTS }: Props) {
   const { collection } = page;
   return (
     <>
       <header className={HEAD}>
         <div className="flex flex-col gap-6">
-          <Breadcrumb trail={[{ label: "Home", href: "/" }, { label: collectionsLabel, href: "/collections" }]} />
+          <Breadcrumb trail={[{ label: "Home", href: "/" }, ...trail]} />
           <HeadingRise as="h1" text={collection.name} immediate className={TITLE} />
           {collection.description ? (
             <Markdown text={collection.description} className="max-w-prose text-base leading-relaxed text-pretty text-muted-foreground" />
           ) : null}
           {/* While nothing in it can be reserved or bought, the collection has its own list. */}
-          {collection.can_join ? (
+          {collection.can_join && !source ? (
             <div className="w-full max-w-sm">
               <NotifyBlock list={{ kind: "collection", slug: collection.slug }} words={notify} />
             </div>
@@ -51,7 +61,7 @@ export function CollectionView({ page, query, collectionsLabel, notify = NOTIFY_
           </div>
         ) : null}
       </header>
-      <CollectionBrowser slug={collection.slug} initial={page} query={query} layout={{ body: BODY, columns: COLUMNS }} />
+      <CollectionBrowser slug={collection.slug} source={source} initial={page} query={query} layout={{ body: BODY, columns: COLUMNS }} />
     </>
   );
 }
