@@ -106,12 +106,17 @@ export function AddressForm({
   const [filled, setFilled] = useState("");
   // Where India Post lists the last pin code looked up, to warn (never block) when the chosen state is none of them.
   const [listed, setListed] = useState<{ pincode: string; states: string[] } | null>(null);
+  // A pin code nobody knows: the shopper is told to fill the city and state themselves.
+  const [unknown, setUnknown] = useState("");
   const setPin = (v: string) => {
     set("pincode", v);
     const pin = v.trim();
     if (!/^[1-9][0-9]{5}$/.test(pin)) return;
     void fetch(`/api/pincodes/${pin}`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ pincode: string; city: string; state_code: string; state_codes?: string[] }>) : null))
+      .then((r) => {
+        if (r.status === 404) setUnknown(pin);
+        return r.ok ? (r.json() as Promise<{ pincode: string; city: string; state_code: string; state_codes?: string[] }>) : null;
+      })
       .then((place) => {
         if (!place || !states.some((st) => st.code === place.state_code)) return;
         setValues((s) => {
@@ -129,7 +134,9 @@ export function AddressForm({
   const elsewhere = listed && listed.pincode === values.pincode.trim() && values.state_code && !listed.states.includes(values.state_code) ? listed.states[0] : "";
   const pinHint = elsewhere
     ? `This pin code is usually in ${states.find((st) => st.code === elsewhere)?.name ?? "another state"}. Please check it or the state.`
-    : "Fills in the city and state.";
+    : unknown && unknown === values.pincode.trim()
+      ? "We could not find this pin code. Please type the city and choose the state."
+      : "Fills in the city and state.";
 
   const save = async () => {
     setPending(true);
