@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/pincode"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
@@ -43,6 +44,17 @@ var states = map[string]string{
 	"24": "Gujarat", "26": "Dadra and Nagar Haveli and Daman and Diu", "27": "Maharashtra", "29": "Karnataka",
 	"30": "Goa", "31": "Lakshadweep", "32": "Kerala", "33": "Tamil Nadu", "34": "Puducherry",
 	"35": "Andaman and Nicobar Islands", "36": "Telangana", "37": "Andhra Pradesh", "38": "Ladakh",
+}
+
+// StateCodeOf is the GST state code of a state's name ("Andaman & Nicobar Islands" gives "35"), or "" when unknown.
+func StateCodeOf(name string) string {
+	n := strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(name, "&", "and")), " "))
+	for code, s := range states {
+		if strings.ToLower(s) == n {
+			return code
+		}
+	}
+	return ""
 }
 
 // State is one choice in the address form's state list.
@@ -144,6 +156,9 @@ func (in AddressInput) clean() (Address, error) {
 	}
 	if _, ok := states[a.StateCode]; !ok {
 		bad["state_code"] = "Please choose the state."
+	} else if p, ok := pincode.Local(a.Pincode); ok && bad["pincode"] == "" && !p.In(a.StateCode) {
+		// India Post's list says this pin code is in another state; a pin code it does not know is let through.
+		bad["pincode"] = "This pin code is in " + states[p.State()] + ". Please check the pin code or the state."
 	}
 	if a.GSTIN != "" {
 		switch {

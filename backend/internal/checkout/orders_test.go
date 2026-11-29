@@ -42,6 +42,7 @@ func TestAddressClean(t *testing.T) {
 		{"not English letters", func(i *AddressInput) { i.City = "पुणे" }, "city"},
 		{"bad pin code", func(i *AddressInput) { i.Pincode = "011001" }, "pincode"},
 		{"unknown state", func(i *AddressInput) { i.StateCode = "99" }, "state_code"},
+		{"pin code of another state", func(i *AddressInput) { i.Pincode = "110001" }, "pincode"},
 		{"GSTIN of another state", func(i *AddressInput) { i.GSTIN = "07ABCDE1234F1Z5" }, "gstin"},
 		{"short GSTIN", func(i *AddressInput) { i.GSTIN = "27ABC" }, "gstin"},
 		{"bad phone", func(i *AddressInput) { i.Phone = "555" }, "phone"},
