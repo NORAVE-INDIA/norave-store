@@ -31,7 +31,7 @@ type fakeStore struct {
 
 func newFake() *fakeStore {
 	return &fakeStore{
-		lists:  map[string]List{"product/open": {ID: "p1", Open: true}, "product/shut": {ID: "p2", Open: false}, "collection/c": {ID: "c1", Open: true},
+		lists: map[string]List{"product/open": {ID: "p1", Open: true}, "product/shut": {ID: "p2", Open: false}, "collection/c": {ID: "c1", Open: true},
 			"signup/home": {Open: true}, "signup/about": {Open: true}},
 		people: map[string]Person{}, tokens: map[string]string{}, joins: map[string]bool{}, links: map[string]string{},
 		visits: map[string]bool{"11111111-1111-4111-8111-111111111111": true},
