@@ -166,6 +166,10 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3
       - run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
       - uses: docker/setup-buildx-action@v4
+        with:
+          # On the Mac, build with Docker itself: base images stay between builds instead of being
+          # downloaded into a throwaway builder every time. GitHub's servers keep the cached builder.
+          driver: ${{ runner.environment == 'github-hosted' && 'docker-container' || 'docker' }}
 
       - name: Build and push the API image
         if: needs.changes.outputs.backend == 'true'
@@ -176,7 +180,7 @@ jobs:
           push: true
           tags: ${{ env.IMAGES }}/store-api:${{ env.TAG }}
           build-args: VERSION=${{ env.TAG }}
-          cache-from: type=gha,scope=store-api
+          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=store-api' || '' }}
           cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-api' || '' }}
 
       - name: Build and push the website image
@@ -191,7 +195,7 @@ jobs:
             NEXT_PUBLIC_SITE_URL=${{ env.PUBLIC_URL }}
             NEXT_PUBLIC_API_URL=${{ env.PUBLIC_URL }}
             NEXT_PUBLIC_MEDIA_BASE_URL=${{ env.MEDIA_URL }}
-          cache-from: type=gha,scope=store-web
+          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=store-web' || '' }}
           cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-web' || '' }}
 
       - name: Run database migrations
@@ -284,6 +288,10 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3
       - run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
       - uses: docker/setup-buildx-action@v4
+        with:
+          # On the Mac, build with Docker itself: base images stay between builds instead of being
+          # downloaded into a throwaway builder every time. GitHub's servers keep the cached builder.
+          driver: ${{ runner.environment == 'github-hosted' && 'docker-container' || 'docker' }}
 
       - name: Build and push the API image
         uses: docker/build-push-action@v7
@@ -293,7 +301,7 @@ jobs:
           push: true
           tags: ${{ env.IMAGES }}/store-api:${{ env.TAG }}
           build-args: VERSION=${{ env.TAG }}
-          cache-from: type=gha,scope=store-api
+          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=store-api' || '' }}
           cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-api' || '' }}
 
       - name: Build and push the website image
@@ -307,7 +315,7 @@ jobs:
             NEXT_PUBLIC_SITE_URL=${{ env.PUBLIC_URL }}
             NEXT_PUBLIC_API_URL=${{ env.PUBLIC_URL }}
             NEXT_PUBLIC_MEDIA_BASE_URL=${{ env.MEDIA_URL }}
-          cache-from: type=gha,scope=store-web
+          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=store-web' || '' }}
           cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-web' || '' }}
 
       - name: Run database migrations
