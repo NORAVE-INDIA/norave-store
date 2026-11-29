@@ -506,11 +506,11 @@ func TestGoogleSignInKeepsThePhoto(t *testing.T) {
 
 func TestCodeMailWords(t *testing.T) {
 	m := codeMail("a@example.com", "482913")
-	if m.Subject != "Your NORAVE code: 482913" {
+	if m.Subject != "Your NORAVÉ code: 482913" {
 		t.Fatalf("subject %q", m.Subject)
 	}
 	for _, part := range []string{m.Text, m.HTML} {
-		for _, want := range []string{"Good to see you.", "482913", "ten minutes", "The House of Western Couture"} {
+		for _, want := range []string{"NORAVÉ", "Good to see you.", "482913", "ten minutes", "The House of Western Couture"} {
 			if !strings.Contains(part, want) {
 				t.Errorf("email lacks %q", want)
 			}
@@ -539,7 +539,7 @@ func TestSendThroughSMTPToTheStandInInbox(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	got := inbox.Messages()
-	if len(got) != 1 || got[0].To != "shopper@example.com" || got[0].Subject != "Your NORAVE code: 482913" || !strings.Contains(got[0].Text, "482913") {
+	if len(got) != 1 || got[0].To != "shopper@example.com" || got[0].Subject != "Your NORAVÉ code: 482913" || !strings.Contains(got[0].Text, "482913") {
 		t.Fatalf("inbox = %+v", got)
 	}
 }
@@ -550,5 +550,15 @@ func TestBuildMessageRefusesHeaderTricks(t *testing.T) {
 	}
 	if _, err := buildMessage("NORAVE <a@example.com>", Mail{To: "a@example.com", Subject: "x\nBcc: b@example.com"}); err == nil {
 		t.Fatal("a line break in the subject was taken")
+	}
+}
+
+func TestSenderNameWithAccentIsEncoded(t *testing.T) {
+	msg, err := buildMessage("NORAVÉ <a@example.com>", Mail{To: "b@example.com", Subject: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(msg), "From: =?utf-8?q?NORAV=C3=89?= <a@example.com>\r\n") {
+		t.Fatalf("sender header not encoded:\n%s", msg)
 	}
 }

@@ -4,12 +4,15 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 )
 
 func TestPlanOf(t *testing.T) {
 	now := time.Date(2026, 11, 19, 18, 0, 0, 0, time.UTC) // Thursday 11:30 PM IST
 	by := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
-	ready := BagLine{VariantID: "v1", Name: "Belt", Quantity: 2, SellState: "ready", PricePaise: 149900, Available: 5}
+	photo := &catalog.Image{Alt: "Belt on boards", Width: 4, Height: 5}
+	ready := BagLine{VariantID: "v1", Slug: "classic-belt", Image: photo, Name: "Belt", Quantity: 2, SellState: "ready", PricePaise: 149900, Available: 5}
 	pre := BagLine{VariantID: "v2", Name: "Boot", Quantity: 1, SellState: "preorder", PricePaise: 299900, BatchID: "b1", BatchNo: 1, DispatchBy: &by, BatchLeft: 3}
 
 	p, err := PlanOf([]BagLine{ready, pre, {VariantID: "v3", SellState: "notify", Quantity: 1, PricePaise: 100}}, DefaultWindow, now)
@@ -25,6 +28,10 @@ func TestPlanOf(t *testing.T) {
 	}
 	if p.Lines[1].Promise != "Batch 01, leaves us by 12 Dec 2026" || !p.Lines[1].Preorder || p.Lines[1].BatchID != "b1" {
 		t.Errorf("pre-order line %+v", p.Lines[1])
+	}
+	// Checkout shows each piece with its picture and a link to it; a piece without a picture has none.
+	if p.Lines[0].Slug != "classic-belt" || p.Lines[0].Image != photo || p.Lines[1].Image != nil {
+		t.Errorf("picture and link not carried: %+v", p.Lines)
 	}
 
 	more := ready

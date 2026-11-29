@@ -8,4 +8,10 @@ export const NOTIFY_DEFAULTS = {
   done: "You are on the list. We will tell you when it opens.",
 } as const;
 
+/** The signup section's own words when Mission Control leaves them empty: it is about every new batch, not one piece. */
+export const SIGNUP_DEFAULTS = {
+  button: "Notify me",
+  line: "We use this only to tell you when a new batch opens. Nothing else, and we remove it whenever you ask. You must be 18 or older. [How we keep your details](/pages/privacy).",
+} as const;
+
 export type NotifyWords = { button: string; line: string; done: string };

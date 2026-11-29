@@ -296,6 +296,18 @@ func TestDecodeNotice(t *testing.T) {
 	}
 }
 
+func TestDecodeCheckout(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"checkout":{"lede":"Three steps.","note2_title":"Free delivery","closing":"Each piece is numbered."}}`))
+	if err != nil || s.Checkout != (Checkout{Lede: "Three steps.", Note2Title: "Free delivery", Closing: "Each piece is numbered."}) {
+		t.Errorf("checkout = %+v, err %v", s.Checkout, err)
+	}
+	// Published before the words existed: empty strings, so the website uses its own words.
+	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || s.Checkout != (Checkout{}) {
+		t.Errorf("missing checkout = %+v, err %v", s.Checkout, err)
+	}
+}
+
 func TestDecodeNotify(t *testing.T) {
 	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"notify":{"button":"Tell me","line":"We **only** tell you.","done":"Done."}}`))
 	if err != nil || s.Notify != (Notify{Button: "Tell me", Line: "We **only** tell you.", Done: "Done."}) {

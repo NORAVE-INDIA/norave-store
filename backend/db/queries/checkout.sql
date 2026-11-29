@@ -10,20 +10,29 @@ JOIN commerce.customers c ON c.id = s.customer_id;
 
 -- name: CheckoutLines :many
 -- The account's bag with today's price, stock and selling state, plus what an order line keeps: the SKU, the batch a
--- Pre-order piece belongs to and the day it is promised by.
+-- Pre-order piece belongs to and the day it is promised by. The product's link and first picture show the piece on
+-- the checkout page, as in the bag.
 SELECT l.id, l.variant_id, l.quantity,
-       coalesce(p.name, '')::text AS name, coalesce(v.sku, '')::text AS sku,
+       coalesce(p.slug, '')::text AS slug, coalesce(p.name, '')::text AS name, coalesce(v.sku, '')::text AS sku,
        coalesce(v.size, '')::text AS size, coalesce(v.colour, '')::text AS colour,
        CASE WHEN p.sell_state = 'preorder' AND (b.product_id IS NULL OR NOT coalesce(b.taking, false)) THEN 'batch_closed'
             ELSE coalesce(p.sell_state, 'gone') END::text AS sell_state,
        coalesce(v.price_paise, 0)::bigint AS price_paise, coalesce(v.available, 0)::int AS available,
        b.id AS batch_id, b.number AS batch_number, b.dispatch_by AS batch_dispatch_by,
-       coalesce(b.pieces - b.held, 0)::int AS batch_left
+       coalesce(b.pieces - b.held, 0)::int AS batch_left,
+       img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.bags g
 JOIN commerce.bag_lines l ON l.bag_id = g.id
 LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
 LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
+LEFT JOIN LATERAL (
+    SELECT i.alt_text, i.width, i.height, i.variants
+    FROM catalog_public.product_images_v1 i
+    WHERE i.product_id = p.id
+    ORDER BY i.position
+    LIMIT 1
+) img ON true
 WHERE g.customer_id = sqlc.arg(customer_id)::uuid AND g.expires_at > now()
 ORDER BY l.added_at, l.id;
 
@@ -62,9 +71,9 @@ VALUES (
 RETURNING id;
 
 -- name: ReserveStock :one
--- Holds Ready to ship pieces for 15 minutes while the shopper pays.
+-- Holds Ready to ship pieces while the shopper pays, for checkout.HoldFor (the same hold the order carries).
 SELECT catalog.reserve_stock(sqlc.arg(order_id)::uuid, sqlc.arg(variant_id)::uuid, sqlc.arg(quantity)::int,
-                             sqlc.arg(session_key)::text, 15)::uuid AS reservation_id;
+                             sqlc.arg(session_key)::text, sqlc.arg(hold_minutes)::int)::uuid AS reservation_id;
 
 -- name: SetLineReservation :exec
 UPDATE commerce.order_lines SET reservation_id = sqlc.arg(reservation_id)::uuid WHERE id = sqlc.arg(id);
@@ -235,7 +244,9 @@ SELECT o.status, coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_
 FROM commerce.orders o
 WHERE o.id = sqlc.arg(id);
 
--- name: CountOpenOrders :one
--- Checkouts of one shopper still holding pieces, so one account cannot hold the whole stock.
-SELECT count(*)::int FROM commerce.orders
-WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now();
+-- name: OpenOrderHolds :many
+-- Checkouts of one shopper still holding pieces, the first to run out first, so one account cannot hold the whole
+-- stock and a new Pay can let the oldest go.
+SELECT id, hold_expires_at FROM commerce.orders
+WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now()
+ORDER BY hold_expires_at, id;

@@ -14,7 +14,7 @@ import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
 const MAX_BODY = 2_000;
 
 const bodySchema = z.object({
-  list: z.object({ kind: z.enum(["product", "collection"]), slug: z.string().regex(/^[a-z0-9-]{1,120}$/) }),
+  list: z.object({ kind: z.enum(["product", "collection", "signup"]), slug: z.string().regex(/^[a-z0-9-]{1,120}$/) }),
   contact: z.string().max(300).default(""),
   [HONEYPOT]: z.string().max(300).default(""),
   /** A signed in shopper also asked for emails about every new batch (the store API uses it only with a session). */

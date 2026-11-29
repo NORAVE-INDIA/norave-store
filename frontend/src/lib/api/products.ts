@@ -126,9 +126,12 @@ export const productDetailSchema = z.object({ product: productSchema });
 
 const SLUG = /^[a-z0-9-]{1,120}$/;
 
+/** How many live products one page of the list holds unless asked otherwise. */
+export const PRODUCTS_PAGE = 24;
+
 /** One page of live products: the first 24, or the page after the cursor. Throws ApiError on any failure. */
 export async function listProducts(opts: { cursor?: string; limit?: number } = {}): Promise<z.infer<typeof productListSchema>> {
-  const q = new URLSearchParams({ limit: String(opts.limit ?? 24) });
+  const q = new URLSearchParams({ limit: String(opts.limit ?? PRODUCTS_PAGE) });
   if (opts.cursor) q.set("cursor", opts.cursor);
   return apiGet(`/v1/products?${q}`, productListSchema);
 }

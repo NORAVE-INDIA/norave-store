@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,8 +32,13 @@ type fakeStore struct {
 	events    map[string]bool
 	paidSay   PaidResult
 	stale     []string
-	open      int
-	stuck     []Stuck
+	holds     []OpenHold
+	// keep lists checkouts CancelUnpaid cannot let go (money arriving for them).
+	keep map[string]bool
+	// gone lists checkouts another request let go a moment ago: CancelUnpaid finds them no longer open.
+	gone  map[string]bool
+	moved []string
+	stuck []Stuck
 }
 
 type fakePay struct {
@@ -84,6 +90,13 @@ func (f *fakeStore) CreateOrder(_ context.Context, o NewOrder) (OrderRef, error)
 	return ref, nil
 }
 func (f *fakeStore) CancelUnpaid(_ context.Context, id, _ string) (bool, error) {
+	if f.keep[id] {
+		return false, nil
+	}
+	if f.gone[id] {
+		f.moved = append(f.moved, id)
+		return false, nil
+	}
 	f.cancelled = append(f.cancelled, id)
 	for k, o := range f.orders {
 		if o.ID == id {
@@ -111,7 +124,15 @@ func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
 	}
 	return ErrNotFound
 }
-func (f *fakeStore) OpenOrders(context.Context, string) (int, error)              { return f.open, nil }
+func (f *fakeStore) OpenOrders(context.Context, string) ([]OpenHold, error) {
+	var out []OpenHold
+	for _, h := range f.holds {
+		if !slices.Contains(f.cancelled, h.OrderID) && !slices.Contains(f.moved, h.OrderID) {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
 func (f *fakeStore) ClaimRefund(context.Context, string, time.Time) (bool, error) { return true, nil }
 func (f *fakeStore) Payable(_ context.Context, prov string, amount int64) (bool, error) {
 	p, ok := f.payments[prov]

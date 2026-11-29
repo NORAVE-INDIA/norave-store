@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -260,7 +262,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrStartOver):
 		httpapi.Error(w, r, http.StatusConflict, "START_OVER", "This checkout ran out of time. Please check your bag and pay again.", nil)
 	case errors.Is(err, ErrTooManyOpen):
-		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", "You have checkouts still open. Finish one, or try again in a few minutes.", nil)
+		msg, fields := tooManyOpen(err, time.Now())
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", msg, fields)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
 	case err != nil:
@@ -269,4 +272,19 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		w.Header().Set("Cache-Control", "no-store")
 		httpapi.JSON(w, http.StatusOK, v)
 	}
+}
+
+// tooManyOpen says when the shopper can pay again: the moment their first open checkout lets its pieces go. The
+// seconds left go in retry_in, so the page counts down on its own clock and never trusts the two clocks to agree.
+func tooManyOpen(err error, now time.Time) (string, map[string]string) {
+	var t TooManyOpen
+	if !errors.As(err, &t) || t.FreeAt.IsZero() {
+		return "You have checkouts still open. Please try again in a few minutes.", nil
+	}
+	left := int(math.Ceil(t.FreeAt.Sub(now).Seconds()))
+	if left < 1 {
+		left = 1
+	}
+	return "You have checkouts still open. You can try again at " + t.FreeAt.In(ist).Format("3:04 PM") + " IST.",
+		map[string]string{"retry_in": strconv.Itoa(left)}
 }

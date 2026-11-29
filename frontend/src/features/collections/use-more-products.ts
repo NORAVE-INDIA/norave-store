@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { track } from "@/lib/analytics/track";
 import { type CollectionQuery, PAGE_SIZE, queryString } from "@/lib/api/collection-query";
 import { type CollectionPage, morePageSchema } from "@/lib/api/collections";
 import type { ProductCard } from "@/lib/api/products";
@@ -27,7 +28,7 @@ const AHEAD = "800px 0px";
  * Show more. New picks bring a new first page from the server, and the list starts again from it. Every state here
  * belongs to one first page, so an answer for the old picks never blocks or changes the new list.
  */
-export function useMoreProducts(slug: string, initial: CollectionPage, query: CollectionQuery): MoreState {
+export function useMoreProducts(source: string, initial: CollectionPage, query: CollectionQuery): MoreState {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingFor, setLoadingFor] = useState<CollectionPage | null>(null);
   const [failedFor, setFailedFor] = useState<CollectionPage | null>(null);
@@ -51,7 +52,7 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
     busy.current = from;
     setLoadingFor(from);
     try {
-      const res = await fetch(`/api/collections/${slug}?${queryString(query, { cursor: after, limit: PAGE_SIZE })}`, {
+      const res = await fetch(`${source}?${queryString(query, { cursor: after, limit: PAGE_SIZE })}`, {
         headers: { accept: "application/json" },
       });
       if (!res.ok) throw new Error(`The next page answered ${res.status}`);
@@ -59,7 +60,10 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
       // The picks changed while this page was on its way: its cards belong to the old list.
       if (latest.current.initial !== from) return;
       const seen = new Set(have.map((p) => p.slug));
-      setLoaded({ from, products: [...have, ...page.products.filter((p) => !seen.has(p.slug))], cursor: page.next_cursor, total: page.total });
+      const next = [...have, ...page.products.filter((p) => !seen.has(p.slug))];
+      setLoaded({ from, products: next, cursor: page.next_cursor, total: page.total });
+      // The shop page and a collection share this list; the event's page tells them apart.
+      track("load_more", { slug: from.collection.slug, shown: next.length });
       setFailedFor(null);
     } catch {
       if (latest.current.initial === from) setFailedFor(from);
@@ -67,7 +71,7 @@ export function useMoreProducts(slug: string, initial: CollectionPage, query: Co
       if (busy.current === from) busy.current = null;
       setLoadingFor((now) => (now === from ? null : now));
     }
-  }, [slug, query]);
+  }, [source, query]);
 
   const loadRef = useRef(loadMore);
   useEffect(() => {

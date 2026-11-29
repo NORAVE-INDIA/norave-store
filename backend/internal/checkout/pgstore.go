@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
@@ -21,6 +22,8 @@ import (
 // PGStore keeps orders, payments and refunds in the commerce schema through the store's login.
 type PGStore struct {
 	Pool *pgxpool.Pool
+	// MediaBase is the media host checkout's line pictures are built from, as for the bag.
+	MediaBase string
 }
 
 func (s PGStore) inTx(ctx context.Context, fn func(q *dbq.Queries) error) error {
@@ -141,7 +144,7 @@ func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, er
 	}
 	out := make([]BagLine, 0, len(rows))
 	for _, r := range rows {
-		l := BagLine{ID: idOf(r.ID), VariantID: idOf(r.VariantID), Quantity: int(r.Quantity), Name: r.Name, SKU: r.Sku,
+		l := BagLine{ID: idOf(r.ID), VariantID: idOf(r.VariantID), Quantity: int(r.Quantity), Slug: r.Slug, Name: r.Name, SKU: r.Sku,
 			Size: r.Size, Colour: r.Colour, SellState: r.SellState, PricePaise: r.PricePaise, Available: int(r.Available),
 			BatchLeft: int(r.BatchLeft)}
 		if r.BatchID.Valid {
@@ -153,6 +156,13 @@ func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, er
 		if r.BatchDispatchBy.Valid {
 			d := r.BatchDispatchBy.Time
 			l.DispatchBy = &d
+		}
+		if r.ImageVariants != nil && r.ImageWidth != nil && r.ImageHeight != nil {
+			alt := ""
+			if r.ImageAlt != nil {
+				alt = *r.ImageAlt
+			}
+			l.Image = catalog.CardImage(s.MediaBase, alt, int(*r.ImageWidth), int(*r.ImageHeight), r.ImageVariants)
 		}
 		out = append(out, l)
 	}
@@ -218,7 +228,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 				continue
 			}
 			res, err := q.ReserveStock(ctx, dbq.ReserveStockParams{OrderID: row.ID, VariantID: uid(l.VariantID),
-				Quantity: int32(l.Quantity), SessionKey: o.SessionKey}) //nolint:gosec // 1 to 10, checked by the bag and the database
+				Quantity: int32(l.Quantity), SessionKey: o.SessionKey, HoldMinutes: int32(HoldFor / time.Minute)}) //nolint:gosec // 1 to 10, checked by the bag and the database
 			if err != nil {
 				if dbCode(err) != "" {
 					return ErrBagChanged
@@ -315,12 +325,16 @@ func (s PGStore) Payable(ctx context.Context, providerOrderID string, amount int
 }
 
 // OpenOrders implements Store.
-func (s PGStore) OpenOrders(ctx context.Context, customerID string) (int, error) {
-	n, err := s.q().CountOpenOrders(ctx, uid(customerID))
+func (s PGStore) OpenOrders(ctx context.Context, customerID string) ([]OpenHold, error) {
+	rows, err := s.q().OpenOrderHolds(ctx, uid(customerID))
 	if err != nil {
-		return 0, fmt.Errorf("count open checkouts: %w", err)
+		return nil, fmt.Errorf("read open checkouts: %w", err)
 	}
-	return int(n), nil
+	out := make([]OpenHold, len(rows))
+	for i, r := range rows {
+		out[i] = OpenHold{OrderID: idOf(r.ID), Until: r.HoldExpiresAt.Time}
+	}
+	return out, nil
 }
 
 // AddPayment implements Store.

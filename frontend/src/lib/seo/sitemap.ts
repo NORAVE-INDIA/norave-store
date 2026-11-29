@@ -37,6 +37,7 @@ export function buildSitemapEntries(input: {
   const collections = input.collectionSlugs ?? [];
   if (collections.length > 0) urls.push(`${base}/collections`);
   for (const slug of collections) urls.push(`${base}/collections/${slug}`);
+  if (input.slugs.length > 0) urls.push(`${base}/shop`);
   for (const slug of input.slugs) urls.push(`${base}/products/${slug}`);
   for (const slug of input.pageSlugs ?? []) urls.push(`${base}/pages/${slug}`);
   return urls.map((url) => ({ url }));

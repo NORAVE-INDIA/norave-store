@@ -143,7 +143,8 @@ export function NotifyJoin({ list, button, done, children }: Props) {
               <button type="button" disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
                 {button}
               </button>
-              {signedIn && !token ? (
+              {/* A signup is already a yes to every new batch, so it needs no box. */}
+              {signedIn && !token && list.kind !== "signup" ? (
                 <BatchEmailsBox
                   checked={batchEmails}
                   onChange={setBatchEmails}

@@ -42,15 +42,14 @@ describe("theme", () => {
     expect(document.documentElement.dataset.themePref).toBe("system");
   });
 
-  it("script ignores a saved choice and follows the device", () => {
+  it("script applies a saved choice over the device", () => {
     setDeviceDark(true);
     document.cookie = `${THEME_COOKIE}=light; Path=/`;
     runScript();
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(document.documentElement.dataset.themePref).toBe("system");
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 
-  it("script follows the device when it changes", () => {
+  it("script follows the device when it changes, while no choice is saved", () => {
     runScript();
     expect(document.documentElement.dataset.theme).toBe("light");
     // The device switches to dark: the script's own listener applies it.

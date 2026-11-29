@@ -186,8 +186,8 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		lines = append(lines, strings.Join(nonEmpty(l.Name, about, piece, l.Promise, rupees(l.Total)), "\n"))
 	}
 
-	text := "NORAVE\n\n" + title + "\n\n" + lead + "\n\nOrder " + o.Number + "\n\n" + strings.Join(lines, "\n\n") +
-		"\n\nTotal paid " + rupees(o.Total) + "\n\n" + button + ": " + link + "\n\nWith warm regards,\nNORAVE\nThe House of Western Couture\n"
+	text := "◆\nNORAVÉ\n\n" + title + "\n\n" + lead + "\n\nOrder " + o.Number + "\n\n" + strings.Join(lines, "\n\n") +
+		"\n\nTotal paid " + rupees(o.Total) + "\n\n" + button + ": " + link + "\n\nWith warm regards,\nNORAVÉ\nThe House of Western Couture\n"
 
 	const sans = `font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;`
 	var rows strings.Builder
@@ -207,7 +207,8 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		`<meta name="color-scheme" content="light"><title>` + html.EscapeString(subject) + `</title></head>` +
 		`<body style="margin:0;padding:0;background:#ffffff;color:#000000">` +
 		`<div style="max-width:480px;margin:0 auto;padding:48px 24px;font-family:Georgia,'Times New Roman',serif">` +
-		`<p style="margin:0 0 40px;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVE</p>` +
+		`<p style="margin:0 0 10px;text-align:center;font-size:10px;line-height:1">&#9670;</p>` +
+		`<p style="margin:0 0 40px;padding-left:0.42em;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVÉ</p>` +
 		`<div style="border-top:1px solid #000000;width:32px;margin:0 auto 40px"></div>` +
 		`<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">` + html.EscapeString(title) + `</p>` +
 		`<p style="margin:0 0 32px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">` + html.EscapeString(lead) + `</p>` +
@@ -216,7 +217,7 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		`<tr><td style="padding:16px 0;border-top:1px solid #000000;` + sans + `font-size:15px">Total paid <span style="float:right">` + html.EscapeString(rupees(o.Total)) + `</span></td></tr></table>` +
 		`<p style="margin:32px 0 48px;text-align:center"><a href="` + html.EscapeString(link) + `" style="` + sans + `display:inline-block;padding:14px 28px;background:#000000;color:#ffffff;text-decoration:none;font-size:11px;letter-spacing:0.2em;text-transform:uppercase">` + html.EscapeString(button) + `</a></p>` +
 		`<div style="border-top:1px solid #e5e5e5;margin:0 0 24px"></div>` +
-		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVE, The House of Western Couture</p>` +
+		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVÉ, The House of Western Couture</p>` +
 		`</div></body></html>`
 	return Letter{To: to, Subject: subject, Text: text, HTML: body}
 }
