@@ -55,6 +55,9 @@ FROM (SELECT DISTINCT ON (order_id, kind) order_id, kind, status, at
 JOIN commerce.orders o ON o.id = e.order_id
 WHERE e.status = 'failed' AND e.at < sqlc.arg(before)::timestamptz
   AND o.status = CASE e.kind WHEN 'delivered' THEN 'delivered' WHEN 'address' THEN 'paid' ELSE 'shipped' END
-  AND (SELECT count(*) FROM commerce.order_emails f WHERE f.order_id = e.order_id AND f.kind = e.kind AND f.status = 'failed') < 3
+  -- Only failures since the order last changed count, so a second address or tracking change gets its own 3 tries;
+  -- 9 failures in all is the ceiling, so an order that keeps changing is never tried on and on.
+  AND (SELECT count(*) FILTER (WHERE f.at >= o.updated_at) < 3 AND count(*) < 9
+       FROM commerce.order_emails f WHERE f.order_id = e.order_id AND f.kind = e.kind AND f.status = 'failed')
 ORDER BY e.at
 LIMIT 20;

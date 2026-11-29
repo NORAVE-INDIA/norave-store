@@ -14,9 +14,9 @@ func TestDBFailedDispatchEmailIsTriedThreeTimesAtMost(t *testing.T) {
 	ctx := context.Background()
 	email := r.tag + "-mail@example.invalid"
 	order := r.q(t, r.storeMg, `INSERT INTO commerce.orders (email, status, subtotal_paise, total_paise, is_test, paid_at, pay_engine, pay_mode,
-	    ship_name, ship_phone, ship_line1, ship_city, ship_state_code, ship_pincode, courier, awb, shipped_at)
+	    ship_name, ship_phone, ship_line1, ship_city, ship_state_code, ship_pincode, courier, awb, shipped_at, updated_at)
 	  VALUES ($1, 'shipped', 149900, 149900, true, now(), 'simulator', 'test', 'Test Shopper', '+919876543210', '1 Test Road',
-	    'Test City', '07', '110001', 'Shiprocket', $2, now()) RETURNING id::text`, email, "T"+hexRand(5))
+	    'Test City', '07', '110001', 'Shiprocket', $2, now() - interval '3 hours', now() - interval '3 hours') RETURNING id::text`, email, "T"+hexRand(5))
 	if _, err := r.storeMg.Exec(ctx, `INSERT INTO commerce.order_emails (order_id, kind, status, at) VALUES ($1::uuid, 'shipped', 'failed', now() - interval '2 hours')`, order); err != nil {
 		t.Fatal(err)
 	}
@@ -52,5 +52,16 @@ func TestDBFailedDispatchEmailIsTriedThreeTimesAtMost(t *testing.T) {
 	resend(now.Add(6 * time.Hour))
 	if tries != 2 {
 		t.Fatalf("the delivered email went to a shipped order")
+	}
+
+	// The order changes again (a new address or tracking number): that change gets its own 3 tries.
+	if _, err := r.storeMg.Exec(ctx, `UPDATE commerce.orders SET courier = courier WHERE id = $1::uuid`, order); err != nil {
+		t.Fatal(err)
+	}
+	for h := 8; h <= 14; h += 2 {
+		resend(now.Add(time.Duration(h) * time.Hour))
+	}
+	if tries != 5 {
+		t.Fatalf("after a new change, sent again %d times in all, want 5 (3 more)", tries)
 	}
 }
