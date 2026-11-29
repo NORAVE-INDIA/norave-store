@@ -37,7 +37,7 @@ func originLock(secret string) func(http.Handler) http.Handler {
 			}
 			got := []byte(r.Header.Get(OriginHeader))
 			if subtle.ConstantTimeCompare(got, want) != 1 {
-				Error(w, r, http.StatusForbidden, "DIRECT_ACCESS_REFUSED", "This address only answers through the NORAVE website.", nil)
+				Error(w, r, http.StatusForbidden, "DIRECT_ACCESS_REFUSED", "This address only answers through the NORAVÉ website.", nil)
 				return
 			}
 			next.ServeHTTP(w, r)

@@ -6,10 +6,12 @@ import { Suspense } from "react";
 import { RetryButton } from "@/components/layout/retry-button";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OrderReceipt } from "@/features/checkout/order-receipt";
 import { OrderView } from "@/features/checkout/order-view";
 import { CheckoutSkeleton } from "@/features/checkout/skeletons";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ORDER_NUMBER, orderPageSchema } from "@/lib/api/checkout";
+import { loadSite } from "@/lib/api/site";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -61,6 +63,10 @@ async function OrderBody({ params, searchParams }: Props) {
   if (!order.success) notFound();
   const o = order.data;
   const confirmed = placed && !o.refund;
+  // Order confirmed prints a receipt with the brand's name from Mission Control; no name, no printer.
+  const site = confirmed ? await loadSite() : null;
+  const brand = site?.state === "ready" ? site.site.brand.name.trim() : "";
+  const tagline = site?.state === "ready" ? site.site.brand.tagline : "";
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
@@ -74,17 +80,33 @@ async function OrderBody({ params, searchParams }: Props) {
           </p>
         ) : null}
       </div>
+      {confirmed && brand ? (
+        <div className="mx-auto mt-8 w-full max-w-md md:mt-10">
+          <OrderReceipt order={o} brand={brand} tagline={tagline} />
+          <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
+            <Link href="/account#orders" className={TEXT_BUTTON}>
+              All your orders
+            </Link>
+            <Link href="/" className={TEXT_BUTTON}>
+              Keep shopping
+            </Link>
+          </div>
+        </div>
+      ) : null}
       <div className="mt-10 md:mt-14">
         <OrderView order={o} />
       </div>
-      <div className="mt-12 flex flex-wrap gap-x-8">
-        <Link href="/account#orders" className={TEXT_BUTTON}>
-          All your orders
-        </Link>
-        <Link href="/" className={TEXT_BUTTON}>
-          Keep shopping
-        </Link>
-      </div>
+      {/* Order confirmed already has these under the receipt. */}
+      {confirmed && brand ? null : (
+        <div className="mt-12 flex flex-wrap gap-x-8">
+          <Link href="/account#orders" className={TEXT_BUTTON}>
+            All your orders
+          </Link>
+          <Link href="/" className={TEXT_BUTTON}>
+            Keep shopping
+          </Link>
+        </div>
+      )}
     </section>
   );
 }
