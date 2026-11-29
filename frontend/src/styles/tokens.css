@@ -31,6 +31,18 @@
   /* The house hat in 3D: black grained leather with a tan band. */
   --hat-felt: #161412;
   --hat-band: #6b4a2b;
+
+  /* The receipt printer on Order confirmed: a graphite object, the same in both themes, so only set here. */
+  --printer-body: #45494a;
+  --printer-body-dark: #1b1f20;
+  --printer-steel: #62676a;
+  --printer-shadow: #0e1213;
+  --printer-paper: #f3f2ec;
+  --printer-ink: #111111;
+  --printer-label: #eef2f0;
+  --printer-muted: #b4b8b9;
+  --printer-light: #5cc463;
+  --printer-busy: #f0b44c;
 }
 
 :root[data-theme="dark"] {
