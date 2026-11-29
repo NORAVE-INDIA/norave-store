@@ -8,8 +8,9 @@ import (
 )
 
 func TestLocal(t *testing.T) {
-	// The city a shopper writes, not the district: Hyderabad for Gachibowli, Noida for Gautam Buddha Nagar.
-	for pin, city := range map[string]string{"110001": "Delhi", "500032": "Hyderabad", "201301": "Noida", "176042": "Hamirpur"} {
+	// The town a shopper writes, not the district: Hyderabad for Gachibowli, Noida for Gautam Buddha Nagar, and a
+	// village pin code's one sub office (Walajabad, not Kancheepuram).
+	for pin, city := range map[string]string{"110001": "Delhi", "500032": "Hyderabad", "201301": "Noida", "631605": "Walajabad"} {
 		if p, ok := Local(pin); !ok || p.City != city {
 			t.Errorf("%s = %+v %v, want %s", pin, p, ok, city)
 		}
@@ -32,16 +33,16 @@ func TestBackup(t *testing.T) {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		_, _ = w.Write([]byte(`[{"Status":"Success","PostOffice":[{"District":"New Town","State":"Punjab"}]}]`))
+		_, _ = w.Write([]byte(`[{"Status":"Success","PostOffice":[{"District":"New Town","State":"Kerala"}]}]`))
 	}))
 	defer srv.Close()
-	code := func(name string) string { return map[string]string{"Punjab": "03"}[name] }
+	code := func(name string) string { return map[string]string{"Kerala": "32"}[name] }
 	f := &Finder{Client: srv.Client(), BackupURL: srv.URL + "/", StateCode: code}
 	ctx := context.Background()
 	if p, ok := f.Find(ctx, "110001"); !ok || p.City != "Delhi" || calls != 0 {
 		t.Fatalf("a listed pin code asked the backup: %+v %v calls=%d", p, ok, calls)
 	}
-	if p, ok := f.Find(ctx, "199999"); !ok || p.City != "New Town" || p.State() != "03" {
+	if p, ok := f.Find(ctx, "199999"); !ok || p.City != "New Town" || p.State() != "32" {
 		t.Fatalf("backup answer %+v %v", p, ok)
 	}
 	fail = true
