@@ -16,7 +16,9 @@ import * as React from "react";
   appears and disappears.
 
   Lines use a tiny markup, one string per paper line:
-    "# TEXT"         bold, centred (a heading)
+    "# TEXT"         the wordmark: centred, the wordmark face with its wide tracking
+    "~ text"         centred italic display face (a title)
+    "@ TEXT"         centred small spaced label in grey (a section name)
     "^ text"         centred
     "left | right"   two columns, the right one flush right
     "* left | right" the same in bold (a total)
@@ -39,6 +41,8 @@ export interface ThermalPrinterProps {
   speed?: number;
   /** Seconds after printing before the slip tears off on its own. 0 keeps it until TEAR. */
   autoTear?: number;
+  /** Called when a slip is torn off, with the lines that were on it. */
+  onTear?: (lines: string[]) => void;
   /** Print the slip again after it has been torn off. */
   reprint?: boolean;
   reprintDelay?: number;
@@ -48,19 +52,24 @@ export interface ThermalPrinterProps {
   className?: string;
 }
 
-type Row =
-  | { k: "text"; left: string; right: string; align: "left" | "center"; bold: boolean; src: string }
+export type Face = "body" | "wordmark" | "title" | "label";
+export type Row =
+  | { k: "text"; left: string; right: string; align: "left" | "center"; bold: boolean; face: Face; src: string }
   | { k: "rule"; src: string }
   | { k: "dash"; src: string }
   | { k: "blank"; src: string };
 
-function parseLine(src: string): Row {
+/** One paper line of the markup above, parsed. Shared with the receipt image so both read the lines the same way. */
+export function parseLine(src: string): Row {
   const t = src.trim();
   if (t === "=") return { k: "rule", src };
   if (t === "-") return { k: "dash", src };
   if (t === "") return { k: "blank", src };
-  if (t.startsWith("#")) return { k: "text", left: t.replace(/^#\s*/, ""), right: "", align: "center", bold: true, src };
-  if (t.startsWith("^")) return { k: "text", left: t.replace(/^\^\s*/, ""), right: "", align: "center", bold: false, src };
+  const centred = (mark: string, face: Face, bold = false): Row => ({ k: "text", left: t.slice(mark.length).trim(), right: "", align: "center", bold, face, src });
+  if (t.startsWith("#")) return centred("#", "wordmark");
+  if (t.startsWith("~")) return centred("~", "title");
+  if (t.startsWith("@")) return centred("@", "label");
+  if (t.startsWith("^")) return centred("^", "body");
   let s = src;
   let bold = false;
   if (t.startsWith("*")) {
@@ -68,8 +77,8 @@ function parseLine(src: string): Row {
     s = src.replace(/^\s*\*\s*/, "");
   }
   const bar = s.indexOf("|");
-  if (bar >= 0) return { k: "text", left: s.slice(0, bar).replace(/\s+$/, ""), right: s.slice(bar + 1).trim(), align: "left", bold, src };
-  return { k: "text", left: s.replace(/\s+$/, ""), right: "", align: "left", bold, src };
+  if (bar >= 0) return { k: "text", left: s.slice(0, bar).replace(/\s+$/, ""), right: s.slice(bar + 1).trim(), align: "left", bold, face: "body", src };
+  return { k: "text", left: s.replace(/\s+$/, ""), right: "", align: "left", bold, face: "body", src };
 }
 
 /* Geometry, in units of an 824 wide printer body. */
@@ -97,6 +106,12 @@ const MUTED = "var(--printer-muted)";
 const ACCENT = "var(--printer-light)";
 const BUSY = "var(--printer-busy)";
 const FONT = "var(--font-body)";
+const FACES: Record<Face, { family: string; size: number; weight: number; tracking: string; italic?: boolean; upper?: boolean; muted?: boolean }> = {
+  body: { family: FONT, size: 27, weight: 400, tracking: "0.01em" },
+  wordmark: { family: "var(--font-wordmark)", size: 40, weight: 400, tracking: "var(--tracking-wordmark)", upper: true },
+  title: { family: "var(--font-display)", size: 33, weight: 400, tracking: "0.01em", italic: true },
+  label: { family: FONT, size: 19, weight: 500, tracking: "var(--tracking-label)", upper: true, muted: true },
+};
 const mix = (a: string, pct: number, b: string) => `color-mix(in srgb, ${a} ${pct}%, ${b})`;
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -192,6 +207,7 @@ export function ThermalPrinter({
   autoTear = 0,
   reprint = true,
   reprintDelay = 1.2,
+  onTear,
   width = 460,
   ariaLabel = "Receipt printer",
   className,
@@ -209,9 +225,9 @@ export function ThermalPrinter({
   // What the render draws: a copy of the clock's items and falling slip, refreshed whenever they change.
   const [snap, setSnap] = React.useState<{ items: Item[]; fall: Fall | null }>({ items: [], fall: null });
 
-  const optsRef = React.useRef({ lines, speed, autoTear, reprint, reprintDelay, reduced });
+  const optsRef = React.useRef({ lines, speed, autoTear, reprint, reprintDelay, reduced, onTear });
   React.useEffect(() => {
-    optsRef.current = { lines, speed, autoTear, reprint, reprintDelay, reduced };
+    optsRef.current = { lines, speed, autoTear, reprint, reprintDelay, reduced, onTear };
   });
 
   const S = React.useRef({
@@ -288,6 +304,7 @@ export function ThermalPrinter({
     s.items = [];
     s.reprintAt = o.reprint ? s.clk + Math.max(0, o.reprintDelay) : -1;
     bump();
+    o.onTear?.(o.lines);
   }, [bump]);
 
   // Follow the container's size.
@@ -461,19 +478,22 @@ export function ThermalPrinter({
           <div style={{ width: "100%", height: Math.max(1, 1.6 * u), backgroundImage: `repeating-linear-gradient(90deg, ${dashInk} 0 ${px(4.5)}, transparent ${px(4.5)} ${px(7.2)})` }} />
         </div>
       );
+    const f = FACES[r.face];
     return (
       <div
         key={it.id}
         style={{
           ...base,
           justifyContent: r.align === "center" ? "center" : "space-between",
-          fontFamily: FONT,
-          fontVariantNumeric: "tabular-nums",
-          fontSize: px(29),
+          fontFamily: f.family,
+          fontStyle: f.italic ? "italic" : "normal",
+          textTransform: f.upper ? "uppercase" : "none",
+          fontVariantNumeric: "tabular-nums lining-nums",
+          fontSize: px(r.bold ? f.size + 2 : f.size),
           lineHeight: 1,
-          fontWeight: r.bold ? 700 : 400,
-          letterSpacing: r.bold ? "0.06em" : "0.01em",
-          color: r.bold ? INK : mix(INK, 86, PAPER),
+          fontWeight: r.bold ? 600 : f.weight,
+          letterSpacing: r.bold ? "0.08em" : f.tracking,
+          color: f.muted ? mix(INK, 55, PAPER) : r.bold || r.face !== "body" ? INK : mix(INK, 82, PAPER),
           whiteSpace: "pre",
           gap: px(17),
         }}

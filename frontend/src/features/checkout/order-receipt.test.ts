@@ -13,12 +13,14 @@ const order = {
 
 describe("receiptLines", () => {
   it("prints the order: brand, number, each piece with its size, free delivery and the total", () => {
-    const lines = receiptLines(order, "Norave");
-    expect(lines[0]).toBe("# NORAVE");
+    const lines = receiptLines(order, "Norave", "The House of Western Couture");
+    expect(lines[0]).toBe("# Norave");
+    expect(lines).toContain("@ The House of Western Couture");
     expect(lines).toContain("Order | NRV-1042");
     expect(lines).toContain("Chelsea Boot | ₹2,998");
-    expect(lines).toContain("  UK 9, Black, 2 pieces");
+    expect(lines).toContain("  UK 9, Black, 2 x ₹1,499");
     expect(lines).toContain("Delivery | Free");
-    expect(lines).toContain("* TOTAL | ₹2,998");
+    expect(lines).toContain("* Total | ₹2,998");
+    expect(lines).toContain("Subtotal | ₹2,998");
   });
 });

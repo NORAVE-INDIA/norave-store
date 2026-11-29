@@ -66,6 +66,7 @@ async function OrderBody({ params, searchParams }: Props) {
   // Order confirmed prints a receipt with the brand's name from Mission Control; no name, no printer.
   const site = confirmed ? await loadSite() : null;
   const brand = site?.state === "ready" ? site.site.brand.name.trim() : "";
+  const tagline = site?.state === "ready" ? site.site.brand.tagline : "";
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
@@ -81,7 +82,15 @@ async function OrderBody({ params, searchParams }: Props) {
       </div>
       {confirmed && brand ? (
         <div className="mx-auto mt-8 w-full max-w-md md:mt-10">
-          <OrderReceipt order={o} brand={brand} />
+          <OrderReceipt order={o} brand={brand} tagline={tagline} />
+          <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
+            <Link href="/account#orders" className={TEXT_BUTTON}>
+              All your orders
+            </Link>
+            <Link href="/" className={TEXT_BUTTON}>
+              Keep shopping
+            </Link>
+          </div>
         </div>
       ) : null}
       <div className="mt-10 md:mt-14">
