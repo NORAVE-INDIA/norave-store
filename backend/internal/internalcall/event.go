@@ -34,7 +34,7 @@ var allowedEvents = map[string]bool{
 	// Not a change: Mission Control's scheduled tick asks the store to run its hourly clean up (jobs.Hourly).
 	EventStoreHourly: true,
 	// An order moved in Mission Control (S10a1-1): the store sends the shopper's email for it.
-	"order.shipped": true, "order.delivered": true, "order.tracking": true,
+	"order.shipped": true, "order.delivered": true, "order.tracking": true, "order.address": true,
 }
 
 var allowedEntities = map[string]bool{"product": true, "collection": true, "site": true, "trending": true, "store": true, "order": true}

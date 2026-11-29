@@ -25,6 +25,7 @@ const (
 	MailShipped   = "shipped"   // on its way, with the courier and the tracking link (S10a1-1)
 	MailDelivered = "delivered" // delivered on a day
 	MailTracking  = "tracking"  // the tracking number was corrected while on its way
+	MailAddress   = "address"   // the delivery address was changed before packing (13b-2b)
 )
 
 // MailKindOf is the order email Mission Control's notice asks for ("order.shipped" sends MailShipped), or "".
@@ -36,6 +37,8 @@ func MailKindOf(event string) string {
 		return MailDelivered
 	case "order.tracking":
 		return MailTracking
+	case "order.address":
+		return MailAddress
 	}
 	return ""
 }
@@ -146,6 +149,9 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		if o.TrackURL != "" {
 			link, button = o.TrackURL, "Track your parcel"
 		}
+	case MailAddress:
+		subject, title = "New delivery address for order "+o.Number, "Your new address."
+		lead = "Your order will now be delivered to " + addressText(o.Address) + "."
 	case MailDelivered:
 		subject, title = "Your order "+o.Number+" is delivered", "Delivered."
 		lead = "Your order arrived"
@@ -220,6 +226,14 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVÉ, The House of Western Couture</p>` +
 		`</div></body></html>`
 	return Letter{To: to, Subject: subject, Text: text, HTML: body}
+}
+
+// addressText is the order's delivery address on one line, for an email.
+func addressText(a *ShipTo) string {
+	if a == nil {
+		return "the address on your order"
+	}
+	return strings.Join(nonEmpty(a.Name, a.Line1, a.Line2, a.Landmark, a.City, strings.TrimSpace(a.State+" "+a.Pincode)), ", ")
 }
 
 func nonEmpty(s ...string) []string {
