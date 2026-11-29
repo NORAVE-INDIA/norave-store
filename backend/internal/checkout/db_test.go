@@ -71,7 +71,7 @@ func newDBRig(t *testing.T) *dbRig {
 		WHERE slug LIKE 'test-chk-%' AND created_at < now() - interval '1 hour'`).Scan(&stale); err != nil {
 		t.Fatal(err)
 	}
-	(&dbRig{catalog: cat, prods: stale}).cleanup(t)
+	(&dbRig{catalog: cat, storeMg: storeMg, prods: stale}).cleanup(t)
 	r := &dbRig{pool: pool, storeMg: storeMg, catalog: cat, tag: "test-chk-" + hexRand(4)}
 	t.Cleanup(func() { r.cleanup(t) })
 	return r
@@ -80,6 +80,19 @@ func newDBRig(t *testing.T) *dbRig {
 // cleanup removes the test products; a failure is reported, so no test product is ever left on the store.
 func (r *dbRig) cleanup(t *testing.T) {
 	ctx := context.Background()
+	// Orders are never deleted, so a test order still waiting for payment is cancelled first; this hands its
+	// hold back properly instead of leaving it pointing at a deleted hold the unpaid sweep can never let go.
+	if r.storeMg != nil {
+		var variants []string
+		if err := r.catalog.QueryRow(ctx, `SELECT coalesce(array_agg(id::text), '{}') FROM catalog.variants WHERE product_id = ANY($1::uuid[])`, r.prods).Scan(&variants); err != nil {
+			t.Errorf("find test variants: %v", err)
+		}
+		if _, err := r.storeMg.Exec(ctx, `SELECT commerce.transition_order(o.id, 'cancelled', 'store', 'Test clean up')
+			FROM commerce.orders o WHERE o.status = 'pending_payment'
+			  AND EXISTS (SELECT 1 FROM commerce.order_lines l WHERE l.order_id = o.id AND l.variant_id = ANY($1::uuid[]))`, variants); err != nil {
+			t.Errorf("cancel test orders: %v", err)
+		}
+	}
 	for _, q := range []string{
 		// Movements point at reservations, so they go first.
 		`DELETE FROM catalog.stock_movements WHERE variant_id IN (SELECT id FROM catalog.variants WHERE product_id = ANY($1::uuid[]))`,
