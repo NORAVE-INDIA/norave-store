@@ -1,4 +1,5 @@
-import { parseLine } from "@/components/shared/thermal-printer";
+import { parseLine } from "@/components/shared/receipt-markup";
+import { MAX_LINES } from "@/components/shared/thermal-printer";
 
 /**
  * The receipt as a PNG, drawn on a canvas from the same lines the printer printed, in the store's own fonts and the
@@ -9,6 +10,15 @@ const W = 720;
 const PAD = 64;
 const ROW = 42;
 const SCALE = 2; // sharp on phone screens and in print
+
+/** Text cut with "…" so it fits a width, as the printer does on screen. */
+function fit(ctx: CanvasRenderingContext2D, text: string, width: number): string {
+  if (width <= 0) return "";
+  if (ctx.measureText(text).width <= width) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > width) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
 
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -22,7 +32,7 @@ function emPx(value: string, size: number): number {
 
 export async function receiptPng(lines: string[]): Promise<Blob> {
   await document.fonts.ready;
-  const rows = lines.map(parseLine);
+  const rows = lines.slice(0, MAX_LINES).map(parseLine);
   const height = PAD * 2 + rows.length * ROW;
   const canvas = document.createElement("canvas");
   canvas.width = W * SCALE;
@@ -76,12 +86,15 @@ export async function receiptPng(lines: string[]): Promise<Blob> {
     ctx.fillStyle = ink;
     ctx.globalAlpha = r.face === "label" ? 0.55 : r.bold || r.face !== "body" ? 1 : 0.85;
     const left = f.upper ? r.left.toUpperCase() : r.left;
+    const inner = W - PAD * 2;
     if (r.align === "center") {
       ctx.textAlign = "center";
-      ctx.fillText(left, W / 2, y);
+      ctx.fillText(fit(ctx, left, inner), W / 2, y);
     } else {
+      const indent = (left.length - left.trimStart().length) * 6;
+      const right = r.right ? ctx.measureText(r.right).width + 24 : 0;
       ctx.textAlign = "left";
-      ctx.fillText(left, PAD + (left.length - left.trimStart().length) * 6, y);
+      ctx.fillText(fit(ctx, left.trimStart(), inner - indent - right), PAD + indent, y);
       if (r.right) {
         ctx.textAlign = "right";
         ctx.fillText(r.right, W - PAD, y);

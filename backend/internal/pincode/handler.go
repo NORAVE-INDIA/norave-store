@@ -13,6 +13,8 @@ type answer struct {
 	Pincode   string `json:"pincode"`
 	City      string `json:"city"`
 	StateCode string `json:"state_code"`
+	// Every state India Post lists the pin code under, so the form warns only when the chosen state is none of them.
+	StateCodes []string `json:"state_codes"`
 }
 
 // Routes adds GET /v1/pincodes/{pin} (mounted under /v1): the city and state of a pin code, or 404 when nobody knows it.
@@ -26,6 +28,6 @@ func Routes(r chi.Router, f *Finder) {
 		}
 		// A pin code's place never changes, so the browser may keep the answer for a day.
 		w.Header().Set("Cache-Control", "public, max-age=86400")
-		httpapi.JSON(w, http.StatusOK, answer{Pincode: pin, City: p.City, StateCode: p.State()})
+		httpapi.JSON(w, http.StatusOK, answer{Pincode: pin, City: p.City, StateCode: p.State(), StateCodes: p.States})
 	})
 }

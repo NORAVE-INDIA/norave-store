@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { type Face, parseLine, type Row } from "./receipt-markup";
+
 /*
   Thermal printer, adapted from Louis Studios' Thermal Printer on 21st.dev (studios.lou15.com).
 
@@ -15,17 +17,10 @@ import * as React from "react";
   moves on a requestAnimationFrame clock that pauses offscreen and in hidden tabs. Under reduced motion the slip simply
   appears and disappears.
 
-  Lines use a tiny markup, one string per paper line:
-    "# TEXT"         the wordmark: centred, the wordmark face with its wide tracking
-    "~ text"         centred italic display face (a title)
-    "@ TEXT"         centred small spaced label in grey (a section name)
-    "^ text"         centred
-    "left | right"   two columns, the right one flush right
-    "* left | right" the same in bold (a total)
-    "="              a double rule
-    "-"              a dashed rule
-    ""               an empty line
-    anything else    left aligned, leading spaces kept as an indent
+  Lines use the tiny markup in receipt-markup.ts.
+
+  Motion: the paper is moved by its own requestAnimationFrame clock, not Motion, because how far it moves depends on
+  how many lines have printed at each moment (a print queue), which Motion does not model.
 */
 
 export interface ThermalPrinterProps {
@@ -52,35 +47,6 @@ export interface ThermalPrinterProps {
   className?: string;
 }
 
-export type Face = "body" | "wordmark" | "title" | "label";
-export type Row =
-  | { k: "text"; left: string; right: string; align: "left" | "center"; bold: boolean; face: Face; src: string }
-  | { k: "rule"; src: string }
-  | { k: "dash"; src: string }
-  | { k: "blank"; src: string };
-
-/** One paper line of the markup above, parsed. Shared with the receipt image so both read the lines the same way. */
-export function parseLine(src: string): Row {
-  const t = src.trim();
-  if (t === "=") return { k: "rule", src };
-  if (t === "-") return { k: "dash", src };
-  if (t === "") return { k: "blank", src };
-  const centred = (mark: string, face: Face, bold = false): Row => ({ k: "text", left: t.slice(mark.length).trim(), right: "", align: "center", bold, face, src });
-  if (t.startsWith("#")) return centred("#", "wordmark");
-  if (t.startsWith("~")) return centred("~", "title");
-  if (t.startsWith("@")) return centred("@", "label");
-  if (t.startsWith("^")) return centred("^", "body");
-  let s = src;
-  let bold = false;
-  if (t.startsWith("*")) {
-    bold = true;
-    s = src.replace(/^\s*\*\s*/, "");
-  }
-  const bar = s.indexOf("|");
-  if (bar >= 0) return { k: "text", left: s.slice(0, bar).replace(/\s+$/, ""), right: s.slice(bar + 1).trim(), align: "left", bold, face: "body", src };
-  return { k: "text", left: s.replace(/\s+$/, ""), right: "", align: "left", bold, face: "body", src };
-}
-
 /* Geometry, in units of an 824 wide printer body. */
 const BW = 824;
 const PANEL = 190;
@@ -93,6 +59,8 @@ const ZIG = 11;
 const STUB = 12;
 const SLIP_TOP = 262;
 const TOOTH = BW / 44;
+/** The most lines one slip prints; the receipt image draws the same lines, so both stay alike. */
+export const MAX_LINES = 200;
 
 /* Colours, all from tokens. */
 const BODY = "var(--printer-body)";
@@ -256,7 +224,7 @@ export function ThermalPrinter({
   const startPrint = React.useCallback(() => {
     const s = S.current;
     const o = optsRef.current;
-    const src = o.lines.slice(0, 80);
+    const src = o.lines.slice(0, MAX_LINES);
     if (src.length === 0) return;
     const rows = src.map(parseLine);
     s.tearAt = -1;
@@ -523,7 +491,7 @@ export function ThermalPrinter({
   }
 
   // Height the slip needs at full length, so the page reserves the space and nothing jumps.
-  const slipLen = Math.min(lines.length, 80) + 2;
+  const slipLen = Math.min(lines.length, MAX_LINES) + 2;
   const minHeight = topPad + (BH + STUB + slipLen * ROW) * u + 24;
 
   return (

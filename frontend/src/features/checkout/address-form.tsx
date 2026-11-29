@@ -104,12 +104,14 @@ export function AddressForm({
   const field = (name: TextName) => ({ name, value: values[name], set, error: errors[name] });
   // The city the pin code filled in, so a city the shopper typed is never overwritten.
   const [filled, setFilled] = useState("");
+  // Where India Post lists the last pin code looked up, to warn (never block) when the chosen state is none of them.
+  const [listed, setListed] = useState<{ pincode: string; states: string[] } | null>(null);
   const setPin = (v: string) => {
     set("pincode", v);
     const pin = v.trim();
     if (!/^[1-9][0-9]{5}$/.test(pin)) return;
     void fetch(`/api/pincodes/${pin}`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ pincode: string; city: string; state_code: string }>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ pincode: string; city: string; state_code: string; state_codes?: string[] }>) : null))
       .then((place) => {
         if (!place || !states.some((st) => st.code === place.state_code)) return;
         setValues((s) => {
@@ -118,10 +120,16 @@ export function AddressForm({
           return { ...s, city: keepCity ? s.city : place.city, state_code: place.state_code };
         });
         setFilled(place.city);
+        setListed({ pincode: place.pincode, states: place.state_codes?.length ? place.state_codes : [place.state_code] });
         setErrors((e) => ({ ...e, city: "", state_code: "", pincode: "" }));
       })
       .catch(() => {});
   };
+
+  const elsewhere = listed && listed.pincode === values.pincode.trim() && values.state_code && !listed.states.includes(values.state_code) ? listed.states[0] : "";
+  const pinHint = elsewhere
+    ? `This pin code is usually in ${states.find((st) => st.code === elsewhere)?.name ?? "another state"}. Please check it or the state.`
+    : "Fills in the city and state.";
 
   const save = async () => {
     setPending(true);
@@ -154,7 +162,7 @@ export function AddressForm({
       <Field {...field("line1")} label="House and street" autoComplete="address-line1" maxLength={120} className="sm:col-span-2" />
       <Field {...field("line2")} label="Area" optional autoComplete="address-line2" maxLength={120} className="sm:col-span-2" />
       <Field {...field("landmark")} label="Landmark" optional maxLength={80} className="sm:col-span-2" />
-      <Field {...field("pincode")} set={(_, v) => setPin(v)} label="Pin code" hint="Fills in the city and state." autoComplete="postal-code" inputMode="numeric" maxLength={6} />
+      <Field {...field("pincode")} set={(_, v) => setPin(v)} label="Pin code" hint={pinHint} autoComplete="postal-code" inputMode="numeric" maxLength={6} />
       <Field {...field("city")} label="City" autoComplete="address-level2" maxLength={60} />
       <div className="flex flex-col gap-2 sm:col-span-2">
         <span id={stateId} className={FIELD_LABEL}>

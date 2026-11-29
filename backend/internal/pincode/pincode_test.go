@@ -8,8 +8,11 @@ import (
 )
 
 func TestLocal(t *testing.T) {
-	if p, ok := Local("110001"); !ok || p.City != "Central Delhi" || p.State() != "07" {
-		t.Fatalf("110001 = %+v %v", p, ok)
+	// The city a shopper writes, not the district: Hyderabad for Gachibowli, Noida for Gautam Buddha Nagar.
+	for pin, city := range map[string]string{"110001": "Delhi", "500032": "Hyderabad", "201301": "Noida", "176042": "Hamirpur"} {
+		if p, ok := Local(pin); !ok || p.City != city {
+			t.Errorf("%s = %+v %v, want %s", pin, p, ok, city)
+		}
 	}
 	// Listed under Telangana and Andhra Pradesh: both are accepted, Telangana fills in.
 	if p, ok := Local("504346"); !ok || p.State() != "36" || !p.In("37") || p.In("07") {
@@ -35,7 +38,7 @@ func TestBackup(t *testing.T) {
 	code := func(name string) string { return map[string]string{"Punjab": "03"}[name] }
 	f := &Finder{Client: srv.Client(), BackupURL: srv.URL + "/", StateCode: code}
 	ctx := context.Background()
-	if p, ok := f.Find(ctx, "110001"); !ok || p.City != "Central Delhi" || calls != 0 {
+	if p, ok := f.Find(ctx, "110001"); !ok || p.City != "Delhi" || calls != 0 {
 		t.Fatalf("a listed pin code asked the backup: %+v %v calls=%d", p, ok, calls)
 	}
 	if p, ok := f.Find(ctx, "199999"); !ok || p.City != "New Town" || p.State() != "03" {

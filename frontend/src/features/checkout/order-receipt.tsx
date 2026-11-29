@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { ThermalPrinter } from "@/components/shared/thermal-printer";
@@ -55,6 +55,16 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
   const [open, setOpen] = useState(false);
   const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
+  // TEAR opens the popup once the paper has fallen; a second tap while it waits is ignored, and leaving clears it.
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const torn = () => {
+    if (timer.current || open) return;
+    timer.current = window.setTimeout(() => {
+      timer.current = 0;
+      setOpen(true);
+    }, 700);
+  };
 
   // Draw the image when the popup opens; free it when it closes or the page goes away.
   useEffect(() => {
@@ -82,13 +92,13 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
     if (!image) return;
     const a = document.createElement("a");
     a.href = image.url;
-    a.download = `${brand}-receipt-${order.number}.png`.replace(/\s+/g, "-");
+    a.download = `${brand.replace(/[^A-Za-z0-9]+/g, "-")}-receipt-${order.number}.png`;
     a.click();
   };
 
   return (
     <>
-      <ThermalPrinter lines={lines} model={brand.toUpperCase()} caption="ORDER RECEIPT" width={440} ariaLabel={`Receipt for order ${order.number}`} onTear={() => window.setTimeout(() => setOpen(true), 700)} />
+      <ThermalPrinter lines={lines} model={brand.toUpperCase()} caption="ORDER RECEIPT" width={440} ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
       <p className="mt-2 text-center text-xs text-pretty text-muted-foreground">Press Tear to keep a copy of your receipt.</p>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>

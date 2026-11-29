@@ -1,100 +1,100 @@
-110001	Central Delhi	07
-110002	Central Delhi	07
-110003	South Delhi	07
-110004	Central Delhi	07
-110005	Central Delhi	07
-110006	North Delhi	07
-110007	North Delhi	07
-110008	Central Delhi	07
-110009	North West Delhi	07
-110010	New Delhi	07
-110011	Central Delhi	07
-110012	Central Delhi	07
-110013	South Delhi	07
-110014	South Delhi	07
-110015	West Delhi	07
-110016	South Delhi	07
-110017	South Delhi	07
-110018	West Delhi	07
-110019	South Delhi	07
-110020	South Delhi	07
-110021	New Delhi	07
-110022	New Delhi	07
-110023	New Delhi	07
-110024	South Delhi	07
-110025	South Delhi	07
-110026	West Delhi	07
-110027	West Delhi	07
-110028	South West Delhi	07
-110029	South West Delhi	07
-110030	South Delhi	07
-110031	East Delhi	07
-110032	Shahdara	07
-110033	North West Delhi	07
-110034	North West Delhi	07
-110035	North West Delhi	07
-110036	North Delhi	07
-110037	New Delhi	07
-110038	New Delhi	07
-110039	North Delhi	07
-110040	North Delhi	07
-110041	West Delhi	07
-110042	North West Delhi	07
-110043	South West Delhi	07
-110044	South Delhi	07
-110045	South West Delhi	07
-110046	South West Delhi	07
-110047	South Delhi	07
-110048	South Delhi	07
-110049	South Delhi	07
-110051	Shahdara	07
-110052	North West Delhi	07
-110053	North East Delhi	07
-110054	North Delhi	07
-110055	Central Delhi	07
-110056	North West Delhi	07
-110057	New Delhi	07
-110058	West Delhi	07
-110059	West Delhi	07
-110060	Central Delhi	07
-110061	South West Delhi	07
-110062	South Delhi	07
-110063	West Delhi	07
-110064	West Delhi	07
-110065	South Delhi	07
-110066	New Delhi	07
-110067	South Delhi	07
-110068	South Delhi	07
-110069	Central Delhi	07
-110070	New Delhi	07
-110071	South West Delhi	07,06
-110072	South West Delhi	07
-110073	South West Delhi	07
-110074	South Delhi	07
-110075	South West Delhi	07
-110076	South Delhi	07
-110077	South West Delhi	07
-110078	South West Delhi	07
-110080	South Delhi	07
-110081	North Delhi	07
-110082	North Delhi	07
-110083	North West Delhi	07
-110084	North East Delhi	07
-110085	North West Delhi	07
-110086	North West Delhi	07
-110087	West Delhi	07
-110088	North West Delhi	07
-110089	North West Delhi	07
-110090	North East Delhi	07
-110091	East Delhi	07
-110092	East Delhi	07
-110093	North East Delhi	07
-110094	North East Delhi	07
-110095	Shahdara	07
-110096	East Delhi	07
-110097	South West Delhi	07
-110099	North West Delhi	07
-121001	Faridabad	06
+110001	Delhi	07
+110002	Delhi	07
+110003	Delhi	07
+110004	Delhi	07
+110005	Delhi	07
+110006	Delhi	07
+110007	Delhi	07
+110008	Delhi	07
+110009	Delhi	07
+110010	Delhi	07
+110011	Delhi	07
+110012	Delhi	07
+110013	Delhi	07
+110014	Delhi	07
+110015	Delhi	07
+110016	Delhi	07
+110017	Delhi	07
+110018	Delhi	07
+110019	Delhi	07
+110020	Delhi	07
+110021	Delhi	07
+110022	Delhi	07
+110023	Delhi	07
+110024	Delhi	07
+110025	Delhi	07
+110026	Delhi	07
+110027	Delhi	07
+110028	Delhi	07
+110029	Delhi	07
+110030	Delhi	07
+110031	Delhi	07
+110032	Delhi	07
+110033	Delhi	07
+110034	Delhi	07
+110035	Delhi	07
+110036	Delhi	07
+110037	Delhi	07
+110038	Delhi	07
+110039	Delhi	07
+110040	Delhi	07
+110041	Delhi	07
+110042	Delhi	07
+110043	Delhi	07
+110044	Delhi	07
+110045	Delhi	07
+110046	Delhi	07
+110047	Delhi	07
+110048	Delhi	07
+110049	Delhi	07
+110051	Delhi	07
+110052	Delhi	07
+110053	Delhi	07
+110054	Delhi	07
+110055	Delhi	07
+110056	Delhi	07
+110057	Delhi	07
+110058	Delhi	07
+110059	Delhi	07
+110060	Delhi	07
+110061	Delhi	07
+110062	Delhi	07
+110063	Delhi	07
+110064	Delhi	07
+110065	Delhi	07
+110066	Delhi	07
+110067	Delhi	07
+110068	Delhi	07
+110069	Delhi	07
+110070	Delhi	07
+110071	Delhi	07,06
+110072	Delhi	07
+110073	Delhi	07
+110074	Delhi	07
+110075	Delhi	07
+110076	Delhi	07
+110077	Delhi	07
+110078	Delhi	07
+110080	Delhi	07
+110081	Delhi	07
+110082	Delhi	07
+110083	Delhi	07
+110084	Delhi	07
+110085	Delhi	07
+110086	Delhi	07
+110087	Delhi	07
+110088	Delhi	07
+110089	Delhi	07
+110090	Delhi	07
+110091	Delhi	07
+110092	Delhi	07
+110093	Delhi	07
+110094	Delhi	07
+110095	Delhi	07
+110096	Delhi	07
+110097	Delhi	07
+110099	Delhi	07
+121001	Faridabad Nit	06
 121002	Faridabad	06
 121003	Faridabad	06
 121004	Faridabad	06
@@ -148,7 +148,7 @@
 122505	Gurgaon	06
 122506	Gurgaon	06
 122508	Mewat	06
-123001	Mahendragarh	06
+123001	Narnaul	06
 123021	Mahendragarh	06
 123023	Mahendragarh	06
 123024	Mahendragarh	06
@@ -200,7 +200,7 @@
 124504	Jhajjar	06
 124505	Jhajjar	06,01,02
 124506	Jhajjar	06,09
-124507	Jhajjar	06
+124507	Bahadurgarh	06
 124508	Jhajjar	06,03,08,11,13,14,15,16,17,21,27,33
 124513	Rohtak	06
 124514	Rohtak	06
@@ -352,7 +352,7 @@
 133207	Ambala	06
 133301	Panchkula	06
 133302	Panchkula	06
-134003	Ambala	06
+134003	Ambala City	06
 134005	Ambala	06
 134007	Ambala	06
 134008	Ambala	06
@@ -437,7 +437,7 @@
 140306	Mohali	03
 140307	Mohali	03
 140308	Mohali	03
-140401	Patiala	03
+140401	Rajpura	03
 140402	Patiala	03
 140405	Fatehgarh Sahib	03
 140406	Fatehgarh Sahib	03
@@ -502,7 +502,7 @@
 141204	Ludhiana	03
 141205	Ludhiana	03
 141206	Ludhiana	03
-141401	Ludhiana	03
+141401	Khanna	03
 141411	Fatehgarh Sahib	03
 141412	Ludhiana	03
 141413	Ludhiana	03
@@ -524,7 +524,7 @@
 142023	Ludhiana	03
 142024	Ludhiana	03
 142025	Ludhiana	03
-142026	Ludhiana	03
+142026	Jagraon	03
 142027	Ludhiana	03
 142028	Ludhiana	03
 142029	Ludhiana	03
@@ -610,7 +610,7 @@
 143501	Amritsar	03
 143502	Amritsar	03
 143504	Amritsar	03
-143505	Gurdaspur	03
+143505	Batala	03
 143506	Gurdaspur	03
 143507	Gurdaspur	03
 143511	Gurdaspur	03
@@ -640,11 +640,11 @@
 143604	Gurdaspur	03
 143605	Gurdaspur	03
 143606	Amritsar	03
-144001	Jalandhar	03
+144001	Jalandhar City	03
 144002	Jalandhar	03
 144003	Jalandhar	03
 144004	Jalandhar	03
-144005	Jalandhar	03
+144005	Jalandhar Cantt	03
 144006	Jalandhar	03
 144007	Jalandhar	03
 144008	Jalandhar	03
@@ -684,7 +684,7 @@
 144201	Jalandhar	03
 144202	Hoshiarpur	03
 144204	Hoshiarpur	03
-144205	Hoshiarpur	03
+144205	Dasuya	03
 144206	Hoshiarpur	03
 144207	Hoshiarpur	03
 144208	Hoshiarpur	03
@@ -705,7 +705,7 @@
 144305	Hoshiarpur	03
 144306	Hoshiarpur	03
 144311	Jalandhar	03
-144401	Kapurthala	03
+144401	Phagwara	03
 144402	Kapurthala	03
 144403	Jalandhar	03
 144404	Hoshiarpur	03
@@ -899,7 +899,7 @@
 151508	Mansa	03
 151509	Bathinda	03
 151510	Mansa	03
-152001	Firozpur	03
+152001	Ferozepur	03
 152002	Firozpur	03
 152003	Firozpur	03
 152004	Firozpur	03
@@ -932,22 +932,22 @@
 152132	Fazilka	03
 160001	Chandighar	03,04
 160002	Chandighar	03,04
-160003	Chandighar	04,03
-160004	Chandighar	04
+160003	Chandigarh	04,03
+160004	Chandigarh	04
 160005	Chandighar	03
 160009	Chandighar	03,04
 160011	Chandighar	03,04
 160012	Chandighar	03,04
 160014	Chandighar	03,04
-160015	Chandighar	04,03
+160015	Chandigarh	04,03
 160016	Chandighar	03
-160017	Chandighar	04
+160017	Chandigarh	04
 160018	Chandighar	03,04
 160019	Chandighar	03,04
-160020	Chandighar	04
+160020	Chandigarh	04
 160022	Chandighar	03,04
-160023	Chandighar	04
-160025	Chandighar	04
+160023	Chandigarh	04
+160025	Chandigarh	04
 160030	Chandighar	03,04
 160036	Chandighar	03,04
 160043	Mohali	03
@@ -957,7 +957,7 @@
 160062	Mohali	03
 160071	Mohali	03
 160101	Chandighar	03,04
-160102	Chandighar	04,03
+160102	Chandigarh	04,03
 160103	Mohali	03
 160104	Mohali	03
 171001	Shimla	02
@@ -1006,7 +1006,7 @@
 171225	Shimla	02
 171226	Shimla	02
 171301	Shimla	02
-172001	Shimla	02
+172001	Rampur Bushahr	02
 172002	Kullu	02
 172021	Shimla	02
 172022	Shimla	02
@@ -1028,7 +1028,7 @@
 172104	Kinnaur	02
 172105	Kinnaur	02
 172106	Kinnaur	02
-172107	Kinnaur	02
+172107	Reckong Peo	02
 172108	Kinnaur	02
 172109	Kinnaur	02
 172110	Kinnaur	02
@@ -1041,7 +1041,7 @@
 172117	Lahul Spiti	02
 172118	Kinnaur	02
 172201	Shimla	02
-173001	Sirmaur	02
+173001	Nahan	02
 173021	Sirmaur	02
 173022	Sirmaur	02
 173023	Sirmaur	02
@@ -1082,7 +1082,7 @@
 173234	Solan	02
 173235	Solan	02
 173236	Solan	02
-174001	Bilaspur Hp	02
+174001	Bilaspur Bilaspur Hp	02
 174002	Bilaspur Hp	02
 174003	Bilaspur Hp	02
 174004	Bilaspur Hp	02
@@ -1113,15 +1113,15 @@
 174301	Una	02
 174302	Una	02
 174303	Una	02
-174304	Hamirpurhp	02
-174305	Hamirpurhp	02
+174304	Hamirpur	02
+174305	Barsar	02
 174306	Una	02
 174307	Una	02
 174308	Una	02
-174309	Hamirpurhp	02
+174309	Hamirpur	02
 174310	Bilaspur Hp	02
-174311	Hamirpurhp	02
-174312	Hamirpurhp	02
+174311	Hamirpur	02
+174312	Hamirpur	02
 174314	Una	02
 174315	Una	02
 174316	Una	02
@@ -1129,9 +1129,9 @@
 174319	Una	02
 174320	Una	02
 174321	Una	02
-174405	Hamirpurhp	02
+174405	Hamirpur	02
 174503	Una	02
-174505	Hamirpurhp	02
+174505	Hamirpur	02
 174507	Una	02
 175001	Mandi	02
 175002	Mandi	02
@@ -1151,7 +1151,7 @@
 175016	Mandi	02
 175017	Mandi	02
 175018	Mandi	02
-175019	Mandi	02
+175019	Sunder Nagar Township	02
 175021	Mandi	02
 175023	Mandi	02
 175024	Mandi	02
@@ -1196,7 +1196,7 @@
 175129	Kullu	02
 175130	Kullu	02
 175131	Kullu	02
-175132	Lahul Spiti	02
+175132	Keylong	02
 175133	Lahul Spiti	02
 175134	Kullu	02
 175136	Kullu	02
@@ -1223,16 +1223,16 @@
 176036	Kangra	02
 176037	Kangra	02
 176038	Kangra	02
-176039	Hamirpurhp	02
-176040	Hamirpurhp	02
-176041	Hamirpurhp	02
-176042	Hamirpurhp	02
-176043	Hamirpurhp	02
-176044	Hamirpurhp	02
-176045	Hamirpurhp	02
+176039	Hamirpur	02
+176040	Hamirpur	02
+176041	Hamirpur	02
+176042	Hamirpur	02
+176043	Hamirpur	02
+176044	Hamirpur	02
+176045	Hamirpur	02
 176047	Kangra	02
-176048	Hamirpurhp	02
-176049	Hamirpurhp	02
+176048	Hamirpur	02
+176049	Hamirpur	02
 176051	Kangra	02
 176052	Kangra	02
 176053	Kangra	02
@@ -1243,7 +1243,7 @@
 176058	Kangra	02
 176059	Kangra	02
 176060	Kangra	02
-176061	Kangra	02
+176061	Palampur	02
 176062	Kangra	02
 176063	Kangra	02
 176064	Kangra	02
@@ -1277,10 +1277,10 @@
 176102	Kangra	02
 176103	Kangra	02
 176107	Kangra	02
-176108	Hamirpurhp	02
-176109	Hamirpurhp	02
-176110	Hamirpurhp	02
-176111	Hamirpurhp	02
+176108	Hamirpur	02
+176109	Hamirpur	02
+176110	Hamirpur	02
+176111	Hamirpur	02
 176115	Kangra	02
 176125	Kangra	02
 176128	Kangra	02
@@ -1298,7 +1298,7 @@
 176211	Kangra	02
 176213	Kangra	02
 176214	Kangra	02
-176215	Kangra	02
+176215	Dharamsala	02
 176216	Kangra	02
 176217	Kangra	02
 176218	Kangra	02
@@ -1334,33 +1334,33 @@
 176501	Kangra	02
 176502	Kangra	02
 176601	Una	02
-177001	Hamirpurhp	02
-177005	Hamirpurhp	02
-177006	Hamirpurhp	02
-177007	Hamirpurhp	02
-177020	Hamirpurhp	02
-177021	Hamirpurhp	02
-177022	Hamirpurhp	02
-177023	Hamirpurhp	02
-177024	Hamirpurhp	02
-177025	Hamirpurhp	02
-177026	Hamirpurhp	02
-177027	Hamirpurhp	02
-177028	Hamirpurhp	02
-177029	Hamirpurhp	02
+177001	Hamirpur	02
+177005	Hamirpur	02
+177006	Hamirpur	02
+177007	Hamirpur	02
+177020	Hamirpur	02
+177021	Hamirpur	02
+177022	Hamirpur	02
+177023	Hamirpur	02
+177024	Hamirpur	02
+177025	Hamirpur	02
+177026	Hamirpur	02
+177027	Hamirpur	02
+177028	Hamirpur	02
+177029	Hamirpur	02
 177031	Una	02
-177033	Hamirpurhp	02
+177033	Hamirpur	02
 177034	Kangra	02
-177038	Hamirpurhp	02
+177038	Hamirpur	02
 177039	Una	02
-177040	Hamirpurhp	02
-177041	Hamirpurhp	02
-177042	Hamirpurhp	02
+177040	Hamirpur	02
+177041	Hamirpur	02
+177042	Hamirpur	02
 177043	Kangra	02
-177044	Hamirpurhp	02
-177045	Hamirpurhp	02
-177048	Hamirpurhp	02
-177101	Kangra	02
+177044	Hamirpur	02
+177045	Hamirpur	02
+177048	Hamirpur	02
+177101	Dehra	02
 177103	Kangra	02
 177104	Kangra	02
 177105	Kangra	02
@@ -1374,8 +1374,8 @@
 177113	Kangra	02
 177114	Kangra	02
 177117	Kangra	02
-177118	Hamirpurhp	02
-177119	Hamirpurhp	02
+177118	Hamirpur	02
+177119	Hamirpur	02
 177201	Una	02
 177202	Una	02
 177203	Una	02
@@ -1391,14 +1391,14 @@
 177213	Una	02
 177219	Una	02
 177220	Una	02
-177301	Hamirpurhp	02
-177401	Hamirpurhp	02
-177501	Hamirpurhp	02
-177601	Hamirpurhp	02
+177301	Hamirpur	02
+177401	Hamirpur	02
+177501	Hamirpur	02
+177601	Hamirpur	02
 180001	Jammu	01
 180002	Jammu	01
 180003	Jammu	01
-180004	Jammu	01
+180004	Gandhinagar	01
 180005	Jammu	01
 180006	Jammu	01
 180007	Jammu	01
@@ -1491,7 +1491,7 @@
 185101	Poonch	01
 185102	Poonch	01
 185121	Poonch	01
-185131	Rajauri	01
+185131	Rajouri	01
 185132	Rajauri	01
 185133	Rajauri	01
 185135	Rajauri	01
@@ -1541,7 +1541,7 @@
 191132	Srinagar	01
 191201	Ganderbal	01
 191202	Ganderbal	01
-192101	Ananthnag	01
+192101	Anantnag	01
 192121	Srinagar	01
 192122	Pulwama	01
 192123	Pulwama	01
@@ -1634,7 +1634,7 @@
 201201	Ghaziabad	09
 201204	Ghaziabad	09
 201206	Ghaziabad	09
-201301	Gautam Buddha Nagar	09
+201301	Noida	09
 201303	Gautam Buddha Nagar	09
 201304	Gautam Buddha Nagar	09
 201305	Gautam Buddha Nagar	09
@@ -1687,7 +1687,7 @@
 203001	Bulandshahr	09
 203002	Bulandshahr	09
 203129	Bulandshahr	09
-203131	Bulandshahr	09
+203131	Khurja	09
 203132	Bulandshahr	09
 203135	Bulandshahr	09
 203141	Bulandshahr	09
@@ -1795,32 +1795,32 @@
 207401	Etah	09
 207402	Kanshiram Nagar	09
 207403	Kanshiram Nagar	09
-208001	Kanpur Nagar	09
-208002	Kanpur Nagar	09
-208003	Kanpur Nagar	09
-208004	Kanpur Nagar	09
-208005	Kanpur Nagar	09
-208006	Kanpur Nagar	09
-208007	Kanpur Nagar	09
-208008	Kanpur Nagar	09
-208009	Kanpur Nagar	09
-208010	Kanpur Nagar	09
-208011	Kanpur Nagar	09
-208012	Kanpur Nagar	09
-208013	Kanpur Nagar	09
-208014	Kanpur Nagar	09
-208015	Kanpur Nagar	09
-208016	Kanpur Nagar	09
-208017	Kanpur Nagar	09
-208019	Kanpur Nagar	09
-208020	Kanpur Nagar	09
-208021	Kanpur Nagar	09
-208022	Kanpur Nagar	09
-208023	Kanpur Nagar	09
-208024	Kanpur Nagar	09
-208025	Kanpur Nagar	09
-208026	Kanpur Nagar	09
-208027	Kanpur Nagar	09
+208001	Kanpur	09
+208002	Kanpur	09
+208003	Kanpur	09
+208004	Kanpur	09
+208005	Kanpur	09
+208006	Kanpur	09
+208007	Kanpur	09
+208008	Kanpur	09
+208009	Kanpur	09
+208010	Kanpur	09
+208011	Kanpur	09
+208012	Kanpur	09
+208013	Kanpur	09
+208014	Kanpur	09
+208015	Kanpur	09
+208016	Kanpur	09
+208017	Kanpur	09
+208019	Kanpur	09
+208020	Kanpur	09
+208021	Kanpur	09
+208022	Kanpur	09
+208023	Kanpur	09
+208024	Kanpur	09
+208025	Kanpur	09
+208026	Kanpur	09
+208027	Kanpur	09
 209101	Kanpur Dehat	09
 209111	Kanpur Dehat	09
 209112	Kanpur Dehat	09
@@ -1835,27 +1835,27 @@
 209208	Kanpur Dehat	09
 209209	Kanpur Nagar	09
 209210	Kanpur Dehat	09
-209214	Kanpur Nagar	09
-209217	Kanpur Nagar	09
+209214	Kanpur	09
+209217	Kanpur	09
 209301	Kanpur Dehat	09
 209302	Kanpur Dehat	09
 209303	Kanpur Dehat	09
-209304	Kanpur Nagar	09
-209305	Kanpur Nagar	09
+209304	Kanpur	09
+209305	Kanpur	09
 209306	Kanpur Dehat	09
 209307	Kanpur Dehat	09
 209308	Kanpur Nagar	09
 209310	Kanpur Dehat	09
 209311	Kanpur Dehat	09
 209312	Kanpur Dehat	09
-209401	Kanpur Nagar	09
-209402	Kanpur Nagar	09
+209401	Kanpur	09
+209402	Kanpur	09
 209501	Farrukhabad	09
 209502	Farrukhabad	09
 209503	Farrukhabad	09
 209504	Farrukhabad	09
 209505	Farrukhabad	09
-209601	Farrukhabad	09
+209601	Fatehgarh	09
 209602	Farrukhabad	09
 209621	Farrukhabad	09
 209622	Farrukhabad	09
@@ -1944,7 +1944,7 @@
 210506	Hamirpur	09
 210507	Hamirpur	09
 211001	Allahabad	09
-211002	Allahabad	09
+211002	Allahabad Kty	09
 211003	Allahabad	09
 211004	Allahabad	09
 211005	Allahabad	09
@@ -2021,7 +2021,7 @@
 212664	Fatehpur	09
 212665	Fatehpur	09
 221001	Varanasi	09
-221002	Varanasi	09
+221002	Varanasi Cantt	09
 221003	Varanasi	09
 221004	Varanasi	09
 221005	Varanasi	09
@@ -2083,7 +2083,7 @@
 221706	Mau	09
 221709	Ballia	09
 221711	Ballia	09
-221712	Ballia	09
+221712	Rasra	09
 221713	Ballia	09
 221715	Ballia	09
 221716	Ballia	09
@@ -2149,7 +2149,7 @@
 224119	Faizabad	09
 224120	Faizabad	09
 224121	Faizabad	09
-224122	Ambedkar Nagar	09
+224122	Akbarpur	09
 224123	Faizabad	09
 224125	Ambedkar Nagar	09
 224126	Faizabad	09
@@ -2245,7 +2245,7 @@
 225416	Barabanki	09
 226001	Lucknow	09
 226002	Lucknow	09
-226003	Lucknow	09
+226003	Lucknow Chowk	09
 226004	Lucknow	09
 226005	Lucknow	09
 226006	Lucknow	09
@@ -2308,7 +2308,7 @@
 227815	Amethi	09
 227816	Amethi	09
 227817	Amethi	09
-228001	Sultanpur	09
+228001	Sultanpur Avadh	09
 228118	Sultanpur	09
 228119	Sultanpur	09
 228120	Sultanpur	09
@@ -2326,7 +2326,7 @@
 228161	Sultanpur	09
 228171	Sultanpur	09
 228172	Sultanpur	09
-229001	Raebareli	09
+229001	Raebarely	09
 229010	Raebareli	09
 229103	Raebareli	09
 229120	Raebareli	09
@@ -2346,7 +2346,7 @@
 229203	Raebareli	09
 229204	Raebareli	09
 229205	Raebareli	09
-229206	Raebareli	09
+229206	Lalganj Raebareli	09
 229207	Raebareli	09
 229208	Raebareli	09
 229209	Raebareli	09
@@ -2639,7 +2639,7 @@
 244926	Rampur	09
 244927	Rampur	09
 244928	Rampur	09
-245101	Hapur	09
+245101	New Hapur	09
 245201	Hapur	09
 245205	Hapur	09
 245206	Meerut	09
@@ -2647,7 +2647,7 @@
 245208	Hapur	09
 245301	Ghaziabad	09
 245304	Ghaziabad	09
-246001	Pauri Garhwal	05
+246001	Pauri	05
 246113	Pauri Garhwal	05
 246121	Pauri Garhwal	05
 246123	Pauri Garhwal	05
@@ -2664,9 +2664,9 @@
 246146	Pauri Garhwal	05
 246147	Pauri Garhwal	05
 246148	Pauri Garhwal	05
-246149	Pauri Garhwal	05
+246149	Kotdwara	05
 246150	Pauri Garhwal	05
-246155	Pauri Garhwal	05
+246155	Lansdowne	05
 246159	Pauri Garhwal	05
 246161	Pauri Garhwal	05
 246162	Pauri Garhwal	05
@@ -2693,7 +2693,7 @@
 246278	Pauri Garhwal	05
 246279	Pauri Garhwal	05
 246285	Pauri Garhwal	05
-246401	Chamoli	05
+246401	Gopeshwar	05
 246419	Rudraprayag	05
 246421	Rudraprayag	05
 246422	Chamoli	05
@@ -2751,7 +2751,7 @@
 246746	Bijnor	09
 246747	Bijnor	09
 246749	Bijnor	09
-246761	Bijnor	09
+246761	Dhampur	09
 246762	Bijnor	09
 246763	Bijnor	09
 246764	Bijnor	09
@@ -2779,7 +2779,7 @@
 247664	Haridwar	05
 247665	Haridwar	05
 247666	Haridwar	05
-247667	Haridwar	05
+247667	Roorkee	05
 247668	Haridwar	05
 247669	Saharanpur	09
 247670	Haridwar	05
@@ -2794,7 +2794,7 @@
 247778	Muzaffarnagar	09
 248001	Dehradun	05
 248002	Dehradun	05
-248003	Dehradun	05
+248003	Dehradun Cantt	05
 248005	Dehradun	05
 248006	Dehradun	05
 248007	Dehradun	05
@@ -2827,7 +2827,7 @@
 248197	Dehradun	05
 248198	Dehradun	05
 248199	Dehradun	05
-249001	Tehri Garhwal	05
+249001	Tehri	05
 249121	Tehri Garhwal	05
 249122	Tehri Garhwal	05
 249123	Tehri Garhwal	05
@@ -2880,8 +2880,8 @@
 249408	Haridwar	05
 249410	Haridwar	05
 249411	Haridwar	05
-250001	Meerut	09
-250002	Meerut	09
+250001	Meerut Cantt	09
+250002	Meerut City	09
 250003	Meerut	09
 250004	Meerut	09
 250005	Meerut	09
@@ -2907,7 +2907,7 @@
 250601	Bagpat	09
 250606	Bagpat	09
 250609	Bagpat	09
-250611	Bagpat	09
+250611	Baraut	09
 250615	Bagpat	09
 250617	Bagpat	09
 250619	Bagpat	09
@@ -3052,7 +3052,7 @@
 263136	Nainital	05
 263137	Nainital	05
 263138	Nainital	05
-263139	Nainital	05
+263139	Haldwani	05
 263140	Nainital	05
 263142	Nainital	05
 263145	Nainital	05
@@ -3092,7 +3092,7 @@
 263641	Bageshwar	05
 263642	Bageshwar	05
 263643	Almora	05
-263645	Almora	05
+263645	Ranikhet	05
 263646	Almora	05
 263651	Almora	05
 263652	Almora	05
@@ -3201,7 +3201,7 @@
 272150	Basti	09
 272151	Basti	09,35
 272152	Siddharthnagar	09
-272153	Siddharthnagar	09,19
+272153	Bansi	09,19
 272154	Sant Kabir Nagar	09
 272155	Basti	09
 272161	Basti	09
@@ -3308,7 +3308,7 @@
 274301	Kushinagar	09
 274302	Kushinagar	09
 274303	Kushinagar	09
-274304	Kushinagar	09
+274304	Padrauna	09
 274305	Kushinagar	09
 274306	Kushinagar	09
 274307	Kushinagar	09
@@ -3462,7 +3462,7 @@
 281504	Mathura	09
 282001	Agra	09
 282002	Agra	09
-282003	Agra	09
+282003	Agra Fort	09
 282004	Agra	09
 282005	Agra	09
 282006	Agra	09,35
@@ -3537,7 +3537,7 @@
 284406	Lalitpur	09
 284419	Jhansi	09
 284501	Lalitpur	09
-285001	Jalaun	09
+285001	Orai	09
 285121	Jalaun	09
 285122	Jalaun	09
 285123	Jalaun	09
@@ -3588,7 +3588,7 @@
 301416	Alwar	08
 301427	Alwar	08
 301604	Alwar	08
-301701	Alwar	08
+301701	Bahror	08
 301702	Alwar	08
 301703	Alwar	08
 301704	Alwar	08
@@ -3641,7 +3641,7 @@
 303009	Jaipur	08
 303012	Jaipur	08
 303102	Jaipur	08
-303103	Jaipur	08
+303103	Shahpura	08
 303104	Jaipur	08
 303105	Jaipur	08
 303106	Jaipur	08
@@ -3684,7 +3684,7 @@
 303601	Jaipur	08
 303602	Jaipur	08
 303603	Jaipur	08
-303604	Jaipur	08
+303604	Sambhar Lake	08
 303701	Jaipur	08
 303702	Jaipur	08
 303704	Jaipur	08
@@ -3701,7 +3701,7 @@
 303904	Jaipur	08
 303905	Jaipur	08
 303908	Jaipur	08
-304001	Tonk	08
+304001	Tonk Raj	08
 304021	Tonk	08
 304022	Tonk	08
 304023	Tonk	08
@@ -3749,7 +3749,7 @@
 305408	Ajmer	08
 305412	Ajmer	08
 305415	Ajmer	08
-305601	Ajmer	08
+305601	Nasirabad	08
 305621	Ajmer	08
 305622	Ajmer	08
 305623	Ajmer	08
@@ -3760,7 +3760,7 @@
 305629	Ajmer	08
 305630	Ajmer	08
 305631	Ajmer	08
-305801	Ajmer	08
+305801	Madanganj Kishangarh	08
 305802	Ajmer	08
 305811	Ajmer	08
 305812	Ajmer	08
@@ -3770,7 +3770,7 @@
 305816	Ajmer	08
 305817	Ajmer	08
 305819	Ajmer	08
-305901	Ajmer	08
+305901	Beawar Raj	08
 305921	Rajsamand	08
 305922	Ajmer	08
 305923	Ajmer	08
@@ -3778,7 +3778,7 @@
 305925	Ajmer	08
 305926	Ajmer	08
 305927	Ajmer	08
-306001	Pali	08
+306001	Marwar Jn.	08
 306021	Pali	08
 306022	Pali	08
 306023	Pali	08
@@ -3800,7 +3800,7 @@
 306306	Pali	08
 306307	Pali	08
 306308	Pali	08
-306401	Pali	08
+306401	Pali Marwar	08
 306421	Pali	08
 306422	Pali	08
 306501	Pali	08
@@ -3942,7 +3942,7 @@
 313321	Rajsamand	08
 313322	Udaipur	08
 313323	Rajsamand	08
-313324	Udaipur	08
+313324	Kankroli	08
 313325	Rajsamand	08
 313327	Udaipur	08
 313328	Udaipur	08
@@ -4012,7 +4012,7 @@
 321028	Bharatpur	08
 321201	Bharatpur	08
 321202	Bharatpur	08
-321203	Bharatpur	08
+321203	Deeg	08
 321204	Bharatpur	08
 321205	Bharatpur	08
 321206	Bharatpur	08
@@ -4045,7 +4045,7 @@
 321615	Bharatpur	08
 321633	Alwar	08
 321642	Bharatpur	08
-322001	Sawai Madhopur	08
+322001	Sawaimadhopur	08
 322021	Sawai Madhopur	08
 322023	Sawai Madhopur	08
 322024	Sawai Madhopur	08
@@ -4057,7 +4057,7 @@
 322030	Sawai Madhopur	08
 322033	Sawai Madhopur	08
 322034	Sawai Madhopur	08
-322201	Sawai Madhopur	08
+322201	Gangapur	08
 322202	Sawai Madhopur	08
 322203	Karauli	08
 322204	Karauli	08
@@ -4071,7 +4071,7 @@
 322218	Karauli	08
 322219	Sawai Madhopur	08
 322220	Karauli	08
-322230	Karauli	08
+322230	Hindaun	08
 322234	Karauli	08
 322236	Karauli	08
 322238	Karauli	08
@@ -4117,7 +4117,7 @@
 324004	Kota	08
 324005	Kota	08
 324006	Kota	08
-324007	Kota	08
+324007	New Grain Mandi Kota	08
 324008	Kota	08
 324009	Kota	08
 324010	Kota	08
@@ -4205,7 +4205,7 @@
 328216	Baran	08
 331001	Churu	08
 331021	Churu	08
-331022	Churu	08
+331022	Ratangarh	08
 331023	Churu	08
 331024	Sikar	08
 331025	Jhujhunu	08
@@ -4286,7 +4286,7 @@
 332712	Sikar	08
 332713	Sikar	08
 332714	Sikar	08
-332715	Sikar	08
+332715	Srimadhopur	08
 332716	Jhujhunu	08
 332718	Sikar	08
 332719	Sikar	08
@@ -4294,7 +4294,7 @@
 332722	Sikar	08
 332742	Sikar	08
 332746	Jhujhunu	08
-333001	Jhujhunu	08
+333001	Jhunjhunu	08
 333011	Jhujhunu	08
 333012	Jhujhunu	08
 333021	Jhujhunu	08
@@ -4302,7 +4302,7 @@
 333023	Jhujhunu	08
 333024	Jhujhunu	08
 333025	Jhujhunu	08
-333026	Jhujhunu	08
+333026	Chirawa	08
 333027	Jhujhunu	08
 333028	Jhujhunu	08
 333029	Jhujhunu	08
@@ -4359,7 +4359,7 @@
 334803	Bikaner	08
 334804	Bikaner	08
 334808	Bikaner	08
-335001	Sri Ganganagar	08
+335001	Sriganganagar	08
 335002	Sri Ganganagar	08
 335021	Sri Ganganagar	08
 335022	Sri Ganganagar	08
@@ -4384,7 +4384,7 @@
 335503	Hanumangarh	08
 335504	Hanumangarh	08
 335511	Hanumangarh	08
-335512	Hanumangarh	08
+335512	Hanumangarh Jn.	08
 335513	Hanumangarh	08
 335523	Hanumangarh	08
 335524	Hanumangarh	08
@@ -4418,7 +4418,7 @@
 341031	Nagaur	08
 341301	Nagaur	08
 341302	Nagaur	08
-341303	Nagaur	08
+341303	Didwana	08
 341304	Nagaur	08
 341305	Nagaur	08
 341306	Nagaur	08
@@ -4493,7 +4493,7 @@
 342802	Jodhpur	08
 342901	Jodhpur	08
 342902	Nagaur	08
-343001	Jalor	08
+343001	Jalore	08
 343002	Jalor	08
 343021	Jalor	08
 343022	Jalor	08
@@ -4573,7 +4573,7 @@
 360060	Rajkot	24
 360070	Rajkot	24
 360110	Rajkot	24
-360311	Rajkot	24
+360311	Gondal	24
 360320	Rajkot	24
 360325	Rajkot	24
 360330	Rajkot	24
@@ -4700,7 +4700,7 @@
 362710	Gir Somnath	24
 362715	Gir Somnath	24
 362720	Gir Somnath	24
-363001	Surendra Nagar	24
+363001	Surendranagar	24
 363002	Surendra Nagar	24
 363020	Surendra Nagar	24
 363030	Surendra Nagar	24
@@ -4815,7 +4815,7 @@
 365645	Amreli	24
 365650	Amreli	24
 365730	Amreli	24
-370001	Kachchh	24
+370001	Bhuj	24
 370015	Kachchh	24
 370020	Kachchh	24
 370030	Kachchh	24
@@ -4873,7 +4873,7 @@
 370675	Kachchh	24
 380001	Ahmedabad	24
 380002	Ahmedabad	24
-380003	Ahmedabad City	24
+380003	Ahmedabad	24
 380004	Ahmedabad	24
 380005	Ahmedabad	24
 380006	Ahmedabad	24
@@ -4906,7 +4906,7 @@
 380063	Ahmedabad	24
 382006	Gandhi Nagar	24
 382007	Gandhi Nagar	24
-382010	Gandhi Nagar	24
+382010	Gandhinagar Gujarat	24
 382016	Gandhi Nagar	24
 382021	Gandhi Nagar	24
 382024	Gandhi Nagar	24
@@ -4950,7 +4950,7 @@
 382421	Gandhi Nagar	24
 382422	Gandhi Nagar	24
 382423	Gandhi Nagar	24
-382424	Gandhi Nagar	24
+382424	Ahmedabad	24
 382425	Ahmedabad	24
 382426	Gandhi Nagar	24
 382427	Ahmedabad	24
@@ -4975,7 +4975,7 @@
 382630	Gandhi Nagar	24
 382640	Gandhi Nagar	24
 382650	Gandhi Nagar	24
-382721	Gandhi Nagar	24
+382721	Kalol	24
 382722	Gandhinagar	24
 382725	Gandhi Nagar	24
 382728	Mahesana	24
@@ -4987,7 +4987,7 @@
 382835	Ahmedabad	24
 382845	Gandhi Nagar	24
 382855	Gandhi Nagar	24
-383001	Sabarkantha	24
+383001	Himatnagar	24
 383006	Sabarkantha	24
 383010	Sabarkantha	24
 383030	Sabarkantha	24
@@ -5096,7 +5096,7 @@
 384560	Mahesana	24
 384565	Mahesana	24
 384570	Mahesana	24
-385001	Banaskantha	24
+385001	Palanpur	24
 385010	Banaskantha	24
 385110	Banaskantha	24
 385120	Banaskantha	24
@@ -5127,7 +5127,7 @@
 385566	Banaskantha	24
 385570	Banaskantha	24
 385575	Banaskantha	24
-387001	Kheda	24
+387001	Nadiad	24
 387002	Kheda	24
 387003	Kheda	24
 387110	Kheda	24
@@ -5237,7 +5237,7 @@
 388640	Kheda	24
 388710	Panch Mahals	24
 388713	Panch Mahals	24
-389001	Panch Mahals	24
+389001	Godhra	24
 389002	Panch Mahals	24
 389110	Panch Mahals	24
 389115	Panch Mahals	24
@@ -5277,7 +5277,7 @@
 389382	Dahod	24
 389390	Panch Mahals	24
 390001	Vadodara	24
-390002	Vadodara	24
+390002	Fateganj	24
 390003	Vadodara	24
 390004	Vadodara	24
 390006	Vadodara	24
@@ -5302,7 +5302,7 @@
 391101	Vadodara	24
 391105	Vadodara	24
 391107	Vadodara	24
-391110	Vadodara	24
+391110	Dabhoi	24
 391115	Vadodara	24
 391120	Vadodara	24
 391121	Vadodara	24
@@ -5466,7 +5466,7 @@
 394540	Surat	24
 394541	Surat	24
 394550	Surat	24
-394601	Surat	24
+394601	Bardoli	24
 394620	Surat	24
 394630	Tapi	24
 394633	Tapi	24
@@ -5487,7 +5487,7 @@
 394720	Dangs	24
 394730	Dangs	24
 394810	Bharuch	24
-395001	Surat	24
+395001	Nanpura	24
 395002	Surat	24
 395003	Surat	24
 395004	Surat	24
@@ -5543,7 +5543,7 @@
 396235	Dadra Nagar Haveli	26
 396240	Dadra Nagar Haveli	26
 396310	Navsari	24
-396321	Navsari	24
+396321	Bilimora	24
 396325	Navsari	24
 396350	Navsari	24
 396360	Navsari	24
@@ -5582,21 +5582,21 @@
 396580	Navsari	24
 396590	Navsari	24
 400001	Mumbai	27
-400002	Mumbai	27
+400002	Kalbadevi	27
 400003	Mumbai	27
 400004	Mumbai	27
 400005	Mumbai	27
 400006	Mumbai	27
 400007	Mumbai	27
-400008	Mumbai	27
+400008	Mumbai Central	27
 400009	Mumbai	27
 400010	Mumbai	27
 400011	Mumbai	27
 400012	Mumbai	27
 400013	Mumbai	27
-400014	Mumbai	27
+400014	Dadar	27
 400015	Mumbai	27
-400016	Mumbai	27
+400016	Mahim	27
 400017	Mumbai	27
 400018	Mumbai	27
 400019	Mumbai	27
@@ -5622,7 +5622,7 @@
 400050	Mumbai Subueban	27
 400051	Mumbai Subueban	27
 400052	Mumbai Subueban	27
-400053	Mumbai Subueban	27
+400053	Andheri	27
 400054	Mumbai Subueban	27
 400055	Mumbai Subueban	27
 400056	Mumbai Subueban	27
@@ -5639,7 +5639,7 @@
 400068	Mumbai Subueban	27
 400069	Mumbai Subueban	27
 400070	Mumbai	27
-400071	Mumbai	27
+400071	Chembur	27
 400072	Mumbai	27
 400074	Mumbai	27
 400075	Mumbai	27
@@ -5657,7 +5657,7 @@
 400087	Mumbai	27
 400088	Mumbai	27
 400089	Mumbai	27
-400091	Mumbai Subueban	27
+400091	Borivali	27
 400092	Mumbai Subueban	27
 400093	Mumbai Subueban	27
 400094	Mumbai	27
@@ -5753,7 +5753,7 @@
 402122	Raigarh	27
 402125	Raigarh	27
 402126	Raigarh	27
-402201	Raigarh	27
+402201	Alibag	27
 402202	Raigarh	27
 402203	Raigarh	27
 402204	Raigarh	27
@@ -5773,7 +5773,7 @@
 402402	Raigarh	27
 402403	Raigarh	27
 402404	Raigarh	27
-403001	North Goa	30
+403001	Panaji	30
 403002	North Goa	30
 403004	North Goa	30
 403005	North Goa	30
@@ -5825,7 +5825,7 @@
 403527	North Goa	30
 403529	North Goa	30
 403530	South Goa	30
-403601	South Goa	30
+403601	Margao	30
 403602	South Goa	30
 403701	South Goa	30
 403702	South Goa	30
@@ -5868,7 +5868,7 @@
 410203	Raigarh(Mh)	27
 410204	Raigarh(Mh)	27
 410205	Raigarh	27
-410206	Raigarh(Mh)	27,09
+410206	Panvel	27,09
 410207	Raigarh(Mh)	27
 410208	Raigarh(Mh)	27
 410210	Raigarh(Mh)	27
@@ -5900,10 +5900,10 @@
 410515	Pune	27
 410516	Pune	27
 411001	Pune	27
-411002	Pune	27
+411002	Pune City	27
 411003	Pune	27
 411004	Pune	27
-411005	Pune	27
+411005	Shivajinagar	27
 411006	Pune	27
 411007	Pune	27
 411008	Pune	27
@@ -6020,7 +6020,7 @@
 413007	Solapur	27
 413008	Solapur	27
 413101	Solapur	27
-413102	Pune	27
+413102	Baramati	27
 413103	Pune	27
 413104	Pune	27
 413105	Pune	27
@@ -6078,7 +6078,7 @@
 413301	Solapur	27
 413302	Solapur	27
 413303	Solapur	27
-413304	Solapur	27
+413304	Pandharpur	27
 413305	Solapur	27
 413306	Solapur	27
 413307	Solapur	27
@@ -6155,7 +6155,7 @@
 413706	Ahmed Nagar	27
 413707	Ahmed Nagar	27
 413708	Ahmed Nagar	27
-413709	Ahmed Nagar	27
+413709	Shrirampur	27
 413710	Ahmed Nagar	27
 413711	Ahmed Nagar	27
 413712	Ahmed Nagar	27
@@ -6179,7 +6179,7 @@
 413739	Ahmed Nagar	27
 413801	Pune	27
 413802	Pune	27
-414001	Ahmed Nagar	27
+414001	Ahmednagar	27
 414002	Ahmed Nagar	27
 414003	Ahmed Nagar	27
 414005	Ahmed Nagar	27
@@ -6245,7 +6245,7 @@
 415107	Satara	27
 415108	Satara	27
 415109	Satara	27
-415110	Satara	27
+415110	Karad	27
 415111	Satara	27
 415112	Satara	27
 415114	Satara	27
@@ -6331,7 +6331,7 @@
 415602	Ratnagiri	27
 415603	Ratnagiri	27
 415604	Ratnagiri	27
-415605	Ratnagiri	27
+415605	Chiplun	27
 415606	Ratnagiri	27
 415607	Ratnagiri	27
 415608	Ratnagiri	27
@@ -6398,7 +6398,7 @@
 416008	Kolhapur	27
 416010	Kolhapur	27
 416011	Kolhapur	27
-416012	Kolhapur	27
+416012	Kolhapur City	27
 416013	Kolhapur	27
 416101	Kolhapur	27
 416102	Kolhapur	27
@@ -6414,7 +6414,7 @@
 416112	Kolhapur	27
 416113	Kolhapur	27
 416114	Kolhapur	27
-416115	Kolhapur	27
+416115	Ichalkaranji	27
 416116	Kolhapur	27
 416118	Kolhapur	27
 416119	Kolhapur	27
@@ -6478,7 +6478,7 @@
 416407	Sangli	27
 416408	Sangli	27
 416409	Sangli	27
-416410	Sangli	27
+416410	Miraj	27
 416411	Sangli	27
 416412	Sangli	27
 416413	Sangli	27
@@ -6500,7 +6500,7 @@
 416507	Kolhapur	27
 416508	Kolhapur	27
 416509	Kolhapur	27
-416510	Sindhudurg	27
+416510	Sawantwadi	27
 416511	Sindhudurg	27
 416512	Sindhudurg	27
 416513	Sindhudurg	27
@@ -6531,7 +6531,7 @@
 416603	Sindhudurg	27
 416604	Sindhudurg	27
 416605	Sindhudurg	27
-416606	Sindhudurg	27
+416606	Malvan	27
 416608	Sindhudurg	27
 416609	Sindhudurg	27
 416610	Sindhudurg	27
@@ -6576,7 +6576,7 @@
 421202	Thane	27
 421203	Thane	27
 421204	Thane	27
-421301	Thane	27
+421301	Kalyan City	27
 421302	Thane	27
 421303	Palghar	27
 421305	Thane	27
@@ -6609,7 +6609,7 @@
 422011	Nashik	27
 422012	Nashik	27
 422013	Nashik	27
-422101	Nashik	27
+422101	Nashik Road	27
 422102	Nashik	27
 422103	Nashik	27
 422104	Nashik	27
@@ -6698,7 +6698,7 @@
 424004	Dhule	27
 424005	Dhule	27
 424006	Dhule	27
-424101	Jalgaon	27
+424101	Chalisgaon	27
 424102	Jalgaon	27
 424103	Jalgaon	27
 424104	Jalgaon	27
@@ -6747,7 +6747,7 @@
 425114	Jalgaon	27
 425115	Jalgaon	27
 425116	Jalgaon	27
-425201	Jalgaon	27
+425201	Bhusawal	27
 425203	Jalgaon	27
 425301	Jalgaon	27
 425302	Jalgaon	27
@@ -6801,7 +6801,7 @@
 425507	Jalgaon	27
 425508	Jalgaon	27
 425524	Jalgaon	27
-431001	Aurangabad	27
+431001	Aurangabad (Mh)	27
 431002	Aurangabad	27
 431003	Aurangabad	27
 431004	Aurangabad	27
@@ -6978,7 +6978,7 @@
 440035	Nagpur	27
 440036	Nagpur	27
 440037	Nagpur	27
-441001	Nagpur	27
+441001	Kamthi	27
 441101	Nagpur	27
 441102	Nagpur	27
 441103	Nagpur	27
@@ -7109,7 +7109,7 @@
 442917	Chandrapur	27
 442918	Chandrapur	27
 442919	Gadchiroli	27
-443001	Buldhana	27
+443001	Buldana	27
 443002	Buldhana	27
 443101	Buldhana	27
 443102	Buldhana	27
@@ -7156,7 +7156,7 @@
 444204	Buldhana	27
 444301	Buldhana	27
 444302	Akola	27
-444303	Buldhana	27
+444303	Khamgaon	27
 444304	Buldhana	27
 444306	Buldhana	27
 444311	Akola	27
@@ -7202,7 +7202,7 @@
 444802	Amravati	27
 444803	Amravati	27
 444804	Amravati	27
-444805	Amravati	27
+444805	Paratwada	27
 444806	Amravati	27
 444807	Amravati	27
 444808	Amravati	27
@@ -7474,14 +7474,14 @@
 461990	Hoshangabad	23
 462001	Bhopal	23
 462002	Bhopal	23
-462003	Bhopal	23
+462003	C.T.T.Nagar	23
 462004	Bhopal	23
 462008	Bhopal	23
 462010	Bhopal	23
 462011	Bhopal	23
 462016	Bhopal	23
 462020	Bhopal	23
-462022	Bhopal	23
+462022	Bhel	23
 462023	Bhopal	23
 462024	Bhopal	23
 462026	Bhopal	23
@@ -7559,7 +7559,7 @@
 465447	Agar Malwa	23
 465449	Agar Malwa	23
 465550	Agar Malwa	23
-465661	Rajgarh	23
+465661	Rajgarh(Bia)	23
 465667	Rajgarh	23
 465669	Rajgarh	23
 465674	Rajgarh	23
@@ -7591,7 +7591,7 @@
 466651	Sehore	23
 466661	Sehore	23
 466665	Sehore	23
-470001	Sagar	23
+470001	Sagar Cantt	23
 470002	Sagar	23
 470003	Sagar	23
 470004	Sagar	23
@@ -7682,7 +7682,7 @@
 473249	Guna	23
 473287	Guna	23
 473330	Ashok Nagar	23
-473331	Ashok Nagar	23
+473331	Ashoknagar	23
 473332	Ashok Nagar	23
 473335	Ashok Nagar	23
 473440	Ashok Nagar	23
@@ -7707,12 +7707,12 @@
 473885	Shivpuri	23
 473990	Shivpuri	23
 473995	Shivpuri	23
-474001	Gwalior	23
+474001	Lashkar	23
 474002	Gwalior	23
 474003	Gwalior	23
 474004	Gwalior	23
 474005	Gwalior	23
-474006	Gwalior	23
+474006	Morar	23
 474007	Gwalior	23
 474008	Gwalior	23
 474009	Gwalior	23
@@ -8021,7 +8021,7 @@
 488443	Panna	23
 488446	Panna	23
 488448	Panna	23
-490001	Durg	22
+490001	Ibsb	22
 490006	Durg	22
 490009	Durg	22
 490011	Raigarh	22
@@ -8175,7 +8175,7 @@
 494771	Kanker	22
 494776	Kanker	22
 494777	Kanker	22
-495001	Bilaspurcgh	22
+495001	Bilaspur Bilaspurcgh	22
 495003	Bilaspurcgh	22
 495004	Bilaspurcgh	22
 495006	Bilaspurcgh	22
@@ -8216,7 +8216,7 @@
 495660	Janjgirchampa	22
 495661	Janjgirchampa	22
 495663	Janjgirchampa	22
-495668	Janjgirchampa	22
+495668	Janjgir	22
 495669	Janjgir-Champa	22
 495671	Janjgirchampa	22
 495674	Korba	22
@@ -8262,7 +8262,7 @@
 496554	Raigarh	22
 496661	Raigarh	22
 496665	Raigarh	22
-497001	Surguja	22
+497001	Ambikapur	22
 497101	Surguja	22
 497111	Surguja	22
 497114	Surguja	22
@@ -8296,8 +8296,8 @@
 497773	Koriya	22
 497778	Koriya	22
 500001	Hyderabad	36
-500002	Hyderabad	36
-500003	Hyderabad	36
+500002	Hyderabad Jubilee	36
+500003	Secunderabad	36
 500004	Hyderabad	36
 500005	Hyderabad	36
 500006	Hyderabad	36
@@ -8309,23 +8309,23 @@
 500012	Hyderabad	36
 500013	Hyderabad	36
 500014	Hyderabad	36
-500015	Hyderabad	36
+500015	Trimulgherry	36
 500016	Hyderabad	36
 500017	Hyderabad	36
-500018	Rangareddy	36
-500019	Rangareddy	36
+500018	Hyderabad	36
+500019	Hyderabad	36
 500020	Hyderabad	36
 500022	Hyderabad	36
 500023	Hyderabad	36
 500024	Hyderabad	36
 500025	Hyderabad	36
 500026	Hyderabad	36
-500027	Hyderabad	36
+500027	Stn. Kachiguda	36
 500028	Hyderabad	36
 500029	Hyderabad	36
 500030	Rangareddy	36
 500031	Hyderabad	36
-500032	Rangareddy	36
+500032	Hyderabad	36
 500033	Hyderabad	36
 500034	Hyderabad	36
 500035	Rangareddy	36
@@ -8339,7 +8339,7 @@
 500043	Rangareddy	36
 500044	Hyderabad	36
 500045	Hyderabad	36
-500046	Rangareddy	36
+500046	Hyderabad	36
 500047	Hyderabad	36
 500048	Rangareddy	36
 500049	Trimulgherry	36
@@ -8367,7 +8367,7 @@
 500072	Hyderabad	36
 500073	Hyderabad	36
 500074	Rangareddy	36
-500075	Rangareddy	36
+500075	Hyderabad	36
 500076	Rangareddy	36
 500077	Rangareddy	36
 500078	Rangareddy	36
@@ -8376,12 +8376,12 @@
 500081	Hyderabad	36
 500082	Hyderabad	36
 500083	Rangareddy	36
-500084	Rangareddy	36
+500084	Hyderabad	36
 500085	Hyderabad	36
 500086	Rangareddy	36
 500087	Hyderabad	36
 500088	Hyderabad	36
-500089	Rangareddy	36
+500089	Hyderabad	36
 500090	Rangareddy	36
 500091	Hyderabad	36
 500092	Rangareddy	36
@@ -8395,16 +8395,16 @@
 500101	Hyderabad	36
 500102	Rangareddy	36
 500103	Hyderabad	36
-500104	Rangareddy	36
-500107	Rangareddy	36
+500104	Hyderabad	36
+500107	Hyderabad	36
 500108	Rangareddy	37
 500109	Hyderabad	36
 500110	Hyderabad	36
-500111	Rangareddy	36
+500111	Hyderabad	36
 500112	Ranga Reddy	36
-500114	Rangareddy	36
+500114	Hyderabad	36
 500115	Ranga Reddy	36
-501101	Hyderabad	36
+501101	Vikarabad	36
 501102	Vikarabad	36
 501106	Rangareddy	36
 501111	Rangareddy	36
@@ -8448,7 +8448,7 @@
 502130	Medak	36
 502205	Sangareddy	36
 502210	Sangareddy	36
-502220	Sangareddy	36
+502220	Zaheerabad	36
 502221	Sangareddy	36
 502228	Sangareddy	36
 502246	Sangareddy	36
@@ -8543,7 +8543,7 @@
 503218	Nizamabad	36
 503219	Nizamabad	36
 503223	Nizamabad	36
-503224	Nizamabad	36
+503224	Armoor	36
 503225	Nizamabad	36,37
 503230	Nizamabad	36,37
 503235	Nizamabad	36,37
@@ -8611,7 +8611,7 @@
 504313	Adilabad	36
 504323	Adilabad	36
 504346	Adilabad	36,37
-505001	Karim Nagar	36
+505001	Karimnagar	36
 505002	Karim Nagar	36
 505101	Warangal	36
 505102	Warangal	36
@@ -8665,7 +8665,7 @@
 505462	Jagtial	36
 505466	Siddipet	36
 505467	Siddipet	36
-505468	Karim Nagar	36
+505468	Huzurabad	36
 505469	Karim Nagar	36
 505470	Karim Nagar	36
 505471	Warangal	36
@@ -8694,7 +8694,7 @@
 505530	Karim Nagar	36
 505531	Karim Nagar	36
 505532	Jagtial	36
-506001	Warangal	36
+506001	Hanamkonda	36
 506002	Warangal	36
 506003	Warangal	36,37
 506004	Warangal	36
@@ -8706,7 +8706,7 @@
 506011	Warangal	36
 506013	Warangal	36
 506015	Warangal	36
-506101	Warangal	36
+506101	Mahabubabad	36
 506102	Mahabub Nagar	36
 506103	Mahabub Nagar	36
 506104	Warangal	36
@@ -8723,10 +8723,10 @@
 506146	Jangaon	36
 506151	Warangal	36
 506163	Warangal	36
-506164	Warangal	36
+506164	Parkal	36
 506165	Parkal	36
 506166	Warangal	36
-506167	Warangal	36
+506167	Jangaon	36
 506168	Warangal	36
 506169	Warangal	36
 506170	Parkal	36
@@ -8780,7 +8780,7 @@
 507003	Khammam	36
 507101	Kothagudem Colls	36
 507103	Kothagudem	36
-507111	Kothagudem Colls	36
+507111	Bhadrachalam	36
 507114	Khammam	36
 507115	Kothagudem	36
 507116	Kothagudem	36
@@ -8848,7 +8848,7 @@
 508204	Suryapet	36
 508205	Nalgonda	36
 508206	Suryapet	36
-508207	Nalgonda	36
+508207	Miryalguda	36
 508208	Nalgonda	36
 508210	Nalgonda	36
 508211	Nalgonda	36
@@ -8890,7 +8890,7 @@
 508374	Nalgonda	36
 508376	Suryapet	36
 508377	Nalgonda	36
-509001	Mahabub Nagar	36
+509001	Mahabubnagar	36
 509002	Mahabub Nagar	36
 509102	Nagar Kurnool	36
 509103	Wanaparthy	36
@@ -8927,7 +8927,7 @@
 509219	Mahabub Nagar	36,37
 509228	Rangareddy	36
 509235	Nagar Kurnool	36
-509301	Mahabub Nagar	36
+509301	Stn. Jadcherla	36
 509302	Mahabub Nagar	36
 509311	Mahabub Nagar	36
 509320	Nagar Kurnool	36
@@ -8966,7 +8966,7 @@
 509410	Rangareddy	36
 509411	Mahabub Nagar	36
 509412	Nagar Kurnool	36
-515001	Ananthapur	37
+515001	Anantapur	37
 515002	Ananthapur	37
 515003	Ananthapur	37
 515004	Ananthapur	37
@@ -8982,7 +8982,7 @@
 515154	Ananthapur	37
 515159	Ananthapur	37
 515164	Ananthapur	37
-515201	Ananthapur	37
+515201	Hindupur	37
 515202	Hindupur	37
 515211	Ananthapur	37
 515212	Ananthapur	37
@@ -9031,7 +9031,7 @@
 515641	Ananthapur	37
 515651	Ananthapur	37
 515661	Ananthapur	37
-515671	Ananthapur	37
+515671	Dharmavaram	37
 515672	Ananthapur	37
 515701	Ananthapur	37
 515711	Ananthapur	37
@@ -9048,7 +9048,7 @@
 515774	Ananthapur	37
 515775	Ananthapur	37
 515787	Ananthapur	37
-515801	Ananthapur	37
+515801	Guntakal	37
 515803	Ananthapur	37
 515812	Ananthapur	37
 515822	Ananthapur	37
@@ -9060,7 +9060,7 @@
 515870	Ananthapur	37
 515871	Ananthapur	37
 515872	Ananthapur	37
-516001	Kadapa	37
+516001	Cuddapah	37
 516002	Kadapa	37
 516003	Kadapa	37
 516004	Kadapa	37
@@ -9071,7 +9071,7 @@
 516107	Kadapa	37
 516108	Kadapa	37
 516110	Kadapa	37
-516115	Kadapa	37
+516115	Rajampet	37
 516126	Kadapa	37
 516127	Kadapa	37
 516128	Kadapa	37
@@ -9119,11 +9119,11 @@
 516355	Kadapa	37
 516356	Kadapa	37
 516359	Kadapa	37
-516360	Kadapa	37
+516360	Proddatur	37
 516361	Kadapa	37
 516362	Kadapa	37
 516380	Kadapa	37
-516390	Kadapa	37
+516390	Pulivendla	37
 516391	Kadapa	37
 516396	Kadapa	37
 516401	Kadapa	37
@@ -9147,7 +9147,7 @@
 517001	Chittoor	37
 517002	Chittoor	37
 517004	Chittoor	37
-517101	Chittoor	37
+517101	Chandragiri	37
 517102	Chittoor	37
 517112	Chittoor	37
 517113	Chittoor	37
@@ -9182,7 +9182,7 @@
 517299	Chittoor	37
 517305	Chittoor	37
 517319	Chittoor	37
-517325	Chittoor	37
+517325	Madanapalle	37
 517326	Madanapalle	37
 517350	Chittoor	37
 517351	Chittoor	37
@@ -9207,7 +9207,7 @@
 517426	Chittoor	37
 517429	Chittoor	37
 517432	Chittoor	37
-517501	Chittoor	37
+517501	Tirupati	37
 517502	Chittoor	37
 517503	Chittoor	37
 517504	Chittoor	37
@@ -9240,7 +9240,7 @@
 517641	Chittoor	37
 517642	Chittoor	37
 517643	Chittoor	37
-517644	Chittoor	37
+517644	Srikalahasti	37
 517645	Chittoor	37
 517646	Chittoor	37
 518001	Kurnool	37
@@ -9274,7 +9274,7 @@
 518221	Kurnool	37
 518222	Kurnool	37
 518225	Kurnool	37
-518301	Kurnool	37
+518301	Adoni	37
 518302	Kurnool	37
 518308	Kurnool	37
 518313	Kurnool	37
@@ -9309,7 +9309,7 @@
 518466	Kurnool	37
 518467	Kurnool	37
 518468	Kurnool	37
-518501	Kurnool	37
+518501	Nandyal	37
 518502	Kurnool	37
 518508	Kurnool	37
 518510	Kurnool	37
@@ -9328,8 +9328,8 @@
 518598	Kurnool	37
 518599	Kurnool	37
 518674	Kurnool	37
-520001	Krishna	37
-520002	Krishna	37
+520001	Vijayawada	37
+520002	Buckinghampet	37
 520003	Krishna	37
 520004	Krishna	37
 520007	Krishna	37
@@ -9339,7 +9339,7 @@
 520012	Krishna	37
 520013	Krishna	37
 520015	Krishna	37
-521001	Krishna	37
+521001	Machilipatnam	37
 521002	Krishna	37
 521003	Machilipatnam	37
 521101	Krishna	37
@@ -9353,7 +9353,7 @@
 521110	Krishna	37
 521111	Krishna	37
 521120	Krishna	37
-521121	Krishna	37
+521121	Avanigadda	37
 521122	Krishna	37
 521125	Krishna	37
 521126	Krishna	37
@@ -9389,7 +9389,7 @@
 521184	Krishna	37
 521185	Krishna	37
 521190	Krishna	37
-521201	Krishna	37
+521201	Nuzvid	37
 521202	Krishna	37
 521207	Krishna	37
 521211	Krishna	37
@@ -9415,7 +9415,7 @@
 521261	Krishna	37
 521263	Krishna	37
 521286	Krishna	37
-521301	Krishna	37
+521301	Gudivada	37
 521311	Krishna	37
 521312	Krishna	37
 521321	Krishna	37
@@ -9459,13 +9459,13 @@
 522019	Guntur	37
 522020	Guntur	37
 522034	Guntur	37
-522101	Guntur	37
+522101	Bapatla	37
 522102	Bapatla	37
 522111	Guntur	37
 522112	Guntur	37
 522113	Guntur	37
 522124	Guntur	37
-522201	Guntur	37
+522201	Tenali	37
 522202	Guntur	37
 522211	Guntur	37
 522212	Guntur	37
@@ -9510,7 +9510,7 @@
 522341	Guntur	37
 522401	Guntur	37
 522402	Guntur	37
-522403	Guntur	37
+522403	Sattenapalle	37
 522408	Guntur	37
 522409	Guntur	37
 522410	Guntur	37
@@ -9528,13 +9528,13 @@
 522439	Guntur	37
 522501	Guntur	37
 522502	Guntur	37
-522503	Guntur	37
+522503	Mangalagiri	37
 522508	Guntur	37
 522509	Guntur	37
 522510	Guntur	37
 522529	Guntur	37
 522549	Guntur	37
-522601	Guntur	37
+522601	Narasaraopet	37
 522603	Guntur	37
 522611	Guntur	37
 522612	Guntur	37
@@ -9554,11 +9554,11 @@
 522660	Guntur	37
 522661	Guntur	37
 522663	Guntur	37
-523001	Prakasam	37
+523001	Ongole	37
 523002	Prakasam	37
 523101	Prakasam	37
 523104	Prakasam	37
-523105	Prakasam	37
+523105	Kandukur	37
 523108	Prakasam	37
 523109	Prakasam	37
 523110	Prakasam	37
@@ -9570,7 +9570,7 @@
 523116	Prakasam	37
 523117	Prakasam	37
 523135	Prakasam	37
-523155	Prakasam	37
+523155	Chirala	37
 523156	Prakasam	37
 523157	Prakasam	37
 523165	Prakasam	37
@@ -9601,7 +9601,7 @@
 523227	Prakasam	37
 523228	Prakasam	37
 523230	Prakasam	37
-523240	Prakasam	37
+523240	Podili	37
 523241	Prakasam	37
 523245	Prakasam	37
 523246	Prakasam	37
@@ -9632,7 +9632,7 @@
 523304	Prakasam	37
 523305	Prakasam	37
 523315	Prakasam	37
-523316	Prakasam	37
+523316	Markapur	37
 523320	Prakasam	37
 523326	Prakasam	37
 523327	Prakasam	37
@@ -9660,7 +9660,7 @@
 524003	Nellore	37
 524004	Nellore	37
 524005	Nellore	37
-524101	Nellore	37
+524101	Gudur	37
 524121	Nellore	37
 524123	Nellore	37
 524124	Nellore	37
@@ -9673,7 +9673,7 @@
 524137	Nellore	37
 524142	Nellore	37
 524152	Nellore	37
-524201	Nellore	37
+524201	Kavali	37
 524203	Nellore	37
 524221	Nellore	37
 524222	Nellore	37
@@ -9738,7 +9738,7 @@
 530001	Visakhapatnam	37
 530002	Visakhapatnam	37
 530003	Visakhapatnam	37
-530004	Visakhapatnam	37
+530004	Waltair R S	37
 530005	Visakhapatnam	37
 530007	Visakhapatnam	37
 530008	Visakhapatnam	37
@@ -9773,7 +9773,7 @@
 530051	Visakhapatnam	37
 530052	Visakhapatnam	37
 530053	Visakhapatnam	37
-531001	Visakhapatnam	37
+531001	Anakapalle	37
 531002	Visakhapatnam	37
 531011	Visakhapatnam	37
 531019	Visakhapatnam	37
@@ -9811,7 +9811,7 @@
 531113	Visakhapatnam	37
 531114	Visakhapatnam	37
 531115	Visakhapatnam	37
-531116	Visakhapatnam	37
+531116	Narsipatnam	37
 531117	Visakhapatnam	37
 531118	Visakhapatnam	37
 531126	Visakhapatnam	37
@@ -9830,11 +9830,11 @@
 532127	Srikakulam	37
 532148	Srikakulam	37
 532168	Srikakulam	37
-532185	Srikakulam	37
+532185	Amadalavalasa	37
 532186	Srikakulam	37
 532190	Srikakulam	37
 532195	Srikakulam	37
-532201	Srikakulam	37
+532201	Tekkali	37
 532203	Srikakulam	37
 532211	Srikakulam	37
 532212	Srikakulam	37
@@ -9888,14 +9888,14 @@
 532462	Srikakulam	37
 532474	Srikakulam	37
 532484	Srikakulam	37
-533001	East Godavari	37
+533001	Kakinada	37
 533002	East Godavari	37
 533003	East Godavari	37
 533004	East Godavari	37
 533005	East Godavari	37
 533006	East Godavari	37
 533016	East Godavari	37
-533101	East Godavari	37
+533101	Rajahmundry	37
 533102	East Godavari	37
 533103	East Godavari	37
 533104	East Godavari	37
@@ -9905,7 +9905,7 @@
 533124	East Godavari	37
 533125	East Godavari	37
 533126	East Godavari	37
-533201	East Godavari	37
+533201	Amalapuram	37
 533210	East Godavari	37
 533211	East Godavari	37
 533212	East Godavari	37
@@ -9931,7 +9931,7 @@
 533239	East Godavari	37
 533240	East Godavari	37
 533241	East Godavari	37
-533242	East Godavari	37
+533242	Razole	37
 533244	East Godavari	37
 533247	East Godavari	37
 533248	East Godavari	37
@@ -9941,7 +9941,7 @@
 533252	East Godavari	37
 533253	East Godavari	37
 533254	East Godavari	37
-533255	East Godavari	37
+533255	Ramachandrapuram	37
 533256	East Godavari	37
 533260	East Godavari	37
 533261	East Godavari	37
@@ -9996,7 +9996,7 @@
 533435	East Godavari	37
 533436	East Godavari	37
 533437	East Godavari	37
-533440	East Godavari	37
+533440	Samalkot	37
 533444	East Godavari	37
 533445	East Godavari	37
 533446	East Godavari	37
@@ -10011,14 +10011,14 @@
 533468	East Godavari	37
 533483	East Godavari	37
 533577	East Godavari	37
-534001	West Godavari	37
+534001	Eluru	37
 534002	West Godavari	37
 534003	West Godavari	37
 534004	West Godavari	37
 534005	West Godavari	37
 534006	West Godavari	37
 534007	West Godavari	37
-534101	West Godavari	37
+534101	Tadepalligudem	37
 534102	Tadepalligudem	37
 534111	West Godavari	37
 534112	West Godavari	37
@@ -10039,7 +10039,7 @@
 534197	West Godavari	37
 534198	West Godavari	37
 534199	West Godavari	37
-534201	West Godavari	37
+534201	Bhimavaram	37
 534202	West Godavari	37
 534204	West Godavari	37
 534206	West Godavari	37
@@ -10047,7 +10047,7 @@
 534208	West Godavari	37
 534209	West Godavari	37
 534210	West Godavari	37
-534211	West Godavari	37
+534211	Tanuku	37
 534215	West Godavari	37
 534216	West Godavari	37
 534217	West Godavari	37
@@ -10067,7 +10067,7 @@
 534245	West Godavari	37
 534247	West Godavari	37
 534250	West Godavari	37
-534260	West Godavari	37
+534260	Palakol	37
 534265	West Godavari	37
 534266	West Godavari	37
 534267	West Godavari	37
@@ -10097,7 +10097,7 @@
 534340	West Godavari	37
 534341	West Godavari	37
 534342	West Godavari	37
-534350	West Godavari	37
+534350	Kovvur	37
 534401	West Godavari	37
 534406	West Godavari	37
 534411	West Godavari	37
@@ -10110,7 +10110,7 @@
 534437	West Godavari	37
 534442	West Godavari	37
 534444	West Godavari	37
-534447	West Godavari	37
+534447	Jangareddygudem	37
 534448	West Godavari	37
 534449	West Godavari	37
 534450	West Godavari	37
@@ -10157,7 +10157,7 @@
 535280	Vizianagaram	37
 535281	Vizianagaram	37
 535463	Vizianagaram	37
-535501	Vizianagaram	37
+535501	Parvatipuram	37
 535502	Vizianagaram	37
 535521	Vizianagaram	37
 535522	Vizianagaram	37
@@ -10170,7 +10170,7 @@
 535546	Vizianagaram	37
 535547	Vizianagaram	37
 535557	Vizianagaram	37
-535558	Vizianagaram	37
+535558	Bobbili	37
 535559	Vizianagaram	37,36
 535568	Vizianagaram	37
 535573	Vizianagaram	37
@@ -10185,16 +10185,16 @@
 560001	Bengaluru	29
 560002	Bengaluru	29
 560003	Bengaluru	29
-560004	Bengaluru	29
+560004	Basavanagudi	29
 560005	Bengaluru	29
 560006	Bengaluru	29
 560007	Bangalore	29
-560008	Bengaluru	29
+560008	H A L Ii Stage	29
 560009	Bengaluru	29
-560010	Bengaluru	29
+560010	Rajajinagar	29
 560011	Bengaluru	29
 560012	Bengaluru	29
-560013	Bengaluru	29
+560013	Jalahalli	29
 560015	Bengaluru	29
 560016	Bengaluru	29
 560017	Bengaluru	29
@@ -10209,7 +10209,7 @@
 560027	Bengaluru	29
 560029	Bengaluru	29
 560030	Bengaluru	29
-560032	Bengaluru	29
+560032	R T Nagar	29
 560033	Bengaluru	29
 560034	Bengaluru	29
 560035	Bengaluru	29
@@ -10217,7 +10217,7 @@
 560037	Bengaluru	29
 560038	Bengaluru	29
 560040	Bengaluru	29
-560041	Bengaluru	29
+560041	Jayanagar	29
 560042	Bengaluru	29
 560043	Bengaluru	29
 560045	Bengaluru	29
@@ -10306,7 +10306,7 @@
 561212	Chikkaballapur	29
 561213	Chikkaballapur	29
 561228	Chikkaballapur	29
-562101	Chikkaballapur	29
+562101	Chickballapur	29
 562102	Chikkaballapur	29
 562103	Chikkaballapur	29
 562104	Chikkaballapur	29
@@ -10338,7 +10338,7 @@
 562149	Bengaluru	29
 562157	Bengaluru	29
 562159	Ramanagar	29
-562160	Ramanagar	29
+562160	Channapatna	29
 562161	Ramanagar	29
 562162	Bengaluru Rural	29
 562163	Bengaluru Rural	29
@@ -10389,7 +10389,7 @@
 570006	Mysuru	29
 570007	Mysuru	29
 570008	Mysuru	29
-570009	Mysuru	29
+570009	Saraswathipuram	29
 570010	Mysuru	29
 570011	Mysuru	29
 570012	Mysuru	29
@@ -10443,7 +10443,7 @@
 571134	Mysuru	29
 571187	Mysuru	29
 571189	Mysuru	29
-571201	Kodagu	29
+571201	Madikeri	29
 571211	Kodagu	29
 571212	Kodagu	29
 571213	Kodagu	29
@@ -10467,7 +10467,7 @@
 571252	Kodagu	29
 571253	Kodagu	29
 571254	Kodagu	29
-571301	Mysuru	29
+571301	Nanjangud	29
 571302	Mysuru	29
 571311	Mysuru	29
 571312	Mysuru	29
@@ -10503,7 +10503,7 @@
 571434	Mandya	29
 571435	Mandya	29
 571436	Mandya	29
-571438	Mandya	29
+571438	Srirangapatna	29
 571439	Chamrajnagar	29
 571440	Kollegal	29
 571441	Chamrajnagar	29
@@ -10575,7 +10575,7 @@
 572142	Tumakuru	29
 572168	Tumakuru	29
 572175	Tumakuru	29
-572201	Tumakuru	29
+572201	Tiptur	29
 572211	Tumakuru	29
 572212	Tumakuru	29
 572213	Tumakuru	29
@@ -10596,7 +10596,7 @@
 572228	Tumakuru	29
 573101	Hassan	29
 573102	Hassan	29
-573103	Hassan	29
+573103	Arsikere	29
 573111	Hassan	29
 573112	Hassan	29
 573113	Hassan	29
@@ -10646,7 +10646,7 @@
 574101	Udupi	29
 574102	Udupi	29
 574103	Udupi	29
-574104	Udupi	29
+574104	Karkala	29
 574105	Udupi	29
 574106	Udupi	29
 574107	Udupi	29
@@ -10678,7 +10678,7 @@
 574197	Dakshina Kannada	29
 574198	Dakshina Kannada	29
 574199	Dakshina Kannada	29
-574201	Dakshina Kannada	29
+574201	Puttur(D.K.)	29
 574202	Dakshina Kannada	29
 574203	Dakshina Kannada	29
 574210	Dakshina Kannada	29
@@ -10733,11 +10733,11 @@
 574327	Dakshina Kannada	29
 574328	Dakshina Kannada	29
 574509	Dakshina Kannada	29
-575001	Dakshina Kannada	29
+575001	Mangaluru	29
 575002	Dakshina Kannada	29
 575003	Dakshina Kannada	29
 575004	Dakshina Kannada	29
-575005	Dakshina Kannada	29
+575005	Kulshekar	29
 575006	Dakshina Kannada	29
 575007	Dakshina Kannada	29
 575008	Dakshina Kannada	29
@@ -10760,7 +10760,7 @@
 576101	Udupi	29
 576102	Udupi	29
 576103	Udupi	29
-576104	Udupi	29
+576104	Manipal	29
 576105	Udupi	29
 576106	Udupi	29
 576107	Udupi	29
@@ -10775,7 +10775,7 @@
 576121	Udupi	29
 576122	Udupi	29
 576124	Udupi	29
-576201	Udupi	29
+576201	Kundapura	29
 576210	Udupi	29
 576211	Udupi	29
 576212	Udupi	29
@@ -10813,7 +10813,7 @@
 577005	Davangere	29
 577006	Davangere	29
 577007	Davangere	29
-577101	Chickmagalur	29
+577101	Chikkamagaluru	29
 577102	Chickmagalur	29
 577111	Chickmagalur	29
 577112	Chickmagalur	29
@@ -10828,7 +10828,7 @@
 577123	Chickmagalur	29
 577124	Chickmagalur	29
 577125	Chickmagalur	29
-577126	Chickmagalur	29
+577126	Koppa	29
 577127	Chickmagalur	29
 577128	Chickmagalur	29
 577129	Chickmagalur	29
@@ -10882,9 +10882,9 @@
 577233	Shivamogga	29
 577243	Shivamogga	29
 577245	Shivamogga	29
-577301	Shivamogga	29
+577301	Bhadravati	29
 577302	Shivamogga	29
-577401	Shivamogga	29
+577401	Sagar	29
 577411	Shivamogga	29
 577412	Shivamogga	29
 577413	Shivamogga	29
@@ -10980,7 +10980,7 @@
 580008	Dharwad	29
 580009	Dharwad	29
 580011	Dharwad	29
-580020	Dharwad	29
+580020	Hubballi	29
 580021	Dharwad	29
 580023	Dharwad	29
 580024	Dharwad	29
@@ -11042,7 +11042,7 @@
 581212	Haveri	29
 581213	Haveri	29
 581237	Haveri	29
-581301	Uttara Kannada	29
+581301	Karwar	29
 581302	Uttara Kannada	29
 581303	Uttara Kannada	29
 581304	Uttara Kannada	29
@@ -11078,7 +11078,7 @@
 581340	Uttara Kannada	29
 581341	Uttara Kannada	29
 581342	Uttara Kannada	29
-581343	Uttara Kannada	29
+581343	Kumta	29
 581344	Uttara Kannada	29
 581345	Uttara Kannada	29
 581346	Uttara Kannada	29
@@ -11103,7 +11103,7 @@
 581384	Uttara Kannada	29
 581396	Uttara Kannada	29
 581400	Uttara Kannada	29
-581401	Uttara Kannada	29
+581401	Sirsi	29
 581402	Uttara Kannada	29
 581403	Uttara Kannada	29
 581411	Uttara Kannada	29
@@ -11137,7 +11137,7 @@
 582209	Gadag	29
 582210	Gadag	29
 582211	Gadag	29
-583101	Bellary	29
+583101	Ballari	29
 583102	Bellary	29
 583103	Bellary	29
 583104	Bellary	29
@@ -11172,7 +11172,7 @@
 583153	Bellary	29
 583154	Bellary	29
 583155	Bellary	29
-583201	Bellary	29
+583201	Hosapete	29
 583203	Bellary	29
 583211	Bellary	29
 583212	Bellary	29
@@ -11254,7 +11254,7 @@
 585105	Kalaburagi	29
 585106	Kalaburagi	29
 585107	Kalaburagi	29
-585201	Yadgir	29
+585201	Yadgiri	29
 585202	Kalaburagi	29
 585210	Kalaburagi	29
 585211	Kalaburagi	29
@@ -11335,7 +11335,7 @@
 585443	Bidar	29
 585444	Bidar	29
 585445	Bidar	29
-586101	Bijapur	29
+586101	Vijayapura	29
 586103	Bijapur(Kar)	29
 586104	Bijapur(Kar)	29
 586108	Bijapur(Kar)	29
@@ -11404,7 +11404,7 @@
 587205	Bagalkot	29
 587206	Bagalkot	29
 587207	Bagalkot	29
-587301	Bagalkot	29
+587301	Jamkhandi	29
 587311	Bagalkot	29
 587312	Bagalkot	29
 587313	Bagalkot	29
@@ -11429,7 +11429,7 @@
 590019	Belagavi	29
 590020	Belagavi	29
 591101	Belagavi	29
-591102	Belagavi	29
+591102	Bailhongal	29
 591103	Belagavi	29
 591104	Belagavi	29
 591106	Belagavi	29
@@ -11449,7 +11449,7 @@
 591120	Belagavi	29
 591121	Belagavi	29
 591122	Belagavi	29
-591123	Belagavi	29
+591123	Ramdurg	29
 591124	Belagavi	29
 591125	Belagavi	29
 591126	Belagavi	29
@@ -11464,7 +11464,7 @@
 591153	Belagavi	29
 591156	Belagavi	29
 591173	Belagavi	29
-591201	Belagavi	29
+591201	Chikodi	29
 591211	Belagavi	29
 591212	Belagavi	29
 591213	Belagavi	29
@@ -11509,10 +11509,10 @@
 591301	Belagavi	29
 591302	Belagavi	29
 591303	Belagavi	29
-591304	Belagavi	29
+591304	Athani	29
 591305	Belagavi	29
 591306	Belagavi	29
-591307	Belagavi	29
+591307	Gokak	29
 591308	Belagavi	29
 591309	Belagavi	29
 591310	Belagavi	29
@@ -11528,9 +11528,9 @@
 591345	Belagavi	29
 591346	Belagavi	29
 600001	Chennai	33
-600002	Chennai	33
-600003	Chennai	33
-600004	Chennai	33
+600002	Anna Road	33
+600003	Park Town	33
+600004	Mylapore	33
 600005	Chennai	33
 600006	Chennai	33
 600007	Chennai	33
@@ -11542,8 +11542,8 @@
 600013	Chennai	33
 600014	Chennai	33
 600015	Chennai	33
-600016	Kanchipuram	33
-600017	Chennai	33
+600016	St Thomas Mount	33
+600017	Thygarayanagar	33
 600018	Chennai	33
 600019	Tiruvallur	33
 600020	Chennai	33
@@ -11569,7 +11569,7 @@
 600042	Chennai	33
 600043	Kanchipuram	33
 600044	Kanchipuram	33
-600045	Kanchipuram	33
+600045	Tambaram	33
 600046	Kanchipuram	33
 600047	Kanchipuram	33
 600048	Kanchipuram	33
@@ -11577,8 +11577,8 @@
 600050	Tiruvallur	33
 600051	Tiruvallur	33
 600052	Tiruvallur	33
-600053	Tiruvallur	33
-600054	Tiruvallur	33
+600053	Ambattur	33
+600054	Avadi Camp	33
 600055	Tiruvallur	33
 600056	Tiruvallur	33
 600057	Tiruvallur	33
@@ -11668,7 +11668,7 @@
 602106	Kanchipuram	33
 602108	Kanchipuram	33
 602117	Kanchipuram	33
-603001	Kanchipuram	33
+603001	Chengalpattu	33
 603002	Kanchipuram	33
 603003	Kanchipuram	33
 603004	Kanchipuram	33
@@ -11712,7 +11712,7 @@
 603403	Kanchipuram	33
 603405	Kanchipuram	33
 603406	Kanchipuram	33
-604001	Villupuram	33
+604001	Tindivanam	33
 604101	Villupuram	33
 604102	Villupuram	33
 604151	Villupuram	33
@@ -11795,14 +11795,14 @@
 605754	Villupuram	33
 605755	Villupuram	33
 605756	Villupuram	33
-605757	Villupuram	33
+605757	Tirukkoyilur	33
 605758	Villupuram	33
 605759	Villupuram	33
 605766	Villupuram	33
 605801	Villupuram	33
 605802	Villupuram	33
 605803	Villupuram	33
-606001	Cuddalore	33
+606001	Vriddhachalam	33
 606003	Cuddalore	33
 606102	Villupuram	33
 606103	Cuddalore	33
@@ -11816,7 +11816,7 @@
 606111	Cuddalore	33
 606115	Villupuram	33
 606201	Villupuram	33
-606202	Villupuram	33
+606202	Kallakurichi	33
 606203	Villupuram	33
 606204	Villupuram	33
 606205	Villupuram	33
@@ -11903,7 +11903,7 @@
 607804	Cuddalore	33
 607805	Cuddalore	33
 607807	Cuddalore	33
-608001	Cuddalore	33
+608001	Chidambaram	33
 608002	Cuddalore	33
 608102	Cuddalore	33
 608201	Cuddalore	33
@@ -11924,7 +11924,7 @@
 608704	Cuddalore	33
 608801	Cuddalore	33
 608901	Ariyalur	33
-609001	Nagapattinam	33
+609001	Mayiladuthurai	33
 609003	Nagapattinam	33
 609101	Nagapattinam	33
 609102	Nagapattinam	33
@@ -11935,7 +11935,7 @@
 609107	Nagapattinam	33
 609108	Nagapattinam	33
 609109	Nagapattinam	33
-609110	Nagapattinam	33
+609110	Sirkali	33
 609111	Nagapattinam	33
 609112	Nagapattinam	33
 609113	Nagapattinam	33
@@ -12028,8 +12028,8 @@
 611110	Nagapattinam	33
 611111	Nagapattinam	33
 611112	Nagapattinam	33
-612001	Thanjavur	33
-612002	Thanjavur	33
+612001	Kumbakonam	33
+612002	Melakaveri	33
 612101	Thanjavur	33
 612102	Thanjavur	33
 612103	Thanjavur	33
@@ -12103,7 +12103,7 @@
 613703	Tiruvarur	33
 613704	Tiruvarur	33
 613705	Tiruvarur	33
-614001	Tiruvarur	33
+614001	Mannargudi	33
 614013	Tiruvarur	33
 614014	Tiruvarur	33
 614015	Tiruvarur	33
@@ -12119,7 +12119,7 @@
 614202	Thanjavur	33
 614203	Thanjavur	33
 614204	Thanjavur	33
-614205	Thanjavur	33
+614205	Papanasam	33
 614206	Thanjavur	33
 614207	Thanjavur	33
 614208	Thanjavur	33
@@ -12132,7 +12132,7 @@
 614402	Thanjavur	33
 614403	Tiruvarur	33
 614404	Tiruvarur	33
-614601	Thanjavur	33
+614601	Pattukottai	33
 614602	Thanjavur	33
 614612	Thanjavur	33
 614613	Thanjavur	33
@@ -12163,7 +12163,7 @@
 614710	Tiruvarur	33
 614711	Nagapattinam	33
 614712	Nagapattinam	33
-614713	Tiruvarur	33
+614713	Tiruturaipundi	33
 614714	Nagapattinam	33
 614715	Tiruvarur	33
 614716	Tiruvarur	33
@@ -12191,7 +12191,7 @@
 620003	Tiruchirappalli	33
 620004	Tiruchirappalli	33
 620005	Tiruchirappalli	33
-620006	Tiruchirappalli	33
+620006	Srirangam	33
 620007	Tiruchirappalli	33
 620008	Tiruchirappalli	33
 620009	Tiruchirappalli	33
@@ -12224,7 +12224,7 @@
 621007	Tiruchirappalli	33
 621008	Tiruchirappalli	33
 621009	Tiruchirappalli	33
-621010	Tiruchirappalli	33
+621010	Turaiyur	33
 621011	Tiruchirappalli	33
 621012	Tiruchirappalli	33
 621014	Tiruchirappalli	33
@@ -12279,7 +12279,7 @@
 621314	Tiruchirappalli	33
 621315	Tiruchirappalli	33
 621316	Pudukkottai	33
-621601	Tiruchirappalli	33
+621601	Lalgudi	33
 621651	Tiruchirappalli	33
 621652	Tiruchirappalli	33
 621653	Tiruchirappalli	33
@@ -12401,7 +12401,7 @@
 623704	Ramanathapuram	33
 623705	Ramanathapuram	33
 623706	Ramanathapuram	33
-623707	Ramanathapuram	33
+623707	Paramakudi	33
 623708	Ramanathapuram	33
 623711	Ramanathapuram	33
 623712	Ramanathapuram	33
@@ -12417,7 +12417,7 @@
 624202	Dindigul	33
 624204	Dindigul	33
 624206	Dindigul	33
-624208	Dindigul	33
+624208	Nilakottai	33
 624210	Dindigul	33
 624211	Dindigul	33
 624212	Dindigul	33
@@ -12435,7 +12435,7 @@
 624401	Dindigul	33
 624402	Dindigul	33
 624403	Dindigul	33
-624601	Dindigul	33
+624601	Palani	33
 624610	Dindigul	33
 624612	Dindigul	33
 624613	Dindigul	33
@@ -12463,7 +12463,7 @@
 624801	Dindigul	33
 624802	Dindigul	33
 625001	Madurai	33
-625002	Madurai	33
+625002	Tallakulam	33
 625003	Madurai	33
 625004	Madurai	33
 625005	Madurai	33
@@ -12475,7 +12475,7 @@
 625012	Madurai	33
 625014	Madurai	33
 625015	Madurai	33
-625016	Madurai	33
+625016	Arasaradi	33
 625017	Madurai	33
 625018	Madurai	33
 625019	Madurai	33
@@ -12507,7 +12507,7 @@
 625501	Madurai	33
 625503	Madurai	33
 625512	Theni	33
-625513	Theni	33
+625513	Bodinayakanur	33
 625514	Madurai	33
 625515	Theni	33
 625516	Theni	33
@@ -12537,7 +12537,7 @@
 625562	Theni	33
 625579	Theni	33
 625582	Theni	33
-625601	Theni	33
+625601	Periyakulam	33
 625602	Theni	33
 625603	Theni	33
 625604	Theni	33
@@ -12555,7 +12555,7 @@
 626003	Virudhunagar	33
 626004	Virudhunagar	33
 626005	Virudhunagar	33
-626101	Virudhunagar	33
+626101	Aruppukottai	33
 626102	Virudhunagar	33
 626103	Virudhunagar	33
 626104	Virudhunagar	33
@@ -12571,12 +12571,12 @@
 626114	Virudhunagar	33
 626115	Virudhunagar	33
 626116	Virudhunagar	33
-626117	Virudhunagar	33
+626117	Rajapalayam	33
 626118	Virudhunagar	33
 626119	Virudhunagar	33
 626121	Virudhunagar	33
 626122	Virudhunagar	33
-626123	Virudhunagar	33
+626123	Sivakasi	33
 626124	Virudhunagar	33
 626125	Virudhunagar	33
 626126	Virudhunagar	33
@@ -12608,7 +12608,7 @@
 626607	Virudhunagar	33
 626612	Virudhunagar	33
 627001	Tirunelveli	33
-627002	Tirunelveli	33
+627002	Palayankottai	33
 627003	Tirunelveli	33
 627004	Tirunelveli	33
 627005	Tirunelveli	33
@@ -12654,7 +12654,7 @@
 627357	Tirunelveli	33
 627358	Tirunelveli	33
 627359	Tirunelveli	33
-627401	Tirunelveli	33
+627401	Ambasamudram	33
 627412	Tirunelveli	33
 627413	Tirunelveli	33
 627414	Tirunelveli	33
@@ -12690,7 +12690,7 @@
 627753	Tirunelveli	33
 627754	Tirunelveli	33
 627755	Tirunelveli	33
-627756	Tirunelveli	33
+627756	Sankarankovil	33
 627757	Tirunelveli	33
 627758	Tirunelveli	33
 627759	Tirunelveli	33
@@ -12705,7 +12705,7 @@
 627807	Tirunelveli	33
 627808	Tirunelveli	33
 627809	Tirunelveli	33
-627811	Tirunelveli	33
+627811	Tenkasi	33
 627812	Tirunelveli	33
 627813	Tirunelveli	33
 627814	Tirunelveli	33
@@ -12752,7 +12752,7 @@
 628211	Tuticorin	33
 628212	Tuticorin	33
 628213	Tuticorin	33
-628215	Tuticorin	33
+628215	Tiruchendur	33
 628216	Tuticorin	33
 628217	Tuticorin	33
 628218	Tuticorin	33
@@ -12766,11 +12766,11 @@
 628304	Tuticorin	33
 628401	Tuticorin	33
 628402	Tuticorin	33
-628501	Tuticorin	33
+628501	Kovilpatti	33
 628502	Tuticorin	33
 628503	Tuticorin	33
 628552	Tuticorin	33
-628601	Tuticorin	33
+628601	Srivaikuntam	33
 628612	Tuticorin	33
 628613	Tuticorin	33
 628614	Tuticorin	33
@@ -12812,7 +12812,7 @@
 628907	Tuticorin	33
 628908	Tuticorin	33
 628952	Tuticorin	33
-629001	Kanyakumari	33
+629001	Nagercoil	33
 629002	Kanyakumari	33
 629003	Kanyakumari	33
 629004	Kanyakumari	33
@@ -12842,7 +12842,7 @@
 629172	Kanyakumari	33
 629173	Kanyakumari	33
 629174	Kanyakumari	33
-629175	Kanyakumari	33
+629175	Thuckalay	33
 629176	Kanyakumari	33
 629177	Kanyakumari	33
 629178	Kanyakumari	33
@@ -12877,7 +12877,7 @@
 629851	Kanyakumari	33
 629852	Kanyakumari	33
 629901	Kanyakumari	33
-630001	Sivaganga	33
+630001	Karaikudi	33
 630002	Sivaganga	33
 630003	Sivaganga	33
 630005	Sivaganga	33
@@ -12901,7 +12901,7 @@
 630211	Sivaganga	33
 630212	Sivaganga	33
 630301	Sivaganga	33
-630302	Sivaganga	33
+630302	Devakottai	33
 630303	Sivaganga	33
 630305	Sivaganga	33
 630306	Sivaganga	33
@@ -12931,7 +12931,7 @@
 630562	Sivaganga	33
 630566	Sivaganga	33
 630602	Sivaganga	33
-630606	Sivaganga	33
+630606	Manamadurai	33
 630609	Sivaganga	33
 630610	Sivaganga	33
 630611	Sivaganga	33
@@ -12940,7 +12940,7 @@
 630709	Sivaganga	33
 630710	Sivaganga	33
 630713	Sivaganga	33
-631001	Vellore	33
+631001	Arakkonam	33
 631002	Vellore	33
 631003	Vellore	33
 631004	Vellore	33
@@ -13014,7 +13014,7 @@
 632203	Vellore	33
 632204	Vellore	33
 632209	Vellore	33
-632301	Tiruvannamalai	33
+632301	Arni	33
 632311	Tiruvannamalai	33
 632312	Vellore	33
 632313	Tiruvannamalai	33
@@ -13025,7 +13025,7 @@
 632318	Vellore	33
 632319	Vellore	33
 632326	Tiruvannamalai	33
-632401	Vellore	33
+632401	Ranipet	33
 632403	Vellore	33
 632404	Vellore	33
 632405	Vellore	33
@@ -13053,7 +13053,7 @@
 632521	Vellore	33
 632531	Vellore	33
 632601	Vellore	33
-632602	Vellore	33
+632602	Gudiyattam	33
 632603	Vellore	33
 632604	Vellore	33
 635001	Krishnagiri	33
@@ -13098,7 +13098,7 @@
 635305	Dharmapuri	33
 635306	Krishnagiri	33
 635307	Krishnagiri	33
-635601	Vellore	33
+635601	Tirupattur	33
 635602	Vellore	33
 635651	Vellore	33
 635652	Vellore	33
@@ -13136,7 +13136,7 @@
 636002	Salem	33
 636003	Salem	33
 636004	Salem	33
-636005	Salem	33
+636005	Suramangalam	33
 636006	Salem	33
 636007	Salem	33
 636008	Salem	33
@@ -13151,7 +13151,7 @@
 636017	Salem	33
 636030	Salem	33
 636101	Salem	33
-636102	Salem	33
+636102	Atur	33
 636103	Salem	33
 636104	Salem	33
 636105	Salem	33
@@ -13256,7 +13256,7 @@
 637208	Namakkal	33
 637209	Namakkal	33
 637210	Namakkal	33
-637211	Namakkal	33
+637211	Tiruchengodu	33
 637212	Namakkal	33
 637213	Namakkal	33
 637214	Namakkal	33
@@ -13324,7 +13324,7 @@
 638181	Namakkal	33
 638182	Namakkal	33
 638183	Namakkal	33
-638301	Erode	33
+638301	Bhavani	33
 638311	Erode	33
 638312	Erode	33
 638313	Erode	33
@@ -13334,7 +13334,7 @@
 638401	Erode	33
 638402	Erode	33
 638451	Coimbatore	33
-638452	Erode	33
+638452	Gobichettipalayam	33
 638453	Erode	33
 638454	Erode	33
 638455	Erode	33
@@ -13352,7 +13352,7 @@
 638504	Erode	33
 638505	Erode	33
 638506	Erode	33
-638656	Tiruppur	33
+638656	Dharapuram	33
 638657	Tiruppur	33
 638660	Tiruppur	33
 638661	Tiruppur	33
@@ -13376,7 +13376,7 @@
 639101	Tiruchirappalli	33
 639102	Karur	33
 639103	Tiruchirappalli	33
-639104	Karur	33
+639104	Kulittalai	33
 639105	Karur	33
 639107	Karur	33
 639108	Karur	33
@@ -13400,7 +13400,7 @@
 639206	Karur	33
 639207	Karur	33
 641001	Coimbatore	33
-641002	Coimbatore	33
+641002	Rathinasabapathy Puram	33
 641003	Coimbatore	33
 641004	Coimbatore	33
 641005	Coimbatore	33
@@ -13463,13 +13463,13 @@
 641114	Coimbatore	33
 641201	Coimbatore	33
 641202	Coimbatore	33
-641301	Coimbatore	33
+641301	Mettupalayam	33
 641302	Coimbatore	33
 641305	Coimbatore	33
 641401	Coimbatore	33
 641402	Coimbatore	33
 641407	Coimbatore	33
-641601	Tiruppur	33
+641601	Tirupur	33
 641602	Tiruppur	33
 641603	Tiruppur	33
 641604	Tiruppur	33
@@ -13494,7 +13494,7 @@
 641671	Tiruppur	33
 641687	Tiruppur	33
 641697	Tiruppur	33
-642001	Coimbatore	33
+642001	Pollachi	33
 642002	Coimbatore	33
 642003	Coimbatore	33
 642004	Coimbatore	33
@@ -13520,7 +13520,7 @@
 642122	Tiruppur	33
 642123	Coimbatore	33
 642125	Coimbatore	33
-642126	Coimbatore	33
+642126	Udamalpet	33
 642127	Coimbatore	33
 642128	Coimbatore	33
 642129	Coimbatore	33
@@ -13536,14 +13536,14 @@
 642205	Tiruppur	33
 642206	Tiruppur	33
 642207	Tiruppur	33
-643001	Nilgiris	33
+643001	Udagamandalam	33
 643002	Nilgiris	33
 643003	Nilgiris	33
 643004	Nilgiris	33
 643005	Nilgiris	33
 643006	Nilgiris	33
 643007	Nilgiris	33
-643101	Nilgiris	33
+643101	Coonoor	33
 643102	Nilgiris	33
 643103	Nilgiris	33
 643105	Nilgiris	33
@@ -13598,14 +13598,14 @@
 670014	Kannur	32
 670017	Kannur	32
 670018	Kannur	32
-670101	Kannur	32
+670101	Thalassery	32
 670102	Kannur	32
 670103	Kannur	32
 670104	Kannur	32
 670105	Kannur	32
 670106	Kannur	32
 670107	Kannur	32
-670141	Kannur	32
+670141	Taliparamba	32
 670142	Kannur	32
 670143	Kannur	32
 670301	Kannur	32
@@ -13684,7 +13684,7 @@
 670721	Wayanad	32
 670731	Wayanad	32
 670741	Kannur	32
-671121	Kasargod	32
+671121	Kasaragod	32
 671122	Kasargod	32
 671123	Kasargod	32
 671124	Kasargod	32
@@ -13693,7 +13693,7 @@
 671312	Kasargod	32
 671313	Kasargod	32
 671314	Kasargod	32
-671315	Kasargod	32
+671315	Kanhangad	32
 671316	Kasargod	32
 671317	Kasargod	32
 671318	Kasargod	32
@@ -13715,7 +13715,7 @@
 671543	Kasargod	32
 671551	Kasargod	32
 671552	Kasargod	32
-673001	Kozhikode	32
+673001	Calicut	32
 673002	Kozhikode	32
 673003	Kozhikode	32
 673004	Kozhikode	32
@@ -13733,20 +13733,20 @@
 673017	Kozhikode	32
 673018	Kozhikode	32
 673019	Kozhikode	32
-673020	Kozhikode	32
+673020	Calicut Civil Station	32
 673021	Kozhikode	32
 673027	Kozhikode	32
 673028	Kozhikode	32
 673029	Kozhikode	32
 673032	Kozhikode	32
 673051	Kozhikode	32
-673101	Kozhikode	32
+673101	Vadakara	32
 673102	Kozhikode	32
 673103	Kozhikode	32
 673104	Kozhikode	32
 673105	Kozhikode	32
 673106	Kozhikode	32
-673121	Wayanad	32
+673121	Kalpetta	32
 673122	Wayanad	32
 673123	Wayanad	32
 673124	Wayanad	32
@@ -13754,7 +13754,7 @@
 673302	Kozhikode	32
 673303	Kozhikode	32
 673304	Kozhikode	32
-673305	Kozhikode	32
+673305	Koyilandi	32
 673306	Kozhikode	32
 673307	Kozhikode	32
 673308	Kozhikode	32
@@ -13837,7 +13837,7 @@
 673647	Malappuram	32
 673655	Kozhikode	32
 673661	Kozhikode	32
-676101	Malappuram	32
+676101	Tirurkerala	32
 676102	Malappuram	32
 676103	Malappuram	32
 676104	Malappuram	32
@@ -13846,7 +13846,7 @@
 676107	Malappuram	32
 676108	Malappuram	32
 676109	Malappuram	32
-676121	Malappuram	32
+676121	Manjerikla	32
 676122	Malappuram	32
 676123	Malappuram	32
 676301	Malappuram	32
@@ -13887,7 +13887,7 @@
 676561	Malappuram	32
 676562	Malappuram	32
 678001	Palakkad	32
-678002	Palakkad	32
+678002	Olavakkot	32
 678003	Palakkad	32
 678004	Palakkad	32
 678005	Palakkad	32
@@ -13918,7 +13918,7 @@
 678532	Palakkad	32
 678533	Palakkad	32
 678534	Palakkad	32
-678541	Palakkad	32
+678541	Alathur Mbr	32
 678542	Palakkad	32
 678543	Palakkad	32
 678544	Palakkad	32
@@ -13981,7 +13981,7 @@
 678731	Palakkad	32
 678732	Palakkad	32
 678762	Palakkad	32
-679101	Palakkad	32
+679101	Ottapalam	32
 679102	Palakkad	32
 679103	Palakkad	32
 679104	Palakkad	32
@@ -14057,7 +14057,7 @@
 679574	Malappuram	32
 679575	Malappuram	32
 679576	Malappuram	32
-679577	Malappuram	32
+679577	Ponani	32
 679578	Malappuram	32
 679579	Malappuram	32
 679580	Malappuram	32
@@ -14093,7 +14093,7 @@
 680102	Thrissur	32
 680103	Thrissur	32
 680104	Thrissur	32
-680121	Thrissur	32
+680121	Irinjalakuda	32
 680122	Thrissur	32
 680123	Thrissur	32
 680125	Thrissur	32
@@ -14103,7 +14103,7 @@
 680304	Thrissur	32
 680305	Thrissur	32
 680306	Thrissur	32
-680307	Thrissur	32
+680307	Chalakudi	32
 680308	Thrissur	32
 680309	Thrissur	32
 680310	Thrissur	32
@@ -14112,7 +14112,7 @@
 680317	Thrissur	32
 680501	Thrissur	32
 680502	Thrissur	32
-680503	Thrissur	32
+680503	Kunnamkulam	32
 680504	Thrissur	32
 680505	Thrissur	32
 680506	Thrissur	32
@@ -14156,7 +14156,7 @@
 680570	Thrissur	32
 680571	Thrissur	32
 680581	Thrissur	32
-680582	Thrissur	32
+680582	Wadakancherytc	32
 680583	Thrissur	32
 680584	Thrissur	32
 680585	Thrissur	32
@@ -14228,7 +14228,7 @@
 680734	Thrissur	32
 680741	Thrissur	32
 680751	Thrissur	32
-682001	Ernakulam	32
+682001	Kochi	32
 682002	Ernakulam	32
 682003	Ernakulam	32
 682004	Ernakulam	32
@@ -14302,12 +14302,12 @@
 682552	Lakshadweep	31
 682553	Lakshadweep	31
 682554	Kochi	31
-682555	Lakshadweep	31
+682555	Kavaratti	31
 682556	Lakshadweep	31
 682557	Lakshadweep	31
 682558	Lakshadweep	31
 682559	Lakshadweep	31
-683101	Ernakulam	32
+683101	Aluva	32
 683102	Ernakulam	32
 683104	Ernakulam	32
 683105	Ernakulam	32
@@ -14332,7 +14332,7 @@
 683521	Ernakulam	32
 683522	Ernakulam	32
 683541	Ernakulam	32
-683542	Ernakulam	32
+683542	Perumbavoor	32
 683543	Ernakulam	32
 683544	Ernakulam	32
 683545	Ernakulam	32
@@ -14365,7 +14365,7 @@
 685503	Idukki	32
 685505	Idukki	32
 685507	Idukki	32
-685508	Idukki	32
+685508	Kattappana	32
 685509	Idukki	32
 685511	Idukki	32
 685512	Idukki	32
@@ -14388,7 +14388,7 @@
 685581	Idukki	32
 685582	Idukki	32
 685583	Idukki	32
-685584	Idukki	32
+685584	Thodupuzha	32
 685585	Idukki	32
 685586	Idukki	32
 685587	Idukki	32
@@ -14437,7 +14437,7 @@
 686021	Kottayam	32
 686022	Kottayam	32
 686041	Kottayam	32
-686101	Kottayam	32
+686101	Changanacherry	32
 686102	Kottayam	32
 686103	Kottayam	32
 686104	Kottayam	32
@@ -14446,7 +14446,7 @@
 686121	Kottayam	32
 686122	Kottayam	32
 686123	Kottayam	32
-686141	Kottayam	32
+686141	Vaikom	32
 686143	Kottayam	32
 686144	Kottayam	32
 686146	Kottayam	32
@@ -14456,7 +14456,7 @@
 686504	Kottayam	32
 686505	Kottayam	32
 686506	Kottayam	32
-686507	Kottayam	32
+686507	Kanjirapally	32
 686508	Kottayam	32
 686509	Kottayam	32
 686510	Kottayam	32
@@ -14500,7 +14500,7 @@
 686572	Kottayam	32
 686573	Kottayam	32
 686574	Kottayam	32
-686575	Kottayam	32
+686575	Pala	32
 686576	Kottayam	32
 686577	Kottayam	32
 686578	Kottayam	32
@@ -14538,7 +14538,7 @@
 686651	Kottayam	32
 686652	Kottayam	32
 686653	Kottayam	32
-686661	Ernakulam	32
+686661	Muvattupuzha	32
 686662	Ernakulam	32
 686663	Ernakulam	32
 686664	Ernakulam	32
@@ -14577,7 +14577,7 @@
 688521	Alappuzha	32
 688522	Alappuzha	32
 688523	Alappuzha	32
-688524	Alappuzha	32
+688524	Cherthala	32
 688525	Alappuzha	32
 688526	Alappuzha	32
 688527	Alappuzha	32
@@ -14600,7 +14600,7 @@
 688562	Alappuzha	32
 688570	Alappuzha	32
 688582	Alappuzha	32
-689101	Pathanamthitta	32
+689101	Tiruvalla	32
 689102	Pathanamthitta	32
 689103	Pathanamthitta	32
 689104	Pathanamthitta	32
@@ -14614,7 +14614,7 @@
 689112	Alappuzha	32
 689113	Pathanamthitta	32
 689115	Pathanamthitta	32
-689121	Alappuzha	32
+689121	Chengannur	32
 689122	Alappuzha	32
 689123	Alappuzha	32
 689124	Alappuzha	32
@@ -14720,7 +14720,7 @@
 689698	Pathanamthitta	32
 689699	Pathanamthitta	32
 689711	Pathanamthitta	32
-690101	Alappuzha	32
+690101	Mavelikara	32
 690102	Alappuzha	32
 690103	Alappuzha	32
 690104	Alappuzha	32
@@ -14730,7 +14730,7 @@
 690108	Alappuzha	32
 690110	Alappuzha	32
 690501	Alappuzha	32
-690502	Alappuzha	32
+690502	Kayangulam	32
 690503	Alappuzha	32
 690504	Alappuzha	32
 690505	Alappuzha	32
@@ -14746,7 +14746,7 @@
 690515	Alappuzha	32
 690516	Alappuzha	32
 690517	Alappuzha	32
-690518	Kollam	32
+690518	Karunagappally	32
 690519	Kollam	32
 690520	Kollam	32
 690521	Kollam	32
@@ -14804,7 +14804,7 @@
 691302	Kollam	32
 691303	Kollam	32
 691304	Kollam	32
-691305	Kollam	32
+691305	Punalur	32
 691306	Kollam	32
 691307	Kollam	32
 691308	Kollam	32
@@ -14824,7 +14824,7 @@
 691503	Kollam	32
 691504	Kollam	32
 691505	Kollam	32
-691506	Kollam	32
+691506	Kottarakara	32
 691507	Kollam	32
 691508	Kollam	32
 691509	Kollam	32
@@ -14836,7 +14836,7 @@
 691520	Kollam	32
 691521	Kollam	32
 691522	Kollam	32
-691523	Pathanamthitta	32
+691523	Adur Kla	32
 691524	Pathanamthitta	32
 691525	Pathanamthitta	32
 691526	Pathanamthitta	32
@@ -14891,7 +14891,7 @@
 695009	Thiruvananthapuram	32
 695010	Thiruvananthapuram	32
 695011	Thiruvananthapuram	32
-695012	Thiruvananthapuram	32
+695012	Poojapura	32
 695013	Thiruvananthapuram	32
 695014	Thiruvananthapuram	32
 695015	Thiruvananthapuram	32
@@ -14920,11 +14920,11 @@
 695042	Thiruvananthapuram	32
 695043	Thiruvananthapuram	32
 695099	Thiruvananthapuram	32
-695101	Thiruvananthapuram	32
+695101	Attingal	32
 695102	Thiruvananthapuram	32
 695103	Thiruvananthapuram	32
 695104	Thiruvananthapuram	32
-695121	Thiruvananthapuram	32
+695121	Neyyattinkara	32
 695122	Thiruvananthapuram	32
 695123	Thiruvananthapuram	32
 695124	Thiruvananthapuram	32
@@ -15013,7 +15013,7 @@
 695614	Thiruvananthapuram	32
 695615	Thiruvananthapuram	32
 700001	Kolkata	19
-700002	Kolkata	19
+700002	Cossipore	19
 700003	Kolkata	19
 700004	Kolkata	19
 700005	Kolkata	19
@@ -15021,13 +15021,13 @@
 700007	Kolkata	19
 700008	Kolkata	19
 700009	Kolkata	19
-700010	Kolkata	19
+700010	Beleghata	19
 700011	Kolkata	19
 700012	Kolkata	19
 700013	Kolkata	19
 700014	Kolkata	19
 700015	Kolkata	19
-700016	Kolkata	19
+700016	Park Street	19
 700017	Kolkata	19
 700018	Kolkata	19
 700019	Kolkata	19
@@ -15038,13 +15038,13 @@
 700024	Kolkata	19
 700025	Kolkata	19
 700026	Kolkata	19
-700027	Kolkata	19
+700027	Alipore	19
 700028	Kolkata	19
 700029	Kolkata	19
 700030	Kolkata	19
 700031	Kolkata	19
 700032	Kolkata	19
-700033	Kolkata	19
+700033	Tollygunge	19
 700034	Kolkata	19
 700035	Kolkata	19
 700036	Kolkata	19
@@ -15067,7 +15067,7 @@
 700053	Kolkata	19
 700054	Kolkata	19
 700055	North 24 Parganas	19
-700056	North 24 Parganas	19
+700056	Belgharia	19
 700057	North 24 Parganas	19
 700058	North 24 Parganas	19
 700059	North 24 Parganas	19
@@ -15130,11 +15130,11 @@
 700117	North 24 Parganas	19
 700118	North 24 Parganas	19
 700119	North 24 Parganas	19
-700120	North 24 Parganas	19
+700120	Barrackpore	19
 700121	North 24 Parganas	19
 700122	North 24 Parganas	19
 700123	North 24 Parganas	19
-700124	North 24 Parganas	19
+700124	Barasat	19
 700125	North 24 Parganas	19
 700126	North 24 Parganas	19
 700127	North 24 Parganas	19
@@ -15154,7 +15154,7 @@
 700141	South 24 Parganas	19
 700142	South 24 Parganas	19
 700143	South 24 Parganas	19
-700144	South 24 Parganas	19
+700144	Baruipur	19
 700145	South 24 Parganas	19
 700146	South 24 Parganas	19
 700147	South 24 Parganas	19
@@ -15180,7 +15180,7 @@
 711103	Howrah	19
 711104	Howrah	19
 711105	Howrah	19
-711106	Howrah	19
+711106	Salkia	19
 711107	Howrah	19
 711108	Howrah	19
 711109	Howrah	19
@@ -15227,7 +15227,7 @@
 711412	Howrah	19
 711413	Howrah	19
 711414	Howrah	19
-712101	Hooghly	19
+712101	Chinsurah	19
 712102	Hooghly	19
 712103	Hooghly	19
 712104	Hooghly	19
@@ -15248,7 +15248,7 @@
 712148	Hooghly	19
 712149	Hooghly	19
 712152	Hooghly	19
-712201	Hooghly	19
+712201	Serampore	19
 712202	Hooghly	19
 712203	Hooghly	19
 712204	Hooghly	19
@@ -15298,7 +15298,7 @@
 712513	Hooghly	19
 712514	Hooghly	19
 712515	Hooghly	19
-712601	Hooghly	19
+712601	Arambagh	19
 712602	Hooghly	19
 712611	Hooghly	19
 712612	Hooghly	19
@@ -15310,7 +15310,7 @@
 712701	Hooghly	19
 712702	Hooghly	19
 712706	Hooghly	19
-713101	Bardhaman	19
+713101	Burdwan	19
 713102	Bardhaman	19
 713103	Bardhaman	19
 713104	Bardhaman	19
@@ -15323,7 +15323,7 @@
 713127	Bardhaman	19
 713128	Bardhaman	19
 713129	Bardhaman	19
-713130	Bardhaman	19
+713130	Katwa	19
 713131	Bardhaman	19
 713132	Bardhaman	19
 713140	Bardhaman	19
@@ -15342,7 +15342,7 @@
 713153	Bardhaman	19
 713154	Bardhaman	19
 713166	Bardhaman	19
-713201	Bardhaman	19
+713201	Durgapur	19
 713202	Bardhaman	19
 713203	Bardhaman	19
 713204	Bardhaman	19
@@ -15359,7 +15359,7 @@
 713215	Bardhaman	19
 713216	Bardhaman	19
 713217	Bardhaman	19
-713301	Bardhaman	19
+713301	Asansol	19
 713302	Bardhaman	19
 713303	Bardhaman	19
 713304	Bardhaman	19
@@ -15387,7 +15387,7 @@
 713343	Bardhaman	19
 713344	Bardhaman	19
 713346	Bardhaman	19
-713347	Bardhaman	19
+713347	Raniganj	19
 713357	Bardhaman	19
 713358	Bardhaman	19
 713359	Bardhaman	19
@@ -15430,7 +15430,7 @@
 713515	Bardhaman	19
 713519	Bardhaman	19
 713520	Bardhaman	19
-721101	West Midnapore	19
+721101	Midnapore	19
 721102	West Midnapore	19
 721121	West Midnapore	19
 721122	West Midnapore	19
@@ -15486,7 +15486,7 @@
 721304	West Midnapore	19
 721305	West Midnapore	19
 721306	West Midnapore	19
-721401	East Midnapore	19
+721401	Contai	19
 721402	East Midnapore	19
 721403	East Midnapore	19
 721404	West Midnapore	19
@@ -15537,7 +15537,7 @@
 721504	West Midnapore	19
 721505	West Midnapore	19
 721506	West Midnapore	19
-721507	West Midnapore	19
+721507	Jhargram	19
 721513	West Midnapore	19
 721514	West Midnapore	19
 721515	West Midnapore	19
@@ -15560,7 +15560,7 @@
 721633	East Midnapore	19
 721634	East Midnapore	19
 721635	East Midnapore	19
-721636	East Midnapore	19
+721636	Tamluk	19
 721637	East Midnapore	19
 721641	West Midnapore	19
 721642	East Midnapore	19
@@ -15625,7 +15625,7 @@
 722206	Bankura	19
 722207	Bankura	19
 722208	Bankura	19
-723101	Puruliya	19
+723101	Purulia	19
 723102	Puruliya	19
 723103	Puruliya	19
 723104	Puruliya	19
@@ -15656,7 +15656,7 @@
 723212	Puruliya	19
 723213	Puruliya	19
 723215	Puruliya	19
-731101	Birbhum	19
+731101	Suri	19
 731102	Birbhum	19
 731103	Birbhum	19
 731104	Birbhum	19
@@ -15683,7 +15683,7 @@
 731221	Birbhum	19
 731222	Birbhum	19
 731223	Birbhum	19
-731224	Birbhum	19
+731224	Rampurhat	19
 731233	Birbhum	19
 731234	Birbhum	19
 731235	Birbhum	19
@@ -15729,7 +15729,7 @@
 732210	Malda	19
 732215	Malda	19
 732216	Malda	19
-733101	South Dinajpur	19
+733101	Balurghat	19
 733102	South Dinajpur	19
 733103	South Dinajpur	19
 733121	South Dinajpur	19
@@ -15758,7 +15758,7 @@
 733209	North Dinajpur	19
 733210	North Dinajpur	19
 733215	North Dinajpur	19
-734001	Darjiling	19
+734001	Siliguri	19
 734002	Darjiling	19
 734003	Darjiling	19
 734004	Darjiling	19
@@ -15773,7 +15773,7 @@
 734013	Darjiling	19
 734014	Darjiling	19
 734015	Darjiling	19
-734101	Darjiling	19
+734101	Darjeeling	19
 734102	Darjiling	19
 734103	Darjiling	19
 734104	Darjiling	19
@@ -15838,7 +15838,7 @@
 735218	Jalpaiguri	19
 735219	Jalpaiguri	19
 735220	Jalpaiguri	19
-735221	Jalpaiguri	19
+735221	Mal	19
 735222	Jalpaiguri	19
 735223	Jalpaiguri	19
 735224	Jalpaiguri	19
@@ -15890,7 +15890,7 @@
 736206	Jalpaiguri	19
 736207	Jalpaiguri	19
 736208	Jalpaiguri	19
-737101	East Sikkim	11
+737101	Gangtok	11
 737102	East Sikkim	11,19
 737103	East Sikkim	11,19
 737106	East Sikkim	11,19
@@ -15909,7 +15909,7 @@
 737135	East Sikkim	11
 737136	East Sikkim	11
 737139	South Sikkim	11
-741101	Nadia	19
+741101	Krishnanagar	19
 741102	Nadia	19
 741103	Nadia	19
 741121	Nadia	19
@@ -15942,14 +15942,14 @@
 741166	Nadia	19
 741167	Nadia	19
 741181	Nadia	19
-741201	Nadia	19
+741201	Ranaghat	19
 741202	Nadia	19
 741221	Nadia	19
 741222	Nadia	19
 741223	Nadia	19
 741232	Nadia	19
 741234	Nadia	19
-741235	Nadia	19
+741235	Kalyani	19
 741238	Nadia	19
 741245	Nadia	19
 741246	Nadia	19
@@ -15965,7 +15965,7 @@
 741256	Nadia	19
 741257	Nadia	19
 741301	Nadia	19
-741302	Nadia	19
+741302	Nabadwip	19
 741313	Nadia	19
 741315	Nadia	19
 741316	Nadia	19
@@ -15983,7 +15983,7 @@
 741507	Nadia	19
 741508	Nadia	19
 741509	Nadia	19
-742101	Murshidabad	19
+742101	Berhampore Wb	19
 742102	Murshidabad	19
 742103	Murshidabad	19
 742104	Murshidabad	19
@@ -15996,7 +15996,7 @@
 742134	Murshidabad	19
 742135	Murshidabad	19
 742136	Murshidabad	19
-742137	Murshidabad	19
+742137	Kandi	19
 742138	Murshidabad	19
 742140	Murshidabad	19
 742147	Murshidabad	19
@@ -16022,7 +16022,7 @@
 742213	Murshidabad	19
 742223	Murshidabad	19
 742224	Murshidabad	19
-742225	Murshidabad	19
+742225	Raghunathganj	19
 742226	Murshidabad	19
 742227	Murshidabad	19
 742235	Murshidabad	19
@@ -16097,7 +16097,7 @@
 743318	South 24 Parganas	19
 743329	South 24 Parganas	19
 743330	South 24 Parganas	19
-743331	South 24 Parganas	19
+743331	Diamond Harbour	19
 743332	South 24 Parganas	19
 743336	South 24 Parganas	19
 743337	South 24 Parganas	19
@@ -16128,7 +16128,7 @@
 743399	South 24 Parganas	19
 743401	North 24 Parganas	19
 743405	North 24 Parganas	19
-743411	North 24 Parganas	19
+743411	Basirhat	19
 743412	North 24 Parganas	19
 743422	North 24 Parganas	19
 743423	North 24 Parganas	19
@@ -16159,7 +16159,7 @@
 743704	North 24 Parganas	19
 743710	North 24 Parganas	19
 743711	North 24 Parganas	19
-744101	South Andaman	35
+744101	Port Blair	35
 744102	South Andaman	35
 744103	South Andaman	35,19
 744104	South Andaman	35
@@ -16244,7 +16244,7 @@
 752046	Puri	21
 752050	Khorda	21
 752054	Khorda	21
-752055	Khorda	21
+752055	Khurda	21
 752056	Khorda	21
 752057	Khorda	21
 752060	Khorda	21
@@ -16328,7 +16328,7 @@
 754026	Cuttack	21
 754027	Cuttack	21
 754028	Cuttack	21
-754029	Cuttack	21
+754029	Athagarh	21
 754030	Cuttack	21
 754031	Cuttack	21
 754032	Cuttack	21
@@ -16339,7 +16339,7 @@
 754082	Jajapur	21
 754100	Cuttack	21
 754102	Jagatsinghapur	21
-754103	Cuttack	21
+754103	Jagatsinghpur	21
 754104	Jagatsinghapur	21
 754105	Cuttack	21
 754106	Jagatsinghapur	21
@@ -16417,7 +16417,7 @@
 754295	Cuttack	21
 754296	Jajapur	21
 754297	Cuttack	21
-755001	Jajapur	21
+755001	Jajpur	21
 755003	Jajapur	21
 755004	Jajapur	21
 755005	Jajapur	21
@@ -16451,7 +16451,7 @@
 755051	Jajapur	21
 755061	Jajapur	21
 755062	Jajapur	21
-756001	Baleswar	21
+756001	Balasore	21
 756002	Baleswar	21
 756003	Baleswar	21
 756019	Baleswar	21
@@ -16466,7 +16466,7 @@
 756028	Baleswar	21
 756029	Baleswar	21
 756030	Baleswar	21
-756032	Baleswar	21
+756032	Jaleswar	21
 756033	Baleswar	21
 756034	Baleswar	21
 756035	Baleswar	21
@@ -16539,7 +16539,7 @@
 756171	Bhadrak	21
 756181	Bhadrak	21
 756182	Baleswar	21
-757001	Mayurbhanj	21
+757001	Baripada	21
 757002	Mayurbhanj	21
 757003	Mayurbhanj	21
 757014	Mayurbhanj	21
@@ -16570,7 +16570,7 @@
 757040	Mayurbhanj	21
 757041	Mayurbhanj	21
 757042	Mayurbhanj	21
-757043	Mayurbhanj	21
+757043	Rairangpur	21
 757045	Mayurbhanj	21
 757046	Mayurbhanj	21
 757047	Mayurbhanj	21
@@ -16605,7 +16605,7 @@
 757105	Mayurbhanj	21
 757106	Mayurbhanj	21
 757107	Mayurbhanj	21
-758001	Kendujhar	21
+758001	Keonjhargarh	21
 758002	Kendujhar	21
 758013	Kendujhar	21
 758014	Kendujhar	21
@@ -16701,7 +16701,7 @@
 759146	Angul	21
 759147	Angul	21
 759148	Angul	21
-760001	Ganjam	21
+760001	Berhampur(Gm)	21
 760002	Ganjam	21
 760003	Ganjam	21
 760004	Ganjam	21
@@ -16731,7 +16731,7 @@
 761017	Gajapati	21
 761018	Ganjam	21
 761019	Ganjam	21
-761020	Ganjam	21
+761020	Chatrapur	21
 761025	Ganjam	21
 761026	Ganjam	21
 761027	Ganjam	21
@@ -16759,7 +16759,7 @@
 761107	Ganjam	21
 761108	Ganjam	21
 761109	Ganjam	21
-761110	Ganjam	21
+761110	Aska	21
 761111	Ganjam	21
 761114	Ganjam	21
 761115	Ganjam	21
@@ -16773,7 +16773,7 @@
 761123	Ganjam	21
 761124	Ganjam	21
 761125	Ganjam	21
-761126	Ganjam	21
+761126	Bhanjanagar	21
 761131	Ganjam	21
 761132	Ganjam	21
 761133	Ganjam	21
@@ -16783,7 +16783,7 @@
 761144	Ganjam	21
 761146	Ganjam	21
 761151	Ganjam	21
-761200	Gajapati	21
+761200	Parlakhemundi	21
 761201	Gajapati	21
 761206	Gajapati	21
 761207	Gajapati	21
@@ -16796,7 +16796,7 @@
 761214	Gajapati	21
 761215	Gajapati	21
 761217	Gajapati	21
-762001	Kandhamal	21
+762001	Phulbani	21
 762002	Kandhamal	21
 762010	Kandhamal	21
 762011	Kandhamal	21
@@ -16834,7 +16834,7 @@
 763003	Koraput	21
 763004	Koraput	21
 763008	Koraput	21
-764001	Koraput	21
+764001	Jeypore(K)	21
 764002	Koraput	21
 764003	Koraput	21
 764004	Koraput	21
@@ -16884,7 +16884,7 @@
 764086	Malkangiri	21
 764087	Malkangiri	21
 764088	Nabarangapur	21
-765001	Rayagada	21
+765001	Rayagada(K)	21
 765002	Rayagada	21
 765013	Koraput	21
 765015	Rayagada	21
@@ -16902,7 +16902,7 @@
 765029	Rayagada	21
 765033	Rayagada	21
 765034	Rayagada	21
-766001	Kalahandi	21
+766001	Bhawanipatna	21
 766002	Kalahandi	21
 766011	Kalahandi	21
 766012	Kalahandi	21
@@ -17047,7 +17047,7 @@
 768228	Sambalpur	21
 768233	Jharsuguda	21
 768234	Jharsuguda	21
-769001	Sundergarh	21
+769001	Rourkela	21
 769002	Sundergarh	21
 769003	Sundergarh	21
 769004	Sundergarh	21
@@ -17058,14 +17058,14 @@
 769009	Sundergarh	21
 769010	Sundergarh	21
 769011	Sundergarh	21
-769012	Sundergarh	21
+769012	Uditnagar	21
 769013	Sundergarh	21
 769014	Sundergarh	21
 769015	Sundergarh	21
 769016	Sundergarh	21
 769042	Sundergarh	21
 769043	Sundergarh	21
-770001	Sundergarh	21
+770001	Sundargarh	21
 770002	Sundergarh	21
 770011	Sundergarh	21
 770012	Sundergarh	21
@@ -17119,7 +17119,7 @@
 781011	Kamrup Metropolitan	18
 781012	Kamrup Metropolitan	18
 781013	Kamrup Metropolitan	18
-781014	Kamrup Metropolitan	18
+781014	Guwahati University	18
 781015	Kamrup Metropolitan	18
 781016	Kamrup Metropolitan	18
 781017	Kamrup	18
@@ -17285,7 +17285,7 @@
 782447	Karbi Anglong	18
 782448	Karbi Anglong	18
 782450	Karbi Anglong	18
-782460	Karbi Anglong	18
+782460	Diphu	18
 782461	Karbi Anglong	18
 782462	Karbi Anglong	18
 782470	Karbi Anglong	18
@@ -17353,7 +17353,7 @@
 783392	Bongaigaon	18
 783393	Bongaigaon	18
 783394	Bongaigaon	18
-784001	Sonitpur	18
+784001	Tezpur	18
 784010	Sonitpur	18
 784025	Sonitpur	18
 784026	Sonitpur	18
@@ -17372,7 +17372,7 @@
 784115	Darrang	18
 784116	Darrang	18
 784117	Sonitpur	18
-784125	Darrang	18
+784125	Mangaldoi	18
 784144	Darrang	18
 784145	Darrang	18
 784146	Darrang	18
@@ -17470,7 +17470,7 @@
 785634	Jorhat	18
 785635	Jorhat	18
 785636	Jorhat	18
-785640	Sibsagar	18
+785640	Sivasagar	18
 785661	Sibsagar	18
 785662	Sibsagar	18
 785663	Sibsagar	18
@@ -17566,7 +17566,7 @@
 786622	Dibrugarh	18
 786623	Dibrugarh	18
 786692	Dibrugarh	18
-787001	Lakhimpur	18
+787001	North Lakhimpur	18
 787023	Lakhimpur	18
 787026	Lakhimpur	18
 787031	Lakhimpur	18
@@ -17586,7 +17586,7 @@
 787060	Dhemaji	18
 787061	Dhemaji	18
 787110	Dhemaji	18
-788001	Cachar	18
+788001	Silchar	18
 788002	Cachar	18
 788003	Cachar	18
 788004	Cachar	18
@@ -17699,7 +17699,7 @@
 791105	Upper Siang	12
 791109	Papum Pare	12
 791110	Papum Pare	12
-791111	Papum Pare	12
+791111	Itanagar	12
 791112	Papum Pare	12
 791113	Papum Pare	12
 791114	Papum Pare	12
@@ -17775,7 +17775,7 @@
 793161	Na	17
 793200	Jaintia Hills	17
 793210	Na	17
-794001	West Garo Hills	17
+794001	Tura	17
 794002	West Garo Hills	17
 794003	Tura	17
 794005	West Garo Hills	17
@@ -17793,7 +17793,7 @@
 794112	West Garo Hills	17
 794114	South Garo Hills	17
 794115	West Garo Hills	17
-795001	Imphal West	14
+795001	Imphal	14
 795002	Imphal West	14
 795003	Imphal West	14
 795004	Imphal West	14
@@ -17937,7 +17937,7 @@
 798623	Mokokchung	13
 798625	Longleng	13
 798627	Zunhebotto	13
-799001	West Tripura	16
+799001	Agartala	16
 799002	West Tripura	16
 799003	West Tripura	16
 799004	West Tripura	16,15
@@ -17964,7 +17964,7 @@
 799113	Gomati	16
 799114	South Tripura	16
 799115	West Tripura	16
-799120	South Tripura	16
+799120	Radhakishorepur	16
 799125	South Tripura	16
 799130	West Tripura	16
 799131	West Tripura	16
@@ -17988,7 +17988,7 @@
 799210	West Tripura	16
 799211	West Tripura	16
 799212	West Tripura	16
-799250	North Tripura	16
+799250	Dharmanagar	16
 799251	North Tripura	16
 799253	North Tripura	16
 799254	North Tripura	16
@@ -18020,7 +18020,7 @@
 800001	Patna	10
 800002	Patna	10
 800003	Patna	10
-800004	Patna	10
+800004	Bankipore	10
 800005	Patna	10
 800006	Patna	10
 800007	Patna	10
@@ -18134,7 +18134,7 @@
 802222	Bhojpur	10
 802223	Bhojpur	10
 802226	Rohtas	10
-802301	Bhojpur	10
+802301	Arrah	10
 802302	Bhojpur	10
 802311	Bhojpur	10
 802312	Bhojpur	10
@@ -18143,7 +18143,7 @@
 802316	Bhojpur	10
 802351	Bhojpur	10
 802352	Bhojpur	10
-803101	Nalanda	10
+803101	Biharsharif	10
 803107	Nalanda	10
 803108	Nalanda	10
 803109	Nawada	10
@@ -18209,7 +18209,7 @@
 805107	Nawada	10
 805108	Nawada	10
 805109	Nawada	10
-805110	Nawada	10
+805110	Nawadha	10
 805111	Nawada	10
 805112	Nawada	10
 805113	Nawada	10
@@ -18293,7 +18293,7 @@
 814103	Dumka	20
 814110	Dumka	20
 814111	Pakur	20
-814112	Deoghar	20
+814112	Bdeoghar	20
 814113	Deoghar	20
 814114	Deoghar	20
 814115	Deoghar	20
@@ -18325,7 +18325,7 @@
 814165	Godda	20
 814166	Jamtara	20
 814167	Dumka	20
-815301	Giridh	20
+815301	Giridih	20
 815302	Giridh	20
 815311	Giridh	20
 815312	Giridh	20
@@ -18372,7 +18372,7 @@
 821111	Rohtas	10
 821112	Rohtas	10
 821113	Rohtas	10
-821115	Rohtas	10
+821115	Sasaram	10
 821301	Rohtas	10
 821302	Rohtas	10
 821303	Rohtas	10
@@ -18385,7 +18385,7 @@
 821310	Rohtas	10
 821311	Rohtas	10
 821312	Rohtas	10
-822101	Palamau	20
+822101	Daltonganj	20
 822102	Palamau	20
 822110	Palamau	20
 822111	Latehar	20
@@ -18416,7 +18416,7 @@
 823004	Gaya	10
 823005	Gaya	10
 823311	Gaya	10
-824101	Aurangabad	10
+824101	Aurangabad Bh	10
 824102	Aurangabad	10
 824103	Aurangabad	10
 824111	Aurangabad	10
@@ -18467,7 +18467,7 @@
 825109	Koderma	20
 825132	Koderma	20,36
 825167	Giridh	20
-825301	Hazaribag	20
+825301	Hazaribagh	20
 825302	Hazaribag	20,05
 825303	Hazaribag	20
 825311	Hazaribag	20
@@ -18514,7 +18514,7 @@
 826008	Dhanbad	20
 826009	Dhanbad	20
 826010	Dhanbad	20
-827001	Bokaro	20
+827001	Bokaro Steel City	20
 827003	Bokaro	20
 827004	Bokaro	20
 827006	Bokaro	20
@@ -18598,7 +18598,7 @@
 829118	Ramgarh	20
 829119	Ramgarh	20
 829121	Bokaro	20
-829122	Ramgarh	20
+829122	Ramgarh Cantt	20
 829123	Bokaro	20
 829125	Ramgarh	20
 829126	Ramgarh	20
@@ -18626,7 +18626,7 @@
 829209	Ranchi	20
 829210	Ranchi	20
 829301	Bokaro	20
-831001	East Singhbhum	20
+831001	Jamshedpur	20
 831002	East Singhbhum	20
 831003	East Singhbhum	20
 831004	East Singhbhum	20
@@ -18670,7 +18670,7 @@
 833104	West Singhbhum	20
 833105	West Singhbhum	20
 833106	West Singhbhum	20
-833201	West Singhbhum	20
+833201	Chaibasa	20
 833202	West Singhbhum	20
 833203	West Singhbhum	20
 833204	West Singhbhum	20
@@ -18687,7 +18687,7 @@
 833222	West Singhbhum	20
 833223	West Singhbhum	20
 834001	Ranchi	20
-834002	Ranchi	20
+834002	Doranda	20
 834003	Ranchi	20
 834004	Ranchi	20
 834005	Ranchi	20
@@ -18785,7 +18785,7 @@
 841245	Siwan	10
 841286	Siwan	10
 841287	Siwan	10
-841301	Saran	10
+841301	Chapra	10
 841302	Saran	10
 841305	Saran	10
 841311	Saran	10
@@ -18809,7 +18809,7 @@
 841415	Saran	10
 841416	Siwan	10
 841417	Saran	10
-841418	Saran	10
+841418	Marhowrah	10
 841419	Saran	10
 841420	Gopalganj	10
 841421	Saran	10
@@ -18906,7 +18906,7 @@
 843334	Sitamarhi	10
 843335	Sheohar	10
 843360	Muzaffarpur	10
-844101	Vaishali	10
+844101	Hajipur	10
 844102	Vaishali	10
 844103	Vaishali	10
 844111	Vaishali	10
@@ -18950,7 +18950,7 @@
 845306	West Champaran	10
 845307	West Champaran	10
 845315	East Champaran	10
-845401	East Champaran	10
+845401	Motihari	10
 845404	West Champaran	10
 845406	East Champaran	10
 845411	East Champaran	10
@@ -18979,7 +18979,7 @@
 845435	East Champaran	10
 845436	East Champaran	10
 845437	East Champaran	10
-845438	West Champaran	10
+845438	Bettiah	10
 845440	East Champaran	10
 845449	West Champaran	10
 845450	West Champaran	10
@@ -18992,7 +18992,7 @@
 845457	East Champaran	10
 845458	East Champaran	10
 845459	West Champaran	10
-846001	Darbhanga	10
+846001	Laheriasarai	10
 846002	Darbhanga	10
 846003	Darbhanga	10
 846004	Darbhanga	10
@@ -19211,7 +19211,7 @@
 854203	Purnia	10
 854204	Purnia	10
 854205	Purnia	10
-854301	Purnia	10
+854301	Purnea	10
 854302	Purnia	10
 854303	Purnia	10
 854304	Purnia	10
