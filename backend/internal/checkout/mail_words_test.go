@@ -1,13 +1,14 @@
 package checkout
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
 
 // orderLetter is an order email in the default wording.
 func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
-	return letterFrom(to, o, kind, storeURL, defaultWordsOf(kind))
+	return letterFrom(context.Background(), to, o, kind, storeURL, defaultWordsOf(kind))
 }
 
 func TestOrderEmailWords(t *testing.T) {
@@ -23,7 +24,7 @@ func TestOrderEmailWords(t *testing.T) {
 
 	t.Run("published words are used, with Markdown", func(t *testing.T) {
 		site := []byte(`{"emails":{"order_shipped":{"subject":"Packed and gone: {order_number}","body":"**Off it goes.**\n\nWith {courier}, number {tracking}. See [our care guide](https://norave.in/care).\n\n<script>alert(1)</script>"}}}`)
-		l := letterFrom("a@b.test", o, MailShipped, "https://norave.in", publishedWords(site, MailShipped))
+		l := letterFrom(context.Background(), "a@b.test", o, MailShipped, "https://norave.in", publishedWords(site, MailShipped))
 		if l.Subject != "Packed and gone: NRV-1001" {
 			t.Fatalf("subject %q", l.Subject)
 		}
@@ -46,14 +47,14 @@ func TestOrderEmailWords(t *testing.T) {
 
 	t.Run("words naming a detail this email lacks fall back to the default", func(t *testing.T) {
 		site := []byte(`{"emails":{"order_paid":{"subject":"Thanks {tracking}","body":"Hi."}}}`)
-		if l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid)); l.Subject != "Order NRV-1001 confirmed" {
+		if l := letterFrom(context.Background(), "a@b.test", o, MailPaid, "", publishedWords(site, MailPaid)); l.Subject != "Order NRV-1001 confirmed" {
 			t.Fatalf("subject %q", l.Subject)
 		}
 	})
 
 	t.Run("one paragraph has no title", func(t *testing.T) {
 		site := []byte(`{"emails":{"order_paid":{"body":"Your order {order_number} is confirmed."}}}`)
-		l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
+		l := letterFrom(context.Background(), "a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
 		if strings.Contains(l.HTML, "font-size:22px") || !strings.Contains(l.Text, "Your order NRV-1001 is confirmed.") {
 			t.Fatalf("one paragraph:\n%s", l.Text)
 		}
@@ -67,7 +68,7 @@ func TestOrderEmailWords(t *testing.T) {
 
 	t.Run("links keep their address in the plain text part", func(t *testing.T) {
 		site := []byte(`{"emails":{"order_paid":{"body":"Thank you.\n\nRead [our care guide](https://norave.in/care) or https://norave.in/help."}}}`)
-		l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
+		l := letterFrom(context.Background(), "a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
 		if !strings.Contains(l.Text, "our care guide (https://norave.in/care)") || strings.Contains(l.Text, "https://norave.in/help (") {
 			t.Fatalf("text:\n%s", l.Text)
 		}
@@ -75,7 +76,7 @@ func TestOrderEmailWords(t *testing.T) {
 
 	t.Run("a list first is not a title", func(t *testing.T) {
 		site := []byte(`{"emails":{"order_paid":{"body":"- one\n- two\n\nThe rest."}}}`)
-		l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
+		l := letterFrom(context.Background(), "a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
 		if strings.Contains(l.HTML, "font-size:22px") || !strings.Contains(l.HTML, "<li>one</li>") {
 			t.Fatalf("html:\n%s", l.HTML)
 		}
@@ -85,7 +86,7 @@ func TestOrderEmailWords(t *testing.T) {
 		odd := o
 		odd.Address = &ShipTo{Name: "1. Test", Line1: "- Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}
 		site := []byte(`{"emails":{"order_address":{"body":"New address.\n\n{address}"}}}`)
-		l := letterFrom("a@b.test", odd, MailAddress, "", publishedWords(site, MailAddress))
+		l := letterFrom(context.Background(), "a@b.test", odd, MailAddress, "", publishedWords(site, MailAddress))
 		if strings.Contains(l.HTML, "<ol") || strings.Contains(l.HTML, "<ul") || !strings.Contains(l.Text, "1. Test, - Road, Noida") {
 			t.Fatalf("address:\n%s\n%s", l.HTML, l.Text)
 		}

@@ -133,7 +133,7 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
 	}
-	l := letterFrom(head.Email, o, kind, m.StoreURL, publishedWords(site, kind))
+	l := letterFrom(ctx, head.Email, o, kind, m.StoreURL, publishedWords(site, kind))
 	if err := m.Send(ctx, l); err != nil {
 		return err
 	}
@@ -167,11 +167,11 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 // letterFrom is the email for one order: quiet and brief, in the house's black and white, like the sign in code.
 // Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and subtext grey #7a7a7a.
 // The words come from Mission Control (w); when they name a detail this email does not have, the default is used.
-func letterFrom(to string, o OrderPage, kind, storeURL string, w emailWords) Letter {
+func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL string, w emailWords) Letter {
 	vals := orderDetails(o, kind)
 	words, ok := w.fill(vals)
 	if !ok {
-		slog.Warn("Order email wording names a detail this email does not have, using the default", "kind", kind)
+		slog.WarnContext(ctx, "Order email wording names a detail this email does not have, using the default", "kind", kind)
 		words, _ = defaultWordsOf(kind).fill(vals)
 	}
 	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
