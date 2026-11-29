@@ -45,6 +45,21 @@ var states = map[string]string{
 	"35": "Andaman and Nicobar Islands", "36": "Telangana", "37": "Andhra Pradesh", "38": "Ladakh",
 }
 
+// StateCodeOf is the GST state code of a state's name ("Andaman & Nicobar Islands" gives "35"), or "" when unknown.
+func StateCodeOf(name string) string {
+	n := strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(name, "&", "and")), " "))
+	// Old names the backup service still returns, for territories merged in 2020.
+	if n == "dadra and nagar haveli" || n == "daman and diu" {
+		return "26"
+	}
+	for code, s := range states {
+		if strings.ToLower(s) == n {
+			return code
+		}
+	}
+	return ""
+}
+
 // State is one choice in the address form's state list.
 type State struct {
 	Code string `json:"code"`
@@ -142,6 +157,8 @@ func (in AddressInput) clean() (Address, error) {
 	if !pincodeRe.MatchString(a.Pincode) {
 		bad["pincode"] = "Please add the 6 digit pin code."
 	}
+	// A pin code India Post lists in another state is only warned about on the form, never refused here: the list
+	// is from 2019 and has known slips (Karaikal under Tamil Nadu), and a real address must always be able to pay.
 	if _, ok := states[a.StateCode]; !ok {
 		bad["state_code"] = "Please choose the state."
 	}
