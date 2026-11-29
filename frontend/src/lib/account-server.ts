@@ -5,7 +5,7 @@ import { COOKIE, cookieBase, randomId, VISIT_ID, VISITOR_ID, YEAR_S } from "@/li
 import { PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
 import { ACCOUNT_COOKIE, ACCOUNT_MARK, ACCOUNT_S, CODE_COOKIE, CODE_COOKIE_PATH, FLOW_S, TOKEN } from "@/lib/api/account";
 import { BAG_COOKIE, BAG_MARK } from "@/lib/api/bag";
-import { keepBagMark } from "@/lib/bag-server";
+import { joinGuestBag, keepBagMark } from "@/lib/bag-server";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -56,6 +56,18 @@ export async function callAccount(
   if (res.status === 429 && (!err.success || err.data.error.code === "RATE_LIMITED"))
     return { ok: false, status: 429, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
   return err.success ? { ok: false, status: res.status, code: err.data.error.code, message: err.data.error.message, fields: err.data.error.fields } : UNREACHABLE;
+}
+
+/**
+ * Checkout as the store will charge it. A guest bag still on this device joins the account first, so checkout right
+ * after signing in shows the pieces added as a guest (the order matters: read first and the bag looks empty).
+ * mergeFull says some guest pieces did not fit (said once, on this read). When the guest bag could not join, checkout
+ * is not read at all: it would show the account's bag as all there is, or nothing, so the page offers a retry.
+ */
+export async function readCheckout(): Promise<{ res: AccountAnswer; mergeFull: boolean }> {
+  const { mergeFull, failed } = await joinGuestBag();
+  if (failed) return { res: UNREACHABLE, mergeFull: false };
+  return { res: await callAccount("GET", "/v1/checkout"), mergeFull };
 }
 
 /** Whether this browser holds a session cookie at all (the store API decides whether it still works). */

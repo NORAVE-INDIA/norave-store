@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+
+import { HeadingRise } from "@/components/shared/heading-rise";
 import type { ProductCard as Card } from "@/lib/api/products";
 
 import { ProductCard, ProductCardSkeleton } from "./product-card";
@@ -14,23 +17,22 @@ type Props = {
   heading?: string;
   /** Unique when a page has more than one grid. */
   headingId?: string;
+  /** What follows the grid, such as the link to every piece. */
+  more?: ReactNode;
 };
 
 /** The shop grid. Renders nothing at all when there are no live products. */
-export function ProductGrid({ products, heading, headingId = "shop-heading" }: Props) {
+export function ProductGrid({ products, heading, headingId = "shop-heading", more }: Props) {
   if (products.length === 0) return null;
   return (
     <section aria-labelledby={headingId} className="container-page py-16 md:py-24">
-      <div className="mb-10 flex flex-col items-center gap-4 text-center md:mb-14">
-        <h2 id={headingId} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
-          {heading?.trim() || "Shop"}
-        </h2>
-      </div>
+      <HeadingRise as="h2" id={headingId} text={heading?.trim() || "Shop"} className="mb-10 text-center font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink md:mb-14" />
       <ul className={`${GRID} list-none`}>
         {products.map((card) => (
           <ProductCard key={card.slug} card={card} />
         ))}
       </ul>
+      {more}
     </section>
   );
 }

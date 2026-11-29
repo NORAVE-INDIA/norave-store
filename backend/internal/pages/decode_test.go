@@ -2,6 +2,7 @@ package pages
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -241,5 +242,53 @@ func TestDecodePerson(t *testing.T) {
 	// A portrait from another host is dropped, the person stays and the store shows the initials.
 	if s := ss[1]; s.Heading != "Harman Dhindsa" || s.Image != "" || s.Alt != "" {
 		t.Errorf("second person %+v", s)
+	}
+}
+
+// TestDecodeProductsChoices pins the products section's choices made in Mission Control: the layout (dropped
+// before 26 Nov 2026, so a list never reached the store), how many pieces, and the words of the shop link.
+func TestDecodeProductsChoices(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[
+{"id":"s_1","type":"products","heading":"Shop","layout":"list","count":12,"view_all":"Every piece"},
+{"id":"s_2","type":"products","layout":"carousel","count":99},
+{"id":"s_3","type":"products","count":-2},
+{"id":"s_4","type":"lookbook","layout":"list","count":4,"view_all":"x"}]}}`)
+	s := Decode(raw, media).Home.Sections
+	if len(s) != 4 {
+		t.Fatalf("sections: %+v", s)
+	}
+	if s[0].Layout != "list" || s[0].Count != 12 || s[0].ViewAll != "Every piece" {
+		t.Errorf("choices lost: %+v", s[0])
+	}
+	// A layout or count the store does not know falls back to the store's own (grid, and 8 pieces).
+	if s[1].Layout != "" || s[1].Count != 0 || s[2].Count != 0 {
+		t.Errorf("bad choices kept: %+v %+v", s[1], s[2])
+	}
+	if s[3].Layout != "" || s[3].Count != 0 || s[3].ViewAll != "" {
+		t.Errorf("a lookbook keeps no products choices: %+v", s[3])
+	}
+}
+
+// TestDecodeTiles keeps the category tiles section and its heading, and nothing else of it.
+func TestDecodeTiles(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[{"id":"s_1","type":"tiles","heading":"Shop by category","body":"x","count":4,"view_all":"Every piece"}]}}`)
+	s := Decode(raw, media).Home.Sections
+	if len(s) != 1 || s[0].Type != "tiles" || s[0].Heading != "Shop by category" || s[0].Body != "" || s[0].Count != 0 || s[0].ViewAll != "Every piece" {
+		t.Fatalf("tiles: %+v", s)
+	}
+}
+
+// TestDecodeSignupAndFeaturedButton keeps the signup words and the featured button's words, and drops words too long.
+func TestDecodeSignupAndFeaturedButton(t *testing.T) {
+	raw := []byte(`{"home":{"sections":[` +
+		`{"id":"s_1","type":"signup","heading":"Hear first","body":"Only when a batch opens.","button_label":"Tell me","count":4},` +
+		`{"id":"s_2","type":"featured","product_slug":"belt","button_label":"See the belt"},` +
+		`{"id":"s_3","type":"featured","product_slug":"hat","button_label":"` + strings.Repeat("a", maxViewAll+1) + `"}]}}`)
+	s := Decode(raw, "").Home.Sections
+	if len(s) != 3 || s[0].Heading != "Hear first" || s[0].Body != "Only when a batch opens." || s[0].ButtonLabel != "Tell me" || s[0].Count != 0 {
+		t.Fatalf("signup: %+v", s)
+	}
+	if s[1].ButtonLabel != "See the belt" || s[2].ButtonLabel != "" || s[2].ProductSlug != "hat" {
+		t.Errorf("featured: %+v %+v", s[1], s[2])
 	}
 }

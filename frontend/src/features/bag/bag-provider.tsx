@@ -79,6 +79,9 @@ async function send(method: string, path: string, body?: unknown): Promise<Bag> 
   return parsed.data;
 }
 
+/** What a shopper is told when signing in left some of this device's pieces out (the bag holds 20 at most). */
+export const MERGE_FULL_NOTE = "Some pieces from this device could not be added. Your bag holds 20 different pieces at most.";
+
 /** Remembers, until the drawer shows it, that signing in left some of this device's pieces out. */
 export const MERGE_FULL = "nv-bag-merge-full";
 

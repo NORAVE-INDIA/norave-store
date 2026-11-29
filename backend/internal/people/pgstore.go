@@ -49,6 +49,13 @@ func person(id pgtype.UUID, phone *string, email string) Person {
 }
 
 func (t pgTx) FindList(ctx context.Context, kind, slug string) (List, bool, error) {
+	if kind == KindSignup {
+		found, err := t.q.FindSignupPage(ctx, slug)
+		if err != nil {
+			return List{}, false, fmt.Errorf("find signup page: %w", err)
+		}
+		return List{Open: true}, found, nil
+	}
 	if kind == KindCollection {
 		row, err := t.q.FindJoinableCollection(ctx, slug)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -212,8 +219,12 @@ func (t pgTx) VisitKnown(ctx context.Context, visitID string) (bool, error) {
 func (t pgTx) AddJoinEvent(ctx context.Context, visitID, kind, slug string, at time.Time) error {
 	path := pagePath(kind, slug)
 	props := fmt.Sprintf(`{"list":%q,"slug":%q}`, kind, slug)
+	name := "list_join"
+	if kind == KindSignup {
+		name = "signup"
+	}
 	if err := t.q.InsertVisitEvent(ctx, dbq.InsertVisitEventParams{
-		VisitID: uid(visitID), Name: "list_join", Path: &path, Props: []byte(props),
+		VisitID: uid(visitID), Name: name, Path: &path, Props: []byte(props),
 		OccurredAt: pgtype.Timestamptz{Time: at, Valid: true},
 	}); err != nil {
 		return fmt.Errorf("save join event: %w", err)
@@ -228,4 +239,12 @@ func (t pgTx) AddJoinEvent(ctx context.Context, visitID, kind, slug string, at t
 // with no batch taking reservations (so shoppers can ask to hear when the next batch opens).
 func listOpen(sellState string, taking bool) bool {
 	return sellState == "notify" || (sellState == "preorder" && !taking)
+}
+
+func (t pgTx) MarkSignup(ctx context.Context, personID, page string) (bool, error) {
+	first, err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page})
+	if err != nil {
+		return false, fmt.Errorf("save signup page: %w", err)
+	}
+	return first, nil
 }

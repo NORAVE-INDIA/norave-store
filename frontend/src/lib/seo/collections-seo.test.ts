@@ -42,6 +42,7 @@ describe("collections in the sitemap", () => {
       "https://norave.example/collections",
       "https://norave.example/collections/hats",
       "https://norave.example/collections/belts",
+      "https://norave.example/shop",
       "https://norave.example/products/belt",
     ]);
   });

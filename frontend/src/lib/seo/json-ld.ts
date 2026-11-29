@@ -119,14 +119,14 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[], siteUr
 }
 
 /** A collection page and the pieces on its first page, as a list in the order they are shown. */
-export function collectionJsonLd(page: CollectionPage, siteUrl: string): Json {
+export function collectionJsonLd(page: CollectionPage, siteUrl: string, path = `/collections/${page.collection.slug}`): Json {
   const base = trimSlash(siteUrl);
   const description = plainDescription(page.collection.description, DESCRIPTION_MAX);
   return {
     "@context": CONTEXT,
     "@type": "CollectionPage",
     name: page.collection.name,
-    url: `${base}/collections/${page.collection.slug}`,
+    url: `${base}${path}`,
     ...(description ? { description } : {}),
     mainEntity: {
       "@type": "ItemList",

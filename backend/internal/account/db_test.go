@@ -366,3 +366,91 @@ func TestDBManySignInsAtOnceMakeOnePerson(t *testing.T) {
 		t.Fatalf("people made = %d, want 1", len(seen))
 	}
 }
+
+// The yes to every new batch, case by case. A guest kept with contact_ok true for one list they joined has not said
+// yes to every new batch, a signup has, and a time is kept only for a real choice, so Mission Control's Every new
+// batch list counts exactly the people whose account box is ticked.
+func TestDBBatchEmailsChoice(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	yes, no := true, false
+	guest := func(t *testing.T, n, signupPage string) (string, []byte) {
+		t.Helper()
+		var id string
+		if err := r.pool.QueryRow(ctx, `INSERT INTO commerce.customers (email, contact_ok) VALUES ($1, true) RETURNING id::text`, r.email(n)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if signupPage != "" {
+			if _, err := r.pool.Exec(ctx, `UPDATE commerce.customers SET signup_page = $2, signup_at = now() WHERE id = $1`, id, signupPage); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, tok := r.signIn(t, n, r.email(n))
+		if got.CustomerID != id {
+			t.Fatalf("sign in = %+v, want the guest %s", got, id)
+		}
+		return id, HashToken(tok)
+	}
+	state := func(t *testing.T, id string) (box, ok, timed bool) {
+		t.Helper()
+		me, err := r.store.Shopper(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.peer.QueryRow(ctx, `SELECT contact_ok, contact_ok_at IS NOT NULL FROM commerce.customers WHERE id = $1`, id).Scan(&ok, &timed); err != nil {
+			t.Fatal(err)
+		}
+		// The signed in Notify me join reads the same value to decide whether to ask for the batch yes.
+		row, err := r.store.q().GetCustomerByID(ctx, uid(id))
+		if err != nil || row.ContactOk != me.BatchEmails {
+			t.Fatalf("join reads %v, %v, account box %v", row.ContactOk, err, me.BatchEmails)
+		}
+		return me.BatchEmails, ok, timed
+	}
+	update := func(t *testing.T, h []byte, name *string, v *bool) {
+		t.Helper()
+		if ok, err := r.store.Update(ctx, h, name, v); err != nil || !ok {
+			t.Fatalf("update = %v, %v", ok, err)
+		}
+	}
+
+	t.Run("guest of one list ticks, then unticks, and keeps the list", func(t *testing.T) {
+		id, h := guest(t, "g", "")
+		if _, err := r.pool.Exec(ctx, `INSERT INTO commerce.list_joins (customer_id, list_kind, list_id) VALUES ($1, 'product', uuidv7())`, id); err != nil {
+			t.Fatal(err)
+		}
+		if box, _, timed := state(t, id); box || timed {
+			t.Fatalf("before = box %v, timed %v, want unticked with no time", box, timed)
+		}
+		update(t, h, nil, &yes)
+		if box, _, timed := state(t, id); !box || !timed {
+			t.Fatalf("ticked = box %v, timed %v", box, timed)
+		}
+		update(t, h, nil, &no)
+		box, ok, _ := state(t, id)
+		var listYes bool
+		if err := r.peer.QueryRow(ctx, `SELECT told_ok FROM commerce.list_joins WHERE customer_id = $1`, id).Scan(&listYes); err != nil {
+			t.Fatal(err)
+		}
+		if box || ok || !listYes {
+			t.Fatalf("unticked = box %v, contact_ok %v, list yes %v, want only the batch emails off", box, ok, listYes)
+		}
+	})
+
+	t.Run("a signup shows ticked", func(t *testing.T) {
+		id, _ := guest(t, "s", "home")
+		if box, _, _ := state(t, id); !box {
+			t.Fatal("a person from a signup form shows unticked")
+		}
+	})
+
+	t.Run("a new account saving its name or a no keeps no time", func(t *testing.T) {
+		got, tok := r.signIn(t, "n", r.email("n"))
+		name := "Renamed"
+		update(t, HashToken(tok), &name, nil)
+		update(t, HashToken(tok), nil, &no)
+		if box, ok, timed := state(t, got.CustomerID); box || ok || timed {
+			t.Fatalf("after name and no = box %v, contact_ok %v, timed %v, want all false", box, ok, timed)
+		}
+	})
+}

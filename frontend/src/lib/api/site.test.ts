@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { CHECKOUT_WORDS } from "@/lib/checkout-words";
+
 import { siteSchema } from "./site";
 
 const base = {
@@ -20,6 +22,19 @@ describe("siteSchema home", () => {
   it("keeps the words of a legacy home", () => {
     const r = siteSchema.parse({ ...base, home: { eyebrow: "New", headline: "Western wear", body: "", cta: null } });
     expect(r.home.headline).toBe("Western wear");
+  });
+});
+
+describe("siteSchema checkout words", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("uses the store's words when none are published, and keeps the ones that are", () => {
+    for (const checkout of [undefined, null, {}, { lede: " ", closing: null }]) {
+      expect(siteSchema.parse({ ...base, home, checkout }).checkout).toEqual(CHECKOUT_WORDS);
+    }
+    const r = siteSchema.parse({ ...base, home, checkout: { note2_title: "Free shipping", lede: 5 } });
+    expect(r.checkout.note2_title).toBe("Free shipping");
+    expect(r.checkout.lede).toBe(CHECKOUT_WORDS.lede);
+    expect(siteSchema.parse({ ...base, home, checkout: { pay_line: "Cards and UPI." } }).checkout.pay_line).toBe("Cards and UPI.");
   });
 });
 

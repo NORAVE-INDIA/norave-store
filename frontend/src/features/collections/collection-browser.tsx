@@ -16,6 +16,7 @@ import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { type Facets, FilterPanel, FilterSheet } from "./collection-filters";
+import { SortFilterBar } from "./sort-filter-bar";
 import { type MoreState, useMoreProducts } from "./use-more-products";
 
 /** The quiet outlined button, the store's second action. */
@@ -24,6 +25,8 @@ const LINE_BUTTON =
 
 type Props = {
   slug: string;
+  /** Where the next pages come from; a collection's own by default. */
+  source?: string;
   initial: CollectionPage;
   query: CollectionQuery;
   /** The page's own spacing, shared with its loading placeholder. */
@@ -31,12 +34,13 @@ type Props = {
 };
 
 /** The pieces of a collection with their filters and order. The picks live in the page address, so a shared link keeps them. */
-export function CollectionBrowser({ slug, initial, query, layout }: Props) {
+export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, initial, query, layout }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const more = useMoreProducts(slug, initial, query);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const more = useMoreProducts(source, initial, query);
   const facets: Facets = { sizes: initial.sizes, colours: initial.colours };
   // A collection that can be joined has nothing to buy yet, so "In stock only" would only ever show an empty page.
   const showInStock = !initial.collection.can_join;
@@ -55,7 +59,7 @@ export function CollectionBrowser({ slug, initial, query, layout }: Props) {
       <h2 id="pieces-heading" className="sr-only">
         Pieces
       </h2>
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-2">
+      <div ref={setToolbar} className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-2">
         <Count total={more.total} />
         <div className="ml-auto flex items-center gap-1 sm:gap-3">
           <button
@@ -91,6 +95,7 @@ export function CollectionBrowser({ slug, initial, query, layout }: Props) {
           <More cursor={more.cursor} loading={more.loading} failed={more.failed} sentinel={more.sentinel} onMore={more.loadMore} />
         </div>
       </div>
+      <SortFilterBar toolbar={toolbar} sort={query.sort} picked={picked} onSort={(sort) => apply({ ...query, sort })} onFilter={() => setSheetOpen(true)} />
       <FilterSheet open={sheetOpen} onOpenChange={setSheetOpen} facets={facets} query={query} total={more.total} pending={pending} onChange={apply} onClear={clear} showInStock={showInStock} />
     </section>
   );

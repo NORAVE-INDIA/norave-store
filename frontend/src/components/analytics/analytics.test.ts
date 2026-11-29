@@ -7,6 +7,7 @@ describe("pageEvents", () => {
     expect(pageEvents("/products/ranch-belt", "")).toEqual([{ name: "product_view", props: { slug: "ranch-belt" } }]);
     expect(pageEvents("/collections/cowboy-hats", "")).toEqual([{ name: "collection_view", props: { slug: "cowboy-hats" } }]);
     expect(pageEvents("/search", " belt ")).toEqual([{ name: "search", props: { q: "belt" } }]);
+    expect(pageEvents("/shop", "")).toEqual([{ name: "shop_view", props: {} }]);
   });
   it("is nothing for other pages and odd addresses", () => {
     expect(pageEvents("/search", "")).toEqual([]);

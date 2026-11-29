@@ -44,18 +44,26 @@ func (q *Queries) CapturedPaymentForOrder(ctx context.Context, orderID pgtype.UU
 
 const checkoutLines = `-- name: CheckoutLines :many
 SELECT l.id, l.variant_id, l.quantity,
-       coalesce(p.name, '')::text AS name, coalesce(v.sku, '')::text AS sku,
+       coalesce(p.slug, '')::text AS slug, coalesce(p.name, '')::text AS name, coalesce(v.sku, '')::text AS sku,
        coalesce(v.size, '')::text AS size, coalesce(v.colour, '')::text AS colour,
        CASE WHEN p.sell_state = 'preorder' AND (b.product_id IS NULL OR NOT coalesce(b.taking, false)) THEN 'batch_closed'
             ELSE coalesce(p.sell_state, 'gone') END::text AS sell_state,
        coalesce(v.price_paise, 0)::bigint AS price_paise, coalesce(v.available, 0)::int AS available,
        b.id AS batch_id, b.number AS batch_number, b.dispatch_by AS batch_dispatch_by,
-       coalesce(b.pieces - b.held, 0)::int AS batch_left
+       coalesce(b.pieces - b.held, 0)::int AS batch_left,
+       img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.bags g
 JOIN commerce.bag_lines l ON l.bag_id = g.id
 LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
 LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
+LEFT JOIN LATERAL (
+    SELECT i.alt_text, i.width, i.height, i.variants
+    FROM catalog_public.product_images_v1 i
+    WHERE i.product_id = p.id
+    ORDER BY i.position
+    LIMIT 1
+) img ON true
 WHERE g.customer_id = $1::uuid AND g.expires_at > now()
 ORDER BY l.added_at, l.id
 `
@@ -64,6 +72,7 @@ type CheckoutLinesRow struct {
 	ID              pgtype.UUID `json:"id"`
 	VariantID       pgtype.UUID `json:"variant_id"`
 	Quantity        int32       `json:"quantity"`
+	Slug            string      `json:"slug"`
 	Name            string      `json:"name"`
 	Sku             string      `json:"sku"`
 	Size            string      `json:"size"`
@@ -75,10 +84,15 @@ type CheckoutLinesRow struct {
 	BatchNumber     *int32      `json:"batch_number"`
 	BatchDispatchBy pgtype.Date `json:"batch_dispatch_by"`
 	BatchLeft       int32       `json:"batch_left"`
+	ImageAlt        *string     `json:"image_alt"`
+	ImageWidth      *int32      `json:"image_width"`
+	ImageHeight     *int32      `json:"image_height"`
+	ImageVariants   []byte      `json:"image_variants"`
 }
 
 // The account's bag with today's price, stock and selling state, plus what an order line keeps: the SKU, the batch a
-// Pre-order piece belongs to and the day it is promised by.
+// Pre-order piece belongs to and the day it is promised by. The product's link and first picture show the piece on
+// the checkout page, as in the bag.
 func (q *Queries) CheckoutLines(ctx context.Context, customerID pgtype.UUID) ([]CheckoutLinesRow, error) {
 	rows, err := q.db.Query(ctx, checkoutLines, customerID)
 	if err != nil {
@@ -92,6 +106,7 @@ func (q *Queries) CheckoutLines(ctx context.Context, customerID pgtype.UUID) ([]
 			&i.ID,
 			&i.VariantID,
 			&i.Quantity,
+			&i.Slug,
 			&i.Name,
 			&i.Sku,
 			&i.Size,
@@ -103,6 +118,10 @@ func (q *Queries) CheckoutLines(ctx context.Context, customerID pgtype.UUID) ([]
 			&i.BatchNumber,
 			&i.BatchDispatchBy,
 			&i.BatchLeft,
+			&i.ImageAlt,
+			&i.ImageWidth,
+			&i.ImageHeight,
+			&i.ImageVariants,
 		); err != nil {
 			return nil, err
 		}
