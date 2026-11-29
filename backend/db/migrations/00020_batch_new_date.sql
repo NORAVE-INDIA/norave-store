@@ -2,7 +2,8 @@
 -- so moving a batch later used to leave its orders with the old date: the shopper was never told and the To pack
 -- queue called them late. Mission Control now calls this in the same transaction that moves the batch: every order
 -- still to pay or to pack that holds the batch's pieces takes the new date on those lines; each paid one gets a line
--- on its timeline and is returned, so Mission Control asks the store to email that shopper once.
+-- on its timeline and is returned, so Mission Control asks the store to email that shopper once. A packed order never
+-- holds such a batch: a batch takes a new date only before it arrives, and an order is packed only after.
 
 -- +goose Up
 ALTER TABLE commerce.order_emails DROP CONSTRAINT order_emails_kind_check;
