@@ -27,6 +27,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/jobs"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/pincode"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -180,6 +181,7 @@ func run() error {
 			}
 		},
 		Mount: func(r chi.Router) {
+			pincode.Routes(r, &pincode.Finder{Client: &http.Client{Timeout: 4 * time.Second}, BackupURL: "https://api.postalpincode.in/pincode/", StateCode: checkout.StateCodeOf})
 			site.Routes(r, src, cache)
 			pages.Routes(r, src, cache, cfg.MediaBaseURL)
 			pages.PreviewRoutes(r, cfg.InternalKeys, drafts, cfg.MediaBaseURL, time.Now)
