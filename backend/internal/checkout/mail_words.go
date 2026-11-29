@@ -36,12 +36,25 @@ var defaultWords = func() map[string]emailWords {
 
 var (
 	detailRe  = regexp.MustCompile(`\{([a-z_]+)\}`)
-	mdEscape  = strings.NewReplacer(`\`, `\\`, "`", "\\`", "*", `\*`, "_", `\_`, "[", `\[`, "]", `\]`, "<", `\<`, ">", `\>`, "#", `\#`, "|", `\|`, "!", `\!`)
 	tagRe     = regexp.MustCompile(`<[^>]+>`)
+	linkRe    = regexp.MustCompile(`<a [^>]*href="([^"]*)"[^>]*>(.*?)</a>`)
 	blankRuns = regexp.MustCompile(`\n{3,}`)
 	// goldmark's defaults leave raw HTML out and drop unsafe link addresses (javascript: and the like).
 	markdown = goldmark.New()
 )
+
+// mdEscape makes a detail plain text in Markdown: every ASCII punctuation mark gets a backslash, which Markdown
+// shows as the mark itself, so a name or address can never become a link, a list or bold.
+func mdEscape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 128 && strings.ContainsRune("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
 
 // defaultWordsOf is the built in wording of a kind; an unknown kind gets the Order confirmed words.
 func defaultWordsOf(kind string) emailWords {
@@ -91,18 +104,21 @@ func (w emailWords) fill(vals map[string]string) (filledWords, bool) {
 	one := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	subject := detailRe.ReplaceAllStringFunc(w.Subject, func(m string) string { return one(vals[m[1:len(m)-1]]) })
 	body := detailRe.ReplaceAllStringFunc(strings.ReplaceAll(w.Body, "\r\n", "\n"), func(m string) string {
-		return mdEscape.Replace(one(vals[m[1:len(m)-1]]))
+		return mdEscape(one(vals[m[1:len(m)-1]]))
 	})
-	title, rest, ok := strings.Cut(strings.TrimSpace(body), "\n\n")
-	if !ok {
-		title, rest = "", title
+	body = strings.TrimSpace(body)
+	out := filledWords{Subject: one(subject)}
+	// The first block is the title only when it is a plain paragraph; a list or other block stays in the body.
+	if first, rest, ok := strings.Cut(body, "\n\n"); ok {
+		h := emailHTML(first)
+		if inline, isP := strings.CutPrefix(h, `<p style="margin:0 0 12px">`); isP && strings.Count(h, "<p ") == 1 && strings.HasSuffix(inline, "</p>") {
+			out.TitleHTML = strings.TrimSuffix(inline, "</p>")
+			out.Title = plainOf(out.TitleHTML)
+			body = rest
+		}
 	}
-	bodyHTML := emailHTML(rest)
-	out := filledWords{Subject: one(subject), BodyHTML: bodyHTML, Body: plainOf(bodyHTML)}
-	if title != "" {
-		inline := strings.TrimSuffix(strings.TrimPrefix(emailHTML(title), `<p style="margin:0 0 12px">`), "</p>")
-		out.TitleHTML, out.Title = inline, plainOf(inline)
-	}
+	out.BodyHTML = emailHTML(body)
+	out.Body = plainOf(out.BodyHTML)
 	return out, true
 }
 
@@ -122,6 +138,13 @@ func emailHTML(src string) string {
 
 // plainOf is rendered HTML as plain text for the text part of the email.
 func plainOf(h string) string {
+	h = linkRe.ReplaceAllStringFunc(h, func(a string) string {
+		m := linkRe.FindStringSubmatch(a)
+		if tagRe.ReplaceAllString(m[2], "") == html.UnescapeString(m[1]) {
+			return m[2] // a bare address already shows itself
+		}
+		return m[2] + " (" + m[1] + ")"
+	})
 	h = strings.NewReplacer("</p>", "\n\n", "</li>", "\n", "<li>", "- ").Replace(h)
 	lines := strings.Split(html.UnescapeString(tagRe.ReplaceAllString(h, "")), "\n")
 	for i, l := range lines {

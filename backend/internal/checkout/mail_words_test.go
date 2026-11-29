@@ -5,6 +5,11 @@ import (
 	"testing"
 )
 
+// orderLetter is an order email in the default wording.
+func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
+	return letterFrom(to, o, kind, storeURL, defaultWordsOf(kind))
+}
+
 func TestOrderEmailWords(t *testing.T) {
 	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}, Courier: "Shiprocket", Tracking: "SR123456", Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
 
@@ -57,6 +62,43 @@ func TestOrderEmailWords(t *testing.T) {
 	t.Run("an unreadable site gives the defaults", func(t *testing.T) {
 		if w := publishedWords([]byte("{not json"), MailCancelled); w != defaultWords[MailCancelled] {
 			t.Fatalf("%+v", w)
+		}
+	})
+
+	t.Run("links keep their address in the plain text part", func(t *testing.T) {
+		site := []byte(`{"emails":{"order_paid":{"body":"Thank you.\n\nRead [our care guide](https://norave.in/care) or https://norave.in/help."}}}`)
+		l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
+		if !strings.Contains(l.Text, "our care guide (https://norave.in/care)") || strings.Contains(l.Text, "https://norave.in/help (") {
+			t.Fatalf("text:\n%s", l.Text)
+		}
+	})
+
+	t.Run("a list first is not a title", func(t *testing.T) {
+		site := []byte(`{"emails":{"order_paid":{"body":"- one\n- two\n\nThe rest."}}}`)
+		l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
+		if strings.Contains(l.HTML, "font-size:22px") || !strings.Contains(l.HTML, "<li>one</li>") {
+			t.Fatalf("html:\n%s", l.HTML)
+		}
+	})
+
+	t.Run("an address starting like a list stays plain", func(t *testing.T) {
+		odd := o
+		odd.Address = &ShipTo{Name: "1. Test", Line1: "- Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}
+		site := []byte(`{"emails":{"order_address":{"body":"New address.\n\n{address}"}}}`)
+		l := letterFrom("a@b.test", odd, MailAddress, "", publishedWords(site, MailAddress))
+		if strings.Contains(l.HTML, "<ol") || strings.Contains(l.HTML, "<ul") || !strings.Contains(l.Text, "1. Test, - Road, Noida") {
+			t.Fatalf("address:\n%s\n%s", l.HTML, l.Text)
+		}
+	})
+
+	t.Run("a missing courier and day still read well", func(t *testing.T) {
+		bare := o
+		bare.Courier = ""
+		if l := orderLetter("a@b.test", bare, MailShipped, ""); !strings.Contains(l.Text, "is with our courier, tracking number SR123456.") {
+			t.Fatalf("shipped:\n%s", l.Text)
+		}
+		if l := orderLetter("a@b.test", o, MailDelivered, ""); strings.Contains(l.Text, "arrived on .") {
+			t.Fatalf("delivered:\n%s", l.Text)
 		}
 	})
 }

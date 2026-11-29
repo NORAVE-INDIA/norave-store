@@ -2,12 +2,14 @@ package checkout
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
@@ -128,7 +130,7 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	var site []byte
 	if row, err := m.Store.q().GetPublishedSite(ctx); err == nil {
 		site = row.Payload
-	} else {
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
 	}
 	l := letterFrom(head.Email, o, kind, m.StoreURL, publishedWords(site, kind))
@@ -139,11 +141,6 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	return nil
 }
 
-// orderLetter is the email for one order in the default wording (tests and when the site cannot be read).
-func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
-	return letterFrom(to, o, kind, storeURL, defaultWordsOf(kind))
-}
-
 // orderDetails are the details an order email can fill in, per kind; Mission Control offers the same ones.
 func orderDetails(o OrderPage, kind string) map[string]string {
 	vals := map[string]string{"order_number": o.Number, "customer_name": ""}
@@ -152,12 +149,15 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 	}
 	switch kind {
 	case MailShipped, MailTracking:
-		vals["courier"], vals["tracking"] = o.Courier, o.Tracking
+		// Mission Control always sets both at dispatch; the courier still reads kindly if it were ever missing.
+		vals["courier"], vals["tracking"] = nonEmpty(o.Courier, "our courier")[0], o.Tracking
 	case MailDelivered:
-		vals["delivered_on"] = ""
+		// The email goes out as the order is marked delivered, so today stands in if the day were ever missing.
+		day := time.Now()
 		if o.DeliveredAt != nil {
-			vals["delivered_on"] = o.DeliveredAt.In(ist).Format("2 Jan 2006")
+			day = *o.DeliveredAt
 		}
+		vals["delivered_on"] = day.In(ist).Format("2 Jan 2006")
 	case MailAddress:
 		vals["address"] = addressText(o.Address)
 	}
@@ -171,6 +171,7 @@ func letterFrom(to string, o OrderPage, kind, storeURL string, w emailWords) Let
 	vals := orderDetails(o, kind)
 	words, ok := w.fill(vals)
 	if !ok {
+		slog.Warn("Order email wording names a detail this email does not have, using the default", "kind", kind)
 		words, _ = defaultWordsOf(kind).fill(vals)
 	}
 	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
