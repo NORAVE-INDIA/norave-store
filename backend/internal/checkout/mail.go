@@ -124,7 +124,14 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	if err != nil {
 		return fmt.Errorf("read order for email: %w", err)
 	}
-	l := orderLetter(head.Email, o, kind, m.StoreURL)
+	// The words Mission Control published; the defaults when the site cannot be read, so an email is never held up.
+	var site []byte
+	if row, err := m.Store.q().GetPublishedSite(ctx); err == nil {
+		site = row.Payload
+	} else {
+		slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
+	}
+	l := letterFrom(head.Email, o, kind, m.StoreURL, publishedWords(site, kind))
 	if err := m.Send(ctx, l); err != nil {
 		return err
 	}
@@ -132,49 +139,49 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	return nil
 }
 
-// orderLetter is the email for one order: quiet and brief, in the house's black and white, like the sign in code.
-// Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and subtext grey #7a7a7a.
+// orderLetter is the email for one order in the default wording (tests and when the site cannot be read).
 func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
-	var subject, title, lead string
-	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
-	button := "See your order"
-	parcel := strings.Join(nonEmpty(o.Courier, "tracking number "+o.Tracking), ", ")
+	return letterFrom(to, o, kind, storeURL, defaultWordsOf(kind))
+}
+
+// orderDetails are the details an order email can fill in, per kind; Mission Control offers the same ones.
+func orderDetails(o OrderPage, kind string) map[string]string {
+	vals := map[string]string{"order_number": o.Number, "customer_name": ""}
+	if o.Address != nil {
+		vals["customer_name"] = o.Address.Name
+	}
 	switch kind {
-	case MailShipped:
-		subject, title = "Your order "+o.Number+" is on its way", "On its way."
-		lead = "Your order has left us and is with " + parcel + ". It is usually with you in a few days."
-		if o.TrackURL != "" {
-			link, button = o.TrackURL, "Track your parcel"
-		}
-	case MailTracking:
-		subject, title = "New tracking number for order "+o.Number, "A new tracking number."
-		lead = "The tracking number of your parcel has changed. It is with " + parcel + "."
-		if o.TrackURL != "" {
-			link, button = o.TrackURL, "Track your parcel"
+	case MailShipped, MailTracking:
+		vals["courier"], vals["tracking"] = o.Courier, o.Tracking
+	case MailDelivered:
+		vals["delivered_on"] = ""
+		if o.DeliveredAt != nil {
+			vals["delivered_on"] = o.DeliveredAt.In(ist).Format("2 Jan 2006")
 		}
 	case MailAddress:
-		subject, title = "New delivery address for order "+o.Number, "Your new address."
-		lead = "Your order will now be delivered to " + addressText(o.Address) + "."
-	case MailNewDate:
-		subject, title = "A new dispatch date for order "+o.Number, "A new date."
-		lead = "The batch your piece is made in is running late, and we are sorry for the wait. Each piece below shows the day it now leaves us. " +
-			"If you would rather not wait, reply to this email and we will cancel your order and refund you in full."
-	case MailDelivered:
-		subject, title = "Your order "+o.Number+" is delivered", "Delivered."
-		lead = "Your order arrived"
-		if o.DeliveredAt != nil {
-			lead += " on " + o.DeliveredAt.In(ist).Format("2 Jan 2006")
-		}
-		lead += ". We hope it becomes a favourite. If anything is not right, reply to this email and we will help."
-	case MailUnfilled:
-		subject, title = "Your order "+o.Number+" could not be filled", "We are sorry."
-		lead = "The last pieces were taken by someone else while you paid, so we could not fill this order. We are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
-	case MailCancelled:
-		subject, title = "Your order "+o.Number+" is cancelled", "Your order is cancelled."
-		lead = "We have cancelled this order and are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
-	default:
-		subject, title = "Order "+o.Number+" confirmed", "Thank you."
-		lead = "Your order is confirmed. We email you again when it leaves us, with the courier and the tracking number."
+		vals["address"] = addressText(o.Address)
+	}
+	return vals
+}
+
+// letterFrom is the email for one order: quiet and brief, in the house's black and white, like the sign in code.
+// Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and subtext grey #7a7a7a.
+// The words come from Mission Control (w); when they name a detail this email does not have, the default is used.
+func letterFrom(to string, o OrderPage, kind, storeURL string, w emailWords) Letter {
+	vals := orderDetails(o, kind)
+	words, ok := w.fill(vals)
+	if !ok {
+		words, _ = defaultWordsOf(kind).fill(vals)
+	}
+	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
+	button := "See your order"
+	if (kind == MailShipped || kind == MailTracking) && o.TrackURL != "" {
+		link, button = o.TrackURL, "Track your parcel"
+	}
+	subject := words.Subject
+	title := ""
+	if words.TitleHTML != "" {
+		title = `<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">` + words.TitleHTML + `</p>`
 	}
 	lines := make([]string, 0, len(o.Lines))
 	for _, l := range o.Lines {
@@ -199,7 +206,7 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		lines = append(lines, strings.Join(nonEmpty(l.Name, about, piece, l.Promise, rupees(l.Total)), "\n"))
 	}
 
-	text := "◆\nNORAVÉ\n\n" + title + "\n\n" + lead + "\n\nOrder " + o.Number + "\n\n" + strings.Join(lines, "\n\n") +
+	text := "◆\nNORAVÉ\n\n" + strings.TrimSpace(words.Title+"\n\n"+words.Body) + "\n\nOrder " + o.Number + "\n\n" + strings.Join(lines, "\n\n") +
 		"\n\nTotal paid " + rupees(o.Total) + "\n\n" + button + ": " + link + "\n\nWith warm regards,\nNORAVÉ\nThe House of Western Couture\n"
 
 	const sans = `font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;`
@@ -223,8 +230,8 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 		`<p style="margin:0 0 10px;text-align:center;font-size:10px;line-height:1">&#9670;</p>` +
 		`<p style="margin:0 0 40px;padding-left:0.42em;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVÉ</p>` +
 		`<div style="border-top:1px solid #000000;width:32px;margin:0 auto 40px"></div>` +
-		`<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">` + html.EscapeString(title) + `</p>` +
-		`<p style="margin:0 0 32px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">` + html.EscapeString(lead) + `</p>` +
+		title +
+		`<div style="margin:0 0 32px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">` + words.BodyHTML + `</div>` +
 		`<p style="margin:0 0 8px;` + sans + `font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:#7a7a7a">Order ` + html.EscapeString(o.Number) + `</p>` +
 		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">` + rows.String() +
 		`<tr><td style="padding:16px 0;border-top:1px solid #000000;` + sans + `font-size:15px">Total paid <span style="float:right">` + html.EscapeString(rupees(o.Total)) + `</span></td></tr></table>` +

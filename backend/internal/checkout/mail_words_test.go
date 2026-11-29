@@ -1,0 +1,62 @@
+package checkout
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestOrderEmailWords(t *testing.T) {
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}, Courier: "Shiprocket", Tracking: "SR123456", Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
+
+	t.Run("every kind has default words", func(t *testing.T) {
+		for _, k := range []string{MailPaid, MailUnfilled, MailCancelled, MailShipped, MailTracking, MailDelivered, MailAddress, MailNewDate} {
+			if w := defaultWords[k]; w.Subject == "" || !strings.Contains(w.Body, "\n\n") {
+				t.Errorf("%s: %+v", k, w)
+			}
+		}
+	})
+
+	t.Run("published words are used, with Markdown", func(t *testing.T) {
+		site := []byte(`{"emails":{"order_shipped":{"subject":"Packed and gone: {order_number}","body":"**Off it goes.**\n\nWith {courier}, number {tracking}. See [our care guide](https://norave.in/care).\n\n<script>alert(1)</script>"}}}`)
+		l := letterFrom("a@b.test", o, MailShipped, "https://norave.in", publishedWords(site, MailShipped))
+		if l.Subject != "Packed and gone: NRV-1001" {
+			t.Fatalf("subject %q", l.Subject)
+		}
+		for _, want := range []string{"<strong>Off it goes.</strong>", "With Shiprocket, number SR123456.", `href="https://norave.in/care"`} {
+			if !strings.Contains(l.HTML, want) {
+				t.Errorf("html lacks %q:\n%s", want, l.HTML)
+			}
+		}
+		if strings.Contains(l.HTML, "<script>") || strings.Contains(l.Text, "**") {
+			t.Errorf("raw HTML or Markdown marks got through:\n%s\n%s", l.HTML, l.Text)
+		}
+	})
+
+	t.Run("a shopper's address cannot add formatting", func(t *testing.T) {
+		l := orderLetter("a@b.test", o, MailAddress, "")
+		if strings.Contains(l.HTML, "<em>") || strings.Contains(l.HTML, "<b>") || !strings.Contains(l.Text, "Test *Shopper*, 12 <b>New</b> Road") {
+			t.Fatalf("address formatted:\n%s\n%s", l.HTML, l.Text)
+		}
+	})
+
+	t.Run("words naming a detail this email lacks fall back to the default", func(t *testing.T) {
+		site := []byte(`{"emails":{"order_paid":{"subject":"Thanks {tracking}","body":"Hi."}}}`)
+		if l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid)); l.Subject != "Order NRV-1001 confirmed" {
+			t.Fatalf("subject %q", l.Subject)
+		}
+	})
+
+	t.Run("one paragraph has no title", func(t *testing.T) {
+		site := []byte(`{"emails":{"order_paid":{"body":"Your order {order_number} is confirmed."}}}`)
+		l := letterFrom("a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
+		if strings.Contains(l.HTML, "font-size:22px") || !strings.Contains(l.Text, "Your order NRV-1001 is confirmed.") {
+			t.Fatalf("one paragraph:\n%s", l.Text)
+		}
+	})
+
+	t.Run("an unreadable site gives the defaults", func(t *testing.T) {
+		if w := publishedWords([]byte("{not json"), MailCancelled); w != defaultWords[MailCancelled] {
+			t.Fatalf("%+v", w)
+		}
+	})
+}

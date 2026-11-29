@@ -1,0 +1,34 @@
+{
+  "paid": {
+    "subject": "Order {order_number} confirmed",
+    "body": "Thank you.\n\nYour order is confirmed. We email you again when it leaves us, with the courier and the tracking number."
+  },
+  "unfilled": {
+    "subject": "Your order {order_number} could not be filled",
+    "body": "We are sorry.\n\nThe last pieces were taken by someone else while you paid, so we could not fill this order. We are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
+  },
+  "cancelled": {
+    "subject": "Your order {order_number} is cancelled",
+    "body": "Your order is cancelled.\n\nWe have cancelled this order and are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days."
+  },
+  "shipped": {
+    "subject": "Your order {order_number} is on its way",
+    "body": "On its way.\n\nYour order has left us and is with {courier}, tracking number {tracking}. It is usually with you in a few days."
+  },
+  "tracking": {
+    "subject": "New tracking number for order {order_number}",
+    "body": "A new tracking number.\n\nThe tracking number of your parcel has changed. It is with {courier}, tracking number {tracking}."
+  },
+  "delivered": {
+    "subject": "Your order {order_number} is delivered",
+    "body": "Delivered.\n\nYour order arrived on {delivered_on}. We hope it becomes a favourite. If anything is not right, reply to this email and we will help."
+  },
+  "address": {
+    "subject": "New delivery address for order {order_number}",
+    "body": "Your new address.\n\nYour order will now be delivered to {address}."
+  },
+  "new_date": {
+    "subject": "A new dispatch date for order {order_number}",
+    "body": "A new date.\n\nThe batch your piece is made in is running late, and we are sorry for the wait. Each piece below shows the day it now leaves us. If you would rather not wait, reply to this email and we will cancel your order and refund you in full."
+  }
+}
