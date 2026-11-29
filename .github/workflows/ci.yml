@@ -95,6 +95,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
+          # Uploading this cache from the Mac took up to 9 minutes; the Mac keeps its own Go cache.
+          cache: ${{ runner.environment == 'github-hosted' }}
           cache-dependency-path: backend/go.sum
       - run: go build ./...
       - run: go vet ./...
@@ -123,7 +125,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          # Same as Go: the cache upload is slow from the Mac, which keeps its own npm cache.
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
@@ -174,7 +177,7 @@ jobs:
           tags: ${{ env.IMAGES }}/store-api:${{ env.TAG }}
           build-args: VERSION=${{ env.TAG }}
           cache-from: type=gha,scope=store-api
-          cache-to: type=gha,mode=max,scope=store-api
+          cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-api' || '' }}
 
       - name: Build and push the website image
         if: needs.changes.outputs.frontend == 'true'
@@ -189,7 +192,7 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ env.PUBLIC_URL }}
             NEXT_PUBLIC_MEDIA_BASE_URL=${{ env.MEDIA_URL }}
           cache-from: type=gha,scope=store-web
-          cache-to: type=gha,mode=max,scope=store-web
+          cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-web' || '' }}
 
       - name: Run database migrations
         if: needs.changes.outputs.backend == 'true'
@@ -291,7 +294,7 @@ jobs:
           tags: ${{ env.IMAGES }}/store-api:${{ env.TAG }}
           build-args: VERSION=${{ env.TAG }}
           cache-from: type=gha,scope=store-api
-          cache-to: type=gha,mode=max,scope=store-api
+          cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-api' || '' }}
 
       - name: Build and push the website image
         uses: docker/build-push-action@v7
@@ -305,7 +308,7 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ env.PUBLIC_URL }}
             NEXT_PUBLIC_MEDIA_BASE_URL=${{ env.MEDIA_URL }}
           cache-from: type=gha,scope=store-web
-          cache-to: type=gha,mode=max,scope=store-web
+          cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=store-web' || '' }}
 
       - name: Run database migrations
         run: |
