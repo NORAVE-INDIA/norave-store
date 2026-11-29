@@ -49,6 +49,13 @@ func person(id pgtype.UUID, phone *string, email string) Person {
 }
 
 func (t pgTx) FindList(ctx context.Context, kind, slug string) (List, bool, error) {
+	if kind == KindSignup {
+		found, err := t.q.FindSignupPage(ctx, slug)
+		if err != nil {
+			return List{}, false, fmt.Errorf("find signup page: %w", err)
+		}
+		return List{Open: true}, found, nil
+	}
 	if kind == KindCollection {
 		row, err := t.q.FindJoinableCollection(ctx, slug)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -235,9 +242,9 @@ func listOpen(sellState string, taking bool) bool {
 }
 
 func (t pgTx) MarkSignup(ctx context.Context, personID, page string) (bool, error) {
-	n, err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page})
+	first, err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page})
 	if err != nil {
 		return false, fmt.Errorf("save signup page: %w", err)
 	}
-	return n > 0, nil
+	return first, nil
 }

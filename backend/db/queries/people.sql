@@ -107,7 +107,24 @@ ON CONFLICT (visitor_id) DO UPDATE SET customer_id = EXCLUDED.customer_id, linke
 -- name: VisitKnown :one
 SELECT EXISTS (SELECT 1 FROM analytics.visits WHERE id = sqlc.arg(id)) AS known;
 
--- name: MarkCustomerSignup :execrows
--- A signup form's yes to every new batch, kept once: the first page and time stay. 0 rows means they had signed up before.
-UPDATE commerce.customers SET signup_page = sqlc.arg(page)::text, signup_at = now()
-WHERE id = sqlc.arg(id)::uuid AND signup_page IS NULL;
+-- name: MarkCustomerSignup :one
+-- A signup form's yes to every new batch. It agrees again (someone who once turned batch emails off and signs up now
+-- means it); the first page and time stay. first is true when this was their first signup.
+WITH before AS (
+    SELECT c.signup_page IS NULL AS first FROM commerce.customers c WHERE c.id = sqlc.arg(id)::uuid FOR UPDATE
+)
+UPDATE commerce.customers c
+SET contact_ok  = true,
+    signup_page = COALESCE(c.signup_page, sqlc.arg(page)::text),
+    signup_at   = COALESCE(c.signup_at, now())
+FROM before
+WHERE c.id = sqlc.arg(id)::uuid
+RETURNING before.first::boolean AS first;
+
+-- name: FindSignupPage :one
+-- A signup form's page: the home page, or a published page that is not hidden. Anything else is not a real page, so
+-- nobody can label a person with a made up one.
+SELECT (sqlc.arg(slug)::text = 'home' OR EXISTS (
+    SELECT 1 FROM content_public.site_v1 s, jsonb_array_elements(COALESCE(s.payload->'pages'->'list', '[]'::jsonb)) p
+    WHERE p->>'slug' = sqlc.arg(slug)::text AND COALESCE(p->>'hidden', 'false') <> 'true'
+))::boolean AS found;

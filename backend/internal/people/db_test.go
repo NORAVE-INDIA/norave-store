@@ -344,6 +344,28 @@ func TestDBRemovedPersonTakesTheirListsAway(t *testing.T) {
 	}
 }
 
+// TestDBSignupPageMustExist: a made up page is refused, the home page and a published page are not.
+func TestDBSignupPageMustExist(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	if _, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, "test-no-such-page"}, Contact: "test-signup-fake@example.invalid"}); !errors.Is(err, ErrListNotFound) {
+		t.Errorf("made up page = %v", err)
+	}
+	if n := r.count(t, `SELECT count(*) FROM commerce.customers WHERE email = 'test-signup-fake@example.invalid'`); n != 0 {
+		t.Errorf("a refused signup made %d people", n)
+	}
+	var published string
+	if err := r.pool.QueryRow(ctx, `SELECT COALESCE((SELECT p->>'slug' FROM content_public.site_v1 s, jsonb_array_elements(s.payload->'pages'->'list') p WHERE COALESCE(p->>'hidden','false') <> 'true' LIMIT 1), '')`).Scan(&published); err != nil {
+		t.Fatal(err)
+	}
+	if published == "" {
+		t.Skip("no published page on the development site")
+	}
+	if _, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, published}, Contact: "test-signup-page@example.invalid"}); err != nil {
+		t.Errorf("published page %q = %v", published, err)
+	}
+}
+
 // TestDBSignupKeepsThePage runs a signup through the real role: the person is made with the page, on no list, and a
 // second signup with the same details changes nothing.
 func TestDBSignupKeepsThePage(t *testing.T) {
@@ -388,5 +410,16 @@ func TestDBSignupKeepsThePage(t *testing.T) {
 	}
 	if page == nil || *page != "about" || at == nil {
 		t.Errorf("later signup page = %v, at = %v", page, at)
+	}
+	// They turn batch emails off, then sign up again with the same token: agreed again, the first page stays.
+	if _, err := r.pool.Exec(ctx, `UPDATE commerce.customers SET contact_ok = false WHERE email = 'test-signup-later@example.invalid'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Token: first.Token}); err != nil {
+		t.Fatal(err)
+	}
+	var again bool
+	if err := r.pool.QueryRow(ctx, `SELECT contact_ok, signup_page FROM commerce.customers WHERE email = 'test-signup-later@example.invalid'`).Scan(&again, &page); err != nil || !again || *page != "about" {
+		t.Errorf("signed up again: contact_ok = %v, page = %v, %v", again, page, err)
 	}
 }

@@ -106,7 +106,8 @@ type Tx interface {
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
-	// MarkSignup keeps a signup form's page on the person, once; true when it was their first signup.
+	// MarkSignup keeps a signup form's yes on the person: agreed to be contacted again, and the page, once. True when it
+	// was their first signup.
 	MarkSignup(ctx context.Context, personID, page string) (bool, error)
 	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
 	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
@@ -220,19 +221,16 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	err := s.Store.InTx(ctx, func(tx Tx) error {
 		out = Result{Saved: true}
 		signup := req.List.Kind == KindSignup
-		list := List{Open: true}
-		var err error
-		if !signup {
-			found := false
-			if list, found, err = tx.FindList(ctx, req.List.Kind, req.List.Slug); err != nil {
-				return err
-			}
-			if !found {
-				return ErrListNotFound
-			}
-			if !list.Open {
-				return ErrListClosed
-			}
+		// A signup's "list" is its page, which must be a real one; it is always open.
+		list, found, err := tx.FindList(ctx, req.List.Kind, req.List.Slug)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrListNotFound
+		}
+		if !list.Open {
+			return ErrListClosed
 		}
 		if visit != "" {
 			if known, err := tx.VisitKnown(ctx, visit); err != nil {
