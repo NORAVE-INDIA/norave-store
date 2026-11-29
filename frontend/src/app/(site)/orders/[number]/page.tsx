@@ -96,14 +96,17 @@ async function OrderBody({ params, searchParams }: Props) {
       <div className="mt-10 md:mt-14">
         <OrderView order={o} />
       </div>
-      <div className="mt-12 flex flex-wrap gap-x-8">
-        <Link href="/account#orders" className={TEXT_BUTTON}>
-          All your orders
-        </Link>
-        <Link href="/" className={TEXT_BUTTON}>
-          Keep shopping
-        </Link>
-      </div>
+      {/* Order confirmed already has these under the receipt. */}
+      {confirmed && brand ? null : (
+        <div className="mt-12 flex flex-wrap gap-x-8">
+          <Link href="/account#orders" className={TEXT_BUTTON}>
+            All your orders
+          </Link>
+          <Link href="/" className={TEXT_BUTTON}>
+            Keep shopping
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

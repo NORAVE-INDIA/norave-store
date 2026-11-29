@@ -434,6 +434,12 @@ export function ThermalPrinter({
     const r = it.row;
     const base: React.CSSProperties = { height: px(ROW), position: "relative", display: "flex", alignItems: "center", padding: `0 ${px(32)}` };
     if (!r || r.k === "blank") return <div key={it.id} style={base} aria-hidden="true" />;
+    if (r.k === "mark")
+      return (
+        <div key={it.id} style={{ ...base, justifyContent: "center" }} aria-hidden="true">
+          <div style={{ width: px(13), height: px(13), background: INK, transform: "rotate(45deg)" }} />
+        </div>
+      );
     if (r.k === "rule")
       return (
         <div key={it.id} style={base} aria-hidden="true">
@@ -466,7 +472,8 @@ export function ThermalPrinter({
           gap: px(17),
         }}
       >
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{r.left}</span>
+        {/* The extra line height keeps accents (the É of NORAVÉ) inside the box that cuts long text with "…". */}
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, lineHeight: 1.45 }}>{r.left}</span>
         {r.right ? <span style={{ flex: "none" }}>{r.right}</span> : null}
       </div>
     );
@@ -565,7 +572,10 @@ export function ThermalPrinter({
           </svg>
           <div style={{ position: "absolute", left: px(81 - 16), top: px(95 - 16), width: px(32), height: px(32), borderRadius: "50%", background: SHADOW, boxShadow: `inset 0 ${px(1.5)} ${px(2)} rgba(0,0,0,0.6)` }} />
           <div ref={ledRef} data-led="" data-busy="0" className={`${cls}l`} style={{ position: "absolute", left: px(81 - 13.5), top: px(95 - 13.5), width: px(27), height: px(27), borderRadius: "50%" }} />
-          <div style={{ position: "absolute", left: px(131), top: px(70.5), fontFamily: FONT, fontSize: px(34.5), lineHeight: 1, fontWeight: 600, letterSpacing: "0.18em", color: LABEL, whiteSpace: "nowrap" }}>{model}</div>
+          <div style={{ position: "absolute", left: px(131), top: px(66), display: "flex", alignItems: "center", gap: px(14), fontFamily: "var(--font-wordmark)", fontSize: px(32), lineHeight: 1, letterSpacing: "var(--tracking-wordmark)", textTransform: "uppercase", color: LABEL, whiteSpace: "nowrap" }}>
+            {model ? <span aria-hidden="true" style={{ width: px(9), height: px(9), background: LABEL, transform: "rotate(45deg)", flex: "none" }} /> : null}
+            {model}
+          </div>
           <div style={{ position: "absolute", left: px(132), top: px(113), fontFamily: FONT, fontSize: capPx, lineHeight: 1, fontWeight: 600, letterSpacing: "0.15em", color: MUTED, whiteSpace: "nowrap" }}>{caption}</div>
         </div>
         <div style={{ position: "absolute", inset: 0, zIndex: 3, pointerEvents: "none" }}>

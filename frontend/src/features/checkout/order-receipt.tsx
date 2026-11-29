@@ -10,7 +10,7 @@ import { type OrderPage, pieceNumber } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 
-import { receiptPng } from "./receipt-image";
+import { receiptFiles } from "./receipt-image";
 
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 
@@ -22,7 +22,7 @@ function timeOf(iso: string): string {
 /** The order as receipt lines for the printer (markup in thermal-printer.tsx). Every word comes from the order and
  * the brand set in Mission Control. */
 export function receiptLines(o: OrderPage, brand: string, tagline: string): string[] {
-  const lines = [`# ${brand}`];
+  const lines = ["%", `# ${brand}`];
   if (tagline.trim()) lines.push(`@ ${tagline.trim()}`);
   lines.push("", "~ Order confirmed", "", `Order | ${o.number}`, `Placed | ${formatInstantDay(o.placed_at)}, ${timeOf(o.placed_at)}`);
   lines.push(`Pieces | ${o.pieces}`, "=", "@ What you chose", "");
@@ -45,7 +45,7 @@ export function receiptLines(o: OrderPage, brand: string, tagline: string): stri
     if (a.line2) lines.push(`^${a.line2}`);
     lines.push(`^${a.city}, ${a.state} ${a.pincode}`, "-");
   }
-  lines.push("", "^We email you when it leaves us,", "^with the courier and tracking.", "", "~ Thank you", "", `# ${brand}`, "");
+  lines.push("", "^We email you when it leaves us,", "^with the courier and tracking.", "", "~ Thank you", "", "%", `# ${brand}`, "");
   return lines;
 }
 
@@ -53,7 +53,7 @@ export function receiptLines(o: OrderPage, brand: string, tagline: string): stri
 export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; brand: string; tagline: string }) {
   const lines = receiptLines(order, brand, tagline);
   const [open, setOpen] = useState(false);
-  const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
+  const [image, setImage] = useState<{ url: string; pdf: string } | null>(null);
   const [failed, setFailed] = useState(false);
   // TEAR opens the popup once the paper has fallen; a second tap while it waits is ignored, and leaving clears it.
   const timer = useRef(0);
@@ -69,18 +69,18 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
   // Draw the image when the popup opens; free it when it closes or the page goes away.
   useEffect(() => {
     if (!open) return;
-    let url = "";
+    let urls: string[] = [];
     let gone = false;
-    receiptPng(lines)
-      .then((blob) => {
+    receiptFiles(lines)
+      .then(({ jpeg, pdf }) => {
         if (gone) return;
-        url = URL.createObjectURL(blob);
-        setImage({ url, blob });
+        urls = [URL.createObjectURL(jpeg), URL.createObjectURL(pdf)];
+        setImage({ url: urls[0], pdf: urls[1] });
       })
       .catch(() => !gone && setFailed(true));
     return () => {
       gone = true;
-      if (url) URL.revokeObjectURL(url);
+      urls.forEach((u) => URL.revokeObjectURL(u));
       setImage(null);
       setFailed(false);
     };
@@ -91,14 +91,16 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
   const download = () => {
     if (!image) return;
     const a = document.createElement("a");
-    a.href = image.url;
-    a.download = `${brand.replace(/[^A-Za-z0-9]+/g, "-")}-receipt-${order.number}.png`;
+    a.href = image.pdf;
+    // NORAVÉ becomes NORAVE in the file name: accents and other characters a file name may not hold are dropped.
+    const safe = brand.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    a.download = `${safe || "receipt"}-receipt-${order.number}.pdf`;
     a.click();
   };
 
   return (
     <>
-      <ThermalPrinter lines={lines} model={brand.toUpperCase()} caption="ORDER RECEIPT" width={440} ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
+      <ThermalPrinter lines={lines} model={brand} caption="ORDER RECEIPT" width={440} ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
       <p className="mt-2 text-center text-xs text-pretty text-muted-foreground">Press Tear to keep a copy of your receipt.</p>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
