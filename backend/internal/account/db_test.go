@@ -366,3 +366,32 @@ func TestDBManySignInsAtOnceMakeOnePerson(t *testing.T) {
 		t.Fatalf("people made = %d, want 1", len(seen))
 	}
 }
+
+// A guest kept with contact_ok true for one list they joined has not said yes to every new batch: their account
+// shows the box unticked, and ticking it keeps the time, so Mission Control's Every new batch list counts them.
+func TestDBGuestListConsentIsNotABatchYes(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	var id string
+	if err := r.pool.QueryRow(ctx, `INSERT INTO commerce.customers (email, contact_ok) VALUES ($1, true) RETURNING id::text`, r.email("g")).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	got, tok := r.signIn(t, "g", r.email("g"))
+	if got.CustomerID != id {
+		t.Fatalf("sign in = %+v, want the guest %s", got, id)
+	}
+	if me, err := r.store.Shopper(ctx, id); err != nil || me.BatchEmails {
+		t.Fatalf("shopper = %+v, %v, want batch emails unticked", me, err)
+	}
+	yes := true
+	if ok, err := r.store.Update(ctx, HashToken(tok), nil, &yes); err != nil || !ok {
+		t.Fatalf("tick = %v, %v", ok, err)
+	}
+	if me, err := r.store.Shopper(ctx, id); err != nil || !me.BatchEmails {
+		t.Fatalf("shopper after ticking = %+v, %v, want ticked", me, err)
+	}
+	var kept bool
+	if err := r.peer.QueryRow(ctx, `SELECT contact_ok_at IS NOT NULL FROM commerce.customers WHERE id = $1`, id).Scan(&kept); err != nil || !kept {
+		t.Fatalf("time of the yes kept = %v, %v", kept, err)
+	}
+}

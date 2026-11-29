@@ -112,7 +112,8 @@ func (q *Queries) GetCustomerByEmail(ctx context.Context, email string) (GetCust
 }
 
 const getCustomerByID = `-- name: GetCustomerByID :one
-SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email, c.contact_ok
+SELECT c.id, c.phone, coalesce(c.email::text, '')::text AS email,
+       (c.contact_ok AND (c.contact_ok_at IS NOT NULL OR c.signup_page IS NOT NULL))::boolean AS contact_ok
 FROM commerce.customers c
 WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
 `
@@ -125,6 +126,7 @@ type GetCustomerByIDRow struct {
 }
 
 // S8b-3. The signed in shopper, for a one tap join with the account (the session was checked first).
+// contact_ok as on the account page (GetShopper), so a guest's list consent does not skip AgreeAsShopper.
 func (q *Queries) GetCustomerByID(ctx context.Context, id pgtype.UUID) (GetCustomerByIDRow, error) {
 	row := q.db.QueryRow(ctx, getCustomerByID, id)
 	var i GetCustomerByIDRow

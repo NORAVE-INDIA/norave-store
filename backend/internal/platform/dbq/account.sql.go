@@ -49,7 +49,7 @@ func (q *Queries) DropEmailCode(ctx context.Context, secretHash []byte) error {
 
 const getShopper = `-- name: GetShopper :one
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
-       c.contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
+       (c.contact_ok AND (c.contact_ok_at IS NOT NULL OR c.signup_page IS NOT NULL))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
 FROM commerce.customers c
 WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
 `
@@ -64,6 +64,8 @@ type GetShopperRow struct {
 }
 
 // The person behind a session (found through SessionShopper first), for the account page.
+// contact_ok is the shopper's own yes to every new batch, the rule of Mission Control's Every new batch list: a guest
+// kept with contact_ok true only for a list they joined is shown unticked.
 func (q *Queries) GetShopper(ctx context.Context, id pgtype.UUID) (GetShopperRow, error) {
 	row := q.db.QueryRow(ctx, getShopper, id)
 	var i GetShopperRow

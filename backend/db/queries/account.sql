@@ -40,8 +40,10 @@ SELECT commerce.clear_ended_sign_ins()::int AS cleared;
 
 -- name: GetShopper :one
 -- The person behind a session (found through SessionShopper first), for the account page.
+-- contact_ok is the shopper's own yes to every new batch, the rule of Mission Control's Every new batch list: a guest
+-- kept with contact_ok true only for a list they joined is shown unticked.
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
-       c.contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
+       (c.contact_ok AND (c.contact_ok_at IS NOT NULL OR c.signup_page IS NOT NULL))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
 FROM commerce.customers c
 WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 
