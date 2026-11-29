@@ -130,10 +130,14 @@ func TestFulfilmentLetters(t *testing.T) {
 		!strings.Contains(l.Text, "delivered to Test Shopper, 12 New Road, Noida, Uttar Pradesh 201301.") || !strings.Contains(l.HTML, "12 New Road") {
 		t.Fatalf("address letter wrong:\n%s", l.Text)
 	}
+	if l := orderLetter("a@b.test", o, MailNewDate, ""); l.Subject != "A new dispatch date for order NRV-1001" ||
+		!strings.Contains(l.Text, "refund you in full") || !strings.Contains(l.HTML, "running late") {
+		t.Fatalf("new date letter wrong:\n%s", l.Text)
+	}
 	if l := orderLetter("a@b.test", o, MailDelivered, ""); l.Subject != "Your order NRV-1001 is delivered" || !strings.Contains(l.Text, "arrived on 22 Nov 2026") {
 		t.Fatalf("delivered letter wrong (the day is in IST):\n%s", l.Text)
 	}
-	for event, want := range map[string]string{"order.shipped": MailShipped, "order.delivered": MailDelivered, "order.tracking": MailTracking, "order.address": MailAddress, "product.changed": ""} {
+	for event, want := range map[string]string{"order.shipped": MailShipped, "order.delivered": MailDelivered, "order.tracking": MailTracking, "order.address": MailAddress, "order.new_date": MailNewDate, "product.changed": ""} {
 		if got := MailKindOf(event); got != want {
 			t.Errorf("MailKindOf(%q) = %q, want %q", event, got, want)
 		}

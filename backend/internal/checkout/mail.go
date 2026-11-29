@@ -26,6 +26,7 @@ const (
 	MailDelivered = "delivered" // delivered on a day
 	MailTracking  = "tracking"  // the tracking number was corrected while on its way
 	MailAddress   = "address"   // the delivery address was changed before packing (13b-2b)
+	MailNewDate   = "new_date"  // the batch runs late, so the order leaves later (13b-2c)
 )
 
 // MailKindOf is the order email Mission Control's notice asks for ("order.shipped" sends MailShipped), or "".
@@ -39,6 +40,8 @@ func MailKindOf(event string) string {
 		return MailTracking
 	case "order.address":
 		return MailAddress
+	case "order.new_date":
+		return MailNewDate
 	}
 	return ""
 }
@@ -152,6 +155,10 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 	case MailAddress:
 		subject, title = "New delivery address for order "+o.Number, "Your new address."
 		lead = "Your order will now be delivered to " + addressText(o.Address) + "."
+	case MailNewDate:
+		subject, title = "A new dispatch date for order "+o.Number, "A new date."
+		lead = "The batch your piece is made in is running late, and we are sorry for the wait. Each piece below shows the day it now leaves us. " +
+			"If you would rather not wait, reply to this email and we will cancel your order and refund you in full."
 	case MailDelivered:
 		subject, title = "Your order "+o.Number+" is delivered", "Delivered."
 		lead = "Your order arrived"

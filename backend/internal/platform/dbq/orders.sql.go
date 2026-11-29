@@ -15,11 +15,11 @@ const failedOrderEmails = `-- name: FailedOrderEmails :many
 SELECT e.order_id::text AS order_id, e.kind
 FROM (SELECT DISTINCT ON (order_id, kind) order_id, kind, status, at
       FROM commerce.order_emails
-      WHERE kind IN ('shipped', 'delivered', 'tracking', 'address') AND at > now() - interval '3 days'
+      WHERE kind IN ('shipped', 'delivered', 'tracking', 'address', 'new_date') AND at > now() - interval '3 days'
       ORDER BY order_id, kind, at DESC) e
 JOIN commerce.orders o ON o.id = e.order_id
 WHERE e.status = 'failed' AND e.at < $1::timestamptz
-  AND o.status = CASE e.kind WHEN 'delivered' THEN 'delivered' WHEN 'address' THEN 'paid' ELSE 'shipped' END
+  AND o.status = CASE e.kind WHEN 'delivered' THEN 'delivered' WHEN 'address' THEN 'paid' WHEN 'new_date' THEN 'paid' ELSE 'shipped' END
   -- Only failures since the order last changed count, so a second address or tracking change gets its own 3 tries;
   -- 9 failures in all is the ceiling, so an order that keeps changing is never tried on and on.
   AND (SELECT count(*) FILTER (WHERE f.at >= o.updated_at) < 3 AND count(*) < 9
@@ -33,7 +33,7 @@ type FailedOrderEmailsRow struct {
 	Kind    string `json:"kind"`
 }
 
-// Dispatch and address emails to send again from the hourly clean up (S10a1-1, 13b-2b): the latest try for the order and kind failed, it
+// Dispatch, address and new date emails to send again from the hourly clean up (S10a1-1, 13b-2b): the latest try for the order and kind failed, it
 // has failed fewer than 3 times, the last try is older than sqlc.arg(before), it is from the last 3 days, and the order
 // is still at that step. Each try writes a row, so an email is tried at most 3 times and then left for a person.
 func (q *Queries) FailedOrderEmails(ctx context.Context, before pgtype.Timestamptz) ([]FailedOrderEmailsRow, error) {
