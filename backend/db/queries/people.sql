@@ -53,10 +53,9 @@ SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, NULL, true)::boolean
 
 -- name: InsertCustomer :one
 -- Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the
--- number or email was taken a moment ago by someone else; the caller reads that person instead. signup_page is the
--- page a signup form made them on, kept in the same insert: store_api may not update that column afterwards.
-INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id, signup_page)
-VALUES (sqlc.narg(phone)::text, nullif(sqlc.arg(email)::text, '')::citext, true, sqlc.narg(first_visit_id)::uuid, sqlc.narg(signup_page)::text)
+-- number or email was taken a moment ago by someone else; the caller reads that person instead.
+INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id)
+VALUES (sqlc.narg(phone)::text, nullif(sqlc.arg(email)::text, '')::citext, true, sqlc.narg(first_visit_id)::uuid)
 ON CONFLICT DO NOTHING
 RETURNING id, phone, coalesce(email::text, '')::text AS email;
 
@@ -107,3 +106,8 @@ ON CONFLICT (visitor_id) DO UPDATE SET customer_id = EXCLUDED.customer_id, linke
 
 -- name: VisitKnown :one
 SELECT EXISTS (SELECT 1 FROM analytics.visits WHERE id = sqlc.arg(id)) AS known;
+
+-- name: MarkCustomerSignup :execrows
+-- A signup form's yes to every new batch, kept once: the first page and time stay. 0 rows means they had signed up before.
+UPDATE commerce.customers SET signup_page = sqlc.arg(page)::text, signup_at = now()
+WHERE id = sqlc.arg(id)::uuid AND signup_page IS NULL;

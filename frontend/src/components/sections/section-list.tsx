@@ -39,6 +39,7 @@ async function featuredCards(sections: Section[], products: ProductCard[]): Prom
  * section shows them. The page keeps to one 3D hat and one trending rail, the first of each, so two heavy scenes
  * never compete (each also waits until the page has painted). People next to each other show as one grid.
  */
+/** `page` is the address word of the page ("home"), empty in a draft preview. */
 export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS }: { sections: Section[]; page: string; notify?: NotifyWords }) {
   const needs = sectionNeeds(sections);
   const [products, trending, looks, collections] = await Promise.all([

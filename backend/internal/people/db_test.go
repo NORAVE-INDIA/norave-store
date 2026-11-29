@@ -374,4 +374,19 @@ func TestDBSignupKeepsThePage(t *testing.T) {
 	if err := r.pool.QueryRow(ctx, `SELECT signup_page FROM commerce.customers WHERE email = 'test-signup@example.invalid'`).Scan(&page); err != nil || *page != "home" {
 		t.Errorf("second signup changed the page to %v, %v", page, err)
 	}
+	// Someone who joined a product's list first signs up later with this browser's token: kept, with its time.
+	first, err := r.svc.Join(ctx, Request{List: product(r.a), Contact: "test-signup-later@example.invalid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Token: first.Token}); err != nil {
+		t.Fatal(err)
+	}
+	var at *time.Time
+	if err := r.pool.QueryRow(ctx, `SELECT signup_page, signup_at FROM commerce.customers WHERE email = 'test-signup-later@example.invalid'`).Scan(&page, &at); err != nil {
+		t.Fatal(err)
+	}
+	if page == nil || *page != "about" || at == nil {
+		t.Errorf("later signup page = %v, at = %v", page, at)
+	}
 }

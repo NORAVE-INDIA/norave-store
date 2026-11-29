@@ -73,14 +73,18 @@ func (f *fakeStore) PersonByID(_ context.Context, id string) (Person, bool, erro
 	}
 	return Person{}, false, nil
 }
-func (f *fakeStore) AddPerson(_ context.Context, c Contact, _, page string) (Person, bool, error) {
-	p := Person{ID: "u" + c.Value}
-	if page != "" {
-		if f.signups == nil {
-			f.signups = map[string]string{}
-		}
-		f.signups[p.ID] = page
+func (f *fakeStore) MarkSignup(_ context.Context, person, page string) (bool, error) {
+	if f.signups == nil {
+		f.signups = map[string]string{}
 	}
+	if _, ok := f.signups[person]; ok {
+		return false, nil
+	}
+	f.signups[person] = page
+	return true, nil
+}
+func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, bool, error) {
+	p := Person{ID: "u" + c.Value}
 	if c.Kind == Phone {
 		p.Phone = c.Value
 	} else {
@@ -411,10 +415,15 @@ func TestSignupForEveryBatch(t *testing.T) {
 	if err != nil || !again.Joined || again.Contact != res.Contact || len(f.signups) != 0 {
 		t.Errorf("again = %+v, %v, signups %v", again, err, f.signups)
 	}
-	// Signed in: one tap agrees to every batch for the account.
+	// This browser's own token signs up the person it made, even though they are known.
+	f.signups = nil
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Token: res.Token}); err != nil || f.signups["u+919876543210"] != "about" {
+		t.Errorf("token signup: %v, signups %v", err, f.signups)
+	}
+	// Signed in: one tap agrees to every batch for the account and keeps the page.
 	f.people["acct"] = Person{ID: "u-acct", Email: "ranch@example.com"}
-	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Session: "good-session"}); err != nil || len(f.agreed) != 1 {
-		t.Errorf("signed in signup: %v, agreed %v", err, f.agreed)
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Session: "good-session"}); err != nil || len(f.agreed) != 1 || f.signups["u-acct"] != "home" {
+		t.Errorf("signed in signup: %v, agreed %v, signups %v", err, f.agreed, f.signups)
 	}
 	// A page word that is not an address word is refused before anything is saved.
 	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "../home"}, Contact: "9000000009"}); !errors.Is(err, ErrListNotFound) {

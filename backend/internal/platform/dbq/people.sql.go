@@ -162,8 +162,8 @@ func (q *Queries) GetCustomerByToken(ctx context.Context, tokenHash []byte) (Get
 }
 
 const insertCustomer = `-- name: InsertCustomer :one
-INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id, signup_page)
-VALUES ($1::text, nullif($2::text, '')::citext, true, $3::uuid, $4::text)
+INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id)
+VALUES ($1::text, nullif($2::text, '')::citext, true, $3::uuid)
 ON CONFLICT DO NOTHING
 RETURNING id, phone, coalesce(email::text, '')::text AS email
 `
@@ -172,7 +172,6 @@ type InsertCustomerParams struct {
 	Phone        *string     `json:"phone"`
 	Email        string      `json:"email"`
 	FirstVisitID pgtype.UUID `json:"first_visit_id"`
-	SignupPage   *string     `json:"signup_page"`
 }
 
 type InsertCustomerRow struct {
@@ -182,15 +181,9 @@ type InsertCustomerRow struct {
 }
 
 // Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the
-// number or email was taken a moment ago by someone else; the caller reads that person instead. signup_page is the
-// page a signup form made them on, kept in the same insert: store_api may not update that column afterwards.
+// number or email was taken a moment ago by someone else; the caller reads that person instead.
 func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) (InsertCustomerRow, error) {
-	row := q.db.QueryRow(ctx, insertCustomer,
-		arg.Phone,
-		arg.Email,
-		arg.FirstVisitID,
-		arg.SignupPage,
-	)
+	row := q.db.QueryRow(ctx, insertCustomer, arg.Phone, arg.Email, arg.FirstVisitID)
 	var i InsertCustomerRow
 	err := row.Scan(&i.ID, &i.Phone, &i.Email)
 	return i, err
@@ -280,6 +273,25 @@ type LinkCustomerVisitorParams struct {
 func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisitorParams) error {
 	_, err := q.db.Exec(ctx, linkCustomerVisitor, arg.VisitorID, arg.CustomerID)
 	return err
+}
+
+const markCustomerSignup = `-- name: MarkCustomerSignup :execrows
+UPDATE commerce.customers SET signup_page = $1::text, signup_at = now()
+WHERE id = $2::uuid AND signup_page IS NULL
+`
+
+type MarkCustomerSignupParams struct {
+	Page string      `json:"page"`
+	ID   pgtype.UUID `json:"id"`
+}
+
+// A signup form's yes to every new batch, kept once: the first page and time stay. 0 rows means they had signed up before.
+func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markCustomerSignup, arg.Page, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markJoinToldOK = `-- name: MarkJoinToldOK :exec
