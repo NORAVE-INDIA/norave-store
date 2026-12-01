@@ -66,7 +66,7 @@ func TestDBVouchers(t *testing.T) {
 	}
 
 	page, err := PGStore{Pool: r.pool}.Order(ctx, realNo, customer, "")
-	if err != nil || page.Receipt == nil || page.Receipt.Number != receipt || page.RefundVoucher == nil || page.RefundVoucher.Number != refund ||
+	if err != nil || page.Receipt == nil || page.Receipt.Number != receipt || page.Receipt.Amount != 149900 || page.RefundVoucher == nil || page.RefundVoucher.Number != refund ||
 		page.RefundVoucher.Amount != 149900 || page.Address == nil || page.Address.StateCode != "07" {
 		t.Fatalf("the order carries its vouchers: %+v %v", page, err)
 	}

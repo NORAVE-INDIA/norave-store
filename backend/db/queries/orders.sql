@@ -22,7 +22,7 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(o.awb, '')::text AS awb, coalesce(o.track_url, '')::text AS track_url, o.shipped_at, o.delivered_at,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
-       coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on,
+       coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on, coalesce(rv.amount_paise, 0)::bigint AS receipt_paise,
        coalesce(fv.number, '')::text AS refund_voucher_number, fv.issued_on AS refund_voucher_on,
        coalesce(fv.amount_paise, 0)::bigint AS refund_voucher_paise
 FROM commerce.orders o

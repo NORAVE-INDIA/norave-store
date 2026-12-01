@@ -446,7 +446,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
 	}
 	if o.ReceiptNumber != "" {
-		page.Receipt = &Voucher{Number: o.ReceiptNumber, On: o.ReceiptOn.Time, Amount: o.TotalPaise}
+		page.Receipt = &Voucher{Number: o.ReceiptNumber, On: o.ReceiptOn.Time, Amount: o.ReceiptPaise}
 	}
 	if o.RefundVoucherNumber != "" {
 		page.RefundVoucher = &Voucher{Number: o.RefundVoucherNumber, On: o.RefundVoucherOn.Time, Amount: o.RefundVoucherPaise}
