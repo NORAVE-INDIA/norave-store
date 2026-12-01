@@ -405,6 +405,25 @@ type CommerceOrderLine struct {
 	PieceNos       []int32            `json:"piece_nos"`
 }
 
+type CommerceParcel struct {
+	OrderID       pgtype.UUID        `json:"order_id"`
+	Awb           string             `json:"awb"`
+	Step          string             `json:"step"`
+	ExpectedBy    pgtype.Timestamptz `json:"expected_by"`
+	LastTrackedAt pgtype.Timestamptz `json:"last_tracked_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CommerceParcelEvent struct {
+	ID       int64              `json:"id"`
+	OrderID  pgtype.UUID        `json:"order_id"`
+	At       pgtype.Timestamptz `json:"at"`
+	Step     string             `json:"step"`
+	City     string             `json:"city"`
+	Activity string             `json:"activity"`
+	SrStatus *int32             `json:"sr_status"`
+}
+
 type CommercePayment struct {
 	ID                pgtype.UUID        `json:"id"`
 	OrderID           pgtype.UUID        `json:"order_id"`

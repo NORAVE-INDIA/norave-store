@@ -1,0 +1,88 @@
+package parcels
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/joho/godotenv"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
+)
+
+// Scans saved through the store's own login on the dev database: each once, the step never blanked by a scan that
+// says nothing, a number that is no order of ours skipped. The order is a test order and is kept (orders are never
+// deleted); its parcel rows are removed afterwards.
+func TestDBApply(t *testing.T) {
+	if os.Getenv("NORAVE_DB_TESTS") != "1" {
+		t.Skip("set NORAVE_DB_TESTS=1 to run database tests")
+	}
+	_ = godotenv.Load(filepath.Join("..", "..", ".env"))
+	ctx := context.Background()
+	pool, err := db.Open(os.Getenv("DATABASE_URL"), "norave-store-parcels-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	mg, err := pgx.Connect(ctx, os.Getenv("MIGRATION_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mg.Close(context.Background()) })
+
+	b := make([]byte, 5)
+	_, _ = rand.Read(b)
+	awb := "TEST" + hex.EncodeToString(b)
+	var orderID string
+	if err := mg.QueryRow(ctx, `INSERT INTO commerce.orders (email, status, subtotal_paise, total_paise, is_test, paid_at, pay_engine, pay_mode,
+	    ship_name, ship_phone, ship_line1, ship_city, ship_state_code, ship_pincode, courier, awb, shipped_at)
+	  VALUES ('parcel-test@example.invalid', 'shipped', 149900, 149900, true, now(), 'simulator', 'test', 'Test Shopper', '+919876543210',
+	    '1 Test Road', 'Test City', '07', '110001', 'Test courier', $1, now()) RETURNING id::text`, awb).Scan(&orderID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for _, q := range []string{`DELETE FROM commerce.parcel_events WHERE order_id = $1::uuid`, `DELETE FROM commerce.parcels WHERE order_id = $1::uuid`} {
+			if _, err := mg.Exec(context.Background(), q, orderID); err != nil {
+				t.Errorf("clean up: %v", err)
+			}
+		}
+	})
+
+	s := &Service{Pool: pool}
+	day := time.Date(2026, 12, 3, 10, 0, 0, 0, ist)
+	moving := Tracking{AWB: awb, Status: 18, ExpectedBy: &day, Scans: []Scan{
+		{At: day.Add(-26 * time.Hour), Activity: "Picked up", Location: "Chomu_SamodRd_D (Rajasthan)", Status: 42},
+		{At: day.Add(-20 * time.Hour), Activity: "Trip Arrived", Location: "Jaipur_Sez_GW (Rajasthan)", Status: 18},
+	}}
+	for i := 0; i < 2; i++ { // Shiprocket sends the whole history again with every scan
+		if ok, err := s.Apply(ctx, moving); err != nil || !ok {
+			t.Fatalf("apply %d: %v %v", i, ok, err)
+		}
+	}
+	quiet := Tracking{AWB: awb, Status: 0, Scans: []Scan{{At: day.Add(-19 * time.Hour), Activity: "Added to Bag", Location: "NA"}}}
+	if _, err := s.Apply(ctx, quiet); err != nil {
+		t.Fatal(err)
+	}
+	var step string
+	var events int
+	var expected time.Time
+	if err := mg.QueryRow(ctx, `SELECT p.step, p.expected_by, (SELECT count(*) FROM commerce.parcel_events e WHERE e.order_id = p.order_id)
+	  FROM commerce.parcels p WHERE p.order_id = $1::uuid`, orderID).Scan(&step, &expected, &events); err != nil {
+		t.Fatal(err)
+	}
+	if step != StepOnTheRoad || events != 3 || !expected.Equal(day) {
+		t.Errorf("step %q (want on_the_road, kept through a quiet scan), events %d (want 3, each once), expected %v", step, events, expected)
+	}
+	var city string
+	if err := mg.QueryRow(ctx, `SELECT city FROM commerce.parcel_events WHERE order_id = $1::uuid AND sr_status = 18`, orderID).Scan(&city); err != nil || city != "Jaipur" {
+		t.Errorf("the shopper's city is the town only: %q %v", city, err)
+	}
+	if ok, err := s.Apply(ctx, Tracking{AWB: "NOT-OURS-" + awb, Status: 7}); ok || err != nil {
+		t.Errorf("a number that is no order of ours is skipped quietly: %v %v", ok, err)
+	}
+}

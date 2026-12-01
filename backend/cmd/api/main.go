@@ -26,6 +26,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/jobs"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/parcels"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pincode"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/db"
@@ -78,6 +79,8 @@ func run() error {
 	var bags *bag.Service
 	var accounts *account.Service
 	var shop *checkout.Service
+	// parcelNews saves Shiprocket's scans of each parcel (tracking step T2); nil without a database.
+	var parcelNews *parcels.Service
 	// hourly is the store's clean up Mission Control asks for every hour; nil without a database.
 	var hourly func(ctx context.Context) error
 	// orderMail sends the shopper's email when Mission Control moves an order; nil while there is no database.
@@ -130,6 +133,7 @@ func run() error {
 			},
 			Off: func(err error) bool { return errors.Is(err, account.ErrMailOff) }}
 		shop.Notify = mails.Notify
+		parcelNews = &parcels.Service{Pool: pool}
 		orderMail = func(ctx context.Context, event, orderID string) {
 			if kind := checkout.MailKindOf(event); kind != "" {
 				mails.Notify(ctx, orderID, kind)
@@ -145,6 +149,9 @@ func run() error {
 			if _, err := mails.Resend(ctx, time.Now()); err != nil {
 				slog.WarnContext(ctx, "Could not send failed order emails again", "error", err)
 			}
+			if _, err := parcelNews.Sweep(ctx, time.Now()); err != nil {
+				slog.WarnContext(ctx, "Could not ask Shiprocket about parcels with no news", "error", err)
+			}
 			return cleanUp(ctx)
 		}
 		if cfg.StoreSecretsKey == "" {
@@ -155,6 +162,7 @@ func run() error {
 			counter.Secrets = secrets
 			accounts.Secrets = secrets
 			shop.Secrets = secrets
+			parcelNews.Secrets = secrets
 		}
 		if cfg.GoogleIssuer != config.GoogleAccounts {
 			slog.Warn("Google sign in points at a stand-in Google, for this computer only", "issuer", cfg.GoogleIssuer)
@@ -176,6 +184,9 @@ func run() error {
 		MountHooks: func(r chi.Router) {
 			if shop != nil {
 				checkout.HookRoutes(r, &checkout.Handler{Service: shop})
+			}
+			if parcelNews != nil {
+				parcels.HookRoutes(r, parcelNews)
 			}
 		},
 		MountInternal: func(r chi.Router) {
