@@ -1,3 +1,4 @@
+import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { type OrderPage, orderState, pieceNumber } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
@@ -82,6 +83,18 @@ export function OrderView({ order }: { order: OrderPage }) {
             <span className="tabular-nums">{formatPrice(order.total_paise)}</span>
           </p>
         </div>
+        {order.invoice_number ? (
+          <div className="flex flex-col gap-3 border-t border-border pt-6">
+            <p className="tracking-label text-xs uppercase text-muted-foreground">Tax invoice</p>
+            <p className="text-sm text-muted-foreground">
+              Invoice <span className="text-foreground tabular-nums">{order.invoice_number}</span>, with the GST you paid.
+            </p>
+            {/* A file to save, so a plain link and not a page change. */}
+            <a href={`/orders/${order.number}/invoice`} download className={OUTLINE_BUTTON}>
+              Download invoice
+            </a>
+          </div>
+        ) : null}
         {a ? (
           <div className="flex flex-col gap-2 border-t border-border pt-6">
             <p className="tracking-label text-xs uppercase text-muted-foreground">Delivering to</p>

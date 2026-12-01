@@ -3,8 +3,15 @@ package account
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net"
+	"net/http"
+	"net/mail"
 	"regexp"
 	"strings"
 	"sync"
@@ -560,5 +567,82 @@ func TestSenderNameWithAccentIsEncoded(t *testing.T) {
 	}
 	if !strings.Contains(string(msg), "From: =?utf-8?q?NORAV=C3=89?= <a@example.com>\r\n") {
 		t.Fatalf("sender header not encoded:\n%s", msg)
+	}
+}
+
+// The On its way email carries the invoice (13c-3): the text and HTML stay one choice, the PDF comes whole beside them.
+func TestBuildMessageAttachesFiles(t *testing.T) {
+	pdf := bytes.Repeat([]byte("%PDF-1.4 invoice "), 40)
+	msg, err := buildMessage("NORAVÉ <a@example.com>", Mail{To: "b@example.com", Subject: "On its way", Text: "Hello", HTML: "<p>Hello</p>",
+		Files: []File{{Name: "Invoice-NRV-26-27-00001.pdf", Type: "application/pdf", Data: pdf}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := mail.ReadMessage(bytes.NewReader(msg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mt, params, err := mime.ParseMediaType(m.Header.Get("Content-Type"))
+	if err != nil || mt != "multipart/mixed" {
+		t.Fatalf("content type %q %v", mt, err)
+	}
+	r := multipart.NewReader(m.Body, params["boundary"])
+	first, err := r.NextPart()
+	if err != nil || !strings.HasPrefix(first.Header.Get("Content-Type"), "multipart/alternative") {
+		t.Fatalf("first part %v %v", first, err)
+	}
+	file, err := r.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.FileName() != "Invoice-NRV-26-27-00001.pdf" {
+		t.Fatalf("file name %q", file.FileName())
+	}
+	got, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, file))
+	if err != nil || !bytes.Equal(got, pdf) {
+		t.Fatalf("file came out different: %v", err)
+	}
+	if _, err := r.NextPart(); !errors.Is(err, io.EOF) {
+		t.Fatalf("more parts than the file: %v", err)
+	}
+	if _, err := buildMessage("x <a@example.com>", Mail{To: "b@example.com", Subject: "x", Files: []File{{Name: "a\".pdf\r\nX: y", Type: "application/pdf"}}}); err == nil {
+		t.Fatal("a file name with a line break was taken")
+	}
+}
+
+type captureTrip struct{ body []byte }
+
+func (c *captureTrip) RoundTrip(r *http.Request) (*http.Response, error) {
+	c.body, _ = io.ReadAll(r.Body)
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"x"}`)), Header: http.Header{}}, nil
+}
+
+// Resend gets the invoice as an attachment with its name, type and the file in base64, the way its API takes it.
+func TestResendSendsFiles(t *testing.T) {
+	trip := &captureTrip{}
+	pdf := []byte("%PDF-1.4 invoice")
+	r := Resend{APIKey: "k", From: "NORAVÉ <orders@example.com>", HTTP: &http.Client{Transport: trip}}
+	if err := r.Send(context.Background(), Mail{To: "b@example.com", Subject: "On its way", Text: "t", HTML: "h",
+		Files: []File{{Name: "Invoice-NRV-26-27-00001.pdf", Type: "application/pdf", Data: pdf}}}); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Attachments []struct {
+			Filename    string `json:"filename"`
+			Content     string `json:"content"`
+			ContentType string `json:"content_type"`
+		} `json:"attachments"`
+	}
+	if err := json.Unmarshal(trip.body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Attachments) != 1 || got.Attachments[0].Filename != "Invoice-NRV-26-27-00001.pdf" || got.Attachments[0].ContentType != "application/pdf" ||
+		got.Attachments[0].Content != base64.StdEncoding.EncodeToString(pdf) {
+		t.Fatalf("attachments sent: %s", trip.body)
+	}
+	trip.body = nil
+	_ = r.Send(context.Background(), Mail{To: "b@example.com", Subject: "Code"})
+	if strings.Contains(string(trip.body), "attachments") {
+		t.Fatalf("an email without files sent attachments: %s", trip.body)
 	}
 }

@@ -469,6 +469,12 @@ type ContentPublicDeliveryV1 struct {
 	ReadyMaxDays *int32 `json:"ready_max_days"`
 }
 
+type ContentPublicOrderInvoicesV1 struct {
+	OrderNumber *string `json:"order_number"`
+	Number      *string `json:"number"`
+	Pdf         []byte  `json:"pdf"`
+}
+
 type ContentPublicSiteV1 struct {
 	Version     *int32             `json:"version"`
 	Payload     []byte             `json:"payload"`

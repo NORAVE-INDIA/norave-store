@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -37,9 +38,16 @@ var ErrMailOff = errors.New("email sending is not set up")
 // ErrMailFailed means the email could not be sent just now. The log says why; the shopper is asked to try again.
 var ErrMailFailed = errors.New("email could not be sent")
 
-// Mail is one email to one person.
+// Mail is one email to one person, with files attached when there are any (the invoice on the On its way email).
 type Mail struct {
 	To, Subject, Text, HTML string
+	Files                   []File
+}
+
+// File is one attached file.
+type File struct {
+	Name, Type string
+	Data       []byte
 }
 
 // Mailer sends an email.
@@ -99,7 +107,15 @@ const ResendURL = "https://api.resend.com/emails"
 
 // Send posts the email to Resend.
 func (r Resend) Send(ctx context.Context, m Mail) error {
-	body, err := json.Marshal(map[string]any{"from": r.From, "to": []string{m.To}, "subject": m.Subject, "text": m.Text, "html": m.HTML})
+	msg := map[string]any{"from": r.From, "to": []string{m.To}, "subject": m.Subject, "text": m.Text, "html": m.HTML}
+	if len(m.Files) > 0 {
+		files := make([]map[string]string, 0, len(m.Files))
+		for _, f := range m.Files {
+			files = append(files, map[string]string{"filename": f.Name, "content": base64.StdEncoding.EncodeToString(f.Data), "content_type": f.Type})
+		}
+		msg["attachments"] = files
+	}
+	body, err := json.Marshal(msg)
 	if err != nil {
 		return fmt.Errorf("resend body: %w", err)
 	}
@@ -208,10 +224,15 @@ func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from, enve
 	return nil
 }
 
-// buildMessage writes the email with a plain text part and an HTML part. The address and the subject never carry a
-// line break, so no header can be added through them.
+// buildMessage writes the email with a plain text part and an HTML part, inside a mixed part with the files when
+// there are any. The address, the subject and the file names never carry a line break, so no header can be added
+// through them.
 func buildMessage(from string, m Mail) ([]byte, error) {
-	if strings.ContainsAny(m.To+m.Subject+from, "\r\n") {
+	names := ""
+	for _, f := range m.Files {
+		names += f.Name + f.Type
+	}
+	if strings.ContainsAny(m.To+m.Subject+from+names, "\r\n\"") {
 		return nil, fmt.Errorf("%w: a header held a line break", ErrMailFailed)
 	}
 	b := make([]byte, 12)
@@ -219,6 +240,7 @@ func buildMessage(from string, m Mail) ([]byte, error) {
 		return nil, fmt.Errorf("mail boundary: %w", err)
 	}
 	boundary := "norave-" + hex.EncodeToString(b)
+	outer := boundary + "-mixed"
 	// The sender's name carries the accent (NORAVÉ), so it is encoded the way mail headers need.
 	if a, err := mail.ParseAddress(from); err == nil {
 		from = a.String()
@@ -226,6 +248,9 @@ func buildMessage(from string, m Mail) ([]byte, error) {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
 		from, m.To, mime.QEncoding.Encode("utf-8", m.Subject), time.Now().Format(time.RFC1123Z))
+	if len(m.Files) > 0 {
+		fmt.Fprintf(&buf, "Content-Type: multipart/mixed; boundary=%q\r\n\r\n--%s\r\n", outer, outer)
+	}
 	fmt.Fprintf(&buf, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", boundary)
 	for _, part := range []struct{ kind, body string }{{"text/plain", m.Text}, {"text/html", m.HTML}} {
 		fmt.Fprintf(&buf, "--%s\r\nContent-Type: %s; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n", boundary, part.kind)
@@ -239,5 +264,18 @@ func buildMessage(from string, m Mail) ([]byte, error) {
 		buf.WriteString("\r\n")
 	}
 	fmt.Fprintf(&buf, "--%s--\r\n", boundary)
+	if len(m.Files) > 0 {
+		for _, f := range m.Files {
+			fmt.Fprintf(&buf, "\r\n--%s\r\nContent-Type: %s; name=%q\r\nContent-Disposition: attachment; filename=%q\r\nContent-Transfer-Encoding: base64\r\n\r\n",
+				outer, f.Type, f.Name, f.Name)
+			enc := base64.StdEncoding.EncodeToString(f.Data)
+			for len(enc) > 76 {
+				buf.WriteString(enc[:76] + "\r\n")
+				enc = enc[76:]
+			}
+			buf.WriteString(enc + "\r\n")
+		}
+		fmt.Fprintf(&buf, "--%s--\r\n", outer)
+	}
 	return buf.Bytes(), nil
 }

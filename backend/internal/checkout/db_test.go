@@ -71,7 +71,7 @@ func newDBRig(t *testing.T) *dbRig {
 		WHERE slug LIKE 'test-chk-%' AND created_at < now() - interval '1 hour'`).Scan(&stale); err != nil {
 		t.Fatal(err)
 	}
-	(&dbRig{catalog: cat, storeMg: storeMg, prods: stale}).cleanup(t)
+	(&dbRig{pool: pool, catalog: cat, storeMg: storeMg, prods: stale}).cleanup(t)
 	r := &dbRig{pool: pool, storeMg: storeMg, catalog: cat, tag: "test-chk-" + hexRand(4)}
 	t.Cleanup(func() { r.cleanup(t) })
 	return r
@@ -87,7 +87,8 @@ func (r *dbRig) cleanup(t *testing.T) {
 		if err := r.catalog.QueryRow(ctx, `SELECT coalesce(array_agg(id::text), '{}') FROM catalog.variants WHERE product_id = ANY($1::uuid[])`, r.prods).Scan(&variants); err != nil {
 			t.Errorf("find test variants: %v", err)
 		}
-		if _, err := r.storeMg.Exec(ctx, `SELECT commerce.transition_order(o.id, 'cancelled', 'store', 'Test clean up')
+		// Through the store's own role: only it may call the order functions.
+		if _, err := r.pool.Exec(ctx, `SELECT commerce.transition_order(o.id, 'cancelled', 'store', 'Test clean up')
 			FROM commerce.orders o WHERE o.status = 'pending_payment'
 			  AND EXISTS (SELECT 1 FROM commerce.order_lines l WHERE l.order_id = o.id AND l.variant_id = ANY($1::uuid[]))`, variants); err != nil {
 			t.Errorf("cancel test orders: %v", err)
