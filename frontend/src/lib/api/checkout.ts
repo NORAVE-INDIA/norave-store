@@ -98,10 +98,8 @@ export const orderPageSchema = orderLineSchema.extend({
   address: z
     .object({ name: z.string(), line1: z.string(), line2: z.string(), landmark: z.string(), city: z.string(), state: z.string(), pincode: z.string() })
     .optional(),
-  courier: z.string(),
+  // The courier is never named to a shopper and its site never linked (TRACKING-PAGE-PLAN.md): only the number.
   tracking_number: z.string(),
-  // The courier's tracking page for this parcel, kept when it left us; empty when the courier has none.
-  tracking_url: z.string().default(""),
   shipped_at: z.string().nullable().default(null),
   delivered_at: z.string().nullable().default(null),
   // The tax invoice's number once the order is packed; only its owner is told.

@@ -288,17 +288,13 @@ type OrderPiece struct {
 // OrderPage is one order in full. The address is only filled for its owner, never for Track your order.
 type OrderPage struct {
 	OrderLine
-	Subtotal int64        `json:"subtotal_paise"`
-	Delivery int64        `json:"delivery_paise"`
-	Lines    []OrderPiece `json:"lines"`
-	Address  *ShipTo      `json:"address,omitempty"`
-	Courier  string       `json:"courier"`
-	Tracking string       `json:"tracking_number"`
-	// TrackURL is the courier's tracking page for this parcel, kept when it was dispatched; empty when the courier
-	// has no tracking address.
-	TrackURL    string     `json:"tracking_url"`
-	ShippedAt   *time.Time `json:"shipped_at"`
-	DeliveredAt *time.Time `json:"delivered_at"`
+	Subtotal    int64        `json:"subtotal_paise"`
+	Delivery    int64        `json:"delivery_paise"`
+	Lines       []OrderPiece `json:"lines"`
+	Address     *ShipTo      `json:"address,omitempty"`
+	Tracking    string       `json:"tracking_number"`
+	ShippedAt   *time.Time   `json:"shipped_at"`
+	DeliveredAt *time.Time   `json:"delivered_at"`
 	// Invoice is the tax invoice's number once the order is packed (13c-3); only its owner is told.
 	Invoice string `json:"invoice_number,omitempty"`
 	// Receipt and RefundVoucher are the GST vouchers for the money paid and paid back (13c-4), for the emails only.
@@ -440,7 +436,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	}
 	page := OrderPage{
 		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time, Refund: o.Refund},
-		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Courier: o.Courier, Tracking: o.Awb, TrackURL: o.TrackUrl,
+		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Tracking: o.Awb,
 		ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), Invoice: o.InvoiceNumber,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},

@@ -78,8 +78,8 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(o.ship_name, '')::text AS ship_name, coalesce(o.ship_line1, '')::text AS ship_line1,
        coalesce(o.ship_line2, '')::text AS ship_line2, coalesce(o.ship_landmark, '')::text AS ship_landmark,
        coalesce(o.ship_city, '')::text AS ship_city, coalesce(o.ship_state_code, '')::text AS ship_state_code,
-       coalesce(o.ship_pincode, '')::text AS ship_pincode, coalesce(o.courier, '')::text AS courier,
-       coalesce(o.awb, '')::text AS awb, coalesce(o.track_url, '')::text AS track_url, o.shipped_at, o.delivered_at,
+       coalesce(o.ship_pincode, '')::text AS ship_pincode, 
+       coalesce(o.awb, '')::text AS awb, o.shipped_at, o.delivered_at,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
        coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on, coalesce(rv.amount_paise, 0)::bigint AS receipt_paise,
@@ -115,9 +115,7 @@ type OrderForShopperRow struct {
 	ShipCity            string             `json:"ship_city"`
 	ShipStateCode       string             `json:"ship_state_code"`
 	ShipPincode         string             `json:"ship_pincode"`
-	Courier             string             `json:"courier"`
 	Awb                 string             `json:"awb"`
-	TrackUrl            string             `json:"track_url"`
 	ShippedAt           pgtype.Timestamptz `json:"shipped_at"`
 	DeliveredAt         pgtype.Timestamptz `json:"delivered_at"`
 	Refund              string             `json:"refund"`
@@ -150,9 +148,7 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.ShipCity,
 		&i.ShipStateCode,
 		&i.ShipPincode,
-		&i.Courier,
 		&i.Awb,
-		&i.TrackUrl,
 		&i.ShippedAt,
 		&i.DeliveredAt,
 		&i.Refund,

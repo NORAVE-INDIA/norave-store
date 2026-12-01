@@ -12,7 +12,7 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 }
 
 func TestOrderEmailWords(t *testing.T) {
-	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}, Courier: "Shiprocket", Tracking: "SR123456", Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}, Tracking: "SR123456", Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
 
 	t.Run("every kind has default words", func(t *testing.T) {
 		for _, k := range []string{MailPaid, MailUnfilled, MailCancelled, MailShipped, MailTracking, MailDelivered, MailAddress, MailNewDate} {

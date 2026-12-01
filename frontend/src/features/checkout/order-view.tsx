@@ -9,11 +9,11 @@ function nextLine(o: OrderPage): string {
   if (o.refund) return "This order is cancelled and your money is on its way back to the way you paid. We email you when it is sent.";
   switch (o.status) {
     case "paid":
-      return "We email you when your order leaves us, with the courier and the tracking number.";
+      return "We email you when your order leaves us, with its tracking number.";
     case "packed":
-      return "Your order is packed. We email you when it leaves us, with the courier and the tracking number.";
+      return "Your order is packed. We email you when it leaves us, with its tracking number.";
     case "shipped":
-      return o.shipped_at ? `Your order left us on ${formatInstantDay(o.shipped_at)} and is with the courier.` : "Your order is with the courier.";
+      return o.shipped_at ? `Your order left us on ${formatInstantDay(o.shipped_at)} and is on its way to you.` : "Your order is on its way to you.";
     case "delivered":
       return o.delivered_at ? `Delivered on ${formatInstantDay(o.delivered_at)}. We hope you love it.` : "Your order was delivered. We hope you love it.";
     default:
@@ -34,15 +34,7 @@ export function OrderView({ order }: { order: OrderPage }) {
         <div className="flex flex-col gap-2 border-t border-border pt-6">
           <p className="tracking-label text-xs uppercase text-muted-foreground">{orderState(order.status, order.refund)}</p>
           {next ? <p className="text-base text-pretty text-foreground">{next}</p> : null}
-          {order.courier || order.tracking_number ? (
-            <p className="text-sm text-muted-foreground">{[order.courier, order.tracking_number && `Tracking number ${order.tracking_number}`].filter(Boolean).join(", ")}</p>
-          ) : null}
-          {order.tracking_url && order.status === "shipped" ? (
-            // The courier's own page, so it opens apart from the store.
-            <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center self-start border border-foreground px-5 text-[0.7rem] tracking-label uppercase text-foreground transition-colors hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
-              Track your parcel
-            </a>
-          ) : null}
+          {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
           {order.test ? <p className="mt-2 self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground">Test order</p> : null}
         </div>
         <ul className="flex list-none flex-col divide-y divide-border border-t border-border">

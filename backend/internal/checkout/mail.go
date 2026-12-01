@@ -215,10 +215,12 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 		words, _ = defaultWordsOf(kind).fill(vals)
 	}
 	brand, tagline := nonEmpty(w.Brand, "NORAVÉ")[0], w.Tagline
+	// Every link a shopper gets leads to NORAVÉ's own order page, never a courier's site (owner, 2 Dec 2026;
+	// TRACKING-PAGE-PLAN.md). The page shows where the parcel is.
 	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
 	button := "See your order"
-	if (kind == MailShipped || kind == MailTracking) && o.TrackURL != "" {
-		link, button = o.TrackURL, "Track your parcel"
+	if kind == MailShipped || kind == MailTracking {
+		button = "Track your order"
 	}
 	subject := words.Subject
 
