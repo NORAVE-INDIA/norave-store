@@ -1,7 +1,7 @@
 {
   "paid": {
     "subject": "Order {order_number} confirmed",
-    "body": "Thank you.\n\nYour order is confirmed. We email you again when it leaves us, with the courier and the tracking number."
+    "body": "Thank you.\n\nYour order is confirmed. We email you again when it leaves us, with its tracking number."
   },
   "unfilled": {
     "subject": "Your order {order_number} could not be filled",
@@ -13,11 +13,11 @@
   },
   "shipped": {
     "subject": "Your order {order_number} is on its way",
-    "body": "On its way.\n\nYour order has left us and is with {courier}, tracking number {tracking}. It is usually with you in a few days."
+    "body": "On its way.\n\nYour order has left us and is usually with you in a few days. Its tracking number is below."
   },
   "tracking": {
     "subject": "New tracking number for order {order_number}",
-    "body": "A new tracking number.\n\nThe tracking number of your parcel has changed. It is with {courier}, tracking number {tracking}."
+    "body": "A new tracking number.\n\nThe tracking number of your parcel has changed. The new number is below."
   },
   "delivered": {
     "subject": "Your order {order_number} is delivered",

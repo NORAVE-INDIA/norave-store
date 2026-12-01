@@ -27,6 +27,13 @@ type emailWords struct {
 	// The house's name and line from Brand and site in Mission Control, for the lockup and the closing.
 	Brand   string `json:"-"`
 	Tagline string `json:"-"`
+	// Seller is who the receipt and refund vouchers name (13c-4), from Seller details; nil leaves the block out.
+	Seller *Seller `json:"-"`
+}
+
+// Seller is the business as a GST voucher names it.
+type Seller struct {
+	LegalName, TradeName, GSTIN, StateCode, Address, Signatory, SignatoryTitle string
 }
 
 var defaultWords = func() map[string]emailWords {

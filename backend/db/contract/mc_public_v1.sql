@@ -160,6 +160,20 @@ CREATE TABLE content_public.order_invoices_v1 (
   pdf bytea
 );
 
+CREATE TABLE content_public.seller_v1 (
+  version integer,
+  legal_name text,
+  trade_name text,
+  gstin text,
+  state_code text,
+  address_line1 text,
+  address_line2 text,
+  city text,
+  pincode text,
+  signatory_name text,
+  signatory_title text
+);
+
 CREATE TABLE content_public.site_v1 (
   version integer,
   payload jsonb,

@@ -24,7 +24,7 @@ const (
 	MailPaid      = "paid"      // Order confirmed
 	MailUnfilled  = "unfilled"  // money taken for pieces that were gone, refunded in full
 	MailCancelled = "cancelled" // cancelled by us and refunded in full
-	MailShipped   = "shipped"   // on its way, with the courier and the tracking link (S10a1-1)
+	MailShipped   = "shipped"   // on its way, with the tracking number and link (S10a1-1)
 	MailDelivered = "delivered" // delivered on a day
 	MailTracking  = "tracking"  // the tracking number was corrected while on its way
 	MailAddress   = "address"   // the delivery address was changed before packing (13b-2b)
@@ -136,7 +136,19 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
 	}
-	l := letterFrom(ctx, head.Email, o, kind, m.StoreURL, publishedWords(site, kind))
+	if kind == MailShipped || kind == MailTracking {
+		// The button opens the parcel on NORAVÉ's own page without signing in; without a key, the order page.
+		if key, err := m.Store.TrackKey(ctx, orderID); err == nil {
+			o.TrackKey = key
+		} else {
+			slog.WarnContext(ctx, "The tracking link could not be made, the email links to the order page", "order", o.Number, "error", err)
+		}
+	}
+	w := publishedWords(site, kind)
+	if (kind == MailPaid && o.Receipt != nil) || (kind == MailCancelled && o.RefundVoucher != nil) {
+		w.Seller = m.seller(ctx, o.Number)
+	}
+	l := letterFrom(ctx, head.Email, o, kind, m.StoreURL, w)
 	if kind == MailShipped {
 		l.Invoice = m.invoice(ctx, orderID, o.Number)
 	}
@@ -145,6 +157,19 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	}
 	slog.InfoContext(ctx, "Order email sent", "order", o.Number, "kind", kind)
 	return nil
+}
+
+// seller is who the voucher names, or nil. Seller details that cannot be read never hold the email up: it goes with
+// the voucher's number, and the block is left out.
+func (m OrderMail) seller(ctx context.Context, number string) *Seller {
+	r, err := m.Store.q().SellerForMail(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "Seller details could not be read, the voucher block is left out of the email", "order", number, "error", err)
+		return nil
+	}
+	addr := strings.Join(nonEmpty(deref(r.AddressLine1), deref(r.AddressLine2), strings.TrimSpace(deref(r.City)+" "+deref(r.Pincode))), ", ")
+	return &Seller{LegalName: deref(r.LegalName), TradeName: deref(r.TradeName), GSTIN: deref(r.Gstin), StateCode: deref(r.StateCode),
+		Address: addr, Signatory: deref(r.SignatoryName), SignatoryTitle: deref(r.SignatoryTitle)}
 }
 
 // invoice is the order's tax invoice to attach, or nil. An invoice that cannot be read never holds the email up:
@@ -169,8 +194,9 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 	}
 	switch kind {
 	case MailShipped, MailTracking:
-		// Mission Control always sets both at dispatch; the courier still reads kindly if it were ever missing.
-		vals["courier"], vals["tracking"] = nonEmpty(o.Courier, "our courier")[0], o.Tracking
+		// The courier's name is never told to the shopper (owner, 2 Dec 2026): it reads as a third party, not the house.
+		// Older words that still name {courier} fail to fill, so the default words are used instead.
+		vals["tracking"] = o.Tracking
 	case MailDelivered:
 		// The email goes out as the order is marked delivered, so today stands in if the day were ever missing.
 		day := time.Now()
@@ -197,20 +223,33 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 		words, _ = defaultWordsOf(kind).fill(vals)
 	}
 	brand, tagline := nonEmpty(w.Brand, "NORAVÉ")[0], w.Tagline
+	// Every link a shopper gets leads to NORAVÉ's own order page, never a courier's site (owner, 2 Dec 2026;
+	// TRACKING-PAGE-PLAN.md). The page shows where the parcel is.
 	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
 	button := "See your order"
-	if (kind == MailShipped || kind == MailTracking) && o.TrackURL != "" {
-		link, button = o.TrackURL, "Track your parcel"
+	if kind == MailShipped || kind == MailTracking {
+		button = "Track your order"
+		if o.TrackKey != "" {
+			link = strings.TrimRight(storeURL, "/") + "/track/" + o.Number + "?k=" + o.TrackKey
+		}
 	}
 	subject := words.Subject
 
 	// The order's facts, as on the invoice: a label and its value.
 	facts := [][2]string{{"Order", o.Number}, {"Placed", o.PlacedAt.In(ist).Format("2 Jan 2006")}}
 	if (kind == MailShipped || kind == MailTracking) && o.Tracking != "" {
-		facts = append(facts, [2]string{"Courier", nonEmpty(o.Courier, "Our courier")[0]}, [2]string{"Tracking number", o.Tracking})
+		facts = append(facts, [2]string{"Tracking number", o.Tracking})
 	}
 	if kind == MailShipped && o.Invoice != "" {
 		facts = append(facts, [2]string{"Invoice attached", o.Invoice})
+	}
+	voucherTitle, voucher := voucherRows(o, kind, w.Seller)
+	// The voucher's number sits in the facts only when its block below cannot be shown, so it is never said twice.
+	if voucher == nil && kind == MailPaid && o.Receipt != nil {
+		facts = append(facts, [2]string{"Receipt", o.Receipt.Number})
+	}
+	if voucher == nil && kind == MailCancelled && o.RefundVoucher != nil {
+		facts = append(facts, [2]string{"Refund voucher", o.RefundVoucher.Number})
 	}
 
 	type piece struct{ name, details, total string }
@@ -252,6 +291,12 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	text := "◆\n" + brand + "\n\n" + strings.TrimSpace(words.Title+"\n\n"+words.Body) + "\n\n" + factText.String() + "\n" +
 		strings.Join(plain, "\n\n") + "\n\nSubtotal " + rupees(o.Subtotal) + "\nDelivery " + delivery + "\nTotal paid " + rupees(o.Total) +
 		"\n\n" + button + ": " + link + "\n\n◆\nThank you for choosing " + brand + ".\n" + tagline + "\n"
+	if voucher != nil {
+		text += "\n" + strings.ToUpper(voucherTitle) + "\n"
+		for _, r := range voucher {
+			text += r[0] + ": " + r[1] + "\n"
+		}
+	}
 
 	const (
 		serif = `font-family:Gelasio,Georgia,'Times New Roman',serif;`
@@ -288,8 +333,14 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	// The facts.
 	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 40px">`)
 	for _, f := range facts {
+		// Numbers and codes go in the sans, whose figures stand level; the serif's old style figures make a code
+		// like RCT-26-27-00001 rise and fall. The day reads as words, so it keeps the serif.
+		face := sans + `font-size:14px;letter-spacing:0.03em;`
+		if f[0] == "Placed" {
+			face = serif + `font-size:15px;`
+		}
 		b.WriteString(`<tr><td style="padding:13px 0;` + rule + label + `">` + esc(f[0]) + `</td>` +
-			`<td align="right" style="padding:13px 0;` + rule + serif + `font-size:15px;` + ink + `">` + esc(f[1]) + `</td></tr>`)
+			`<td align="right" style="padding:13px 0;` + rule + face + ink + `">` + esc(f[1]) + `</td></tr>`)
 	}
 	b.WriteString(`<tr><td colspan="2" style="` + rule + `font-size:0;line-height:0">&nbsp;</td></tr></table>`)
 
@@ -331,8 +382,75 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	if tagline != "" {
 		b.WriteString(`<p style="margin:12px 0 0;padding-left:0.28em;text-align:center;` + label + `">` + esc(tagline) + `</p>`)
 	}
+	// The GST voucher for the money (Rules 50 and 51), set as a quiet paper under the closing.
+	if voucher != nil {
+		b.WriteString(`<div style="border-top:1px solid #e6e3dd;margin:44px 0 28px;font-size:0;line-height:0">&nbsp;</div>`)
+		b.WriteString(`<p style="margin:0 0 18px;padding-left:0.28em;text-align:center;` + label + `">` + esc(voucherTitle) + `</p>`)
+		b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">`)
+		for _, r := range voucher {
+			b.WriteString(`<tr><td valign="top" style="padding:7px 16px 7px 0;width:38%;` + sans + `font-size:12px;line-height:1.5;color:#6b6b6b">` + esc(r[0]) + `</td>` +
+				`<td valign="top" style="padding:7px 0;` + sans + `font-size:12px;line-height:1.5;` + ink + `">` + esc(r[1]) + `</td></tr>`)
+		}
+		b.WriteString(`</table>`)
+	}
 	b.WriteString(`</td></tr></table></td></tr></table></body></html>`)
 	return Letter{To: to, Subject: subject, Text: text, HTML: b.String()}
+}
+
+// voucherRows is the receipt voucher on Order confirmed, or the refund voucher on the cancelled email, with what CGST
+// Rules 50 and 51 ask a voucher to carry. Nil when the order has none (a test order) or Seller details could not be
+// read; the voucher's number still shows in the facts then.
+func voucherRows(o OrderPage, kind string, s *Seller) (string, [][2]string) {
+	v, title, amount, who := o.Receipt, "Receipt voucher", "Amount received", "Received from"
+	switch kind {
+	case MailPaid:
+	case MailCancelled:
+		v, title, amount, who = o.RefundVoucher, "Refund voucher", "Amount refunded", "Refunded to"
+	default:
+		return "", nil
+	}
+	if v == nil || s == nil {
+		return "", nil
+	}
+	names := make([]string, 0, len(o.Lines))
+	for _, l := range o.Lines {
+		names = append(names, l.Name)
+	}
+	buyer, place := "", ""
+	if o.Address != nil {
+		buyer = o.Address.Name
+		if o.Address.StateCode != "" {
+			place = o.Address.State + " (" + o.Address.StateCode + ")"
+		}
+	}
+	rows := [][2]string{{title + " number", v.Number}, {"Date", v.On.Format("2 Jan 2006")}, {who, buyer}, {amount, rupees(v.Amount)}}
+	if kind == MailCancelled && o.Receipt != nil {
+		rows = append(rows, [2]string{"Against receipt", o.Receipt.Number + " of " + o.Receipt.On.Format("2 Jan 2006")})
+	}
+	rows = append(rows,
+		[2]string{"For", "Order " + o.Number + ": " + strings.Join(names, ", ")},
+		[2]string{"GST", "Nil. Money paid for goods before they leave us carries no GST; it is charged on the tax invoice when your order is packed."},
+		[2]string{"Place of supply", place},
+		[2]string{"Supplier", strings.Join(nonEmpty(s.LegalName, tradeAs(s)), ", ")},
+		[2]string{"GSTIN", s.GSTIN},
+		[2]string{"Address", s.Address},
+		[2]string{"Authorised signatory", strings.Join(nonEmpty(s.Signatory, s.SignatoryTitle), ", ")},
+	)
+	out := make([][2]string, 0, len(rows))
+	for _, r := range rows {
+		if strings.TrimSpace(r[1]) != "" {
+			out = append(out, r)
+		}
+	}
+	return title, out
+}
+
+// tradeAs is "trading as" the trade name, when it differs from the legal name.
+func tradeAs(s *Seller) string {
+	if s.TradeName == "" || strings.EqualFold(s.TradeName, s.LegalName) {
+		return ""
+	}
+	return "trading as " + s.TradeName
 }
 
 // addressText is the order's delivery address on one line, for an email.

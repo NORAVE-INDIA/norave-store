@@ -68,6 +68,8 @@ func Routes(r chi.Router, h *Handler) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}/invoice", h.invoice)
 		// Track your order needs only a number and an email, so guessing is kept slow.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
+		// The link in the On its way email: the order's own random key opens its progress without signing in.
+		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Get("/track/{number}", h.trackByLink)
 	})
 }
 
@@ -126,6 +128,16 @@ func (h *Handler) track(w http.ResponseWriter, r *http.Request) {
 		httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "We could not find an order with that number and email.", nil)
 		return
 	}
+	answer(w, r, out, err)
+}
+
+func (h *Handler) trackByLink(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.TrackByLink(r.Context(), chi.URLParam(r, "number"), r.URL.Query().Get("k"))
+	if errors.Is(err, ErrNotFound) {
+		httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "This tracking link does not open an order. Track your order with its number and email instead.", nil)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	answer(w, r, out, err)
 }
 

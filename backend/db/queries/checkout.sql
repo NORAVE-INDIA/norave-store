@@ -250,3 +250,7 @@ WHERE o.id = sqlc.arg(id);
 SELECT id, hold_expires_at FROM commerce.orders
 WHERE customer_id = sqlc.arg(customer_id)::uuid AND status = 'pending_payment' AND hold_expires_at > now()
 ORDER BY hold_expires_at, id;
+
+-- name: IssueVoucher :one
+-- The order's receipt or refund voucher number (13c-4); empty for a test order, or a refund with no receipt.
+SELECT coalesce(commerce.issue_voucher(sqlc.arg(order_id)::uuid, sqlc.arg(kind)::text, sqlc.arg(amount_paise)::bigint), '')::text AS number;

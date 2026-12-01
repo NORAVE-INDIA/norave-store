@@ -45,7 +45,7 @@ export function receiptLines(o: OrderPage, brand: string, tagline: string): stri
     if (a.line2) lines.push(`^${a.line2}`);
     lines.push(`^${a.city}, ${a.state} ${a.pincode}`, "-");
   }
-  lines.push("", "^We email you when it leaves us,", "^with the courier and tracking.", "", "~ Thank you", "", "%", `# ${brand}`, "");
+  lines.push("", "^We email you when it leaves us,", "^with its tracking number.", "", "~ Thank you", "", "%", `# ${brand}`, "");
   return lines;
 }
 
