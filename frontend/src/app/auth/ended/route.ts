@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { callAccount, forgetSession, hasSessionCookie } from "@/lib/account-server";
 import { ACCOUNT_MARK, safeNext } from "@/lib/api/account";
+import { storeUrl } from "@/lib/store-url";
 
 /**
  * Where a page goes when this browser's session has ended (30 days unused, signed out on another device, or blocked):
@@ -19,13 +20,13 @@ export async function GET(request: NextRequest) {
     // No session, but the header mark may be left behind: only the mark goes, nothing else on the device changes.
     (await cookies()).delete(ACCOUNT_MARK);
   }
-  const to = new URL("/sign-in", request.nextUrl);
+  const to = storeUrl("/sign-in", request);
   if (next !== "/") to.searchParams.set("next", next);
   return redirect(request, to.pathname + to.search);
 }
 
 function redirect(request: NextRequest, path: string) {
-  const res = NextResponse.redirect(new URL(path, request.nextUrl), 303);
+  const res = NextResponse.redirect(storeUrl(path, request), 303);
   res.headers.set("cache-control", "no-store");
   return res;
 }
