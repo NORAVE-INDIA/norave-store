@@ -210,6 +210,20 @@ func (s *Service) Sweep(ctx context.Context, now time.Time) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	// A number Shiprocket does not know (a parcel sent another way) is marked as checked, so it never keeps the
+	// others waiting at the front of the hourly queue.
+	known := map[string]bool{}
+	for _, t := range found {
+		known[strings.ToLower(t.AWB)] = true
+	}
+	q := dbq.New(s.Pool)
+	for _, r := range rows {
+		if !known[strings.ToLower(r.Awb)] {
+			if err := q.SaveParcel(ctx, dbq.SaveParcelParams{OrderID: r.ID, Awb: r.Awb}); err != nil {
+				return 0, fmt.Errorf("mark an unknown parcel checked: %w", err)
+			}
+		}
+	}
 	saved := 0
 	var errs []error
 	for _, t := range found {

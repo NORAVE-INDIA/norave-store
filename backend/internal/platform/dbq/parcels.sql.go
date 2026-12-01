@@ -121,7 +121,8 @@ INSERT INTO commerce.parcels (order_id, awb, step, expected_by)
 VALUES ($1::uuid, $2::text, $3::text, $4::timestamptz)
 ON CONFLICT (order_id) DO UPDATE SET
     awb = EXCLUDED.awb,
-    step = CASE WHEN EXCLUDED.step = '' THEN commerce.parcels.step ELSE EXCLUDED.step END,
+    -- Delivered stays delivered: a late or resent older update never moves a parcel back.
+    step = CASE WHEN EXCLUDED.step = '' OR commerce.parcels.step = 'delivered' THEN commerce.parcels.step ELSE EXCLUDED.step END,
     expected_by = coalesce(EXCLUDED.expected_by, commerce.parcels.expected_by),
     last_tracked_at = now(),
     updated_at = now()
@@ -134,7 +135,8 @@ type SaveParcelParams struct {
 	ExpectedBy pgtype.Timestamptz `json:"expected_by"`
 }
 
-// The parcel's latest step and expected day. An unknown step keeps the last known one.
+// The parcel's latest step and expected day. An unknown step keeps the last known one. A number Shiprocket does not
+// know is saved with no step, so the hourly check moves on to the others.
 func (q *Queries) SaveParcel(ctx context.Context, arg SaveParcelParams) error {
 	_, err := q.db.Exec(ctx, saveParcel,
 		arg.OrderID,

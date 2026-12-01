@@ -149,10 +149,14 @@ func run() error {
 			if _, err := mails.Resend(ctx, time.Now()); err != nil {
 				slog.WarnContext(ctx, "Could not send failed order emails again", "error", err)
 			}
-			if _, err := parcelNews.Sweep(ctx, time.Now()); err != nil {
-				slog.WarnContext(ctx, "Could not ask Shiprocket about parcels with no news", "error", err)
+			err := cleanUp(ctx)
+			// Last, with its own 3 seconds, so a slow Shiprocket never holds up the clean ups; the next hour asks again.
+			sweepCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			if _, serr := parcelNews.Sweep(sweepCtx, time.Now()); serr != nil {
+				slog.WarnContext(ctx, "Could not ask Shiprocket about parcels with no news", "error", serr)
 			}
-			return cleanUp(ctx)
+			return err
 		}
 		if cfg.StoreSecretsKey == "" {
 			slog.Warn("STORE_SECRETS_KEY is not set, Do not count devices cannot be recognised and Google sign in and email keys cannot be read")

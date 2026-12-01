@@ -82,6 +82,16 @@ func TestDBApply(t *testing.T) {
 	if err := mg.QueryRow(ctx, `SELECT city FROM commerce.parcel_events WHERE order_id = $1::uuid AND sr_status = 18`, orderID).Scan(&city); err != nil || city != "Jaipur" {
 		t.Errorf("the shopper's city is the town only: %q %v", city, err)
 	}
+	// Delivered stays delivered when an older update arrives late.
+	if _, err := s.Apply(ctx, Tracking{AWB: awb, Status: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(ctx, Tracking{AWB: awb, Status: 18}); err != nil {
+		t.Fatal(err)
+	}
+	if err := mg.QueryRow(ctx, `SELECT step FROM commerce.parcels WHERE order_id = $1::uuid`, orderID).Scan(&step); err != nil || step != StepDelivered {
+		t.Errorf("a late older update must not undo delivered: %q %v", step, err)
+	}
 	if ok, err := s.Apply(ctx, Tracking{AWB: "NOT-OURS-" + awb, Status: 7}); ok || err != nil {
 		t.Errorf("a number that is no order of ours is skipped quietly: %v %v", ok, err)
 	}
