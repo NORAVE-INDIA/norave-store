@@ -48,8 +48,11 @@ func MailKindOf(event string) string {
 	return ""
 }
 
-// Letter is one email to one shopper.
-type Letter struct{ To, Subject, Text, HTML string }
+// Letter is one email to one shopper. Invoice is attached when set (the On its way email, 13c-3).
+type Letter struct {
+	To, Subject, Text, HTML string
+	Invoice                 *InvoiceFile
+}
 
 // OrderMail writes and sends the order emails. Send is nil when no sender is set up.
 type OrderMail struct {
@@ -134,11 +137,28 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 		slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
 	}
 	l := letterFrom(ctx, head.Email, o, kind, m.StoreURL, publishedWords(site, kind))
+	if kind == MailShipped {
+		l.Invoice = m.invoice(ctx, orderID, o.Number)
+	}
 	if err := m.Send(ctx, l); err != nil {
 		return err
 	}
 	slog.InfoContext(ctx, "Order email sent", "order", o.Number, "kind", kind)
 	return nil
+}
+
+// invoice is the order's tax invoice to attach, or nil. An invoice that cannot be read never holds the email up:
+// the shopper can still download it from the order page.
+func (m OrderMail) invoice(ctx context.Context, orderID, number string) *InvoiceFile {
+	r, err := m.Store.q().OrderInvoiceCopy(ctx, uid(orderID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "The invoice could not be read, the email goes without it", "order", number, "error", err)
+		return nil
+	}
+	return &InvoiceFile{Number: deref(r.Number), PDF: r.Pdf}
 }
 
 // orderDetails are the details an order email can fill in, per kind; Mission Control offers the same ones.

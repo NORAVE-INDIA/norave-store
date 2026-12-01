@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"mime"
 	"net/http"
 	"strconv"
 	"time"
@@ -64,6 +65,7 @@ func Routes(r chi.Router, h *Handler) {
 	r.Route("/orders", func(r chi.Router) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.orders)
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}", h.order)
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}/invoice", h.invoice)
 		// Track your order needs only a number and an email, so guessing is kept slow.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
 	})
@@ -97,6 +99,20 @@ func (h *Handler) orders(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) order(w http.ResponseWriter, r *http.Request) {
 	out, err := h.Book.Order(r.Context(), token(r), chi.URLParam(r, "number"))
 	answer(w, r, out, err)
+}
+
+// invoice sends the shopper's own tax invoice as a PDF to save (13c-3). It is private: never cached on the way.
+func (h *Handler) invoice(w http.ResponseWriter, r *http.Request) {
+	f, err := h.Book.Invoice(r.Context(), token(r), chi.URLParam(r, "number"))
+	if err != nil {
+		answer(w, r, nil, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.FileName()}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Length", strconv.Itoa(len(f.PDF)))
+	_, _ = w.Write(f.PDF)
 }
 
 func (h *Handler) track(w http.ResponseWriter, r *http.Request) {
@@ -253,6 +269,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "NO_ADDRESS", "Please choose a delivery address.", nil)
 	case errors.Is(err, ErrNotFound):
 		httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "We could not find that order.", nil)
+	case errors.Is(err, ErrNoInvoice):
+		httpapi.Error(w, r, http.StatusNotFound, "NO_INVOICE", "This order has no invoice yet. It is made when your order is packed.", nil)
 	case errors.Is(err, ErrWrongEngine):
 		httpapi.Error(w, r, http.StatusConflict, "WRONG_ENGINE", "This payment cannot be finished here.", nil)
 	case errors.Is(err, ErrNotPaid):

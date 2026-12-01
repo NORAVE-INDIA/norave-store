@@ -16,6 +16,12 @@ export type AccountAnswer = { ok: true; status: number; body: unknown } | { ok: 
 
 const UNREACHABLE: AccountAnswer = { ok: false, status: 503, code: "UNAVAILABLE", message: "Your account could not be reached just now. Please try again." };
 
+/** What every account call carries: the origin lock, the shopper's address for the limits, and the session token from the HttpOnly cookie (never from the page). */
+async function accountHeaders(): Promise<Record<string, string>> {
+  const token = (await cookies()).get(ACCOUNT_COOKIE)?.value ?? "";
+  return { ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(await headers()), ...(TOKEN.test(token) ? { "x-norave-session": token } : {}) };
+}
+
 /**
  * One account call to the store API on the shopper's behalf: the session token from the HttpOnly cookie (never from
  * the page), the shopper's address for the limits, and the visit when asked. Used by the store's own routes and server
@@ -28,20 +34,12 @@ export async function callAccount(
   /** Add the visit the shopper is on, for the calls that write an event on it (finish, sign out, delete). The store API refuses it elsewhere. */
   withVisit = false,
 ): Promise<AccountAnswer> {
-  const jar = await cookies();
-  const token = jar.get(ACCOUNT_COOKIE)?.value ?? "";
-  const visit = jar.get(COOKIE.visit)?.value ?? "";
+  const visit = (await cookies()).get(COOKIE.visit)?.value ?? "";
   let res: Response;
   try {
     res = await fetch(new URL(path, env.API_URL_INTERNAL), {
       method,
-      headers: {
-        accept: "application/json",
-        ...(body ? { "content-type": "application/json" } : {}),
-        ...originHeaders(env.ORIGIN_SECRET),
-        ...shopperHeaders(await headers()),
-        ...(TOKEN.test(token) ? { "x-norave-session": token } : {}),
-      },
+      headers: { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}), ...(await accountHeaders()) },
       body: body ? JSON.stringify(withVisit ? { ...body, visit: VISIT_ID.test(visit) ? visit : "" } : body) : undefined,
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
@@ -56,6 +54,22 @@ export async function callAccount(
   if (res.status === 429 && (!err.success || err.data.error.code === "RATE_LIMITED"))
     return { ok: false, status: 429, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
   return err.success ? { ok: false, status: res.status, code: err.data.error.code, message: err.data.error.message, fields: err.data.error.fields } : UNREACHABLE;
+}
+
+/**
+ * A file from the store API's account routes on the shopper's behalf (the tax invoice), as it came; null when the
+ * API could not be reached. The same session and limits as callAccount.
+ */
+export async function fetchAccountFile(path: string): Promise<Response | null> {
+  try {
+    return await fetch(new URL(path, env.API_URL_INTERNAL), {
+      headers: await accountHeaders(),
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+  } catch {
+    return null;
+  }
 }
 
 /**
