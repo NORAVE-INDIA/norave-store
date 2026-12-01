@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { fetchAccountFile } from "@/lib/account-server";
 import { ORDER_NUMBER } from "@/lib/api/checkout";
+import { storeUrl } from "@/lib/store-url";
 
 /**
  * Download invoice on the shopper's own order page (13c-3): the tax invoice Mission Control printed when the order
@@ -23,5 +24,5 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
   const order = `/orders/${number}`;
   const to = res?.status === 401 ? `/sign-in?next=${encodeURIComponent(order)}` : `${order}?invoice=0`;
-  return NextResponse.redirect(new URL(to, request.nextUrl), 303);
+  return NextResponse.redirect(storeUrl(to, request), 303);
 }
