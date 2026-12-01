@@ -184,8 +184,10 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 	return vals
 }
 
-// letterFrom is the email for one order: quiet and brief, in the house's black and white, like the sign in code.
-// Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and subtext grey #7a7a7a.
+// letterFrom is the email for one order, set like the house's invoice: the lockup, a serif title, the order's facts
+// and pieces in a quiet table, the total, one action and a closing line. Email cannot use the store's theme tokens,
+// so its colours are the brand's own (ink #000000, with greys dark enough to read). Gelasio and Inter load where the
+// mail app allows web fonts (Apple Mail); elsewhere (Gmail, Outlook) Georgia and Helvetica stand in.
 // The words come from Mission Control (w); when they name a detail this email does not have, the default is used.
 func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL string, w emailWords) Letter {
 	vals := orderDetails(o, kind)
@@ -194,73 +196,143 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 		slog.WarnContext(ctx, "Order email wording names a detail this email does not have, using the default", "kind", kind)
 		words, _ = defaultWordsOf(kind).fill(vals)
 	}
+	brand, tagline := nonEmpty(w.Brand, "NORAVÉ")[0], w.Tagline
 	link := strings.TrimRight(storeURL, "/") + "/orders/" + o.Number
 	button := "See your order"
 	if (kind == MailShipped || kind == MailTracking) && o.TrackURL != "" {
 		link, button = o.TrackURL, "Track your parcel"
 	}
 	subject := words.Subject
-	title := ""
-	if words.TitleHTML != "" {
-		title = `<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">` + words.TitleHTML + `</p>`
+
+	// The order's facts, as on the invoice: a label and its value.
+	facts := [][2]string{{"Order", o.Number}, {"Placed", o.PlacedAt.In(ist).Format("2 Jan 2006")}}
+	if (kind == MailShipped || kind == MailTracking) && o.Tracking != "" {
+		facts = append(facts, [2]string{"Courier", nonEmpty(o.Courier, "Our courier")[0]}, [2]string{"Tracking number", o.Tracking})
 	}
-	lines := make([]string, 0, len(o.Lines))
+	if kind == MailShipped && o.Invoice != "" {
+		facts = append(facts, [2]string{"Invoice attached", o.Invoice})
+	}
+
+	type piece struct{ name, details, total string }
+	pieces := make([]piece, 0, len(o.Lines))
+	plain := make([]string, 0, len(o.Lines))
 	for _, l := range o.Lines {
-		about := strings.Join(nonEmpty(l.Size, l.Colour), ", ")
+		about := nonEmpty(l.Size, l.Colour)
 		if l.Quantity > 1 {
-			about = strings.Join(nonEmpty(about, fmt.Sprintf("%d pieces", l.Quantity)), ", ")
+			about = append(about, fmt.Sprintf("%d pieces", l.Quantity))
 		}
-		piece := ""
+		details := []string{strings.Join(about, " · ")}
 		if l.Preorder && len(l.Pieces) > 0 {
 			nums := make([]string, 0, len(l.Pieces))
 			for _, n := range l.Pieces {
 				nums = append(nums, twoDigits(n))
 			}
-			piece = "Piece " + strings.Join(nums, ", ")
+			p := "Piece " + strings.Join(nums, ", ")
 			if len(nums) > 1 {
-				piece = "Pieces " + strings.Join(nums, ", ")
+				p = "Pieces " + strings.Join(nums, ", ")
 			}
 			if l.BatchNo > 0 {
-				piece += " of Batch " + twoDigits(l.BatchNo)
+				p += " of Batch " + twoDigits(l.BatchNo)
 			}
+			details = append(details, p)
 		}
-		lines = append(lines, strings.Join(nonEmpty(l.Name, about, piece, l.Promise, rupees(l.Total)), "\n"))
+		joined := strings.Join(nonEmpty(append(details, l.Promise)...), "\n")
+		pieces = append(pieces, piece{l.Name, joined, rupees(l.Total)})
+		plain = append(plain, strings.Join(nonEmpty(l.Name, joined, rupees(l.Total)), "\n"))
+	}
+	delivery := "Free"
+	if o.Delivery > 0 {
+		delivery = rupees(o.Delivery)
 	}
 
-	text := "◆\nNORAVÉ\n\n" + strings.TrimSpace(words.Title+"\n\n"+words.Body) + "\n\nOrder " + o.Number + "\n\n" + strings.Join(lines, "\n\n") +
-		"\n\nTotal paid " + rupees(o.Total) + "\n\n" + button + ": " + link + "\n\nWith warm regards,\nNORAVÉ\nThe House of Western Couture\n"
-
-	const sans = `font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;`
-	var rows strings.Builder
-	for _, l := range lines {
-		parts := strings.Split(l, "\n")
-		rows.WriteString(`<tr><td style="padding:16px 0;border-top:1px solid #e5e5e5;` + sans + `font-size:14px;line-height:1.7;color:#000000">`)
-		for i, p := range parts {
-			colour := "#7a7a7a"
-			if i == 0 || i == len(parts)-1 {
-				colour = "#000000"
-			}
-			rows.WriteString(`<div style="color:` + colour + `">` + html.EscapeString(p) + `</div>`)
-		}
-		rows.WriteString(`</td></tr>`)
+	var factText strings.Builder
+	for _, f := range facts {
+		factText.WriteString(f[0] + ": " + f[1] + "\n")
 	}
-	body := `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
-		`<meta name="color-scheme" content="light"><title>` + html.EscapeString(subject) + `</title></head>` +
-		`<body style="margin:0;padding:0;background:#ffffff;color:#000000">` +
-		`<div style="max-width:480px;margin:0 auto;padding:48px 24px;font-family:Georgia,'Times New Roman',serif">` +
-		`<p style="margin:0 0 10px;text-align:center;font-size:10px;line-height:1">&#9670;</p>` +
-		`<p style="margin:0 0 40px;padding-left:0.42em;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVÉ</p>` +
-		`<div style="border-top:1px solid #000000;width:32px;margin:0 auto 40px"></div>` +
-		title +
-		`<div style="margin:0 0 32px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">` + words.BodyHTML + `</div>` +
-		`<p style="margin:0 0 8px;` + sans + `font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:#7a7a7a">Order ` + html.EscapeString(o.Number) + `</p>` +
-		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">` + rows.String() +
-		`<tr><td style="padding:16px 0;border-top:1px solid #000000;` + sans + `font-size:15px">Total paid <span style="float:right">` + html.EscapeString(rupees(o.Total)) + `</span></td></tr></table>` +
-		`<p style="margin:32px 0 48px;text-align:center"><a href="` + html.EscapeString(link) + `" style="` + sans + `display:inline-block;padding:14px 28px;background:#000000;color:#ffffff;text-decoration:none;font-size:11px;letter-spacing:0.2em;text-transform:uppercase">` + html.EscapeString(button) + `</a></p>` +
-		`<div style="border-top:1px solid #e5e5e5;margin:0 0 24px"></div>` +
-		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVÉ, The House of Western Couture</p>` +
-		`</div></body></html>`
-	return Letter{To: to, Subject: subject, Text: text, HTML: body}
+	text := "◆\n" + brand + "\n\n" + strings.TrimSpace(words.Title+"\n\n"+words.Body) + "\n\n" + factText.String() + "\n" +
+		strings.Join(plain, "\n\n") + "\n\nSubtotal " + rupees(o.Subtotal) + "\nDelivery " + delivery + "\nTotal paid " + rupees(o.Total) +
+		"\n\n" + button + ": " + link + "\n\n◆\nThank you for choosing " + brand + ".\n" + tagline + "\n"
+
+	const (
+		serif = `font-family:Gelasio,Georgia,'Times New Roman',serif;`
+		sans  = `font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;`
+		ink   = `color:#000000;`
+		grey  = `color:#5f5f5f;` // the brand grey made dark enough to read on white
+		label = sans + `font-size:10px;line-height:1.4;letter-spacing:0.28em;text-transform:uppercase;color:#6b6b6b;`
+		rule  = `border-top:1px solid #e6e3dd;`
+	)
+	esc := html.EscapeString
+	var b strings.Builder
+	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+		`<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>` + esc(subject) + `</title>` +
+		`<link href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@400;500&amp;display=swap" rel="stylesheet">` +
+		`<style>@media (max-width:620px){.nv-card{padding:40px 22px 36px !important}.nv-title{font-size:26px !important}.nv-mark{font-size:20px !important}}</style>` +
+		`</head><body style="margin:0;padding:0;background:#f4f2ee">`)
+	// The first words a mail app shows beside the subject.
+	b.WriteString(`<div style="display:none;max-height:0;overflow:hidden;opacity:0">` + esc(words.Title) + `</div>`)
+	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ee"><tr><td align="center" style="padding:32px 12px">`)
+	b.WriteString(`<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e6e3dd">`)
+	b.WriteString(`<tr><td class="nv-card" style="padding:56px 56px 48px">`)
+
+	// The lockup: the diamond, the wordmark and ESTD 2026, then a rule in ink.
+	b.WriteString(`<p style="margin:0 0 16px;text-align:center;font-size:13px;line-height:1;` + ink + `">&#9670;</p>`)
+	b.WriteString(`<p class="nv-mark" style="margin:0;padding-left:0.5em;text-align:center;` + serif + `font-size:24px;line-height:1.2;letter-spacing:0.5em;text-transform:uppercase;` + ink + `">` + esc(brand) + `</p>`)
+	b.WriteString(`<p style="margin:10px 0 40px;padding-left:0.45em;text-align:center;` + sans + `font-size:9px;letter-spacing:0.45em;color:#6b6b6b">ESTD 2026</p>`)
+	b.WriteString(`<div style="border-top:1px solid #000000;margin:0 0 44px;font-size:0;line-height:0">&nbsp;</div>`)
+
+	if words.TitleHTML != "" {
+		b.WriteString(`<h1 class="nv-title" style="margin:0 0 18px;text-align:center;` + serif + `font-size:32px;line-height:1.2;font-weight:400;` + ink + `">` + words.TitleHTML + `</h1>`)
+	}
+	b.WriteString(`<div style="margin:0 auto 44px;max-width:440px;text-align:center;` + sans + `font-size:15px;line-height:1.75;` + grey + `">` + words.BodyHTML + `</div>`)
+
+	// The facts.
+	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 40px">`)
+	for _, f := range facts {
+		b.WriteString(`<tr><td style="padding:13px 0;` + rule + label + `">` + esc(f[0]) + `</td>` +
+			`<td align="right" style="padding:13px 0;` + rule + serif + `font-size:15px;` + ink + `">` + esc(f[1]) + `</td></tr>`)
+	}
+	b.WriteString(`<tr><td colspan="2" style="` + rule + `font-size:0;line-height:0">&nbsp;</td></tr></table>`)
+
+	// The pieces, then the totals.
+	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">`)
+	b.WriteString(`<tr><td style="padding:0 0 12px;border-bottom:1px solid #000000;` + label + `">Item</td>` +
+		`<td align="right" style="padding:0 0 12px;border-bottom:1px solid #000000;` + label + `">Amount</td></tr>`)
+	for i, p := range pieces {
+		line := rule
+		if i == 0 {
+			line = ""
+		}
+		b.WriteString(`<tr><td valign="top" style="padding:20px 16px 20px 0;` + line + `">` +
+			`<div style="` + serif + `font-size:18px;line-height:1.35;` + ink + `">` + esc(p.name) + `</div>`)
+		for _, d := range strings.Split(p.details, "\n") {
+			b.WriteString(`<div style="margin-top:4px;` + sans + `font-size:13px;line-height:1.55;` + grey + `">` + esc(d) + `</div>`)
+		}
+		b.WriteString(`</td><td valign="top" align="right" style="padding:21px 0 20px;white-space:nowrap;` + line + serif + `font-size:16px;` + ink + `">` + esc(p.total) + `</td></tr>`)
+	}
+	for i, t := range [][2]string{{"Subtotal", rupees(o.Subtotal)}, {"Delivery", delivery}} {
+		top := `padding:6px 0 0;`
+		if i == 0 {
+			top = `padding:14px 0 0;` + rule
+		}
+		b.WriteString(`<tr><td style="` + top + sans + `font-size:14px;` + grey + `">` + t[0] + `</td>` +
+			`<td align="right" style="` + top + sans + `font-size:14px;` + grey + `">` + esc(t[1]) + `</td></tr>`)
+	}
+	b.WriteString(`<tr><td style="padding:22px 0 0;` + label + `">Total paid</td>` +
+		`<td align="right" style="padding:16px 0 0;` + serif + `font-size:28px;line-height:1.1;` + ink + `">` + esc(rupees(o.Total)) + `</td></tr></table>`)
+
+	// One action.
+	b.WriteString(`<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:48px auto 52px"><tr>` +
+		`<td style="background:#000000"><a href="` + esc(link) + `" style="display:inline-block;padding:17px 40px;` + sans +
+		`font-size:11px;line-height:1;letter-spacing:0.28em;text-transform:uppercase;color:#ffffff;text-decoration:none">` + esc(button) + `</a></td></tr></table>`)
+
+	// The closing, as on the invoice.
+	b.WriteString(`<p style="margin:0 0 14px;text-align:center;font-size:10px;line-height:1;` + ink + `">&#9670;</p>`)
+	b.WriteString(`<p style="margin:0;text-align:center;` + serif + `font-size:17px;line-height:1.5;font-style:italic;` + ink + `">Thank you for choosing ` + esc(brand) + `.</p>`)
+	if tagline != "" {
+		b.WriteString(`<p style="margin:12px 0 0;padding-left:0.28em;text-align:center;` + label + `">` + esc(tagline) + `</p>`)
+	}
+	b.WriteString(`</td></tr></table></td></tr></table></body></html>`)
+	return Letter{To: to, Subject: subject, Text: text, HTML: b.String()}
 }
 
 // addressText is the order's delivery address on one line, for an email.

@@ -61,8 +61,21 @@ func TestOrderEmailWords(t *testing.T) {
 	})
 
 	t.Run("an unreadable site gives the defaults", func(t *testing.T) {
-		if w := publishedWords([]byte("{not json"), MailCancelled); w != defaultWords[MailCancelled] {
+		if w := publishedWords([]byte("{not json"), MailCancelled); w != defaultWordsOf(MailCancelled) {
 			t.Fatalf("%+v", w)
+		}
+	})
+
+	t.Run("the lockup and the closing take the brand from Mission Control", func(t *testing.T) {
+		site := []byte(`{"brand":{"name":"NORAVÉ","tagline":"The House of Western Couture"}}`)
+		l := letterFrom(context.Background(), "a@b.test", o, MailPaid, "", publishedWords(site, MailPaid))
+		if !strings.Contains(l.HTML, ">NORAVÉ</p>") || !strings.Contains(l.HTML, "Thank you for choosing NORAVÉ.") ||
+			!strings.Contains(l.HTML, ">The House of Western Couture</p>") || !strings.Contains(l.Text, "Thank you for choosing NORAVÉ.") {
+			t.Fatalf("brand not from the site:\n%s", l.HTML)
+		}
+		renamed := []byte(`{"brand":{"name":"House Test"}}`)
+		if l := letterFrom(context.Background(), "a@b.test", o, MailPaid, "", publishedWords(renamed, MailPaid)); strings.Contains(l.HTML, "NORAVÉ") {
+			t.Fatal("a typed brand name is still in the email")
 		}
 	})
 
