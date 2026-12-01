@@ -24,7 +24,7 @@ const (
 	MailPaid      = "paid"      // Order confirmed
 	MailUnfilled  = "unfilled"  // money taken for pieces that were gone, refunded in full
 	MailCancelled = "cancelled" // cancelled by us and refunded in full
-	MailShipped   = "shipped"   // on its way, with the courier and the tracking link (S10a1-1)
+	MailShipped   = "shipped"   // on its way, with the tracking number and link (S10a1-1)
 	MailDelivered = "delivered" // delivered on a day
 	MailTracking  = "tracking"  // the tracking number was corrected while on its way
 	MailAddress   = "address"   // the delivery address was changed before packing (13b-2b)
@@ -186,8 +186,9 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 	}
 	switch kind {
 	case MailShipped, MailTracking:
-		// Mission Control always sets both at dispatch; the courier still reads kindly if it were ever missing.
-		vals["courier"], vals["tracking"] = nonEmpty(o.Courier, "our courier")[0], o.Tracking
+		// The courier's name is never told to the shopper (owner, 2 Dec 2026): it reads as a third party, not the house.
+		// Older words that still name {courier} fail to fill, so the default words are used instead.
+		vals["tracking"] = o.Tracking
 	case MailDelivered:
 		// The email goes out as the order is marked delivered, so today stands in if the day were ever missing.
 		day := time.Now()
@@ -224,7 +225,7 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	// The order's facts, as on the invoice: a label and its value.
 	facts := [][2]string{{"Order", o.Number}, {"Placed", o.PlacedAt.In(ist).Format("2 Jan 2006")}}
 	if (kind == MailShipped || kind == MailTracking) && o.Tracking != "" {
-		facts = append(facts, [2]string{"Courier", nonEmpty(o.Courier, "Our courier")[0]}, [2]string{"Tracking number", o.Tracking})
+		facts = append(facts, [2]string{"Tracking number", o.Tracking})
 	}
 	if kind == MailShipped && o.Invoice != "" {
 		facts = append(facts, [2]string{"Invoice attached", o.Invoice})
