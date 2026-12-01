@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { RetryButton } from "@/components/layout/retry-button";
@@ -40,6 +41,8 @@ export default function TrackedOrderRoute(props: Props) {
 }
 
 async function TrackedOrder({ params, searchParams }: Props) {
+  // Every visit reads the parcel fresh, so the page is never built ahead of time.
+  await connection();
   const number = decodeURIComponent((await params).number).toUpperCase();
   const k = (await searchParams).k;
   const key = typeof k === "string" ? k : "";
