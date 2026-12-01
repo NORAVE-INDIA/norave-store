@@ -2,6 +2,8 @@ package checkout
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
@@ -24,6 +26,8 @@ type Records interface {
 	Orders(ctx context.Context, customerID string) ([]OrderLine, error)
 	// Order finds one order by number for its owner, or by the email it was placed with. ErrNotFound otherwise.
 	Order(ctx context.Context, number, customerID, email string) (OrderPage, error)
+	// OrderByLink finds one order by number and the key of its emailed tracking link. ErrNotFound otherwise.
+	OrderByLink(ctx context.Context, number, key string) (OrderPage, error)
 	// Invoice is the tax invoice of one of the customer's own orders. ErrNoInvoice when there is none to give.
 	Invoice(ctx context.Context, number, customerID string) (InvoiceFile, error)
 }
@@ -300,6 +304,25 @@ type OrderPage struct {
 	// Receipt and RefundVoucher are the GST vouchers for the money paid and paid back (13c-4), for the emails only.
 	Receipt       *Voucher `json:"-"`
 	RefundVoucher *Voucher `json:"-"`
+	// Parcel is where the parcel is once Shiprocket has scanned it (tracking step T3), in NORAVÉ's own steps.
+	Parcel *Parcel `json:"parcel,omitempty"`
+	// TrackKey opens the parcel's progress from the emails without signing in; for the emails only.
+	TrackKey string `json:"-"`
+}
+
+// Parcel is a parcel's progress as a shopper sees it: our step, the day the courier expects to deliver, and each
+// step with its town and time, the newest first. Never the courier's name, its words or a hub.
+type Parcel struct {
+	Step       string        `json:"step"`
+	ExpectedBy *time.Time    `json:"expected_by"`
+	Events     []ParcelEvent `json:"events"`
+}
+
+// ParcelEvent is one step of the parcel on its way.
+type ParcelEvent struct {
+	At   time.Time `json:"at"`
+	Step string    `json:"step"`
+	City string    `json:"city"`
 }
 
 // Voucher is a receipt or refund voucher: its number, the day it was made and the amount.
@@ -374,6 +397,64 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 	o, err := b.Records.Order(ctx, number, "", email)
 	o.Address, o.Invoice, o.Receipt, o.RefundVoucher = nil, "", nil, nil
 	return o, err
+}
+
+// TrackByLink opens an order from the link in its On its way email: the number and the order's own random key.
+// It shows the same as Track your order, never the address.
+func (b *Book) TrackByLink(ctx context.Context, number, key string) (OrderPage, error) {
+	number = strings.ToUpper(strings.TrimSpace(number))
+	if !numberRe.MatchString(number) || !trackKeyRe.MatchString(key) {
+		return OrderPage{}, ErrNotFound
+	}
+	o, err := b.Records.OrderByLink(ctx, number, key)
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher = nil, "", nil, nil
+	return o, err
+}
+
+var trackKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]{32,64}$`)
+
+// OrderByLink implements Records.
+func (s PGStore) OrderByLink(ctx context.Context, number, key string) (OrderPage, error) {
+	email, err := s.q().OrderEmailByTrackLink(ctx, dbq.OrderEmailByTrackLinkParams{Number: number, Token: key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return OrderPage{}, ErrNotFound
+	}
+	if err != nil {
+		return OrderPage{}, fmt.Errorf("read tracking link: %w", err)
+	}
+	return s.Order(ctx, number, "", email)
+}
+
+// TrackKey is the order's tracking link key, made the first time it is asked for.
+func (s PGStore) TrackKey(ctx context.Context, orderID string) (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("random tracking key: %w", err)
+	}
+	if err := s.q().SaveTrackLink(ctx, dbq.SaveTrackLinkParams{OrderID: uid(orderID), Token: base64.RawURLEncoding.EncodeToString(b)}); err != nil {
+		return "", fmt.Errorf("save tracking key: %w", err)
+	}
+	return s.q().TrackLinkOf(ctx, uid(orderID))
+}
+
+// parcel is where the order's parcel is, or nil before its first scan.
+func (s PGStore) parcel(ctx context.Context, orderID pgtype.UUID) (*Parcel, error) {
+	p, err := s.q().ShopperParcel(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read parcel: %w", err)
+	}
+	rows, err := s.q().ShopperParcelEvents(ctx, orderID)
+	if err != nil {
+		return nil, fmt.Errorf("read parcel scans: %w", err)
+	}
+	out := &Parcel{Step: p.Step, ExpectedBy: timeOrNil(p.ExpectedBy), Events: make([]ParcelEvent, 0, len(rows))}
+	for _, r := range rows {
+		out.Events = append(out.Events, ParcelEvent{At: r.At.Time, Step: r.Step, City: r.City})
+	}
+	return out, nil
 }
 
 // SaveAddress implements Records.
@@ -459,6 +540,9 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 		}
 		page.Lines = append(page.Lines, l)
 		page.Pieces += l.Quantity
+	}
+	if page.Parcel, err = s.parcel(ctx, o.ID); err != nil {
+		return OrderPage{}, err
 	}
 	return page, nil
 }

@@ -3,6 +3,8 @@ import { type OrderPage, orderState, pieceNumber } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 
+import { ParcelProgress } from "./parcel-progress";
+
 /** What happens next, for the state the order is in. */
 function nextLine(o: OrderPage): string {
   if (o.refund === "processed" || o.status === "refunded") return "Your money has been sent back to the way you paid. Banks usually show it within 5 to 7 working days.";
@@ -37,6 +39,9 @@ export function OrderView({ order }: { order: OrderPage }) {
           {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
           {order.test ? <p className="mt-2 self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground">Test order</p> : null}
         </div>
+        {order.parcel && (order.status === "shipped" || order.status === "delivered") ? (
+          <ParcelProgress parcel={order.parcel} delivered={order.status === "delivered"} />
+        ) : null}
         <ul className="flex list-none flex-col divide-y divide-border border-t border-border">
           {order.lines.map((l, i) => (
             <li key={`${l.name}-${l.size}-${i}`} className="flex flex-col gap-1 py-5">

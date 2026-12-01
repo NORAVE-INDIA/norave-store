@@ -32,3 +32,29 @@ LEFT JOIN commerce.parcels p ON p.order_id = o.id
 WHERE o.status = 'shipped' AND o.awb IS NOT NULL AND (p.order_id IS NULL OR p.last_tracked_at < sqlc.arg(before)::timestamptz)
 ORDER BY coalesce(p.last_tracked_at, o.shipped_at) NULLS FIRST
 LIMIT 50;
+
+-- name: SaveTrackLink :exec
+-- The order's tracking key, made once (tracking step T3); a second try keeps the first.
+INSERT INTO commerce.track_links (order_id, token) VALUES (sqlc.arg(order_id)::uuid, sqlc.arg(token)::text)
+ON CONFLICT (order_id) DO NOTHING;
+
+-- name: TrackLinkOf :one
+SELECT token FROM commerce.track_links WHERE order_id = sqlc.arg(order_id)::uuid;
+
+-- name: OrderEmailByTrackLink :one
+-- The email an order was placed with, when the number and its tracking key match (so the page reads the order the
+-- same way Track your order does).
+SELECT o.email::text AS email
+FROM commerce.track_links t JOIN commerce.orders o ON o.id = t.order_id
+WHERE o.number = sqlc.arg(number)::text AND t.token = sqlc.arg(token)::text;
+
+-- name: ShopperParcel :one
+-- Where the parcel is, as a shopper may see it: the step and the expected day.
+SELECT step, expected_by FROM commerce.parcels WHERE order_id = sqlc.arg(order_id)::uuid;
+
+-- name: ShopperParcelEvents :many
+-- The parcel's scans a shopper may see: each step with its town and time, the newest first, no courier words.
+SELECT at, step, city FROM commerce.parcel_events
+WHERE order_id = sqlc.arg(order_id)::uuid AND step <> ''
+ORDER BY at DESC
+LIMIT 30;

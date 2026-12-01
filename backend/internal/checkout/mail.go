@@ -136,6 +136,14 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
 	}
+	if kind == MailShipped || kind == MailTracking {
+		// The button opens the parcel on NORAVÉ's own page without signing in; without a key, the order page.
+		if key, err := m.Store.TrackKey(ctx, orderID); err == nil {
+			o.TrackKey = key
+		} else {
+			slog.WarnContext(ctx, "The tracking link could not be made, the email links to the order page", "order", o.Number, "error", err)
+		}
+	}
 	w := publishedWords(site, kind)
 	if (kind == MailPaid && o.Receipt != nil) || (kind == MailCancelled && o.RefundVoucher != nil) {
 		w.Seller = m.seller(ctx, o.Number)
@@ -221,6 +229,9 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	button := "See your order"
 	if kind == MailShipped || kind == MailTracking {
 		button = "Track your order"
+		if o.TrackKey != "" {
+			link = strings.TrimRight(storeURL, "/") + "/track/" + o.Number + "?k=" + o.TrackKey
+		}
 	}
 	subject := words.Subject
 

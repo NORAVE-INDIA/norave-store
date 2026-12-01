@@ -60,6 +60,26 @@ func (q *Queries) OrderByAWB(ctx context.Context, awb string) (OrderByAWBRow, er
 	return i, err
 }
 
+const orderEmailByTrackLink = `-- name: OrderEmailByTrackLink :one
+SELECT o.email::text AS email
+FROM commerce.track_links t JOIN commerce.orders o ON o.id = t.order_id
+WHERE o.number = $1::text AND t.token = $2::text
+`
+
+type OrderEmailByTrackLinkParams struct {
+	Number string `json:"number"`
+	Token  string `json:"token"`
+}
+
+// The email an order was placed with, when the number and its tracking key match (so the page reads the order the
+// same way Track your order does).
+func (q *Queries) OrderEmailByTrackLink(ctx context.Context, arg OrderEmailByTrackLinkParams) (string, error) {
+	row := q.db.QueryRow(ctx, orderEmailByTrackLink, arg.Number, arg.Token)
+	var email string
+	err := row.Scan(&email)
+	return email, err
+}
+
 const parcelsToCheck = `-- name: ParcelsToCheck :many
 SELECT o.id, o.awb::text AS awb
 FROM commerce.orders o
@@ -123,4 +143,82 @@ func (q *Queries) SaveParcel(ctx context.Context, arg SaveParcelParams) error {
 		arg.ExpectedBy,
 	)
 	return err
+}
+
+const saveTrackLink = `-- name: SaveTrackLink :exec
+INSERT INTO commerce.track_links (order_id, token) VALUES ($1::uuid, $2::text)
+ON CONFLICT (order_id) DO NOTHING
+`
+
+type SaveTrackLinkParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Token   string      `json:"token"`
+}
+
+// The order's tracking key, made once (tracking step T3); a second try keeps the first.
+func (q *Queries) SaveTrackLink(ctx context.Context, arg SaveTrackLinkParams) error {
+	_, err := q.db.Exec(ctx, saveTrackLink, arg.OrderID, arg.Token)
+	return err
+}
+
+const shopperParcel = `-- name: ShopperParcel :one
+SELECT step, expected_by FROM commerce.parcels WHERE order_id = $1::uuid
+`
+
+type ShopperParcelRow struct {
+	Step       string             `json:"step"`
+	ExpectedBy pgtype.Timestamptz `json:"expected_by"`
+}
+
+// Where the parcel is, as a shopper may see it: the step and the expected day.
+func (q *Queries) ShopperParcel(ctx context.Context, orderID pgtype.UUID) (ShopperParcelRow, error) {
+	row := q.db.QueryRow(ctx, shopperParcel, orderID)
+	var i ShopperParcelRow
+	err := row.Scan(&i.Step, &i.ExpectedBy)
+	return i, err
+}
+
+const shopperParcelEvents = `-- name: ShopperParcelEvents :many
+SELECT at, step, city FROM commerce.parcel_events
+WHERE order_id = $1::uuid AND step <> ''
+ORDER BY at DESC
+LIMIT 30
+`
+
+type ShopperParcelEventsRow struct {
+	At   pgtype.Timestamptz `json:"at"`
+	Step string             `json:"step"`
+	City string             `json:"city"`
+}
+
+// The parcel's scans a shopper may see: each step with its town and time, the newest first, no courier words.
+func (q *Queries) ShopperParcelEvents(ctx context.Context, orderID pgtype.UUID) ([]ShopperParcelEventsRow, error) {
+	rows, err := q.db.Query(ctx, shopperParcelEvents, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShopperParcelEventsRow{}
+	for rows.Next() {
+		var i ShopperParcelEventsRow
+		if err := rows.Scan(&i.At, &i.Step, &i.City); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const trackLinkOf = `-- name: TrackLinkOf :one
+SELECT token FROM commerce.track_links WHERE order_id = $1::uuid
+`
+
+func (q *Queries) TrackLinkOf(ctx context.Context, orderID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, trackLinkOf, orderID)
+	var token string
+	err := row.Scan(&token)
+	return token, err
 }

@@ -482,6 +482,12 @@ type CommerceSignIn struct {
 	At         pgtype.Timestamptz `json:"at"`
 }
 
+type CommerceTrackLink struct {
+	OrderID   pgtype.UUID        `json:"order_id"`
+	Token     string             `json:"token"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type CommerceVoucher struct {
 	ID          pgtype.UUID        `json:"id"`
 	Kind        string             `json:"kind"`

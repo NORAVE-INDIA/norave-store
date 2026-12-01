@@ -122,6 +122,11 @@ func TestFulfilmentLetters(t *testing.T) {
 			t.Fatalf("%s letter wrong:\n%s\n%s", k, l.Text, l.HTML)
 		}
 	}
+	keyed := o
+	keyed.TrackKey = "k3yk3yk3yk3yk3yk3yk3yk3yk3yk3yk3"
+	if l := orderLetter("a@b.test", keyed, MailShipped, "https://norave.in"); !strings.Contains(l.HTML, `href="https://norave.in/track/NRV-1001?k=k3yk3yk3yk3yk3yk3yk3yk3yk3yk3yk3"`) {
+		t.Fatalf("with a tracking key the button opens our tracking page:\n%s", l.HTML)
+	}
 	if l := orderLetter("a@b.test", o, MailShipped, "https://norave.in"); l.Subject != "Your order NRV-1001 is on its way" {
 		t.Fatalf("shipped subject %q", l.Subject)
 	}
