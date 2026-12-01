@@ -24,6 +24,9 @@ var defaultWordsRaw []byte
 type emailWords struct {
 	Subject string `json:"subject"`
 	Body    string `json:"body"`
+	// The house's name and line from Brand and site in Mission Control, for the lockup and the closing.
+	Brand   string `json:"-"`
+	Tagline string `json:"-"`
 }
 
 var defaultWords = func() map[string]emailWords {
@@ -58,10 +61,13 @@ func mdEscape(s string) string {
 
 // defaultWordsOf is the built in wording of a kind; an unknown kind gets the Order confirmed words.
 func defaultWordsOf(kind string) emailWords {
-	if w, ok := defaultWords[kind]; ok {
-		return w
+	w, ok := defaultWords[kind]
+	if !ok {
+		w = defaultWords[MailPaid]
 	}
-	return defaultWords[MailPaid]
+	// Mission Control's starting brand, used only when its published site cannot be read.
+	w.Brand, w.Tagline = "NORAVÉ", "The House of Western Couture"
+	return w
 }
 
 // publishedWords is the wording Mission Control published for a kind, filled up with the default.
@@ -69,9 +75,19 @@ func publishedWords(sitePayload []byte, kind string) emailWords {
 	w := defaultWordsOf(kind)
 	var site struct {
 		Emails map[string]emailWords `json:"emails"`
+		Brand  struct {
+			Name    string `json:"name"`
+			Tagline string `json:"tagline"`
+		} `json:"brand"`
 	}
 	if len(sitePayload) == 0 || json.Unmarshal(sitePayload, &site) != nil {
 		return w
+	}
+	if n := strings.TrimSpace(site.Brand.Name); n != "" {
+		w.Brand = n
+	}
+	if t := strings.TrimSpace(site.Brand.Tagline); t != "" {
+		w.Tagline = t
 	}
 	if e, ok := site.Emails["order_"+kind]; ok {
 		if strings.TrimSpace(e.Subject) != "" {
