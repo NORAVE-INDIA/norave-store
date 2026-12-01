@@ -301,6 +301,16 @@ type OrderPage struct {
 	DeliveredAt *time.Time `json:"delivered_at"`
 	// Invoice is the tax invoice's number once the order is packed (13c-3); only its owner is told.
 	Invoice string `json:"invoice_number,omitempty"`
+	// Receipt and RefundVoucher are the GST vouchers for the money paid and paid back (13c-4), for the emails only.
+	Receipt       *Voucher `json:"-"`
+	RefundVoucher *Voucher `json:"-"`
+}
+
+// Voucher is a receipt or refund voucher: its number, the day it was made and the amount.
+type Voucher struct {
+	Number string
+	On     time.Time
+	Amount int64
 }
 
 // ShipTo is the address copy kept on the order.
@@ -312,6 +322,8 @@ type ShipTo struct {
 	City     string `json:"city"`
 	State    string `json:"state"`
 	Pincode  string `json:"pincode"`
+	// StateCode is the GST state code, the place of supply on a receipt voucher.
+	StateCode string `json:"-"`
 }
 
 // Orders lists the shopper's orders, newest first.
@@ -364,7 +376,7 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
-	o.Address, o.Invoice = nil, ""
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher = nil, "", nil, nil
 	return o, err
 }
 
@@ -431,7 +443,13 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Courier: o.Courier, Tracking: o.Awb, TrackURL: o.TrackUrl,
 		ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), Invoice: o.InvoiceNumber,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
-			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode},
+			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
+	}
+	if o.ReceiptNumber != "" {
+		page.Receipt = &Voucher{Number: o.ReceiptNumber, On: o.ReceiptOn.Time, Amount: o.TotalPaise}
+	}
+	if o.RefundVoucherNumber != "" {
+		page.RefundVoucher = &Voucher{Number: o.RefundVoucherNumber, On: o.RefundVoucherOn.Time, Amount: o.RefundVoucherPaise}
 	}
 	for _, r := range rows {
 		l := OrderPiece{Name: r.ProductName, Size: r.Size, Colour: r.Colour, Quantity: int(r.Quantity),

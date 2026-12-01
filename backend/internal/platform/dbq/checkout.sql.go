@@ -343,6 +343,24 @@ func (q *Queries) InsertRefund(ctx context.Context, arg InsertRefundParams) (pgt
 	return id, err
 }
 
+const issueVoucher = `-- name: IssueVoucher :one
+SELECT coalesce(commerce.issue_voucher($1::uuid, $2::text, $3::bigint), '')::text AS number
+`
+
+type IssueVoucherParams struct {
+	OrderID     pgtype.UUID `json:"order_id"`
+	Kind        string      `json:"kind"`
+	AmountPaise int64       `json:"amount_paise"`
+}
+
+// The order's receipt or refund voucher number (13c-4); empty for a test order, or a refund with no receipt.
+func (q *Queries) IssueVoucher(ctx context.Context, arg IssueVoucherParams) (string, error) {
+	row := q.db.QueryRow(ctx, issueVoucher, arg.OrderID, arg.Kind, arg.AmountPaise)
+	var number string
+	err := row.Scan(&number)
+	return number, err
+}
+
 const liveRefundForPayment = `-- name: LiveRefundForPayment :one
 SELECT id, status, provider_refund_id, amount_paise FROM commerce.refunds
 WHERE payment_id = $1 AND status IN ('pending', 'processed')

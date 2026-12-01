@@ -326,6 +326,9 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	if n := r.num(t, `SELECT count(*)::int FROM commerce.refunds WHERE order_id = $1::uuid`, orderID); n != 1 {
 		t.Fatalf("refunds = %d, want 1", n)
 	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.vouchers WHERE order_id = $1::uuid`, orderID); n != 0 {
+		t.Fatalf("a test order takes no receipt or refund voucher, got %d", n)
+	}
 	if n := r.catalogNum(t, `SELECT count(*)::int FROM catalog.batch_pieces WHERE batch_id = $1::uuid AND state = 'held'`, batch); n != 0 {
 		t.Fatal("the piece number is free again")
 	}
