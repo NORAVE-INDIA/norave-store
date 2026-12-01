@@ -3,8 +3,13 @@ package account
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net"
+	"net/mail"
 	"regexp"
 	"strings"
 	"sync"
@@ -560,5 +565,45 @@ func TestSenderNameWithAccentIsEncoded(t *testing.T) {
 	}
 	if !strings.Contains(string(msg), "From: =?utf-8?q?NORAV=C3=89?= <a@example.com>\r\n") {
 		t.Fatalf("sender header not encoded:\n%s", msg)
+	}
+}
+
+// The On its way email carries the invoice (13c-3): the text and HTML stay one choice, the PDF comes whole beside them.
+func TestBuildMessageAttachesFiles(t *testing.T) {
+	pdf := bytes.Repeat([]byte("%PDF-1.4 invoice "), 40)
+	msg, err := buildMessage("NORAVÉ <a@example.com>", Mail{To: "b@example.com", Subject: "On its way", Text: "Hello", HTML: "<p>Hello</p>",
+		Files: []File{{Name: "Invoice-NRV-26-27-00001.pdf", Type: "application/pdf", Data: pdf}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := mail.ReadMessage(bytes.NewReader(msg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mt, params, err := mime.ParseMediaType(m.Header.Get("Content-Type"))
+	if err != nil || mt != "multipart/mixed" {
+		t.Fatalf("content type %q %v", mt, err)
+	}
+	r := multipart.NewReader(m.Body, params["boundary"])
+	first, err := r.NextPart()
+	if err != nil || !strings.HasPrefix(first.Header.Get("Content-Type"), "multipart/alternative") {
+		t.Fatalf("first part %v %v", first, err)
+	}
+	file, err := r.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.FileName() != "Invoice-NRV-26-27-00001.pdf" {
+		t.Fatalf("file name %q", file.FileName())
+	}
+	got, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, file))
+	if err != nil || !bytes.Equal(got, pdf) {
+		t.Fatalf("file came out different: %v", err)
+	}
+	if _, err := r.NextPart(); !errors.Is(err, io.EOF) {
+		t.Fatalf("more parts than the file: %v", err)
+	}
+	if _, err := buildMessage("x <a@example.com>", Mail{To: "b@example.com", Subject: "x", Files: []File{{Name: "a\".pdf\r\nX: y", Type: "application/pdf"}}}); err == nil {
+		t.Fatal("a file name with a line break was taken")
 	}
 }

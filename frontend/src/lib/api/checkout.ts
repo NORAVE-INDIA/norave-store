@@ -104,6 +104,8 @@ export const orderPageSchema = orderLineSchema.extend({
   tracking_url: z.string().default(""),
   shipped_at: z.string().nullable().default(null),
   delivered_at: z.string().nullable().default(null),
+  // The tax invoice's number once the order is packed; only its owner is told.
+  invoice_number: z.string().optional(),
 });
 export type OrderPage = z.infer<typeof orderPageSchema>;
 

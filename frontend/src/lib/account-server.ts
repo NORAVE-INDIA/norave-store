@@ -59,6 +59,23 @@ export async function callAccount(
 }
 
 /**
+ * A file from the store API's account routes on the shopper's behalf (the tax invoice), as it came; null when the
+ * API could not be reached. The same session and limits as callAccount.
+ */
+export async function fetchAccountFile(path: string): Promise<Response | null> {
+  const token = (await cookies()).get(ACCOUNT_COOKIE)?.value ?? "";
+  try {
+    return await fetch(new URL(path, env.API_URL_INTERNAL), {
+      headers: { ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(await headers()), ...(TOKEN.test(token) ? { "x-norave-session": token } : {}) },
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Checkout as the store will charge it. A guest bag still on this device joins the account first, so checkout right
  * after signing in shows the pieces added as a guest (the order matters: read first and the bag looks empty).
  * mergeFull says some guest pieces did not fit (said once, on this read). When the guest bag could not join, checkout

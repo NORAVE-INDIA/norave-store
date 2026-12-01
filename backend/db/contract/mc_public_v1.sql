@@ -154,6 +154,12 @@ CREATE TABLE content_public.delivery_v1 (
   ready_max_days integer
 );
 
+CREATE TABLE content_public.order_invoices_v1 (
+  order_number text,
+  number text,
+  pdf bytea
+);
+
 CREATE TABLE content_public.site_v1 (
   version integer,
   payload jsonb,

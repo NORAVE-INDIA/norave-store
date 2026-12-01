@@ -46,7 +46,10 @@ async function OrderBody({ params, searchParams }: Props) {
   if (!ORDER_NUMBER.test(number)) notFound();
   const here = `/orders/${number}`;
   if (!(await hasSessionCookie())) redirect(`/sign-in?next=${encodeURIComponent(here)}`);
-  const placed = (await searchParams).placed === "1";
+  const query = await searchParams;
+  const placed = query.placed === "1";
+  // Download invoice came back here: the invoice could not be given just now.
+  const invoiceFailed = query.invoice === "0";
   const res = await callAccount("GET", `/v1/orders/${number}`);
   if (!res.ok) {
     if (res.status === 401) redirect(`/auth/ended?next=${encodeURIComponent(here)}`);
@@ -77,6 +80,11 @@ async function OrderBody({ params, searchParams }: Props) {
         {placed && o.refund ? (
           <p role="status" className="max-w-xl border-l-2 border-foreground py-1 pl-4 text-pretty text-foreground">
             The pieces were taken by someone else while you paid, so we could not fill this order. Your money is being sent back in full.
+          </p>
+        ) : null}
+        {invoiceFailed ? (
+          <p role="status" className="max-w-xl border-l-2 border-foreground py-1 pl-4 text-pretty text-foreground">
+            Your invoice could not be downloaded just now. Please try again in a moment.
           </p>
         ) : null}
       </div>

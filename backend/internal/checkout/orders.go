@@ -24,6 +24,23 @@ type Records interface {
 	Orders(ctx context.Context, customerID string) ([]OrderLine, error)
 	// Order finds one order by number for its owner, or by the email it was placed with. ErrNotFound otherwise.
 	Order(ctx context.Context, number, customerID, email string) (OrderPage, error)
+	// Invoice is the tax invoice of one of the customer's own orders. ErrNoInvoice when there is none to give.
+	Invoice(ctx context.Context, number, customerID string) (InvoiceFile, error)
+}
+
+// ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order
+// never has one, and a cancelled one is no longer given.
+var ErrNoInvoice = errors.New("checkout: no invoice")
+
+// InvoiceFile is an order's tax invoice as Mission Control printed it (13c-3).
+type InvoiceFile struct {
+	Number string
+	PDF    []byte
+}
+
+// FileName is the name the shopper's copy is saved under: the invoice number, with its slashes made dashes.
+func (f InvoiceFile) FileName() string {
+	return "Invoice-" + strings.ReplaceAll(f.Number, "/", "-") + ".pdf"
 }
 
 // FieldsError is an address that cannot be saved, with what to fix per field.
@@ -282,6 +299,8 @@ type OrderPage struct {
 	TrackURL    string     `json:"tracking_url"`
 	ShippedAt   *time.Time `json:"shipped_at"`
 	DeliveredAt *time.Time `json:"delivered_at"`
+	// Invoice is the tax invoice's number once the order is packed (13c-3); only its owner is told.
+	Invoice string `json:"invoice_number,omitempty"`
 }
 
 // ShipTo is the address copy kept on the order.
@@ -317,6 +336,19 @@ func (b *Book) Order(ctx context.Context, token, number string) (OrderPage, erro
 	return b.Records.Order(ctx, number, sh.CustomerID, "")
 }
 
+// Invoice is the tax invoice of one of the shopper's own orders, for Download invoice.
+func (b *Book) Invoice(ctx context.Context, token, number string) (InvoiceFile, error) {
+	number = strings.ToUpper(strings.TrimSpace(number))
+	if !numberRe.MatchString(number) {
+		return InvoiceFile{}, ErrNotFound
+	}
+	sh, _, err := b.shopper(ctx, token)
+	if err != nil {
+		return InvoiceFile{}, err
+	}
+	return b.Records.Invoice(ctx, number, sh.CustomerID)
+}
+
 // TrackRequest is Track your order: the order number and the email it was placed with.
 type TrackRequest struct {
 	Number string `json:"number" validate:"required,max=20"`
@@ -332,7 +364,7 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
-	o.Address = nil
+	o.Address, o.Invoice = nil, ""
 	return o, err
 }
 
@@ -397,7 +429,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	page := OrderPage{
 		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time, Refund: o.Refund},
 		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Courier: o.Courier, Tracking: o.Awb, TrackURL: o.TrackUrl,
-		ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt),
+		ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), Invoice: o.InvoiceNumber,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode},
 	}
@@ -415,6 +447,18 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 		page.Pieces += l.Quantity
 	}
 	return page, nil
+}
+
+// Invoice implements Records.
+func (s PGStore) Invoice(ctx context.Context, number, customerID string) (InvoiceFile, error) {
+	r, err := s.q().ShopperInvoice(ctx, dbq.ShopperInvoiceParams{Number: number, CustomerID: uid(customerID)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return InvoiceFile{}, ErrNoInvoice
+	}
+	if err != nil {
+		return InvoiceFile{}, fmt.Errorf("read invoice: %w", err)
+	}
+	return InvoiceFile{Number: deref(r.Number), PDF: r.Pdf}, nil
 }
 
 // linePromise is a bought Pre-order line's promise; the batch may no longer be on the store, so its number is
