@@ -7,22 +7,31 @@ WHERE lower(awb) = lower(sqlc.arg(awb)::text) AND status IN ('shipped', 'deliver
 ORDER BY shipped_at DESC NULLS LAST LIMIT 1;
 
 -- name: SaveParcel :exec
--- The parcel's latest step and expected day. An unknown step keeps the last known one. A number Shiprocket does not
--- know is saved with no step, so the hourly check moves on to the others.
-INSERT INTO commerce.parcels (order_id, awb, step, expected_by)
-VALUES (sqlc.arg(order_id)::uuid, sqlc.arg(awb)::text, sqlc.arg(step)::text, sqlc.narg(expected_by)::timestamptz)
+-- The parcel's step and expected day. A step moves only with a newer scan than the last applied, so a late or resent
+-- older update never moves the parcel back; delivered stays delivered. A new tracking number (corrected in Mission
+-- Control) starts the parcel over. An unknown step keeps the last known one. A number Shiprocket does not know is
+-- saved with no step, so the hourly check moves on to the others.
+INSERT INTO commerce.parcels (order_id, awb, step, expected_by, latest_scan_at)
+VALUES (sqlc.arg(order_id)::uuid, sqlc.arg(awb)::text, sqlc.arg(step)::text, sqlc.narg(expected_by)::timestamptz, sqlc.narg(latest_scan_at)::timestamptz)
 ON CONFLICT (order_id) DO UPDATE SET
+    step = CASE
+        WHEN lower(commerce.parcels.awb) <> lower(EXCLUDED.awb) THEN EXCLUDED.step
+        WHEN EXCLUDED.step = '' OR commerce.parcels.step = 'delivered' THEN commerce.parcels.step
+        WHEN commerce.parcels.latest_scan_at IS NOT NULL AND (EXCLUDED.latest_scan_at IS NULL OR EXCLUDED.latest_scan_at < commerce.parcels.latest_scan_at)
+            THEN commerce.parcels.step
+        ELSE EXCLUDED.step END,
+    expected_by = CASE WHEN lower(commerce.parcels.awb) <> lower(EXCLUDED.awb) THEN EXCLUDED.expected_by
+        ELSE coalesce(EXCLUDED.expected_by, commerce.parcels.expected_by) END,
+    latest_scan_at = CASE WHEN lower(commerce.parcels.awb) <> lower(EXCLUDED.awb) THEN EXCLUDED.latest_scan_at
+        ELSE greatest(commerce.parcels.latest_scan_at, EXCLUDED.latest_scan_at) END,
     awb = EXCLUDED.awb,
-    -- Delivered stays delivered: a late or resent older update never moves a parcel back.
-    step = CASE WHEN EXCLUDED.step = '' OR commerce.parcels.step = 'delivered' THEN commerce.parcels.step ELSE EXCLUDED.step END,
-    expected_by = coalesce(EXCLUDED.expected_by, commerce.parcels.expected_by),
     last_tracked_at = now(),
     updated_at = now();
 
 -- name: AddParcelEvent :exec
 -- One scan, once.
-INSERT INTO commerce.parcel_events (order_id, at, step, city, activity, sr_status)
-VALUES (sqlc.arg(order_id)::uuid, sqlc.arg(at)::timestamptz, sqlc.arg(step)::text, sqlc.arg(city)::text, sqlc.arg(activity)::text, sqlc.narg(sr_status)::int)
+INSERT INTO commerce.parcel_events (order_id, awb, at, step, city, activity, sr_status)
+VALUES (sqlc.arg(order_id)::uuid, sqlc.arg(awb)::text, sqlc.arg(at)::timestamptz, sqlc.arg(step)::text, sqlc.arg(city)::text, sqlc.arg(activity)::text, sqlc.narg(sr_status)::int)
 ON CONFLICT ON CONSTRAINT parcel_events_once DO NOTHING;
 
 -- name: ParcelsToCheck :many
@@ -51,12 +60,14 @@ FROM commerce.track_links t JOIN commerce.orders o ON o.id = t.order_id
 WHERE o.number = sqlc.arg(number)::text AND t.token = sqlc.arg(token)::text;
 
 -- name: ShopperParcel :one
--- Where the parcel is, as a shopper may see it: the step and the expected day.
-SELECT step, expected_by FROM commerce.parcels WHERE order_id = sqlc.arg(order_id)::uuid;
+-- Where the parcel is, as a shopper may see it: the step and the expected day, for the order's current tracking
+-- number only (a corrected number starts over).
+SELECT p.step, p.expected_by FROM commerce.parcels p JOIN commerce.orders o ON o.id = p.order_id
+WHERE p.order_id = sqlc.arg(order_id)::uuid AND lower(p.awb) = lower(o.awb);
 
 -- name: ShopperParcelEvents :many
 -- The parcel's scans a shopper may see: each step with its town and time, the newest first, no courier words.
-SELECT at, step, city FROM commerce.parcel_events
-WHERE order_id = sqlc.arg(order_id)::uuid AND step <> ''
-ORDER BY at DESC
+SELECT e.id, e.at, e.step, e.city FROM commerce.parcel_events e JOIN commerce.orders o ON o.id = e.order_id
+WHERE e.order_id = sqlc.arg(order_id)::uuid AND lower(e.awb) = lower(o.awb) AND e.step <> ''
+ORDER BY e.at DESC
 LIMIT 30;

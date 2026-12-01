@@ -320,6 +320,7 @@ type Parcel struct {
 
 // ParcelEvent is one step of the parcel on its way.
 type ParcelEvent struct {
+	ID   int64     `json:"id"`
 	At   time.Time `json:"at"`
 	Step string    `json:"step"`
 	City string    `json:"city"`
@@ -452,7 +453,7 @@ func (s PGStore) parcel(ctx context.Context, orderID pgtype.UUID) (*Parcel, erro
 	}
 	out := &Parcel{Step: p.Step, ExpectedBy: timeOrNil(p.ExpectedBy), Events: make([]ParcelEvent, 0, len(rows))}
 	for _, r := range rows {
-		out.Events = append(out.Events, ParcelEvent{At: r.At.Time, Step: r.Step, City: r.City})
+		out.Events = append(out.Events, ParcelEvent{ID: r.ID, At: r.At.Time, Step: r.Step, City: r.City})
 	}
 	return out, nil
 }

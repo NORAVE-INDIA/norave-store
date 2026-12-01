@@ -12,13 +12,14 @@ import (
 )
 
 const addParcelEvent = `-- name: AddParcelEvent :exec
-INSERT INTO commerce.parcel_events (order_id, at, step, city, activity, sr_status)
-VALUES ($1::uuid, $2::timestamptz, $3::text, $4::text, $5::text, $6::int)
+INSERT INTO commerce.parcel_events (order_id, awb, at, step, city, activity, sr_status)
+VALUES ($1::uuid, $2::text, $3::timestamptz, $4::text, $5::text, $6::text, $7::int)
 ON CONFLICT ON CONSTRAINT parcel_events_once DO NOTHING
 `
 
 type AddParcelEventParams struct {
 	OrderID  pgtype.UUID        `json:"order_id"`
+	Awb      string             `json:"awb"`
 	At       pgtype.Timestamptz `json:"at"`
 	Step     string             `json:"step"`
 	City     string             `json:"city"`
@@ -30,6 +31,7 @@ type AddParcelEventParams struct {
 func (q *Queries) AddParcelEvent(ctx context.Context, arg AddParcelEventParams) error {
 	_, err := q.db.Exec(ctx, addParcelEvent,
 		arg.OrderID,
+		arg.Awb,
 		arg.At,
 		arg.Step,
 		arg.City,
@@ -117,32 +119,43 @@ func (q *Queries) ParcelsToCheck(ctx context.Context, before pgtype.Timestamptz)
 }
 
 const saveParcel = `-- name: SaveParcel :exec
-INSERT INTO commerce.parcels (order_id, awb, step, expected_by)
-VALUES ($1::uuid, $2::text, $3::text, $4::timestamptz)
+INSERT INTO commerce.parcels (order_id, awb, step, expected_by, latest_scan_at)
+VALUES ($1::uuid, $2::text, $3::text, $4::timestamptz, $5::timestamptz)
 ON CONFLICT (order_id) DO UPDATE SET
+    step = CASE
+        WHEN lower(commerce.parcels.awb) <> lower(EXCLUDED.awb) THEN EXCLUDED.step
+        WHEN EXCLUDED.step = '' OR commerce.parcels.step = 'delivered' THEN commerce.parcels.step
+        WHEN commerce.parcels.latest_scan_at IS NOT NULL AND (EXCLUDED.latest_scan_at IS NULL OR EXCLUDED.latest_scan_at < commerce.parcels.latest_scan_at)
+            THEN commerce.parcels.step
+        ELSE EXCLUDED.step END,
+    expected_by = CASE WHEN lower(commerce.parcels.awb) <> lower(EXCLUDED.awb) THEN EXCLUDED.expected_by
+        ELSE coalesce(EXCLUDED.expected_by, commerce.parcels.expected_by) END,
+    latest_scan_at = CASE WHEN lower(commerce.parcels.awb) <> lower(EXCLUDED.awb) THEN EXCLUDED.latest_scan_at
+        ELSE greatest(commerce.parcels.latest_scan_at, EXCLUDED.latest_scan_at) END,
     awb = EXCLUDED.awb,
-    -- Delivered stays delivered: a late or resent older update never moves a parcel back.
-    step = CASE WHEN EXCLUDED.step = '' OR commerce.parcels.step = 'delivered' THEN commerce.parcels.step ELSE EXCLUDED.step END,
-    expected_by = coalesce(EXCLUDED.expected_by, commerce.parcels.expected_by),
     last_tracked_at = now(),
     updated_at = now()
 `
 
 type SaveParcelParams struct {
-	OrderID    pgtype.UUID        `json:"order_id"`
-	Awb        string             `json:"awb"`
-	Step       string             `json:"step"`
-	ExpectedBy pgtype.Timestamptz `json:"expected_by"`
+	OrderID      pgtype.UUID        `json:"order_id"`
+	Awb          string             `json:"awb"`
+	Step         string             `json:"step"`
+	ExpectedBy   pgtype.Timestamptz `json:"expected_by"`
+	LatestScanAt pgtype.Timestamptz `json:"latest_scan_at"`
 }
 
-// The parcel's latest step and expected day. An unknown step keeps the last known one. A number Shiprocket does not
-// know is saved with no step, so the hourly check moves on to the others.
+// The parcel's step and expected day. A step moves only with a newer scan than the last applied, so a late or resent
+// older update never moves the parcel back; delivered stays delivered. A new tracking number (corrected in Mission
+// Control) starts the parcel over. An unknown step keeps the last known one. A number Shiprocket does not know is
+// saved with no step, so the hourly check moves on to the others.
 func (q *Queries) SaveParcel(ctx context.Context, arg SaveParcelParams) error {
 	_, err := q.db.Exec(ctx, saveParcel,
 		arg.OrderID,
 		arg.Awb,
 		arg.Step,
 		arg.ExpectedBy,
+		arg.LatestScanAt,
 	)
 	return err
 }
@@ -164,7 +177,8 @@ func (q *Queries) SaveTrackLink(ctx context.Context, arg SaveTrackLinkParams) er
 }
 
 const shopperParcel = `-- name: ShopperParcel :one
-SELECT step, expected_by FROM commerce.parcels WHERE order_id = $1::uuid
+SELECT p.step, p.expected_by FROM commerce.parcels p JOIN commerce.orders o ON o.id = p.order_id
+WHERE p.order_id = $1::uuid AND lower(p.awb) = lower(o.awb)
 `
 
 type ShopperParcelRow struct {
@@ -172,7 +186,8 @@ type ShopperParcelRow struct {
 	ExpectedBy pgtype.Timestamptz `json:"expected_by"`
 }
 
-// Where the parcel is, as a shopper may see it: the step and the expected day.
+// Where the parcel is, as a shopper may see it: the step and the expected day, for the order's current tracking
+// number only (a corrected number starts over).
 func (q *Queries) ShopperParcel(ctx context.Context, orderID pgtype.UUID) (ShopperParcelRow, error) {
 	row := q.db.QueryRow(ctx, shopperParcel, orderID)
 	var i ShopperParcelRow
@@ -181,13 +196,14 @@ func (q *Queries) ShopperParcel(ctx context.Context, orderID pgtype.UUID) (Shopp
 }
 
 const shopperParcelEvents = `-- name: ShopperParcelEvents :many
-SELECT at, step, city FROM commerce.parcel_events
-WHERE order_id = $1::uuid AND step <> ''
-ORDER BY at DESC
+SELECT e.id, e.at, e.step, e.city FROM commerce.parcel_events e JOIN commerce.orders o ON o.id = e.order_id
+WHERE e.order_id = $1::uuid AND lower(e.awb) = lower(o.awb) AND e.step <> ''
+ORDER BY e.at DESC
 LIMIT 30
 `
 
 type ShopperParcelEventsRow struct {
+	ID   int64              `json:"id"`
 	At   pgtype.Timestamptz `json:"at"`
 	Step string             `json:"step"`
 	City string             `json:"city"`
@@ -203,7 +219,12 @@ func (q *Queries) ShopperParcelEvents(ctx context.Context, orderID pgtype.UUID) 
 	items := []ShopperParcelEventsRow{}
 	for rows.Next() {
 		var i ShopperParcelEventsRow
-		if err := rows.Scan(&i.At, &i.Step, &i.City); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.Step,
+			&i.City,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -109,7 +109,7 @@ export const orderPageSchema = orderLineSchema.extend({
     .object({
       step: z.string(),
       expected_by: z.string().nullable(),
-      events: z.array(z.object({ at: z.string(), step: z.string(), city: z.string() })),
+      events: z.array(z.object({ id: z.number(), at: z.string(), step: z.string(), city: z.string() })),
     })
     .optional(),
 });

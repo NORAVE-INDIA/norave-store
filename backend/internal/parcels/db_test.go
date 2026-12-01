@@ -83,14 +83,35 @@ func TestDBApply(t *testing.T) {
 		t.Errorf("the shopper's city is the town only: %q %v", city, err)
 	}
 	// Delivered stays delivered when an older update arrives late.
-	if _, err := s.Apply(ctx, Tracking{AWB: awb, Status: 7}); err != nil {
+	if _, err := s.Apply(ctx, Tracking{AWB: awb, Status: 7, Scans: []Scan{{At: day.Add(time.Hour), Activity: "Delivered", Location: "Pune", Status: 7}}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Apply(ctx, Tracking{AWB: awb, Status: 18}); err != nil {
+	if _, err := s.Apply(ctx, Tracking{AWB: awb, Status: 18, Scans: []Scan{{At: day.Add(2 * time.Hour), Activity: "Resent in transit", Location: "Delhi", Status: 18}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := mg.QueryRow(ctx, `SELECT step FROM commerce.parcels WHERE order_id = $1::uuid`, orderID).Scan(&step); err != nil || step != StepDelivered {
 		t.Errorf("a late older update must not undo delivered: %q %v", step, err)
+	}
+	// A late update with an older scan never moves the step back; a corrected tracking number starts over.
+	quietly := func(step string) string {
+		var got string
+		_ = mg.QueryRow(ctx, `SELECT step FROM commerce.parcels WHERE order_id = $1::uuid`, orderID).Scan(&got)
+		return got
+	}
+	if _, err := mg.Exec(ctx, `UPDATE commerce.orders SET awb = $2 WHERE id = $1::uuid`, orderID, awb+"N"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(ctx, Tracking{AWB: awb + "N", Status: 17, Scans: []Scan{{At: day, Activity: "Out for delivery", Location: "Noida", Status: 17}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := quietly(""); got != StepOutForDelivery {
+		t.Errorf("a corrected number starts over, not delivered: %q", got)
+	}
+	if _, err := s.Apply(ctx, Tracking{AWB: awb + "N", Status: 18, Scans: []Scan{{At: day.Add(-time.Hour), Activity: "In transit", Location: "Delhi", Status: 18}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := quietly(""); got != StepOutForDelivery {
+		t.Errorf("an older scan arriving late keeps the step: %q", got)
 	}
 	if ok, err := s.Apply(ctx, Tracking{AWB: "NOT-OURS-" + awb, Status: 7}); ok || err != nil {
 		t.Errorf("a number that is no order of ours is skipped quietly: %v %v", ok, err)

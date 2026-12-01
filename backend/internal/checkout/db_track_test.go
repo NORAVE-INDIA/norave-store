@@ -22,11 +22,14 @@ func TestDBTrackingLink(t *testing.T) {
 	  RETURNING id::text || ' ' || number`, customer, r.tag+"-trk@account.invalid")
 	_, _ = fmt.Sscan(row, &id, &number)
 	for _, q := range []string{
-		`INSERT INTO commerce.parcels (order_id, awb, step, expected_by) VALUES ($1::uuid, 'X', 'on_the_road', now() + interval '2 days')`,
-		`INSERT INTO commerce.parcel_events (order_id, at, step, city, activity, sr_status) VALUES
-		   ($1::uuid, now() - interval '1 day', 'left_us', 'Jaipur', 'Picked up', 42),
-		   ($1::uuid, now() - interval '2 hours', 'on_the_road', 'Delhi', 'Bag Received at Facility', 18),
-		   ($1::uuid, now() - interval '1 hour', '', '', 'System weight captured', NULL)`,
+		`INSERT INTO commerce.parcels (order_id, awb, step, expected_by) SELECT id, awb, 'on_the_road', now() + interval '2 days' FROM commerce.orders WHERE id = $1::uuid`,
+		`INSERT INTO commerce.parcel_events (order_id, awb, at, step, city, activity, sr_status) SELECT $1::uuid, o.awb, t.at, t.step, t.city, t.act, t.sr
+		   FROM commerce.orders o, (VALUES (now() - interval '1 day', 'left_us', 'Jaipur', 'Picked up', 42),
+		     (now() - interval '2 hours', 'on_the_road', 'Delhi', 'Bag Received at Facility', 18),
+		     (now() - interval '1 hour', '', '', 'System weight captured', NULL::int),
+		     (now() - interval '3 days', 'delivered', 'Pune', 'Earlier delivered scan', 7)) AS t(at, step, city, act, sr)
+		   WHERE o.id = $1::uuid`,
+		`INSERT INTO commerce.parcel_events (order_id, awb, at, step, city, activity) VALUES ($1::uuid, 'OLDNUMBER', now() - interval '4 days', 'delivered', 'Pune', 'Old parcel')`,
 	} {
 		if _, err := r.storeMg.Exec(ctx, q, id); err != nil {
 			t.Fatal(err)
@@ -52,8 +55,8 @@ func TestDBTrackingLink(t *testing.T) {
 	if err != nil || page.Number != number || page.Address != nil || page.Parcel == nil || page.Parcel.Step != "on_the_road" || page.Parcel.ExpectedBy == nil {
 		t.Fatalf("the link opens the order without its address: %+v %v", page, err)
 	}
-	if len(page.Parcel.Events) != 2 || page.Parcel.Events[0].City != "Delhi" || page.Parcel.Events[1].Step != "left_us" {
-		t.Errorf("steps newest first, scans without a step left out: %+v", page.Parcel.Events)
+	if len(page.Parcel.Events) != 3 || page.Parcel.Events[0].City != "Delhi" || page.Parcel.Events[1].Step != "left_us" {
+		t.Errorf("steps newest first, scans without a step and of an old number left out: %+v", page.Parcel.Events)
 	}
 	wrong := "A" + key[1:]
 	if key[0] == 'A' {

@@ -13,7 +13,7 @@ import (
 )
 
 func TestStepOf(t *testing.T) {
-	for status, want := range map[int]string{6: StepLeftUs, 42: StepLeftUs, 18: StepOnTheRoad, 38: StepOnTheRoad, 17: StepOutForDelivery,
+	for status, want := range map[int]string{23: StepAttention, 6: StepLeftUs, 42: StepLeftUs, 18: StepOnTheRoad, 38: StepOnTheRoad, 17: StepOutForDelivery,
 		7: StepDelivered, 21: StepAttention, 9: StepAttention, 12: StepAttention, 19: "", 0: "", 999: ""} {
 		if got := StepOf(status); got != want {
 			t.Errorf("StepOf(%d) = %q, want %q", status, got, want)
@@ -32,6 +32,10 @@ func TestCity(t *testing.T) {
 		"":                                        "",
 		"FC123 (Delhi)":                           "",
 		"new delhi":                               "New Delhi",
+		"Jaipur, Rajasthan, India":                "Jaipur",
+		",":                                       "",
+		"_":                                       "",
+		"()":                                      "",
 	} {
 		if got := City(in); got != want {
 			t.Errorf("City(%q) = %q, want %q", in, got, want)

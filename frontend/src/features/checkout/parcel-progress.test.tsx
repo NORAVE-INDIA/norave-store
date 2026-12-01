@@ -9,8 +9,8 @@ const parcel = {
   step: "on_the_road",
   expected_by: "2026-12-05T12:30:00Z",
   events: [
-    { at: "2026-12-03T08:53:00Z", step: "on_the_road", city: "Delhi" },
-    { at: "2026-12-02T10:02:00Z", step: "left_us", city: "Jaipur" },
+    { id: 2, at: "2026-12-03T08:53:00Z", step: "on_the_road", city: "Delhi" },
+    { id: 1, at: "2026-12-02T10:02:00Z", step: "left_us", city: "Jaipur" },
   ],
 };
 
@@ -36,6 +36,7 @@ describe("ParcelProgress", () => {
   it("a delay says we are looking into it, without an expected day", () => {
     render(<ParcelProgress parcel={{ ...parcel, step: "attention" }} delivered={false} />);
     expect(screen.getByText(/met a delay/)).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")[1]).toHaveAttribute("aria-current", "step"); // still shows On the road reached
     expect(screen.queryByText(/Expected by/)).not.toBeInTheDocument();
   });
 });

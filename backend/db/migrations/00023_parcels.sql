@@ -10,6 +10,8 @@ CREATE TABLE commerce.parcels (
     -- The step in our words: left_us, on_the_road, out_for_delivery, delivered, attention ("" until one is known).
     step            text NOT NULL DEFAULT '' CHECK (step IN ('', 'left_us', 'on_the_road', 'out_for_delivery', 'delivered', 'attention')),
     expected_by     timestamptz,
+    -- The newest scan time applied, so an older update arriving late never moves the step back.
+    latest_scan_at  timestamptz,
     last_tracked_at timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now()
 );
@@ -20,12 +22,14 @@ CREATE INDEX parcels_awb_idx ON commerce.parcels (awb);
 CREATE TABLE commerce.parcel_events (
     id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     order_id  uuid NOT NULL REFERENCES commerce.orders (id),
+    -- The tracking number the scan was for: after a corrected number, only the new parcel's scans are shown.
+    awb       text NOT NULL CHECK (length(awb) BETWEEN 1 AND 40),
     at        timestamptz NOT NULL,
     step      text NOT NULL CHECK (step IN ('', 'left_us', 'on_the_road', 'out_for_delivery', 'delivered', 'attention')),
     city      text NOT NULL DEFAULT '' CHECK (length(city) <= 80),
     activity  text NOT NULL DEFAULT '' CHECK (length(activity) <= 300),
     sr_status integer,
-    CONSTRAINT parcel_events_once UNIQUE (order_id, at, activity)
+    CONSTRAINT parcel_events_once UNIQUE (order_id, awb, at, activity)
 );
 CREATE INDEX parcel_events_order_idx ON commerce.parcel_events (order_id, at DESC);
 

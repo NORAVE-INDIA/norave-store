@@ -38,9 +38,11 @@ func StepOf(status int) string {
 		return StepOnTheRoad
 	case 17: // out for delivery
 		return StepOutForDelivery
-	case 7, 23, 26: // delivered, partly delivered, fulfilled
+	case 7, 26: // delivered, fulfilled
 		return StepDelivered
-	case 9, 10, 12, 14, 21, 24, 25, 39, 40, 41, 46, 75, 76, 77, 78: // returns to us, lost, damaged, undelivered, misrouted
+	// returns to us, lost, damaged, undelivered, misrouted, and partly delivered (never shown as delivered, and never
+	// enough for Mission Control to mark the order delivered)
+	case 9, 10, 12, 14, 21, 23, 24, 25, 39, 40, 41, 46, 75, 76, 77, 78:
 		return StepAttention
 	}
 	return ""
@@ -54,10 +56,18 @@ func City(location string) string {
 		return ""
 	}
 	var town string
-	if parts := strings.Split(l, ","); len(parts) >= 3 {
-		town = parts[1] // place code, town, state
-	} else {
-		town = strings.FieldsFunc(l, func(r rune) bool { return r == '_' || r == '(' || r == ',' || r == '/' })[0]
+	parts := strings.Split(l, ",")
+	switch {
+	case len(parts) >= 3 && !strings.EqualFold(strings.TrimSpace(parts[len(parts)-1]), "india"):
+		town = parts[1] // the courier's place code, the town, the state
+	case len(parts) >= 2:
+		town = parts[0] // the town, the state (and the country)
+	default:
+		fields := strings.FieldsFunc(l, func(r rune) bool { return r == '_' || r == '(' || r == ')' || r == ',' || r == '/' })
+		if len(fields) == 0 {
+			return ""
+		}
+		town = fields[0]
 	}
 	town = strings.TrimSpace(town)
 	if town == "" || strings.ContainsAny(town, "0123456789") {
@@ -164,7 +174,13 @@ func (s *Service) Apply(ctx context.Context, t Tracking) (bool, error) {
 	if t.ExpectedBy != nil {
 		expected = pgtype.Timestamptz{Time: *t.ExpectedBy, Valid: true}
 	}
-	if err := qt.SaveParcel(ctx, dbq.SaveParcelParams{OrderID: o.ID, Awb: t.AWB, Step: StepOf(t.Status), ExpectedBy: expected}); err != nil {
+	var latest pgtype.Timestamptz
+	for _, sc := range t.Scans {
+		if !latest.Valid || sc.At.After(latest.Time) {
+			latest = pgtype.Timestamptz{Time: sc.At, Valid: true}
+		}
+	}
+	if err := qt.SaveParcel(ctx, dbq.SaveParcelParams{OrderID: o.ID, Awb: t.AWB, Step: StepOf(t.Status), ExpectedBy: expected, LatestScanAt: latest}); err != nil {
 		return false, fmt.Errorf("save the parcel: %w", err)
 	}
 	for _, sc := range t.Scans {
@@ -173,7 +189,7 @@ func (s *Service) Apply(ctx context.Context, t Tracking) (bool, error) {
 			n := int32(sc.Status) //nolint:gosec // Shiprocket's status numbers are small
 			st = &n
 		}
-		if err := qt.AddParcelEvent(ctx, dbq.AddParcelEventParams{OrderID: o.ID, At: pgtype.Timestamptz{Time: sc.At, Valid: true},
+		if err := qt.AddParcelEvent(ctx, dbq.AddParcelEventParams{OrderID: o.ID, Awb: t.AWB, At: pgtype.Timestamptz{Time: sc.At, Valid: true},
 			Step: StepOf(sc.Status), City: City(sc.Location), Activity: sc.Activity, SrStatus: st}); err != nil {
 			return false, fmt.Errorf("save a scan: %w", err)
 		}

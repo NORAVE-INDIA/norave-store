@@ -11,7 +11,9 @@ type Parcel = NonNullable<OrderPage["parcel"]>;
  */
 export function ParcelProgress({ parcel, delivered }: { parcel: Parcel; delivered: boolean }) {
   const step = delivered ? "delivered" : parcel.step;
-  const reached = PARCEL_STEPS.findIndex((s) => s.key === step);
+  // A delay keeps the steps already reached: the bars show the newest real step, the note says what happened.
+  const shown = step === "attention" ? (parcel.events.find((e) => PARCEL_STEPS.some((s) => s.key === e.step))?.step ?? "") : step;
+  const reached = PARCEL_STEPS.findIndex((s) => s.key === shown);
   const expected = !delivered && parcel.expected_by && step !== "attention" ? formatInstantDay(parcel.expected_by) : "";
   return (
     <section aria-label="Where your parcel is" className="flex flex-col gap-6 border-t border-border pt-6">
@@ -39,7 +41,7 @@ export function ParcelProgress({ parcel, delivered }: { parcel: Parcel; delivere
       {parcel.events.length > 0 ? (
         <ol aria-label="Your parcel's journey" className="flex flex-col divide-y divide-border border-t border-border">
           {parcel.events.slice(0, 8).map((e) => (
-            <li key={`${e.at}-${e.step}-${e.city}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+            <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
               <span className="text-sm text-foreground">{[parcelStepLabel(e.step), e.city].filter(Boolean).join(", ")}</span>
               <time dateTime={e.at} className="text-xs text-muted-foreground tabular-nums">
                 {formatInstant(e.at)}
