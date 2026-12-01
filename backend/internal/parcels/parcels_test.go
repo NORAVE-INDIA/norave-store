@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -74,7 +75,7 @@ func TestClient(t *testing.T) {
 		switch r.URL.Path {
 		case "/auth/login":
 			n := logins.Add(1)
-			_, _ = io.WriteString(w, `{"token":"t`+string(rune('0'+n))+`"}`)
+			_, _ = io.WriteString(w, `{"token":"t`+strconv.Itoa(int(n))+`"}`)
 		case "/courier/track/awbs":
 			if tracks.Add(1) == 2 && r.Header.Get("Authorization") == "Bearer t1" {
 				w.WriteHeader(http.StatusUnauthorized) // the first token has run out
