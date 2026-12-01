@@ -4,11 +4,12 @@ import { z } from "zod";
 
 import { callAccount, keepSession } from "@/lib/account-server";
 import { FLOW_COOKIE, problemOf, TOKEN } from "@/lib/api/account";
+import { storeUrl } from "@/lib/store-url";
 
 const finishedSchema = z.object({ token: z.string().regex(TOKEN), next: z.string(), is_new: z.boolean() });
 
 function signInPage(request: NextRequest, problem: string) {
-  const u = new URL("/sign-in", request.nextUrl);
+  const u = storeUrl("/sign-in", request);
   u.searchParams.set("error", problem);
   const to = NextResponse.redirect(u, 303);
   to.headers.set("cache-control", "no-store");
@@ -39,12 +40,12 @@ export async function GET(request: NextRequest) {
   const done = finishedSchema.safeParse(res.body);
   if (!done.success) return signInPage(request, "unknown");
   await keepSession(done.data.token);
-  const to = new URL("/", request.nextUrl);
+  const to = storeUrl("/", request);
   if (done.data.is_new) {
     to.pathname = "/account/welcome";
     if (done.data.next !== "/") to.searchParams.set("next", done.data.next);
   } else {
-    const back = new URL(done.data.next, request.nextUrl);
+    const back = storeUrl(done.data.next, request);
     to.pathname = back.pathname;
     to.search = back.search;
   }

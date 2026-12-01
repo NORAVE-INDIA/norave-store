@@ -6,12 +6,13 @@ import { callAccount } from "@/lib/account-server";
 import { cookieBase } from "@/lib/analytics/ids";
 import { FLOW_COOKIE, FLOW_S, isGoogle, safeNext } from "@/lib/api/account";
 import { inAppBrowser } from "@/lib/in-app-browser";
+import { storeUrl } from "@/lib/store-url";
 
 const startSchema = z.object({ url: z.url(), flow: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
 
 /** Back to the sign in page with a problem named, keeping where the shopper wanted to go. */
 function backToSignIn(request: NextRequest, problem: string, next: string) {
-  const u = new URL("/sign-in", request.nextUrl);
+  const u = storeUrl("/sign-in", request);
   if (problem) u.searchParams.set("error", problem);
   if (next !== "/") u.searchParams.set("next", next);
   return NextResponse.redirect(u, 303);

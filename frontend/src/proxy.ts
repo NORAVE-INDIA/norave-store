@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
 import { findRedirect, safeTarget, type Redirect } from "@/lib/seo/redirects";
+import { storeUrl } from "@/lib/store-url";
 
 /** Where a missing page is sent. No route has this name, so Next answers its real 404 page with a 404 status. */
 const MISSING_PATH = "/page-not-found";
@@ -84,7 +85,7 @@ export async function proxy(request: NextRequest) {
   if (read && !OWN_PATHS.test(request.nextUrl.pathname)) {
     const to = findRedirect(request.nextUrl.pathname, await redirects());
     if (to) {
-      const target = new URL(to, request.url);
+      const target = storeUrl(to, request);
       // Campaign and tracking details travel on to a page on this store.
       if (to.startsWith("/") && !target.search) target.search = request.nextUrl.search;
       return NextResponse.redirect(target, 308);
