@@ -12,7 +12,7 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 }
 
 func TestOrderEmailWords(t *testing.T) {
-	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}, Courier: "Shiprocket", Tracking: "SR123456", Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}, Tracking: "SR123456", Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
 
 	t.Run("every kind has default words", func(t *testing.T) {
 		for _, k := range []string{MailPaid, MailUnfilled, MailCancelled, MailShipped, MailTracking, MailDelivered, MailAddress, MailNewDate} {
@@ -23,12 +23,12 @@ func TestOrderEmailWords(t *testing.T) {
 	})
 
 	t.Run("published words are used, with Markdown", func(t *testing.T) {
-		site := []byte(`{"emails":{"order_shipped":{"subject":"Packed and gone: {order_number}","body":"**Off it goes.**\n\nWith {courier}, number {tracking}. See [our care guide](https://norave.in/care).\n\n<script>alert(1)</script>"}}}`)
+		site := []byte(`{"emails":{"order_shipped":{"subject":"Packed and gone: {order_number}","body":"**Off it goes.**\n\nNumber {tracking}. See [our care guide](https://norave.in/care).\n\n<script>alert(1)</script>"}}}`)
 		l := letterFrom(context.Background(), "a@b.test", o, MailShipped, "https://norave.in", publishedWords(site, MailShipped))
 		if l.Subject != "Packed and gone: NRV-1001" {
 			t.Fatalf("subject %q", l.Subject)
 		}
-		for _, want := range []string{"<strong>Off it goes.</strong>", "With Shiprocket, number SR123456.", `href="https://norave.in/care"`} {
+		for _, want := range []string{"<strong>Off it goes.</strong>", "Number SR123456.", `href="https://norave.in/care"`} {
 			if !strings.Contains(l.HTML, want) {
 				t.Errorf("html lacks %q:\n%s", want, l.HTML)
 			}
@@ -105,11 +105,18 @@ func TestOrderEmailWords(t *testing.T) {
 		}
 	})
 
-	t.Run("a missing courier and day still read well", func(t *testing.T) {
-		bare := o
-		bare.Courier = ""
-		if l := orderLetter("a@b.test", bare, MailShipped, ""); !strings.Contains(l.Text, "is with our courier, tracking number SR123456.") {
+	t.Run("the courier is never named, and a missing day still reads well", func(t *testing.T) {
+		for _, k := range []string{MailPaid, MailShipped, MailTracking} {
+			if l := orderLetter("a@b.test", o, k, ""); strings.Contains(l.HTML, "Shiprocket") || strings.Contains(strings.ToLower(l.Text), "courier") {
+				t.Errorf("%s names the courier:\n%s", k, l.Text)
+			}
+		}
+		if l := orderLetter("a@b.test", o, MailShipped, ""); !strings.Contains(l.Text, "Tracking number: SR123456") || strings.Count(l.Text, "SR123456") != 1 {
 			t.Fatalf("shipped:\n%s", l.Text)
+		}
+		old := publishedWords([]byte(`{"emails":{"shipped":{"subject":"On its way","body":"With {courier}, number {tracking}."}}}`), MailShipped)
+		if l := letterFrom(context.Background(), "a@b.test", o, MailShipped, "", old); strings.Contains(l.HTML, "Shiprocket") {
+			t.Error("older words naming the courier fall back to the default")
 		}
 		if l := orderLetter("a@b.test", o, MailDelivered, ""); strings.Contains(l.Text, "arrived on .") {
 			t.Fatalf("delivered:\n%s", l.Text)

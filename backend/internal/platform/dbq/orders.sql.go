@@ -78,11 +78,16 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(o.ship_name, '')::text AS ship_name, coalesce(o.ship_line1, '')::text AS ship_line1,
        coalesce(o.ship_line2, '')::text AS ship_line2, coalesce(o.ship_landmark, '')::text AS ship_landmark,
        coalesce(o.ship_city, '')::text AS ship_city, coalesce(o.ship_state_code, '')::text AS ship_state_code,
-       coalesce(o.ship_pincode, '')::text AS ship_pincode, coalesce(o.courier, '')::text AS courier,
-       coalesce(o.awb, '')::text AS awb, coalesce(o.track_url, '')::text AS track_url, o.shipped_at, o.delivered_at,
+       coalesce(o.ship_pincode, '')::text AS ship_pincode, 
+       coalesce(o.awb, '')::text AS awb, o.shipped_at, o.delivered_at,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
-       coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number
+       coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
+       coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on, coalesce(rv.amount_paise, 0)::bigint AS receipt_paise,
+       coalesce(fv.number, '')::text AS refund_voucher_number, fv.issued_on AS refund_voucher_on,
+       coalesce(fv.amount_paise, 0)::bigint AS refund_voucher_paise
 FROM commerce.orders o
+LEFT JOIN commerce.vouchers rv ON rv.order_id = o.id AND rv.kind = 'receipt'
+LEFT JOIN commerce.vouchers fv ON fv.order_id = o.id AND fv.kind = 'refund'
 WHERE o.number = $1::text
   AND (o.customer_id = $2::uuid OR lower(o.email::text) = lower($3::text))
   AND (o.paid_at IS NOT NULL OR EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured'))
@@ -95,28 +100,32 @@ type OrderForShopperParams struct {
 }
 
 type OrderForShopperRow struct {
-	ID            pgtype.UUID        `json:"id"`
-	Number        string             `json:"number"`
-	Status        string             `json:"status"`
-	SubtotalPaise int64              `json:"subtotal_paise"`
-	ShippingPaise int64              `json:"shipping_paise"`
-	TotalPaise    int64              `json:"total_paise"`
-	IsTest        bool               `json:"is_test"`
-	PlacedAt      pgtype.Timestamptz `json:"placed_at"`
-	ShipName      string             `json:"ship_name"`
-	ShipLine1     string             `json:"ship_line1"`
-	ShipLine2     string             `json:"ship_line2"`
-	ShipLandmark  string             `json:"ship_landmark"`
-	ShipCity      string             `json:"ship_city"`
-	ShipStateCode string             `json:"ship_state_code"`
-	ShipPincode   string             `json:"ship_pincode"`
-	Courier       string             `json:"courier"`
-	Awb           string             `json:"awb"`
-	TrackUrl      string             `json:"track_url"`
-	ShippedAt     pgtype.Timestamptz `json:"shipped_at"`
-	DeliveredAt   pgtype.Timestamptz `json:"delivered_at"`
-	Refund        string             `json:"refund"`
-	InvoiceNumber string             `json:"invoice_number"`
+	ID                  pgtype.UUID        `json:"id"`
+	Number              string             `json:"number"`
+	Status              string             `json:"status"`
+	SubtotalPaise       int64              `json:"subtotal_paise"`
+	ShippingPaise       int64              `json:"shipping_paise"`
+	TotalPaise          int64              `json:"total_paise"`
+	IsTest              bool               `json:"is_test"`
+	PlacedAt            pgtype.Timestamptz `json:"placed_at"`
+	ShipName            string             `json:"ship_name"`
+	ShipLine1           string             `json:"ship_line1"`
+	ShipLine2           string             `json:"ship_line2"`
+	ShipLandmark        string             `json:"ship_landmark"`
+	ShipCity            string             `json:"ship_city"`
+	ShipStateCode       string             `json:"ship_state_code"`
+	ShipPincode         string             `json:"ship_pincode"`
+	Awb                 string             `json:"awb"`
+	ShippedAt           pgtype.Timestamptz `json:"shipped_at"`
+	DeliveredAt         pgtype.Timestamptz `json:"delivered_at"`
+	Refund              string             `json:"refund"`
+	InvoiceNumber       string             `json:"invoice_number"`
+	ReceiptNumber       string             `json:"receipt_number"`
+	ReceiptOn           pgtype.Date        `json:"receipt_on"`
+	ReceiptPaise        int64              `json:"receipt_paise"`
+	RefundVoucherNumber string             `json:"refund_voucher_number"`
+	RefundVoucherOn     pgtype.Date        `json:"refund_voucher_on"`
+	RefundVoucherPaise  int64              `json:"refund_voucher_paise"`
 }
 
 // One order by number, for its owner (customer_id) or for Track your order (the email it was placed with).
@@ -139,13 +148,17 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.ShipCity,
 		&i.ShipStateCode,
 		&i.ShipPincode,
-		&i.Courier,
 		&i.Awb,
-		&i.TrackUrl,
 		&i.ShippedAt,
 		&i.DeliveredAt,
 		&i.Refund,
 		&i.InvoiceNumber,
+		&i.ReceiptNumber,
+		&i.ReceiptOn,
+		&i.ReceiptPaise,
+		&i.RefundVoucherNumber,
+		&i.RefundVoucherOn,
+		&i.RefundVoucherPaise,
 	)
 	return i, err
 }
@@ -238,6 +251,43 @@ func (q *Queries) OrderMailHead(ctx context.Context, id pgtype.UUID) (OrderMailH
 	row := q.db.QueryRow(ctx, orderMailHead, id)
 	var i OrderMailHeadRow
 	err := row.Scan(&i.Number, &i.Email)
+	return i, err
+}
+
+const sellerForMail = `-- name: SellerForMail :one
+SELECT legal_name, trade_name, gstin, state_code, address_line1, address_line2, city, pincode, signatory_name, signatory_title
+FROM content_public.seller_v1
+`
+
+type SellerForMailRow struct {
+	LegalName      *string `json:"legal_name"`
+	TradeName      *string `json:"trade_name"`
+	Gstin          *string `json:"gstin"`
+	StateCode      *string `json:"state_code"`
+	AddressLine1   *string `json:"address_line1"`
+	AddressLine2   *string `json:"address_line2"`
+	City           *string `json:"city"`
+	Pincode        *string `json:"pincode"`
+	SignatoryName  *string `json:"signatory_name"`
+	SignatoryTitle *string `json:"signatory_title"`
+}
+
+// The seller as a receipt or refund voucher names it (13c-4), from Mission Control's newest Seller details.
+func (q *Queries) SellerForMail(ctx context.Context) (SellerForMailRow, error) {
+	row := q.db.QueryRow(ctx, sellerForMail)
+	var i SellerForMailRow
+	err := row.Scan(
+		&i.LegalName,
+		&i.TradeName,
+		&i.Gstin,
+		&i.StateCode,
+		&i.AddressLine1,
+		&i.AddressLine2,
+		&i.City,
+		&i.Pincode,
+		&i.SignatoryName,
+		&i.SignatoryTitle,
+	)
 	return i, err
 }
 

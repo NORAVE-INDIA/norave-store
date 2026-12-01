@@ -16,3 +16,12 @@ export function formatInstantDay(iso: string): string {
   if (Number.isNaN(t)) return "";
   return DAY_IST.format(t).replace("Sept", "Sep");
 }
+
+const TIME_IST = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+
+/** A moment as its day and time in IST, 12 hour with uppercase AM/PM: 3 Dec 2026, 2:23 PM. Empty when not a time. */
+export function formatInstant(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  return `${formatInstantDay(iso)}, ${TIME_IST.format(t).replace(/\s?(am|pm)$/i, (m) => ` ${m.trim().toUpperCase()}`)}`;
+}

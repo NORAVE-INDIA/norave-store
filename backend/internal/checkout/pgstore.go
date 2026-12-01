@@ -439,6 +439,10 @@ func (s PGStore) MarkPaid(ctx context.Context, c Capture) (PaidResult, error) {
 			}
 			return fmt.Errorf("mark order paid: %w", err)
 		}
+		// The receipt for the money (Rule 50), numbered in the same save; a test order takes none.
+		if _, err := q.IssueVoucher(ctx, dbq.IssueVoucherParams{OrderID: p.OrderID, Kind: "receipt", AmountPaise: p.AmountPaise}); err != nil {
+			return fmt.Errorf("number the receipt: %w", err)
+		}
 		lines, err := q.PaidStepLines(ctx, p.OrderID)
 		if err != nil {
 			return fmt.Errorf("read pre-order lines: %w", err)
@@ -584,6 +588,10 @@ func (s PGStore) StartRefund(ctx context.Context, orderID, paymentID string, amo
 			Reason: reason, Actor: actor})
 		if err == nil {
 			out = RefundRow{ID: idOf(id), Status: "pending", Created: true}
+			// The refund voucher (Rule 51) against the order's receipt, in the same save; none without a receipt.
+			if _, err := q.IssueVoucher(ctx, dbq.IssueVoucherParams{OrderID: uid(orderID), Kind: "refund", AmountPaise: amount}); err != nil {
+				return fmt.Errorf("number the refund voucher: %w", err)
+			}
 			return nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {

@@ -98,15 +98,35 @@ export const orderPageSchema = orderLineSchema.extend({
   address: z
     .object({ name: z.string(), line1: z.string(), line2: z.string(), landmark: z.string(), city: z.string(), state: z.string(), pincode: z.string() })
     .optional(),
-  courier: z.string(),
+  // The courier is never named to a shopper and its site never linked (TRACKING-PAGE-PLAN.md): only the number.
   tracking_number: z.string(),
-  // The courier's tracking page for this parcel, kept when it left us; empty when the courier has none.
-  tracking_url: z.string().default(""),
   shipped_at: z.string().nullable().default(null),
   delivered_at: z.string().nullable().default(null),
   // The tax invoice's number once the order is packed; only its owner is told.
   invoice_number: z.string().optional(),
+  // Where the parcel is, once it has been scanned, in NORAVÉ's own steps (TRACKING-PAGE-PLAN.md).
+  parcel: z
+    .object({
+      step: z.string(),
+      expected_by: z.string().nullable(),
+      events: z.array(z.object({ id: z.number(), at: z.string(), step: z.string(), city: z.string() })),
+    })
+    .optional(),
 });
+
+/** The parcel's steps a shopper follows, in order. Needs attention is shown on its own, not as a step. */
+export const PARCEL_STEPS = [
+  { key: "left_us", label: "Left us" },
+  { key: "on_the_road", label: "On the road" },
+  { key: "out_for_delivery", label: "Out for delivery" },
+  { key: "delivered", label: "Delivered" },
+] as const;
+
+/** A parcel step in the shopper's words. */
+export function parcelStepLabel(step: string): string {
+  if (step === "attention") return "A delay";
+  return PARCEL_STEPS.find((s) => s.key === step)?.label ?? "";
+}
 export type OrderPage = z.infer<typeof orderPageSchema>;
 
 /** An order number as printed, for example NRV-1001. */
