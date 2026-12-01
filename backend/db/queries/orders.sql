@@ -18,11 +18,16 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(o.ship_name, '')::text AS ship_name, coalesce(o.ship_line1, '')::text AS ship_line1,
        coalesce(o.ship_line2, '')::text AS ship_line2, coalesce(o.ship_landmark, '')::text AS ship_landmark,
        coalesce(o.ship_city, '')::text AS ship_city, coalesce(o.ship_state_code, '')::text AS ship_state_code,
-       coalesce(o.ship_pincode, '')::text AS ship_pincode, coalesce(o.courier, '')::text AS courier,
-       coalesce(o.awb, '')::text AS awb, coalesce(o.track_url, '')::text AS track_url, o.shipped_at, o.delivered_at,
+       coalesce(o.ship_pincode, '')::text AS ship_pincode, 
+       coalesce(o.awb, '')::text AS awb, o.shipped_at, o.delivered_at,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
-       coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number
+       coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
+       coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on, coalesce(rv.amount_paise, 0)::bigint AS receipt_paise,
+       coalesce(fv.number, '')::text AS refund_voucher_number, fv.issued_on AS refund_voucher_on,
+       coalesce(fv.amount_paise, 0)::bigint AS refund_voucher_paise
 FROM commerce.orders o
+LEFT JOIN commerce.vouchers rv ON rv.order_id = o.id AND rv.kind = 'receipt'
+LEFT JOIN commerce.vouchers fv ON fv.order_id = o.id AND fv.kind = 'refund'
 WHERE o.number = sqlc.arg(number)::text
   AND (o.customer_id = sqlc.narg(customer_id)::uuid OR lower(o.email::text) = lower(sqlc.narg(email)::text))
   AND (o.paid_at IS NOT NULL OR EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured'));
@@ -77,3 +82,8 @@ SELECT v.number, v.pdf
 FROM content_public.order_invoices_v1 v
 JOIN commerce.orders o ON o.number = v.order_number
 WHERE o.id = sqlc.arg(id)::uuid AND NOT o.is_test;
+
+-- name: SellerForMail :one
+-- The seller as a receipt or refund voucher names it (13c-4), from Mission Control's newest Seller details.
+SELECT legal_name, trade_name, gstin, state_code, address_line1, address_line2, city, pincode, signatory_name, signatory_title
+FROM content_public.seller_v1;

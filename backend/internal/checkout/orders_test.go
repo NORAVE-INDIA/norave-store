@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -111,18 +112,28 @@ func TestOrderLetter(t *testing.T) {
 // The emails Mission Control's pack and dispatch ask for (S10a1-1).
 func TestFulfilmentLetters(t *testing.T) {
 	day := time.Date(2026, 11, 21, 20, 0, 0, 0, time.UTC) // 22 Nov 1:30 AM IST
-	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Total: 149900}, Courier: "Delhivery", Tracking: "AWB123456",
-		TrackURL: "https://track.example/AWB123456?a=1&b=2", DeliveredAt: &day,
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Total: 149900}, Tracking: "AWB123456", DeliveredAt: &day,
 		Lines: []OrderPiece{{Name: "Classic Leather Belt", Size: "M", Quantity: 1, Total: 149900}}}
-	l := orderLetter("a@b.test", o, MailShipped, "https://norave.in")
-	if l.Subject != "Your order NRV-1001 is on its way" || !strings.Contains(l.Text, "with Delhivery, tracking number AWB123456") ||
-		!strings.Contains(l.Text, "Track your parcel: https://track.example/AWB123456?a=1&b=2") || !strings.Contains(l.HTML, `href="https://track.example/AWB123456?a=1&amp;b=2"`) {
-		t.Fatalf("shipped letter wrong:\n%s\n%s", l.Text, l.HTML)
+	// Every shopper link leads to NORAVÉ's own order page, never a courier's site (TRACKING-PAGE-PLAN.md).
+	for _, k := range []string{MailShipped, MailTracking} {
+		l := orderLetter("a@b.test", o, k, "https://norave.in")
+		if !strings.Contains(l.Text, "Tracking number: AWB123456") || !strings.Contains(l.Text, "Track your order: https://norave.in/orders/NRV-1001") ||
+			!strings.Contains(l.HTML, `href="https://norave.in/orders/NRV-1001"`) {
+			t.Fatalf("%s letter wrong:\n%s\n%s", k, l.Text, l.HTML)
+		}
 	}
-	noLink := o
-	noLink.TrackURL = ""
-	if l := orderLetter("a@b.test", noLink, MailTracking, "https://norave.in"); !strings.Contains(l.Text, "See your order: https://norave.in/orders/NRV-1001") {
-		t.Fatalf("a courier without a tracking address links to the order:\n%s", l.Text)
+	keyed := o
+	keyed.TrackKey = "k3yk3yk3yk3yk3yk3yk3yk3yk3yk3yk3"
+	if l := orderLetter("a@b.test", keyed, MailShipped, "https://norave.in"); !strings.Contains(l.HTML, `href="https://norave.in/track/NRV-1001?k=k3yk3yk3yk3yk3yk3yk3yk3yk3yk3yk3"`) {
+		t.Fatalf("with a tracking key the button opens our tracking page:\n%s", l.HTML)
+	}
+	if l := orderLetter("a@b.test", o, MailShipped, "https://norave.in"); l.Subject != "Your order NRV-1001 is on its way" {
+		t.Fatalf("shipped subject %q", l.Subject)
+	}
+	// What the store tells a shopper about an order never names the courier or links to its site.
+	raw, _ := json.Marshal(o)
+	if strings.Contains(string(raw), "courier") || strings.Contains(string(raw), "tracking_url") {
+		t.Fatalf("a shopper's order carries the courier: %s", raw)
 	}
 	moved := o
 	moved.Address = &ShipTo{Name: "Test Shopper", Line1: "12 New Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}
