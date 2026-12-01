@@ -44,6 +44,9 @@ func TestOrderEmailVouchers(t *testing.T) {
 		if strings.Contains(l.HTML, "Receipt voucher number") {
 			t.Error("the refund email is not a receipt")
 		}
+		if strings.Count(l.HTML, "RFD-26-27-00001") != 1 {
+			t.Error("the refund voucher number is said once, in its block")
+		}
 	})
 
 	t.Run("no seller details: the number stays, the block goes", func(t *testing.T) {

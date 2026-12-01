@@ -115,7 +115,7 @@ func TestFulfilmentLetters(t *testing.T) {
 		TrackURL: "https://track.example/AWB123456?a=1&b=2", DeliveredAt: &day,
 		Lines: []OrderPiece{{Name: "Classic Leather Belt", Size: "M", Quantity: 1, Total: 149900}}}
 	l := orderLetter("a@b.test", o, MailShipped, "https://norave.in")
-	if l.Subject != "Your order NRV-1001 is on its way" || !strings.Contains(l.Text, "Its tracking number is AWB123456") || strings.Contains(l.HTML, "Delhivery") ||
+	if l.Subject != "Your order NRV-1001 is on its way" || !strings.Contains(l.Text, "Tracking number: AWB123456") || strings.Contains(l.HTML, "Delhivery") ||
 		!strings.Contains(l.Text, "Track your parcel: https://track.example/AWB123456?a=1&b=2") || !strings.Contains(l.HTML, `href="https://track.example/AWB123456?a=1&amp;b=2"`) {
 		t.Fatalf("shipped letter wrong:\n%s\n%s", l.Text, l.HTML)
 	}

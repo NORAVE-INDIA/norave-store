@@ -111,7 +111,7 @@ func TestOrderEmailWords(t *testing.T) {
 				t.Errorf("%s names the courier:\n%s", k, l.Text)
 			}
 		}
-		if l := orderLetter("a@b.test", o, MailShipped, ""); !strings.Contains(l.Text, "Its tracking number is SR123456") {
+		if l := orderLetter("a@b.test", o, MailShipped, ""); !strings.Contains(l.Text, "Tracking number: SR123456") || strings.Count(l.Text, "SR123456") != 1 {
 			t.Fatalf("shipped:\n%s", l.Text)
 		}
 		old := publishedWords([]byte(`{"emails":{"shipped":{"subject":"On its way","body":"With {courier}, number {tracking}."}}}`), MailShipped)

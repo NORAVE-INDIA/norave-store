@@ -230,13 +230,14 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	if kind == MailShipped && o.Invoice != "" {
 		facts = append(facts, [2]string{"Invoice attached", o.Invoice})
 	}
-	if kind == MailPaid && o.Receipt != nil {
+	voucherTitle, voucher := voucherRows(o, kind, w.Seller)
+	// The voucher's number sits in the facts only when its block below cannot be shown, so it is never said twice.
+	if voucher == nil && kind == MailPaid && o.Receipt != nil {
 		facts = append(facts, [2]string{"Receipt", o.Receipt.Number})
 	}
-	if kind == MailCancelled && o.RefundVoucher != nil {
+	if voucher == nil && kind == MailCancelled && o.RefundVoucher != nil {
 		facts = append(facts, [2]string{"Refund voucher", o.RefundVoucher.Number})
 	}
-	voucherTitle, voucher := voucherRows(o, kind, w.Seller)
 
 	type piece struct{ name, details, total string }
 	pieces := make([]piece, 0, len(o.Lines))
@@ -319,8 +320,14 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	// The facts.
 	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 40px">`)
 	for _, f := range facts {
+		// Numbers and codes go in the sans, whose figures stand level; the serif's old style figures make a code
+		// like RCT-26-27-00001 rise and fall. The day reads as words, so it keeps the serif.
+		face := sans + `font-size:14px;letter-spacing:0.03em;`
+		if f[0] == "Placed" {
+			face = serif + `font-size:15px;`
+		}
 		b.WriteString(`<tr><td style="padding:13px 0;` + rule + label + `">` + esc(f[0]) + `</td>` +
-			`<td align="right" style="padding:13px 0;` + rule + serif + `font-size:15px;` + ink + `">` + esc(f[1]) + `</td></tr>`)
+			`<td align="right" style="padding:13px 0;` + rule + face + ink + `">` + esc(f[1]) + `</td></tr>`)
 	}
 	b.WriteString(`<tr><td colspan="2" style="` + rule + `font-size:0;line-height:0">&nbsp;</td></tr></table>`)
 
