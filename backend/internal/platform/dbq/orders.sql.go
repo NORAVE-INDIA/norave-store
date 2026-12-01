@@ -80,7 +80,8 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(o.ship_city, '')::text AS ship_city, coalesce(o.ship_state_code, '')::text AS ship_state_code,
        coalesce(o.ship_pincode, '')::text AS ship_pincode, coalesce(o.courier, '')::text AS courier,
        coalesce(o.awb, '')::text AS awb, coalesce(o.track_url, '')::text AS track_url, o.shipped_at, o.delivered_at,
-       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund
+       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
+       coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number
 FROM commerce.orders o
 WHERE o.number = $1::text
   AND (o.customer_id = $2::uuid OR lower(o.email::text) = lower($3::text))
@@ -115,6 +116,7 @@ type OrderForShopperRow struct {
 	ShippedAt     pgtype.Timestamptz `json:"shipped_at"`
 	DeliveredAt   pgtype.Timestamptz `json:"delivered_at"`
 	Refund        string             `json:"refund"`
+	InvoiceNumber string             `json:"invoice_number"`
 }
 
 // One order by number, for its owner (customer_id) or for Track your order (the email it was placed with).
@@ -143,7 +145,28 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.ShippedAt,
 		&i.DeliveredAt,
 		&i.Refund,
+		&i.InvoiceNumber,
 	)
+	return i, err
+}
+
+const orderInvoiceCopy = `-- name: OrderInvoiceCopy :one
+SELECT v.number, v.pdf
+FROM content_public.order_invoices_v1 v
+JOIN commerce.orders o ON o.number = v.order_number
+WHERE o.id = $1::uuid AND NOT o.is_test
+`
+
+type OrderInvoiceCopyRow struct {
+	Number *string `json:"number"`
+	Pdf    []byte  `json:"pdf"`
+}
+
+// The order's tax invoice for the On its way email (13c-3). No row: there is none to attach.
+func (q *Queries) OrderInvoiceCopy(ctx context.Context, id pgtype.UUID) (OrderInvoiceCopyRow, error) {
+	row := q.db.QueryRow(ctx, orderInvoiceCopy, id)
+	var i OrderInvoiceCopyRow
+	err := row.Scan(&i.Number, &i.Pdf)
 	return i, err
 }
 
@@ -215,6 +238,32 @@ func (q *Queries) OrderMailHead(ctx context.Context, id pgtype.UUID) (OrderMailH
 	row := q.db.QueryRow(ctx, orderMailHead, id)
 	var i OrderMailHeadRow
 	err := row.Scan(&i.Number, &i.Email)
+	return i, err
+}
+
+const shopperInvoice = `-- name: ShopperInvoice :one
+SELECT v.number, v.pdf
+FROM content_public.order_invoices_v1 v
+JOIN commerce.orders o ON o.number = v.order_number
+WHERE o.number = $1::text AND o.customer_id = $2::uuid AND NOT o.is_test
+`
+
+type ShopperInvoiceParams struct {
+	Number     string      `json:"number"`
+	CustomerID pgtype.UUID `json:"customer_id"`
+}
+
+type ShopperInvoiceRow struct {
+	Number *string `json:"number"`
+	Pdf    []byte  `json:"pdf"`
+}
+
+// The tax invoice of one of the shopper's own orders (13c-3), as Mission Control printed it when the order was packed.
+// No row: not packed yet, a test order, or the invoice was cancelled.
+func (q *Queries) ShopperInvoice(ctx context.Context, arg ShopperInvoiceParams) (ShopperInvoiceRow, error) {
+	row := q.db.QueryRow(ctx, shopperInvoice, arg.Number, arg.CustomerID)
+	var i ShopperInvoiceRow
+	err := row.Scan(&i.Number, &i.Pdf)
 	return i, err
 }
 

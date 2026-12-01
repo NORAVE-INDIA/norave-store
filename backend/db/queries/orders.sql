@@ -20,7 +20,8 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(o.ship_city, '')::text AS ship_city, coalesce(o.ship_state_code, '')::text AS ship_state_code,
        coalesce(o.ship_pincode, '')::text AS ship_pincode, coalesce(o.courier, '')::text AS courier,
        coalesce(o.awb, '')::text AS awb, coalesce(o.track_url, '')::text AS track_url, o.shipped_at, o.delivered_at,
-       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund
+       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
+       coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number
 FROM commerce.orders o
 WHERE o.number = sqlc.arg(number)::text
   AND (o.customer_id = sqlc.narg(customer_id)::uuid OR lower(o.email::text) = lower(sqlc.narg(email)::text))
@@ -61,3 +62,18 @@ WHERE e.status = 'failed' AND e.at < sqlc.arg(before)::timestamptz
        FROM commerce.order_emails f WHERE f.order_id = e.order_id AND f.kind = e.kind AND f.status = 'failed')
 ORDER BY e.at
 LIMIT 20;
+
+-- name: ShopperInvoice :one
+-- The tax invoice of one of the shopper's own orders (13c-3), as Mission Control printed it when the order was packed.
+-- No row: not packed yet, a test order, or the invoice was cancelled.
+SELECT v.number, v.pdf
+FROM content_public.order_invoices_v1 v
+JOIN commerce.orders o ON o.number = v.order_number
+WHERE o.number = sqlc.arg(number)::text AND o.customer_id = sqlc.arg(customer_id)::uuid AND NOT o.is_test;
+
+-- name: OrderInvoiceCopy :one
+-- The order's tax invoice for the On its way email (13c-3). No row: there is none to attach.
+SELECT v.number, v.pdf
+FROM content_public.order_invoices_v1 v
+JOIN commerce.orders o ON o.number = v.order_number
+WHERE o.id = sqlc.arg(id)::uuid AND NOT o.is_test;

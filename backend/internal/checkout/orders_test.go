@@ -151,3 +151,9 @@ func TestStateCodeOf(t *testing.T) {
 		}
 	}
 }
+
+func TestInvoiceFileName(t *testing.T) {
+	if got := (InvoiceFile{Number: "NRV/26-27/00012"}).FileName(); got != "Invoice-NRV-26-27-00012.pdf" {
+		t.Fatalf("file name %q", got)
+	}
+}
