@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { onJourney, orderLineSchema, orderStep, orderTab } from "@/lib/api/checkout";
 
 import { buyAgainNote } from "./buy-again";
+import { ticketState } from "./order-help";
 import { matches } from "./orders-browser";
 import { journeyHeadline, ledgerLine, piecesText } from "./order-words";
 
@@ -63,5 +64,13 @@ describe("the words", () => {
     expect(buyAgainNote(1, 2)).toBe("1 of 2 pieces were added. The rest are not on sale just now.");
     expect(buyAgainNote(0, 1)).toMatch(/could not be added/);
     expect(buyAgainNote(0, 2)).toMatch(/could not be added/);
+  });
+});
+
+describe("help with this order", () => {
+  it("names each ticket state in the shopper's words", () => {
+    expect(ticketState({ state: "open" })).toBe("Waiting for our reply");
+    expect(ticketState({ state: "answered" })).toBe("We replied");
+    expect(ticketState({ state: "closed" })).toBe("Closed");
   });
 });

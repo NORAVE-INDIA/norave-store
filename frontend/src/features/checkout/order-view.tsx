@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder } from "@/features/orders/cancel-order";
+import { OrderHelp } from "@/features/orders/order-help";
 import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
 import { stepTimes } from "@/features/orders/order-words";
 import { type OrderPage, orderStep, orderState, pieceNumber } from "@/lib/api/checkout";
@@ -96,14 +97,10 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
             <BuyAgain lines={order.lines} />
           </div>
         ) : null}
-        {owner ? (
-          <div className="flex flex-col gap-3 border-t border-border pt-6">
-            {helpEmail ? (
-              <a href={`mailto:${helpEmail}?subject=${encodeURIComponent(`Order ${order.number}`)}`} className={TEXT_BUTTON}>
-                Help with this order
-              </a>
-            ) : null}
-            {order.can_cancel ? <CancelOrder number={order.number} totalPaise={order.total_paise} /> : null}
+        {owner ? <OrderHelp order={order} helpEmail={helpEmail} /> : null}
+        {owner && order.can_cancel ? (
+          <div className="border-t border-border pt-6">
+            <CancelOrder number={order.number} totalPaise={order.total_paise} />
           </div>
         ) : null}
       </div>

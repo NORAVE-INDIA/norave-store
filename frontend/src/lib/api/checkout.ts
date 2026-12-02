@@ -128,6 +128,21 @@ export const orderPageSchema = orderLineSchema.extend({
   address: z
     .object({ name: z.string(), line1: z.string(), line2: z.string(), landmark: z.string(), city: z.string(), state: z.string(), pincode: z.string() })
     .optional(),
+  // Help with this order (S10a1-3): the order's tickets with their conversation, only for its owner.
+  tickets: z
+    .array(
+      z.object({
+        number: z.string(),
+        topic: z.string(),
+        state: z.enum(["open", "answered", "closed"]),
+        outcome: z.string().default(""),
+        opened_at: z.string(),
+        closed_at: z.string().nullable().default(null),
+        messages: z.array(z.object({ author: z.enum(["shopper", "team"]), body: z.string(), at: z.string() })).nullable().transform((m) => m ?? []),
+      }),
+    )
+    .nullish()
+    .transform((t) => t ?? []),
   // Where the parcel is, once it has been scanned, in NORAVÉ's own steps (TRACKING-PAGE-PLAN.md).
   parcel: z
     .object({
@@ -190,6 +205,19 @@ export const CANCEL_REASON_WORDS: Record<CancelReason, string> = {
   found_elsewhere: "Found it elsewhere",
   too_long: "It takes too long",
 };
+
+/** What can have happened, for Help with this order (S10a1-3), as the store API checks them. */
+export const TICKET_TOPICS = ["not_arrived", "damaged", "size", "cancel_change", "other"] as const;
+export type TicketTopic = (typeof TICKET_TOPICS)[number];
+export const TICKET_TOPIC_WORDS: Record<TicketTopic, string> = {
+  not_arrived: "Not arrived",
+  damaged: "Damaged or wrong piece",
+  size: "Size exchange",
+  cancel_change: "Cancel or change",
+  other: "Something else",
+};
+/** The longest message a shopper may write. */
+export const MAX_TICKET_WORDS = 2000;
 
 /** The four steps every order shows, from paying to the door. */
 export const ORDER_STEPS = ["Confirmed", "Packed", "On its way", "Delivered"] as const;
