@@ -300,6 +300,46 @@ func (s PGStore) CancelPaid(ctx context.Context, orderID, note string) error {
 	})
 }
 
+// OpenCancelRequest implements Store.
+func (s PGStore) OpenCancelRequest(ctx context.Context, orderID, reason string) (bool, error) {
+	opened := false
+	err := s.inTx(ctx, func(q *dbq.Queries) error {
+		now, err := lockOrder(ctx, q, uid(orderID))
+		if err != nil {
+			return err
+		}
+		if now.Status != "paid" {
+			return ErrCannotCancel
+		}
+		n, err := q.OpenCancelRequest(ctx, dbq.OpenCancelRequestParams{OrderID: uid(orderID), Reason: reason})
+		opened = n == 1
+		return err
+	})
+	return opened, err
+}
+
+// CloseCancelRequest implements Store.
+func (s PGStore) CloseCancelRequest(ctx context.Context, orderID, state, actor, note string) (bool, error) {
+	n, err := s.q().CloseCancelRequest(ctx, dbq.CloseCancelRequestParams{OrderID: uid(orderID), State: state, DecidedBy: actor, Note: note})
+	if err != nil {
+		return false, fmt.Errorf("close cancel request: %w", err)
+	}
+	return n == 1, nil
+}
+
+// DueCancelRequests implements Store.
+func (s PGStore) DueCancelRequests(ctx context.Context, before time.Time) ([]DueCancel, error) {
+	rows, err := s.q().DueCancelRequests(ctx, pgtype.Timestamptz{Time: before, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("read due cancel requests: %w", err)
+	}
+	out := make([]DueCancel, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, DueCancel{OrderID: idOf(r.OrderID), Reason: r.Reason, Status: r.Status})
+	}
+	return out, nil
+}
+
 // ClaimRefund implements Store.
 func (s PGStore) ClaimRefund(ctx context.Context, refundID string, before time.Time) (bool, error) {
 	_, err := s.q().ClaimStuckRefund(ctx, dbq.ClaimStuckRefundParams{ID: uid(refundID), Before: pgtype.Timestamptz{Time: before, Valid: true}})

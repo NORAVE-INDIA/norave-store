@@ -30,5 +30,13 @@
   "new_date": {
     "subject": "A new dispatch date for order {order_number}",
     "body": "A new date.\n\nThe batch your piece is made in is running late, and we are sorry for the wait. Each piece below shows the day it now leaves us. If you would rather not wait, reply to this email and we will cancel your order and refund you in full."
+  },
+  "cancel_requested": {
+    "subject": "We have your request to cancel order {order_number}",
+    "body": "We have your request.\n\nYou asked us to cancel this order. We confirm it within a day, and your money goes back in full to the way you paid. Changed your mind? Open your order and choose Keep my order."
+  },
+  "kept": {
+    "subject": "Your order {order_number} goes ahead",
+    "body": "Your order goes ahead.\n\nYour order is no longer being cancelled, so we are preparing it as planned. We email you when it leaves us, with its tracking number."
   }
 }

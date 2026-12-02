@@ -245,6 +245,17 @@ type CommerceBagLine struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type CommerceCancelRequest struct {
+	ID          pgtype.UUID        `json:"id"`
+	OrderID     pgtype.UUID        `json:"order_id"`
+	Reason      string             `json:"reason"`
+	State       string             `json:"state"`
+	RequestedAt pgtype.Timestamptz `json:"requested_at"`
+	DecidedAt   pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy   *string            `json:"decided_by"`
+	Note        string             `json:"note"`
+}
+
 type CommerceCustomer struct {
 	ID              pgtype.UUID        `json:"id"`
 	Email           interface{}        `json:"email"`

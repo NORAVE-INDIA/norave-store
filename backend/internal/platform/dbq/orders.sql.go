@@ -11,6 +11,67 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const closeCancelRequest = `-- name: CloseCancelRequest :execrows
+UPDATE commerce.cancel_requests
+SET state = $1::text, decided_at = now(), decided_by = $2::text, note = $3::text
+WHERE order_id = $4::uuid AND state = 'open'
+`
+
+type CloseCancelRequestParams struct {
+	State     string      `json:"state"`
+	DecidedBy string      `json:"decided_by"`
+	Note      string      `json:"note"`
+	OrderID   pgtype.UUID `json:"order_id"`
+}
+
+func (q *Queries) CloseCancelRequest(ctx context.Context, arg CloseCancelRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeCancelRequest,
+		arg.State,
+		arg.DecidedBy,
+		arg.Note,
+		arg.OrderID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const dueCancelRequests = `-- name: DueCancelRequests :many
+SELECT r.order_id, r.reason, o.status FROM commerce.cancel_requests r JOIN commerce.orders o ON o.id = r.order_id
+WHERE r.state = 'open' AND (r.requested_at <= $1::timestamptz OR o.status <> 'paid')
+ORDER BY r.requested_at
+LIMIT 50
+`
+
+type DueCancelRequestsRow struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Reason  string      `json:"reason"`
+	Status  string      `json:"status"`
+}
+
+// Open requests the sweep settles: asked before the cut off, or on an order that has moved on (cancelled by the
+// team, or packed in a race). Oldest first.
+func (q *Queries) DueCancelRequests(ctx context.Context, before pgtype.Timestamptz) ([]DueCancelRequestsRow, error) {
+	rows, err := q.db.Query(ctx, dueCancelRequests, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DueCancelRequestsRow{}
+	for rows.Next() {
+		var i DueCancelRequestsRow
+		if err := rows.Scan(&i.OrderID, &i.Reason, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const failedOrderEmails = `-- name: FailedOrderEmails :many
 SELECT e.order_id::text AS order_id, e.kind
 FROM (SELECT DISTINCT ON (order_id, kind) order_id, kind, status, at
@@ -72,6 +133,27 @@ func (q *Queries) InsertOrderEmail(ctx context.Context, arg InsertOrderEmailPara
 	return err
 }
 
+const openCancelRequest = `-- name: OpenCancelRequest :execrows
+
+INSERT INTO commerce.cancel_requests (order_id, reason) VALUES ($1::uuid, $2::text)
+ON CONFLICT (order_id) WHERE state = 'open' DO NOTHING
+`
+
+type OpenCancelRequestParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Reason  string      `json:"reason"`
+}
+
+// Cancellation requests (S10a1-2): the shopper asks, the team or the 24 hour sweep decides.
+// Asked under the order's lock by the caller, so it never races a packing. A second ask while one is open is nothing.
+func (q *Queries) OpenCancelRequest(ctx context.Context, arg OpenCancelRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, openCancelRequest, arg.OrderID, arg.Reason)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const orderForShopper = `-- name: OrderForShopper :one
 SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_paise, o.is_test,
        coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
@@ -79,12 +161,13 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(o.ship_line2, '')::text AS ship_line2, coalesce(o.ship_landmark, '')::text AS ship_landmark,
        coalesce(o.ship_city, '')::text AS ship_city, coalesce(o.ship_state_code, '')::text AS ship_state_code,
        coalesce(o.ship_pincode, '')::text AS ship_pincode, 
-       coalesce(o.awb, '')::text AS awb, o.shipped_at, o.delivered_at,
+       coalesce(o.awb, '')::text AS awb, o.shipped_at, o.delivered_at, o.cancelled_at,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
        coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on, coalesce(rv.amount_paise, 0)::bigint AS receipt_paise,
        coalesce(fv.number, '')::text AS refund_voucher_number, fv.issued_on AS refund_voucher_on,
-       coalesce(fv.amount_paise, 0)::bigint AS refund_voucher_paise
+       coalesce(fv.amount_paise, 0)::bigint AS refund_voucher_paise,
+       (SELECT c.requested_at FROM commerce.cancel_requests c WHERE c.order_id = o.id AND c.state = 'open') AS cancel_requested_at
 FROM commerce.orders o
 LEFT JOIN commerce.vouchers rv ON rv.order_id = o.id AND rv.kind = 'receipt'
 LEFT JOIN commerce.vouchers fv ON fv.order_id = o.id AND fv.kind = 'refund'
@@ -118,6 +201,7 @@ type OrderForShopperRow struct {
 	Awb                 string             `json:"awb"`
 	ShippedAt           pgtype.Timestamptz `json:"shipped_at"`
 	DeliveredAt         pgtype.Timestamptz `json:"delivered_at"`
+	CancelledAt         pgtype.Timestamptz `json:"cancelled_at"`
 	Refund              string             `json:"refund"`
 	InvoiceNumber       string             `json:"invoice_number"`
 	ReceiptNumber       string             `json:"receipt_number"`
@@ -126,6 +210,7 @@ type OrderForShopperRow struct {
 	RefundVoucherNumber string             `json:"refund_voucher_number"`
 	RefundVoucherOn     pgtype.Date        `json:"refund_voucher_on"`
 	RefundVoucherPaise  int64              `json:"refund_voucher_paise"`
+	CancelRequestedAt   pgtype.Timestamptz `json:"cancel_requested_at"`
 }
 
 // One order by number, for its owner (customer_id) or for Track your order (the email it was placed with).
@@ -151,6 +236,7 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.Awb,
 		&i.ShippedAt,
 		&i.DeliveredAt,
+		&i.CancelledAt,
 		&i.Refund,
 		&i.InvoiceNumber,
 		&i.ReceiptNumber,
@@ -159,6 +245,7 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.RefundVoucherNumber,
 		&i.RefundVoucherOn,
 		&i.RefundVoucherPaise,
+		&i.CancelRequestedAt,
 	)
 	return i, err
 }
@@ -186,9 +273,25 @@ func (q *Queries) OrderInvoiceCopy(ctx context.Context, id pgtype.UUID) (OrderIn
 const orderLinesForShopper = `-- name: OrderLinesForShopper :many
 SELECT l.product_name, l.size, l.colour, l.quantity, l.unit_price_paise, l.line_total_paise,
        (l.batch_id IS NOT NULL)::boolean AS preorder, coalesce(b.number, 0)::int AS batch_number,
-       l.dispatch_by, coalesce(l.piece_nos, '{}')::int[] AS piece_nos
+       l.dispatch_by, coalesce(l.piece_nos, '{}')::int[] AS piece_nos,
+       l.variant_id, coalesce(p.slug, '')::text AS slug,
+       (v.id IS NOT NULL AND coalesce(v.price_paise, 0) > 0 AND (
+            (p.sell_state = 'preorder' AND coalesce(nb.taking, false))
+         OR (p.sell_state = 'ready' AND coalesce(v.available, 0) > 0)
+       ))::boolean AS buyable,
+       img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.order_lines l
 LEFT JOIN catalog_public.batches_v1 b ON b.id = l.batch_id
+LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
+LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
+LEFT JOIN catalog_public.batches_v1 nb ON nb.product_id = p.id
+LEFT JOIN LATERAL (
+    SELECT i.alt_text, i.width, i.height, i.variants
+    FROM catalog_public.product_images_v1 i
+    WHERE i.product_id = p.id
+    ORDER BY i.position
+    LIMIT 1
+) img ON true
 WHERE l.order_id = $1::uuid
 ORDER BY l.id
 `
@@ -204,8 +307,16 @@ type OrderLinesForShopperRow struct {
 	BatchNumber    int32       `json:"batch_number"`
 	DispatchBy     pgtype.Date `json:"dispatch_by"`
 	PieceNos       []int32     `json:"piece_nos"`
+	VariantID      pgtype.UUID `json:"variant_id"`
+	Slug           string      `json:"slug"`
+	Buyable        bool        `json:"buyable"`
+	ImageAlt       *string     `json:"image_alt"`
+	ImageWidth     *int32      `json:"image_width"`
+	ImageHeight    *int32      `json:"image_height"`
+	ImageVariants  []byte      `json:"image_variants"`
 }
 
+// An order's lines with the piece's photo today and whether Buy again can add it to the bag now.
 func (q *Queries) OrderLinesForShopper(ctx context.Context, orderID pgtype.UUID) ([]OrderLinesForShopperRow, error) {
 	rows, err := q.db.Query(ctx, orderLinesForShopper, orderID)
 	if err != nil {
@@ -226,6 +337,13 @@ func (q *Queries) OrderLinesForShopper(ctx context.Context, orderID pgtype.UUID)
 			&i.BatchNumber,
 			&i.DispatchBy,
 			&i.PieceNos,
+			&i.VariantID,
+			&i.Slug,
+			&i.Buyable,
+			&i.ImageAlt,
+			&i.ImageWidth,
+			&i.ImageHeight,
+			&i.ImageVariants,
 		); err != nil {
 			return nil, err
 		}
@@ -317,11 +435,104 @@ func (q *Queries) ShopperInvoice(ctx context.Context, arg ShopperInvoiceParams) 
 	return i, err
 }
 
+const shopperOrderID = `-- name: ShopperOrderID :one
+SELECT o.id, o.status FROM commerce.orders o
+WHERE o.number = $1::text AND o.customer_id = $2::uuid
+  AND (o.paid_at IS NOT NULL OR EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured'))
+`
+
+type ShopperOrderIDParams struct {
+	Number     string      `json:"number"`
+	CustomerID pgtype.UUID `json:"customer_id"`
+}
+
+type ShopperOrderIDRow struct {
+	ID     pgtype.UUID `json:"id"`
+	Status string      `json:"status"`
+}
+
+// The id and state of one of the shopper's own paid orders, for Cancel order.
+func (q *Queries) ShopperOrderID(ctx context.Context, arg ShopperOrderIDParams) (ShopperOrderIDRow, error) {
+	row := q.db.QueryRow(ctx, shopperOrderID, arg.Number, arg.CustomerID)
+	var i ShopperOrderIDRow
+	err := row.Scan(&i.ID, &i.Status)
+	return i, err
+}
+
+const shopperOrderPieces = `-- name: ShopperOrderPieces :many
+SELECT o.number, l.product_name, l.size, l.colour, l.quantity,
+       img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
+FROM commerce.orders o
+JOIN commerce.order_lines l ON l.order_id = o.id
+LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
+LEFT JOIN LATERAL (
+    SELECT i.alt_text, i.width, i.height, i.variants
+    FROM catalog_public.product_images_v1 i
+    WHERE i.product_id = v.product_id
+    ORDER BY i.position
+    LIMIT 1
+) img ON true
+WHERE o.id IN (
+    SELECT o2.id FROM commerce.orders o2
+    WHERE o2.customer_id = $1::uuid
+      AND (o2.paid_at IS NOT NULL OR EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o2.id AND p.status = 'captured'))
+    ORDER BY o2.created_at DESC
+    LIMIT 50)
+ORDER BY o.created_at DESC, l.id
+`
+
+type ShopperOrderPiecesRow struct {
+	Number        string  `json:"number"`
+	ProductName   string  `json:"product_name"`
+	Size          string  `json:"size"`
+	Colour        string  `json:"colour"`
+	Quantity      int32   `json:"quantity"`
+	ImageAlt      *string `json:"image_alt"`
+	ImageWidth    *int32  `json:"image_width"`
+	ImageHeight   *int32  `json:"image_height"`
+	ImageVariants []byte  `json:"image_variants"`
+}
+
+// The pieces of the shopper's latest 50 orders, each with its main photo, for Your orders. Same orders as ShopperOrders.
+func (q *Queries) ShopperOrderPieces(ctx context.Context, customerID pgtype.UUID) ([]ShopperOrderPiecesRow, error) {
+	rows, err := q.db.Query(ctx, shopperOrderPieces, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShopperOrderPiecesRow{}
+	for rows.Next() {
+		var i ShopperOrderPiecesRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.ProductName,
+			&i.Size,
+			&i.Colour,
+			&i.Quantity,
+			&i.ImageAlt,
+			&i.ImageWidth,
+			&i.ImageHeight,
+			&i.ImageVariants,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const shopperOrders = `-- name: ShopperOrders :many
 
 SELECT o.number, o.status, o.total_paise, o.is_test, coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
        coalesce((SELECT sum(l.quantity) FROM commerce.order_lines l WHERE l.order_id = o.id), 0)::int AS pieces,
-       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund
+       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
+       o.shipped_at, o.delivered_at, o.cancelled_at, coalesce(o.awb, '')::text AS awb,
+       coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
+       (SELECT p.expected_by FROM commerce.parcels p WHERE p.order_id = o.id AND lower(p.awb) = lower(o.awb)) AS expected_by,
+       (SELECT c.requested_at FROM commerce.cancel_requests c WHERE c.order_id = o.id AND c.state = 'open') AS cancel_requested_at
 FROM commerce.orders o
 WHERE o.customer_id = $1::uuid
   AND (o.paid_at IS NOT NULL OR EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured'))
@@ -330,17 +541,25 @@ LIMIT 50
 `
 
 type ShopperOrdersRow struct {
-	Number     string             `json:"number"`
-	Status     string             `json:"status"`
-	TotalPaise int64              `json:"total_paise"`
-	IsTest     bool               `json:"is_test"`
-	PlacedAt   pgtype.Timestamptz `json:"placed_at"`
-	Pieces     int32              `json:"pieces"`
-	Refund     string             `json:"refund"`
+	Number            string             `json:"number"`
+	Status            string             `json:"status"`
+	TotalPaise        int64              `json:"total_paise"`
+	IsTest            bool               `json:"is_test"`
+	PlacedAt          pgtype.Timestamptz `json:"placed_at"`
+	Pieces            int32              `json:"pieces"`
+	Refund            string             `json:"refund"`
+	ShippedAt         pgtype.Timestamptz `json:"shipped_at"`
+	DeliveredAt       pgtype.Timestamptz `json:"delivered_at"`
+	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
+	Awb               string             `json:"awb"`
+	InvoiceNumber     string             `json:"invoice_number"`
+	ExpectedBy        pgtype.Timestamptz `json:"expected_by"`
+	CancelRequestedAt pgtype.Timestamptz `json:"cancel_requested_at"`
 }
 
 // S9a-2 The shopper's own orders: Your orders, the order page and Track your order. Only orders money was taken
 // for are shown; a checkout left unpaid is no order to the shopper.
+// Your orders (S10a1-2): each order with what Your orders shows on it, newest first.
 func (q *Queries) ShopperOrders(ctx context.Context, customerID pgtype.UUID) ([]ShopperOrdersRow, error) {
 	rows, err := q.db.Query(ctx, shopperOrders, customerID)
 	if err != nil {
@@ -358,6 +577,13 @@ func (q *Queries) ShopperOrders(ctx context.Context, customerID pgtype.UUID) ([]
 			&i.PlacedAt,
 			&i.Pieces,
 			&i.Refund,
+			&i.ShippedAt,
+			&i.DeliveredAt,
+			&i.CancelledAt,
+			&i.Awb,
+			&i.InvoiceNumber,
+			&i.ExpectedBy,
+			&i.CancelRequestedAt,
 		); err != nil {
 			return nil, err
 		}

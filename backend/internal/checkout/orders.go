@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
@@ -24,6 +25,8 @@ type Records interface {
 	SaveAddress(ctx context.Context, tokenHash []byte, a Address, makeDefault bool) (string, error)
 	DeleteAddress(ctx context.Context, tokenHash []byte, id string) (bool, error)
 	Orders(ctx context.Context, customerID string) ([]OrderLine, error)
+	// OrderState finds one of the customer's own paid orders by number: its id and status. ErrNotFound otherwise.
+	OrderState(ctx context.Context, number, customerID string) (id, status string, err error)
 	// Order finds one order by number for its owner, or by the email it was placed with. ErrNotFound otherwise.
 	Order(ctx context.Context, number, customerID, email string) (OrderPage, error)
 	// OrderByLink finds one order by number and the key of its emailed tracking link. ErrNotFound otherwise.
@@ -271,7 +274,30 @@ type OrderLine struct {
 	PlacedAt time.Time `json:"placed_at"`
 	Pieces   int       `json:"pieces"`
 	// Refund is "", pending, processed or failed.
-	Refund string `json:"refund"`
+	Refund      string     `json:"refund"`
+	Tracking    string     `json:"tracking_number"`
+	ShippedAt   *time.Time `json:"shipped_at"`
+	DeliveredAt *time.Time `json:"delivered_at"`
+	CancelledAt *time.Time `json:"cancelled_at"`
+	// ExpectedBy is the day the courier expects to deliver, once it has said so.
+	ExpectedBy *time.Time `json:"expected_by"`
+	// Invoice is the tax invoice's number once the order is packed (13c-3); only its owner is told.
+	Invoice string `json:"invoice_number,omitempty"`
+	// CanCancel is true while the owner may ask to cancel: paid, not packed, nothing refunded, nothing asked yet.
+	CanCancel bool `json:"can_cancel"`
+	// CancelRequestedAt is when the owner asked to cancel, while the request is open (S10a1-2).
+	CancelRequestedAt *time.Time `json:"cancel_requested_at"`
+	// Items are the order's pieces with their photos, on Your orders only.
+	Items []ListPiece `json:"items,omitempty"`
+}
+
+// ListPiece is one piece of an order on Your orders, with the piece's main photo today.
+type ListPiece struct {
+	Name     string         `json:"name"`
+	Size     string         `json:"size"`
+	Colour   string         `json:"colour"`
+	Quantity int            `json:"quantity"`
+	Image    *catalog.Image `json:"image,omitempty"`
 }
 
 // OrderPiece is one line of an order as the shopper sees it.
@@ -287,20 +313,20 @@ type OrderPiece struct {
 	Pieces   []int  `json:"piece_numbers"`
 	// Promise is when the line leaves us, as promised when it was bought.
 	Promise string `json:"promise"`
+	// VariantID, Slug and Buyable serve Buy again: the piece to add, its page, and whether the bag can take it now.
+	VariantID string         `json:"variant_id"`
+	Slug      string         `json:"slug"`
+	Buyable   bool           `json:"buyable"`
+	Image     *catalog.Image `json:"image,omitempty"`
 }
 
 // OrderPage is one order in full. The address is only filled for its owner, never for Track your order.
 type OrderPage struct {
 	OrderLine
-	Subtotal    int64        `json:"subtotal_paise"`
-	Delivery    int64        `json:"delivery_paise"`
-	Lines       []OrderPiece `json:"lines"`
-	Address     *ShipTo      `json:"address,omitempty"`
-	Tracking    string       `json:"tracking_number"`
-	ShippedAt   *time.Time   `json:"shipped_at"`
-	DeliveredAt *time.Time   `json:"delivered_at"`
-	// Invoice is the tax invoice's number once the order is packed (13c-3); only its owner is told.
-	Invoice string `json:"invoice_number,omitempty"`
+	Subtotal int64        `json:"subtotal_paise"`
+	Delivery int64        `json:"delivery_paise"`
+	Lines    []OrderPiece `json:"lines"`
+	Address  *ShipTo      `json:"address,omitempty"`
 	// Receipt and RefundVoucher are the GST vouchers for the money paid and paid back (13c-4), for the emails only.
 	Receipt       *Voucher `json:"-"`
 	RefundVoucher *Voucher `json:"-"`
@@ -396,7 +422,7 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher = nil, "", nil, nil
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel = nil, "", nil, nil, false
 	return o, err
 }
 
@@ -408,7 +434,7 @@ func (b *Book) TrackByLink(ctx context.Context, number, key string) (OrderPage, 
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.OrderByLink(ctx, number, key)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher = nil, "", nil, nil
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel = nil, "", nil, nil, false
 	return o, err
 }
 
@@ -495,12 +521,54 @@ func (s PGStore) Orders(ctx context.Context, customerID string) ([]OrderLine, er
 	if err != nil {
 		return nil, fmt.Errorf("read orders: %w", err)
 	}
+	pieces, err := s.q().ShopperOrderPieces(ctx, uid(customerID))
+	if err != nil {
+		return nil, fmt.Errorf("read order pieces: %w", err)
+	}
+	items := map[string][]ListPiece{}
+	for _, p := range pieces {
+		items[p.Number] = append(items[p.Number], ListPiece{Name: p.ProductName, Size: p.Size, Colour: p.Colour,
+			Quantity: int(p.Quantity), Image: s.cardImage(p.ImageAlt, p.ImageWidth, p.ImageHeight, p.ImageVariants)})
+	}
 	out := make([]OrderLine, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, OrderLine{Number: r.Number, Status: r.Status, Total: r.TotalPaise, Test: r.IsTest,
-			PlacedAt: r.PlacedAt.Time, Pieces: int(r.Pieces), Refund: r.Refund})
+			PlacedAt: r.PlacedAt.Time, Pieces: int(r.Pieces), Refund: r.Refund, Tracking: r.Awb,
+			ShippedAt: timeOrNil(r.ShippedAt), DeliveredAt: timeOrNil(r.DeliveredAt), CancelledAt: timeOrNil(r.CancelledAt),
+			ExpectedBy: timeOrNil(r.ExpectedBy), Invoice: r.InvoiceNumber, CanCancel: canCancel(r.Status, r.Refund, r.CancelRequestedAt.Valid),
+			CancelRequestedAt: timeOrNil(r.CancelRequestedAt),
+			Items:             items[r.Number]})
 	}
 	return out, nil
+}
+
+// cardImage is a piece's main photo as the bag shows it, or nil when it has none.
+func (s PGStore) cardImage(alt *string, width, height *int32, variants []byte) *catalog.Image {
+	if variants == nil || width == nil || height == nil {
+		return nil
+	}
+	a := ""
+	if alt != nil {
+		a = *alt
+	}
+	return catalog.CardImage(s.MediaBase, a, int(*width), int(*height), variants)
+}
+
+// canCancel says whether the owner may still ask to cancel: paid and not packed, nothing refunded, nothing asked.
+func canCancel(status, refund string, asked bool) bool {
+	return status == "paid" && refund == "" && !asked
+}
+
+// OrderState implements Records.
+func (s PGStore) OrderState(ctx context.Context, number, customerID string) (string, string, error) {
+	r, err := s.q().ShopperOrderID(ctx, dbq.ShopperOrderIDParams{Number: number, CustomerID: uid(customerID)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", ErrNotFound
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("read order state: %w", err)
+	}
+	return idOf(r.ID), r.Status, nil
 }
 
 // Order implements Records.
@@ -517,9 +585,11 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 		return OrderPage{}, fmt.Errorf("read order lines: %w", err)
 	}
 	page := OrderPage{
-		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time, Refund: o.Refund},
-		Subtotal:  o.SubtotalPaise, Delivery: o.ShippingPaise, Tracking: o.Awb,
-		ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), Invoice: o.InvoiceNumber,
+		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time,
+			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
+			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
+			CancelRequestedAt: timeOrNil(o.CancelRequestedAt)},
+		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
 	}
@@ -532,7 +602,8 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	for _, r := range rows {
 		l := OrderPiece{Name: r.ProductName, Size: r.Size, Colour: r.Colour, Quantity: int(r.Quantity),
 			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
-			Pieces: make([]int, 0, len(r.PieceNos)), Promise: DefaultWindow.Promise()}
+			Pieces: make([]int, 0, len(r.PieceNos)), Promise: DefaultWindow.Promise(), VariantID: idOf(r.VariantID), Slug: r.Slug,
+			Buyable: r.Buyable, Image: s.cardImage(r.ImageAlt, r.ImageWidth, r.ImageHeight, r.ImageVariants)}
 		for _, n := range r.PieceNos {
 			l.Pieces = append(l.Pieces, int(n))
 		}
@@ -544,6 +615,9 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	}
 	if page.Parcel, err = s.parcel(ctx, o.ID); err != nil {
 		return OrderPage{}, err
+	}
+	if page.Parcel != nil {
+		page.ExpectedBy = page.Parcel.ExpectedBy
 	}
 	return page, nil
 }

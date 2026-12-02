@@ -139,6 +139,13 @@ type Store interface {
 	// CancelPaid cancels a paid order that is not packed yet, for a refund. Already cancelled is fine; any other
 	// state is ErrCannotRefund.
 	CancelPaid(ctx context.Context, orderID, note string) error
+	// OpenCancelRequest records the shopper's request to cancel a paid order, under the order's lock so it never
+	// races a packing. A packed or later order is ErrCannotCancel; a request already open answers false.
+	OpenCancelRequest(ctx context.Context, orderID, reason string) (bool, error)
+	// CloseCancelRequest settles the order's open request as accepted or kept; false when none is open.
+	CloseCancelRequest(ctx context.Context, orderID, state, actor, note string) (bool, error)
+	// DueCancelRequests lists the open requests asked before the cut off, or whose order has moved on.
+	DueCancelRequests(ctx context.Context, before time.Time) ([]DueCancel, error)
 	// OpenOrders lists the shopper's checkouts still holding pieces, the first to run out first.
 	OpenOrders(ctx context.Context, customerID string) ([]OpenHold, error)
 	AddPayment(ctx context.Context, orderID string, engine payments.Engine, providerOrderID string, amount int64) error

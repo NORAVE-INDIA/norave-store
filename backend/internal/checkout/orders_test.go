@@ -112,7 +112,7 @@ func TestOrderLetter(t *testing.T) {
 // The emails Mission Control's pack and dispatch ask for (S10a1-1).
 func TestFulfilmentLetters(t *testing.T) {
 	day := time.Date(2026, 11, 21, 20, 0, 0, 0, time.UTC) // 22 Nov 1:30 AM IST
-	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Total: 149900}, Tracking: "AWB123456", DeliveredAt: &day,
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Total: 149900, Tracking: "AWB123456", DeliveredAt: &day},
 		Lines: []OrderPiece{{Name: "Classic Leather Belt", Size: "M", Quantity: 1, Total: 149900}}}
 	// Every shopper link leads to NORAVÉ's own order page, never a courier's site (TRACKING-PAGE-PLAN.md).
 	for _, k := range []string{MailShipped, MailTracking} {
