@@ -62,7 +62,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        Changed your mind before we pack it?{" "}
+        Changed your mind before it leaves us?{" "}
         <button type="button" onClick={() => setOpen(true)} className={cn(TEXT_BUTTON, "min-h-0 align-baseline")}>
           Cancel this order
         </button>

@@ -15,6 +15,18 @@ import { stockLabel } from "./stock-label";
 import { useLiveBatch } from "./use-live-batch";
 import { addressWith, startVariant } from "./variant-address";
 
+/** A quiet link to a reading page beside the purchase: the size guide, how pre-orders work. */
+function GuideLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground"
+    >
+      {children}
+    </Link>
+  );
+}
+
 /** The size and colour named in the page address. */
 export type ProductChoice = { size?: string; colour?: string };
 
@@ -22,6 +34,8 @@ type Props = {
   product: Product;
   choice?: ProductChoice;
   sizeGuide?: boolean;
+  /** A page called pre-orders is published: a Pre-order product links to it under its batch. */
+  preorderGuide?: boolean;
   /** The Notify me join, drawn on the server. Shown only while the product is in Notify me. */
   notifySlot?: React.ReactNode;
 };
@@ -32,7 +46,7 @@ type Props = {
  * Pre-order its batch and Reserve yours while the batch takes reservations (and the join for the next batch when it
  * does not), Ready to ship the stock line and Add to bag.
  */
-export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot = null }: Props) {
+export function ProductPurchase({ product, choice, sizeGuide = false, preorderGuide = false, notifySlot = null }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => startVariant(product.variants, choice?.size, choice?.colour) ?? (product.sell_state === "ready" ? null : (product.variants[0]?.id ?? null)),
   );
@@ -69,12 +83,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot
         <div className="flex flex-col gap-3">
           <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
           {sizeGuide && sized ? (
-            <Link
-              href="/pages/size-guide"
-              className="tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground"
-            >
-              Size guide
-            </Link>
+<GuideLink href="/pages/size-guide">Size guide</GuideLink>
           ) : null}
         </div>
       ) : null}
@@ -86,7 +95,10 @@ export function ProductPurchase({ product, choice, sizeGuide = false, notifySlot
           <AddToBag variantId={selected?.id ?? null} soldOut={(selected?.stock ?? product.stock) === "sold_out"} />
         </div>
       ) : state === "preorder" ? (
-        <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} />
+        <div className="flex flex-col gap-2">
+          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} />
+          {preorderGuide ? <GuideLink href="/pages/pre-orders">How pre-orders work</GuideLink> : null}
+        </div>
       ) : (
         notifySlot
       )}

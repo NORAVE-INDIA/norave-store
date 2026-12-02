@@ -11,17 +11,18 @@ import (
 	"unicode/utf8"
 )
 
-// Cancellation requests (S10a1-2, owner choice 2 Dec 2026). Cancel order on the shopper's own page asks to cancel a
-// paid order that is not packed yet: the order stays paid and cannot be packed while the request is open, the
+// Cancellation requests (S10a1-2, owner choice 2 Dec 2026; until dispatch since S11b). Cancel order on the shopper's
+// own page asks to cancel a paid or packed order: it cannot be packed or dispatched while the request is open, the
 // shopper is emailed that we have it, and the team is alerted by Mission Control. Then one of:
 //   - an owner or admin accepts it in Mission Control (its Cancel and refund), and the full refund goes;
 //   - the team marks that the shopper kept the order, or the shopper taps Keep my order, and it goes ahead;
-//   - nobody acts for AcceptAfter, and the sweep accepts it, so a full refund before dispatch always holds.
+//   - nobody acts for AcceptAfter, and it is accepted by itself (here on a paid order; Mission Control's worker on a
+//     packed one, which holds an invoice and numbered pieces), so a full refund before dispatch always holds.
 
 // AcceptAfter is how long a request waits for the team before the store accepts it by itself.
 const AcceptAfter = 24 * time.Hour
 
-// ErrCannotCancel means the order has moved on (packed or later), so the shopper can no longer cancel it.
+// ErrCannotCancel means the order has left us (or was cancelled), so the shopper can no longer cancel it.
 var ErrCannotCancel = errors.New("checkout: this order can no longer be cancelled")
 
 // cancelReasons are the reasons a shopper may pick, by key. Giving none is fine.

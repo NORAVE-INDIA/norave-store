@@ -43,7 +43,8 @@ func TestCanCancel(t *testing.T) {
 		{"paid", "", false, true},
 		{"paid", "", true, false},         // already asked: Keep my order instead
 		{"paid", "pending", false, false}, // a refund already on its way
-		{"packed", "", false, false},      // Help with this order takes over
+		{"packed", "", false, true},       // until it leaves us (S11b)
+		{"packed", "", true, false},
 		{"shipped", "", false, false},
 		{"cancelled", "processed", false, false},
 	} {
