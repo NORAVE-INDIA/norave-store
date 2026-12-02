@@ -429,6 +429,44 @@ func TestMissionControlRefund(t *testing.T) {
 	}
 }
 
+// TestRefundAfterItLeftUs is Mission Control's refund of an order that came back or was lost (13b-3d): only a
+// returned order, never cancelled again, and the shopper gets the email for what happened, once.
+func TestRefundAfterItLeftUs(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	s := newService(f)
+	var mails []string
+	s.Notify = func(_ context.Context, _ string, kind string) { mails = append(mails, kind) }
+	w, _ := s.Pay(ctx, "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900})
+	if _, err := s.Simulate(ctx, "alice", SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); err != nil {
+		t.Fatal(err)
+	}
+	mails = nil
+	for _, after := range []string{"", "gone", "cancelled"} {
+		if _, err := s.RefundReturned(ctx, orderID, "Came back", "mc:x", after); !errors.Is(err, ErrBadRequest) {
+			t.Fatalf("after %q: %v", after, err)
+		}
+	}
+	for _, status := range []string{"paid", "shipped", "delivered", "cancelled"} {
+		f.orders[payKey] = OrderRef{ID: orderID, Number: "NRV-1001", Status: status, Total: 149900}
+		if _, err := s.RefundReturned(ctx, orderID, "Came back", "mc:x", "came_back"); !errors.Is(err, ErrCannotRefund) {
+			t.Fatalf("a %s order is not refunded as returned: %v", status, err)
+		}
+	}
+	f.orders[payKey] = OrderRef{ID: orderID, Number: "NRV-1001", Status: "returned", Total: 149900}
+	r, err := s.RefundReturned(ctx, orderID, "Lost by the courier", "mc:x", "lost")
+	if err != nil || r.Status != "processed" || len(f.cancelled) != 0 {
+		t.Fatalf("refund %+v %v, cancelled %v", r, err, f.cancelled)
+	}
+	again, err := s.RefundReturned(ctx, orderID, "Lost by the courier", "mc:x", "lost")
+	if err != nil || again.Provider != r.Provider {
+		t.Fatalf("a repeat makes no second refund: %+v %v", again, err)
+	}
+	if len(mails) != 1 || mails[0] != MailLost {
+		t.Fatalf("emails %v, want one lost email", mails)
+	}
+}
+
 func hookSign(secret string, body []byte) string {
 	m := hmac.New(sha256.New, []byte(secret))
 	m.Write(body)

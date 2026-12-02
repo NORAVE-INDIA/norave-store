@@ -2,6 +2,7 @@ package checkout
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -278,6 +279,8 @@ func (h *Handler) webhook(w http.ResponseWriter, r *http.Request) {
 type refundBody struct {
 	Reason string `json:"reason" validate:"required,max=300"`
 	Actor  string `json:"actor" validate:"required,max=40"`
+	// After is set for an order refunded after it left us: came_back or lost (13b-3d).
+	After string `json:"after" validate:"omitempty,oneof=came_back lost"`
 }
 
 // refundAnswer is the order's refund as Mission Control shows it.
@@ -348,7 +351,13 @@ func (h *Handler) refund(w http.ResponseWriter, r *http.Request) {
 		httpapi.Error(w, r, http.StatusBadRequest, "VALIDATION", "The actor must be a staff member.", nil)
 		return
 	}
-	row, err := h.Service.Refund(r.Context(), chi.URLParam(r, "id"), in.Reason, in.Actor)
+	refund := h.Service.Refund
+	if in.After != "" {
+		refund = func(ctx context.Context, id, reason, actor string) (RefundRow, error) {
+			return h.Service.RefundReturned(ctx, id, reason, actor, in.After)
+		}
+	}
+	row, err := refund(r.Context(), chi.URLParam(r, "id"), in.Reason, in.Actor)
 	if err == nil || errors.Is(err, ErrRefundNotReady) {
 		if err != nil {
 			slog.WarnContext(r.Context(), "Refund recorded but not sent yet", "order_id", chi.URLParam(r, "id"), "error", err)

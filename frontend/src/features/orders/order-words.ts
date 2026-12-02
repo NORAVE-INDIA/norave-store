@@ -27,6 +27,7 @@ export function ledgerLine(o: OrderLine): string {
   if (o.refund === "processed" || o.status === "refunded") {
     return `${formatPrice(o.total_paise)} went back to the way you paid.`;
   }
+  if (o.refund && o.status === "returned") return `${formatPrice(o.total_paise)} is on its way back to the way you paid.`;
   if (o.refund) return `Cancelled. ${formatPrice(o.total_paise)} is on its way back to the way you paid.`;
   if (o.status === "cancelled") return o.cancelled_at ? `Cancelled on ${formatInstantDay(o.cancelled_at)}.` : "Cancelled.";
   if (o.cancel_requested_at && o.status === "paid") return "We have your request to cancel and confirm it within a day.";
