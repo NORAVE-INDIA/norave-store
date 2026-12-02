@@ -25,6 +25,10 @@ type Records interface {
 	SaveAddress(ctx context.Context, tokenHash []byte, a Address, makeDefault bool) (string, error)
 	DeleteAddress(ctx context.Context, tokenHash []byte, id string) (bool, error)
 	Orders(ctx context.Context, customerID string) ([]OrderLine, error)
+	// OpenTicket, ShopperMessage and TeamTicket are Help with this order (tickets.go).
+	OpenTicket(ctx context.Context, customerID, orderID, topic, body string, since time.Time) (string, error)
+	ShopperMessage(ctx context.Context, orderID, number, body string) error
+	TeamTicket(ctx context.Context, ticketID, action, actor, text string) (orderID, number string, err error)
 	// OrderState finds one of the customer's own paid orders by number: its id and status. ErrNotFound otherwise.
 	OrderState(ctx context.Context, number, customerID string) (id, status string, err error)
 	// Order finds one order by number for its owner, or by the email it was placed with. ErrNotFound otherwise.
@@ -334,6 +338,10 @@ type OrderPage struct {
 	Parcel *Parcel `json:"parcel,omitempty"`
 	// TrackKey opens the parcel's progress from the emails without signing in; for the emails only.
 	TrackKey string `json:"-"`
+	// Tickets are Help with this order (S10a1-3), only for its owner, never on Track your order.
+	Tickets []Ticket `json:"tickets"`
+	// TicketMail is the ticket a ticket email is about; for the emails only.
+	TicketMail *ticketMail `json:"-"`
 }
 
 // Parcel is a parcel's progress as a shopper sees it: our step, the day the courier expects to deliver, and each
@@ -422,7 +430,7 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel = nil, "", nil, nil, false
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets = nil, "", nil, nil, false, nil
 	return o, err
 }
 
@@ -434,7 +442,7 @@ func (b *Book) TrackByLink(ctx context.Context, number, key string) (OrderPage, 
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.OrderByLink(ctx, number, key)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel = nil, "", nil, nil, false
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets = nil, "", nil, nil, false, nil
 	return o, err
 }
 
@@ -618,6 +626,9 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	}
 	if page.Parcel != nil {
 		page.ExpectedBy = page.Parcel.ExpectedBy
+	}
+	if page.Tickets, err = s.tickets(ctx, idOf(o.ID)); err != nil {
+		return OrderPage{}, err
 	}
 	return page, nil
 }

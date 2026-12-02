@@ -336,6 +336,56 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 		t.Fatalf("remove it %+v %v", left, err)
 	}
 
+	// Help with this order (S10a1-3): the owner opens a ticket, the team replies, notes and closes, the shopper never
+	// sees a note, a closed ticket takes no answer, and five tickets a day is the limit.
+	if _, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "lost", Body: "Hello"}); !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("a topic not on the list is refused: %v", err)
+	}
+	if _, err := book.OpenTicket(ctx, other, w.OrderNumber, TicketRequest{Topic: "damaged", Body: "Hello"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper cannot ask about this order: %v", err)
+	}
+	helped, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "damaged", Body: "  The belt came <b>scratched</b>.\r\n  "})
+	if err != nil || len(helped.Tickets) != 1 || !strings.HasPrefix(helped.Tickets[0].Number, "T-") || helped.Tickets[0].State != "open" ||
+		len(helped.Tickets[0].Messages) != 1 || helped.Tickets[0].Messages[0].Body != "The belt came <b>scratched</b>." {
+		t.Fatalf("open a ticket %+v %v", helped.Tickets, err)
+	}
+	ticketNo := helped.Tickets[0].Number
+	var ticketID string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.order_tickets WHERE number = $1`, ticketNo).Scan(&ticketID); err != nil {
+		t.Fatal(err)
+	}
+	staffActor := "mc:00000000-0000-4000-8000-000000000000"
+	if err := book.TeamTicket(ctx, ticketID, "note", staffActor, "Called, sending a new one"); err != nil {
+		t.Fatalf("note: %v", err)
+	}
+	if err := book.TeamTicket(ctx, ticketID, "reply", staffActor, "We are sorry. A new belt leaves us tomorrow."); err != nil {
+		t.Fatalf("reply: %v", err)
+	}
+	seen, err := book.ReplyTicket(ctx, tok, w.OrderNumber, strings.ToLower(ticketNo), TicketReply{Body: "Thank you"})
+	if err != nil || seen.Tickets[0].State != "open" || len(seen.Tickets[0].Messages) != 3 {
+		t.Fatalf("the shopper answers and sees no note: %+v %v", seen.Tickets, err)
+	}
+	if err := book.TeamTicket(ctx, ticketID, "close", staffActor, "A new belt was sent."); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	if _, err := book.ReplyTicket(ctx, tok, w.OrderNumber, ticketNo, TicketReply{Body: "One more"}); !errors.Is(err, ErrTicketClosed) {
+		t.Fatalf("a closed ticket takes no answer: %v", err)
+	}
+	if err := book.TeamTicket(ctx, ticketID, "reply", staffActor, "Late"); !errors.Is(err, ErrTicketClosed) {
+		t.Fatalf("nor a reply: %v", err)
+	}
+	if tr, err := book.Track(ctx, TrackRequest{Number: w.OrderNumber, Email: email}); err != nil || tr.Tickets != nil {
+		t.Fatalf("Track your order never shows the tickets: %+v %v", tr.Tickets, err)
+	}
+	for i := 0; i < TicketsPerDay-1; i++ {
+		if _, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "other", Body: "Again"}); err != nil {
+			t.Fatalf("ticket %d of the day: %v", i+2, err)
+		}
+	}
+	if _, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "other", Body: "Too many"}); !errors.Is(err, ErrTooManyTickets) {
+		t.Fatalf("the sixth ticket of the day is refused: %v", err)
+	}
+
 	// Cancel order asks to cancel (S10a1-2): nobody else may, a made up reason is refused, a double tap asks once,
 	// the order stays paid until someone decides.
 	if _, err := book.Cancel(ctx, other, w.OrderNumber, CancelRequest{}); !errors.Is(err, ErrNotFound) {

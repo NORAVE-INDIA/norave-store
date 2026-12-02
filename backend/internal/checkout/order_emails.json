@@ -38,5 +38,17 @@
   "kept": {
     "subject": "Your order {order_number} goes ahead",
     "body": "Your order goes ahead.\n\nYour order is no longer being cancelled, so we are preparing it as planned. We email you when it leaves us, with its tracking number."
+  },
+  "ticket_opened": {
+    "subject": "We have your message about order {order_number}",
+    "body": "We have your message.\n\nYour ticket number is {ticket_number}. We reply within 48 hours, by email and on your order page."
+  },
+  "ticket_reply": {
+    "subject": "A reply about order {order_number}, ticket {ticket_number}",
+    "body": "We have replied.\n\n{reply}\n\nYou can answer on your order page."
+  },
+  "ticket_closed": {
+    "subject": "Ticket {ticket_number} for order {order_number} is closed",
+    "body": "Your ticket is closed.\n\n{outcome}\n\nIf you need anything more, choose Help with this order on your order page."
   }
 }

@@ -69,6 +69,9 @@ func Routes(r chi.Router, h *Handler) {
 		// Cancel order and Keep my order (S10a1-2): a request the team or the sweep settles, kept as slow as paying.
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/cancel", h.cancel)
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/keep", h.keep)
+		// Help with this order (S10a1-3): a ticket and the shopper's answers on it.
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/tickets", h.openTicket)
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/tickets/{ticket}/messages", h.replyTicket)
 		// Track your order needs only a number and an email, so guessing is kept slow.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
 		// The link in the On its way email: the order's own random key opens its progress without signing in.
@@ -114,6 +117,28 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.Book.Cancel(r.Context(), token(r), chi.URLParam(r, "number"), in)
+	answer(w, r, out, err)
+}
+
+// openTicket opens Help with this order on one of the shopper's own orders.
+func (h *Handler) openTicket(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in TicketRequest
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.OpenTicket(r.Context(), token(r), chi.URLParam(r, "number"), in)
+	answer(w, r, out, err)
+}
+
+// replyTicket adds the shopper's answer to one of their open tickets.
+func (h *Handler) replyTicket(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in TicketReply
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.ReplyTicket(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "ticket"), in)
 	answer(w, r, out, err)
 }
 
@@ -171,6 +196,26 @@ func HookRoutes(r chi.Router, h *Handler) {
 func InternalRoutes(r chi.Router, h *Handler) {
 	r.Post("/orders/{id}/refund", h.refund)
 	r.Post("/orders/{id}/keep", h.keepForTeam)
+	r.Post("/tickets/{id}/{action}", h.teamTicket)
+}
+
+// ticketBody is Mission Control's reply, note or close: who, and the words (the reply, the note or the outcome).
+type ticketBody struct {
+	Actor string `json:"actor" validate:"required"`
+	Text  string `json:"text" validate:"required,max=8000"`
+}
+
+// teamTicket is Mission Control's reply, note or close on a ticket (S10a1-3).
+func (h *Handler) teamTicket(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in ticketBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	err := h.Book.TeamTicket(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "action"), in.Actor, in.Text)
+	answer(w, r, map[string]bool{"done": true}, err)
 }
 
 func token(r *http.Request) string { return r.Header.Get(SessionHeader) }
@@ -348,6 +393,10 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrTooManyOpen):
 		msg, fields := tooManyOpen(err, time.Now())
 		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", msg, fields)
+	case errors.Is(err, ErrTooManyTickets):
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_TICKETS", "You have asked for help 5 times today. We answer each one, so please wait for our reply.", nil)
+	case errors.Is(err, ErrTicketClosed):
+		httpapi.Error(w, r, http.StatusConflict, "TICKET_CLOSED", "This conversation is closed. Choose Help with this order to ask again.", nil)
 	case errors.Is(err, ErrCannotCancel):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_CANCEL", "This order is packed already, so it can no longer be cancelled here. Choose Help with this order and we will sort it out.", nil)
 	case errors.Is(err, ErrCannotRefund):
