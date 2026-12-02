@@ -29,6 +29,8 @@ const (
 	MailTracking  = "tracking"  // the tracking number was corrected while on its way
 	MailAddress   = "address"   // the delivery address was changed before packing (13b-2b)
 	MailNewDate   = "new_date"  // the batch runs late, so the order leaves later (13b-2c)
+	MailCameBack  = "came_back" // the parcel came back to us, refunded in full (13b-3d)
+	MailLost      = "lost"      // the courier lost the parcel, refunded in full (13b-3d)
 	// MailCancelRequested tells the shopper we have their request to cancel (S10a1-2).
 	MailCancelRequested = "cancel_requested"
 	// MailKept tells the shopper their order goes ahead after all: they or the team withdrew the request.

@@ -31,6 +31,14 @@
     "subject": "A new dispatch date for order {order_number}",
     "body": "A new date.\n\nThe batch your piece is made in is running late, and we are sorry for the wait. Each piece below shows the day it now leaves us. If you would rather not wait, reply to this email and we will cancel your order and refund you in full."
   },
+  "came_back": {
+    "subject": "Your order {order_number} came back to us",
+    "body": "Your parcel came back to us.\n\nThe courier could not deliver your order and returned it to us, so we are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days. If you would still like the piece, reply to this email and we will help you order it again."
+  },
+  "lost": {
+    "subject": "Your order {order_number} was lost on the way",
+    "body": "We are sorry.\n\nThe courier lost your parcel on its way to you, so we are sending your money back in full to the way you paid. Banks usually show it within 5 to 7 working days. If you would still like the piece, reply to this email and we will help you order it again."
+  },
   "cancel_requested": {
     "subject": "We have your request to cancel order {order_number}",
     "body": "We have your request.\n\nYou asked us to cancel this order. We confirm it within a day, and your money goes back in full to the way you paid. Changed your mind? Open your order and choose Keep my order."
