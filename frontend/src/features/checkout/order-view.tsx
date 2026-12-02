@@ -54,7 +54,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
             <div role="status" className="mt-2 flex flex-col gap-4 border-l-2 border-foreground py-1 pl-4">
               <p className="text-base text-pretty text-foreground">
                 We have your request to cancel. We confirm it within a day, and your money goes back in full to the way you paid. Until then
-                the order is not packed.
+                it does not leave us.
               </p>
               {owner ? <KeepOrder number={order.number} /> : null}
             </div>

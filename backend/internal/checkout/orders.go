@@ -287,7 +287,7 @@ type OrderLine struct {
 	ExpectedBy *time.Time `json:"expected_by"`
 	// Invoice is the tax invoice's number once the order is packed (13c-3); only its owner is told.
 	Invoice string `json:"invoice_number,omitempty"`
-	// CanCancel is true while the owner may ask to cancel: paid, not packed, nothing refunded, nothing asked yet.
+	// CanCancel is true while the owner may ask to cancel: paid or packed (not yet left us), nothing refunded, nothing asked yet.
 	CanCancel bool `json:"can_cancel"`
 	// CancelRequestedAt is when the owner asked to cancel, while the request is open (S10a1-2).
 	CancelRequestedAt *time.Time `json:"cancel_requested_at"`
@@ -562,9 +562,9 @@ func (s PGStore) cardImage(alt *string, width, height *int32, variants []byte) *
 	return catalog.CardImage(s.MediaBase, a, int(*width), int(*height), variants)
 }
 
-// canCancel says whether the owner may still ask to cancel: paid and not packed, nothing refunded, nothing asked.
+// canCancel says whether the owner may still ask to cancel: paid or packed, nothing refunded, nothing asked.
 func canCancel(status, refund string, asked bool) bool {
-	return status == "paid" && refund == "" && !asked
+	return (status == "paid" || status == "packed") && refund == "" && !asked
 }
 
 // OrderState implements Records.

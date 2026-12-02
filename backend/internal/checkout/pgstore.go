@@ -308,7 +308,7 @@ func (s PGStore) OpenCancelRequest(ctx context.Context, orderID, reason string) 
 		if err != nil {
 			return err
 		}
-		if now.Status != "paid" {
+		if now.Status != "paid" && now.Status != "packed" {
 			return ErrCannotCancel
 		}
 		n, err := q.OpenCancelRequest(ctx, dbq.OpenCancelRequestParams{OrderID: uid(orderID), Reason: reason})

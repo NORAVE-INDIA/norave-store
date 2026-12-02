@@ -94,7 +94,7 @@ export const orderLineSchema = z.object({
   expected_by: z.string().nullable().default(null),
   // The tax invoice's number once the order is packed; only its owner is told.
   invoice_number: z.string().optional(),
-  // The owner may ask to cancel (S10a1-2): paid, not packed, nothing refunded, nothing asked yet.
+  // The owner may ask to cancel (S10a1-2): paid or packed (not yet left us), nothing refunded, nothing asked yet.
   can_cancel: z.boolean().default(false),
   // When the owner asked to cancel, while the request waits for a decision.
   cancel_requested_at: z.string().nullable().default(null),
