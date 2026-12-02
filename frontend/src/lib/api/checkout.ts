@@ -175,6 +175,8 @@ export const ORDER_NUMBER = /^NRV-[0-9]{1,9}$/;
 export function orderState(status: string, refund: string, cancelRequested = false): string {
   if (refund === "processed" || status === "refunded") return "Refunded";
   if (cancelRequested && status === "paid") return "Cancellation requested";
+  // A returned order left us and came back or was lost (13b-3d): refunded, never cancelled.
+  if ((refund === "pending" || refund === "failed") && status === "returned") return "Refund on its way";
   if (refund === "pending" || refund === "failed") return "Cancelled, refund on its way";
   switch (status) {
     case "paid":
