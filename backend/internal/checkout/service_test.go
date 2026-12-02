@@ -114,6 +114,7 @@ func (f *fakeStore) OpenCancelRequest(context.Context, string, string) (bool, er
 func (f *fakeStore) CloseCancelRequest(context.Context, string, string, string, string) (bool, error) {
 	return false, nil
 }
+func (f *fakeStore) CancelRequested(context.Context, string, string) (bool, error) { return false, nil }
 func (f *fakeStore) DueCancelRequests(context.Context, time.Time) ([]DueCancel, error) {
 	return nil, nil
 }

@@ -15,7 +15,12 @@ const body = z.object({ reason: z.enum(CANCEL_REASONS).or(z.literal("")).optiona
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ number: string; action: string }> }) {
   const { number: raw, action } = await params;
-  const number = decodeURIComponent(raw).toUpperCase();
+  let number = "";
+  try {
+    number = decodeURIComponent(raw).toUpperCase();
+  } catch {
+    // A broken address is no order of ours.
+  }
   if (!ORDER_NUMBER.test(number) || (action !== "cancel" && action !== "keep")) return fail(404, "NOT_FOUND", "We could not find that order.");
   const sent = await readBody(request, body, 200);
   if (sent instanceof NextResponse) return sent;

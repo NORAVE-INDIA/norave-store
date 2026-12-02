@@ -152,9 +152,12 @@ SET state = sqlc.arg(state)::text, decided_at = now(), decided_by = sqlc.arg(dec
 WHERE order_id = sqlc.arg(order_id)::uuid AND state = 'open';
 
 -- name: DueCancelRequests :many
--- Open requests the sweep settles: asked before the cut off, or on an order that has moved on (cancelled by the
--- team, or packed in a race). Oldest first.
+-- Open requests the sweep settles: asked before the cut off on a paid order, or on an order cancelled meanwhile.
+-- Pack refuses an order with an open request, so no other state can hold one. Oldest first.
 SELECT r.order_id, r.reason, o.status FROM commerce.cancel_requests r JOIN commerce.orders o ON o.id = r.order_id
-WHERE r.state = 'open' AND (r.requested_at <= sqlc.arg(before)::timestamptz OR o.status <> 'paid')
+WHERE r.state = 'open' AND ((r.requested_at <= sqlc.arg(before)::timestamptz AND o.status = 'paid') OR o.status IN ('cancelled', 'refunded'))
 ORDER BY r.requested_at
 LIMIT 50;
+
+-- name: CancelRequestIsOpen :one
+SELECT EXISTS (SELECT 1 FROM commerce.cancel_requests WHERE order_id = sqlc.arg(order_id)::uuid AND state = 'open')::bool AS open;

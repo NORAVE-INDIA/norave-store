@@ -318,6 +318,30 @@ func (s PGStore) OpenCancelRequest(ctx context.Context, orderID, reason string) 
 	return opened, err
 }
 
+// CancelRequested implements Store.
+func (s PGStore) CancelRequested(ctx context.Context, orderID, note string) (bool, error) {
+	done := false
+	err := s.inTx(ctx, func(q *dbq.Queries) error {
+		now, err := lockOrder(ctx, q, uid(orderID))
+		if err != nil {
+			return err
+		}
+		open, err := q.CancelRequestIsOpen(ctx, uid(orderID))
+		if err != nil || !open || now.Status != "paid" {
+			return err
+		}
+		if _, err := q.TransitionOrder(ctx, dbq.TransitionOrderParams{OrderID: uid(orderID), ToStatus: "cancelled", Note: ptr(note)}); err != nil {
+			return fmt.Errorf("cancel order: %w", err)
+		}
+		if _, err := q.CloseCancelRequest(ctx, dbq.CloseCancelRequestParams{OrderID: uid(orderID), State: "accepted", DecidedBy: "store", Note: ""}); err != nil {
+			return fmt.Errorf("close cancel request: %w", err)
+		}
+		done = true
+		return nil
+	})
+	return done, err
+}
+
 // CloseCancelRequest implements Store.
 func (s PGStore) CloseCancelRequest(ctx context.Context, orderID, state, actor, note string) (bool, error) {
 	n, err := s.q().CloseCancelRequest(ctx, dbq.CloseCancelRequestParams{OrderID: uid(orderID), State: state, DecidedBy: actor, Note: note})

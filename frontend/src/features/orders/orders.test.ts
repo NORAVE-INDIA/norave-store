@@ -61,6 +61,7 @@ describe("the words", () => {
   it("says plainly when Buy again could not add every piece", () => {
     expect(buyAgainNote(2, 2)).toBe("");
     expect(buyAgainNote(1, 2)).toBe("1 of 2 pieces were added. The rest are not on sale just now.");
+    expect(buyAgainNote(0, 1)).toMatch(/could not be added/);
     expect(buyAgainNote(0, 2)).toMatch(/could not be added/);
   });
 });

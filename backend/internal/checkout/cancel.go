@@ -141,6 +141,16 @@ func (s *Service) acceptDue(ctx context.Context) (int, error) {
 	for _, d := range due {
 		switch d.Status {
 		case "paid":
+			// Under the order's lock: a request kept a moment ago is left alone. Once cancelled here, the refund
+			// below (or the sweep's resend of a stuck refund) sends the money.
+			ok, err := s.Store.CancelRequested(ctx, d.OrderID, acceptNote(d.Reason))
+			if err != nil {
+				errs = append(errs, fmt.Errorf("accept the request on %s: %w", d.OrderID, err))
+				continue
+			}
+			if !ok {
+				continue
+			}
 			if _, err := s.Refund(ctx, d.OrderID, acceptNote(d.Reason), "store"); err != nil && !errors.Is(err, ErrRefundNotReady) {
 				errs = append(errs, fmt.Errorf("accept the request on %s: %w", d.OrderID, err))
 				continue

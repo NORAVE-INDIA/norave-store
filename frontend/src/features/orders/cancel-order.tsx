@@ -73,17 +73,17 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
           </div>
           <fieldset className="flex flex-col gap-1" disabled={busy}>
             <legend className="tracking-label mb-2 text-[0.7rem] uppercase text-muted-foreground">Why are you cancelling? (optional)</legend>
-            {CANCEL_REASONS.map((r) => (
-              <label key={r} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+            {[...CANCEL_REASONS, ""].map((r) => (
+              <label key={r || "none"} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
                 <input
                   type="radio"
                   name={group}
                   value={r}
                   checked={reason === r}
-                  onChange={() => setReason(r)}
+                  onChange={() => setReason(r as CancelReason | "")}
                   className="size-4 accent-foreground"
                 />
-                {CANCEL_REASON_WORDS[r]}
+                {r ? CANCEL_REASON_WORDS[r as CancelReason] : "Rather not say"}
               </label>
             ))}
           </fieldset>

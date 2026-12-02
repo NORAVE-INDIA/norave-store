@@ -86,7 +86,11 @@ export function OrdersBrowser({ orders, now }: { orders: OrderLine[]; now: numbe
       {shown.length === 0 ? (
         <div className="flex flex-col items-start gap-3 py-12">
           <p className="text-base text-foreground">{needle ? `No orders match "${q.trim()}".` : current.empty}</p>
-          {needle ? (
+          {needle && tab !== "all" && orders.some((o) => matches(o, needle)) ? (
+            <Link href="?" scroll={false} replace className={TEXT_BUTTON}>
+              Search all your orders
+            </Link>
+          ) : needle ? (
             <button type="button" onClick={() => setQ("")} className={TEXT_BUTTON}>
               Clear the search
             </button>

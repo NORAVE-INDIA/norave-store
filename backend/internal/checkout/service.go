@@ -144,6 +144,9 @@ type Store interface {
 	OpenCancelRequest(ctx context.Context, orderID, reason string) (bool, error)
 	// CloseCancelRequest settles the order's open request as accepted or kept; false when none is open.
 	CloseCancelRequest(ctx context.Context, orderID, state, actor, note string) (bool, error)
+	// CancelRequested cancels a paid order for its open request and closes the request as accepted, together under
+	// the order's lock. No open request any more (kept a moment ago) or not paid answers false and changes nothing.
+	CancelRequested(ctx context.Context, orderID, note string) (bool, error)
 	// DueCancelRequests lists the open requests asked before the cut off, or whose order has moved on.
 	DueCancelRequests(ctx context.Context, before time.Time) ([]DueCancel, error)
 	// OpenOrders lists the shopper's checkouts still holding pieces, the first to run out first.

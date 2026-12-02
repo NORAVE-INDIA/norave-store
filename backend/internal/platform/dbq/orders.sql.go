@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelRequestIsOpen = `-- name: CancelRequestIsOpen :one
+SELECT EXISTS (SELECT 1 FROM commerce.cancel_requests WHERE order_id = $1::uuid AND state = 'open')::bool AS open
+`
+
+func (q *Queries) CancelRequestIsOpen(ctx context.Context, orderID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, cancelRequestIsOpen, orderID)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
+}
+
 const closeCancelRequest = `-- name: CloseCancelRequest :execrows
 UPDATE commerce.cancel_requests
 SET state = $1::text, decided_at = now(), decided_by = $2::text, note = $3::text
@@ -39,7 +50,7 @@ func (q *Queries) CloseCancelRequest(ctx context.Context, arg CloseCancelRequest
 
 const dueCancelRequests = `-- name: DueCancelRequests :many
 SELECT r.order_id, r.reason, o.status FROM commerce.cancel_requests r JOIN commerce.orders o ON o.id = r.order_id
-WHERE r.state = 'open' AND (r.requested_at <= $1::timestamptz OR o.status <> 'paid')
+WHERE r.state = 'open' AND ((r.requested_at <= $1::timestamptz AND o.status = 'paid') OR o.status IN ('cancelled', 'refunded'))
 ORDER BY r.requested_at
 LIMIT 50
 `
@@ -50,8 +61,8 @@ type DueCancelRequestsRow struct {
 	Status  string      `json:"status"`
 }
 
-// Open requests the sweep settles: asked before the cut off, or on an order that has moved on (cancelled by the
-// team, or packed in a race). Oldest first.
+// Open requests the sweep settles: asked before the cut off on a paid order, or on an order cancelled meanwhile.
+// Pack refuses an order with an open request, so no other state can hold one. Oldest first.
 func (q *Queries) DueCancelRequests(ctx context.Context, before pgtype.Timestamptz) ([]DueCancelRequestsRow, error) {
 	rows, err := q.db.Query(ctx, dueCancelRequests, before)
 	if err != nil {

@@ -7,11 +7,11 @@ import { useBagActions } from "@/features/bag/bag-provider";
 import type { OrderPage } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
 
-/** What Buy again says once it is done, when not every piece could go in the bag. */
+/** What Buy again says once it is done, counted in pieces, when not every piece could go in the bag. */
 export function buyAgainNote(added: number, wanted: number): string {
   if (added === wanted) return "";
   if (added === 0) return "These pieces could not be added just now. They may have sold out.";
-  return `${added} of ${wanted} pieces were added. The rest are not on sale just now.`;
+  return `${added} of ${wanted} ${wanted === 1 ? "piece was" : "pieces were"} added. The rest are not on sale just now.`;
 }
 
 /**
@@ -35,13 +35,13 @@ export function BuyAgain({ lines }: { lines: OrderPage["lines"] }) {
     for (const l of ready) {
       try {
         await add.mutateAsync({ variant: l.variant_id, quantity: l.quantity });
-        added++;
+        added += l.quantity;
       } catch {
         // Sold out since the page loaded: counted as not added and said below.
       }
     }
     setBusy(false);
-    setNote(buyAgainNote(added, lines.length));
+    setNote(buyAgainNote(added, lines.reduce((n, l) => n + l.quantity, 0)));
   };
   return (
     <div className="flex flex-col gap-2">
