@@ -24,7 +24,7 @@ type Handler struct{ Service *Service }
 // Routes registers both endpoints under /v1.
 func Routes(r chi.Router, h *Handler) {
 	// Each batch holds up to 50 events, so the general limit alone lets one script store 6,000 rows a minute.
-	// This halves it; the hourly clean up removes raw events after 90 days.
+	// This halves it; the hourly clean up removes raw events after six months.
 	// shortcut: keyed per network, so many shoppers behind one mobile network address share it; if Live ever
 	// misses real visits, raise this or key it on the visit.
 	r.With(httpapi.RateLimitNetwork(eventsPerNetworkMinute)).Post("/events", h.events)

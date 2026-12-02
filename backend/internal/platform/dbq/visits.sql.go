@@ -21,7 +21,7 @@ WHERE id IN (
 )
 `
 
-// Raw events are kept 90 days. Cleared in small batches so the table is never locked for long.
+// Raw events are kept six months (EventKeepDays). Cleared in small batches so the table is never locked for long.
 func (q *Queries) DeleteOldEvents(ctx context.Context, before pgtype.Timestamptz) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldEvents, before)
 	if err != nil {
