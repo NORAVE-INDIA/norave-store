@@ -282,7 +282,8 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 
 	// Your orders, the order page and Track your order (S9a-2), and nobody else's.
 	book := &Book{Service: s, Records: PGStore{Pool: r.pool}}
-	if list, err := book.Orders(ctx, tok); err != nil || len(list) != 1 || list[0].Number != w.OrderNumber || list[0].Pieces != 3 || !list[0].Test {
+	if list, err := book.Orders(ctx, tok); err != nil || len(list) != 1 || list[0].Number != w.OrderNumber || list[0].Pieces != 3 || !list[0].Test ||
+		len(list[0].Items) != 2 || !list[0].CanCancel {
 		t.Fatalf("your orders %+v %v", list, err)
 	}
 	page, err := book.Order(ctx, tok, w.OrderNumber)
@@ -295,6 +296,17 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	}
 	if pieces != 1 {
 		t.Fatalf("the pre-order line shows its piece number, got %+v", page.Lines)
+	}
+	for _, l := range page.Lines {
+		if l.VariantID == "" || l.Slug == "" {
+			t.Fatalf("Buy again needs each line's piece and page: %+v", l)
+		}
+		if !l.Preorder && !l.Buyable {
+			t.Fatalf("the ready piece has one left, so Buy again can add it: %+v", l)
+		}
+	}
+	if !page.CanCancel {
+		t.Fatal("a paid order that is not packed can be cancelled by its owner")
 	}
 	email := r.tag + "-a@account.invalid"
 	if tr, err := book.Track(ctx, TrackRequest{Number: strings.ToLower(w.OrderNumber), Email: strings.ToUpper(email)}); err != nil || tr.Address != nil || tr.Number != w.OrderNumber {
@@ -324,11 +336,130 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 		t.Fatalf("remove it %+v %v", left, err)
 	}
 
-	// Mission Control's Cancel and refund: the piece goes back to the batch, the stock to the shelf.
+	// Help with this order (S10a1-3): the owner opens a ticket, the team replies, notes and closes, the shopper never
+	// sees a note, a closed ticket takes no answer, and five tickets a day is the limit.
+	if _, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "lost", Body: "Hello"}); !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("a topic not on the list is refused: %v", err)
+	}
+	if _, err := book.OpenTicket(ctx, other, w.OrderNumber, TicketRequest{Topic: "damaged", Body: "Hello"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper cannot ask about this order: %v", err)
+	}
+	helped, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "damaged", Body: "  The belt came <b>scratched</b>.\r\n  "})
+	if err != nil || len(helped.Tickets) != 1 || !strings.HasPrefix(helped.Tickets[0].Number, "T-") || helped.Tickets[0].State != "open" ||
+		len(helped.Tickets[0].Messages) != 1 || helped.Tickets[0].Messages[0].Body != "The belt came <b>scratched</b>." {
+		t.Fatalf("open a ticket %+v %v", helped.Tickets, err)
+	}
+	ticketNo := helped.Tickets[0].Number
+	var ticketID string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.order_tickets WHERE number = $1`, ticketNo).Scan(&ticketID); err != nil {
+		t.Fatal(err)
+	}
+	staffActor := "mc:00000000-0000-4000-8000-000000000000"
+	if err := book.TeamTicket(ctx, ticketID, "note", staffActor, "Called, sending a new one"); err != nil {
+		t.Fatalf("note: %v", err)
+	}
+	if err := book.TeamTicket(ctx, ticketID, "reply", staffActor, "We are sorry. A new belt leaves us tomorrow."); err != nil {
+		t.Fatalf("reply: %v", err)
+	}
+	seen, err := book.ReplyTicket(ctx, tok, w.OrderNumber, strings.ToLower(ticketNo), TicketReply{Body: "Thank you"})
+	if err != nil || seen.Tickets[0].State != "open" || len(seen.Tickets[0].Messages) != 3 {
+		t.Fatalf("the shopper answers and sees no note: %+v %v", seen.Tickets, err)
+	}
+	if err := book.TeamTicket(ctx, ticketID, "close", staffActor, "A new belt was sent."); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	if _, err := book.ReplyTicket(ctx, tok, w.OrderNumber, ticketNo, TicketReply{Body: "One more"}); !errors.Is(err, ErrTicketClosed) {
+		t.Fatalf("a closed ticket takes no answer: %v", err)
+	}
+	if err := book.TeamTicket(ctx, ticketID, "reply", staffActor, "Late"); !errors.Is(err, ErrTicketClosed) {
+		t.Fatalf("nor a reply: %v", err)
+	}
+	if tr, err := book.Track(ctx, TrackRequest{Number: w.OrderNumber, Email: email}); err != nil || tr.Tickets != nil {
+		t.Fatalf("Track your order never shows the tickets: %+v %v", tr.Tickets, err)
+	}
+	for i := 0; i < TicketsPerDay-1; i++ {
+		if _, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "other", Body: "Again"}); err != nil {
+			t.Fatalf("ticket %d of the day: %v", i+2, err)
+		}
+	}
+	if _, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "other", Body: "Too many"}); !errors.Is(err, ErrTooManyTickets) {
+		t.Fatalf("the sixth ticket of the day is refused: %v", err)
+	}
+
+	// Cancel order asks to cancel (S10a1-2): nobody else may, a made up reason is refused, a double tap asks once,
+	// the order stays paid until someone decides.
+	if _, err := book.Cancel(ctx, other, w.OrderNumber, CancelRequest{}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper must not cancel this order: %v", err)
+	}
+	if _, err := book.Cancel(ctx, tok, w.OrderNumber, CancelRequest{Reason: "because"}); !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("a reason not on the list is refused: %v", err)
+	}
+	asked, err := book.Cancel(ctx, tok, w.OrderNumber, CancelRequest{Reason: "wrong_size"})
+	if err != nil || asked.Status != "paid" || asked.CanCancel || asked.CancelRequestedAt == nil {
+		t.Fatalf("ask to cancel %+v %v", asked, err)
+	}
+	if _, err := book.Cancel(ctx, tok, w.OrderNumber, CancelRequest{Reason: "wrong_size"}); err != nil {
+		t.Fatalf("a second tap is fine: %v", err)
+	}
+	requests := func(state string) int {
+		return r.num(t, `SELECT count(*)::int FROM commerce.cancel_requests c JOIN commerce.orders o ON o.id = c.order_id
+		    WHERE o.number = $1 AND c.state = $2`, w.OrderNumber, state)
+	}
+	if n := requests("open"); n != 1 {
+		t.Fatalf("one open request, found %d", n)
+	}
+	// The shopper keeps it, asks again, and the team marks it kept after a call.
+	kept, err := book.Keep(ctx, tok, w.OrderNumber)
+	if err != nil || kept.CancelRequestedAt != nil || !kept.CanCancel {
+		t.Fatalf("keep my order %+v %v", kept, err)
+	}
+	if _, err := book.Keep(ctx, other, w.OrderNumber); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper must not keep this order: %v", err)
+	}
 	var orderID string
 	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.orders WHERE number = $1`, w.OrderNumber).Scan(&orderID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := book.Cancel(ctx, tok, w.OrderNumber, CancelRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	staff := "mc:00000000-0000-4000-8000-000000000000"
+	if ok, err := s.KeepForTeam(ctx, orderID, staff, "Called, keeps it"); err != nil || !ok {
+		t.Fatalf("the team marks it kept: %v %v", ok, err)
+	}
+	if ok, err := s.KeepForTeam(ctx, orderID, staff, ""); err != nil || ok {
+		t.Fatalf("nothing open is nothing to keep: %v %v", ok, err)
+	}
+	if n := requests("kept"); n != 2 {
+		t.Fatalf("two kept requests, found %d", n)
+	}
+	// Asked again, nobody acts for a day: the sweep accepts it and refunds in full.
+	if _, err := book.Cancel(ctx, tok, w.OrderNumber, CancelRequest{Reason: "wrong_size"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.acceptDue(ctx); err != nil || n != 0 {
+		t.Fatalf("a fresh request is not due: %d %v", n, err)
+	}
+	s.Now = func() time.Time { return time.Now().Add(AcceptAfter + time.Minute) }
+	// The dev database is shared, so other open requests may be due too; this order's outcome is what is checked.
+	if n, err := s.acceptDue(ctx); n < 1 {
+		t.Fatalf("the day old request is accepted: %d %v", n, err)
+	}
+	s.Now = nil
+	gone, err := book.Order(ctx, tok, w.OrderNumber)
+	if err != nil || gone.Status != "cancelled" || gone.Refund != "processed" || gone.CancelledAt == nil || gone.CancelRequestedAt != nil {
+		t.Fatalf("accepted %+v %v", gone, err)
+	}
+	if n := requests("accepted"); n != 1 {
+		t.Fatalf("one accepted request, found %d", n)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.order_events h JOIN commerce.orders o ON o.id = h.order_id
+	    WHERE o.number = $1 AND h.to_status = 'cancelled' AND h.note = $2`, w.OrderNumber, acceptNote("Ordered the wrong size")); n != 1 {
+		t.Fatalf("the history says why it was cancelled, found %d", n)
+	}
+
+	// Mission Control's Cancel and refund on the same order finds the same refund; the piece goes back to the
+	// batch, the stock to the shelf.
 	row, err := s.Refund(ctx, orderID, "Test refund", "mc:00000000-0000-4000-8000-000000000000")
 	if err != nil || row.Status != "processed" {
 		t.Fatalf("refund %+v %v", row, err)

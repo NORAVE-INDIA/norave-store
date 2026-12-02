@@ -29,6 +29,10 @@ const (
 	MailTracking  = "tracking"  // the tracking number was corrected while on its way
 	MailAddress   = "address"   // the delivery address was changed before packing (13b-2b)
 	MailNewDate   = "new_date"  // the batch runs late, so the order leaves later (13b-2c)
+	// MailCancelRequested tells the shopper we have their request to cancel (S10a1-2).
+	MailCancelRequested = "cancel_requested"
+	// MailKept tells the shopper their order goes ahead after all: they or the team withdrew the request.
+	MailKept = "kept"
 )
 
 // MailKindOf is the order email Mission Control's notice asks for ("order.shipped" sends MailShipped), or "".
@@ -144,6 +148,11 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 			slog.WarnContext(ctx, "The tracking link could not be made, the email links to the order page", "order", o.Number, "error", err)
 		}
 	}
+	if kind == MailTicketOpened || kind == MailTicketReply || kind == MailTicketClosed {
+		if o.TicketMail, err = m.Store.ticketForMail(ctx, orderID, kind); err != nil {
+			return err
+		}
+	}
 	w := publishedWords(site, kind)
 	if (kind == MailPaid && o.Receipt != nil) || (kind == MailCancelled && o.RefundVoucher != nil) {
 		w.Seller = m.seller(ctx, o.Number)
@@ -206,6 +215,10 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 		vals["delivered_on"] = day.In(ist).Format("2 Jan 2006")
 	case MailAddress:
 		vals["address"] = addressText(o.Address)
+	case MailTicketOpened, MailTicketReply, MailTicketClosed:
+		if t := o.TicketMail; t != nil {
+			vals["ticket_number"], vals["reply"], vals["outcome"] = t.Number, t.Reply, t.Outcome
+		}
 	}
 	return vals
 }

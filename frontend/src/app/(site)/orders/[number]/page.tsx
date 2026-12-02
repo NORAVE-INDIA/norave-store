@@ -66,10 +66,11 @@ async function OrderBody({ params, searchParams }: Props) {
   if (!order.success) notFound();
   const o = order.data;
   const confirmed = placed && !o.refund;
-  // Order confirmed prints a receipt with the brand's name from Mission Control; no name, no printer.
-  const site = confirmed ? await loadSite() : null;
-  const brand = site?.state === "ready" ? site.site.brand.name.trim() : "";
-  const tagline = site?.state === "ready" ? site.site.brand.tagline : "";
+  // The brand's name for Order confirmed's receipt, and the contact email for Help with this order, from Mission Control.
+  const site = await loadSite();
+  const brand = confirmed && site.state === "ready" ? site.site.brand.name.trim() : "";
+  const helpEmail = site.state === "ready" ? (site.site.contact.email ?? "") : "";
+  const tagline = site.state === "ready" ? site.site.brand.tagline : "";
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
@@ -92,7 +93,7 @@ async function OrderBody({ params, searchParams }: Props) {
         <div className="mx-auto mt-8 w-full max-w-md md:mt-10">
           <OrderReceipt order={o} brand={brand} tagline={tagline} />
           <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
-            <Link href="/account#orders" className={TEXT_BUTTON}>
+            <Link href="/account/orders" className={TEXT_BUTTON}>
               All your orders
             </Link>
             <Link href="/" className={TEXT_BUTTON}>
@@ -102,12 +103,12 @@ async function OrderBody({ params, searchParams }: Props) {
         </div>
       ) : null}
       <div className="mt-10 md:mt-14">
-        <OrderView order={o} />
+        <OrderView order={o} helpEmail={helpEmail} />
       </div>
       {/* Order confirmed already has these under the receipt. */}
       {confirmed && brand ? null : (
         <div className="mt-12 flex flex-wrap gap-x-8">
-          <Link href="/account#orders" className={TEXT_BUTTON}>
+          <Link href="/account/orders" className={TEXT_BUTTON}>
             All your orders
           </Link>
           <Link href="/" className={TEXT_BUTTON}>

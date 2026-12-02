@@ -245,6 +245,17 @@ type CommerceBagLine struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type CommerceCancelRequest struct {
+	ID          pgtype.UUID        `json:"id"`
+	OrderID     pgtype.UUID        `json:"order_id"`
+	Reason      string             `json:"reason"`
+	State       string             `json:"state"`
+	RequestedAt pgtype.Timestamptz `json:"requested_at"`
+	DecidedAt   pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy   *string            `json:"decided_by"`
+	Note        string             `json:"note"`
+}
+
 type CommerceCustomer struct {
 	ID              pgtype.UUID        `json:"id"`
 	Email           interface{}        `json:"email"`
@@ -405,6 +416,19 @@ type CommerceOrderLine struct {
 	PieceNos       []int32            `json:"piece_nos"`
 }
 
+type CommerceOrderTicket struct {
+	ID         pgtype.UUID        `json:"id"`
+	Number     string             `json:"number"`
+	OrderID    pgtype.UUID        `json:"order_id"`
+	Topic      string             `json:"topic"`
+	State      string             `json:"state"`
+	Outcome    string             `json:"outcome"`
+	OpenedAt   pgtype.Timestamptz `json:"opened_at"`
+	AnsweredAt pgtype.Timestamptz `json:"answered_at"`
+	ClosedAt   pgtype.Timestamptz `json:"closed_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CommerceParcel struct {
 	OrderID       pgtype.UUID        `json:"order_id"`
 	Awb           string             `json:"awb"`
@@ -482,6 +506,15 @@ type CommerceSignIn struct {
 	Method     string             `json:"method"`
 	IsNew      bool               `json:"is_new"`
 	At         pgtype.Timestamptz `json:"at"`
+}
+
+type CommerceTicketMessage struct {
+	ID        int64              `json:"id"`
+	TicketID  pgtype.UUID        `json:"ticket_id"`
+	Author    string             `json:"author"`
+	Actor     string             `json:"actor"`
+	Body      string             `json:"body"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type CommerceTrackLink struct {

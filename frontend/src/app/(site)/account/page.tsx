@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { RetryButton } from "@/components/layout/retry-button";
 import { LabelledBlock } from "@/components/shared/labelled-block";
+import { TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { Avatar } from "@/features/account/avatar";
 import { DeleteAccount } from "@/features/account/delete-account";
@@ -116,7 +117,7 @@ async function AccountBody() {
               <p className="text-sm text-muted-foreground">No orders yet.</p>
             ) : (
               <ul className="flex list-none flex-col divide-y divide-border">
-                {orders.data.orders.map((o) => (
+                {orders.data.orders.slice(0, 3).map((o) => (
                   <li key={o.number}>
                     <Link href={`/orders/${o.number}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4 transition-opacity duration-(--duration-base) hover:opacity-70">
                       <span className="flex flex-col gap-1">
@@ -128,13 +129,18 @@ async function AccountBody() {
                       </span>
                       <span className="flex flex-col items-end gap-1 text-right">
                         <span className="tabular-nums text-foreground">{formatPrice(o.total_paise)}</span>
-                        <span className="text-sm text-muted-foreground">{orderState(o.status, o.refund)}</span>
+                        <span className="text-sm text-muted-foreground">{orderState(o.status, o.refund, o.cancel_requested_at !== null)}</span>
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
+            {orders.data.orders.length > 0 ? (
+              <Link href="/account/orders" className={cn(TEXT_BUTTON, "mt-2")}>
+                {orders.data.orders.length > 3 ? `All your orders (${orders.data.orders.length})` : "All your orders"}
+              </Link>
+            ) : null}
           </LabelledBlock>
         ) : null}
         {book?.success ? (

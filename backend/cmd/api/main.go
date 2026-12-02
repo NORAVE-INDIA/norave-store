@@ -196,7 +196,7 @@ func run() error {
 		MountInternal: func(r chi.Router) {
 			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache, Hourly: hourly, Order: orderMail})
 			if shop != nil {
-				checkout.InternalRoutes(r, &checkout.Handler{Service: shop, Keys: cfg.InternalKeys})
+				checkout.InternalRoutes(r, &checkout.Handler{Service: shop, Keys: cfg.InternalKeys, Book: &checkout.Book{Service: shop, Records: shop.Store.(checkout.Records)}})
 			}
 		},
 		Mount: func(r chi.Router) {
