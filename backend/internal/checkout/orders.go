@@ -618,6 +618,9 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 		if r.Preorder || r.DispatchBy.Valid {
 			l.Promise = linePromise(l.BatchNo, r.DispatchBy) // a Ready to ship line keeps the day promised when paid
 		}
+		if !stillToLeave(o.Status) {
+			l.Promise = "" // it left us (on its way, delivered, came back) or was cancelled: the promise is history
+		}
 		page.Lines = append(page.Lines, l)
 		page.Pieces += l.Quantity
 	}
@@ -643,6 +646,11 @@ func (s PGStore) Invoice(ctx context.Context, number, customerID string) (Invoic
 		return InvoiceFile{}, fmt.Errorf("read invoice: %w", err)
 	}
 	return InvoiceFile{Number: deref(r.Number), PDF: r.Pdf}, nil
+}
+
+// stillToLeave says whether an order's dispatch promise still holds: it has not left us and was not cancelled.
+func stillToLeave(status string) bool {
+	return status == "pending_payment" || status == "paid" || status == "packed"
 }
 
 // linePromise is a bought Pre-order line's promise; the batch may no longer be on the store, so its number is
