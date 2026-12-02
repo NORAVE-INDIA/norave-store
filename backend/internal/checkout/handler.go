@@ -66,6 +66,12 @@ func Routes(r chi.Router, h *Handler) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.orders)
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}", h.order)
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}/invoice", h.invoice)
+		// Cancel order and Keep my order (S10a1-2): a request the team or the sweep settles, kept as slow as paying.
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/cancel", h.cancel)
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/keep", h.keep)
+		// Help with this order (S10a1-3): a ticket and the shopper's answers on it.
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/tickets", h.openTicket)
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/tickets/{ticket}/messages", h.replyTicket)
 		// Track your order needs only a number and an email, so guessing is kept slow.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
 		// The link in the On its way email: the order's own random key opens its progress without signing in.
@@ -100,6 +106,45 @@ func (h *Handler) orders(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) order(w http.ResponseWriter, r *http.Request) {
 	out, err := h.Book.Order(r.Context(), token(r), chi.URLParam(r, "number"))
+	answer(w, r, out, err)
+}
+
+// cancel asks to cancel one of the shopper's own orders before it is packed.
+func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in CancelRequest
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.Cancel(r.Context(), token(r), chi.URLParam(r, "number"), in)
+	answer(w, r, out, err)
+}
+
+// openTicket opens Help with this order on one of the shopper's own orders.
+func (h *Handler) openTicket(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in TicketRequest
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.OpenTicket(r.Context(), token(r), chi.URLParam(r, "number"), in)
+	answer(w, r, out, err)
+}
+
+// replyTicket adds the shopper's answer to one of their open tickets.
+func (h *Handler) replyTicket(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in TicketReply
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.ReplyTicket(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "ticket"), in)
+	answer(w, r, out, err)
+}
+
+// keep withdraws the shopper's own request to cancel: the order goes ahead.
+func (h *Handler) keep(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.Keep(r.Context(), token(r), chi.URLParam(r, "number"))
 	answer(w, r, out, err)
 }
 
@@ -150,6 +195,27 @@ func HookRoutes(r chi.Router, h *Handler) {
 // InternalRoutes registers Mission Control's Cancel and refund under /internal/v1.
 func InternalRoutes(r chi.Router, h *Handler) {
 	r.Post("/orders/{id}/refund", h.refund)
+	r.Post("/orders/{id}/keep", h.keepForTeam)
+	r.Post("/tickets/{id}/{action}", h.teamTicket)
+}
+
+// ticketBody is Mission Control's reply, note or close: who, and the words (the reply, the note or the outcome).
+type ticketBody struct {
+	Actor string `json:"actor" validate:"required"`
+	Text  string `json:"text" validate:"required,max=8000"`
+}
+
+// teamTicket is Mission Control's reply, note or close on a ticket (S10a1-3).
+func (h *Handler) teamTicket(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in ticketBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	err := h.Book.TeamTicket(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "action"), in.Actor, in.Text)
+	answer(w, r, map[string]bool{"done": true}, err)
 }
 
 func token(r *http.Request) string { return r.Header.Get(SessionHeader) }
@@ -220,16 +286,17 @@ type refundAnswer struct {
 	Status   string `json:"status"`
 }
 
-// refund is Mission Control's Cancel and refund. Only a signed call gets in; a repeat finds the same refund.
-func (h *Handler) refund(w http.ResponseWriter, r *http.Request) {
+// signed lets in only a call Mission Control signed, and puts its body back for decoding. It answers false after
+// writing the refusal.
+func (h *Handler) signed(w http.ResponseWriter, r *http.Request) bool {
 	if len(h.Keys) == 0 {
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "INTERNAL_NOT_CONFIGURED", "Internal calls are not set up on this server.", nil)
-		return
+		return false
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
 		httpapi.Error(w, r, http.StatusRequestEntityTooLarge, "TOO_LARGE", "The request is too large.", nil)
-		return
+		return false
 	}
 	now := time.Now()
 	if h.Now != nil {
@@ -238,10 +305,42 @@ func (h *Handler) refund(w http.ResponseWriter, r *http.Request) {
 	if _, reason := h.Keys.Check(r.Method, r.URL.Path, r.URL.RawQuery, r.Header, body, now); reason != internalcall.ReasonOK {
 		slog.WarnContext(r.Context(), "Internal call refused", "reason", string(reason))
 		httpapi.Error(w, r, http.StatusUnauthorized, "INVALID_SIGNATURE", "Not allowed.", nil)
+		return false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	return true
+}
+
+// keepBody is Mission Control's "The shopper kept the order": who, and what was agreed.
+type keepBody struct {
+	Actor string `json:"actor" validate:"required"`
+	Note  string `json:"note" validate:"max=300"`
+}
+
+// keepForTeam is Mission Control's "The shopper kept the order". It answers whether an open request was closed.
+func (h *Handler) keepForTeam(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in keepBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	kept, err := h.Service.KeepForTeam(r.Context(), chi.URLParam(r, "id"), in.Actor, in.Note)
+	if err == nil {
+		slog.InfoContext(r.Context(), "Cancel request closed from Mission Control, the order goes ahead", "order_id", chi.URLParam(r, "id"), "kept", kept)
+		httpapi.JSON(w, http.StatusOK, map[string]bool{"kept": kept})
+		return
+	}
+	answer(w, r, nil, err)
+}
+
+// refund is Mission Control's Cancel and refund. Only a signed call gets in; a repeat finds the same refund.
+func (h *Handler) refund(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
 		return
 	}
 	var in refundBody
-	r.Body = io.NopCloser(bytes.NewReader(body))
 	if !httpapi.Decode(w, r, &in) {
 		return
 	}
@@ -294,6 +393,12 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrTooManyOpen):
 		msg, fields := tooManyOpen(err, time.Now())
 		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", msg, fields)
+	case errors.Is(err, ErrTooManyTickets):
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_TICKETS", "You have asked for help 5 times today. We answer each one, so please wait for our reply.", nil)
+	case errors.Is(err, ErrTicketClosed):
+		httpapi.Error(w, r, http.StatusConflict, "TICKET_CLOSED", "This conversation is closed. Choose Help with this order to ask again.", nil)
+	case errors.Is(err, ErrCannotCancel):
+		httpapi.Error(w, r, http.StatusConflict, "CANNOT_CANCEL", "This order is packed already, so it can no longer be cancelled here. Choose Help with this order and we will sort it out.", nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
 	case err != nil:

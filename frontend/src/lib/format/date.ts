@@ -25,3 +25,12 @@ export function formatInstant(iso: string): string {
   if (Number.isNaN(t)) return "";
   return `${formatInstantDay(iso)}, ${TIME_IST.format(t).replace(/\s?(am|pm)$/i, (m) => ` ${m.trim().toUpperCase()}`)}`;
 }
+
+const WEEKDAY_IST = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+
+/** A moment as its weekday and day in IST, for a day still to come: Friday 4 December. Empty when not a time. */
+export function formatWeekday(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  return WEEKDAY_IST.format(t).replace(",", "");
+}

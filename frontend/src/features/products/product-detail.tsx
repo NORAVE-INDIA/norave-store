@@ -19,22 +19,24 @@ type Props = {
   choice?: ProductChoice;
   /** A page called size-guide is published, so the size picker can point to it. */
   sizeGuide?: boolean;
+  /** A page called pre-orders is published, so a Pre-order product can point to it. */
+  preorderGuide?: boolean;
   /** The Notify me words from Mission Control; the store's own plain words when none are given. */
   notify?: NotifyWords;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, sizeGuide = false, notify = NOTIFY_DEFAULTS }: Props) {
+export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   return (
     <>
-      <ProductBody product={product} paragraphs={paragraphs} choice={choice} sizeGuide={sizeGuide} notify={notify} />
+      <ProductBody product={product} paragraphs={paragraphs} choice={choice} sizeGuide={sizeGuide} preorderGuide={preorderGuide} notify={notify} />
       <Lookbook looks={product.lookbook} name={product.name} />
     </>
   );
 }
 
-function ProductBody({ product, paragraphs, choice, sizeGuide, notify = NOTIFY_DEFAULTS }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS }: Props & { paragraphs: string[] }) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
@@ -49,6 +51,7 @@ function ProductBody({ product, paragraphs, choice, sizeGuide, notify = NOTIFY_D
           product={product}
           choice={choice}
           sizeGuide={sizeGuide}
+          preorderGuide={preorderGuide}
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
         />
         {paragraphs.length > 0 ? (

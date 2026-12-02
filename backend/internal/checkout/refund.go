@@ -34,6 +34,10 @@ func (s *Service) Refund(ctx context.Context, orderID, reason, actor string) (Re
 	if err := s.Store.CancelPaid(ctx, orderID, strings.TrimSpace(reason)); err != nil {
 		return RefundRow{}, err
 	}
+	// The shopper's open request, if any, is now accepted. Missed here, the sweep closes it (the order is cancelled).
+	if _, err := s.Store.CloseCancelRequest(ctx, orderID, "accepted", actor, ""); err != nil {
+		slog.WarnContext(ctx, "The cancel request was not closed, the sweep will", "order_id", orderID, "error", err)
+	}
 	row, err := s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
 	if row.Created {
 		// The first Cancel and refund tells the shopper; a repeat from Mission Control finds the same refund and stays quiet.
@@ -104,6 +108,12 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 		if _, err := s.refund(ctx, r.OrderID, r.Paid, r.Reason, r.Actor); err != nil {
 			slog.WarnContext(ctx, "A refund is still waiting to be sent", "order_id", r.OrderID, "error", err)
 		}
+	}
+	// Requests nobody acted on for a day are accepted, so a full refund before dispatch always holds.
+	if accepted, err := s.acceptDue(ctx); err != nil {
+		slog.WarnContext(ctx, "Some cancel requests could not be settled, the next sweep tries again", "error", err)
+	} else if accepted > 0 {
+		slog.InfoContext(ctx, "Cancel requests accepted after 24 hours and refunded in full", "orders", accepted)
 	}
 	ids, err := s.Store.StaleOrders(ctx, s.now().Add(-StaleAfter))
 	if err != nil {

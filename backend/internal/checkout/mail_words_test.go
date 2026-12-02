@@ -12,7 +12,7 @@ func orderLetter(to string, o OrderPage, kind, storeURL string) Letter {
 }
 
 func TestOrderEmailWords(t *testing.T) {
-	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}, Tracking: "SR123456", Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Tracking: "SR123456"}, Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
 
 	t.Run("every kind has default words", func(t *testing.T) {
 		for _, k := range []string{MailPaid, MailUnfilled, MailCancelled, MailShipped, MailTracking, MailDelivered, MailAddress, MailNewDate} {
@@ -122,4 +122,19 @@ func TestOrderEmailWords(t *testing.T) {
 			t.Fatalf("delivered:\n%s", l.Text)
 		}
 	})
+}
+
+// A team reply keeps its lines in the email, each its own paragraph, and nothing in it is read as formatting (S10a1-3).
+func TestReplyKeepsItsLines(t *testing.T) {
+	w := emailWords{Subject: "Reply on {ticket_number}", Body: "We have replied.\n\n{reply}"}
+	out, ok := w.fill(map[string]string{"ticket_number": "T-1001", "reply": "We are sorry.\r\n\r\nA *new* belt leaves us tomorrow.\n"})
+	if !ok {
+		t.Fatal("fill refused")
+	}
+	if n := strings.Count(out.BodyHTML, "<p "); n != 2 {
+		t.Errorf("two paragraphs, got %d: %s", n, out.BodyHTML)
+	}
+	if strings.Contains(out.BodyHTML, "<em>") || !strings.Contains(out.Body, "A *new* belt") {
+		t.Errorf("the stars stay as typed, never italics: %s / %s", out.BodyHTML, out.Body)
+	}
 }
