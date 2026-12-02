@@ -635,6 +635,23 @@ func (q *Queries) OrderForRefund(ctx context.Context, id pgtype.UUID) (OrderForR
 	return i, err
 }
 
+const orderHadRefund = `-- name: OrderHadRefund :one
+SELECT EXISTS (SELECT 1 FROM commerce.refunds WHERE order_id = $1 AND id <> $2)::bool AS had
+`
+
+type OrderHadRefundParams struct {
+	OrderID  pgtype.UUID `json:"order_id"`
+	RefundID pgtype.UUID `json:"refund_id"`
+}
+
+// Whether the order had a refund before this one (a refund that failed and is sent again): its email went with the first.
+func (q *Queries) OrderHadRefund(ctx context.Context, arg OrderHadRefundParams) (bool, error) {
+	row := q.db.QueryRow(ctx, orderHadRefund, arg.OrderID, arg.RefundID)
+	var had bool
+	err := row.Scan(&had)
+	return had, err
+}
+
 const orderNow = `-- name: OrderNow :one
 SELECT o.status, coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode, o.is_test,
        EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured') AS has_capture

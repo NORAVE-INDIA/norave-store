@@ -254,3 +254,7 @@ ORDER BY hold_expires_at, id;
 -- name: IssueVoucher :one
 -- The order's receipt or refund voucher number (13c-4); empty for a test order, or a refund with no receipt.
 SELECT coalesce(commerce.issue_voucher(sqlc.arg(order_id)::uuid, sqlc.arg(kind)::text, sqlc.arg(amount_paise)::bigint), '')::text AS number;
+
+-- name: OrderHadRefund :one
+-- Whether the order had a refund before this one (a refund that failed and is sent again): its email went with the first.
+SELECT EXISTS (SELECT 1 FROM commerce.refunds WHERE order_id = sqlc.arg(order_id) AND id <> sqlc.arg(refund_id))::bool AS had;
