@@ -206,7 +206,9 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 		VALUES ('test-checkout-steps-' || $1, '/', '/', 'direct', 'phone', false, 0) RETURNING id::text`, hexRand(8)).Scan(&visit); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = r.pool.Exec(context.Background(), `DELETE FROM analytics.visits WHERE id = $1::uuid`, visit) })
+	t.Cleanup(func() {
+		_, _ = r.pool.Exec(context.Background(), `DELETE FROM analytics.visits WHERE id = $1::uuid`, visit)
+	})
 
 	sum, err := s.Start(ctx, tok, visit)
 	if err != nil || sum.Plan.TotalPaise != 3*149900 || len(sum.Addresses) != 1 || !sum.Test {
