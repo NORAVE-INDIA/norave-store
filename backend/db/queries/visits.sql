@@ -34,7 +34,7 @@ SET last_at = GREATEST(last_at, sqlc.arg(last_at)::timestamptz),
 WHERE id = sqlc.arg(id);
 
 -- name: DeleteOldEvents :execrows
--- Raw events are kept 90 days. Cleared in small batches so the table is never locked for long.
+-- Raw events are kept six months (EventKeepDays). Cleared in small batches so the table is never locked for long.
 DELETE FROM analytics.events
 WHERE id IN (
     SELECT e.id FROM analytics.events e
