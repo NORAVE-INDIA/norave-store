@@ -108,11 +108,15 @@ func (f *fakeStore) CancelUnpaid(_ context.Context, id, _ string) (bool, error) 
 	}
 	return true, nil
 }
-func (f *fakeStore) OpenCancelRequest(context.Context, string, string) (bool, error) { return false, nil }
+func (f *fakeStore) OpenCancelRequest(context.Context, string, string) (bool, error) {
+	return false, nil
+}
 func (f *fakeStore) CloseCancelRequest(context.Context, string, string, string, string) (bool, error) {
 	return false, nil
 }
-func (f *fakeStore) DueCancelRequests(context.Context, time.Time) ([]DueCancel, error) { return nil, nil }
+func (f *fakeStore) DueCancelRequests(context.Context, time.Time) ([]DueCancel, error) {
+	return nil, nil
+}
 func (f *fakeStore) CancelPaid(_ context.Context, id, _ string) error {
 	for k, o := range f.orders {
 		if o.ID != id {
