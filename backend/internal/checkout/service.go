@@ -160,6 +160,8 @@ type Store interface {
 	EventSeen(ctx context.Context, engine, eventID string) (bool, error)
 	RecordEvent(ctx context.Context, engine, eventID, kind string) error
 	StaleOrders(ctx context.Context, before time.Time) ([]string, error)
+	// AddEvent writes a checkout step (steps.go) on a visit the store counted; an unknown visit is skipped.
+	AddEvent(ctx context.Context, visit, name, order string, at time.Time) error
 }
 
 // Stuck is a refund written but never sent.
@@ -264,8 +266,8 @@ type Summary struct {
 	Test bool `json:"test"`
 }
 
-// Start reads the bag as checkout will charge it and the saved addresses.
-func (s *Service) Start(ctx context.Context, token string) (Summary, error) {
+// Start reads the bag as checkout will charge it and the saved addresses, and writes checkout_open on the visit.
+func (s *Service) Start(ctx context.Context, token, visit string) (Summary, error) {
 	sh, hash, err := s.shopper(ctx, token)
 	if err != nil {
 		return Summary{}, err
@@ -290,6 +292,7 @@ func (s *Service) Start(ctx context.Context, token string) (Summary, error) {
 	if err != nil {
 		return Summary{}, ErrUnavailable
 	}
+	s.step(ctx, visit, StepCheckoutOpen, "")
 	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, States: States(), Test: !e.Live()}, nil
 }
 
@@ -300,6 +303,8 @@ type PayRequest struct {
 	Key string `json:"key" validate:"required"`
 	// Total is the total the page showed. A different total today is ErrBagChanged.
 	Total int64 `json:"total_paise" validate:"required,gt=0"`
+	// Visit is the shopper's visit, added by the website's server from its cookie, for the pay_start step.
+	Visit string `json:"visit"`
 }
 
 // Window is what the page needs to open the payment window.
@@ -408,6 +413,7 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		}
 		return Window{}, ErrUnavailable
 	}
+	s.step(ctx, req.Visit, StepPayStart, order.Number)
 	slog.InfoContext(ctx, "Order placed, waiting for payment", "order", order.Number, "amount_paise", order.Total, "engine", engine.Name, "mode", engine.Mode)
 	w.OrderNumber, w.Engine, w.Test, w.ProviderOrderID, w.AmountPaise = order.Number, engine.Name, !engine.Live(), provider, order.Total
 	if engine.Razorpay != nil {

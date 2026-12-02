@@ -200,8 +200,15 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	pre, batch := r.product(t, "preorder", 0, 2)
 	tok, addr := r.shopper(t, "a", map[string]int{ready: 2, pre: 1})
 	s := r.service()
+	// The Funnel's checkout steps (S9a-4c) land on the shopper's visit; the visit goes when the test ends.
+	var visit string
+	if err := r.pool.QueryRow(ctx, `INSERT INTO analytics.visits (day_id, landing_path, last_path, source, device, consent, pages)
+		VALUES ('test-checkout-steps-' || $1, '/', '/', 'direct', 'phone', false, 0) RETURNING id::text`, hexRand(8)).Scan(&visit); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = r.pool.Exec(context.Background(), `DELETE FROM analytics.visits WHERE id = $1::uuid`, visit) })
 
-	sum, err := s.Start(ctx, tok)
+	sum, err := s.Start(ctx, tok, visit)
 	if err != nil || sum.Plan.TotalPaise != 3*149900 || len(sum.Addresses) != 1 || !sum.Test {
 		t.Fatalf("start %+v %v", sum, err)
 	}
@@ -216,9 +223,13 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 		}
 	}
 	key := "test-key-" + hexRand(8)
-	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: key, Total: sum.Plan.TotalPaise})
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: key, Total: sum.Plan.TotalPaise, Visit: visit})
 	if err != nil || !w.Test || w.Engine != "simulator" {
 		t.Fatalf("pay %+v %v", w, err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM analytics.events WHERE visit_id = $1::uuid AND path = '/checkout'
+	    AND ((name = 'checkout_open' AND props = '{}'::jsonb) OR (name = 'pay_start' AND props->>'order' = $2))`, visit, w.OrderNumber); n != 2 {
+		t.Fatalf("checkout_open and pay_start with the order's number on the visit, found %d", n)
 	}
 	again, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: key, Total: sum.Plan.TotalPaise})
 	if err != nil || again.OrderNumber != w.OrderNumber || again.ProviderOrderID != w.ProviderOrderID {
