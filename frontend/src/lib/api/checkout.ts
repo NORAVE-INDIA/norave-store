@@ -182,6 +182,8 @@ export function orderState(status: string, refund: string, cancelRequested = fal
 /** The reasons a shopper may pick when asking to cancel, as the store API checks them (S10a1-2). */
 export const CANCEL_REASONS = ["changed_mind", "wrong_size", "found_elsewhere", "too_long"] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
+/** The longest reason a shopper may write in their own words (the store API checks the same). */
+export const MAX_REASON_WORDS = 200;
 export const CANCEL_REASON_WORDS: Record<CancelReason, string> = {
   changed_mind: "Changed my mind",
   wrong_size: "Ordered the wrong size",

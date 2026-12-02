@@ -1,20 +1,26 @@
 package checkout
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestReasonOf(t *testing.T) {
 	for _, c := range []struct {
-		key, want string
-		ok        bool
+		key, words, want string
+		ok               bool
 	}{
-		{"", "", true},
-		{"wrong_size", "Ordered the wrong size", true},
-		{"too_long", "It takes too long", true},
-		{"drop table", "", false},
+		{"", "", "", true},
+		{"wrong_size", "", "Ordered the wrong size", true},
+		{"too_long", "ignored", "It takes too long", true},
+		{"drop table", "", "", false},
+		{"other", "  The colour is not\nwhat I hoped  ", "The colour is not what I hoped", true},
+		{"other", "   ", "", false},                                 // their own words, or no reason at all
+		{"other", strings.Repeat("a", MaxReasonWords+1), "", false}, // longer than the box
 	} {
-		got, ok := reasonOf(c.key)
-		if ok != c.ok || got != c.want {
-			t.Errorf("reasonOf(%q) = %q %v, want %q %v", c.key, got, ok, c.want, c.ok)
+		got, ok := reasonOf(c.key, c.words)
+		if ok != c.ok || (ok && got != c.want) {
+			t.Errorf("reasonOf(%q, %q) = %q %v, want %q %v", c.key, c.words, got, ok, c.want, c.ok)
 		}
 	}
 }

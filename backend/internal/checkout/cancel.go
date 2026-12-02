@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Cancellation requests (S10a1-2, owner choice 2 Dec 2026). Cancel order on the shopper's own page asks to cancel a
@@ -30,20 +32,34 @@ var cancelReasons = map[string]string{
 	"too_long":        "It takes too long",
 }
 
-// CancelRequest is Cancel order: an optional reason key from cancelReasons.
+// CancelRequest is Cancel order: an optional reason key from cancelReasons, or "other" with the shopper's own words.
 type CancelRequest struct {
 	Reason string `json:"reason" validate:"max=40"`
+	Words  string `json:"words" validate:"max=1000"`
 }
+
+// MaxReasonWords is the longest reason a shopper may write in their own words.
+const MaxReasonWords = 200
 
 // DueCancel is an open request the sweep settles.
 type DueCancel struct {
 	OrderID, Reason, Status string
 }
 
-// reasonOf is the shopper's reason in words, "" for none; false when the key is not on the list.
-func reasonOf(key string) (string, bool) {
-	if key == "" {
+// reasonOf is the shopper's reason in words, "" for none; false when the key is not on the list, or "other" comes
+// without words of its own or with more than MaxReasonWords letters. Their words are kept on one plain line.
+func reasonOf(key, words string) (string, bool) {
+	switch key {
+	case "":
 		return "", true
+	case "other":
+		words = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return ' '
+			}
+			return r
+		}, words)), " ")
+		return words, words != "" && utf8.RuneCountInString(words) <= MaxReasonWords
 	}
 	why, ok := cancelReasons[key]
 	return why, ok
@@ -61,7 +77,7 @@ func acceptNote(reason string) string {
 // Cancel asks to cancel one of the shopper's own orders and answers the order as it is now. A second tap while the
 // request is open changes nothing and sends no second email.
 func (b *Book) Cancel(ctx context.Context, token, number string, req CancelRequest) (OrderPage, error) {
-	why, ok := reasonOf(req.Reason)
+	why, ok := reasonOf(req.Reason, req.Words)
 	if !ok {
 		return OrderPage{}, ErrBadRequest
 	}
