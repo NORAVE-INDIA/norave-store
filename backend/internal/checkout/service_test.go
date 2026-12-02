@@ -25,6 +25,7 @@ const (
 
 // fakeStore keeps one shopper's world in memory.
 type fakeStore struct {
+	hadRefund bool // the order had a refund before (one that failed), so a new one is not its first
 	bag       []BagLine
 	orders    map[string]OrderRef // by key
 	payments  map[string]*fakePay // by provider order id
@@ -216,7 +217,7 @@ func (f *fakeStore) StartRefund(_ context.Context, _, paymentID string, _ int64,
 	if r, ok := f.refunds[paymentID]; ok {
 		return r, nil
 	}
-	r := RefundRow{ID: "refund-1", Status: "pending", Created: true}
+	r := RefundRow{ID: "refund-1", Status: "pending", Created: true, First: !f.hadRefund}
 	f.refunds[paymentID] = r
 	return r, nil
 }
@@ -464,6 +465,20 @@ func TestRefundAfterItLeftUs(t *testing.T) {
 	}
 	if len(mails) != 1 || mails[0] != MailLost {
 		t.Fatalf("emails %v, want one lost email", mails)
+	}
+	// A refund that failed at the payment engine and is sent again is a new refund row, but not the order's first:
+	// the shopper was emailed with the first, so no second email.
+	delete(f.refunds, payKey)
+	delete(f.refunds, "pay-row")
+	for k := range f.refunds {
+		delete(f.refunds, k)
+	}
+	f.hadRefund = true
+	if _, err := s.RefundReturned(ctx, orderID, "Lost by the courier", "mc:x", "lost"); err != nil {
+		t.Fatal(err)
+	}
+	if len(mails) != 1 {
+		t.Fatalf("a refund sent again after a failed one emailed again: %v", mails)
 	}
 }
 

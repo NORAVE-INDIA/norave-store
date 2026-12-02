@@ -651,7 +651,11 @@ func (s PGStore) StartRefund(ctx context.Context, orderID, paymentID string, amo
 		id, err := q.InsertRefund(ctx, dbq.InsertRefundParams{OrderID: uid(orderID), PaymentID: uid(paymentID), AmountPaise: amount,
 			Reason: reason, Actor: actor})
 		if err == nil {
-			out = RefundRow{ID: idOf(id), Status: "pending", Created: true}
+			had, err := q.OrderHadRefund(ctx, dbq.OrderHadRefundParams{OrderID: uid(orderID), RefundID: id})
+			if err != nil {
+				return fmt.Errorf("read earlier refunds: %w", err)
+			}
+			out = RefundRow{ID: idOf(id), Status: "pending", Created: true, First: !had}
 			// The refund voucher (Rule 51) against the order's receipt, in the same save; none without a receipt. An
 			// order refunded after it left us (returned) was invoiced at packing: its credit note, issued by Mission
 			// Control, reduces that invoice, so it takes no refund voucher.

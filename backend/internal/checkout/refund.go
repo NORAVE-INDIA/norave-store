@@ -39,7 +39,7 @@ func (s *Service) Refund(ctx context.Context, orderID, reason, actor string) (Re
 		slog.WarnContext(ctx, "The cancel request was not closed, the sweep will", "order_id", orderID, "error", err)
 	}
 	row, err := s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
-	if row.Created {
+	if row.Created && row.First {
 		// The first Cancel and refund tells the shopper; a repeat from Mission Control finds the same refund and stays quiet.
 		s.notify(ctx, orderID, MailCancelled)
 	}
@@ -66,7 +66,8 @@ func (s *Service) RefundReturned(ctx context.Context, orderID, reason, actor, af
 		return RefundRow{}, ErrCannotRefund
 	}
 	row, err := s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
-	if row.Created {
+	// Once: a repeat finds the same refund, and one sent again after a failed refund is not the first.
+	if row.Created && row.First {
 		s.notify(ctx, orderID, mail)
 	}
 	return row, err
