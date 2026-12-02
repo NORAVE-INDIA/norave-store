@@ -88,6 +88,15 @@ describe("selling state in the purchase block", () => {
     expect(screen.getByText("JOIN BLOCK")).toBeInTheDocument();
     live.mockRestore();
   });
+  it("Pre-order links to How pre-orders work only when that page is published", () => {
+    const live = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ batch: open })));
+    const { unmount } = renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "preorder", batch: open })} notifySlot={notify} preorderGuide />);
+    expect(screen.getByRole("link", { name: "How pre-orders work" })).toHaveAttribute("href", "/pages/pre-orders");
+    unmount();
+    renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "preorder", batch: open })} notifySlot={notify} />);
+    expect(screen.queryByRole("link", { name: "How pre-orders work" })).toBeNull();
+    live.mockRestore();
+  });
   it("Ready to ship shows the stock line and no join", () => {
     renderBag(<ProductPurchase product={fixtureProduct({ sell_state: "ready" })} notifySlot={notify} />);
     expect(screen.getByText("In stock")).toBeInTheDocument();

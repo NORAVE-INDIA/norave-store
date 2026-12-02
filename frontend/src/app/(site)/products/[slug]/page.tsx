@@ -59,6 +59,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         product={product}
         choice={{ size: named(picks.size), colour: named(picks.colour) }}
         sizeGuide={pages.some((p) => p.slug === "size-guide")}
+        preorderGuide={pages.some((p) => p.slug === "pre-orders")}
         notify={site.state === "ready" ? site.site.notify : undefined}
       />
     </>
