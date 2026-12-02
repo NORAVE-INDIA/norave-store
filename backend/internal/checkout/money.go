@@ -122,7 +122,7 @@ func (s *Service) paid(ctx context.Context, c Capture) (Done, error) {
 		// The refund row stays pending and is sent again; the shopper is told it is on its way.
 		slog.ErrorContext(ctx, "The automatic refund could not be sent yet", "order", r.Number, "error", err)
 	}
-	if row.Created {
+	if row.Created && row.First {
 		// Only the first time: a repeat of the return or the webhook finds the same refund, and an order cancelled
 		// from Mission Control already got its own email.
 		s.notify(ctx, r.OrderID, MailUnfilled)
