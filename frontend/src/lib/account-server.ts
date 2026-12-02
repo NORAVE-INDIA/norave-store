@@ -81,7 +81,10 @@ export async function fetchAccountFile(path: string): Promise<Response | null> {
 export async function readCheckout(): Promise<{ res: AccountAnswer; mergeFull: boolean }> {
   const { mergeFull, failed } = await joinGuestBag();
   if (failed) return { res: UNREACHABLE, mergeFull: false };
-  return { res: await callAccount("GET", "/v1/checkout"), mergeFull };
+  // The visit goes along so the store writes the Funnel's "opened checkout" step on it (the store checks it again).
+  const visit = (await cookies()).get(COOKIE.visit)?.value ?? "";
+  const path = VISIT_ID.test(visit) ? `/v1/checkout?visit=${visit}` : "/v1/checkout";
+  return { res: await callAccount("GET", path), mergeFull };
 }
 
 /** Whether this browser holds a session cookie at all (the store API decides whether it still works). */

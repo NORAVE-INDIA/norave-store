@@ -19,5 +19,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!Object.hasOwn(bodies, action)) return fail(404, "NOT_FOUND", "That is not here.");
   const body = await readBody(request, bodies[action as keyof typeof bodies] as z.ZodType<Record<string, unknown>>);
   if (body instanceof NextResponse) return body;
-  return answer(await callAccount("POST", `/v1/checkout/${action}`, body));
+  // Pay carries the visit, so the store writes the Funnel's "started paying" step on it.
+  return answer(await callAccount("POST", `/v1/checkout/${action}`, body, action === "pay"));
 }

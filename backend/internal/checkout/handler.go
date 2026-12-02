@@ -155,7 +155,7 @@ func InternalRoutes(r chi.Router, h *Handler) {
 func token(r *http.Request) string { return r.Header.Get(SessionHeader) }
 
 func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
-	out, err := h.Service.Start(r.Context(), token(r))
+	out, err := h.Service.Start(r.Context(), token(r), r.URL.Query().Get("visit"))
 	answer(w, r, out, err)
 }
 

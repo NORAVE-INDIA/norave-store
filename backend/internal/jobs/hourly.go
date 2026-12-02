@@ -14,7 +14,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
 
-// Hourly adds up the visit days, removes raw events past 90 days, and clears one tap tokens, bags, ended sessions
+// Hourly adds up the visit days, removes raw events past six months, and clears one tap tokens, bags, ended sessions
 // and unused sign in flows past their time. Every step runs even when one before it fails (they do not depend on
 // each other), and every step is safe to run twice. The errors come back joined.
 func Hourly(ctx context.Context, q *dbq.Queries, now time.Time) error {

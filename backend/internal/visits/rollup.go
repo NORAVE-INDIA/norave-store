@@ -11,8 +11,9 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
-// EventKeepDays is how long raw events are kept. Visits and the daily totals stay.
-const EventKeepDays = 90
+// EventKeepDays is how long raw events are kept, six months (owner, 2026-12-02), and Mission Control's Demand and
+// Funnel ranges reach back as far. Visits and the daily totals stay.
+const EventKeepDays = 186
 
 // ist is the store's day. India has no daylight saving, so a fixed offset is exact and needs no time zone files.
 var ist = time.FixedZone("IST", 5*3600+30*60)
@@ -89,7 +90,7 @@ func RollupDays(ctx context.Context, q Totals, now time.Time) error {
 	return nil
 }
 
-// PruneEvents deletes raw events older than 90 days, in batches, and returns how many went.
+// PruneEvents deletes raw events older than EventKeepDays, in batches, and returns how many went.
 func PruneEvents(ctx context.Context, q Totals, now time.Time) (int64, error) {
 	before := ts(now.AddDate(0, 0, -EventKeepDays))
 	var total int64

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,6 +40,7 @@ type fakeStore struct {
 	gone  map[string]bool
 	moved []string
 	stuck []Stuck
+	steps []string // "name order" of each checkout step written
 }
 
 type fakePay struct {
@@ -221,6 +223,10 @@ func (f *fakeStore) RecordEvent(_ context.Context, _, id, _ string) error {
 	return nil
 }
 func (f *fakeStore) StaleOrders(context.Context, time.Time) ([]string, error) { return f.stale, nil }
+func (f *fakeStore) AddEvent(_ context.Context, _, name, order string, _ time.Time) error {
+	f.steps = append(f.steps, strings.TrimSpace(name+" "+order))
+	return nil
+}
 
 type secrets map[string]string
 
@@ -302,6 +308,9 @@ func TestPay(t *testing.T) {
 		if w.Engine != payments.EngineSimulator || !w.Test || w.KeyID != "" || w.AmountPaise != 149900 || w.OrderNumber != "NRV-1001" || w.Name != "Alice" {
 			t.Fatalf("window %+v", w)
 		}
+		if len(f.steps) != 0 {
+			t.Fatalf("no visit, no step: %v", f.steps)
+		}
 		again, err := s.Pay(ctx, "alice", good)
 		if err != nil || again.ProviderOrderID != w.ProviderOrderID || len(f.payments) != 1 {
 			t.Fatalf("second tap %+v %v, payments %d", again, err, len(f.payments))
@@ -312,6 +321,29 @@ func TestPay(t *testing.T) {
 			t.Fatalf("after a failed try a new payment opens: %+v %v", retry, err)
 		}
 	})
+}
+
+// The Funnel's checkout steps (S9a-4c): checkout_open on each read, pay_start once, when Pay makes the order.
+func TestCheckoutSteps(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	s := newService(f)
+	const visit = "44444444-4444-4444-8444-444444444444"
+	if _, err := s.Start(ctx, "alice", visit); err != nil {
+		t.Fatal(err)
+	}
+	r := PayRequest{AddressID: addrID, Key: payKey, Total: 149900, Visit: visit}
+	for range 2 { // a double tap finds the first order and writes no second pay_start
+		if _, err := s.Pay(ctx, "alice", r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Start(ctx, "alice", "not-a-visit"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.steps, ","); got != "checkout_open,pay_start NRV-1001" {
+		t.Fatalf("steps %q", got)
+	}
 }
 
 func TestSimulate(t *testing.T) {
