@@ -33,6 +33,16 @@ func (q *Queries) AddTicketMessage(ctx context.Context, arg AddTicketMessagePara
 	return err
 }
 
+const lockShopperTickets = `-- name: LockShopperTickets :exec
+SELECT pg_advisory_xact_lock(hashtextextended('tickets:' || $1::uuid::text, 0))
+`
+
+// One new ticket at a time per shopper, across all their orders, so the daily limit holds under quick taps.
+func (q *Queries) LockShopperTickets(ctx context.Context, customerID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockShopperTickets, customerID)
+	return err
+}
+
 const openTicket = `-- name: OpenTicket :one
 
 INSERT INTO commerce.order_tickets (order_id, topic) VALUES ($1::uuid, $2::text)
@@ -60,6 +70,7 @@ func (q *Queries) OpenTicket(ctx context.Context, arg OpenTicketParams) (OpenTic
 const orderTicketByNumber = `-- name: OrderTicketByNumber :one
 SELECT id, state FROM commerce.order_tickets
 WHERE order_id = $1::uuid AND number = $2::text
+FOR UPDATE
 `
 
 type OrderTicketByNumberParams struct {
@@ -72,6 +83,7 @@ type OrderTicketByNumberRow struct {
 	State string      `json:"state"`
 }
 
+// Locked, so a shopper's answer and the team's close never pass each other.
 func (q *Queries) OrderTicketByNumber(ctx context.Context, arg OrderTicketByNumberParams) (OrderTicketByNumberRow, error) {
 	row := q.db.QueryRow(ctx, orderTicketByNumber, arg.OrderID, arg.Number)
 	var i OrderTicketByNumberRow
@@ -191,9 +203,18 @@ SELECT t.number, t.outcome,
        COALESCE((SELECT m.body FROM commerce.ticket_messages m WHERE m.ticket_id = t.id AND m.author = 'team' ORDER BY m.id DESC LIMIT 1), '')::text AS reply
 FROM commerce.order_tickets t
 WHERE t.order_id = $1::uuid
-ORDER BY t.updated_at DESC
+ORDER BY CASE $2::text
+           WHEN 'ticket_opened' THEN t.opened_at
+           WHEN 'ticket_closed' THEN t.closed_at
+           ELSE (SELECT max(m.created_at) FROM commerce.ticket_messages m WHERE m.ticket_id = t.id AND m.author = 'team')
+         END DESC NULLS LAST
 LIMIT 1
 `
+
+type TicketForMailParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Kind    string      `json:"kind"`
+}
 
 type TicketForMailRow struct {
 	Number  string `json:"number"`
@@ -201,9 +222,11 @@ type TicketForMailRow struct {
 	Reply   string `json:"reply"`
 }
 
-// The ticket an order email is about: the one changed last, with its outcome and the team's latest reply.
-func (q *Queries) TicketForMail(ctx context.Context, orderID pgtype.UUID) (TicketForMailRow, error) {
-	row := q.db.QueryRow(ctx, ticketForMail, orderID)
+// The ticket an order email is about, by its kind: the one opened last, the one with the team's latest reply, or the
+// one closed last, with its outcome and the team's latest reply. The email is written a moment after the step, so
+// another ticket of the order changing meanwhile never takes its place.
+func (q *Queries) TicketForMail(ctx context.Context, arg TicketForMailParams) (TicketForMailRow, error) {
+	row := q.db.QueryRow(ctx, ticketForMail, arg.OrderID, arg.Kind)
 	var i TicketForMailRow
 	err := row.Scan(&i.Number, &i.Outcome, &i.Reply)
 	return i, err
@@ -211,6 +234,7 @@ func (q *Queries) TicketForMail(ctx context.Context, orderID pgtype.UUID) (Ticke
 
 const ticketForTeam = `-- name: TicketForTeam :one
 SELECT t.order_id, t.number, t.state FROM commerce.order_tickets t WHERE t.id = $1::uuid
+FOR UPDATE
 `
 
 type TicketForTeamRow struct {

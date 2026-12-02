@@ -87,11 +87,14 @@ const failedOrderEmails = `-- name: FailedOrderEmails :many
 SELECT e.order_id::text AS order_id, e.kind
 FROM (SELECT DISTINCT ON (order_id, kind) order_id, kind, status, at
       FROM commerce.order_emails
-      WHERE kind IN ('shipped', 'delivered', 'tracking', 'address', 'new_date') AND at > now() - interval '3 days'
+      -- The ticket emails (S10a1-3), the acknowledgement the E-Commerce Rules ask for among them, are tried again at any step.
+      WHERE kind IN ('shipped', 'delivered', 'tracking', 'address', 'new_date', 'ticket_opened', 'ticket_reply', 'ticket_closed') AND at > now() - interval '3 days'
       ORDER BY order_id, kind, at DESC) e
 JOIN commerce.orders o ON o.id = e.order_id
 WHERE e.status = 'failed' AND e.at < $1::timestamptz
-  AND o.status = CASE e.kind WHEN 'delivered' THEN 'delivered' WHEN 'address' THEN 'paid' WHEN 'new_date' THEN 'paid' ELSE 'shipped' END
+  AND o.status = CASE e.kind WHEN 'delivered' THEN 'delivered' WHEN 'address' THEN 'paid' WHEN 'new_date' THEN 'paid'
+                            WHEN 'ticket_opened' THEN o.status WHEN 'ticket_reply' THEN o.status WHEN 'ticket_closed' THEN o.status
+                            ELSE 'shipped' END
   -- Only failures since the order last changed count, so a second address or tracking change gets its own 3 tries;
   -- 9 failures in all is the ceiling, so an order that keeps changing is never tried on and on.
   AND (SELECT count(*) FILTER (WHERE f.at >= o.updated_at) < 3 AND count(*) < 9

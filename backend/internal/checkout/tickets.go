@@ -114,7 +114,7 @@ func (b *Book) OpenTicket(ctx context.Context, token, number string, req TicketR
 	if err != nil {
 		return OrderPage{}, err
 	}
-	slog.InfoContext(ctx, fmt.Sprintf("Ticket %s opened on order %s", ticket, number), "topic", req.Topic)
+	slog.InfoContext(ctx, "Help asked on an order, ticket opened", "ticket", ticket, "order", number, "topic", req.Topic)
 	b.notify(ctx, id, MailTicketOpened)
 	return b.Records.Order(ctx, number, sh.CustomerID, "")
 }
@@ -132,7 +132,7 @@ func (b *Book) ReplyTicket(ctx context.Context, token, number, ticket string, re
 	if err := b.Records.ShopperMessage(ctx, id, strings.ToUpper(strings.TrimSpace(ticket)), body); err != nil {
 		return OrderPage{}, err
 	}
-	slog.InfoContext(ctx, fmt.Sprintf("The shopper answered on ticket %s of order %s", ticket, number))
+	slog.InfoContext(ctx, "The shopper answered on a ticket", "ticket", ticket, "order", number)
 	return b.Records.Order(ctx, number, sh.CustomerID, "")
 }
 
@@ -157,7 +157,7 @@ func (b *Book) TeamTicket(ctx context.Context, ticketID, action, actor, text str
 	if err != nil {
 		return err
 	}
-	slog.InfoContext(ctx, fmt.Sprintf("Ticket %s: the team wrote a %s", number, action))
+	slog.InfoContext(ctx, "The team wrote on a ticket", "ticket", number, "step", action)
 	if mail != "" {
 		b.notify(ctx, orderID, mail)
 	}
@@ -168,9 +168,9 @@ func (b *Book) TeamTicket(ctx context.Context, ticketID, action, actor, text str
 func (s PGStore) OpenTicket(ctx context.Context, customerID, orderID, topic, body string, since time.Time) (string, error) {
 	var number string
 	err := s.inTx(ctx, func(q *dbq.Queries) error {
-		// One ticket at a time per order, so the limit cannot be passed by two quick taps.
-		if err := q.LockOrderStep(ctx, uid(orderID)); err != nil {
-			return fmt.Errorf("lock order: %w", err)
+		// One new ticket at a time per shopper, so the daily limit holds even across two orders at once.
+		if err := q.LockShopperTickets(ctx, uid(customerID)); err != nil {
+			return fmt.Errorf("lock tickets: %w", err)
 		}
 		n, err := q.TicketsOpenedSince(ctx, dbq.TicketsOpenedSinceParams{CustomerID: uid(customerID), Since: pgtype.Timestamptz{Time: since, Valid: true}})
 		if err != nil {
@@ -260,11 +260,9 @@ func (s PGStore) tickets(ctx context.Context, orderID string) ([]Ticket, error) 
 	return out, nil
 }
 
-// ticketForMail is the ticket a ticket email is about: the one changed last on the order.
-// shortcut: an order with two tickets changed in the same moment emails about the later one; one ticket per order is
-// the norm, so this is enough until the team works several at once on one order.
-func (s PGStore) ticketForMail(ctx context.Context, orderID string) (*ticketMail, error) {
-	r, err := s.q().TicketForMail(ctx, uid(orderID))
+// ticketForMail is the ticket a ticket email is about, chosen by the email's kind (TicketForMail).
+func (s PGStore) ticketForMail(ctx context.Context, orderID, kind string) (*ticketMail, error) {
+	r, err := s.q().TicketForMail(ctx, dbq.TicketForMailParams{OrderID: uid(orderID), Kind: kind})
 	if err != nil {
 		return nil, fmt.Errorf("read ticket for email: %w", err)
 	}

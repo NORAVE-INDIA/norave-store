@@ -149,7 +149,7 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 		}
 	}
 	if kind == MailTicketOpened || kind == MailTicketReply || kind == MailTicketClosed {
-		if o.TicketMail, err = m.Store.ticketForMail(ctx, orderID); err != nil {
+		if o.TicketMail, err = m.Store.ticketForMail(ctx, orderID, kind); err != nil {
 			return err
 		}
 	}

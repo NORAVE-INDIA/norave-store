@@ -27,11 +27,18 @@ WHERE t.order_id = sqlc.arg(order_id)::uuid AND m.author <> 'note'
 ORDER BY m.id;
 
 -- name: OrderTicketByNumber :one
+-- Locked, so a shopper's answer and the team's close never pass each other.
 SELECT id, state FROM commerce.order_tickets
-WHERE order_id = sqlc.arg(order_id)::uuid AND number = sqlc.arg(number)::text;
+WHERE order_id = sqlc.arg(order_id)::uuid AND number = sqlc.arg(number)::text
+FOR UPDATE;
 
 -- name: TicketForTeam :one
-SELECT t.order_id, t.number, t.state FROM commerce.order_tickets t WHERE t.id = sqlc.arg(id)::uuid;
+SELECT t.order_id, t.number, t.state FROM commerce.order_tickets t WHERE t.id = sqlc.arg(id)::uuid
+FOR UPDATE;
+
+-- name: LockShopperTickets :exec
+-- One new ticket at a time per shopper, across all their orders, so the daily limit holds under quick taps.
+SELECT pg_advisory_xact_lock(hashtextextended('tickets:' || sqlc.arg(customer_id)::uuid::text, 0));
 
 -- name: SetTicketState :exec
 -- open after the shopper writes, answered after the team replies, closed with its outcome.
@@ -44,10 +51,16 @@ SET state = sqlc.arg(state)::text,
 WHERE id = sqlc.arg(id)::uuid;
 
 -- name: TicketForMail :one
--- The ticket an order email is about: the one changed last, with its outcome and the team's latest reply.
+-- The ticket an order email is about, by its kind: the one opened last, the one with the team's latest reply, or the
+-- one closed last, with its outcome and the team's latest reply. The email is written a moment after the step, so
+-- another ticket of the order changing meanwhile never takes its place.
 SELECT t.number, t.outcome,
        COALESCE((SELECT m.body FROM commerce.ticket_messages m WHERE m.ticket_id = t.id AND m.author = 'team' ORDER BY m.id DESC LIMIT 1), '')::text AS reply
 FROM commerce.order_tickets t
 WHERE t.order_id = sqlc.arg(order_id)::uuid
-ORDER BY t.updated_at DESC
+ORDER BY CASE sqlc.arg(kind)::text
+           WHEN 'ticket_opened' THEN t.opened_at
+           WHEN 'ticket_closed' THEN t.closed_at
+           ELSE (SELECT max(m.created_at) FROM commerce.ticket_messages m WHERE m.ticket_id = t.id AND m.author = 'team')
+         END DESC NULLS LAST
 LIMIT 1;

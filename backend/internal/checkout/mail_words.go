@@ -107,6 +107,9 @@ func publishedWords(sitePayload []byte, kind string) emailWords {
 	return w
 }
 
+// manyLines are the details written in several lines (S10a1-3), kept as paragraphs in the email.
+var manyLines = map[string]bool{"reply": true, "outcome": true}
+
 // filledWords is an email's words with its details put in.
 type filledWords struct {
 	Subject   string
@@ -127,7 +130,18 @@ func (w emailWords) fill(vals map[string]string) (filledWords, bool) {
 	one := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	subject := detailRe.ReplaceAllStringFunc(w.Subject, func(m string) string { return one(vals[m[1:len(m)-1]]) })
 	body := detailRe.ReplaceAllStringFunc(strings.ReplaceAll(w.Body, "\r\n", "\n"), func(m string) string {
-		return mdEscape(one(vals[m[1:len(m)-1]]))
+		name := m[1 : len(m)-1]
+		if !manyLines[name] {
+			return mdEscape(one(vals[name]))
+		}
+		// A team reply or an outcome keeps its lines: each becomes its own paragraph, every line escaped.
+		var lines []string
+		for _, l := range strings.Split(strings.ReplaceAll(vals[name], "\r\n", "\n"), "\n") {
+			if l = one(l); l != "" {
+				lines = append(lines, mdEscape(l))
+			}
+		}
+		return strings.Join(lines, "\n\n")
 	})
 	body = strings.TrimSpace(body)
 	out := filledWords{Subject: one(subject)}
