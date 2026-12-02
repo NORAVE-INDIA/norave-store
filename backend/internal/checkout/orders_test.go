@@ -74,6 +74,12 @@ func TestLinePromise(t *testing.T) {
 	if got := linePromise(1, day); got != "Batch 01, leaves us by 12 Dec 2026" {
 		t.Fatalf("got %q", got)
 	}
+	for status, want := range map[string]bool{"pending_payment": true, "paid": true, "packed": true, "shipped": false, "delivered": false,
+		"returned": false, "refunded": false, "cancelled": false} {
+		if stillToLeave(status) != want {
+			t.Errorf("stillToLeave(%q) = %v, want %v", status, !want, want)
+		}
+	}
 	if got := linePromise(0, pgtype.Date{}); got != "Leaves us once the batch is made" {
 		t.Fatalf("got %q", got)
 	}

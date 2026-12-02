@@ -12,15 +12,34 @@ import { formatPrice } from "@/lib/format/price";
 type Plan = Summary["plan"];
 
 /** One piece's photo: the product's first photo, or the house mark while it has none. */
-function PiecePhoto({ line, small = false }: { line: PlanLine; small?: boolean }) {
+function PiecePhoto({
+  line,
+  small = false,
+}: {
+  line: PlanLine;
+  small?: boolean;
+}) {
   return (
-    <span className={`relative block shrink-0 overflow-hidden bg-surface-strong ${small ? "h-10 w-8" : "h-[105px] w-[84px]"}`}>
+    <span
+      className={`relative block shrink-0 overflow-hidden bg-surface-strong ${small ? "h-10 w-8" : "h-[105px] w-[84px]"}`}
+    >
       {line.image ? (
         // The name beside it already says what the piece is, so the photo is not read out a second time.
-        <ProductImage image={{ ...line.image, alt: "" }} sizes={small ? "32px" : "84px"} className="size-full object-cover" />
+        <ProductImage
+          image={{ ...line.image, alt: "" }}
+          sizes={small ? "32px" : "84px"}
+          className="size-full object-cover"
+        />
       ) : (
-        <span aria-hidden className="flex size-full items-center justify-center">
-          {small ? <span className="size-1.5 rotate-45 bg-ink" /> : <Ornament className="scale-50" />}
+        <span
+          aria-hidden
+          className="flex size-full items-center justify-center"
+        >
+          {small ? (
+            <span className="size-1.5 rotate-45 bg-ink" />
+          ) : (
+            <Ornament className="scale-50" />
+          )}
         </span>
       )}
     </span>
@@ -35,44 +54,78 @@ function pieces(n: number): string {
  * The order beside the steps: each piece with its photo, name (a link back to it), size, colour and promise, then
  * the subtotal, free delivery and the total, and the closing line from Mission Control.
  */
-export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: string; headingId: string }) {
+export function OrderCard({
+  plan,
+  closing,
+  headingId,
+}: {
+  plan: Plan;
+  closing: string;
+  headingId: string;
+}) {
   return (
     <div className="flex flex-col bg-surface px-5 py-7 sm:px-8 sm:py-9">
-      <h2 id={headingId} className="tracking-label flex items-center gap-3 text-xs uppercase text-muted-foreground">
+      <h2
+        id={headingId}
+        className="tracking-label flex items-center gap-3 text-xs uppercase text-muted-foreground"
+      >
         <span aria-hidden className="h-px w-7 bg-ink" />
         Your order
       </h2>
       <ul className="mt-2 flex list-none flex-col divide-y divide-border">
         {plan.lines.map((l, i) => (
-          <li key={`${l.slug}-${l.size}-${l.colour}-${i}`} className="grid grid-cols-[84px_minmax(0,1fr)_auto] gap-4 py-5">
+          <li
+            key={`${l.slug}-${l.size}-${l.colour}-${i}`}
+            className="grid grid-cols-[84px_minmax(0,1fr)_auto] gap-4 py-5"
+          >
             <PiecePhoto line={l} />
             <div className="min-w-0">
               {l.slug ? (
-                <Link href={`/products/${l.slug}`} className="font-display text-lg leading-snug text-pretty text-foreground underline-offset-4 hover:underline">
+                <Link
+                  href={`/products/${l.slug}`}
+                  className="font-display text-lg leading-snug text-pretty text-foreground underline-offset-4 hover:underline"
+                >
                   {l.name}
                 </Link>
               ) : (
-                <p className="font-display text-lg leading-snug text-pretty text-foreground">{l.name}</p>
+                <p className="font-display text-lg leading-snug text-pretty text-foreground">
+                  {l.name}
+                </p>
               )}
-              <p className="mt-1 text-sm text-muted-foreground">{[l.size, l.colour, l.quantity > 1 ? pieces(l.quantity) : ""].filter(Boolean).join(" · ")}</p>
-              <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-foreground">
-                <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rotate-45 bg-ink" />
-                {l.promise}
+              <p className="mt-1 text-sm text-muted-foreground">
+                {[l.size, l.colour, l.quantity > 1 ? pieces(l.quantity) : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
+              {l.promise ? (
+                <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-foreground">
+                  <span
+                    aria-hidden
+                    className="mt-1.5 size-1.5 shrink-0 rotate-45 bg-ink"
+                  />
+                  {l.promise}
+                </p>
+              ) : null}
             </div>
-            <span className="text-sm tabular-nums text-foreground">{formatPrice(l.total_paise)}</span>
+            <span className="text-sm tabular-nums text-foreground">
+              {formatPrice(l.total_paise)}
+            </span>
           </li>
         ))}
       </ul>
       {plan.left_out > 0 ? (
         <p className="border-t border-border pt-4 text-sm text-pretty text-muted-foreground">
-          {plan.left_out === 1 ? "One piece in your bag can no longer be ordered, so it is left out." : `${plan.left_out} pieces in your bag can no longer be ordered, so they are left out.`}
+          {plan.left_out === 1
+            ? "One piece in your bag can no longer be ordered, so it is left out."
+            : `${plan.left_out} pieces in your bag can no longer be ordered, so they are left out.`}
         </p>
       ) : null}
       <div className="flex flex-col gap-2 border-t border-border pt-5 text-sm text-muted-foreground">
         <p className="flex justify-between">
           <span>Subtotal</span>
-          <span className="tabular-nums text-foreground">{formatPrice(plan.subtotal_paise)}</span>
+          <span className="tabular-nums text-foreground">
+            {formatPrice(plan.subtotal_paise)}
+          </span>
         </p>
         <p className="flex justify-between">
           <span>Delivery</span>
@@ -81,9 +134,13 @@ export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: s
       </div>
       <p className="mt-4 flex items-baseline justify-between border-t border-ink pt-4 text-foreground">
         <span>Total</span>
-        <span className="font-display text-3xl tabular-nums">{formatPrice(plan.total_paise)}</span>
+        <span className="font-display text-3xl tabular-nums">
+          {formatPrice(plan.total_paise)}
+        </span>
       </p>
-      <p className="mt-7 text-center font-display text-sm text-pretty italic text-muted-foreground">{closing}</p>
+      <p className="mt-7 text-center font-display text-sm text-pretty italic text-muted-foreground">
+        {closing}
+      </p>
     </div>
   );
 }
@@ -108,14 +165,26 @@ export function OrderBar({ plan, closing }: { plan: Plan; closing: string }) {
         </span>
         <span className="flex items-center gap-3">
           <span className="text-muted-foreground">{pieces(count)}</span>
-          <span className="font-medium tabular-nums">{formatPrice(plan.total_paise)}</span>
-          <ChevronDown aria-hidden strokeWidth={1.5} className={`size-4 transition-transform duration-(--duration-base) ${open ? "rotate-180" : ""}`} />
-          <span className="sr-only">{open ? "Hide your order" : "Show your order"}</span>
+          <span className="font-medium tabular-nums">
+            {formatPrice(plan.total_paise)}
+          </span>
+          <ChevronDown
+            aria-hidden
+            strokeWidth={1.5}
+            className={`size-4 transition-transform duration-(--duration-base) ${open ? "rotate-180" : ""}`}
+          />
+          <span className="sr-only">
+            {open ? "Hide your order" : "Show your order"}
+          </span>
         </span>
       </button>
       {open ? (
         <div id="order-phone">
-          <OrderCard plan={plan} closing={closing} headingId="order-phone-title" />
+          <OrderCard
+            plan={plan}
+            closing={closing}
+            headingId="order-phone-title"
+          />
         </div>
       ) : null}
     </div>
