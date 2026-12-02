@@ -67,6 +67,16 @@ export type PayWindow = z.infer<typeof windowSchema>;
 
 export const doneSchema = z.object({ order_number: z.string(), paid: z.boolean(), refunded: z.boolean().optional() });
 
+/** One piece of an order on Your orders, with the piece's main photo today. */
+export const listPieceSchema = z.object({
+  name: z.string(),
+  size: z.string(),
+  colour: z.string(),
+  quantity: z.number(),
+  image: imageSchema.nullable().catch(null).default(null),
+});
+export type ListPiece = z.infer<typeof listPieceSchema>;
+
 export const orderLineSchema = z.object({
   number: z.string(),
   status: z.string(),
@@ -75,6 +85,21 @@ export const orderLineSchema = z.object({
   placed_at: z.string(),
   pieces: z.number(),
   refund: z.string(),
+  // The courier is never named to a shopper and its site never linked (TRACKING-PAGE-PLAN.md): only the number.
+  tracking_number: z.string().default(""),
+  shipped_at: z.string().nullable().default(null),
+  delivered_at: z.string().nullable().default(null),
+  cancelled_at: z.string().nullable().default(null),
+  // The day the courier expects to deliver, once it has said so.
+  expected_by: z.string().nullable().default(null),
+  // The tax invoice's number once the order is packed; only its owner is told.
+  invoice_number: z.string().optional(),
+  // The owner may ask to cancel (S10a1-2): paid, not packed, nothing refunded, nothing asked yet.
+  can_cancel: z.boolean().default(false),
+  // When the owner asked to cancel, while the request waits for a decision.
+  cancel_requested_at: z.string().nullable().default(null),
+  // The pieces with their photos, on Your orders only.
+  items: z.array(listPieceSchema).default([]),
 });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 
@@ -93,17 +118,16 @@ export const orderPageSchema = orderLineSchema.extend({
       batch_number: z.number().optional(),
       piece_numbers: z.array(z.number()),
       promise: z.string(),
+      // Buy again (S10a1-2): the piece to add, its page, and whether the bag can take it now.
+      variant_id: z.string().default(""),
+      slug: z.string().default(""),
+      buyable: z.boolean().default(false),
+      image: imageSchema.nullable().catch(null).default(null),
     }),
   ),
   address: z
     .object({ name: z.string(), line1: z.string(), line2: z.string(), landmark: z.string(), city: z.string(), state: z.string(), pincode: z.string() })
     .optional(),
-  // The courier is never named to a shopper and its site never linked (TRACKING-PAGE-PLAN.md): only the number.
-  tracking_number: z.string(),
-  shipped_at: z.string().nullable().default(null),
-  delivered_at: z.string().nullable().default(null),
-  // The tax invoice's number once the order is packed; only its owner is told.
-  invoice_number: z.string().optional(),
   // Where the parcel is, once it has been scanned, in NORAVÉ's own steps (TRACKING-PAGE-PLAN.md).
   parcel: z
     .object({
@@ -133,8 +157,9 @@ export type OrderPage = z.infer<typeof orderPageSchema>;
 export const ORDER_NUMBER = /^NRV-[0-9]{1,9}$/;
 
 /** Where an order is, in the shopper's words. A refund in flight or done says so over the plain state. */
-export function orderState(status: string, refund: string): string {
+export function orderState(status: string, refund: string, cancelRequested = false): string {
   if (refund === "processed" || status === "refunded") return "Refunded";
+  if (cancelRequested && status === "paid") return "Cancellation requested";
   if (refund === "pending" || refund === "failed") return "Cancelled, refund on its way";
   switch (status) {
     case "paid":
@@ -152,6 +177,42 @@ export function orderState(status: string, refund: string): string {
     default:
       return "Being confirmed";
   }
+}
+
+/** The reasons a shopper may pick when asking to cancel, as the store API checks them (S10a1-2). */
+export const CANCEL_REASONS = ["changed_mind", "wrong_size", "found_elsewhere", "too_long"] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+export const CANCEL_REASON_WORDS: Record<CancelReason, string> = {
+  changed_mind: "Changed my mind",
+  wrong_size: "Ordered the wrong size",
+  found_elsewhere: "Found it elsewhere",
+  too_long: "It takes too long",
+};
+
+/** The four steps every order shows, from paying to the door. */
+export const ORDER_STEPS = ["Confirmed", "Packed", "On its way", "Delivered"] as const;
+
+/** Which of ORDER_STEPS the order is on (0 to 3), or -1 for a cancelled, refunded or returned order. */
+export function orderStep(status: string, refund: string): number {
+  if (refund) return -1;
+  return { paid: 0, packed: 1, shipped: 2, delivered: 3 }[status] ?? -1;
+}
+
+/** How long a delivered order keeps its large journey panel on Your orders: a day, then it joins the rest. */
+export const JOURNEY_AFTER_DELIVERY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether an order is shown as a journey: on its way to the shopper, or delivered less than a day ago. */
+export function onJourney(o: { status: string; refund: string; delivered_at: string | null }, now: number): boolean {
+  const step = orderStep(o.status, o.refund);
+  if (step < 0) return false;
+  if (step < 3) return true;
+  return o.delivered_at !== null && now - Date.parse(o.delivered_at) < JOURNEY_AFTER_DELIVERY_MS;
+}
+
+/** The tab an order sits under on Your orders, besides All. */
+export function orderTab(o: { status: string; refund: string }): "open" | "cancelled" | "" {
+  if (o.refund || o.status === "cancelled" || o.status === "refunded") return "cancelled";
+  return o.status === "paid" || o.status === "packed" ? "open" : "";
 }
 
 /** A piece number as printed on a pre-order line: 7 becomes "07". */

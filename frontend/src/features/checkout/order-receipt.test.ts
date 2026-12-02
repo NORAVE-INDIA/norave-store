@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { OrderPage } from "@/lib/api/checkout";
+import { orderPageSchema } from "@/lib/api/checkout";
 
 import { receiptLines } from "./order-receipt";
 
-const order = {
+const order = orderPageSchema.parse({
   number: "NRV-1042", status: "paid", total_paise: 299800, test: false, placed_at: "2026-11-29T10:00:00Z", pieces: 2, refund: "",
   subtotal_paise: 299800, delivery_paise: 0,
   lines: [{ name: "Chelsea Boot", size: "UK 9", colour: "Black", quantity: 2, price_paise: 149900, total_paise: 299800, preorder: false, piece_numbers: [], promise: "" }],
   tracking_number: "", shipped_at: null, delivered_at: null,
-} satisfies OrderPage;
+});
 
 describe("receiptLines", () => {
   it("prints the order: brand, number, each piece with its size, free delivery and the total", () => {
