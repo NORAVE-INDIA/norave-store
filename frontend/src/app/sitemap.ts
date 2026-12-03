@@ -12,9 +12,10 @@ import { buildSitemapEntries, collectSlugs } from "@/lib/seo/sitemap";
 /** A product or page list failure throws on purpose, for the same reason. Built from the store API on each request, so a product published or removed in Mission Control shows up at once. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
+  const images = new Map<string, string>();
   const [site, slugs, pages, collections] = await Promise.all([
     loadSite(),
-    collectSlugs((cursor) => listProducts({ cursor, limit: 48 })),
+    collectSlugs((cursor) => listProducts({ cursor, limit: 48 }), images),
     apiGet("/v1/pages", pageListSchema).then((r) => r.pages),
     listCollections(),
   ]);
@@ -30,5 +31,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     pageSlugs: closed ? [] : pages.map((p) => p.slug),
     collectionSlugs: closed ? [] : collections.map((c) => c.slug),
     hasContact: closed ? false : hasContact,
+    images,
   });
 }

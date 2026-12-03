@@ -42,3 +42,14 @@ describe("collectSlugs", () => {
     expect(slugs).toEqual(["a"]);
   });
 });
+
+describe("product photos in the sitemap", () => {
+  it("lists each product's largest photo with its page, and nothing for a product without one", async () => {
+    const images = new Map<string, string>();
+    const sources = [{ src: "https://media.example/a/320.webp", width: 320 }, { src: "https://media.example/a/1280.webp", width: 1280 }];
+    const slugs = await collectSlugs(async () => ({ products: [{ slug: "a", image: { sources } }, { slug: "b", image: null }], next_cursor: "" }), images);
+    const entries = buildSitemapEntries({ siteUrl: "https://norave.example", slugs, hasContact: false, images });
+    expect(entries.find((e) => e.url.endsWith("/products/a"))?.images).toEqual(["https://media.example/a/1280.webp"]);
+    expect(entries.find((e) => e.url.endsWith("/products/b"))).not.toHaveProperty("images");
+  });
+});
