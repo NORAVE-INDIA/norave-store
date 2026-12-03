@@ -209,8 +209,14 @@ func (s *Service) Webhook(ctx context.Context, body []byte, signature string) er
 		}
 	case "refund.processed", "refund.failed":
 		status := strings.TrimPrefix(ev.Kind, "refund.")
-		if err := s.Store.SetRefundByProvider(ctx, ev.Refund.ID, ev.Refund.PaymentID, status); err != nil {
+		orders, err := s.Store.SetRefundByProvider(ctx, ev.Refund.ID, ev.Refund.PaymentID, status)
+		if err != nil {
 			return err
+		}
+		for _, id := range orders {
+			if s.Changed != nil {
+				s.Changed(ctx, id)
+			}
 		}
 	}
 	return s.Store.RecordEvent(ctx, payments.EngineRazorpay, eventID, ev.Kind)

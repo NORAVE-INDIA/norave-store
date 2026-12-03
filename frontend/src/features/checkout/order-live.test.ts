@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+
+import { isOrderNote, orderLiveAddress, retryAfter } from "./order-live";
+
+describe("order page live updates", () => {
+  it("opens /live on this site for the order, none on a local run unless named", () => {
+    expect(orderLiveAddress({ protocol: "https:", host: "norave.in", hostname: "norave.in" }, "NRV-1001")).toBe("wss://norave.in/live?order=NRV-1001");
+    expect(orderLiveAddress({ protocol: "http:", host: "localhost:3100", hostname: "localhost" }, "NRV-1001")).toBeNull();
+    expect(orderLiveAddress({ protocol: "http:", host: "localhost:3100", hostname: "localhost" }, "NRV-1001", "ws://localhost:8787/live")).toBe(
+      "ws://localhost:8787/live?order=NRV-1001",
+    );
+  });
+
+  it("refreshes only on an orders note", () => {
+    expect(isOrderNote('{"topic":"orders","ref":""}')).toBe(true);
+    expect(isOrderNote('{"topic":"stock"}')).toBe(false);
+    expect(isOrderNote("pong")).toBe(false);
+    expect(isOrderNote("not json")).toBe(false);
+    expect(isOrderNote("null")).toBe(false);
+    expect(isOrderNote(new ArrayBuffer(1))).toBe(false);
+  });
+
+  it("waits longer after each drop, at most half a minute", () => {
+    expect([0, 1, 2, 5, 9].map(retryAfter)).toEqual([1000, 2000, 4000, 30_000, 30_000]);
+  });
+});

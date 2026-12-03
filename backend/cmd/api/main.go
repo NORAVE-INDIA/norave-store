@@ -135,12 +135,22 @@ func run() error {
 				return accounts.SendMail(ctx, m)
 			},
 			Off: func(err error) bool { return errors.Is(err, account.ErrMailOff) }}
-		shop.Notify = mails.Notify
-		parcelNews = &parcels.Service{Pool: pool}
+		// Live updates (S12g-2b): every change to an order also tells its own room, where the shopper's open order page
+		// listens: paid, cancelled or refunded here, moved in Mission Control, or news from the courier.
+		tellOrder := func(ctx context.Context, orderID string) {
+			liveNotes.Send(ctx, checkout.OrderRoom(orderID), "orders", "")
+		}
+		shop.Notify = func(ctx context.Context, orderID, kind string) {
+			mails.Notify(ctx, orderID, kind)
+			tellOrder(ctx, orderID)
+		}
+		shop.Changed = tellOrder
+		parcelNews = &parcels.Service{Pool: pool, Changed: tellOrder}
 		orderMail = func(ctx context.Context, event, orderID string) {
 			if kind := checkout.MailKindOf(event); kind != "" {
 				mails.Notify(ctx, orderID, kind)
 			}
+			tellOrder(ctx, orderID)
 		}
 		// A hosted server may get no time between requests, so Mission Control's hourly signal also lets unpaid
 		// orders go and sends stuck refunds again, besides the five minute loop.

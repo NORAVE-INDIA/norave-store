@@ -128,6 +128,24 @@ func (b *Book) ownOrder(ctx context.Context, token, number string) (Shopper, str
 	return sh, id, number, err
 }
 
+// Room is the live room an open order page joins (S12g-2b).
+type Room struct {
+	Room string `json:"room"`
+}
+
+// LiveRoom is the room of one of the shopper's own orders, "order-<id>", where every change to it is announced. It is
+// asked only by the store's edge, with the shopper's own session, so nobody joins another shopper's order.
+func (b *Book) LiveRoom(ctx context.Context, token, number string) (Room, error) {
+	_, id, _, err := b.ownOrder(ctx, token, number)
+	if err != nil {
+		return Room{}, err
+	}
+	return Room{Room: OrderRoom(id)}, nil
+}
+
+// OrderRoom is the name of an order's live room.
+func OrderRoom(orderID string) string { return "order-" + orderID }
+
 // KeepForTeam is Mission Control's "The shopper kept the order", after the team spoke with them. Actor is "mc:" and
 // the staff id, note what was agreed. Nothing open answers false and sends nothing.
 func (s *Service) KeepForTeam(ctx context.Context, orderID, actor, note string) (bool, error) {

@@ -67,6 +67,8 @@ func Routes(r chi.Router, h *Handler) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.orders)
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}", h.order)
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}/invoice", h.invoice)
+		// Live updates (S12g-2b): the store's edge asks which room the owner's open order page may join.
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}/live", h.liveRoom)
 		// Cancel order and Keep my order (S10a1-2): a request the team or the sweep settles, kept as slow as paying.
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/cancel", h.cancel)
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/keep", h.keep)
@@ -107,6 +109,12 @@ func (h *Handler) orders(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) order(w http.ResponseWriter, r *http.Request) {
 	out, err := h.Book.Order(r.Context(), token(r), chi.URLParam(r, "number"))
+	answer(w, r, out, err)
+}
+
+// liveRoom answers the live room of one of the shopper's own orders; anyone else gets 404.
+func (h *Handler) liveRoom(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.LiveRoom(r.Context(), token(r), chi.URLParam(r, "number"))
 	answer(w, r, out, err)
 }
 
