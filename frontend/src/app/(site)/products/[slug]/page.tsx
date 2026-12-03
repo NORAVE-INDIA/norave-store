@@ -51,11 +51,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     ...(home ? [{ name: home.name, path: `/collections/${home.slug}` }] : []),
     { name: product.name, path: `/products/${product.slug}` },
   ];
+  const faq = questionsJsonLd(product, siteUrl);
   return (
     <>
       <JsonLd data={productJsonLd(product, { brand, siteUrl })} />
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
-      {product.questions.length ? <JsonLd data={questionsJsonLd(product, siteUrl)} /> : null}
+      {faq ? <JsonLd data={faq} /> : null}
       <ProductDetail
         product={product}
         choice={{ size: named(picks.size), colour: named(picks.colour) }}

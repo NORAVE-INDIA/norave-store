@@ -94,16 +94,14 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
  * for a few kinds of sites, but AI assistants read the questions and quote the answers.
  */
 export function questionsJsonLd(product: Product, siteUrl: string): Json | null {
-  if (product.questions.length === 0) return null;
+  // Answers are at most 800 characters, so the plain text is never cut; one that says nothing in words is left out.
+  const items = product.questions.map((q) => ({ name: q.question, text: plainDescription(q.answer, 2000) })).filter((q) => q.text);
+  if (items.length === 0) return null;
   return {
     "@context": CONTEXT,
     "@type": "FAQPage",
     url: `${trimSlash(siteUrl)}/products/${product.slug}`,
-    mainEntity: product.questions.map((q) => ({
-      "@type": "Question",
-      name: q.question,
-      acceptedAnswer: { "@type": "Answer", text: plainDescription(q.answer, 2000) },
-    })),
+    mainEntity: items.map((q) => ({ "@type": "Question", name: q.name, acceptedAnswer: { "@type": "Answer", text: q.text } })),
   };
 }
 
