@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -185,6 +186,7 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
 		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
 		SellState: sellState(row.SellState), Batch: batch,
+		Details: jsonList[Detail](row.Details), Questions: jsonList[Question](row.Questions),
 	}}, nil
 }
 
@@ -251,4 +253,13 @@ func uuidString(u pgtype.UUID) string {
 		return ""
 	}
 	return v.(string)
+}
+
+// jsonList reads a list Mission Control published. A broken value reads as empty rather than failing the page.
+func jsonList[T any](raw []byte) []T {
+	out := []T{}
+	if err := json.Unmarshal(raw, &out); err != nil || out == nil {
+		return []T{}
+	}
+	return out
 }

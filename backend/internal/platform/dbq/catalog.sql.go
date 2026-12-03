@@ -13,9 +13,11 @@ import (
 
 const getCatalogProductBySlug = `-- name: GetCatalogProductBySlug :one
 SELECT p.id, p.slug, p.name, p.description, coalesce(p.sell_state, 'notify')::text AS sell_state,
-       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description
+       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description,
+       coalesce(st.details, '[]'::jsonb) AS details, coalesce(st.questions, '[]'::jsonb) AS questions
 FROM catalog_public.products_v1 p
 LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
+LEFT JOIN catalog_public.product_story_v1 st ON st.id = p.id
 WHERE p.slug = $1
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id)
 `
@@ -28,10 +30,13 @@ type GetCatalogProductBySlugRow struct {
 	SellState      string      `json:"sell_state"`
 	SeoTitle       string      `json:"seo_title"`
 	SeoDescription string      `json:"seo_description"`
+	Details        []byte      `json:"details"`
+	Questions      []byte      `json:"questions"`
 }
 
 // Products with no variants have no price, so the store does not show them. The search title and description
-// the owner wrote in Mission Control come along, empty when there are none.
+// the owner wrote in Mission Control come along, empty when there are none, and so do the product's details and
+// questions (Phase 2), empty lists when there are none.
 func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (GetCatalogProductBySlugRow, error) {
 	row := q.db.QueryRow(ctx, getCatalogProductBySlug, slug)
 	var i GetCatalogProductBySlugRow
@@ -43,6 +48,8 @@ func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (Ge
 		&i.SellState,
 		&i.SeoTitle,
 		&i.SeoDescription,
+		&i.Details,
+		&i.Questions,
 	)
 	return i, err
 }

@@ -126,6 +126,22 @@ type Product struct {
 	SellState string `json:"sell_state"`
 	// Batch is the latest batch that has opened (S8c), or null. The live count comes from GET .../batch.
 	Batch *Batch `json:"batch"`
+	// Details and Questions are the facts and the questions with answers written in Mission Control (Phase 2).
+	// Never null.
+	Details   []Detail   `json:"details"`
+	Questions []Question `json:"questions"`
+}
+
+// Detail is one fact line of a product (Material: Full grain leather).
+type Detail struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Question is a question shoppers ask, with its answer.
+type Question struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
 }
 
 // ListResponse is the payload of GET /v1/products.

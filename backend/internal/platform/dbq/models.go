@@ -148,6 +148,12 @@ type CatalogPublicProductSeoV1 struct {
 	SeoDescription *string     `json:"seo_description"`
 }
 
+type CatalogPublicProductStoryV1 struct {
+	ID        pgtype.UUID `json:"id"`
+	Details   []byte      `json:"details"`
+	Questions []byte      `json:"questions"`
+}
+
 type CatalogPublicProductsV1 struct {
 	ID          pgtype.UUID        `json:"id"`
 	Slug        *string            `json:"slug"`

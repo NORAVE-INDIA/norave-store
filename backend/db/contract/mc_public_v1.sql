@@ -109,6 +109,12 @@ CREATE TABLE catalog_public.product_seo_v1 (
   seo_description text
 );
 
+CREATE TABLE catalog_public.product_story_v1 (
+  id uuid,
+  details jsonb,
+  questions jsonb
+);
+
 CREATE TABLE catalog_public.products_v1 (
   id uuid,
   slug text,
