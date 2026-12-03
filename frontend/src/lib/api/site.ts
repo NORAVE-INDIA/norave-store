@@ -78,7 +78,7 @@ export const siteSchema = z.object({
     // The opening photograph, chosen in Mission Control's media library. Optional.
     hero: z.object({ image: z.url(), alt: z.string(), focus: z.string().optional() }).optional(),
   }),
-  seo: z.object({ title: z.string(), title_template: z.string(), description: z.string(), ai_training_off: z.boolean().default(false) }),
+  seo: z.object({ title: z.string(), title_template: z.string(), description: z.string(), ai_training_off: z.boolean().default(false), feed_off: z.boolean().default(false) }),
   preview: z.boolean(),
 });
 
