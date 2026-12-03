@@ -70,6 +70,46 @@ function Step({
 }
 
 /**
+ * Asked before signing out from the checkout, so a stray tap never drops the shopper's session. Esc or Keep this email
+ * puts things back; signing out leads to sign in and straight back here.
+ */
+function NotYou({ email, onStay, onLeave }: { email: string; onStay: () => void; onLeave: () => Promise<void> }) {
+  const [going, setGoing] = useState(false);
+  return (
+    <div
+      role="group"
+      aria-label="Sign out of this email"
+      className="flex flex-col gap-4 border-l-2 border-foreground py-1 pl-4"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !going) onStay();
+      }}
+    >
+      <p className="text-sm text-pretty text-foreground">
+        Sign out of <span className="break-all">{email}</span> and continue with another email?
+      </p>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <button
+          type="button"
+          autoFocus
+          disabled={going}
+          aria-busy={going}
+          className={`${SOLID_BUTTON} sm:w-auto`}
+          onClick={async () => {
+            setGoing(true);
+            await onLeave();
+          }}
+        >
+          {going ? "Signing out" : "Sign out"}
+        </button>
+        <button type="button" disabled={going} className={TEXT_BUTTON} onClick={onStay}>
+          Keep this email
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Checkout in three steps beside the bag: who is ordering, where it goes, and Pay. The total and every price come
  * from the store; the page only carries the shopper's choice and the payment window's ids, and paid is decided on
  * the server.
@@ -87,6 +127,7 @@ export function CheckoutView({
 }) {
   const router = useRouter();
   const [addresses, setAddresses] = useState(summary.addresses);
+  const [leaving, setLeaving] = useState(false);
   const [chosen, setChosen] = useState(() => firstChoice(summary.addresses));
   const [editing, setEditing] = useState<"new" | string | null>(
     summary.addresses.length === 0 ? "new" : null,
@@ -277,20 +318,31 @@ export function CheckoutView({
               <p className="break-words text-base text-foreground">
                 {summary.email}
               </p>
-              <button
-                type="button"
-                className={TEXT_BUTTON}
-                onClick={async () => {
+              {leaving ? null : (
+                <button
+                  type="button"
+                  className={TEXT_BUTTON}
+                  aria-expanded={false}
+                  onClick={() => setLeaving(true)}
+                >
+                  Not you?
+                </button>
+              )}
+            </div>
+            {leaving ? (
+              <NotYou
+                email={summary.email}
+                onStay={() => setLeaving(false)}
+                onLeave={async () => {
                   await sendAccount("POST", "/api/account/sign-out", {});
                   goTo("/sign-in?next=%2Fcheckout");
                 }}
-              >
-                Not you?
-              </button>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              We send the order and its updates to this email.
-            </p>
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                We send the order and its updates to this email.
+              </p>
+            )}
           </Step>
 
           <Step n={2} title="Delivery">
@@ -357,7 +409,9 @@ export function CheckoutView({
                 </button>
               </>
             )}
-            <p className="text-sm text-muted-foreground">Delivery is free.</p>
+            <p className="text-sm text-muted-foreground">
+              Delivery is complimentary, to your door.
+            </p>
           </Step>
 
           <Step
