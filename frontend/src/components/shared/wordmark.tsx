@@ -7,7 +7,8 @@ type WordmarkProps = {
   tagline?: string;
   size?: "sm" | "md" | "lg";
   className?: string;
-  href?: string;
+  /** Where the lockup leads; null draws it without a link (a title, such as the phone menu's). */
+  href?: string | null;
 };
 
 const sizes = {
@@ -19,16 +20,8 @@ const sizes = {
 /** The brand lockup: a small solid diamond above the serif wordmark. */
 export function Wordmark({ name, tagline, size = "md", className, href = "/" }: WordmarkProps) {
   const s = sizes[size];
-  return (
-    <Link
-      href={href}
-      aria-label={`${name}, home`}
-      className={cn(
-        "group inline-flex flex-col items-center gap-1.5 text-ink outline-none",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
-        className,
-      )}
-    >
+  const inner = (
+    <>
       <span aria-hidden className={cn("rotate-45 bg-ink", s.mark)} />
       <span className={cn("tracking-wordmark font-wordmark uppercase leading-none", s.name)}>
         {name}
@@ -38,6 +31,17 @@ export function Wordmark({ name, tagline, size = "md", className, href = "/" }: 
           {tagline}
         </span>
       ) : null}
+    </>
+  );
+  const look = "group inline-flex flex-col items-center gap-1.5 text-ink outline-none";
+  if (href === null) return <span className={cn(look, className)}>{inner}</span>;
+  return (
+    <Link
+      href={href}
+      aria-label={`${name}, home`}
+      className={cn(look, "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background", className)}
+    >
+      {inner}
     </Link>
   );
 }
