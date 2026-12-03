@@ -10,7 +10,8 @@ import { greyCSS } from "@/lib/greys";
 
 import { AnnouncementBar } from "./announcement-bar";
 import { ShellSkeleton } from "./shell-skeleton";
-import { SiteFooter } from "./site-footer";
+import { FooterForPage } from "./footer-for-page";
+import { CheckoutFooter, SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
 /** The fonts and greys picked in Mission Control, for every page. Built only from the fixed lists. */
@@ -56,7 +57,9 @@ export function SiteFrame({
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
-      <SiteFooter site={site} />
+      <FooterForPage checkout={<CheckoutFooter note={site.footer.note} />}>
+        <SiteFooter site={site} />
+      </FooterForPage>
       <BagDrawer signInOn={signInOn} />
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no

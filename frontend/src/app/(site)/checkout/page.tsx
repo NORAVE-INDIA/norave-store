@@ -31,8 +31,9 @@ function Stop({ title, line, action }: { title: string; line: string; action: Re
  * batches, never a cached copy.
  */
 export default function CheckoutPage() {
+  // At least a screen tall, so while the steps load the footer never shows and then drops away.
   return (
-    <section className="container-page flex-1 py-16 md:py-24">
+    <section className="container-page min-h-svh flex-1 py-16 md:py-24">
       <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Checkout</h1>
       <div className="mt-10 md:mt-14">
         <Suspense fallback={<CheckoutSkeleton photos />}>

@@ -59,11 +59,27 @@ export function SiteFooter({ site }: { site: Site }) {
         ) : null}
       </div>
 
-      <div className="border-t border-border">
-        <div className="container-page py-6">
-          <Markdown text={footer.note} className="max-w-prose text-xs text-pretty text-muted-foreground" />
-        </div>
-      </div>
+      <FooterNote note={footer.note} />
     </footer>
   );
+}
+
+function FooterNote({ note }: { note: string }) {
+  return (
+    <div className="border-t border-border">
+      <div className="container-page py-6">
+        <Markdown text={note} className="max-w-prose text-xs text-pretty text-muted-foreground" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Checkout's footer: only the closing note from Mission Control (how to write to us). Checkout stays focused, with
+ * no link columns or social links leading away from paying (Baymard, enclosed checkout); the steps link to how
+ * delivery and refunds work themselves.
+ */
+export function CheckoutFooter({ note }: { note: string }) {
+  // On a phone the pay bar sits over the foot of the page, so the page ends with room for it.
+  return <footer className="mt-auto [body:has([data-pay-bar])_&]:pb-36 md:[body:has([data-pay-bar])_&]:pb-0">{note.trim() ? <FooterNote note={note} /> : null}</footer>;
 }
