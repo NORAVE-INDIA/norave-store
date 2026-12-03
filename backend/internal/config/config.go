@@ -206,8 +206,9 @@ func Load(getenv func(string) string) (Config, error) {
 	c.LiveNotifyURL = strings.TrimSpace(getenv("LIVE_NOTIFY_URL"))
 	c.LiveSecret = strings.TrimSpace(getenv("LIVE_SECRET"))
 	if c.LiveNotifyURL != "" || c.LiveSecret != "" {
-		if u, err := url.Parse(c.LiveNotifyURL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-			errs = append(errs, fmt.Errorf("LIVE_NOTIFY_URL must be the address of norave-live's /notify"))
+		// Plain http only on a local run: the note carries the secret in its Authorization header.
+		if u, err := url.Parse(c.LiveNotifyURL); err != nil || u.Host == "" || (u.Scheme != "https" && (!c.IsDev() || u.Scheme != "http")) {
+			errs = append(errs, fmt.Errorf("LIVE_NOTIFY_URL must be the https address of norave-live's /notify"))
 		} else if len(c.LiveSecret) < 32 {
 			errs = append(errs, fmt.Errorf("LIVE_SECRET must be at least 32 characters when LIVE_NOTIFY_URL is set"))
 		}

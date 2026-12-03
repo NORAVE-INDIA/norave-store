@@ -103,13 +103,26 @@ func TestNoSettingsNoNotes(t *testing.T) {
 	}
 }
 
-func TestAFailingRoomNeverSlowsTheAnswer(t *testing.T) {
-	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { time.Sleep(2 * time.Second) }))
+func TestTheAnswerIsSentBeforeTheNote(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { time.Sleep(300 * time.Millisecond) }))
 	t.Cleanup(slow.Close)
 	n := New(slow.URL, "s3cret-s3cret-s3cret-s3cret-s3cret")
-	start := time.Now()
-	n.After(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/hooks/v1/razorpay", nil))
-	if time.Since(start) > 200*time.Millisecond {
-		t.Fatal("the answer waited for the note")
+	rec := httptest.NewRecorder()
+	n.After(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/hooks/v1/razorpay", nil))
+	if !rec.Flushed || rec.Body.String() != "ok" {
+		t.Fatal("the answer must be flushed to the person before the note is sent")
+	}
+}
+
+func TestOnlyChangesPeopleSeeAreTold(t *testing.T) {
+	for path, want := range map[string]string{
+		"/hooks/v1/razorpay": "orders", "/hooks/v1/parcels": "orders", "/v1/checkout/confirm": "orders", "/v1/checkout/simulate": "orders",
+		"/v1/checkout/pay": "", "/v1/orders/NRV-1/cancel": "orders", "/v1/orders/NRV-1/tickets/t/messages": "complaints",
+		"/internal/v1/orders/x/refund": "", "/v1/bag/lines": "",
+	} {
+		if got := topicOf(path); got != want {
+			t.Errorf("topicOf(%q) = %q, want %q", path, got, want)
+		}
 	}
 }

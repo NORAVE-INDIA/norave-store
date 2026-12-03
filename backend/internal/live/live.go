@@ -1,7 +1,7 @@
 // Package live sends short change notes to the live rooms (S12g), so Mission Control's open screens update the moment
 // a shopper pays, asks to cancel or writes in. A note says only what kind of thing changed (orders, complaints), never
-// any data; the screen then reloads that part through Mission Control's API with the person's own role. Sending never blocks or fails
-// a save: it runs after the answer, with a short time limit, and a lost note is only logged.
+// any data; the screen then reloads that part through Mission Control's API with the person's own role. Sending never fails a save: the
+// answer is sent first, then the note within a short time limit, and a lost note is only logged.
 package live
 
 import (
@@ -14,7 +14,9 @@ import (
 	"time"
 )
 
-const sendTimeout = 3 * time.Second
+// sendTimeout is short: the note goes while the request is still open (Cloud Run gives CPU only then), after the
+// answer has already reached the person.
+const sendTimeout = 2 * time.Second
 
 // Notifier posts notes to norave-live. A nil Notifier sends nothing (local runs and tests without the settings).
 type Notifier struct {
@@ -30,31 +32,30 @@ func New(url, secret string) *Notifier {
 	return &Notifier{url: url, secret: secret, client: &http.Client{Timeout: sendTimeout}}
 }
 
-// Send posts one note in the background. ctx gives the request's logging fields; its end does not stop the send.
+// Send posts one note and waits for it at most sendTimeout. ctx gives the request's logging fields; its end does not
+// stop the send.
 func (n *Notifier) Send(ctx context.Context, room, topic, ref string) {
 	if n == nil {
 		return
 	}
 	body, _ := json.Marshal(map[string]string{"room": room, "topic": topic, "ref": ref})
-	go func() {
-		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendTimeout)
-		defer cancel()
-		req, err := http.NewRequestWithContext(c, http.MethodPost, n.url, bytes.NewReader(body))
-		if err != nil {
-			return
-		}
-		req.Header.Set("Authorization", "Bearer "+n.secret)
-		req.Header.Set("Content-Type", "application/json")
-		res, err := n.client.Do(req)
-		if err != nil {
-			slog.WarnContext(c, "A live update note did not arrive; open screens catch up when they reconnect", "topic", topic, "error", err)
-			return
-		}
-		_ = res.Body.Close()
-		if res.StatusCode != http.StatusOK {
-			slog.WarnContext(c, "The live rooms refused a note", "topic", topic, "status", res.StatusCode)
-		}
-	}()
+	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(c, http.MethodPost, n.url, bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+n.secret)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := n.client.Do(req)
+	if err != nil {
+		slog.WarnContext(c, "A live update note did not arrive; open screens catch up when they reconnect", "topic", topic, "error", err)
+		return
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		slog.WarnContext(c, "The live rooms refused a note", "topic", topic, "status", res.StatusCode)
+	}
 }
 
 // topicOf is the kind of change a successful call to path makes on the store, or "" when Mission Control's open
@@ -63,7 +64,10 @@ func (n *Notifier) Send(ctx context.Context, room, topic, ref string) {
 // (/internal) are told by Mission Control itself, so they are left out here.
 func topicOf(path string) string {
 	switch {
-	case strings.HasPrefix(path, "/hooks/v1/razorpay"), strings.HasPrefix(path, "/hooks/v1/parcels"), strings.HasPrefix(path, "/v1/checkout/"):
+	// Paid by the shopper's confirm (or the test window's simulate) or by Razorpay's webhook; opening the payment window
+	// (/pay) changes nothing anyone needs to see.
+	case strings.HasPrefix(path, "/hooks/v1/razorpay"), strings.HasPrefix(path, "/hooks/v1/parcels"),
+		path == "/v1/checkout/confirm", path == "/v1/checkout/simulate":
 		return "orders"
 	case strings.HasPrefix(path, "/v1/orders/") && strings.Contains(path, "/tickets"):
 		return "complaints"
@@ -87,6 +91,8 @@ func (n *Notifier) After(next http.Handler) http.Handler {
 		rec := &status{ResponseWriter: w, code: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		if topic := topicOf(r.URL.Path); topic != "" && rec.code < 300 {
+			// The answer goes to the person first, so they never wait on the note.
+			_ = http.NewResponseController(w).Flush()
 			n.Send(r.Context(), "mc", topic, "")
 		}
 	})
