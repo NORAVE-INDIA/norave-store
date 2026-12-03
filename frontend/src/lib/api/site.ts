@@ -101,11 +101,13 @@ export async function loadSite(): Promise<SiteResult> {
   cacheTag("site");
   try {
     const site = await apiGet("/v1/site", siteSchema);
-    cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+    // "minutes" (reused for 5 minutes, refreshed after 1): under 5 minutes Next leaves it out of each page's instant
+    // shell, which holds back the page title on every page. A publish still refreshes it at once through its tag.
+    cacheLife("minutes");
     return { state: "ready", site };
   } catch (e) {
     if (e instanceof ApiError && e.code === "SITE_NOT_PUBLISHED") {
-      cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+      cacheLife("minutes");
       return { state: "unpublished" };
     }
     cacheLife({ stale: 0, revalidate: 0, expire: 0 });

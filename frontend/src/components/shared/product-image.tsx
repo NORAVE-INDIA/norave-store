@@ -39,8 +39,12 @@ type Props = {
 export function ProductImage({ image, sizes, priority, eager, className }: Props) {
   return (
     <Image
-      src={pageSources(image.sources).at(-1)?.src ?? image.sources[0].src}
+      // The loader picks the file; src is only its key. The smallest file, so Next's check that the loader answers to
+      // width never mistakes the widest file (the loader's answer at full width) for an ignored width.
+      src={image.sources[0].src}
       loader={makeLoader(image.sources)}
+      // One usable file leaves nothing to choose by width: it is used as it is.
+      unoptimized={pageSources(image.sources).length < 2}
       alt={image.alt}
       width={image.width}
       height={image.height}
