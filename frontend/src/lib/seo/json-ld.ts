@@ -73,7 +73,23 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
       ? { additionalProperty: product.details.map((d) => ({ "@type": "PropertyValue", name: d.label, value: d.value })) }
       : {}),
   };
-  if (product.variants.length > 1) {
+  const rows: Offer[] = product.variants.length
+    ? product.variants.map((v) => ({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }))
+    : [{ price_paise: product.price_paise, stock: product.stock, sku: "" }];
+  // The price range across the sizes, for readers that look only at the main item.
+  const prices = rows.map((r) => r.price_paise);
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const offers: Json | Json[] =
+    low !== high
+      ? { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length, offers: rows.map((r) => offerOf(r, url)) }
+      : rows.length === 1
+        ? offerOf(rows[0], url)
+        : rows.map((r) => offerOf(r, url));
+  // A group needs every size told apart by its size or colour; otherwise the page stays one Product.
+  const keys = product.variants.map((v) => `${v.size}|${v.colour ?? ""}`);
+  const distinct = keys.every((k) => k !== "|") && new Set(keys).size === keys.length;
+  if (product.variants.length > 1 && distinct) {
     const colours = product.variants.some((v) => v.colour);
     return {
       "@context": CONTEXT,
@@ -81,6 +97,7 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
       ...shared,
       url,
       productGroupID: product.slug,
+      offers: low !== high ? offers : { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length },
       variesBy: ["https://schema.org/size", ...(colours ? ["https://schema.org/color"] : [])],
       hasVariant: product.variants.map((v) => {
         const at = new URL(url);
@@ -94,21 +111,15 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
           ...(v.size ? { size: v.size } : {}),
           ...(v.colour ? { color: v.colour } : {}),
           ...(images.length ? { image: images[0] } : {}),
+          ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
           url: at.toString(),
           offers: offerOf({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }, at.toString()),
         };
       }),
     };
   }
-  const only = product.variants[0];
-  return {
-    "@context": CONTEXT,
-    "@type": "Product",
-    ...shared,
-    ...(only?.sku ? { sku: only.sku } : {}),
-    url,
-    offers: offerOf(only ? { price_paise: only.price_paise, stock: only.stock, sku: only.sku } : { price_paise: product.price_paise, stock: product.stock, sku: "" }, url),
-  };
+  const sku = product.variants.length === 1 ? product.variants[0].sku : "";
+  return { "@context": CONTEXT, "@type": "Product", ...shared, ...(sku ? { sku } : {}), url, offers };
 }
 
 /**
