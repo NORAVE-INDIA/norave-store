@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -52,5 +53,40 @@ func TestHandlerRefusals(t *testing.T) {
 	}
 	if len(f.orders) != 0 || len(f.refunds) != 0 {
 		t.Fatal("refused calls change nothing")
+	}
+}
+
+// linkRecords answers only the tracking link look up; the session path is never reached in these cases.
+type linkRecords struct{ Records }
+
+func (linkRecords) OrderIDByLink(_ context.Context, number, key string) (string, error) {
+	if number == "NRV-1001" && key == strings.Repeat("k", 40) {
+		return "3f1c2a9e-8b7d-4c6a-9e2f-1a2b3c4d5e6f", nil
+	}
+	return "", ErrNotFound
+}
+
+// A tracking link's key, sent in its header, alone decides which room opens: the right key opens its order's room even
+// beside a session that does not own it, and a wrong key opens nothing.
+func TestLiveRoomByTrackKey(t *testing.T) {
+	h := router(&Handler{Book: &Book{Service: newService(newFake()), Records: linkRecords{}}})
+	ask := func(key, session string) (int, string) {
+		req := httptest.NewRequest("GET", "/v1/orders/nrv-1001/live", nil)
+		req.Header.Set(TrackKeyHeader, key)
+		if session != "" {
+			req.Header.Set(SessionHeader, session)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code, w.Body.String()
+	}
+	if code, body := ask(strings.Repeat("k", 40), "someone-else"); code != 200 || !strings.Contains(body, "order-3f1c2a9e") {
+		t.Errorf("the right key beside another session: %d %s", code, body)
+	}
+	if code, _ := ask(strings.Repeat("x", 40), "alice"); code != 404 {
+		t.Errorf("a wrong key must not fall back to the session: %d", code)
+	}
+	if code, _ := ask("short", ""); code != 404 {
+		t.Errorf("a malformed key: %d", code)
 	}
 }

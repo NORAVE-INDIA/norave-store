@@ -35,6 +35,8 @@ type Records interface {
 	Order(ctx context.Context, number, customerID, email string) (OrderPage, error)
 	// OrderByLink finds one order by number and the key of its emailed tracking link. ErrNotFound otherwise.
 	OrderByLink(ctx context.Context, number, key string) (OrderPage, error)
+	// OrderIDByLink is the id of the order a tracking link opens, for its live room. ErrNotFound otherwise.
+	OrderIDByLink(ctx context.Context, number, key string) (string, error)
 	// Invoice is the tax invoice of one of the customer's own orders. ErrNoInvoice when there is none to give.
 	Invoice(ctx context.Context, number, customerID string) (InvoiceFile, error)
 }
@@ -458,6 +460,18 @@ func (s PGStore) OrderByLink(ctx context.Context, number, key string) (OrderPage
 		return OrderPage{}, fmt.Errorf("read tracking link: %w", err)
 	}
 	return s.Order(ctx, number, "", email)
+}
+
+// OrderIDByLink implements Records.
+func (s PGStore) OrderIDByLink(ctx context.Context, number, key string) (string, error) {
+	id, err := s.q().OrderIDByTrackLink(ctx, dbq.OrderIDByTrackLinkParams{Number: number, Token: key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("read tracking link: %w", err)
+	}
+	return id, nil
 }
 
 // TrackKey is the order's tracking link key, made the first time it is asked for.

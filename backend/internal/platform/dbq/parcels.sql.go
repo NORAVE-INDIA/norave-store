@@ -82,6 +82,25 @@ func (q *Queries) OrderEmailByTrackLink(ctx context.Context, arg OrderEmailByTra
 	return email, err
 }
 
+const orderIDByTrackLink = `-- name: OrderIDByTrackLink :one
+SELECT o.id::text AS id
+FROM commerce.track_links t JOIN commerce.orders o ON o.id = t.order_id
+WHERE o.number = $1::text AND t.token = $2::text
+`
+
+type OrderIDByTrackLinkParams struct {
+	Number string `json:"number"`
+	Token  string `json:"token"`
+}
+
+// The order a tracking link opens, for its live room (Phase 1): only when the number and its key match.
+func (q *Queries) OrderIDByTrackLink(ctx context.Context, arg OrderIDByTrackLinkParams) (string, error) {
+	row := q.db.QueryRow(ctx, orderIDByTrackLink, arg.Number, arg.Token)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const parcelsToCheck = `-- name: ParcelsToCheck :many
 SELECT o.id, o.awb::text AS awb
 FROM commerce.orders o
