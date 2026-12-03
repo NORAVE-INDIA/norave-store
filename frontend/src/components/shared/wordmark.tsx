@@ -33,7 +33,7 @@ export function Wordmark({ name, tagline, size = "md", className, href = "/" }: 
       ) : null}
     </>
   );
-  const look = "group inline-flex flex-col items-center gap-1.5 text-ink outline-none";
+  const look = "inline-flex flex-col items-center gap-1.5 text-ink outline-none";
   if (href === null) return <span className={cn(look, className)}>{inner}</span>;
   return (
     <Link
