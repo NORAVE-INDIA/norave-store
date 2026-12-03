@@ -34,6 +34,11 @@ export function typedMobile(v: string): string {
   return d.slice(0, 10);
 }
 
+/** The ten digits as they read on a card, five and five ("98765 43210"), the way the placeholder shows them. */
+export function shownMobile(d: string): string {
+  return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
+}
+
 /** What to say under the mobile number while it is typed, before the store has looked at it. */
 export function mobileNote(d: string): string {
   if (d !== "" && !/^[6-9]/.test(d)) return "A mobile number here starts with 6, 7, 8 or 9.";
@@ -44,7 +49,8 @@ const MOBILE_HINT = "Kept private, and used only to bring your order to you.";
 
 type MobileProps = { value: string; set: (name: TextName, v: string) => void; error?: string };
 
-/** The mobile number, after a fixed +91: digits only, ten at most, with the phone's number keypad. */
+/** The mobile number, after a fixed +91: digits only, ten at most, shown five and five, with the phone's number keypad.
+ * Only the ten digits are kept; the space is for reading. */
 function MobileField({ value, set, error }: MobileProps) {
   const id = useId();
   const noteId = `${id}-note`;
@@ -62,7 +68,7 @@ function MobileField({ value, set, error }: MobileProps) {
           id={id}
           name="phone"
           type="tel"
-          value={value}
+          value={shownMobile(value)}
           onChange={(e) => set("phone", typedMobile(e.target.value))}
           autoComplete="tel-national"
           inputMode="numeric"
