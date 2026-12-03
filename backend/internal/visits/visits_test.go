@@ -87,6 +87,8 @@ func TestOriginOf(t *testing.T) {
 		{"claude", "/", "https://claude.ai/chat/x", laptopUA, Origin{Source: "ai", Medium: "claude", ReferrerHost: "claude.ai"}},
 		{"gemini before google", "/", "https://gemini.google.com/app", laptopUA, Origin{Source: "ai", Medium: "gemini", ReferrerHost: "gemini.google.com"}},
 		{"copilot", "/", "https://copilot.microsoft.com/", laptopUA, Origin{Source: "ai", Medium: "copilot", ReferrerHost: "copilot.microsoft.com"}},
+		{"assistant wins over a link medium", "/p?utm_source=claude.ai&utm_medium=referral", "", laptopUA, Origin{Source: "ai", Medium: "claude"}},
+		{"plain assistant tag", "/p?utm_source=perplexity", "", laptopUA, Origin{Source: "ai", Medium: "perplexity"}},
 		{"google search stays google", "/", "https://www.google.com/search", laptopUA, Origin{Source: "google", ReferrerHost: "google.com"}},
 	}
 	for _, c := range cases {
