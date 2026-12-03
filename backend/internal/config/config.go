@@ -39,6 +39,10 @@ type Config struct {
 	// OriginSecret is the value our Cloudflare Worker sends in the origin
 	// header. Empty in development turns the lock off.
 	OriginSecret string
+	// LiveNotifyURL (LIVE_NOTIFY_URL) is norave-live's /notify address and LiveSecret (LIVE_SECRET) its secret (S12g):
+	// a payment, a shopper's cancel or complaint tells Mission Control's open screens at once. Both empty: no notes.
+	LiveNotifyURL string
+	LiveSecret    string
 	// InternalKeys are the signing keys for calls from Mission Control
 	// (INTERNAL_HMAC_KEYS). InternalKeysRaw is the text they came from, kept
 	// only so the log scrubber can hide it.
@@ -197,6 +201,15 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.MediaBaseURL != "" {
 		if u, err := url.Parse(c.MediaBaseURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			errs = append(errs, fmt.Errorf("MEDIA_PUBLIC_BASE_URL must be an http(s) URL"))
+		}
+	}
+	c.LiveNotifyURL = strings.TrimSpace(getenv("LIVE_NOTIFY_URL"))
+	c.LiveSecret = strings.TrimSpace(getenv("LIVE_SECRET"))
+	if c.LiveNotifyURL != "" || c.LiveSecret != "" {
+		if u, err := url.Parse(c.LiveNotifyURL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+			errs = append(errs, fmt.Errorf("LIVE_NOTIFY_URL must be the address of norave-live's /notify"))
+		} else if len(c.LiveSecret) < 32 {
+			errs = append(errs, fmt.Errorf("LIVE_SECRET must be at least 32 characters when LIVE_NOTIFY_URL is set"))
 		}
 	}
 	return c, errors.Join(errs...)

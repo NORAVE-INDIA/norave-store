@@ -25,6 +25,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/jobs"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/live"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/parcels"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
@@ -181,11 +182,14 @@ func run() error {
 		return err
 	}
 
+	liveNotes := live.New(cfg.LiveNotifyURL, cfg.LiveSecret)
 	handler := httpapi.NewRouter(httpapi.Deps{
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
 		DB: pinger, Started: time.Now(), OriginSecret: cfg.OriginSecret,
 		MountHooks: func(r chi.Router) {
+			// Live updates (S12g): a payment or a parcel step tells Mission Control's open screens at once.
+			r.Use(liveNotes.After)
 			if shop != nil {
 				checkout.HookRoutes(r, &checkout.Handler{Service: shop})
 			}
@@ -200,6 +204,7 @@ func run() error {
 			}
 		},
 		Mount: func(r chi.Router) {
+			r.Use(liveNotes.After)
 			pincode.Routes(r, &pincode.Finder{Client: &http.Client{Timeout: 4 * time.Second}, BackupURL: "https://api.postalpincode.in/pincode/", StateCode: checkout.StateCodeOf})
 			site.Routes(r, src, cache)
 			pages.Routes(r, src, cache, cfg.MediaBaseURL)
