@@ -118,7 +118,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
           </p>
           <p className="flex justify-between text-muted-foreground">
             <span>Delivery</span>
-            <span>{order.delivery_paise > 0 ? formatPrice(order.delivery_paise) : "Free"}</span>
+            <span>{order.delivery_paise > 0 ? formatPrice(order.delivery_paise) : "Complimentary"}</span>
           </p>
           <p className="flex justify-between text-base text-foreground">
             <span>Paid</span>

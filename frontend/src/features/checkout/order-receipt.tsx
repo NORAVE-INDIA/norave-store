@@ -37,7 +37,7 @@ export function receiptLines(o: OrderPage, brand: string, tagline: string): stri
     }
     if (l.promise) lines.push(`  ${l.promise}`);
   });
-  lines.push("", "-", `Subtotal | ${formatPrice(o.subtotal_paise)}`, `Delivery | ${o.delivery_paise === 0 ? "Free" : formatPrice(o.delivery_paise)}`);
+  lines.push("", "-", `Subtotal | ${formatPrice(o.subtotal_paise)}`, `Delivery | ${o.delivery_paise === 0 ? "Complimentary" : formatPrice(o.delivery_paise)}`);
   lines.push(`* Total | ${formatPrice(o.total_paise)}`, "=");
   if (o.address) {
     const a = o.address;

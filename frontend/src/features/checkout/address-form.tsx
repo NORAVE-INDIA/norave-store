@@ -23,6 +23,63 @@ function localPhone(p: string): string {
   return p.startsWith("+91") ? p.slice(3) : p;
 }
 
+/**
+ * A mobile number as it is typed or pasted, cut down to the 10 digits that go after +91: anything but digits goes, a
+ * pasted +91 or a leading 0 is dropped, and nothing past the tenth digit is taken. The store checks it again on save.
+ */
+export function typedMobile(v: string): string {
+  let d = v.replace(/\D/g, "");
+  if (d.length > 10 && d.startsWith("91")) d = d.slice(2);
+  else if (d.length > 10 && d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
+/** What to say under the mobile number while it is typed, before the store has looked at it. */
+export function mobileNote(d: string): string {
+  if (d !== "" && !/^[6-9]/.test(d)) return "A mobile number here starts with 6, 7, 8 or 9.";
+  return "";
+}
+
+const MOBILE_HINT = "Kept private, and used only to bring your order to you.";
+
+type MobileProps = { value: string; set: (name: TextName, v: string) => void; error?: string };
+
+/** The mobile number, after a fixed +91: digits only, ten at most, with the phone's number keypad. */
+function MobileField({ value, set, error }: MobileProps) {
+  const id = useId();
+  const noteId = `${id}-note`;
+  const note = error || mobileNote(value);
+  return (
+    <div className="flex flex-col gap-2 sm:col-span-2">
+      <label htmlFor={id} className={FIELD_LABEL}>
+        Mobile number
+      </label>
+      <div className={`flex items-stretch border border-border-strong focus-within:border-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${note ? "border-destructive" : ""}`}>
+        <span aria-hidden className="flex select-none items-center border-r border-border px-4 text-base text-muted-foreground tabular-nums">
+          +91
+        </span>
+        <input
+          id={id}
+          name="phone"
+          type="tel"
+          value={value}
+          onChange={(e) => set("phone", typedMobile(e.target.value))}
+          autoComplete="tel-national"
+          inputMode="numeric"
+          placeholder="98765 43210"
+          aria-label="Mobile number, 10 digits after +91"
+          aria-invalid={note ? true : undefined}
+          aria-describedby={noteId}
+          className="h-12 min-w-0 flex-1 bg-transparent px-4 text-base tracking-wide text-foreground tabular-nums outline-none placeholder:text-muted-foreground/60"
+        />
+      </div>
+      <p id={noteId} className={note ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+        {note || MOBILE_HINT}
+      </p>
+    </div>
+  );
+}
+
 type FieldProps = {
   name: TextName;
   label: string;
@@ -73,7 +130,7 @@ function Field({ name, label, value, set, error, hint, optional, autoComplete, i
 }
 
 /**
- * Add or change a delivery address. Written in English letters, a 10 digit mobile number and a 6 digit pin code; the
+ * Add or change a delivery address. Written in English letters, a 10 digit mobile number after +91 and a 6 digit pin code; the
  * store API checks every field again and says what to fix. A GSTIN is only for a business that wants it on the invoice.
  */
 export function AddressForm({
@@ -165,7 +222,7 @@ export function AddressForm({
     >
       <p className="text-sm text-pretty text-muted-foreground sm:col-span-2">Please write the address in English letters, the way the courier reads it.</p>
       <Field {...field("full_name")} label="Full name" autoComplete="name" maxLength={80} className="sm:col-span-2" />
-      <Field {...field("phone")} label="Mobile number" hint="For the courier only." autoComplete="tel-national" inputMode="tel" maxLength={16} className="sm:col-span-2" />
+      <MobileField value={values.phone} set={set} error={errors.phone} />
       <Field {...field("line1")} label="House and street" autoComplete="address-line1" maxLength={120} className="sm:col-span-2" />
       <Field {...field("line2")} label="Area" optional autoComplete="address-line2" maxLength={120} className="sm:col-span-2" />
       <Field {...field("landmark")} label="Landmark" optional maxLength={80} className="sm:col-span-2" />

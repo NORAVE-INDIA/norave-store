@@ -78,7 +78,7 @@ export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: s
         </p>
         <p className="flex justify-between">
           <span>Delivery</span>
-          <span className="text-foreground">Free</span>
+          <span className="text-foreground">Complimentary</span>
         </p>
       </div>
       <p className="mt-4 flex items-baseline justify-between border-t border-ink pt-4 text-foreground">
