@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mobileNote, typedMobile } from "./address-form";
+import { mobileNote, shownMobile, typedMobile } from "./address-form";
 
 describe("mobile number as typed", () => {
   it("keeps only the ten digits after +91, whatever was typed or pasted", () => {
@@ -17,5 +17,14 @@ describe("mobile number as typed", () => {
     expect(mobileNote("5")).toMatch(/starts with 6, 7, 8 or 9/);
     expect(mobileNote("9876")).toBe("");
     expect(mobileNote("")).toBe("");
+  });
+});
+
+describe("mobile number as shown", () => {
+  it("reads five and five, like the placeholder, and typing over the space keeps the digits", () => {
+    expect(shownMobile("9876543210")).toBe("98765 43210");
+    expect(shownMobile("987654")).toBe("98765 4");
+    expect(shownMobile("98765")).toBe("98765");
+    expect(typedMobile(shownMobile("9876543210"))).toBe("9876543210");
   });
 });

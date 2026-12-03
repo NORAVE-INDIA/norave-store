@@ -138,3 +138,15 @@ func TestReplyKeepsItsLines(t *testing.T) {
 		t.Errorf("the stars stay as typed, never italics: %s / %s", out.BodyHTML, out.Body)
 	}
 }
+
+// Web mail pages restyle an h1 in their own font (a temporary mail site showed the title in a typewriter face), so the
+// title is a heading block whose inline style decides its look; delivery reads as complimentary, like the checkout.
+func TestOrderEmailTitleAndDelivery(t *testing.T) {
+	l := orderLetter("a@b.test", OrderPage{OrderLine: OrderLine{Number: "NRV-1001"}}, MailPaid, "https://norave.in")
+	if strings.Contains(l.HTML, "<h1") || !strings.Contains(l.HTML, `role="heading" aria-level="1"`) {
+		t.Fatal("the title must be a styled heading block, never an h1")
+	}
+	if !strings.Contains(l.HTML, "Complimentary") || !strings.Contains(l.Text, "Delivery Complimentary") || strings.Contains(l.HTML, ">Free<") {
+		t.Fatal("delivery must read as complimentary in both the HTML and the text")
+	}
+}
