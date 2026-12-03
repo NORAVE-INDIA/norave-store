@@ -215,14 +215,24 @@ jobs:
 
       - name: Deploy the API
         if: needs.changes.outputs.backend == 'true'
+        env:
+          LIVE_NOTIFY_URL: ${{ vars.LIVE_NOTIFY_URL }}
         run: |
+          ENV_VARS="APP_ENV=staging,LOG_FORMAT=json,PUBLIC_BASE_URL=$PUBLIC_URL,CORS_ALLOWED_ORIGINS=$PUBLIC_URL,MEDIA_PUBLIC_BASE_URL=$MEDIA_URL"
+          SECRETS="ORIGIN_SECRET=store-origin-secret:latest,DATABASE_URL=store-database-url:latest,STORE_SECRETS_KEY=store-secrets-key:latest,INTERNAL_HMAC_KEYS=internal-hmac-keys:latest"
+          # Live updates (S12g): only once the live-secret exists in this project and the LIVE_NOTIFY_URL variable is set,
+          # so a deploy before that setup works as before.
+          if [ -n "$LIVE_NOTIFY_URL" ] && [ -n "$(gcloud secrets versions list live-secret --project "$PROJECT" --filter state=enabled --limit 1 --format 'value(name)' 2>/dev/null)" ]; then
+            ENV_VARS="$ENV_VARS,LIVE_NOTIFY_URL=$LIVE_NOTIFY_URL"
+            SECRETS="$SECRETS,LIVE_SECRET=live-secret:latest"
+          fi
           gcloud run deploy store-api --quiet --project "$PROJECT" --region "$REGION" \
             --image "$IMAGES/store-api:$TAG" \
             --service-account "store-api-run@$PROJECT.iam.gserviceaccount.com" \
             --allow-unauthenticated --port 8080 --cpu 1 --memory 256Mi \
             --min-instances 0 --max-instances 2 --concurrency 80 --cpu-throttling --timeout 30 \
-            --set-env-vars "APP_ENV=staging,LOG_FORMAT=json,PUBLIC_BASE_URL=$PUBLIC_URL,CORS_ALLOWED_ORIGINS=$PUBLIC_URL,MEDIA_PUBLIC_BASE_URL=$MEDIA_URL" \
-            --set-secrets ORIGIN_SECRET=store-origin-secret:latest,DATABASE_URL=store-database-url:latest,STORE_SECRETS_KEY=store-secrets-key:latest,INTERNAL_HMAC_KEYS=internal-hmac-keys:latest
+            --set-env-vars "$ENV_VARS" \
+            --set-secrets "$SECRETS"
 
       - name: Deploy the website
         if: needs.changes.outputs.frontend == 'true'
@@ -333,14 +343,24 @@ jobs:
           gcloud run jobs execute store-migrate --quiet --project "$PROJECT" --region "$REGION" --wait
 
       - name: Deploy the API
+        env:
+          LIVE_NOTIFY_URL: ${{ vars.PROD_LIVE_NOTIFY_URL }}
         run: |
+          ENV_VARS="APP_ENV=production,LOG_FORMAT=json,PUBLIC_BASE_URL=$PUBLIC_URL,CORS_ALLOWED_ORIGINS=$PUBLIC_URL,MEDIA_PUBLIC_BASE_URL=$MEDIA_URL"
+          SECRETS="ORIGIN_SECRET=store-origin-secret:latest,DATABASE_URL=store-database-url:latest,STORE_SECRETS_KEY=store-secrets-key:latest,INTERNAL_HMAC_KEYS=internal-hmac-keys:latest"
+          # Live updates (S12g): only once the live-secret exists in this project and the LIVE_NOTIFY_URL variable is set,
+          # so a deploy before that setup works as before.
+          if [ -n "$LIVE_NOTIFY_URL" ] && [ -n "$(gcloud secrets versions list live-secret --project "$PROJECT" --filter state=enabled --limit 1 --format 'value(name)' 2>/dev/null)" ]; then
+            ENV_VARS="$ENV_VARS,LIVE_NOTIFY_URL=$LIVE_NOTIFY_URL"
+            SECRETS="$SECRETS,LIVE_SECRET=live-secret:latest"
+          fi
           gcloud run deploy store-api --quiet --project "$PROJECT" --region "$REGION" \
             --image "$IMAGES/store-api:$TAG" \
             --service-account "store-api-run@$PROJECT.iam.gserviceaccount.com" \
             --allow-unauthenticated --port 8080 --cpu 1 --memory 256Mi \
             --min-instances 0 --max-instances 4 --concurrency 80 --cpu-throttling --timeout 30 \
-            --set-env-vars "APP_ENV=production,LOG_FORMAT=json,PUBLIC_BASE_URL=$PUBLIC_URL,CORS_ALLOWED_ORIGINS=$PUBLIC_URL,MEDIA_PUBLIC_BASE_URL=$MEDIA_URL" \
-            --set-secrets ORIGIN_SECRET=store-origin-secret:latest,DATABASE_URL=store-database-url:latest,STORE_SECRETS_KEY=store-secrets-key:latest,INTERNAL_HMAC_KEYS=internal-hmac-keys:latest
+            --set-env-vars "$ENV_VARS" \
+            --set-secrets "$SECRETS"
 
       - name: Deploy the website
         run: |
