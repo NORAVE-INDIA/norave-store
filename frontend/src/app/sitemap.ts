@@ -13,9 +13,10 @@ import { buildSitemapEntries, collectSlugs } from "@/lib/seo/sitemap";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const images = new Map<string, string>();
+  const changed = new Map<string, string>();
   const [site, slugs, pages, collections] = await Promise.all([
     loadSite(),
-    collectSlugs((cursor) => listProducts({ cursor, limit: 48 }), images),
+    collectSlugs((cursor) => listProducts({ cursor, limit: 48 }), images, changed),
     apiGet("/v1/pages", pageListSchema).then((r) => r.pages),
     listCollections(),
   ]);
@@ -32,5 +33,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     collectionSlugs: closed ? [] : collections.map((c) => c.slug),
     hasContact: closed ? false : hasContact,
     images,
+    changed,
   });
 }

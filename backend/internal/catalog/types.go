@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Selling states Mission Control sets on a product. A product with no state yet is Notify me.
@@ -62,6 +63,8 @@ type Card struct {
 	Stock      string `json:"stock"`
 	// SellState is notify (Notify me, not open yet), preorder or ready (ready to ship).
 	SellState string `json:"sell_state"`
+	// UpdatedAt is when the product last changed, for the sitemap; only the product list sends it.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // Variant is one size and colour of a product.

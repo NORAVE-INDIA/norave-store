@@ -28,6 +28,8 @@ export const cardSchema = z.object({
   hover_image: imageSchema.nullable(),
   stock: stockSchema,
   sell_state: sellStateSchema,
+  /** When the product last changed; only the product list sends it (for the sitemap). */
+  updated_at: z.string().optional(),
 });
 export type ProductCard = z.infer<typeof cardSchema>;
 

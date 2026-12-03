@@ -136,7 +136,12 @@ func (s *Service) list(ctx context.Context, limit int, cursor string) (ListRespo
 		if len(vs) == 0 {
 			continue
 		}
-		out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID]))
+		c := buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID])
+		if r.UpdatedAt.Valid {
+			at := r.UpdatedAt.Time.UTC()
+			c.UpdatedAt = &at
+		}
+		out.Products = append(out.Products, c)
 	}
 	return out, nil
 }

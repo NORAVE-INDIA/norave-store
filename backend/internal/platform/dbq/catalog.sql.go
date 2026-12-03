@@ -184,7 +184,7 @@ func (q *Queries) ListCatalogImages(ctx context.Context, productIds []pgtype.UUI
 }
 
 const listCatalogProducts = `-- name: ListCatalogProducts :many
-SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state
+SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state, updated_at
 FROM catalog_public.products_v1
 WHERE (name, id) > ($1::text, $2::uuid)
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
@@ -199,11 +199,12 @@ type ListCatalogProductsParams struct {
 }
 
 type ListCatalogProductsRow struct {
-	ID          pgtype.UUID `json:"id"`
-	Slug        *string     `json:"slug"`
-	Name        *string     `json:"name"`
-	Description *string     `json:"description"`
-	SellState   string      `json:"sell_state"`
+	ID          pgtype.UUID        `json:"id"`
+	Slug        *string            `json:"slug"`
+	Name        *string            `json:"name"`
+	Description *string            `json:"description"`
+	SellState   string             `json:"sell_state"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 // One page of live products, ordered by name then id. The first page passes an
@@ -223,6 +224,7 @@ func (q *Queries) ListCatalogProducts(ctx context.Context, arg ListCatalogProduc
 			&i.Name,
 			&i.Description,
 			&i.SellState,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
