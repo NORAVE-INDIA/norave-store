@@ -4,6 +4,7 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Wordmark } from "@/components/shared/wordmark";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { AccountMenuLink } from "@/features/account/account-button";
@@ -40,7 +41,9 @@ export function MobileMenu({ brandName, nav, secondary, signInOn = false }: Mobi
         className="w-full gap-0 border-border p-0 data-[side=left]:w-full data-[side=left]:sm:max-w-sm"
       >
         <div className="flex h-16 items-center justify-between px-5">
-          <SheetTitle className="tracking-wordmark font-wordmark text-sm uppercase text-ink">{brandName}</SheetTitle>
+          <SheetTitle>
+            <Wordmark name={brandName} size="sm" href={null} />
+          </SheetTitle>
           <SheetClose
             aria-label="Close menu"
             className="-mr-3 inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
