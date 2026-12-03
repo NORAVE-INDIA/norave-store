@@ -23,7 +23,9 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
   const site = await loadSite();
-  const trainingOff = site.state === "ready" && site.site.seo.ai_training_off;
+  // When the settings cannot be read, training crawlers are kept out: crawlers keep robots.txt for a while, and a
+  // short outage must never let in what the owner switched off.
+  const trainingOff = site.state !== "ready" || site.site.seo.ai_training_off;
   return {
     rules: [{ userAgent: "*", allow: "/", disallow: CLOSED }, ...(trainingOff ? [{ userAgent: TRAINING_CRAWLERS, disallow: "/" }] : [])],
     sitemap: `${env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "")}/sitemap.xml`,

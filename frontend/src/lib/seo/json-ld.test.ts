@@ -151,6 +151,7 @@ describe("brandAlternates", () => {
     expect(brandAlternates("NORAVÉ")).toEqual(["NORAVE", "Norave"]);
     expect(brandAlternates("NORAVE")).toEqual(["Norave"]);
     expect(brandAlternates("")).toEqual([]);
+    expect(brandAlternates("NORAVÉ Western")).toEqual(["NORAVE Western", "Norave Western"]);
   });
 });
 

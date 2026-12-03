@@ -2,13 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 let trainingOff = false;
-vi.mock("@/lib/api/site", () => ({ loadSite: async () => ({ state: "ready", site: { seo: { ai_training_off: trainingOff } } }) }));
+let down = false;
+vi.mock("@/lib/api/site", () => ({ loadSite: async () => (down ? { state: "unavailable" } : { state: "ready", site: { seo: { ai_training_off: trainingOff } } }) }));
 
 import robots, { TRAINING_CRAWLERS } from "./robots";
 
 afterEach(() => {
   vi.unstubAllEnvs();
   trainingOff = false;
+  down = false;
 });
 
 type Rule = { userAgent?: string | string[]; allow?: string | string[]; disallow?: string | string[] };
@@ -59,5 +61,13 @@ describe("robots", () => {
     trainingOff = true;
     rules = await rulesOf();
     for (const bot of TRAINING_CRAWLERS) expect(closed(groupFor(rules, bot), "/products/ranch-hat"), bot).toBe(true);
+  });
+
+  it("keeps training crawlers out while the settings cannot be read, and search crawlers in", async () => {
+    vi.stubEnv("APP_ENV", "production");
+    down = true;
+    const rules = await rulesOf();
+    expect(closed(groupFor(rules, "GPTBot"), "/products/ranch-hat")).toBe(true);
+    expect(closed(groupFor(rules, "Googlebot"), "/products/ranch-hat")).toBe(false);
   });
 });

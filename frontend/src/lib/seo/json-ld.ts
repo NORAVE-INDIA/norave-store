@@ -91,7 +91,7 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
  */
 export function brandAlternates(name: string): string[] {
   const plain = name.normalize("NFD").replace(/\p{M}/gu, "");
-  const titled = plain.charAt(0).toUpperCase() + plain.slice(1).toLowerCase();
+  const titled = plain.toLowerCase().replace(/(^|\s)(\S)/g, (_, gap: string, c: string) => gap + c.toUpperCase());
   return [...new Set([plain, titled])].filter((n) => n && n !== name);
 }
 
