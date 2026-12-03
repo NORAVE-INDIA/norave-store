@@ -80,6 +80,8 @@ func run() error {
 	var bags *bag.Service
 	var accounts *account.Service
 	var shop *checkout.Service
+	// Live updates (S12g): Mission Control's open screens are told of every order change, the sweeps' included.
+	liveNotes := live.New(cfg.LiveNotifyURL, cfg.LiveSecret)
 	// parcelNews saves Shiprocket's scans of each parcel (tracking step T2); nil without a database.
 	var parcelNews *parcels.Service
 	// hourly is the store's clean up Mission Control asks for every hour; nil without a database.
@@ -133,19 +135,30 @@ func run() error {
 				return accounts.SendMail(ctx, m)
 			},
 			Off: func(err error) bool { return errors.Is(err, account.ErrMailOff) }}
-		shop.Notify = mails.Notify
-		parcelNews = &parcels.Service{Pool: pool}
+		// Live updates (S12g-2b): every change to an order also tells its own room, where the shopper's open order page
+		// listens: paid, cancelled or refunded here, moved in Mission Control, or news from the courier.
+		tellOrder := func(ctx context.Context, orderID string) {
+			liveNotes.Send(ctx, checkout.OrderRoom(orderID), "orders", "")
+		}
+		shop.Notify = func(ctx context.Context, orderID, kind string) {
+			mails.Notify(ctx, orderID, kind)
+			tellOrder(ctx, orderID)
+		}
+		shop.Changed = tellOrder
+		parcelNews = &parcels.Service{Pool: pool, Changed: tellOrder}
 		orderMail = func(ctx context.Context, event, orderID string) {
 			if kind := checkout.MailKindOf(event); kind != "" {
 				mails.Notify(ctx, orderID, kind)
 			}
+			tellOrder(ctx, orderID)
 		}
 		// A hosted server may get no time between requests, so Mission Control's hourly signal also lets unpaid
 		// orders go and sends stuck refunds again, besides the five minute loop.
 		cleanUp := hourly
 		hourly = func(ctx context.Context) error {
-			if _, err := shop.Sweep(ctx); err != nil {
-				slog.WarnContext(ctx, "Could not let unpaid orders go", "error", err)
+			changed, serr := shop.Sweep(ctx)
+			if serr != nil {
+				slog.WarnContext(ctx, "Could not let unpaid orders go", "error", serr)
 			}
 			if _, err := mails.Resend(ctx, time.Now()); err != nil {
 				slog.WarnContext(ctx, "Could not send failed order emails again", "error", err)
@@ -154,8 +167,12 @@ func run() error {
 			// Last, with its own 3 seconds, so a slow Shiprocket never holds up the clean ups; the next hour asks again.
 			sweepCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			defer cancel()
-			if _, serr := parcelNews.Sweep(sweepCtx, time.Now()); serr != nil {
+			saved, serr := parcelNews.Sweep(sweepCtx, time.Now())
+			if serr != nil {
 				slog.WarnContext(ctx, "Could not ask Shiprocket about parcels with no news", "error", serr)
+			}
+			if changed+saved > 0 {
+				liveNotes.Send(ctx, "mc", "orders", "")
 			}
 			return err
 		}
@@ -182,7 +199,6 @@ func run() error {
 		return err
 	}
 
-	liveNotes := live.New(cfg.LiveNotifyURL, cfg.LiveSecret)
 	handler := httpapi.NewRouter(httpapi.Deps{
 		Env: cfg.Env, Version: version, CORSOrigins: cfg.CORSOrigins,
 		RateLimitPerMin: cfg.RateLimitPerMin, RequestTimeout: cfg.RequestTimeout,
@@ -244,7 +260,7 @@ func run() error {
 	defer stop()
 
 	if shop != nil {
-		logging.Go(ctx, "unpaid orders", func() { sweepUnpaid(ctx, shop) })
+		logging.Go(ctx, "unpaid orders", func() { sweepUnpaid(ctx, shop, liveNotes) })
 	}
 
 	errCh := make(chan error, 1)
@@ -276,7 +292,7 @@ func run() error {
 }
 
 // sweepUnpaid lets orders go that were never paid, every 5 minutes, so their held stock returns.
-func sweepUnpaid(ctx context.Context, shop *checkout.Service) {
+func sweepUnpaid(ctx context.Context, shop *checkout.Service, notes *live.Notifier) {
 	t := time.NewTicker(5 * time.Minute)
 	defer t.Stop()
 	for {
@@ -288,8 +304,10 @@ func sweepUnpaid(ctx context.Context, shop *checkout.Service) {
 				n, err := shop.Sweep(jctx)
 				if err != nil {
 					slog.WarnContext(jctx, "Could not let unpaid orders go", "error", err)
-				} else if n > 0 {
-					slog.InfoContext(jctx, "Unpaid orders let go, their pieces are back on sale", "orders", n)
+				}
+				if n > 0 {
+					slog.InfoContext(jctx, "Orders let go or cancelled on request, their pieces are back on sale", "orders", n)
+					notes.Send(jctx, "mc", "orders", "")
 				}
 			})
 		}

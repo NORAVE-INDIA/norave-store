@@ -225,7 +225,9 @@ func (f *fakeStore) SetRefund(_ context.Context, _, status, prov string) error {
 	f.refunds["pay-row"] = RefundRow{ID: "refund-1", Status: status, Provider: prov}
 	return nil
 }
-func (f *fakeStore) SetRefundByProvider(context.Context, string, string, string) error { return nil }
+func (f *fakeStore) SetRefundByProvider(context.Context, string, string, string) ([]string, error) {
+	return nil, nil
+}
 func (f *fakeStore) EventSeen(_ context.Context, _, id string) (bool, error) {
 	return f.events[id], nil
 }

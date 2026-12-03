@@ -922,7 +922,7 @@ SET status = CASE WHEN f.status = 'processed' THEN f.status ELSE $1 END,
 WHERE f.provider_refund_id = $2
    OR (f.provider_refund_id IS NULL AND f.status = 'pending'
        AND f.payment_id IN (SELECT p.id FROM commerce.payments p WHERE p.provider_payment_id = $3))
-RETURNING f.id
+RETURNING f.order_id
 `
 
 type SetRefundByProviderParams struct {
@@ -941,11 +941,11 @@ func (q *Queries) SetRefundByProvider(ctx context.Context, arg SetRefundByProvid
 	defer rows.Close()
 	items := []pgtype.UUID{}
 	for rows.Next() {
-		var id pgtype.UUID
-		if err := rows.Scan(&id); err != nil {
+		var order_id pgtype.UUID
+		if err := rows.Scan(&order_id); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, order_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

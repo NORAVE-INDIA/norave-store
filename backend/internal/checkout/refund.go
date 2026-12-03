@@ -120,8 +120,9 @@ func (s *Service) refund(ctx context.Context, orderID string, p Paid, reason, ac
 // StaleAfter is how long after its hold an unpaid order is let go. A payment arriving later is refunded.
 const StaleAfter = 45 * time.Minute
 
-// Sweep cancels orders that were never paid, so their held stock goes back, and sends again any refund that was
-// written but never reached the engine. It answers how many orders it let go.
+// Sweep cancels orders that were never paid, so their held stock goes back, accepts requests to cancel nobody acted
+// on for a day, and sends again any refund that was written but never reached the engine. It answers how many orders
+// it changed (let go or cancelled on request).
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	stuck, err := s.Store.StuckRefunds(ctx, s.now().Add(-2*time.Minute))
 	if err != nil {
@@ -137,16 +138,17 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 		}
 	}
 	// Requests nobody acted on for a day are accepted, so a full refund before dispatch always holds.
-	if accepted, err := s.acceptDue(ctx); err != nil {
+	accepted, err := s.acceptDue(ctx)
+	if err != nil {
 		slog.WarnContext(ctx, "Some cancel requests could not be settled, the next sweep tries again", "error", err)
 	} else if accepted > 0 {
 		slog.InfoContext(ctx, "Cancel requests accepted after 24 hours and refunded in full", "orders", accepted)
 	}
 	ids, err := s.Store.StaleOrders(ctx, s.now().Add(-StaleAfter))
 	if err != nil {
-		return 0, err
+		return accepted, err
 	}
-	n := 0
+	n := accepted
 	for _, id := range ids {
 		done, err := s.Store.CancelUnpaid(ctx, id, "Payment not received in time")
 		if err != nil {

@@ -39,6 +39,50 @@ export function isBlockedPath(pathname) {
   return SERVER_ONLY.includes(p) || SERVER_ONLY_AREAS.some((area) => p === area || p.startsWith(`${area}/`));
 }
 
+export const LIVE_GATE_HEADER = "x-norave-live-gate";
+const ORDER_NUMBER = /^NRV-[0-9]{1,9}$/;
+const LIVE_ROOM = /^order-[0-9a-f-]{36}$/;
+
+/** The shopper's session token from the account cookie, or "". */
+export function sessionOf(cookie) {
+  const m = /(?:^|;\s*)nv_a=([A-Za-z0-9_-]{43})(?:;|$)/.exec(cookie ?? "");
+  return m ? m[1] : "";
+}
+
+/**
+ * Live updates (S12g-2b): a shopper's open order page (/live?order=NRV-1001) joins that order's room, so a paid,
+ * packed or shipped order moves by itself. The API answers the room only to the order's owner, checked with the
+ * shopper's own session; the gate secret is added here and never taken from the visitor.
+ */
+async function joinOrderLive(request, env, url) {
+  if (!env.LIVE || !env.LIVE_GATE) return new Response("Live updates are not set up.", { status: 404 });
+  const number = (url.searchParams.get("order") ?? "").toUpperCase();
+  const session = sessionOf(request.headers.get("cookie"));
+  if (!ORDER_NUMBER.test(number) || !session) return new Response("Not found", { status: 404 });
+  let answer;
+  try {
+    const res = await fetch(new URL(`/v1/orders/${number}/live`, env.API_ORIGIN), {
+      headers: {
+        accept: "application/json",
+        "x-norave-session": session,
+        [ORIGIN_HEADER]: env.ORIGIN_SECRET,
+        [CLIENT_IP_HEADER]: request.headers.get("cf-connecting-ip") ?? "",
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.status !== 200) return new Response("Not found", { status: 404 });
+    answer = await res.json();
+  } catch {
+    return new Response("Live updates are not reachable just now.", { status: 503 });
+  }
+  const room = answer?.room;
+  if (typeof room !== "string" || !LIVE_ROOM.test(room)) return new Response("Not found", { status: 404 });
+  const headers = new Headers(request.headers);
+  headers.set(LIVE_GATE_HEADER, env.LIVE_GATE);
+  headers.delete("cookie");
+  return env.LIVE.fetch(new Request(`https://live/connect?room=${room}`, { method: "GET", headers }));
+}
+
 export default {
   async fetch(request, env) {
     if (!env.ORIGIN_SECRET || !env.API_ORIGIN || !env.WEB_ORIGIN) {
@@ -52,6 +96,7 @@ export default {
       const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
       return new Response(null, { status, headers: { location: target } });
     }
+    if (url.pathname === "/live" && request.headers.get("upgrade") === "websocket") return joinOrderLive(request, env, url);
     if (isBlockedPath(url.pathname)) return new Response("Not found", { status: 404 });
     const upstreamBase = isApiPath(url.pathname) ? env.API_ORIGIN : env.WEB_ORIGIN;
     const upstream = new URL(url.pathname + url.search, upstreamBase);
