@@ -80,8 +80,30 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     ...(images.length ? { image: images } : {}),
     ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
     ...(sku ? { sku } : {}),
+    // The facts written in Mission Control, as name and value pairs search engines and AI assistants read.
+    ...(product.details.length
+      ? { additionalProperty: product.details.map((d) => ({ "@type": "PropertyValue", name: d.label, value: d.value })) }
+      : {}),
     url,
     offers,
+  };
+}
+
+/**
+ * The product's questions and answers as FAQPage data, or null when there are none. Google shows FAQ results only
+ * for a few kinds of sites, but AI assistants read the questions and quote the answers.
+ */
+export function questionsJsonLd(product: Product, siteUrl: string): Json | null {
+  if (product.questions.length === 0) return null;
+  return {
+    "@context": CONTEXT,
+    "@type": "FAQPage",
+    url: `${trimSlash(siteUrl)}/products/${product.slug}`,
+    mainEntity: product.questions.map((q) => ({
+      "@type": "Question",
+      name: q.question,
+      acceptedAnswer: { "@type": "Answer", text: plainDescription(q.answer, 2000) },
+    })),
   };
 }
 

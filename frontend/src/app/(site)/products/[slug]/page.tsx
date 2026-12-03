@@ -8,7 +8,7 @@ import { loadPageList } from "@/lib/api/pages-load";
 import { loadProduct } from "@/lib/api/products-load";
 import { env } from "@/lib/env";
 import { loadSite } from "@/lib/api/site";
-import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo/json-ld";
+import { breadcrumbJsonLd, productJsonLd, questionsJsonLd } from "@/lib/seo/json-ld";
 import { productSearch, shareImages, socialMetadata } from "@/lib/seo/meta";
 
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
@@ -55,6 +55,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     <>
       <JsonLd data={productJsonLd(product, { brand, siteUrl })} />
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
+      {product.questions.length ? <JsonLd data={questionsJsonLd(product, siteUrl)} /> : null}
       <ProductDetail
         product={product}
         choice={{ size: named(picks.size), colour: named(picks.colour) }}

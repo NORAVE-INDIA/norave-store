@@ -45,6 +45,8 @@ export function fixtureVariant(over: Partial<ProductVariant> = {}): ProductVaria
 export function fixtureProduct(over: Partial<Product> = {}): Product {
   return {
     slug: "test-belt",
+    details: [],
+    questions: [],
     name: "Test Belt",
     description: "Full grain leather.",
     seo_title: "",

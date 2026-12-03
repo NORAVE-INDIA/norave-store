@@ -37,9 +37,12 @@ export function legalRows(legal: LegalFacts): LegalRow[] {
   return rows;
 }
 
-/** The product's legal facts, quiet and complete, below its description. Nothing shows when none are set. */
-export function ProductLegal({ legal }: { legal: LegalFacts | null }) {
-  const rows = legal ? legalRows(legal) : [];
+/**
+ * The product's details, quiet and complete, below its description: the facts written in Mission Control (material,
+ * care, sizes) first, then the legal facts. Nothing shows when none are set.
+ */
+export function ProductLegal({ legal, details = [] }: { legal: LegalFacts | null; details?: { label: string; value: string }[] }) {
+  const rows: LegalRow[] = [...details.map((d) => ({ term: d.label, lines: [{ text: d.value }] })), ...(legal ? legalRows(legal) : [])];
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="details-heading" className="flex max-w-prose flex-col gap-5 border-t border-border pt-8">

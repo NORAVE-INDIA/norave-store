@@ -118,6 +118,9 @@ export const productSchema = z.object({
   collections: z.array(collectionLinkSchema).catch([]).default([]),
   // The latest batch that has opened (Pre-order). Null when none; the page reads the live count from /api.
   batch: batchSchema.nullable().catch(null).default(null),
+  // The facts and the questions with answers written in Mission Control (Phase 2). Empty when none.
+  details: z.array(z.object({ label: z.string(), value: z.string() })).catch([]).default([]),
+  questions: z.array(z.object({ question: z.string(), answer: z.string() })).catch([]).default([]),
 });
 export type Product = z.infer<typeof productSchema>;
 

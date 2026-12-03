@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Product } from "@/lib/api/products";
 import type { Site } from "@/lib/api/site";
 
-import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, serializeJsonLd } from "./json-ld";
+import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, questionsJsonLd, serializeJsonLd } from "./json-ld";
 
 const SITE = "https://shop.example";
 
@@ -26,6 +26,8 @@ const variant = (over: Partial<Product["variants"][number]> = {}) => ({ id: "v",
 const product = (over: Partial<Product> = {}): Product => ({
   slug: "classic-belt",
   batch: null,
+  details: [],
+  questions: [],
   name: "Classic Belt",
   seo_title: "",
   seo_description: "",
@@ -203,5 +205,23 @@ describe("breadcrumbJsonLd", () => {
         { "@type": "ListItem", position: 2, name: "Contact", item: `${SITE}/contact` },
       ],
     });
+  });
+});
+
+describe("details and questions in structured data", () => {
+  it("lists the details as properties and the questions as FAQPage, with plain text answers", () => {
+    const p = product({ details: [{ label: "Material", value: "Wool felt" }], questions: [{ question: "Does it run small?", answer: "Order **your usual** size." }] });
+    const ld = productJsonLd(p, { brand: "NORAVÉ", siteUrl: SITE }) as Record<string, unknown>;
+    expect(ld.additionalProperty).toEqual([{ "@type": "PropertyValue", name: "Material", value: "Wool felt" }]);
+    expect(questionsJsonLd(p, SITE)).toMatchObject({
+      "@type": "FAQPage",
+      mainEntity: [{ "@type": "Question", name: "Does it run small?", acceptedAnswer: { "@type": "Answer", text: "Order your usual size." } }],
+    });
+  });
+
+  it("adds nothing when the product has no details or questions", () => {
+    const p = product();
+    expect(productJsonLd(p, { brand: "NORAVÉ", siteUrl: SITE })).not.toHaveProperty("additionalProperty");
+    expect(questionsJsonLd(p, SITE)).toBeNull();
   });
 });
