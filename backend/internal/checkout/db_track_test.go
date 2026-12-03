@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +68,12 @@ func TestDBTrackingLink(t *testing.T) {
 	}
 	if _, err := book.TrackByLink(ctx, number, "short"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a malformed key opens nothing: %v", err)
+	}
+	// Live updates on the link's page (Phase 1): the right key joins its order's room, any other key joins none.
+	if room, err := book.LiveRoomByLink(ctx, strings.ToLower(number), key); err != nil || room.Room != "order-"+id {
+		t.Errorf("the link's room %+v %v", room, err)
+	}
+	if _, err := book.LiveRoomByLink(ctx, number, wrong); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a wrong key joins no room: %v", err)
 	}
 }
