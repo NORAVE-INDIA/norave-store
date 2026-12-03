@@ -62,14 +62,15 @@ async function joinOrderLive(request, env, url) {
   // The page the On its way email opens has no sign in: its link's own key is the proof instead (Phase 1).
   const key = url.searchParams.get("k") ?? "";
   if (!ORDER_NUMBER.test(number) || (!session && !TRACK_KEY.test(key))) return new Response("Not found", { status: 404 });
-  const ask = new URL(`/v1/orders/${number}/live`, env.API_ORIGIN);
-  if (!session) ask.searchParams.set("k", key);
+  // A link's key decides alone when there is one, so a stale or other account's session beside it never hides the
+  // order. It goes in a header, not the address, so it stays out of request logs.
+  const byKey = TRACK_KEY.test(key);
   let answer;
   try {
-    const res = await fetch(ask, {
+    const res = await fetch(new URL(`/v1/orders/${number}/live`, env.API_ORIGIN), {
       headers: {
         accept: "application/json",
-        ...(session ? { "x-norave-session": session } : {}),
+        ...(byKey ? { "x-norave-track-key": key } : { "x-norave-session": session }),
         [ORIGIN_HEADER]: env.ORIGIN_SECRET,
         [CLIENT_IP_HEADER]: request.headers.get("cf-connecting-ip") ?? "",
       },

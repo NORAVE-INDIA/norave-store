@@ -14,7 +14,7 @@ import { onJourney, orderLineSchema } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
 
 /** At most this many open connections on Your orders: a shopper rarely has more orders on their way at once. */
-const LIVE_ORDERS = 5;
+const LIVE_ORDERS = 3;
 
 export const metadata: Metadata = { title: "Your orders", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -95,8 +95,8 @@ async function OrdersBody() {
   const moving = parsed.data.orders.filter((o) => onJourney(o, now)).slice(0, LIVE_ORDERS);
   return (
     <>
-      {moving.map((o) => (
-        <OrderLive key={o.number} number={o.number} />
+      {moving.map((o, i) => (
+        <OrderLive key={o.number} number={o.number} openAfterMs={i * 400} />
       ))}
       <OrdersBrowser orders={parsed.data.orders} now={now} />
     </>

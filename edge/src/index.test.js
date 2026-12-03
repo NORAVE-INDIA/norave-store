@@ -209,8 +209,13 @@ describe("an order page joining its live room (S12g-2b)", () => {
     const key = "k".repeat(40);
     const res = await open(`/live?order=NRV-1001&k=${key}`, "nv_v=1");
     assert.equal(await res.text(), "joined");
-    assert.equal(calls[0].url, `https://api-123.a.run.app/v1/orders/NRV-1001/live?k=${key}`);
+    assert.equal(calls[0].url, "https://api-123.a.run.app/v1/orders/NRV-1001/live");
+    assert.equal(calls[0].init.headers["x-norave-track-key"], key);
     assert.equal(calls[0].init.headers["x-norave-session"], undefined);
+    // Beside a session (a stale one, or another account's), the link's key still decides.
+    await open(`/live?order=NRV-1001&k=${key}`);
+    assert.equal(calls[1].init.headers["x-norave-track-key"], key);
+    assert.equal(calls[1].init.headers["x-norave-session"], undefined);
     assert.equal((await open("/live?order=NRV-1001&k=short", "nv_v=1")).status, 404);
   });
 

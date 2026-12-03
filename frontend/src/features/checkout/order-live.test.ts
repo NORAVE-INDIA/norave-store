@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { isOrderNote, orderLiveAddress, retryAfter } from "./order-live";
+import { isOrderNote, orderLiveAddress, refreshSoon, retryAfter } from "./order-live";
 
 describe("order page live updates", () => {
   it("opens /live on this site for the order, none on a local run unless named", () => {
@@ -24,5 +24,21 @@ describe("order page live updates", () => {
 
   it("waits longer after each drop, at most half a minute", () => {
     expect([0, 1, 2, 5, 9].map(retryAfter)).toEqual([1000, 2000, 4000, 30_000, 30_000]);
+  });
+});
+
+describe("refreshSoon", () => {
+  it("refreshes once for changes that arrive together", () => {
+    vi.useFakeTimers();
+    const refresh = vi.fn();
+    refreshSoon(refresh);
+    refreshSoon(refresh);
+    refreshSoon(refresh);
+    vi.advanceTimersByTime(400);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    refreshSoon(refresh);
+    vi.advanceTimersByTime(400);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });

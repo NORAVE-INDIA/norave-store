@@ -22,6 +22,10 @@ import (
 // SessionHeader carries the signed in shopper's session token from the website's server, as for the bag.
 const SessionHeader = "X-Norave-Session"
 
+// TrackKeyHeader carries a tracking link's key from the store's edge for live updates (Phase 1). A header, never the
+// address, so the key is not kept in request logs.
+const TrackKeyHeader = "X-Norave-Track-Key"
+
 const (
 	maxBody        = 4 << 10
 	maxWebhookBody = 256 << 10
@@ -112,10 +116,10 @@ func (h *Handler) order(w http.ResponseWriter, r *http.Request) {
 	answer(w, r, out, err)
 }
 
-// liveRoom answers the live room of one of the shopper's own orders, or of the order a tracking link's key opens
-// (k); anyone else gets 404.
+// liveRoom answers the live room of one of the shopper's own orders, or of the order a tracking link's key opens. A
+// key, when sent, decides alone: a wrong key is 404 even for a signed in shopper, so it never falls back to the session.
 func (h *Handler) liveRoom(w http.ResponseWriter, r *http.Request) {
-	if k := r.URL.Query().Get("k"); k != "" {
+	if k := r.Header.Get(TrackKeyHeader); k != "" {
 		out, err := h.Book.LiveRoomByLink(r.Context(), chi.URLParam(r, "number"), k)
 		answer(w, r, out, err)
 		return

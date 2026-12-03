@@ -29,6 +29,17 @@ export function isOrderNote(data: unknown): boolean {
   }
 }
 
+/** Changes that arrive together (several orders on one page) refresh the page once. */
+const REFRESH_WAIT_MS = 300;
+let refreshing: ReturnType<typeof setTimeout> | undefined;
+export function refreshSoon(refresh: () => void) {
+  if (refreshing) return;
+  refreshing = setTimeout(() => {
+    refreshing = undefined;
+    refresh();
+  }, REFRESH_WAIT_MS);
+}
+
 /** The wait before trying again after a drop: 1, 2, 4 and up to 30 seconds. */
 export function retryAfter(tries: number): number {
   return Math.min(30_000, 1000 * 2 ** Math.min(tries, 5));
@@ -39,7 +50,7 @@ export function retryAfter(tries: number): number {
  * scan, a refund) the page reads itself again at once, with no reload. After a dropped connection comes back it reads
  * once to catch up. Nothing is ever asked for on a timer, and the page works as before when live updates are off.
  */
-export function OrderLive({ number, trackKey }: { number: string; trackKey?: string }) {
+export function OrderLive({ number, trackKey, openAfterMs = 0 }: { number: string; trackKey?: string; openAfterMs?: number }) {
   const router = useRouter();
   useEffect(() => {
     const address = orderLiveAddress(window.location, number, process.env.NEXT_PUBLIC_LIVE_URL, trackKey);
@@ -55,12 +66,12 @@ export function OrderLive({ number, trackKey }: { number: string; trackKey?: str
       ws = new WebSocket(address);
       ws.onopen = () => {
         tries = 0;
-        if (dropped) router.refresh();
+        if (dropped) refreshSoon(router.refresh);
         dropped = false;
         keepOpen = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send("ping"), KEEP_OPEN_MS);
       };
       ws.onmessage = (e) => {
-        if (isOrderNote(e.data)) router.refresh();
+        if (isOrderNote(e.data)) refreshSoon(router.refresh);
       };
       ws.onclose = () => {
         clearInterval(keepOpen);
@@ -77,7 +88,8 @@ export function OrderLive({ number, trackKey }: { number: string; trackKey?: str
         open();
       }
     };
-    open();
+    // Several orders on one page open a moment apart, so they never all knock at once.
+    retry = setTimeout(open, openAfterMs);
     document.addEventListener("visibilitychange", onLook);
     return () => {
       stopped = true;
@@ -86,6 +98,6 @@ export function OrderLive({ number, trackKey }: { number: string; trackKey?: str
       clearInterval(keepOpen);
       ws?.close();
     };
-  }, [number, trackKey, router]);
+  }, [number, trackKey, openAfterMs, router]);
   return null;
 }
