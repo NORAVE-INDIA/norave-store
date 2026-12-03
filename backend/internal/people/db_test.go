@@ -37,7 +37,10 @@ type rig struct {
 
 func (r *rig) wipe() {
 	ctx := context.Background()
-	_, _ = r.pool.Exec(ctx, `DELETE FROM commerce.customers WHERE phone LIKE '+9190000000%' OR email::text ILIKE 'test-%@example.invalid'`)
+	// Test people with an order stay (orders are never deleted, so neither is who placed them); deleting them would
+	// fail the whole statement and leave this file's own people behind to clash with the next run.
+	_, _ = r.pool.Exec(ctx, `DELETE FROM commerce.customers c WHERE (c.phone LIKE '+9190000000%' OR c.email::text ILIKE 'test-%@example.invalid')
+		AND NOT EXISTS (SELECT 1 FROM commerce.orders o WHERE o.customer_id = c.id)`)
 	_, _ = r.pool.Exec(ctx, `DELETE FROM analytics.visits WHERE day_id = $1`, testDay)
 	_, _ = r.peer.Exec(ctx, `DELETE FROM catalog.collection_products WHERE collection_id IN (SELECT id FROM catalog.collections WHERE slug LIKE 'test-e2e-list-%')`)
 	_, _ = r.peer.Exec(ctx, `DELETE FROM catalog.collections WHERE slug LIKE 'test-e2e-list-%'`)
