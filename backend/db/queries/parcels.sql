@@ -59,6 +59,12 @@ SELECT o.email::text AS email
 FROM commerce.track_links t JOIN commerce.orders o ON o.id = t.order_id
 WHERE o.number = sqlc.arg(number)::text AND t.token = sqlc.arg(token)::text;
 
+-- name: OrderIDByTrackLink :one
+-- The order a tracking link opens, for its live room (Phase 1): only when the number and its key match.
+SELECT o.id::text AS id
+FROM commerce.track_links t JOIN commerce.orders o ON o.id = t.order_id
+WHERE o.number = sqlc.arg(number)::text AND t.token = sqlc.arg(token)::text;
+
 -- name: ShopperParcel :one
 -- Where the parcel is, as a shopper may see it: the step and the expected day, for the order's current tracking
 -- number only (a corrected number starts over).

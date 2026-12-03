@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { RetryButton } from "@/components/layout/retry-button";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OrderLive } from "@/features/checkout/order-live";
 import { OrderView } from "@/features/checkout/order-view";
 import { CheckoutSkeleton } from "@/features/checkout/skeletons";
 import { callAccount } from "@/lib/account-server";
@@ -72,6 +73,8 @@ async function TrackedOrder({ params, searchParams }: Props) {
   if (!order.success) notFound();
   return (
     <section className="container-page flex-1 py-16 md:py-24">
+      {/* Live updates (Phase 1): the page moves by itself, joined with the link's own key. */}
+      <OrderLive number={order.data.number} trackKey={key} />
       <div className="flex flex-col gap-3">
         <p className="tracking-label text-xs uppercase text-muted-foreground">Order {order.data.number}</p>
         <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Your order</h1>
