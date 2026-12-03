@@ -7,6 +7,9 @@ import { greyCSS } from "@/lib/greys";
 
 import { SiteFrame } from "./site-frame";
 
+let path = "/";
+vi.mock("next/navigation", async (real) => ({ ...(await real<typeof import("next/navigation")>()), usePathname: () => path }));
+
 // next/font only runs inside a Next.js build; each loader hands back its variable class.
 vi.mock("next/font/google", () => {
   const loader = (opts: { variable: string }) => ({
@@ -63,5 +66,25 @@ describe("SiteFrame", () => {
       </SiteFrame>,
     );
     expect(container.querySelectorAll("style")).toHaveLength(0);
+  });
+
+  it("checkout keeps only the closing note in its footer: no link columns or social links leading away", () => {
+    const s = site({
+      footer: {
+        columns: [{ title: "Shop", links: [{ label: "Leather belts", href: "/products/classic-leather-belt" }] }],
+        social: [{ network: "instagram", label: "Instagram", href: "https://www.instagram.com/norave.india" }],
+        note: "Write to us any time.",
+      },
+    });
+    path = "/checkout";
+    const { unmount } = render(<SiteFrame site={s}>{null}</SiteFrame>);
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("Write to us any time.");
+    expect(screen.queryByRole("navigation", { name: "Shop" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Instagram/ })).toBeNull();
+    unmount();
+    path = "/shop";
+    render(<SiteFrame site={s}>{null}</SiteFrame>);
+    expect(screen.getByRole("navigation", { name: "Shop" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Instagram/ })).toBeInTheDocument();
   });
 });
