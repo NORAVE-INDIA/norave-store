@@ -15,6 +15,10 @@ import { inAppBrowser } from "@/lib/in-app-browser";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
+// This page waits on purpose: it reads where to go next and the session, and sends a signed in shopper on before
+// anything shows, so it never opens as an instant shell (Next asks pages like this to say so).
+export const instant = false;
+
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
