@@ -8,7 +8,8 @@ import { plainDescription } from "./meta";
  * 2026), so every item says it has none, and an in-house barcode is never sent.
  */
 
-const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+// Characters XML 1.0 never allows are dropped, so pasted text can never break the file.
+const esc = (v: string) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const tag = (name: string, value: string) => (value ? `<g:${name}>${esc(value)}</g:${name}>` : "");
 const money = (paise: number) => `${(paise / 100).toFixed(2)} INR`;
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
@@ -17,7 +18,9 @@ const trimSlash = (url: string) => url.replace(/\/+$/, "");
 function availability(p: Product, stock: string): { value: string; date: string } {
   if (p.sell_state === "notify") return { value: "out_of_stock", date: "" };
   if (p.sell_state === "preorder") {
-    return p.batch?.state === "taking" ? { value: "preorder", date: `${p.batch.dispatch_by}T00:00:00+05:30` } : { value: "out_of_stock", date: "" };
+    return p.batch?.state === "taking" && stock !== "sold_out"
+      ? { value: "preorder", date: `${p.batch.dispatch_by}T00:00:00+05:30` }
+      : { value: "out_of_stock", date: "" };
   }
   return { value: stock === "sold_out" ? "out_of_stock" : "in_stock", date: "" };
 }
@@ -45,9 +48,9 @@ export function feedItems(p: Product, opts: { siteUrl: string; brand: string }):
     const title = [p.name, group ? v.size : "", group ? (v.colour ?? "") : ""].filter(Boolean).join(", ");
     return [
       "<item>",
-      tag("id", v.sku || `${p.slug}-${v.size}`),
+      tag("id", v.sku || [p.slug, v.size, v.colour].filter(Boolean).join("-")),
       group ? tag("item_group_id", p.slug) : "",
-      tag("title", title.slice(0, 150)),
+      tag("title", [...title].slice(0, 150).join("")),
       tag("description", description),
       tag("link", link.toString()),
       tag("image_link", images[0] ?? ""),

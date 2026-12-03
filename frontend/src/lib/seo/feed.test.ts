@@ -37,4 +37,16 @@ describe("Merchant Center feed", () => {
     expect(xml).toContain("<g:title>Belt &amp; &lt;Buckle&gt;</g:title>");
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
   });
+
+  it("never offers a sold out size for pre-order, and drops characters XML does not allow", () => {
+    const p = fixtureProduct({
+      name: "Hat\u000b",
+      sell_state: "preorder",
+      variants: [fixtureVariant({ stock: "sold_out" })],
+      batch: { label: "Batch 01", pieces: 30, reserved: 30, go_ahead: 10, closes_on: "2026-12-20", dispatch_by: "2027-01-15", new_date: false, state: "taking" },
+    });
+    const [item] = feedItems(p, opts);
+    expect(item).toContain("<g:availability>out_of_stock</g:availability>");
+    expect(item).toContain("<g:title>Hat</g:title>");
+  });
 });
