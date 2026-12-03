@@ -42,13 +42,17 @@ function imageUrls(images: ProductImage[]): string[] {
 
 type Offer = { price_paise: number; stock: Stock; sku: string };
 
-/** Product, with one Offer per size, or an AggregateOffer when the sizes cost different amounts. */
+/**
+ * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
+ * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
+ * way Google reads clothing and footwear sizes. The details from Mission Control go in as properties either way.
+ */
 export function productJsonLd(product: Product, opts: { brand: string; siteUrl: string }): Json {
   const url = `${trimSlash(opts.siteUrl)}/products/${product.slug}`;
   const taking = product.sell_state === "preorder" && product.batch?.state === "taking";
-  const offerOf = (o: Offer): Json => ({
+  const offerOf = (o: Offer, at: string): Json => ({
     "@type": "Offer",
-    url,
+    url: at,
     priceCurrency: "INR",
     price: rupees(o.price_paise),
     availability: availability(o.stock, product.sell_state, taking),
@@ -57,35 +61,53 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     itemCondition: "https://schema.org/NewCondition",
     ...(o.sku ? { sku: o.sku } : {}),
   });
-  const rows: Offer[] = product.variants.length
-    ? product.variants.map((v) => ({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }))
-    : [{ price_paise: product.price_paise, stock: product.stock, sku: "" }];
-  const prices = rows.map((r) => r.price_paise);
-  const low = Math.min(...prices);
-  const high = Math.max(...prices);
-  const offers: Json | Json[] =
-    low !== high
-      ? { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length, offers: rows.map(offerOf) }
-      : rows.length === 1
-        ? offerOf(rows[0])
-        : rows.map(offerOf);
   const description = plainDescription(product.description, DESCRIPTION_MAX);
   const images = imageUrls(product.images);
-  const sku = product.variants.length === 1 ? product.variants[0].sku : "";
-  return {
-    "@context": CONTEXT,
-    "@type": "Product",
+  const shared: Json = {
     name: product.name,
     ...(description ? { description } : {}),
     ...(images.length ? { image: images } : {}),
     ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
-    ...(sku ? { sku } : {}),
     // The facts written in Mission Control, as name and value pairs search engines and AI assistants read.
     ...(product.details.length
       ? { additionalProperty: product.details.map((d) => ({ "@type": "PropertyValue", name: d.label, value: d.value })) }
       : {}),
+  };
+  if (product.variants.length > 1) {
+    const colours = product.variants.some((v) => v.colour);
+    return {
+      "@context": CONTEXT,
+      "@type": "ProductGroup",
+      ...shared,
+      url,
+      productGroupID: product.slug,
+      variesBy: ["https://schema.org/size", ...(colours ? ["https://schema.org/color"] : [])],
+      hasVariant: product.variants.map((v) => {
+        const at = new URL(url);
+        if (v.size) at.searchParams.set("size", v.size);
+        if (v.colour) at.searchParams.set("colour", v.colour);
+        const name = [product.name, v.size, v.colour].filter(Boolean).join(", ");
+        return {
+          "@type": "Product",
+          name,
+          ...(v.sku ? { sku: v.sku } : {}),
+          ...(v.size ? { size: v.size } : {}),
+          ...(v.colour ? { color: v.colour } : {}),
+          ...(images.length ? { image: images[0] } : {}),
+          url: at.toString(),
+          offers: offerOf({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }, at.toString()),
+        };
+      }),
+    };
+  }
+  const only = product.variants[0];
+  return {
+    "@context": CONTEXT,
+    "@type": "Product",
+    ...shared,
+    ...(only?.sku ? { sku: only.sku } : {}),
     url,
-    offers,
+    offers: offerOf(only ? { price_paise: only.price_paise, stock: only.stock, sku: only.sku } : { price_paise: product.price_paise, stock: product.stock, sku: "" }, url),
   };
 }
 

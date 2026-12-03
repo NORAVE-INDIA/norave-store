@@ -95,17 +95,32 @@ describe("productJsonLd", () => {
     const ld = productJsonLd(product({ variants: [variant({ price_paise: 149950 })] }), { brand: "B", siteUrl: SITE });
     expect((ld.offers as { price: string }).price).toBe("1499.50");
   });
-  it("makes an array of Offers when every variant costs the same, with no sku on the product", () => {
-    const ld = productJsonLd(product({ variants: [variant({ sku: "A" }), variant({ sku: "B", stock: "sold_out" })] }), { brand: "B", siteUrl: SITE });
-    expect(ld.sku).toBeUndefined();
-    const offers = ld.offers as { sku: string; availability: string }[];
-    expect(offers.map((o) => o.sku)).toEqual(["A", "B"]);
-    expect(offers[1].availability).toBe("https://schema.org/OutOfStock");
+  it("makes a ProductGroup by size when there are several sizes, each with its own sku, address and offer", () => {
+    const ld = productJsonLd(product({ variants: [variant({ sku: "A", size: "32" }), variant({ sku: "B", size: "34", stock: "sold_out", price_paise: 250000 })] }), { brand: "B", siteUrl: SITE });
+    expect(ld).toMatchObject({ "@type": "ProductGroup", productGroupID: "classic-belt", variesBy: ["https://schema.org/size"], url: `${SITE}/products/classic-belt` });
+    expect(ld).not.toHaveProperty("offers");
+    const sizes = ld.hasVariant as Record<string, unknown>[];
+    expect(sizes.map((v) => [v.sku, v.size, v.url])).toEqual([
+      ["A", "32", `${SITE}/products/classic-belt?size=32`],
+      ["B", "34", `${SITE}/products/classic-belt?size=34`],
+    ]);
+    expect(sizes[1].offers).toMatchObject({ price: "2500.00", priceCurrency: "INR", availability: "https://schema.org/OutOfStock" });
   });
-  it("makes an AggregateOffer when prices differ", () => {
-    const ld = productJsonLd(product({ variants: [variant({ sku: "A", price_paise: 100000 }), variant({ sku: "B", price_paise: 250000 })] }), { brand: "B", siteUrl: SITE });
-    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: "1000.00", highPrice: "2500.00", offerCount: 2 });
-    expect((ld.offers as { offers: unknown[] }).offers).toHaveLength(2);
+  it("varies by colour too when the sizes have colours", () => {
+    const ld = productJsonLd(product({ variants: [variant({ size: "S", colour: "Tan" }), variant({ size: "S", colour: "Black" })] }), { brand: "B", siteUrl: SITE });
+    expect(ld.variesBy).toEqual(["https://schema.org/size", "https://schema.org/color"]);
+    expect((ld.hasVariant as Record<string, unknown>[])[1]).toMatchObject({ color: "Black", name: "Classic Belt, S, Black" });
+  });
+  it("gives every product and size the fields Google requires", () => {
+    for (const p of [product(), product({ variants: [variant({ sku: "A" }), variant({ sku: "B" })] })]) {
+      const ld = productJsonLd(p, { brand: "B", siteUrl: SITE });
+      const items = (ld.hasVariant as Record<string, unknown>[] | undefined) ?? [ld];
+      for (const item of items) {
+        expect(item.name, "name").toBeTruthy();
+        const offer = item.offers as Record<string, unknown>;
+        for (const key of ["price", "priceCurrency", "availability", "url"]) expect(offer[key], key).toBeTruthy();
+      }
+    }
   });
   it("treats low stock as in stock", () => {
     const ld = productJsonLd(product({ variants: [variant({ stock: "low", left: 2 })] }), { brand: "B", siteUrl: SITE });
