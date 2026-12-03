@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import worker, { CLIENT_IP_HEADER, isBlockedPath, ORIGIN_HEADER, isApiPath } from "./index.js";
+import worker, { CLIENT_IP_HEADER, isBlockedPath, LIVE_GATE_HEADER, ORIGIN_HEADER, isApiPath, sessionOf } from "./index.js";
 
 const env = {
   ORIGIN_SECRET: "s".repeat(40),
@@ -161,5 +161,68 @@ describe("one address for the store", () => {
   it("without the setting (staging) nothing moves", async () => {
     const res = await worker.fetch(new Request("http://edge.example/"), env);
     assert.equal(res.status, 200);
+  });
+});
+
+describe("an order page joining its live room (S12g-2b)", () => {
+  const TOKEN = "t".repeat(43);
+  const ROOM = "order-3f1c2a9e-8b7d-4c6a-9e2f-1a2b3c4d5e6f";
+  const joined = [];
+  const liveEnv = {
+    ...env,
+    LIVE_GATE: "g".repeat(40),
+    LIVE: { fetch: async (req) => (joined.push(req), new Response("joined", { status: 200 })) },
+  };
+  const open = (path, cookie = `nv_v=1; nv_a=${TOKEN}`) =>
+    worker.fetch(new Request(`https://norave.in${path}`, { headers: { upgrade: "websocket", cookie, "cf-connecting-ip": "1.2.3.4" } }), liveEnv);
+  beforeEach(() => {
+    joined.length = 0;
+  });
+
+  it("reads only a well formed session from the cookie", () => {
+    assert.equal(sessionOf(`a=b; nv_a=${TOKEN}`), TOKEN);
+    assert.equal(sessionOf(`nv_a=${TOKEN}x`), "");
+    assert.equal(sessionOf("nv_ab=x"), "");
+    assert.equal(sessionOf(null), "");
+  });
+
+  it("asks the API with the shopper's session, then joins the room it names, with the gate and without the cookie", async () => {
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init });
+      return Response.json({ room: ROOM });
+    };
+    const res = await open("/live?order=nrv-1001");
+    assert.equal(await res.text(), "joined");
+    assert.equal(calls[0].url, "https://api-123.a.run.app/v1/orders/NRV-1001/live");
+    assert.equal(calls[0].init.headers["x-norave-session"], TOKEN);
+    assert.equal(calls[0].init.headers[ORIGIN_HEADER], env.ORIGIN_SECRET);
+    assert.equal(new URL(joined[0].url).searchParams.get("room"), ROOM);
+    assert.equal(joined[0].headers.get(LIVE_GATE_HEADER), liveEnv.LIVE_GATE);
+    assert.equal(joined[0].headers.get("cookie"), null);
+  });
+
+  it("refuses without asking when the number or the session is missing", async () => {
+    for (const [path, cookie] of [
+      ["/live?order=NRV-1001", "nv_v=1"],
+      ["/live?order=1001", undefined],
+      ["/live", undefined],
+    ]) {
+      assert.equal((await open(path, cookie)).status, 404);
+    }
+    assert.equal(calls.length, 0);
+    assert.equal(joined.length, 0);
+  });
+
+  it("refuses another shopper's order and a room it does not trust", async () => {
+    for (const answer of [new Response("no", { status: 404 }), Response.json({ room: "mc" }), Response.json({})]) {
+      globalThis.fetch = async () => answer;
+      assert.equal((await open("/live?order=NRV-1001")).status, 404);
+    }
+    assert.equal(joined.length, 0);
+  });
+
+  it("is off until the room link and its gate are set", async () => {
+    const res = await worker.fetch(new Request("https://norave.in/live?order=NRV-1001", { headers: { upgrade: "websocket" } }), env);
+    assert.equal(res.status, 404);
   });
 });

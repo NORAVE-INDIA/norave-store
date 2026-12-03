@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { RetryButton } from "@/components/layout/retry-button";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OrderLive } from "@/features/checkout/order-live";
 import { OrderReceipt } from "@/features/checkout/order-receipt";
 import { OrderView } from "@/features/checkout/order-view";
 import { CheckoutSkeleton } from "@/features/checkout/skeletons";
@@ -74,6 +75,8 @@ async function OrderBody({ params, searchParams }: Props) {
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
+      {/* Live updates (S12g-2b): the page reads itself again the moment the order changes. */}
+      <OrderLive number={o.number} />
       <div className="flex flex-col gap-3">
         <p className="tracking-label text-xs uppercase text-muted-foreground">Order {o.number}</p>
         <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">{confirmed ? "Order confirmed" : "Your order"}</h1>

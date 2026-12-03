@@ -163,7 +163,7 @@ type Store interface {
 	OrderForRefund(ctx context.Context, orderID string) (OrderRef, error)
 	StartRefund(ctx context.Context, orderID, paymentID string, amount int64, reason, actor string) (RefundRow, error)
 	SetRefund(ctx context.Context, refundID, status, providerRefundID string) error
-	SetRefundByProvider(ctx context.Context, providerRefundID, providerPaymentID, status string) error
+	SetRefundByProvider(ctx context.Context, providerRefundID, providerPaymentID, status string) ([]string, error)
 	StuckRefunds(ctx context.Context, before time.Time) ([]Stuck, error)
 	// ClaimRefund lets one sender at a time send a stuck refund again.
 	ClaimRefund(ctx context.Context, refundID string, before time.Time) (bool, error)
@@ -202,6 +202,8 @@ type Service struct {
 	RazorpayBase string
 	// Notify sends an order email (MailPaid, MailUnfilled, MailCancelled) in the background; nil sends none.
 	Notify func(ctx context.Context, orderID, kind string)
+	// Changed hears of an order that changed with no email to send (a refund Razorpay finished); nil hears nothing.
+	Changed func(ctx context.Context, orderID string)
 }
 
 func (s *Service) notify(ctx context.Context, orderID, kind string) {

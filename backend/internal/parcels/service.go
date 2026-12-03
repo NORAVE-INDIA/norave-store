@@ -17,6 +17,7 @@ import (
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/storesecrets"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
 
 // The parcel's steps in NORAVÉ's words, the only ones a shopper ever sees.
@@ -104,6 +105,8 @@ type Service struct {
 	Secrets Secrets
 	// Base points the client at a fake Shiprocket in tests; "" is Shiprocket itself.
 	Base string
+	// Changed hears of every order whose parcel news was saved (live updates, S12g-2b); nil hears nothing.
+	Changed func(ctx context.Context, orderID string)
 
 	mu     sync.Mutex
 	client *Client
@@ -198,6 +201,9 @@ func (s *Service) Apply(ctx context.Context, t Tracking) (bool, error) {
 		return false, err
 	}
 	slog.InfoContext(ctx, "Parcel news saved", "order", o.Number, "step", StepOf(t.Status), "scans", len(t.Scans))
+	if s.Changed != nil {
+		s.Changed(ctx, visits.FormatUUID(o.ID))
+	}
 	return true, nil
 }
 
