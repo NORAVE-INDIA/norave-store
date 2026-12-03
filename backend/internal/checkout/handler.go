@@ -112,8 +112,14 @@ func (h *Handler) order(w http.ResponseWriter, r *http.Request) {
 	answer(w, r, out, err)
 }
 
-// liveRoom answers the live room of one of the shopper's own orders; anyone else gets 404.
+// liveRoom answers the live room of one of the shopper's own orders, or of the order a tracking link's key opens
+// (k); anyone else gets 404.
 func (h *Handler) liveRoom(w http.ResponseWriter, r *http.Request) {
+	if k := r.URL.Query().Get("k"); k != "" {
+		out, err := h.Book.LiveRoomByLink(r.Context(), chi.URLParam(r, "number"), k)
+		answer(w, r, out, err)
+		return
+	}
 	out, err := h.Book.LiveRoom(r.Context(), token(r), chi.URLParam(r, "number"))
 	answer(w, r, out, err)
 }

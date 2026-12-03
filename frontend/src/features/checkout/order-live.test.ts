@@ -6,6 +6,8 @@ describe("order page live updates", () => {
   it("opens /live on this site for the order, none on a local run unless named", () => {
     expect(orderLiveAddress({ protocol: "https:", host: "norave.in", hostname: "norave.in" }, "NRV-1001")).toBe("wss://norave.in/live?order=NRV-1001");
     expect(orderLiveAddress({ protocol: "http:", host: "localhost:3100", hostname: "localhost" }, "NRV-1001")).toBeNull();
+    // The page the On its way email opens joins with its link's key instead of a sign in.
+    expect(orderLiveAddress({ protocol: "https:", host: "norave.in", hostname: "norave.in" }, "NRV-1001", undefined, "k_y-1")).toBe("wss://norave.in/live?order=NRV-1001&k=k_y-1");
     expect(orderLiveAddress({ protocol: "http:", host: "localhost:3100", hostname: "localhost" }, "NRV-1001", "ws://localhost:8787/live")).toBe(
       "ws://localhost:8787/live?order=NRV-1001",
     );

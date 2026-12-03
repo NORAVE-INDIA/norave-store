@@ -201,6 +201,19 @@ describe("an order page joining its live room (S12g-2b)", () => {
     assert.equal(joined[0].headers.get("cookie"), null);
   });
 
+  it("joins the room of a tracking link's order with the link's key, without a session", async () => {
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init });
+      return Response.json({ room: ROOM });
+    };
+    const key = "k".repeat(40);
+    const res = await open(`/live?order=NRV-1001&k=${key}`, "nv_v=1");
+    assert.equal(await res.text(), "joined");
+    assert.equal(calls[0].url, `https://api-123.a.run.app/v1/orders/NRV-1001/live?k=${key}`);
+    assert.equal(calls[0].init.headers["x-norave-session"], undefined);
+    assert.equal((await open("/live?order=NRV-1001&k=short", "nv_v=1")).status, 404);
+  });
+
   it("refuses without asking when the number or the session is missing", async () => {
     for (const [path, cookie] of [
       ["/live?order=NRV-1001", "nv_v=1"],

@@ -10,13 +10,13 @@ export const GIVE_UP_AFTER = 5;
 
 /**
  * Where an order page opens its live connection: /live on this site, which the store's edge passes to the order's
- * room after checking the shopper owns it. A local run has no edge, so there is none unless NEXT_PUBLIC_LIVE_URL
- * names one.
+ * room after checking the shopper owns it, or (key) that the tracking link's own key opens it. A local run has no
+ * edge, so there is none unless NEXT_PUBLIC_LIVE_URL names one.
  */
-export function orderLiveAddress(loc: { protocol: string; host: string; hostname: string }, number: string, override?: string): string | null {
+export function orderLiveAddress(loc: { protocol: string; host: string; hostname: string }, number: string, override?: string, key?: string): string | null {
   const local = loc.hostname === "localhost" || loc.hostname === "127.0.0.1";
   const base = override || (local ? "" : `${loc.protocol === "https:" ? "wss:" : "ws:"}//${loc.host}/live`);
-  return base ? `${base}?order=${encodeURIComponent(number)}` : null;
+  return base ? `${base}?order=${encodeURIComponent(number)}${key ? `&k=${encodeURIComponent(key)}` : ""}` : null;
 }
 
 /** Whether a message from the room says this order changed (a pong or anything else is not). */
@@ -39,10 +39,10 @@ export function retryAfter(tries: number): number {
  * scan, a refund) the page reads itself again at once, with no reload. After a dropped connection comes back it reads
  * once to catch up. Nothing is ever asked for on a timer, and the page works as before when live updates are off.
  */
-export function OrderLive({ number }: { number: string }) {
+export function OrderLive({ number, trackKey }: { number: string; trackKey?: string }) {
   const router = useRouter();
   useEffect(() => {
-    const address = orderLiveAddress(window.location, number, process.env.NEXT_PUBLIC_LIVE_URL);
+    const address = orderLiveAddress(window.location, number, process.env.NEXT_PUBLIC_LIVE_URL, trackKey);
     if (!address) return;
     let ws: WebSocket | null = null;
     let tries = 0;
@@ -86,6 +86,6 @@ export function OrderLive({ number }: { number: string }) {
       clearInterval(keepOpen);
       ws?.close();
     };
-  }, [number, router]);
+  }, [number, trackKey, router]);
   return null;
 }

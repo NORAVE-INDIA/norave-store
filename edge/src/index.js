@@ -42,6 +42,7 @@ export function isBlockedPath(pathname) {
 export const LIVE_GATE_HEADER = "x-norave-live-gate";
 const ORDER_NUMBER = /^NRV-[0-9]{1,9}$/;
 const LIVE_ROOM = /^order-[0-9a-f-]{36}$/;
+const TRACK_KEY = /^[A-Za-z0-9_-]{32,64}$/;
 
 /** The shopper's session token from the account cookie, or "". */
 export function sessionOf(cookie) {
@@ -58,13 +59,17 @@ async function joinOrderLive(request, env, url) {
   if (!env.LIVE || !env.LIVE_GATE) return new Response("Live updates are not set up.", { status: 404 });
   const number = (url.searchParams.get("order") ?? "").toUpperCase();
   const session = sessionOf(request.headers.get("cookie"));
-  if (!ORDER_NUMBER.test(number) || !session) return new Response("Not found", { status: 404 });
+  // The page the On its way email opens has no sign in: its link's own key is the proof instead (Phase 1).
+  const key = url.searchParams.get("k") ?? "";
+  if (!ORDER_NUMBER.test(number) || (!session && !TRACK_KEY.test(key))) return new Response("Not found", { status: 404 });
+  const ask = new URL(`/v1/orders/${number}/live`, env.API_ORIGIN);
+  if (!session) ask.searchParams.set("k", key);
   let answer;
   try {
-    const res = await fetch(new URL(`/v1/orders/${number}/live`, env.API_ORIGIN), {
+    const res = await fetch(ask, {
       headers: {
         accept: "application/json",
-        "x-norave-session": session,
+        ...(session ? { "x-norave-session": session } : {}),
         [ORIGIN_HEADER]: env.ORIGIN_SECRET,
         [CLIENT_IP_HEADER]: request.headers.get("cf-connecting-ip") ?? "",
       },

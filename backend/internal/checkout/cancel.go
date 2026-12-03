@@ -143,6 +143,20 @@ func (b *Book) LiveRoom(ctx context.Context, token, number string) (Room, error)
 	return Room{Room: OrderRoom(id)}, nil
 }
 
+// LiveRoomByLink is the room of the order a tracking link opens (Phase 1), so the page the On its way email opens
+// moves by itself too. The link's own key is the proof, as it is for reading the page; nothing else is answered.
+func (b *Book) LiveRoomByLink(ctx context.Context, number, key string) (Room, error) {
+	number = strings.ToUpper(strings.TrimSpace(number))
+	if !numberRe.MatchString(number) || !trackKeyRe.MatchString(key) {
+		return Room{}, ErrNotFound
+	}
+	id, err := b.Records.OrderIDByLink(ctx, number, key)
+	if err != nil {
+		return Room{}, err
+	}
+	return Room{Room: OrderRoom(id)}, nil
+}
+
 // OrderRoom is the name of an order's live room.
 func OrderRoom(orderID string) string { return "order-" + orderID }
 
