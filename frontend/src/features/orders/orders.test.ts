@@ -56,6 +56,9 @@ describe("the words", () => {
     expect(orderStep("paid", "processed")).toBe(-1);
     expect(piecesText(order())).toBe("Cognac Western Boot and 1 more");
     expect(ledgerLine(order({ status: "cancelled", refund: "processed" }))).toBe("₹8,498 went back to the way you paid.");
+    // A parcel that came back or was lost is refunded, never called cancelled (13b-3d).
+    expect(ledgerLine(order({ status: "returned", refund: "pending" }))).toBe("₹8,498 is on its way back to the way you paid.");
+    expect(journeyHeadline(order({ status: "returned", refund: "pending" }), Date.parse("2026-12-03T06:00:00Z"))).toBe("Refund on its way");
     expect(ledgerLine(order({ status: "delivered", delivered_at: "2026-11-19T06:00:00Z" }))).toBe("Delivered on 19 Nov 2026.");
   });
 

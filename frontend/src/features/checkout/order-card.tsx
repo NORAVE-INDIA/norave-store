@@ -55,10 +55,12 @@ export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: s
                 <p className="font-display text-lg leading-snug text-pretty text-foreground">{l.name}</p>
               )}
               <p className="mt-1 text-sm text-muted-foreground">{[l.size, l.colour, l.quantity > 1 ? pieces(l.quantity) : ""].filter(Boolean).join(" · ")}</p>
-              <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-foreground">
-                <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rotate-45 bg-ink" />
-                {l.promise}
-              </p>
+              {l.promise ? (
+                <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-foreground">
+                  <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rotate-45 bg-ink" />
+                  {l.promise}
+                </p>
+              ) : null}
             </div>
             <span className="text-sm tabular-nums text-foreground">{formatPrice(l.total_paise)}</span>
           </li>

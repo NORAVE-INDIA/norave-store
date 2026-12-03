@@ -304,8 +304,9 @@ func TestDBRollupAndPruneGiveRightTotalsAndOnlyPruneOldRows(t *testing.T) {
 		}
 	}
 
-	// Prune with a clock 100 days on: only the January events go; the May one, the visits and the totals stay.
-	removed, err := PruneEvents(ctx, q, time.Date(2020, 4, 20, 0, 0, 0, 0, time.UTC))
+	// Prune with a clock ten days past the keep period: only the January events go; the May one, the visits and the
+	// totals stay. Tied to EventKeepDays, so a longer keep never leaves this test pruning nothing.
+	removed, err := PruneEvents(ctx, q, now.AddDate(0, 0, EventKeepDays+10))
 	if err != nil {
 		t.Fatal(err)
 	}

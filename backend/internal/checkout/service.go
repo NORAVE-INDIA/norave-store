@@ -111,6 +111,9 @@ type RefundRow struct {
 	Status   string
 	Provider string
 	Created  bool
+	// First is a created refund that is the order's first: a refund sent again after one failed is not, so the
+	// shopper is emailed once.
+	First bool
 }
 
 // Paid is a captured payment of an order, for a refund.

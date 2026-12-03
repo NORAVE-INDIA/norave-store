@@ -39,9 +39,36 @@ func (s *Service) Refund(ctx context.Context, orderID, reason, actor string) (Re
 		slog.WarnContext(ctx, "The cancel request was not closed, the sweep will", "order_id", orderID, "error", err)
 	}
 	row, err := s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
-	if row.Created {
+	if row.Created && row.First {
 		// The first Cancel and refund tells the shopper; a repeat from Mission Control finds the same refund and stays quiet.
 		s.notify(ctx, orderID, MailCancelled)
+	}
+	return row, err
+}
+
+// RefundReturned refunds in full an order that left us and was refunded after (13b-3d): it came back to us, or the
+// courier lost it. Mission Control has moved the order to returned and issued its credit note in its own save, so
+// this only refunds and tells the shopper which of the two happened. A repeat finds the refund already made.
+func (s *Service) RefundReturned(ctx context.Context, orderID, reason, actor, after string) (RefundRow, error) {
+	mail := map[string]string{"came_back": MailCameBack, "lost": MailLost}[after]
+	if !uuidRe.MatchString(orderID) || mail == "" || strings.TrimSpace(reason) == "" || len(reason) > 300 {
+		return RefundRow{}, ErrBadRequest
+	}
+	o, err := s.Store.OrderForRefund(ctx, orderID)
+	if err != nil {
+		return RefundRow{}, err
+	}
+	paid, ok, err := s.Store.CapturedPayment(ctx, orderID)
+	if err != nil {
+		return RefundRow{}, err
+	}
+	if !ok || o.Status != "returned" {
+		return RefundRow{}, ErrCannotRefund
+	}
+	row, err := s.refund(ctx, orderID, paid, strings.TrimSpace(reason), actor)
+	// Once: a repeat finds the same refund, and one sent again after a failed refund is not the first.
+	if row.Created && row.First {
+		s.notify(ctx, orderID, mail)
 	}
 	return row, err
 }

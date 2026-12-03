@@ -13,8 +13,10 @@ import { formatPrice } from "@/lib/format/price";
 import { ParcelProgress } from "./parcel-progress";
 
 /** What happens next, for the state the order is in. */
-function nextLine(o: OrderPage): string {
+export function nextLine(o: OrderPage): string {
   if (o.refund === "processed" || o.status === "refunded") return "Your money has been sent back to the way you paid. Banks usually show it within 5 to 7 working days.";
+  // An order that came back to us or was lost (13b-3d) is refunded, never cancelled.
+  if (o.refund && o.status === "returned") return "Your money is on its way back to the way you paid. Banks usually show it within 5 to 7 working days.";
   if (o.refund) return "This order is cancelled and your money is on its way back to the way you paid. We email you when it is sent.";
   switch (o.status) {
     case "paid":
@@ -86,7 +88,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
                   {l.batch_number ? ` of Batch ${pieceNumber(l.batch_number)}` : ""}
                 </p>
               ) : null}
-              <p className="text-sm text-muted-foreground">{l.promise}</p>
+              {l.promise ? <p className="text-sm text-muted-foreground">{l.promise}</p> : null}
               </div>
             </li>
           ))}
