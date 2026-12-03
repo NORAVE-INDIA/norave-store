@@ -294,7 +294,7 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 		pieces = append(pieces, piece{l.Name, joined, rupees(l.Total)})
 		plain = append(plain, strings.Join(nonEmpty(l.Name, joined, rupees(l.Total)), "\n"))
 	}
-	delivery := "Free"
+	delivery := "Complimentary"
 	if o.Delivery > 0 {
 		delivery = rupees(o.Delivery)
 	}
@@ -341,7 +341,9 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	b.WriteString(`<div style="border-top:1px solid #000000;margin:0 0 44px;font-size:0;line-height:0">&nbsp;</div>`)
 
 	if words.TitleHTML != "" {
-		b.WriteString(`<h1 class="nv-title" style="margin:0 0 18px;text-align:center;` + serif + `font-size:32px;line-height:1.2;font-weight:400;` + ink + `">` + words.TitleHTML + `</h1>`)
+		// A div that reads as a heading, not an h1: some web mail pages restyle every h1 in a message with their own
+		// font (a temporary mail site showed it in a typewriter face), and an inline style cannot win against that.
+		b.WriteString(`<div class="nv-title" role="heading" aria-level="1" style="margin:0 0 18px;text-align:center;` + serif + `font-size:32px;line-height:1.2;font-weight:400;` + ink + `">` + words.TitleHTML + `</div>`)
 	}
 	b.WriteString(`<div style="margin:0 auto 44px;max-width:440px;text-align:center;` + sans + `font-size:15px;line-height:1.75;` + grey + `">` + words.BodyHTML + `</div>`)
 
