@@ -171,7 +171,7 @@ SET status = CASE WHEN f.status = 'processed' THEN f.status ELSE sqlc.arg(status
 WHERE f.provider_refund_id = sqlc.arg(provider_refund_id)
    OR (f.provider_refund_id IS NULL AND f.status = 'pending'
        AND f.payment_id IN (SELECT p.id FROM commerce.payments p WHERE p.provider_payment_id = sqlc.arg(provider_payment_id)))
-RETURNING f.id;
+RETURNING f.order_id;
 
 -- name: StuckRefunds :many
 -- Refunds written but never sent (the engine was down, or the keys were of the other kind): sent again by the sweep.

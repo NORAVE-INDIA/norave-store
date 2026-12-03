@@ -322,6 +322,17 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	if list, err := book.Orders(ctx, other); err != nil || len(list) != 0 {
 		t.Fatalf("another shopper's orders %+v %v", list, err)
 	}
+	// Live updates (S12g-2b): the owner's order page gets its order's room, nobody else gets any.
+	var ownID string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.orders WHERE number = $1`, w.OrderNumber).Scan(&ownID); err != nil {
+		t.Fatal(err)
+	}
+	if room, err := book.LiveRoom(ctx, tok, strings.ToLower(w.OrderNumber)); err != nil || room.Room != "order-"+ownID {
+		t.Fatalf("the owner's room %+v %v", room, err)
+	}
+	if _, err := book.LiveRoom(ctx, other, w.OrderNumber); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another shopper must not join this order's room: %v", err)
+	}
 	if _, err := book.DeleteAddress(ctx, other, addr); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("another shopper must not remove this address: %v", err)
 	}

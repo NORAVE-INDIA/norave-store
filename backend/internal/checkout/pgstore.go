@@ -690,14 +690,18 @@ func (s PGStore) SetRefund(ctx context.Context, refundID, status, providerRefund
 }
 
 // SetRefundByProvider applies a refund webhook. A refund that is not ours (made by hand in Razorpay) matches no
-// row and is ignored.
-func (s PGStore) SetRefundByProvider(ctx context.Context, providerRefundID, providerPaymentID, status string) error {
-	_, err := s.q().SetRefundByProvider(ctx, dbq.SetRefundByProviderParams{Status: status, ProviderRefundID: &providerRefundID,
+// row and is ignored. It answers the orders of the refunds it found.
+func (s PGStore) SetRefundByProvider(ctx context.Context, providerRefundID, providerPaymentID, status string) ([]string, error) {
+	rows, err := s.q().SetRefundByProvider(ctx, dbq.SetRefundByProviderParams{Status: status, ProviderRefundID: &providerRefundID,
 		ProviderPaymentID: &providerPaymentID})
 	if err != nil {
-		return fmt.Errorf("record refund: %w", err)
+		return nil, fmt.Errorf("record refund: %w", err)
 	}
-	return nil
+	orders := make([]string, 0, len(rows))
+	for _, id := range rows {
+		orders = append(orders, idOf(id))
+	}
+	return orders, nil
 }
 
 // StuckRefunds implements Store.

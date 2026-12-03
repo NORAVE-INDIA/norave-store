@@ -44,10 +44,12 @@ func TestDBRazorpayTracksTheRefund(t *testing.T) {
 		if err := st.SetRefund(ctx, row.ID, "pending", rfnd); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.SetRefundByProvider(ctx, rfnd, provider, "processed"); err != nil || status(row.ID) != "processed" {
-			t.Fatalf("processed: %q %v", status(row.ID), err)
+		// The order comes back, so its open order page is told (S12g-2b).
+		if orders, err := st.SetRefundByProvider(ctx, rfnd, provider, "processed"); err != nil || status(row.ID) != "processed" ||
+			len(orders) != 1 || orders[0] != order {
+			t.Fatalf("processed: %q %v %v", status(row.ID), orders, err)
 		}
-		if err := st.SetRefundByProvider(ctx, rfnd, provider, "failed"); err != nil || status(row.ID) != "processed" {
+		if _, err := st.SetRefundByProvider(ctx, rfnd, provider, "failed"); err != nil || status(row.ID) != "processed" {
 			t.Fatalf("a late failed took a processed refund back: %q %v", status(row.ID), err)
 		}
 	})
@@ -59,7 +61,7 @@ func TestDBRazorpayTracksTheRefund(t *testing.T) {
 			t.Fatal(err)
 		}
 		rfnd := "rfnd_test_" + hexRand(6)
-		if err := st.SetRefundByProvider(ctx, rfnd, provider, "failed"); err != nil || status(row.ID) != "failed" {
+		if _, err := st.SetRefundByProvider(ctx, rfnd, provider, "failed"); err != nil || status(row.ID) != "failed" {
 			t.Fatalf("failed: %q %v", status(row.ID), err)
 		}
 		if got := r.q(t, r.storeMg, `SELECT coalesce(provider_refund_id, '') FROM commerce.refunds WHERE id = $1::uuid`, row.ID); got != rfnd {
