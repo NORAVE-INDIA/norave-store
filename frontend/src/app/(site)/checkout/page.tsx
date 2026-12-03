@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { LoadingScreen } from "@/components/layout/loading-screen";
 import { RetryButton } from "@/components/layout/retry-button";
 import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { CheckoutView } from "@/features/checkout/checkout-view";
@@ -35,12 +36,11 @@ export default function CheckoutPage() {
     <section className="container-page flex-1 py-16 md:py-24">
       <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Checkout</h1>
       <div className="mt-10 md:mt-14">
-        {/* The loading steps fill a screen, so the footer never shows and then drops away when the steps arrive. */}
         <Suspense
           fallback={
-            <div className="min-h-svh">
+            <LoadingScreen>
               <CheckoutSkeleton photos />
-            </div>
+            </LoadingScreen>
           }
         >
           <CheckoutBody />
