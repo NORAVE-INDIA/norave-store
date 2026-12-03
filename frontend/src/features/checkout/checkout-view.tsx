@@ -275,7 +275,7 @@ export function CheckoutView({
   return (
     <>
       <OrderBar plan={plan} closing={words.closing} />
-      <div className="mt-10 grid gap-12 pb-36 md:mt-0 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:gap-16 md:pb-0 lg:gap-24">
+      <div className="mt-10 grid gap-12 md:mt-0 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:gap-16 md:pb-0 lg:gap-24">
         <div className="flex flex-col gap-10">
           <div className="flex flex-col gap-7">
             <Markdown
@@ -490,7 +490,7 @@ export function CheckoutView({
         </aside>
 
         {/* On a phone Pay stays at the bottom of the screen, with the total beside it, so it is never far away. */}
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
+        <div data-pay-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
           <p className="mb-2 flex items-baseline justify-between text-sm text-muted-foreground">
             <span>Total</span>
             <span className="font-display text-xl tabular-nums text-foreground">
