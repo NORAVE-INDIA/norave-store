@@ -95,7 +95,10 @@ export function brandAlternates(name: string): string[] {
   return [...new Set([plain, titled])].filter((n) => n && n !== name);
 }
 
-/** Organization and WebSite for the home page. Only what the site publishes: no logo until the API has one. */
+/**
+ * Organization and WebSite for the home page. The logo is the store's own app icon (the diamond mark, square and
+ * larger than the 112 pixels Google asks for), so search results show the brand mark beside the name.
+ */
 export function homeJsonLd(site: Site, siteUrl: string): Json {
   const home = `${trimSlash(siteUrl)}/`;
   const alternateName = brandAlternates(site.brand.name);
@@ -114,6 +117,7 @@ export function homeJsonLd(site: Site, siteUrl: string): Json {
         ...(alternateName.length ? { alternateName } : {}),
         ...(description ? { description } : {}),
         url: home,
+        logo: `${home}apple-icon.png`,
         ...(sameAs.length ? { sameAs } : {}),
         ...(contactPoint ? { contactPoint } : {}),
       },

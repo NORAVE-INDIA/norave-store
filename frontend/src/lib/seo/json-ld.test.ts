@@ -153,6 +153,11 @@ describe("brandAlternates", () => {
     expect(brandAlternates("")).toEqual([]);
     expect(brandAlternates("NORAVÉ Western")).toEqual(["NORAVE Western", "Norave Western"]);
   });
+
+  it("points the Organization logo at the store's own square mark", () => {
+    const org = (homeJsonLd(site(), SITE) as { "@graph": Record<string, unknown>[] })["@graph"][0];
+    expect(org.logo).toBe(`${SITE}/apple-icon.png`);
+  });
 });
 
 describe("homeJsonLd", () => {
@@ -168,7 +173,7 @@ describe("homeJsonLd", () => {
       contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "care@x.co" },
     });
     expect(web).toMatchObject({ "@type": "WebSite", "@id": `${SITE}/#website`, name: "NORAVE", url: `${SITE}/`, publisher: { "@id": `${SITE}/#organization` } });
-    expect(org).not.toHaveProperty("logo");
+    expect(org.logo).toBe(`${SITE}/apple-icon.png`);
   });
   it("leaves out contactPoint and sameAs when there is nothing to say", () => {
     const s = site();
