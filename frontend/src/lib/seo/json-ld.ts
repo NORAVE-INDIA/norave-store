@@ -85,9 +85,21 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
   };
 }
 
+/**
+ * Other ways people type the brand: without the accent ("NORAVE") and in plain case ("Norave"), so a search
+ * typed either way finds the same house. Worked out from the published name, never typed here.
+ */
+export function brandAlternates(name: string): string[] {
+  const plain = name.normalize("NFD").replace(/\p{M}/gu, "");
+  const titled = plain.charAt(0).toUpperCase() + plain.slice(1).toLowerCase();
+  return [...new Set([plain, titled])].filter((n) => n && n !== name);
+}
+
 /** Organization and WebSite for the home page. Only what the site publishes: no logo until the API has one. */
 export function homeJsonLd(site: Site, siteUrl: string): Json {
   const home = `${trimSlash(siteUrl)}/`;
+  const alternateName = brandAlternates(site.brand.name);
+  const description = site.seo.description.trim();
   const orgId = `${home}#organization`;
   const sameAs = site.footer.social.map((s) => s.href).filter((h) => h.startsWith("https://"));
   const { email, phone } = site.contact;
@@ -99,11 +111,20 @@ export function homeJsonLd(site: Site, siteUrl: string): Json {
         "@type": "Organization",
         "@id": orgId,
         name: site.brand.name,
+        ...(alternateName.length ? { alternateName } : {}),
+        ...(description ? { description } : {}),
         url: home,
         ...(sameAs.length ? { sameAs } : {}),
         ...(contactPoint ? { contactPoint } : {}),
       },
-      { "@type": "WebSite", "@id": `${home}#website`, name: site.brand.name, url: home, publisher: { "@id": orgId } },
+      {
+        "@type": "WebSite",
+        "@id": `${home}#website`,
+        name: site.brand.name,
+        ...(alternateName.length ? { alternateName } : {}),
+        url: home,
+        publisher: { "@id": orgId },
+      },
     ],
   };
 }

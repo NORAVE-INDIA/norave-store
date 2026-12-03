@@ -170,4 +170,6 @@ type SEO struct {
 	Title         string `json:"title"`
 	TitleTemplate string `json:"title_template"`
 	Description   string `json:"description"`
+	// AITrainingOff keeps crawlers that train AI models out (robots.txt). Set by owners and admins in Mission Control.
+	AITrainingOff bool `json:"ai_training_off"`
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Product } from "@/lib/api/products";
 import type { Site } from "@/lib/api/site";
 
-import { breadcrumbJsonLd, homeJsonLd, productJsonLd, serializeJsonLd } from "./json-ld";
+import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, serializeJsonLd } from "./json-ld";
 
 const SITE = "https://shop.example";
 
@@ -145,6 +145,14 @@ const site = (over: Partial<Site> = {}): Site =>
     preview: false,
     ...over,
   }) as Site;
+
+describe("brandAlternates", () => {
+  it("adds the name without the accent and in plain case, never the name itself", () => {
+    expect(brandAlternates("NORAVÉ")).toEqual(["NORAVE", "Norave"]);
+    expect(brandAlternates("NORAVE")).toEqual(["Norave"]);
+    expect(brandAlternates("")).toEqual([]);
+  });
+});
 
 describe("homeJsonLd", () => {
   it("builds Organization and WebSite with stable ids", () => {
