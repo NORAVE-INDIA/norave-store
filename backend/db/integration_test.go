@@ -69,6 +69,7 @@ func TestDatabase(t *testing.T) {
 
 	t.Run("store_api_privileges", func(t *testing.T) { testAPIPrivileges(t, env) })
 	t.Run("site_draft_function", func(t *testing.T) { testSiteDraftFunction(t, env) })
+	t.Run("no_function_open_to_everyone", func(t *testing.T) { testNoPublicFunctions(t, env) })
 	t.Run("store_api_cannot_read_vault_items", func(t *testing.T) { testVaultItemsDenied(t, env) })
 	t.Run("store_migrator_privileges", func(t *testing.T) { testMigratorPrivileges(t, env) })
 	t.Run("mission_control_cannot_read_bag_keys", func(t *testing.T) { testBagKeysHidden(t, env) })
@@ -558,5 +559,50 @@ func testSiteDraftFunction(t *testing.T, env dbEnv) {
 	}
 	if n != 0 {
 		t.Errorf("a draft that does not exist returned %d rows", n)
+	}
+}
+
+// testNoPublicFunctions (opening check 2, S14b): no function in the shop's schemas may be run by every database
+// role, and Mission Control's order steps run for Mission Control only, never for the store. On 3 Dec 2026 six
+// were open to all: their REVOKE had run as the migrator, which cannot take back a right their owner gave.
+func testNoPublicFunctions(t *testing.T, env dbEnv) {
+	rows, err := env.api.Query(tctx(t), `SELECT n.nspname || '.' || p.proname
+		FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+		WHERE n.nspname IN ('catalog', 'catalog_public', 'commerce', 'content', 'content_public', 'admin', 'ops', 'finance', 'vault', 'analytics')
+		AND p.prokind = 'f'
+		AND (p.proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'))
+		ORDER BY 1`)
+	if err != nil {
+		t.Fatalf("list functions: %v", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		t.Errorf("%s can be run by every database role", name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	for _, fn := range []string{
+		"commerce.mc_ship_order(uuid, text, text, text, text, integer)",
+		"commerce.mc_deliver_order(uuid, text, date, integer)",
+		"commerce.mc_correct_tracking(uuid, text, text, text, text, text, integer)",
+		"commerce.mc_change_address(uuid, text, text, text, text, text, text, text, text, text, text, text, integer)",
+		"commerce.mc_batch_new_date(uuid, text, date)",
+	} {
+		var store, mc bool
+		if err := env.api.QueryRow(tctx(t), `SELECT has_function_privilege('store_api', $1::regprocedure, 'EXECUTE'),
+			has_function_privilege('mc_api', $1::regprocedure, 'EXECUTE')`, fn).Scan(&store, &mc); err != nil {
+			t.Fatalf("check %s: %v", fn, err)
+		}
+		if store {
+			t.Errorf("the store can run %s, a Mission Control step", fn)
+		}
+		if !mc {
+			t.Errorf("Mission Control cannot run %s", fn)
+		}
 	}
 }
