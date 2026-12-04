@@ -9,6 +9,12 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 )
 
+// dropTestCode removes a test's code from Mission Control's table once the test is done, so the Discounts screen is
+// never left full of them; orders keep their own copy of the code's text.
+func dropTestCode(r *dbRig, id string) {
+	_, _ = r.catalog.Exec(context.Background(), `DELETE FROM catalog.discount_codes WHERE id = $1::uuid`, id)
+}
+
 // TestDBCheckoutWithACode (Phase 7, 7b1): a code made in Mission Control comes off at checkout in whole rupees, the
 // order and its line keep the saving and the code, the last use is taken once, a shopper's own retry is never
 // refused, and a code used up is refused at Pay in words. Off unless NORAVE_DB_TESTS=1.
@@ -20,7 +26,7 @@ func TestDBCheckoutWithACode(t *testing.T) {
 	codeID := r.q(t, r.catalog, `INSERT INTO catalog.discount_codes (code, kind, value, max_uses, max_per_person, created_by_name, updated_by_name)
 		VALUES ($1, 'percent', 1000, 1, 1, 'Test', 'Test') RETURNING id::text`, text)
 	t.Cleanup(func() {
-		_, _ = r.catalog.Exec(context.Background(), `UPDATE catalog.discount_codes SET active = false WHERE id = $1::uuid`, codeID)
+		dropTestCode(r, codeID)
 	})
 	s := r.service()
 	tokA, addrA := r.shopper(t, "a", map[string]int{ready: 1})
@@ -86,7 +92,7 @@ func TestDBCodeLastUseGoesOnce(t *testing.T) {
 	codeID := r.q(t, r.catalog, `INSERT INTO catalog.discount_codes (code, kind, value, max_uses, created_by_name, updated_by_name)
 		VALUES ($1, 'percent', 1000, 1, 'Test', 'Test') RETURNING id::text`, text)
 	t.Cleanup(func() {
-		_, _ = r.catalog.Exec(context.Background(), `UPDATE catalog.discount_codes SET active = false WHERE id = $1::uuid`, codeID)
+		dropTestCode(r, codeID)
 	})
 	s := r.service()
 	type who struct{ tok, addr string }
@@ -130,7 +136,7 @@ func TestDBKeptCodeDayCap(t *testing.T) {
 	codeID := r.q(t, r.catalog, `INSERT INTO catalog.discount_codes (code, kind, value, created_by_name, updated_by_name)
 		VALUES ($1, 'percent', 1000, 'Test', 'Test') RETURNING id::text`, text)
 	t.Cleanup(func() {
-		_, _ = r.catalog.Exec(context.Background(), `UPDATE catalog.discount_codes SET active = false WHERE id = $1::uuid`, codeID)
+		dropTestCode(r, codeID)
 	})
 	if _, err := r.storeMg.Exec(context.Background(), `INSERT INTO commerce.code_tries (network) SELECT $1 FROM generate_series(1, 28)`, network); err != nil {
 		t.Fatal(err)
