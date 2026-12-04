@@ -2,6 +2,7 @@ package checkout
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
@@ -53,9 +54,13 @@ func TestStartCodeNotForThisShopper(t *testing.T) {
 func TestPayWithCode(t *testing.T) {
 	ctx := context.Background()
 	f := withCode()
-	req := PayRequest{AddressID: addrID, Key: payKey, Total: 135000, Code: "WELCOME10"}
+	req := PayRequest{AddressID: addrID, Key: payKey, Total: 135000, Code: "WELCOME10", Visit: "aaaaaaaa-0000-4000-8000-0000000000aa"}
 	if _, err := newService(f).Pay(ctx, "alice", req); err != nil {
 		t.Fatal(err)
+	}
+	// Live says a code was used: the pay step carries it beside the order.
+	if n := len(f.steps); n == 0 || !strings.HasPrefix(f.steps[n-1], "pay_start ") || !strings.HasSuffix(f.steps[n-1], " WELCOME10") {
+		t.Errorf("steps = %v", f.steps)
 	}
 	if o := f.orders[payKey]; o.Total != 135000 {
 		t.Errorf("order total %d, want ₹1,350", o.Total)

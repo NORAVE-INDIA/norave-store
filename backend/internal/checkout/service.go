@@ -180,7 +180,7 @@ type Store interface {
 	RecordEvent(ctx context.Context, engine, eventID, kind string) error
 	StaleOrders(ctx context.Context, before time.Time) ([]string, error)
 	// AddEvent writes a checkout step (steps.go) on a visit the store counted; an unknown visit is skipped.
-	AddEvent(ctx context.Context, visit, name, order string, at time.Time) error
+	AddEvent(ctx context.Context, visit, name string, details map[string]string, at time.Time) error
 }
 
 // Stuck is a refund written but never sent.
@@ -352,7 +352,7 @@ func (s *Service) Start(ctx context.Context, token, visit, code string) (Summary
 	if err != nil {
 		return Summary{}, ErrUnavailable
 	}
-	s.step(ctx, visit, StepCheckoutOpen, "")
+	s.step(ctx, visit, StepCheckoutOpen, "", "")
 	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, States: States(), Test: !e.Live()}, nil
 }
 
@@ -475,7 +475,7 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		}
 		return Window{}, ErrUnavailable
 	}
-	s.step(ctx, req.Visit, StepPayStart, order.Number)
+	s.step(ctx, req.Visit, StepPayStart, order.Number, plan.Code)
 	slog.InfoContext(ctx, "Order placed, waiting for payment", "order", order.Number, "amount_paise", order.Total, "engine", engine.Name, "mode", engine.Mode)
 	w.OrderNumber, w.Engine, w.Test, w.ProviderOrderID, w.AmountPaise = order.Number, engine.Name, !engine.Live(), provider, order.Total
 	if engine.Razorpay != nil {

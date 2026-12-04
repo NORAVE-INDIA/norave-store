@@ -249,8 +249,8 @@ func (f *fakeStore) RecordEvent(_ context.Context, _, id, _ string) error {
 	return nil
 }
 func (f *fakeStore) StaleOrders(context.Context, time.Time) ([]string, error) { return f.stale, nil }
-func (f *fakeStore) AddEvent(_ context.Context, _, name, order string, _ time.Time) error {
-	f.steps = append(f.steps, strings.TrimSpace(name+" "+order))
+func (f *fakeStore) AddEvent(_ context.Context, _, name string, details map[string]string, _ time.Time) error {
+	f.steps = append(f.steps, strings.TrimSpace(strings.Join([]string{name, details["order"], details["code"]}, " ")))
 	return nil
 }
 
