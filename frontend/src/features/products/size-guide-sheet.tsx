@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { SizeFigure } from "./size-figure";
 import { figurePoints } from "./size-figures";
-import { type Chart, findFit, type Fit, inputMeasure, pairedUnits, readTyped, shownColumns, type Unit } from "./size-chart";
+import { type Chart, findFit, readCell, type Fit, inputMeasure, pairedUnits, readTyped, shownColumns, type Unit } from "./size-chart";
 
 const QUIET_LINK =
   "tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground";
@@ -140,6 +140,7 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
         <FindSize
           measure={measure.name}
           unit={measure.unit}
+          example={exampleOf(chart, measure.index)}
           typed={typed}
           onType={setTyped}
           fit={fit}
@@ -218,10 +219,17 @@ type FindProps = {
   onPick?: (size: string) => void;
   yourSize: string;
   onKeep?: (size: string) => void;
+  example: string;
 };
 
+/** A typical number for the box's example: the middle row's measurement, never one made up. */
+function exampleOf(chart: Chart, col: number): string {
+  const b = readCell(chart.rows[Math.floor(chart.rows.length / 2)]?.[col] ?? "");
+  return b ? String(Math.round(b[0] * 10) / 10) : "";
+}
+
 /** Type a measurement; the size that fits is named and marked in the chart. */
-function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, onPick, yourSize, onKeep }: FindProps) {
+function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, onPick, yourSize, onKeep, example }: FindProps) {
   const id = useId();
   const reduce = useReducedMotion();
   const word = unit === "cm" ? "cm" : "inches";
@@ -237,7 +245,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
             inputMode="decimal"
             autoComplete="off"
             value={typed}
-            placeholder={unit === "cm" ? "57" : "22.5"}
+            placeholder={example}
             onChange={(e) => onType(e.target.value)}
             aria-describedby={`${id}-said`}
             className="h-full w-20 bg-transparent px-3 text-base tabular-nums text-foreground outline-none placeholder:text-muted-foreground"
@@ -276,7 +284,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
           </motion.div>
         ) : (
           <p key="hint" id={`${id}-said`} className="text-sm text-muted-foreground">
-            {typed && readTyped(typed) === null ? "Type the number only, like 57 or 57.5." : "Measure with a soft tape, then type the number."}
+            {typed && readTyped(typed) === null ? `Type the number only, like ${example || "57"}.` : "Measure with a soft tape, then type the number."}
           </p>
         )}
       </AnimatePresence>
