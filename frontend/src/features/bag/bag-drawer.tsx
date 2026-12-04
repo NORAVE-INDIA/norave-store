@@ -4,7 +4,7 @@ import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -12,26 +12,13 @@ import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { type BagLine, isOut } from "@/lib/api/bag";
 import { formatDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
+import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
 import { useSignedIn } from "../account/use-signed-in";
 import { MERGE_FULL, MERGE_FULL_NOTE, useBag, useBagActions, useBagUi } from "./bag-provider";
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const WIDE = "(min-width: 768px)";
-
-/** Whether the screen is tablet width or wider, so the bag slides in from the side there and up from the bottom on a phone. */
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (on) => {
-      const m = window.matchMedia(WIDE);
-      m.addEventListener("change", on);
-      return () => m.removeEventListener("change", on);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
-}
 
 /**
  * The bag in the top bar: shown once the bag has something in it, with the number of pieces. It only opens the bag;

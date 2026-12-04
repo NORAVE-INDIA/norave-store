@@ -28,6 +28,8 @@ const product = (over: Partial<Product> = {}): Product => ({
   batch: null,
   details: [],
   questions: [],
+  fit_note: "",
+  size_chart: null,
   name: "Classic Belt",
   seo_title: "",
   seo_description: "",

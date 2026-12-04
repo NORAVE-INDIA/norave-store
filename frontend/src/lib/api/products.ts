@@ -123,6 +123,13 @@ export const productSchema = z.object({
   // The facts and the questions with answers written in Mission Control (Phase 2). Empty when none.
   details: z.array(z.object({ label: z.string(), value: z.string() })).catch([]).default([]),
   questions: z.array(z.object({ question: z.string(), answer: z.string() })).catch([]).default([]),
+  // A line on how it fits, and the size chart opened from the size picker (Phase 4). Empty and null when none.
+  fit_note: z.string().catch("").default(""),
+  size_chart: z
+    .object({ kind: z.string(), columns: z.array(z.string()), rows: z.array(z.array(z.string())), note: z.string() })
+    .nullable()
+    .catch(null)
+    .default(null),
 });
 export type Product = z.infer<typeof productSchema>;
 

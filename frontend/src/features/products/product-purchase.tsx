@@ -10,6 +10,7 @@ import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
 import { BatchBlock, batchPause } from "./batch-block";
+import { SizeGuideSheet } from "./size-guide-sheet";
 import { hasChoice, SizePicker } from "./size-picker";
 import { stockLabel } from "./stock-label";
 import { useLiveBatch } from "./use-live-batch";
@@ -82,8 +83,11 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
       {hasChoice(product.variants) ? (
         <div className="flex flex-col gap-3">
           <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
-          {sizeGuide && sized ? (
-<GuideLink href="/pages/size-guide">Size guide</GuideLink>
+          {product.fit_note ? <p className="text-sm text-muted-foreground">{product.fit_note}</p> : null}
+          {product.size_chart ? (
+            <SizeGuideSheet product={product} guidePage={sizeGuide} />
+          ) : sizeGuide && sized ? (
+            <GuideLink href="/pages/size-guide">Size guide</GuideLink>
           ) : null}
         </div>
       ) : null}
