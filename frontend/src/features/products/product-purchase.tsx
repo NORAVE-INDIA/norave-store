@@ -10,6 +10,8 @@ import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
 import { BatchBlock, batchPause } from "./batch-block";
+import { useMySizes } from "@/features/account/use-my-sizes";
+
 import { SizeGuideSheet } from "./size-guide-sheet";
 import { hasChoice, SizePicker } from "./size-picker";
 import { stockLabel } from "./stock-label";
@@ -59,6 +61,10 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
   const line = stockLabel(stock, selected?.left) ?? "In stock";
   const state = product.sell_state;
   const sized = product.variants.some((v) => v.size !== "");
+  // Your size for this kind (Phase 4): read for a signed in shopper only, outside the shared page.
+  const kind = product.size_chart?.kind ?? "";
+  const my = useMySizes(kind !== "" && kind !== "other");
+  const yourSize = kind ? (my.sizes.mine[kind] ?? "") : "";
   // Sizes the size guide may pick: every size, except sold out ones when the piece is bought from stock.
   const pickableSizes = [...new Set(product.variants.filter((v) => v.size && (state !== "ready" || v.stock !== "sold_out")).map((v) => v.size))];
 
@@ -85,7 +91,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
       {hasChoice(product.variants) || product.size_chart || product.fit_note ? (
         <div className="flex flex-col gap-3">
           {hasChoice(product.variants) ? (
-            <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
+            <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} yourSize={yourSize} />
           ) : null}
           {product.fit_note ? <p className="text-sm text-muted-foreground">{product.fit_note}</p> : null}
           {product.size_chart ? (
@@ -93,6 +99,8 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
               product={product}
               guidePage={sizeGuide}
               chosen={selected?.size ?? null}
+              yourSize={yourSize}
+              onKeep={my.signedIn && kind !== "other" ? (size) => my.save.mutate({ kind, size }) : undefined}
               pickable={pickableSizes}
               onPick={(size) => {
                 // The same colour in the new size when there is one, else the first of that size.

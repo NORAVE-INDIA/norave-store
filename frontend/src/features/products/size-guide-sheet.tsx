@@ -30,6 +30,9 @@ type Props = {
   /** Sizes that can be picked now; a row of one of them picks it and closes the sheet. */
   pickable?: readonly string[];
   onPick?: (size: string) => void;
+  /** The signed in shopper's own size for this kind (Phase 4, step 4b), and how to keep a new one. */
+  yourSize?: string;
+  onKeep?: (size: string) => void;
 };
 
 /**
@@ -38,7 +41,7 @@ type Props = {
  * switches between cm and inches when the chart has both, and picks a size from the chart itself. It closes with Esc,
  * the close button or a tap outside.
  */
-export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [], onPick }: Props) {
+export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [], onPick, yourSize = "", onKeep }: Props) {
   const [open, setOpen] = useState(false);
   const wide = useWide();
   if (!product.size_chart) return null;
@@ -77,6 +80,8 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
               : undefined
           }
           onLeave={() => setOpen(false)}
+          yourSize={yourSize}
+          onKeep={onKeep}
         />
       </SheetContent>
     </Sheet>
@@ -91,9 +96,11 @@ type BodyProps = {
   pickable: readonly string[];
   onPick?: (size: string) => void;
   onLeave: () => void;
+  yourSize: string;
+  onKeep?: (size: string) => void;
 };
 
-function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeave }: BodyProps) {
+function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeave, yourSize, onKeep }: BodyProps) {
   const units = pairedUnits(chart);
   const [unit, setUnit] = useState<Unit | null>(units[0] ?? null);
   const [typed, setTyped] = useState("");
@@ -140,6 +147,8 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
           chosen={chosen}
           canPick={canPick(fitSize)}
           onPick={onPick}
+          yourSize={yourSize}
+          onKeep={onKeep}
         />
       ) : null}
 
@@ -178,6 +187,7 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
                   lit={columns.map((ci) => lit.has(ci))}
                   fits={fit?.row === ri}
                   chosen={r[0] === chosen}
+                  yours={yourSize !== "" && r[0] === yourSize}
                   pick={canPick(r[0]) ? () => onPick?.(r[0]) : undefined}
                 />
               ))}
@@ -206,10 +216,12 @@ type FindProps = {
   chosen: string | null;
   canPick: boolean;
   onPick?: (size: string) => void;
+  yourSize: string;
+  onKeep?: (size: string) => void;
 };
 
 /** Type a measurement; the size that fits is named and marked in the chart. */
-function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, onPick }: FindProps) {
+function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, onPick, yourSize, onKeep }: FindProps) {
   const id = useId();
   const reduce = useReducedMotion();
   const word = unit === "cm" ? "cm" : "inches";
@@ -254,6 +266,13 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
             ) : size === chosen ? (
               <span className={LABEL}>Chosen</span>
             ) : null}
+            {size === yourSize ? (
+              <span className={LABEL}>Your size</span>
+            ) : onKeep ? (
+              <button type="button" onClick={() => onKeep(size)} className={QUIET_LINK}>
+                Keep as my size
+              </button>
+            ) : null}
           </motion.div>
         ) : (
           <p key="hint" id={`${id}-said`} className="text-sm text-muted-foreground">
@@ -292,10 +311,10 @@ function UnitSwitch({ value, onChange }: { value: Unit; onChange: (u: Unit) => v
   );
 }
 
-type RowProps = { cells: string[]; lit: boolean[]; fits: boolean; chosen: boolean; pick?: () => void };
+type RowProps = { cells: string[]; lit: boolean[]; fits: boolean; chosen: boolean; yours: boolean; pick?: () => void };
 
 /** One size. The fitting size carries the house diamond; the size picked on the page is shaded; a size that can be picked picks on a tap. */
-function ChartRow({ cells, lit, fits, chosen, pick }: RowProps) {
+function ChartRow({ cells, lit, fits, chosen, yours, pick }: RowProps) {
   const shade = (i: number) => (fits ? "bg-muted" : lit[i] ? "bg-muted/70" : chosen ? "bg-muted/50" : "bg-popover");
   return (
     <tr className="border-b border-border last:border-b-0">
@@ -304,21 +323,22 @@ function ChartRow({ cells, lit, fits, chosen, pick }: RowProps) {
           key={i}
           className={cn("py-3 pr-5 whitespace-nowrap tabular-nums text-foreground transition-colors duration-(--duration-base)", shade(i), i === 0 && "sticky left-0 z-10")}
         >
-          {i === 0 ? <SizeCell size={cell} fits={fits} chosen={chosen} pick={pick} /> : cell}
+          {i === 0 ? <SizeCell size={cell} fits={fits} chosen={chosen} yours={yours} pick={pick} /> : cell}
         </td>
       ))}
     </tr>
   );
 }
 
-function SizeCell({ size, fits, chosen, pick }: { size: string; fits: boolean; chosen: boolean; pick?: () => void }) {
+function SizeCell({ size, fits, chosen, yours, pick }: { size: string; fits: boolean; chosen: boolean; yours: boolean; pick?: () => void }) {
   const mark = <span aria-hidden className={cn("ml-1 inline-block size-1.5 shrink-0 rotate-45", fits ? "bg-ink" : "bg-transparent")} />;
-  const label = chosen ? `${size}, chosen` : fits ? `${size}, fits you` : size;
+  const label = [size, chosen && "chosen", fits && "fits you", yours && "your size"].filter(Boolean).join(", ");
   if (!pick) {
     return (
       <span className="inline-flex items-center gap-3 font-medium" aria-label={label}>
         {mark}
         {size}
+        {yours ? <span className={cn(LABEL, "text-[0.6rem]")}>Yours</span> : null}
       </span>
     );
   }
@@ -331,6 +351,7 @@ function SizeCell({ size, fits, chosen, pick }: { size: string; fits: boolean; c
     >
       {mark}
       {size}
+      {yours ? <span className={cn(LABEL, "text-[0.6rem]")}>Yours</span> : null}
     </button>
   );
 }

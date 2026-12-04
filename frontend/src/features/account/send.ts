@@ -21,12 +21,13 @@ export type AccountPath =
   | "/api/account/password/sign-in"
   | "/api/account/password/confirm"
   | `/api/account/lists/${string}`
+  | "/api/account/sizes"
   | "/api/addresses"
   | `/api/addresses/${string}`
   | `/api/checkout/${"pay" | "confirm" | "simulate"}`
   | "/api/orders/track";
 
-export async function sendAccount(method: "POST" | "PATCH" | "DELETE", path: AccountPath, body: Record<string, unknown>): Promise<SendResult> {
+export async function sendAccount(method: "POST" | "PUT" | "PATCH" | "DELETE", path: AccountPath, body: Record<string, unknown>): Promise<SendResult> {
   let res: Response;
   try {
     res = await fetch(path, {

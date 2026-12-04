@@ -19,32 +19,37 @@ type Props = {
   label?: string;
   /** Notify me and Pre-order hold no stock, so every size can be picked. */
   ignoreStock?: boolean;
+  /** The signed in shopper's own size for this kind (Phase 4): marked, never picked for them. */
+  yourSize?: string;
 };
 
 /** Sizes as a radio group of buttons. Sold out sizes are disabled, struck through, and still read aloud. */
-export function SizePicker({ variants, selectedId, onSelect, label = "Size", ignoreStock = false }: Props) {
+export function SizePicker({ variants, selectedId, onSelect, label = "Size", ignoreStock = false, yourSize = "" }: Props) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2.5">
       {variants.map((v) => {
         const soldOut = !ignoreStock && v.stock === "sold_out";
         const selected = v.id === selectedId;
+        const yours = yourSize !== "" && v.size === yourSize;
         return (
           <button
             key={v.id}
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-label={soldOut ? `${variantLabel(v)}, sold out` : variantLabel(v)}
+            aria-label={`${variantLabel(v)}${yours ? ", your size" : ""}${soldOut ? ", sold out" : ""}`}
             disabled={soldOut}
             onClick={() => onSelect(v.id)}
             className={cn(
-              "min-h-11 min-w-11 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none",
+              "relative min-h-11 min-w-11 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               selected ? "border-foreground bg-foreground text-background" : "border-border-strong text-foreground hover:border-foreground",
               soldOut && "cursor-not-allowed text-muted-foreground line-through opacity-60 hover:border-border-strong",
             )}
           >
             {v.colour ? `${v.size} ${v.colour}` : v.size}
+            {/* Your size: the house diamond on the corner, the words for a screen reader are in the label. */}
+            {yours ? <span aria-hidden className={cn("absolute -top-[3px] -right-[3px] size-1.5 rotate-45", selected ? "bg-background ring-1 ring-foreground" : "bg-ink")} /> : null}
           </button>
         );
       })}

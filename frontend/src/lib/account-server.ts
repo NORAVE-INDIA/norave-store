@@ -28,7 +28,7 @@ async function accountHeaders(): Promise<Record<string, string>> {
  * pages only.
  */
 export async function callAccount(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: Record<string, unknown>,
   /** Add the visit the shopper is on, for the calls that write an event on it (finish, sign out, delete). The store API refuses it elsewhere. */

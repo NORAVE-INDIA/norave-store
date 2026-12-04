@@ -58,6 +58,21 @@ describe("size guide sheet", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("keeps the found size as the shopper's own, and marks it in the chart", async () => {
+    const user = userEvent.setup();
+    const onKeep = vi.fn();
+    const { rerender } = render(<SizeGuideSheet product={product} guidePage={false} onKeep={onKeep} />);
+    await user.click(screen.getByRole("button", { name: "Size guide" }));
+    await user.type(await screen.findByLabelText("Find your size"), "58");
+    await screen.findByText("Size 7 1/4 fits.");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Keep as my size" })).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Keep as my size" }));
+    expect(onKeep).toHaveBeenCalledWith("7 1/4");
+    rerender(<SizeGuideSheet product={product} guidePage={false} onKeep={onKeep} yourSize="7 1/4" />);
+    expect(screen.getAllByText("Your size").length).toBeGreaterThan(0);
+    expect(screen.getByText("Yours")).toBeInTheDocument();
+  });
+
   it("shows nothing without a chart", () => {
     const { container } = render(<SizeGuideSheet product={{ ...product, size_chart: null }} guidePage={false} />);
     expect(container).toBeEmptyDOMElement();

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fixtureProduct } from "@/test/fixtures";
 
 import { ProductPurchase } from "./product-purchase";
+import { SizePicker } from "./size-picker";
 
 import { BagProvider } from "@/features/bag/bag-provider";
 
@@ -16,6 +17,10 @@ describe("size picker in the purchase block", () => {
     renderBag(<ProductPurchase product={fixtureProduct()} />);
     const soldOut = screen.getByRole("radio", { name: "36, sold out" });
     expect(soldOut).toBeDisabled();
+  });
+  it("marks the shopper's own size by name, and never picks it for them", () => {
+    render(<SizePicker variants={fixtureProduct().variants} selectedId={null} onSelect={() => {}} yourSize="34" />);
+    expect(screen.getByRole("radio", { name: "34, your size" })).not.toBeChecked();
   });
   it("starts on the first size in stock", () => {
     renderBag(<ProductPurchase product={fixtureProduct()} />);

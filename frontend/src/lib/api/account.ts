@@ -63,6 +63,13 @@ const listJoinSchema = z.object({
   joined_at: z.string(),
 });
 export const listsSchema = z.object({ lists: z.array(listJoinSchema) });
+
+/** Your sizes (Phase 4, step 4b): the shopper's size per kind of chart, and the sizes each kind offers. */
+export const sizesSchema = z.object({
+  mine: z.record(z.string(), z.string()).catch({}).default({}),
+  choices: z.record(z.string(), z.array(z.string())).catch({}).default({}),
+});
+export type Sizes = z.infer<typeof sizesSchema>;
 export type ListJoin = z.infer<typeof listJoinSchema>;
 
 export type Shopper = z.infer<typeof shopperSchema>;

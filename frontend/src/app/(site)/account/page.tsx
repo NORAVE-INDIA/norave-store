@@ -15,9 +15,10 @@ import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
 import { type ListLine, ListsSection } from "@/features/account/lists-section";
 import { PasswordSection } from "@/features/account/password-section";
+import { SizesSection } from "@/features/account/sizes-section";
 import { AddressBook } from "@/features/checkout/address-book";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
-import { ACCOUNT_MARK, MARK } from "@/lib/api/account";
+import { ACCOUNT_MARK, MARK, sizesSchema } from "@/lib/api/account";
 import { loadAccount } from "@/lib/api/account-load";
 import { addressListSchema, orderLineSchema, orderState } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
@@ -63,7 +64,12 @@ function AccountSkeleton() {
 /** The account, read fresh on every visit. */
 async function AccountBody() {
   if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Faccount");
-  const [account, ordersRes, addressesRes] = await Promise.all([loadAccount(), callAccount("GET", "/v1/orders"), callAccount("GET", "/v1/addresses")]);
+  const [account, ordersRes, addressesRes, sizesRes] = await Promise.all([
+    loadAccount(),
+    callAccount("GET", "/v1/orders"),
+    callAccount("GET", "/v1/addresses"),
+    callAccount("GET", "/v1/account/sizes"),
+  ]);
   if (account.state === "signed_out") redirect("/auth/ended?next=%2Faccount");
   if (account.state === "unavailable") {
     return (
@@ -83,6 +89,7 @@ async function AccountBody() {
     .map((d) => ({ id: d.id, name: d.name, since: formatInstantDay(d.signed_in_at), lastUsed: formatInstantDay(d.last_seen_at), current: d.current }));
   const orders = ordersRes.ok ? z.object({ orders: z.array(orderLineSchema) }).safeParse(ordersRes.body) : null;
   const book = addressesRes.ok ? addressListSchema.safeParse(addressesRes.body) : null;
+  const sizes = sizesRes.ok ? (sizesSchema.safeParse(sizesRes.body).data ?? null) : null;
   const since = me.signed_up_at ? formatInstantDay(me.signed_up_at) : "";
   const lists: ListLine[] | null =
     account.lists?.map((l) => ({
@@ -148,6 +155,9 @@ async function AccountBody() {
             <AddressBook initial={book.data} />
           </LabelledBlock>
         ) : null}
+        <LabelledBlock id="sizes" title="Your sizes">
+          <SizesSection initial={sizes} />
+        </LabelledBlock>
         <LabelledBlock id="lists" title="Lists you are on">
           <ListsSection lists={lists} />
         </LabelledBlock>
