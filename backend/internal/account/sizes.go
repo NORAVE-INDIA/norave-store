@@ -54,22 +54,25 @@ func (s *Service) SaveSize(ctx context.Context, token, kind, size string) (Sizes
 	if err != nil {
 		return Sizes{}, err
 	}
+	choices, err := s.Store.SizeChoices(ctx)
+	if err != nil {
+		return Sizes{}, err
+	}
 	if size == "" {
 		err = s.Store.ForgetSize(ctx, ses.CustomerID, kind)
+	} else if !contains(choices[kind], size) {
+		return Sizes{}, ErrUnknownSize
 	} else {
-		choices, cerr := s.Store.SizeChoices(ctx)
-		if cerr != nil {
-			return Sizes{}, cerr
-		}
-		if !contains(choices[kind], size) {
-			return Sizes{}, ErrUnknownSize
-		}
 		err = s.Store.SaveSize(ctx, ses.CustomerID, kind, size)
 	}
 	if err != nil {
 		return Sizes{}, err
 	}
-	return s.Sizes(ctx, token)
+	mine, err := s.Store.ShopperSizes(ctx, ses.CustomerID)
+	if err != nil {
+		return Sizes{}, err
+	}
+	return Sizes{Mine: mine, Choices: choices}, nil
 }
 
 func knownKind(k string) bool { return contains(SizeKinds, k) }
@@ -92,8 +95,11 @@ func sizeChoices(rows []dbq.SizeChartKindsRow) map[string][]string {
 			continue
 		}
 		for _, row := range table {
-			if len(row) > 0 && strings.TrimSpace(row[0]) != "" && !contains(out[r.Kind], row[0]) {
-				out[r.Kind] = append(out[r.Kind], row[0])
+			if len(row) == 0 {
+				continue
+			}
+			if size := strings.TrimSpace(row[0]); size != "" && !contains(out[r.Kind], size) {
+				out[r.Kind] = append(out[r.Kind], size)
 			}
 		}
 	}

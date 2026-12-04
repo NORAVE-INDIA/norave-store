@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { useMySizes } from "@/features/account/use-my-sizes";
 import { AddToBag } from "@/features/bag/add-to-bag";
 import type { Batch } from "@/lib/api/batch";
 import { track } from "@/lib/analytics/track";
@@ -10,8 +11,6 @@ import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
 import { BatchBlock, batchPause } from "./batch-block";
-import { useMySizes } from "@/features/account/use-my-sizes";
-
 import { SizeGuideSheet } from "./size-guide-sheet";
 import { hasChoice, SizePicker } from "./size-picker";
 import { stockLabel } from "./stock-label";
@@ -101,6 +100,8 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
               chosen={selected?.size ?? null}
               yourSize={yourSize}
               onKeep={my.signedIn && kind !== "other" ? (size) => my.save.mutate({ kind, size }) : undefined}
+              keeping={my.save.isPending}
+              keepError={my.save.error?.message ?? ""}
               pickable={pickableSizes}
               onPick={(size) => {
                 // The same colour in the new size when there is one, else the first of that size.

@@ -110,6 +110,8 @@ ON CONFLICT (customer_id, kind) DO UPDATE SET size = EXCLUDED.size, updated_at =
 DELETE FROM commerce.customer_sizes WHERE customer_id = sqlc.arg(customer_id)::uuid AND kind = sqlc.arg(kind);
 
 -- name: SizeChartKinds :many
--- The kinds and rows of the size charts live products show, for the sizes a shopper can pick per kind.
+-- The kinds and rows of the size charts live products show, for the sizes a shopper can pick per kind. The
+-- longest chart of a kind comes first, so its order leads and a shorter chart only adds sizes it lacks.
 SELECT chart_kind::text AS kind, chart_rows FROM catalog_public.product_fit_v1
-WHERE chart_kind IS NOT NULL AND chart_kind <> 'other';
+WHERE chart_kind IS NOT NULL AND chart_kind <> 'other'
+ORDER BY chart_kind, jsonb_array_length(chart_rows) DESC, id;

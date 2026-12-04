@@ -33,6 +33,8 @@ type Props = {
   /** The signed in shopper's own size for this kind (Phase 4, step 4b), and how to keep a new one. */
   yourSize?: string;
   onKeep?: (size: string) => void;
+  keeping?: boolean;
+  keepError?: string;
 };
 
 /**
@@ -41,7 +43,7 @@ type Props = {
  * switches between cm and inches when the chart has both, and picks a size from the chart itself. It closes with Esc,
  * the close button or a tap outside.
  */
-export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [], onPick, yourSize = "", onKeep }: Props) {
+export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [], onPick, yourSize = "", onKeep, keeping = false, keepError = "" }: Props) {
   const [open, setOpen] = useState(false);
   const wide = useWide();
   if (!product.size_chart) return null;
@@ -82,6 +84,8 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
           onLeave={() => setOpen(false)}
           yourSize={yourSize}
           onKeep={onKeep}
+          keeping={keeping}
+          keepError={keepError}
         />
       </SheetContent>
     </Sheet>
@@ -98,9 +102,11 @@ type BodyProps = {
   onLeave: () => void;
   yourSize: string;
   onKeep?: (size: string) => void;
+  keeping: boolean;
+  keepError: string;
 };
 
-function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeave, yourSize, onKeep }: BodyProps) {
+function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeave, yourSize, onKeep, keeping, keepError }: BodyProps) {
   const units = pairedUnits(chart);
   const [unit, setUnit] = useState<Unit | null>(units[0] ?? null);
   const [typed, setTyped] = useState("");
@@ -150,6 +156,8 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
           onPick={onPick}
           yourSize={yourSize}
           onKeep={onKeep}
+          keeping={keeping}
+          keepError={keepError}
         />
       ) : null}
 
@@ -219,6 +227,8 @@ type FindProps = {
   onPick?: (size: string) => void;
   yourSize: string;
   onKeep?: (size: string) => void;
+  keeping: boolean;
+  keepError: string;
   example: string;
 };
 
@@ -229,7 +239,7 @@ function exampleOf(chart: Chart, col: number): string {
 }
 
 /** Type a measurement; the size that fits is named and marked in the chart. */
-function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, onPick, yourSize, onKeep, example }: FindProps) {
+function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, onPick, yourSize, onKeep, keeping, keepError, example }: FindProps) {
   const id = useId();
   const reduce = useReducedMotion();
   const word = unit === "cm" ? "cm" : "inches";
@@ -245,7 +255,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
             inputMode="decimal"
             autoComplete="off"
             value={typed}
-            placeholder={example}
+            placeholder={example || (unit === "cm" ? "57" : "22.5")}
             onChange={(e) => onType(e.target.value)}
             aria-describedby={`${id}-said`}
             className="h-full w-20 bg-transparent px-3 text-base tabular-nums text-foreground outline-none placeholder:text-muted-foreground"
@@ -277,9 +287,14 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
             {size === yourSize ? (
               <span className={LABEL}>Your size</span>
             ) : onKeep ? (
-              <button type="button" onClick={() => onKeep(size)} className={QUIET_LINK}>
-                Keep as my size
+              <button type="button" disabled={keeping} onClick={() => onKeep(size)} className={QUIET_LINK}>
+                {keeping ? "Keeping" : "Keep as my size"}
               </button>
+            ) : null}
+            {keepError ? (
+              <p role="alert" className="w-full text-sm text-foreground">
+                {keepError}
+              </p>
             ) : null}
           </motion.div>
         ) : (

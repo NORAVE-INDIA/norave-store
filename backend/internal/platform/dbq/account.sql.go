@@ -510,6 +510,7 @@ func (q *Queries) SignOut(ctx context.Context, arg SignOutParams) (int32, error)
 const sizeChartKinds = `-- name: SizeChartKinds :many
 SELECT chart_kind::text AS kind, chart_rows FROM catalog_public.product_fit_v1
 WHERE chart_kind IS NOT NULL AND chart_kind <> 'other'
+ORDER BY chart_kind, jsonb_array_length(chart_rows) DESC, id
 `
 
 type SizeChartKindsRow struct {
@@ -517,7 +518,8 @@ type SizeChartKindsRow struct {
 	ChartRows []byte `json:"chart_rows"`
 }
 
-// The kinds and rows of the size charts live products show, for the sizes a shopper can pick per kind.
+// The kinds and rows of the size charts live products show, for the sizes a shopper can pick per kind. The
+// longest chart of a kind comes first, so its order leads and a shorter chart only adds sizes it lacks.
 func (q *Queries) SizeChartKinds(ctx context.Context) ([]SizeChartKindsRow, error) {
 	rows, err := q.db.Query(ctx, sizeChartKinds)
 	if err != nil {

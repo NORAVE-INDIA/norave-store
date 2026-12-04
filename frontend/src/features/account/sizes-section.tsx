@@ -7,7 +7,7 @@ import type { Sizes } from "@/lib/api/account";
 import { sizesSchema } from "@/lib/api/account";
 
 import { goSignInAgain, sendAccount } from "./send";
-import { SIZE_KIND_LABELS } from "./use-my-sizes";
+import { SIZE_KIND_LABELS, useSizesChanged } from "./use-my-sizes";
 
 const ORDER = Object.keys(SIZE_KIND_LABELS);
 
@@ -19,6 +19,7 @@ export function SizesSection({ initial }: { initial: Sizes | null }) {
   const [sizes, setSizes] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
+  const changed = useSizesChanged();
 
   if (sizes === null) return <p className="text-sm text-muted-foreground">Your sizes could not be read just now. Please try again in a moment.</p>;
   const kinds = ORDER.filter((k) => (sizes.choices[k] ?? []).length > 0);
@@ -35,7 +36,10 @@ export function SizesSection({ initial }: { initial: Sizes | null }) {
       return;
     }
     const next = sizesSchema.safeParse(res.body);
-    if (next.success) setSizes(next.data);
+    if (next.success) {
+      setSizes(next.data);
+      changed(next.data);
+    }
     setSaid({ text: size ? `Kept. Pieces in ${size} show it as your size.` : "Taken off.", bad: false });
   };
 
