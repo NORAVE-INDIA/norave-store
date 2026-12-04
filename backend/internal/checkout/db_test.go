@@ -210,7 +210,7 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 		_, _ = r.pool.Exec(context.Background(), `DELETE FROM analytics.visits WHERE id = $1::uuid`, visit)
 	})
 
-	sum, err := s.Start(ctx, tok, visit)
+	sum, err := s.Start(ctx, tok, visit, "")
 	if err != nil || sum.Plan.TotalPaise != 3*149900 || len(sum.Addresses) != 1 || !sum.Test {
 		t.Fatalf("start %+v %v", sum, err)
 	}

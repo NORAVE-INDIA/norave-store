@@ -104,7 +104,7 @@ func (s PGStore) Shopper(ctx context.Context, customerID string) (Shopper, error
 	if err != nil {
 		return Shopper{}, fmt.Errorf("read the shopper: %w", err)
 	}
-	out := Shopper{Name: r.Name, Email: r.Email, BatchEmails: r.ContactOk, Photo: r.Photo}
+	out := Shopper{Name: r.Name, Email: r.Email, BatchEmails: r.ContactOk, OffersEmails: r.OffersOk, Photo: r.Photo}
 	if r.SignedUpAt.Valid {
 		t := r.SignedUpAt.Time
 		out.SignedUpAt = &t
@@ -158,9 +158,13 @@ func (s PGStore) SignOut(ctx context.Context, tokenHash []byte, sessionID string
 	return int(n), err
 }
 
-// Update changes the name and the batch emails choice.
-func (s PGStore) Update(ctx context.Context, tokenHash []byte, name *string, batchEmails *bool) (bool, error) {
-	return s.q().UpdateShopper(ctx, dbq.UpdateShopperParams{TokenHash: tokenHash, Name: name, ContactOk: batchEmails})
+// Update changes the name and a message choice, recording the choice with its place and words when it changed.
+func (s PGStore) Update(ctx context.Context, tokenHash []byte, name *string, c Choice) (bool, error) {
+	p := dbq.UpdateShopperParams{TokenHash: tokenHash, Name: name, ContactOk: c.Batches, OffersOk: c.Offers}
+	if c.Batches != nil || c.Offers != nil {
+		p.Place, p.Words = &c.Place, &c.Words
+	}
+	return s.q().UpdateShopper(ctx, p)
 }
 
 // Delete removes the account and says how it went.

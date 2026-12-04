@@ -6,6 +6,8 @@ import { createContext, useContext, useMemo, useState } from "react";
 import { settle } from "@/lib/analytics/track";
 import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
 
+import { CODE_PRICES } from "./use-code-prices";
+
 const BAG_QUERY = ["bag"] as const;
 const BAG_CHANGE = ["bag-change"] as const;
 
@@ -112,8 +114,12 @@ export function useBagActions() {
   // This change is still counted while its own answer is handled, so 1 means no other change is waiting.
   const last = () => client.isMutating({ mutationKey: BAG_CHANGE }) <= 1;
 
-  const done = (bag: Bag) => {
-    if (last()) client.setQueryData(BAG_QUERY, bag);
+  const done = async (bag: Bag) => {
+    if (last()) {
+      // A read that left before this change (one resumed when the connection came back) would draw the old bag over it.
+      await client.cancelQueries({ queryKey: BAG_QUERY });
+      client.setQueryData(BAG_QUERY, bag);
+    }
     setProblem("");
   };
   const showAtOnce = async (apply: (bag: Bag) => Bag) => {
@@ -133,8 +139,8 @@ export function useBagActions() {
       await settle();
       return send("POST", "/api/bag", { variant, quantity });
     },
-    onSuccess: (bag) => {
-      done(bag);
+    onSuccess: async (bag) => {
+      await done(bag);
       setOpen(true);
     },
   });
@@ -153,5 +159,23 @@ export function useBagActions() {
     onSuccess: done,
   });
 
-  return { add, setQuantity, remove };
+  // A redeem code typed in the bag or at checkout, or taken away (""): in turn with the other changes, so an older
+  // bag never draws over it. Its refusal is shown beside the code box by the caller, not at the top of the drawer.
+  const code = useMutation({
+    ...inTurn,
+    // Offline, the tap is answered at once ("could not be reached") instead of waiting silently for the connection.
+    networkMode: "always",
+    mutationFn: ({ text }: { text: string }) => (text ? send("POST", "/api/bag/code", { code: text }) : send("DELETE", "/api/bag/code")),
+    onSuccess: async (bag) => {
+      await done(bag);
+      // The product page's code prices follow the new code, or go.
+      void client.invalidateQueries({ queryKey: CODE_PRICES });
+    },
+    // Changes waiting behind it still end on what the store holds; the words are said beside the code box.
+    onError: () => {
+      if (last()) void client.invalidateQueries({ queryKey: BAG_QUERY });
+    },
+  });
+
+  return { add, setQuantity, remove, code };
 }

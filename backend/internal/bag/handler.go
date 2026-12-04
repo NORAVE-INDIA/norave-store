@@ -24,19 +24,28 @@ const MaxBodyBytes = 2 << 10
 // IPv6, each its own allowance, so browsing never uses up the changes).
 const (
 	changesPerMinute = 60
+	codesPerMinute   = 5
 	readsPerMinute   = 120
 )
 
 // Handler answers the bag routes under /v1/bag.
-type Handler struct{ Service *Service }
+// Handler serves the bag. Codes is nil where codes are not read (tests); the bag then shows no saving.
+type Handler struct {
+	Service *Service
+	Codes   CodeStore
+}
 
 // Routes registers the bag routes under /v1.
 func Routes(r chi.Router, h *Handler) {
 	r.Route("/bag", func(r chi.Router) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.get)
+		// The shopper's code on one product page (Phase 7): read only while the browser holds a code.
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/code/piece/{slug}", h.pieceCode)
 		r.Group(func(r chi.Router) {
 			r.Use(httpapi.RateLimitNetwork(changesPerMinute))
 			r.Post("/lines", h.add)
+			// A redeem code typed by the shopper (Phase 7): 5 a minute from one network, 30 wrong a day.
+			r.With(httpapi.RateLimitNetwork(codesPerMinute)).Post("/code", h.tryCode)
 			r.Patch("/lines/{id}", h.set)
 			r.Delete("/lines/{id}", h.remove)
 		})
@@ -60,7 +69,7 @@ type removeBody struct {
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	b, err := h.Service.Get(r.Context(), Change{Key: r.Header.Get(KeyHeader), Session: r.Header.Get(SessionHeader)})
-	answer(w, r, b, err)
+	answer(w, r, h.withCode(r, b), err)
 }
 
 func (h *Handler) add(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +79,7 @@ func (h *Handler) add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, err := h.Service.Add(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit, Session: r.Header.Get(SessionHeader)}, in.Variant, in.Quantity)
-	answer(w, r, b, err)
+	answer(w, r, h.withCode(r, b), err)
 }
 
 func (h *Handler) set(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +89,7 @@ func (h *Handler) set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, err := h.Service.SetQuantity(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit, Session: r.Header.Get(SessionHeader)}, chi.URLParam(r, "id"), in.Quantity)
-	answer(w, r, b, err)
+	answer(w, r, h.withCode(r, b), err)
 }
 
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +99,7 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, err := h.Service.Remove(r.Context(), Change{Key: r.Header.Get(KeyHeader), Visit: in.Visit, Session: r.Header.Get(SessionHeader)}, chi.URLParam(r, "id"))
-	answer(w, r, b, err)
+	answer(w, r, h.withCode(r, b), err)
 }
 
 func answer(w http.ResponseWriter, r *http.Request, b Bag, err error) {

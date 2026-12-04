@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Product } from "@/lib/api/products";
 import type { Site } from "@/lib/api/site";
 
-import { breadcrumbJsonLd, homeJsonLd, productJsonLd, serializeJsonLd } from "./json-ld";
+import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, questionsJsonLd, serializeJsonLd } from "./json-ld";
 
 const SITE = "https://shop.example";
 
@@ -26,6 +26,10 @@ const variant = (over: Partial<Product["variants"][number]> = {}) => ({ id: "v",
 const product = (over: Partial<Product> = {}): Product => ({
   slug: "classic-belt",
   batch: null,
+  details: [],
+  questions: [],
+  fit_note: "",
+  size_chart: null,
   name: "Classic Belt",
   seo_title: "",
   seo_description: "",
@@ -93,17 +97,37 @@ describe("productJsonLd", () => {
     const ld = productJsonLd(product({ variants: [variant({ price_paise: 149950 })] }), { brand: "B", siteUrl: SITE });
     expect((ld.offers as { price: string }).price).toBe("1499.50");
   });
-  it("makes an array of Offers when every variant costs the same, with no sku on the product", () => {
-    const ld = productJsonLd(product({ variants: [variant({ sku: "A" }), variant({ sku: "B", stock: "sold_out" })] }), { brand: "B", siteUrl: SITE });
-    expect(ld.sku).toBeUndefined();
-    const offers = ld.offers as { sku: string; availability: string }[];
-    expect(offers.map((o) => o.sku)).toEqual(["A", "B"]);
-    expect(offers[1].availability).toBe("https://schema.org/OutOfStock");
+  it("makes a ProductGroup by size when there are several sizes, each with its own sku, address and offer", () => {
+    const ld = productJsonLd(product({ variants: [variant({ sku: "A", size: "32" }), variant({ sku: "B", size: "34", stock: "sold_out", price_paise: 250000 })] }), { brand: "B", siteUrl: SITE });
+    expect(ld).toMatchObject({ "@type": "ProductGroup", productGroupID: "classic-belt", variesBy: ["https://schema.org/size"], url: `${SITE}/products/classic-belt` });
+    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", lowPrice: "1499.00", highPrice: "2500.00", offerCount: 2 });
+    const sizes = ld.hasVariant as Record<string, unknown>[];
+    expect(sizes.map((v) => [v.sku, v.size, v.url])).toEqual([
+      ["A", "32", `${SITE}/products/classic-belt?size=32`],
+      ["B", "34", `${SITE}/products/classic-belt?size=34`],
+    ]);
+    expect(sizes[1].offers).toMatchObject({ price: "2500.00", priceCurrency: "INR", availability: "https://schema.org/OutOfStock" });
   });
-  it("makes an AggregateOffer when prices differ", () => {
-    const ld = productJsonLd(product({ variants: [variant({ sku: "A", price_paise: 100000 }), variant({ sku: "B", price_paise: 250000 })] }), { brand: "B", siteUrl: SITE });
-    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: "1000.00", highPrice: "2500.00", offerCount: 2 });
-    expect((ld.offers as { offers: unknown[] }).offers).toHaveLength(2);
+  it("stays one Product with all its offers when the sizes cannot be told apart", () => {
+    const ld = productJsonLd(product({ variants: [variant({ sku: "A", size: "", price_paise: 100000 }), variant({ sku: "B", size: "", price_paise: 250000 })] }), { brand: "B", siteUrl: SITE });
+    expect(ld["@type"]).toBe("Product");
+    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", lowPrice: "1000.00", highPrice: "2500.00", offerCount: 2 });
+  });
+  it("varies by colour too when the sizes have colours", () => {
+    const ld = productJsonLd(product({ variants: [variant({ size: "S", colour: "Tan" }), variant({ size: "S", colour: "Black" })] }), { brand: "B", siteUrl: SITE });
+    expect(ld.variesBy).toEqual(["https://schema.org/size", "https://schema.org/color"]);
+    expect((ld.hasVariant as Record<string, unknown>[])[1]).toMatchObject({ color: "Black", name: "Classic Belt, S, Black" });
+  });
+  it("gives every product and size the fields Google requires", () => {
+    for (const p of [product(), product({ variants: [variant({ sku: "A", size: "32" }), variant({ sku: "B", size: "34" })] })]) {
+      const ld = productJsonLd(p, { brand: "B", siteUrl: SITE });
+      const items = (ld.hasVariant as Record<string, unknown>[] | undefined) ?? [ld];
+      for (const item of items) {
+        expect(item.name, "name").toBeTruthy();
+        const offer = item.offers as Record<string, unknown>;
+        for (const key of ["price", "priceCurrency", "availability", "url"]) expect(offer[key], key).toBeTruthy();
+      }
+    }
   });
   it("treats low stock as in stock", () => {
     const ld = productJsonLd(product({ variants: [variant({ stock: "low", left: 2 })] }), { brand: "B", siteUrl: SITE });
@@ -146,6 +170,20 @@ const site = (over: Partial<Site> = {}): Site =>
     ...over,
   }) as Site;
 
+describe("brandAlternates", () => {
+  it("adds the name without the accent and in plain case, never the name itself", () => {
+    expect(brandAlternates("NORAVÉ")).toEqual(["NORAVE", "Norave"]);
+    expect(brandAlternates("NORAVE")).toEqual(["Norave"]);
+    expect(brandAlternates("")).toEqual([]);
+    expect(brandAlternates("NORAVÉ Western")).toEqual(["NORAVE Western", "Norave Western"]);
+  });
+
+  it("points the Organization logo at the store's own square mark", () => {
+    const org = (homeJsonLd(site(), SITE) as { "@graph": Record<string, unknown>[] })["@graph"][0];
+    expect(org.logo).toBe(`${SITE}/apple-icon.png`);
+  });
+});
+
 describe("homeJsonLd", () => {
   it("builds Organization and WebSite with stable ids", () => {
     const ld = homeJsonLd(site(), SITE) as { "@graph": Record<string, unknown>[] };
@@ -159,7 +197,7 @@ describe("homeJsonLd", () => {
       contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "care@x.co" },
     });
     expect(web).toMatchObject({ "@type": "WebSite", "@id": `${SITE}/#website`, name: "NORAVE", url: `${SITE}/`, publisher: { "@id": `${SITE}/#organization` } });
-    expect(org).not.toHaveProperty("logo");
+    expect(org.logo).toBe(`${SITE}/apple-icon.png`);
   });
   it("leaves out contactPoint and sameAs when there is nothing to say", () => {
     const s = site();
@@ -189,5 +227,23 @@ describe("breadcrumbJsonLd", () => {
         { "@type": "ListItem", position: 2, name: "Contact", item: `${SITE}/contact` },
       ],
     });
+  });
+});
+
+describe("details and questions in structured data", () => {
+  it("lists the details as properties and the questions as FAQPage, with plain text answers", () => {
+    const p = product({ details: [{ label: "Material", value: "Wool felt" }], questions: [{ question: "Does it run small?", answer: "Order **your usual** size." }] });
+    const ld = productJsonLd(p, { brand: "NORAVÉ", siteUrl: SITE }) as Record<string, unknown>;
+    expect(ld.additionalProperty).toEqual([{ "@type": "PropertyValue", name: "Material", value: "Wool felt" }]);
+    expect(questionsJsonLd(p, SITE)).toMatchObject({
+      "@type": "FAQPage",
+      mainEntity: [{ "@type": "Question", name: "Does it run small?", acceptedAnswer: { "@type": "Answer", text: "Order your usual size." } }],
+    });
+  });
+
+  it("adds nothing when the product has no details or questions", () => {
+    const p = product();
+    expect(productJsonLd(p, { brand: "NORAVÉ", siteUrl: SITE })).not.toHaveProperty("additionalProperty");
+    expect(questionsJsonLd(p, SITE)).toBeNull();
   });
 });

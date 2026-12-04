@@ -19,6 +19,9 @@ const bodySchema = z.object({
   [HONEYPOT]: z.string().max(300).default(""),
   /** A signed in shopper also asked for emails about every new batch (the store API uses it only with a session). */
   batch_emails: z.boolean().default(false),
+  /** The words the form showed and those beside the batch box, kept with the shopper's yes. */
+  words: z.string().max(1000).default(""),
+  box_words: z.string().max(1000).default(""),
 });
 
 /** The store API says only that the shopper joined, the masked form of what was typed (none for one tap) and a token. */
@@ -82,6 +85,8 @@ export async function POST(request: NextRequest) {
         consent,
         [HONEYPOT]: parsed[HONEYPOT],
         batch_emails: parsed.batch_emails,
+        words: parsed.words,
+        box_words: parsed.batch_emails ? parsed.box_words : "",
       }),
       signal: AbortSignal.timeout(8000),
       cache: "no-store",

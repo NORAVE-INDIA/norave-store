@@ -144,7 +144,7 @@ func (s PGStore) BagLines(ctx context.Context, customerID string) ([]BagLine, er
 	}
 	out := make([]BagLine, 0, len(rows))
 	for _, r := range rows {
-		l := BagLine{ID: idOf(r.ID), VariantID: idOf(r.VariantID), Quantity: int(r.Quantity), Slug: r.Slug, Name: r.Name, SKU: r.Sku,
+		l := BagLine{ID: idOf(r.ID), ProductID: r.ProductID, VariantID: idOf(r.VariantID), Quantity: int(r.Quantity), Slug: r.Slug, Name: r.Name, SKU: r.Sku,
 			Size: r.Size, Colour: r.Colour, SellState: r.SellState, PricePaise: r.PricePaise, Available: int(r.Available),
 			BatchLeft: int(r.BatchLeft)}
 		if r.BatchID.Valid {
@@ -188,12 +188,30 @@ func (s PGStore) OrderByKey(ctx context.Context, customerID, key string) (OrderR
 // CreateOrder implements Store.
 func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) {
 	var ref OrderRef
+	// The lines' savings must make up the order's, or the order is never written (Phase 7).
+	var lineSavings int64
+	for _, l := range o.Plan.Lines {
+		lineSavings += l.DiscountPaise
+	}
+	if lineSavings != o.Plan.DiscountPaise || o.Plan.TotalPaise != o.Plan.SubtotalPaise-o.Plan.DiscountPaise {
+		return OrderRef{}, fmt.Errorf("the plan's savings do not add up: lines %d, order %d", lineSavings, o.Plan.DiscountPaise)
+	}
 	err := s.inTx(ctx, func(q *dbq.Queries) error {
 		a := o.Address
 		engine, mode := o.Engine.Name, o.Engine.Mode
+		var codeID pgtype.UUID
+		var codeText *string
+		if c := o.Plan.CodeRef; c != nil {
+			// Under the code's lock, so two shoppers never take its last use; the count includes this shopper's own.
+			if err := checkCodeUses(ctx, q, *c, uid(o.Shopper.CustomerID), pgtype.UUID{}, false, true); err != nil {
+				return err
+			}
+			codeID, codeText = uid(c.ID), &c.Text
+		}
 		row, err := q.InsertOrder(ctx, dbq.InsertOrderParams{
 			CustomerID: uid(o.Shopper.CustomerID), Email: o.Shopper.Email,
-			SubtotalPaise: o.Plan.SubtotalPaise, TotalPaise: o.Plan.TotalPaise,
+			SubtotalPaise: o.Plan.SubtotalPaise, DiscountPaise: o.Plan.DiscountPaise, TotalPaise: o.Plan.TotalPaise,
+			CodeID: codeID, Code: codeText,
 			ShipName: ptr(a.FullName), ShipPhone: ptr(a.Phone), ShipLine1: ptr(a.Line1), ShipLine2: ptr(a.Line2),
 			ShipLandmark: ptr(a.Landmark), ShipCity: ptr(a.City), ShipStateCode: ptr(a.StateCode),
 			ShipPincode: ptr(a.Pincode), ShipNote: ptr(a.Note), Gstin: ptr(a.GSTIN),
@@ -212,7 +230,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 		for _, l := range o.Plan.Lines {
 			params := dbq.InsertOrderLineParams{
 				OrderID: row.ID, VariantID: uid(l.VariantID), ProductName: l.Name, Sku: l.SKU, Size: l.Size,
-				Colour: l.Colour, UnitPricePaise: l.PricePaise, Quantity: int32(l.Quantity), LineTotalPaise: l.TotalPaise, //nolint:gosec // 1 to 10, checked by the bag and the database
+				Colour: l.Colour, UnitPricePaise: l.PricePaise, Quantity: int32(l.Quantity), LineTotalPaise: l.TotalPaise, DiscountPaise: l.DiscountPaise, //nolint:gosec // 1 to 10, checked by the bag and the database
 			}
 			if l.Preorder {
 				params.BatchID = nuid(l.BatchID)
@@ -495,6 +513,14 @@ func (s PGStore) MarkPaid(ctx context.Context, c Capture) (PaidResult, error) {
 		if p.OrderStatus != "pending_payment" {
 			why = "The order was no longer waiting for payment"
 			return errUnfillable
+		}
+		// A code's other uses may have filled it since Pay: checked again under its lock (Phase 7).
+		if err := recheckCode(ctx, q, p.OrderID); err != nil {
+			if _, ok := IsCodeRefused(err); ok {
+				why = "The code was used up"
+				return errUnfillable
+			}
+			return err
 		}
 		if _, err := q.TransitionOrder(ctx, dbq.TransitionOrderParams{OrderID: p.OrderID, ToStatus: "paid"}); err != nil {
 			if w, ok := unfillable[dbCode(err)]; ok {

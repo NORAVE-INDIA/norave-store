@@ -80,3 +80,43 @@ describe("proxy and the shopper's allowance", () => {
     expect((await ask(h))["x-norave-client-ip"]).toBeUndefined();
   });
 });
+
+describe("proxy and links with a redeem code (Phase 7)", () => {
+  it("keeps the code and lands on the same address without it, never kept in a cache or a referrer", async () => {
+    const res = await run("/collections/hats?code=welcome10&utm_source=ig");
+    expect(res.status).toBe(307);
+    const to = new URL(res.headers.get("location") ?? "");
+    expect(to.pathname).toBe("/collections/hats");
+    expect(to.searchParams.get("code")).toBeNull();
+    expect(to.searchParams.get("utm_source")).toBe("ig");
+    expect(res.cookies.get("nv_redeem")?.value).toBe("WELCOME10");
+    expect(res.cookies.get("nv_redeem")?.httpOnly).toBe(true);
+    // The readable mark beside it, so the product page asks for the code's prices only while one is held.
+    expect(res.cookies.get("nv_rm")?.value).toBe("1");
+    expect(res.cookies.get("nv_rm")?.httpOnly).toBe(false);
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves Google's sign in return alone: its ?code= is never a redeem code", async () => {
+    const res = await run("/auth/google/callback?code=4%2F0AbCdEf&state=xyz");
+    expect(res.status).not.toBe(307);
+    expect(res.cookies.get("nv_redeem")).toBeUndefined();
+  });
+
+  it("never sends a code link to another site", async () => {
+    for (const path of ["https://store.example//evil.example/?code=WELCOME10", "https://store.example/%5Cevil.example/?code=WELCOME10"]) {
+      const res = await run(path);
+      expect(res.status).toBe(307);
+      expect(new URL(res.headers.get("location") ?? "").host).toBe("store.example");
+    }
+  });
+
+  it("drops a code that cannot be one without keeping anything", async () => {
+    const res = await run("/?code=%3Cscript%3E");
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location") ?? "").search).toBe("");
+    expect(res.cookies.get("nv_redeem")).toBeUndefined();
+    expect(res.cookies.get("nv_rm")).toBeUndefined();
+  });
+});

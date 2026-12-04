@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { cleanCode, keepCode } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
@@ -56,6 +57,8 @@ export const PREVIEW_HEADERS = {
 
 /** Pages and files the store serves itself, never redirected. */
 const OWN_PATHS = /^\/(_next|api|media)\/|\.[a-z0-9]+$/i;
+/** Sign in's own pages, whose ?code= belongs to Google. */
+const SIGN_IN_PATHS = /^\/auth\//;
 
 /**
  * Origin lock: the website only answers requests that came through our
@@ -82,6 +85,22 @@ export async function proxy(request: NextRequest) {
     return res;
   }
   const read = request.method === "GET" || request.method === "HEAD";
+  // A link with a redeem code (Phase 7): the code is kept for the bag and checkout, and the shopper lands on the same
+  // address without it, so links with codes are never indexed or passed on in a referrer. A code that cannot be one
+  // is simply dropped; whether it exists is said in the bag.
+  // Sign in returns with its own ?code= (Google's), which is never a redeem code.
+  if (read && !OWN_PATHS.test(request.nextUrl.pathname) && !SIGN_IN_PATHS.test(request.nextUrl.pathname) && request.nextUrl.searchParams.has("code")) {
+    const text = cleanCode(request.nextUrl.searchParams.get("code") ?? "");
+    const target = request.nextUrl.clone();
+    target.searchParams.delete("code");
+    // One leading slash only: "//elsewhere.com/?code=X" must land on this store, never on another site.
+    const path = `/${target.pathname.replace(/^[/\\]+/, "")}`;
+    const res = NextResponse.redirect(storeUrl(path + target.search, request), 307);
+    if (text) keepCode(res.cookies, text);
+    res.headers.set("cache-control", "no-store");
+    res.headers.set("referrer-policy", "no-referrer");
+    return res;
+  }
   if (read && !OWN_PATHS.test(request.nextUrl.pathname)) {
     const to = findRedirect(request.nextUrl.pathname, await redirects());
     if (to) {

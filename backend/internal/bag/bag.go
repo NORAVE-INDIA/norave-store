@@ -70,6 +70,8 @@ type LineBatch struct {
 // Line is one piece in the bag as the shopper sees it today.
 type Line struct {
 	ID              string         `json:"id"`
+	ProductID       string         `json:"-"`
+	VariantID       string         `json:"-"`
 	Slug            string         `json:"slug"`
 	Name            string         `json:"name"`
 	Size            string         `json:"size"`
@@ -83,6 +85,8 @@ type Line struct {
 	Note            string         `json:"note"`
 	// Batch is set on a Pre-order line: its batch and the day it is dispatched by.
 	Batch *LineBatch `json:"batch"`
+	// DiscountPaise is what the shopper's redeem code takes off this line, whole rupees (Phase 7).
+	DiscountPaise int64 `json:"discount_paise"`
 }
 
 // Bag is the whole bag. Key is set only when this answer made a new guest bag, so the website can keep it. Account
@@ -95,11 +99,20 @@ type Bag struct {
 	Lines         []Line `json:"lines"`
 	Count         int    `json:"count"`
 	SubtotalPaise int64  `json:"subtotal_paise"`
+	// The shopper's redeem code (Phase 7): its saving and the total after it, or why it gives nothing here. CodeKeep
+	// says the code exists, so the website keeps it even when this bag does not reach it yet.
+	DiscountPaise int64  `json:"discount_paise"`
+	TotalPaise    int64  `json:"total_paise"`
+	Code          string `json:"code,omitempty"`
+	CodeTried     string `json:"code_tried,omitempty"`
+	CodeProblem   string `json:"code_problem,omitempty"`
+	CodeKeep      bool   `json:"code_keep,omitempty"`
 }
 
 // Row is a stored line joined with today's catalog. SellState is "gone" when the size or product is not on the store.
 type Row struct {
 	ID         string
+	ProductID  string
 	VariantID  string
 	Quantity   int
 	PriceAdded int64
@@ -228,7 +241,7 @@ func (l Line) counted() bool {
 // ShowLine turns a stored line into what the shopper sees today, and says what changed.
 func ShowLine(r Row) Line {
 	l := Line{
-		ID: r.ID, Slug: r.Slug, Name: r.Name, Size: r.Size, Colour: r.Colour, Quantity: r.Quantity, Max: MaxQuantity,
+		ID: r.ID, ProductID: r.ProductID, VariantID: r.VariantID, Slug: r.Slug, Name: r.Name, Size: r.Size, Colour: r.Colour, Quantity: r.Quantity, Max: MaxQuantity,
 		PricePaise: r.Price, MRPPaise: r.MRP, PriceAddedPaise: r.PriceAdded, Image: r.Image, Batch: r.Batch,
 	}
 	switch {
@@ -262,6 +275,7 @@ func Show(rows []Row) Bag {
 			b.SubtotalPaise += int64(l.Quantity) * l.PricePaise
 		}
 	}
+	b.TotalPaise = b.SubtotalPaise
 	return b
 }
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
@@ -240,7 +241,9 @@ func (h *Handler) teamTicket(w http.ResponseWriter, r *http.Request) {
 func token(r *http.Request) string { return r.Header.Get(SessionHeader) }
 
 func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
-	out, err := h.Service.Start(r.Context(), token(r), r.URL.Query().Get("visit"))
+	// The code comes from the browser's cookie, which it can set to anything: wrong ones count towards its network's day.
+	ctx := codes.WithNetwork(r.Context(), httpapi.WideNetworkOf(r))
+	out, err := h.Service.Start(ctx, token(r), r.URL.Query().Get("visit"), r.Header.Get(CodeHeader))
 	answer(w, r, out, err)
 }
 
@@ -250,7 +253,8 @@ func (h *Handler) pay(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &in) {
 		return
 	}
-	out, err := h.Service.Pay(r.Context(), token(r), in)
+	in.Code = r.Header.Get(CodeHeader)
+	out, err := h.Service.Pay(codes.WithNetwork(r.Context(), httpapi.WideNetworkOf(r)), token(r), in)
 	answer(w, r, out, err)
 }
 
@@ -390,7 +394,10 @@ func (h *Handler) refund(w http.ResponseWriter, r *http.Request) {
 
 func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	var fe FieldsError
+	codeWords, codeRefused := IsCodeRefused(err)
 	switch {
+	case codeRefused:
+		httpapi.Error(w, r, http.StatusConflict, "CODE_REFUSED", codeWords, nil)
 	case errors.As(err, &fe):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "VALIDATION", "Please check the address.", fe.Fields)
 	case errors.Is(err, errAddressLimit):

@@ -150,3 +150,23 @@ func TestOrderEmailTitleAndDelivery(t *testing.T) {
 		t.Fatal("delivery must read as complimentary in both the HTML and the text")
 	}
 }
+
+// Phase 7, 7b2: an order paid with a redeem code says the code and its saving between the subtotal and delivery, in
+// the HTML and the text, so the figures add up to what was paid; without a code there is no such line.
+func TestOrderEmailWithACode(t *testing.T) {
+	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Total: 315000, Discount: 34900, Code: "WELCOME10"}, Subtotal: 349900,
+		Lines: []OrderPiece{{Name: "Ranch Hat", Quantity: 1, Price: 349900, Total: 349900, Discount: 34900}}}
+	l := orderLetter("a@b.test", o, MailPaid, "https://norave.in")
+	for _, want := range []string{"Code WELCOME10", "−₹349", "₹3,150"} {
+		if !strings.Contains(l.HTML, want) || !strings.Contains(l.Text, want) {
+			t.Errorf("the email misses %q", want)
+		}
+	}
+	if !strings.Contains(l.Text, "Subtotal ₹3,499\nCode WELCOME10 −₹349\nDelivery Complimentary\nTotal paid ₹3,150") {
+		t.Errorf("text sums:\n%s", l.Text)
+	}
+	o.Discount, o.Code = 0, ""
+	if l := orderLetter("a@b.test", o, MailPaid, "https://norave.in"); strings.Contains(l.Text, "Code ") || strings.Contains(l.HTML, "−") {
+		t.Error("a saving line without a code")
+	}
+}

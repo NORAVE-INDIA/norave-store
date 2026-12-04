@@ -12,13 +12,18 @@ import (
 )
 
 const agreeAsShopper = `-- name: AgreeAsShopper :one
-SELECT commerce.update_shopper($1::bytea, NULL, true)::boolean AS updated
+SELECT commerce.update_shopper($1::bytea, NULL, true, NULL, 'notify', $2::text)::boolean AS updated
 `
+
+type AgreeAsShopperParams struct {
+	TokenHash []byte `json:"token_hash"`
+	Words     string `json:"words"`
+}
 
 // S8b-3. A signed in shopper who ticked "Also email me when any new batch opens" beside Notify me. Through the
 // guarded function, so the time they agreed is kept too.
-func (q *Queries) AgreeAsShopper(ctx context.Context, tokenHash []byte) (bool, error) {
-	row := q.db.QueryRow(ctx, agreeAsShopper, tokenHash)
+func (q *Queries) AgreeAsShopper(ctx context.Context, arg AgreeAsShopperParams) (bool, error) {
+	row := q.db.QueryRow(ctx, agreeAsShopper, arg.TokenHash, arg.Words)
 	var updated bool
 	err := row.Scan(&updated)
 	return updated, err
@@ -179,6 +184,35 @@ func (q *Queries) GetCustomerByToken(ctx context.Context, tokenHash []byte) (Get
 	return i, err
 }
 
+const insertConsent = `-- name: InsertConsent :exec
+INSERT INTO commerce.consents (customer_id, channel, yes, place, words, list_kind, list_id)
+VALUES ($1::uuid, $2::text, true, $3::text, $4::text,
+        $5::text, $6::uuid)
+`
+
+type InsertConsentParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Channel    string      `json:"channel"`
+	Place      string      `json:"place"`
+	Words      string      `json:"words"`
+	ListKind   *string     `json:"list_kind"`
+	ListID     pgtype.UUID `json:"list_id"`
+}
+
+// Phase 6a: a guest's Notify me join (a yes for that one list) or a signup form's yes to every new batch, with the
+// words the form showed.
+func (q *Queries) InsertConsent(ctx context.Context, arg InsertConsentParams) error {
+	_, err := q.db.Exec(ctx, insertConsent,
+		arg.CustomerID,
+		arg.Channel,
+		arg.Place,
+		arg.Words,
+		arg.ListKind,
+		arg.ListID,
+	)
+	return err
+}
+
 const insertCustomer = `-- name: InsertCustomer :one
 INSERT INTO commerce.customers (phone, email, contact_ok, first_visit_id)
 VALUES ($1::text, nullif($2::text, '')::citext, true, $3::uuid)
@@ -295,7 +329,9 @@ func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisit
 
 const markCustomerSignup = `-- name: MarkCustomerSignup :one
 WITH before AS (
-    SELECT c.signup_page IS NULL AS first FROM commerce.customers c WHERE c.id = $2::uuid FOR UPDATE
+    SELECT c.signup_page IS NULL AS first,
+           (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL))) AS was_yes
+    FROM commerce.customers c WHERE c.id = $2::uuid FOR UPDATE
 )
 UPDATE commerce.customers c
 SET contact_ok  = true,
@@ -303,7 +339,7 @@ SET contact_ok  = true,
     signup_at   = COALESCE(c.signup_at, now())
 FROM before
 WHERE c.id = $2::uuid
-RETURNING before.first::boolean AS first
+RETURNING before.first::boolean AS first, before.was_yes::boolean AS was_yes
 `
 
 type MarkCustomerSignupParams struct {
@@ -311,13 +347,19 @@ type MarkCustomerSignupParams struct {
 	ID   pgtype.UUID `json:"id"`
 }
 
+type MarkCustomerSignupRow struct {
+	First  bool `json:"first"`
+	WasYes bool `json:"was_yes"`
+}
+
 // A signup form's yes to every new batch. It agrees again (someone who once turned batch emails off and signs up now
-// means it); the first page and time stay. first is true when this was their first signup.
-func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) (bool, error) {
+// means it); the first page and time stay. first is true when this was their first signup. was_yes: they had already
+// said yes to every new batch (the account page's rule), so the signup is no new choice and gets no record (Phase 6a).
+func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) (MarkCustomerSignupRow, error) {
 	row := q.db.QueryRow(ctx, markCustomerSignup, arg.Page, arg.ID)
-	var first bool
-	err := row.Scan(&first)
-	return first, err
+	var i MarkCustomerSignupRow
+	err := row.Scan(&i.First, &i.WasYes)
+	return i, err
 }
 
 const markJoinToldOK = `-- name: MarkJoinToldOK :exec

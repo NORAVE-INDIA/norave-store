@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
 )
 
@@ -133,6 +134,11 @@ type Store interface {
 	BagLines(ctx context.Context, customerID string) ([]BagLine, error)
 	// DeliveryWindow is the working days a Ready to ship piece takes to leave us.
 	DeliveryWindow(ctx context.Context) (DeliveryWindow, error)
+	// FindCode is the active redeem code with this text and what it covers; false when there is none (Phase 7).
+	FindCode(ctx context.Context, text string) (codes.Code, bool, error)
+	// CodeAllowed says whether this shopper may use the code now (used up, used already, a first order only); a
+	// refusal is CodeRefused. Read without the lock: Pay checks again under it.
+	CodeAllowed(ctx context.Context, c codes.Code, customerID string) error
 	OrderByKey(ctx context.Context, customerID, key string) (OrderRef, bool, error)
 	// CreateOrder writes the order, its lines and holds Ready to ship stock. Not enough stock is ErrBagChanged.
 	CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error)
@@ -174,7 +180,7 @@ type Store interface {
 	RecordEvent(ctx context.Context, engine, eventID, kind string) error
 	StaleOrders(ctx context.Context, before time.Time) ([]string, error)
 	// AddEvent writes a checkout step (steps.go) on a visit the store counted; an unknown visit is skipped.
-	AddEvent(ctx context.Context, visit, name, order string, at time.Time) error
+	AddEvent(ctx context.Context, visit, name string, details map[string]string, at time.Time) error
 }
 
 // Stuck is a refund written but never sent.
@@ -282,7 +288,43 @@ type Summary struct {
 }
 
 // Start reads the bag as checkout will charge it and the saved addresses, and writes checkout_open on the visit.
-func (s *Service) Start(ctx context.Context, token, visit string) (Summary, error) {
+// planFor is the order the bag makes today with the shopper's code taken off (a code that gives nothing here leaves
+// the plan whole and says why).
+func (s *Service) planFor(ctx context.Context, lines []BagLine, w DeliveryWindow, typed string) (Plan, error) {
+	plan, err := PlanOf(lines, w, s.now())
+	if err != nil {
+		return Plan{}, err
+	}
+	if typed == "" {
+		return plan, nil
+	}
+	text := codes.Clean(typed)
+	c, found, err := s.Store.FindCode(ctx, text)
+	if errors.Is(err, codes.ErrTooManyTries) {
+		plan.CodeTried, plan.CodeProblem = clip(typed), codes.WordsTooMany
+		return plan, nil
+	}
+	if err != nil {
+		return Plan{}, err
+	}
+	if text == "" {
+		ApplyCode(&plan, clip(typed), codes.Code{}, false, s.now())
+		return plan, nil
+	}
+	ApplyCode(&plan, text, c, found, s.now())
+	return plan, nil
+}
+
+// clip never echoes back more than a code could be.
+func clip(typed string) string {
+	if r := []rune(typed); len(r) > 24 {
+		return string(r[:24])
+	}
+	return typed
+}
+
+// Start is the checkout page: the plan with the shopper's code, their addresses and the payments switch.
+func (s *Service) Start(ctx context.Context, token, visit, code string) (Summary, error) {
 	sh, hash, err := s.shopper(ctx, token)
 	if err != nil {
 		return Summary{}, err
@@ -295,9 +337,19 @@ func (s *Service) Start(ctx context.Context, token, visit string) (Summary, erro
 	if err != nil {
 		return Summary{}, err
 	}
-	plan, err := PlanOf(lines, w, s.now())
+	plan, err := s.planFor(ctx, lines, w, code)
 	if err != nil {
 		return Summary{}, err
+	}
+	if plan.CodeRef != nil {
+		// The bag cannot know who is shopping; checkout can, so a code this shopper may not use is said here, not at Pay.
+		if err := s.Store.CodeAllowed(ctx, *plan.CodeRef, sh.CustomerID); err != nil {
+			words, refused := IsCodeRefused(err)
+			if !refused {
+				return Summary{}, err
+			}
+			DropCode(&plan, words)
+		}
 	}
 	addrs, err := s.Store.Addresses(ctx, hash)
 	if err != nil {
@@ -307,7 +359,7 @@ func (s *Service) Start(ctx context.Context, token, visit string) (Summary, erro
 	if err != nil {
 		return Summary{}, ErrUnavailable
 	}
-	s.step(ctx, visit, StepCheckoutOpen, "")
+	s.step(ctx, visit, StepCheckoutOpen, "", "")
 	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, States: States(), Test: !e.Live()}, nil
 }
 
@@ -320,6 +372,8 @@ type PayRequest struct {
 	Total int64 `json:"total_paise" validate:"required,gt=0"`
 	// Visit is the shopper's visit, added by the website's server from its cookie, for the pay_start step.
 	Visit string `json:"visit"`
+	// Code is the shopper's redeem code, from the website's server (CodeHeader), never the body.
+	Code string `json:"-"`
 }
 
 // Window is what the page needs to open the payment window.
@@ -391,7 +445,7 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	if err != nil {
 		return Window{}, err
 	}
-	plan, err := PlanOf(lines, dw, s.now())
+	plan, err := s.planFor(ctx, lines, dw, req.Code)
 	if err != nil {
 		return Window{}, err
 	}
@@ -428,7 +482,7 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		}
 		return Window{}, ErrUnavailable
 	}
-	s.step(ctx, req.Visit, StepPayStart, order.Number)
+	s.step(ctx, req.Visit, StepPayStart, order.Number, plan.Code)
 	slog.InfoContext(ctx, "Order placed, waiting for payment", "order", order.Number, "amount_paise", order.Total, "engine", engine.Name, "mode", engine.Mode)
 	w.OrderNumber, w.Engine, w.Test, w.ProviderOrderID, w.AmountPaise = order.Number, engine.Name, !engine.Live(), provider, order.Total
 	if engine.Razorpay != nil {

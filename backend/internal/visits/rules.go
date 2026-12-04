@@ -70,6 +70,15 @@ func OriginOf(landingQuery url.Values, referrer, userAgent string, ownHosts []st
 		o.Campaign = Clean(landingQuery.Get("utm_campaign"), 100)
 		o.Content = Clean(landingQuery.Get("utm_content"), 100)
 		o.Term = Clean(landingQuery.Get("utm_term"), 100)
+		// ChatGPT adds utm_source=chatgpt.com to its links: AI assistants are one source, the assistant its medium
+		// (it wins over a medium on the link, so the assistants can always be told apart).
+		if a := aiAssistant(src); a != "" {
+			o.Source, o.Medium = SourceAI, a
+		}
+		return o
+	}
+	if a := aiAssistant(host); a != "" {
+		o.Source, o.Medium = SourceAI, a
 		return o
 	}
 	if host != "" {
@@ -107,6 +116,35 @@ func hostIs(host string, domains ...string) bool {
 		}
 	}
 	return false
+}
+
+// SourceAI is the source of visits sent by an AI assistant (Phase 2): which one is kept as the medium.
+const SourceAI = "ai"
+
+// aiAssistant names the AI assistant a site belongs to, or "". It is checked before the general Google rule, so a
+// visit from gemini.google.com is never counted as Google search. Clicks from Google's AI Mode and AI Overviews come
+// from google.com itself and cannot be told apart from search.
+func aiAssistant(host string) string {
+	// A link tag may name the assistant plainly (utm_source=perplexity) rather than by its site.
+	switch host {
+	case "chatgpt", "openai":
+		return "chatgpt"
+	case "perplexity", "claude", "gemini", "copilot":
+		return host
+	}
+	switch {
+	case hostIs(host, "chatgpt.com", "chat.openai.com"):
+		return "chatgpt"
+	case hostIs(host, "perplexity.ai"):
+		return "perplexity"
+	case hostIs(host, "claude.ai"):
+		return "claude"
+	case hostIs(host, "gemini.google.com", "bard.google.com"):
+		return "gemini"
+	case hostIs(host, "copilot.microsoft.com"):
+		return "copilot"
+	}
+	return ""
 }
 
 func sourceOfHost(host string) string {

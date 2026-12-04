@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 )
 
 // Refusals a checkout meets. The handler turns each into a plain answer.
@@ -90,6 +91,7 @@ func (TooManyOpen) Unwrap() error { return ErrTooManyOpen }
 // BagLine is one bag line with today's catalog, as checkout reads it.
 type BagLine struct {
 	ID         string
+	ProductID  string
 	VariantID  string
 	Quantity   int
 	Slug       string
@@ -109,6 +111,7 @@ type BagLine struct {
 
 // Line is a line checkout will buy.
 type Line struct {
+	ProductID  string `json:"-"`
 	VariantID  string `json:"-"`
 	Slug       string `json:"slug"`
 	Name       string `json:"name"`
@@ -118,6 +121,8 @@ type Line struct {
 	Quantity   int    `json:"quantity"`
 	PricePaise int64  `json:"price_paise"`
 	TotalPaise int64  `json:"total_paise"`
+	// DiscountPaise is what a redeem code takes off this line, whole rupees (Phase 7); the line costs TotalPaise less it.
+	DiscountPaise int64 `json:"discount_paise"`
 	// Preorder lines carry their batch; Ready to ship lines are held from stock.
 	Preorder bool   `json:"preorder"`
 	BatchID  string `json:"-"`
@@ -136,7 +141,14 @@ type Plan struct {
 	Lines         []Line `json:"lines"`
 	LeftOut       int    `json:"left_out"`
 	SubtotalPaise int64  `json:"subtotal_paise"`
-	TotalPaise    int64  `json:"total_paise"`
+	// DiscountPaise is a redeem code's saving on the whole order (Phase 7); TotalPaise is the subtotal less it.
+	DiscountPaise int64 `json:"discount_paise"`
+	TotalPaise    int64 `json:"total_paise"`
+	// Code is the code that applies; CodeTried is what the shopper gave, with CodeProblem saying why it gives nothing.
+	Code        string      `json:"code,omitempty"`
+	CodeTried   string      `json:"code_tried,omitempty"`
+	CodeProblem string      `json:"code_problem,omitempty"`
+	CodeRef     *codes.Code `json:"-"`
 }
 
 // promise is the dispatch promise of a Pre-order line, for example "Batch 01, leaves us by 12 Dec 2026".
@@ -210,7 +222,7 @@ func PlanOf(lines []BagLine, w DeliveryWindow, now time.Time) (Plan, error) {
 			continue
 		}
 		l := Line{
-			VariantID: b.VariantID, Slug: b.Slug, Image: b.Image, Name: b.Name, SKU: b.SKU, Size: b.Size, Colour: b.Colour, Quantity: b.Quantity,
+			ProductID: b.ProductID, VariantID: b.VariantID, Slug: b.Slug, Image: b.Image, Name: b.Name, SKU: b.SKU, Size: b.Size, Colour: b.Colour, Quantity: b.Quantity,
 			PricePaise: b.PricePaise, TotalPaise: b.PricePaise * int64(b.Quantity), Promise: w.Promise(), DispatchBy: &leaveBy,
 		}
 		if b.SellState == "preorder" {

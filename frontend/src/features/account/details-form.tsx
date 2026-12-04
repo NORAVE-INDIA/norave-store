@@ -18,6 +18,9 @@ type Props = {
   mode: { kind: "welcome"; next: string } | { kind: "account" };
 };
 
+const BOX_LABEL = "Email me when a new batch opens";
+const BOX_HINT = "Only about new batches, never anything else. You can turn it off in your account at any time.";
+
 /** The longest name the store keeps, the same as the store API. */
 const NAME_MAX = 80;
 
@@ -52,9 +55,9 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
       return;
     }
     setNameError("");
-    const change: { name?: string; batch_emails?: boolean } = {};
+    const change: { name?: string; batch_emails?: boolean; place?: string; words?: string } = {};
     if (clean && clean !== saved.name) change.name = clean;
-    if (batch !== saved.batch) change.batch_emails = batch;
+    if (batch !== saved.batch) Object.assign(change, { batch_emails: batch, place: "welcome", words: `${BOX_LABEL}. ${BOX_HINT}` });
     if (!change.name && change.batch_emails === undefined) {
       if (welcome) goOn();
       else setDone(true);
@@ -113,15 +116,18 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
           </p>
         ) : null}
       </div>
-      <BatchEmailsBox
-        checked={batch}
-        onChange={(on) => {
-          setBatch(on);
-          setDone(false);
-        }}
-        label="Email me when a new batch opens"
-        hint="Only about new batches, never anything else. You can turn it off here at any time."
-      />
+      {/* On the account page the choice lives in Message choices. */}
+      {welcome ? (
+        <BatchEmailsBox
+          checked={batch}
+          onChange={(on) => {
+            setBatch(on);
+            setDone(false);
+          }}
+          label={BOX_LABEL}
+          hint={BOX_HINT}
+        />
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

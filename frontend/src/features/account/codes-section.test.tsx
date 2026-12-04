@@ -1,0 +1,38 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { OrderLine } from "@/lib/api/checkout";
+
+import { CodesSection } from "./codes-section";
+
+const order = (over: Partial<OrderLine>): OrderLine => ({
+  number: "NRV-1001", status: "paid", total_paise: 135000, test: false, placed_at: "2026-12-05T06:30:00Z", pieces: 1, refund: "",
+  tracking_number: "", shipped_at: null, delivered_at: null, cancelled_at: null, expected_by: null, can_cancel: false,
+  cancel_requested_at: null, items: [], code: "", discount_paise: 0, ...over,
+});
+
+// Phase 7, 7e3: Your codes lists the codes used, each with its order and saving; an undone order says its use does not count.
+describe("Your codes", () => {
+  it("says so when no code was used", () => {
+    render(<CodesSection orders={[order({})]} />);
+    expect(screen.getByText(/No codes used yet/)).toBeInTheDocument();
+  });
+
+  it("lists each code with its order, what it saved, and an undone order", () => {
+    render(
+      <CodesSection
+        orders={[
+          order({ number: "NRV-1003", code: "WELCOME10", discount_paise: 14900 }),
+          order({ number: "NRV-1002" }),
+          order({ number: "NRV-1001", code: "DIWALI-7KQ3MZP2", discount_paise: 20000, status: "cancelled" }),
+        ]}
+      />,
+    );
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", "/orders/NRV-1003");
+    expect(links[0]).toHaveTextContent("WELCOME10");
+    expect(links[0]).toHaveTextContent("Saved ₹149");
+    expect(links[1]).toHaveTextContent("The order was undone, so this use does not count");
+  });
+});

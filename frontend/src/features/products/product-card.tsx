@@ -4,6 +4,7 @@ import { memo } from "react";
 import { Ornament } from "@/components/shared/ornament";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { SaveHeart } from "@/features/account/save-heart";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,7 @@ function ProductCardView({
   const label = stockLabel(stock);
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
-    <li className={rising ? RISE : undefined}>
+    <li className={cn("relative", rising && RISE)}>
         <Link
           href={`/products/${card.slug}`}
           className="group block outline-offset-4"
@@ -87,6 +88,8 @@ function ProductCardView({
             ) : null}
           </div>
         </Link>
+        {/* The heart sits over the photo beside the link, never inside it, with its own 44 px target. */}
+        <SaveHeart slug={card.slug} name={card.name} variant="card" className="absolute top-2 right-2 z-10" />
     </li>
   );
 }

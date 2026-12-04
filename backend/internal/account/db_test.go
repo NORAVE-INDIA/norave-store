@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
@@ -256,7 +258,7 @@ func TestDBDevicesAndSignOutStayWithTheirOwner(t *testing.T) {
 		t.Fatalf("the other device is still signed in: %v", err)
 	}
 	long := strings.Repeat("x", 120)
-	if ok, err := r.store.Update(ctx, HashToken(tokA1), &long, nil); err != nil || !ok {
+	if ok, err := r.store.Update(ctx, HashToken(tokA1), &long, Choice{}); err != nil || !ok {
 		t.Fatalf("update = %v, %v", ok, err)
 	}
 	after, _ := r.store.Shopper(ctx, a.CustomerID)
@@ -272,8 +274,45 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	if res, err := r.store.Delete(ctx, HashToken(tok), "someone-else@account.invalid"); err != nil || res != "wrong_email" {
 		t.Fatalf("delete with another email = %q, %v", res, err)
 	}
+	// Your sizes (Phase 4) go with the account: through the cascade here, and in delete_shopper for a person with
+	// orders, who is anonymised (checked on the function itself, as orders are never deleted from the dev database).
+	if err := r.store.SaveSize(ctx, got.CustomerID, "hats", "7 1/4"); err != nil {
+		t.Fatalf("save a size: %v", err)
+	}
+	// Saved pieces (Phase 4, step 4c) go with the account too, the same two ways.
+	var live pgtype.UUID
+	if err := r.pool.QueryRow(ctx, `SELECT id FROM catalog_public.products_v1 LIMIT 1`).Scan(&live); err == nil {
+		if err := r.store.SaveProduct(ctx, got.CustomerID, live); err != nil {
+			t.Fatalf("save a piece: %v", err)
+		}
+		if err := r.store.SaveProduct(ctx, got.CustomerID, live); err != nil {
+			t.Fatalf("save the piece again: %v", err)
+		}
+		if n, err := r.store.CountSaved(ctx, got.CustomerID); err != nil || n != 1 {
+			t.Errorf("saving twice = %d rows, %v", n, err)
+		}
+	}
+	var def string
+	if err := r.peer.QueryRow(ctx, `SELECT pg_get_functiondef('commerce.delete_shopper(bytea, text)'::regprocedure)`).Scan(&def); err != nil ||
+		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") || !strings.Contains(def, "DELETE FROM commerce.saved_pieces") ||
+		!strings.Contains(def, "offers_ok = false") || strings.Count(def, "INSERT INTO commerce.forget_requests") != 2 {
+		t.Errorf("delete_shopper does not remove sizes and saved pieces, end the offers yes, or note the request both ways: %v", err)
+	}
+	var asked time.Time
+	if err := r.peer.QueryRow(ctx, `SELECT now()`).Scan(&asked); err != nil {
+		t.Fatal(err)
+	}
 	if res, err := r.store.Delete(ctx, HashToken(tok), "  "+strings.ToUpper(r.email("x"))+" "); err != nil || res != "deleted" {
 		t.Fatalf("delete = %q, %v", res, err)
+	}
+	// Phase 6c: the request is noted, naming nobody, for Mission Control's dot; the store itself cannot read the note.
+	var noted int
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.forget_requests WHERE outcome = 'deleted' AND at >= $1`, asked).Scan(&noted); err != nil || noted < 1 {
+		t.Errorf("no forget request noted: %d, %v", noted, err)
+	}
+	var storeReads bool
+	if err := r.peer.QueryRow(ctx, `SELECT has_table_privilege('store_api', 'commerce.forget_requests', 'SELECT')`).Scan(&storeReads); err != nil || storeReads {
+		t.Errorf("the store can read the forget requests: %v, %v", storeReads, err)
 	}
 	if _, err := r.store.Shopper(ctx, got.CustomerID); !errors.Is(err, errNoSuchPerson) {
 		t.Fatalf("the person is still there: %v", err)
@@ -281,6 +320,20 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	var left int
 	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_identities WHERE customer_id = $1`, got.CustomerID).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("Google sign ins left = %d, %v", left, err)
+	}
+	if sizes, err := r.store.ShopperSizes(ctx, got.CustomerID); err != nil || len(sizes) != 0 {
+		t.Fatalf("sizes left = %v, %v", sizes, err)
+	}
+	if n, err := r.store.CountSaved(ctx, got.CustomerID); err != nil || n != 0 {
+		t.Fatalf("saved pieces left = %d, %v", n, err)
+	}
+	// Mission Control reads saves for the Saved column on Demand.
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.saved_pieces`).Scan(&left); err != nil {
+		t.Errorf("Mission Control cannot read saves for Demand: %v", err)
+	}
+	// Mission Control has no screen for sizes yet, so it cannot read them.
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_sizes`).Scan(&left); err == nil {
+		t.Error("Mission Control read the shoppers' sizes")
 	}
 }
 
@@ -391,6 +444,15 @@ func TestDBBatchEmailsChoice(t *testing.T) {
 		}
 		return id, HashToken(tok)
 	}
+	consents := func(t *testing.T, id string) string {
+		t.Helper()
+		var out string
+		if err := r.peer.QueryRow(ctx, `SELECT coalesce(string_agg(channel || ' ' || CASE WHEN yes THEN 'yes' ELSE 'no' END
+		  || ' ' || place || ' ' || words, '|' ORDER BY at, id), '') FROM commerce.consents WHERE customer_id = $1`, id).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
 	state := func(t *testing.T, id string) (box, ok, timed bool) {
 		t.Helper()
 		me, err := r.store.Shopper(ctx, id)
@@ -409,7 +471,11 @@ func TestDBBatchEmailsChoice(t *testing.T) {
 	}
 	update := func(t *testing.T, h []byte, name *string, v *bool) {
 		t.Helper()
-		if ok, err := r.store.Update(ctx, h, name, v); err != nil || !ok {
+		c := Choice{Batches: v}
+		if v != nil {
+			c.Place, c.Words = "account", "test words"
+		}
+		if ok, err := r.store.Update(ctx, h, name, c); err != nil || !ok {
 			t.Fatalf("update = %v, %v", ok, err)
 		}
 	}
@@ -434,6 +500,31 @@ func TestDBBatchEmailsChoice(t *testing.T) {
 		}
 		if box || ok || !listYes {
 			t.Fatalf("unticked = box %v, contact_ok %v, list yes %v, want only the batch emails off", box, ok, listYes)
+		}
+		// Phase 6a: one choice record per real change, with its place and words; a second no adds none.
+		update(t, h, nil, &no)
+		if got := consents(t, id); got != "new_batches yes account test words|new_batches no account test words" {
+			t.Fatalf("choice records = %q", got)
+		}
+	})
+
+	t.Run("offers: off until ticked, recorded once per change", func(t *testing.T) {
+		got, tok := r.signIn(t, "o", r.email("o"))
+		h := HashToken(tok)
+		me, err := r.store.Shopper(ctx, got.CustomerID)
+		if err != nil || me.OffersEmails {
+			t.Fatalf("new account offers = %v, %v, want off", me.OffersEmails, err)
+		}
+		for _, v := range []*bool{&yes, &yes, &no} {
+			if ok, err := r.store.Update(ctx, h, nil, Choice{Offers: v, Place: "welcome", Words: "offer words"}); err != nil || !ok {
+				t.Fatalf("offers update = %v, %v", ok, err)
+			}
+		}
+		if me, _ = r.store.Shopper(ctx, got.CustomerID); me.OffersEmails {
+			t.Fatal("offers still on after a no")
+		}
+		if got := consents(t, got.CustomerID); got != "offers yes welcome offer words|offers no welcome offer words" {
+			t.Fatalf("choice records = %q", got)
 		}
 	})
 

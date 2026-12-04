@@ -41,12 +41,23 @@ export const bagLineSchema = z.object({
   note: z.enum(["", "price_changed", "lowered", "gone", "batch_full", "batch_closed"]).catch(""),
   /** The batch of a Pre-order line and the day it is dispatched by. */
   batch: z.object({ label: z.string(), dispatch_by: z.string().nullable().catch(null) }).nullable().catch(null).default(null),
+  /** What a redeem code takes off this line in all, whole rupees (Phase 7); 0 when no code covers it. */
+  discount_paise: z.number().default(0),
 });
 
 export const bagSchema = z.object({
   lines: z.array(bagLineSchema),
   count: z.number().int(),
   subtotal_paise: z.number(),
+  /** A redeem code's saving and the total after it (Phase 7). */
+  discount_paise: z.number().default(0),
+  total_paise: z.number(),
+  /** The code that applies; or the code kept or tried and, in plain words, why it gives nothing here. */
+  code: z.string().default(""),
+  code_tried: z.string().default(""),
+  code_problem: z.string().default(""),
+  /** The code exists, so it is kept for this browser even while it gives nothing yet. */
+  code_keep: z.boolean().default(false),
   /** Signing in joined this device's bag to the account's, and some pieces were left out (20 at most). */
   merge_full: z.boolean().optional(),
 });
@@ -54,16 +65,18 @@ export const bagSchema = z.object({
 export type BagLine = z.infer<typeof bagLineSchema>;
 export type Bag = z.infer<typeof bagSchema>;
 
-export const EMPTY_BAG: Bag = { lines: [], count: 0, subtotal_paise: 0 };
+export const EMPTY_BAG: Bag = { lines: [], count: 0, subtotal_paise: 0, discount_paise: 0, total_paise: 0, code: "", code_tried: "", code_problem: "", code_keep: false };
 
 /** The bag after one line's quantity changes, before the store answers: the line moves at once. */
 export function withQuantity(bag: Bag, lineId: string, quantity: number): Bag {
-  return totals(bag.lines.map((l) => (l.id === lineId ? { ...l, quantity } : l)));
+  // A code's saving moves with the pieces until the store answers with the exact figure.
+  const each = (l: BagLine) => (l.quantity > 0 ? Math.floor(l.discount_paise / l.quantity / 100) * 100 : 0);
+  return totals(bag.lines.map((l) => (l.id === lineId ? { ...l, quantity, discount_paise: each(l) * quantity } : l)), bag);
 }
 
 /** The bag after one line is taken out, before the store answers. */
 export function withoutLine(bag: Bag, lineId: string): Bag {
-  return totals(bag.lines.filter((l) => l.id !== lineId));
+  return totals(bag.lines.filter((l) => l.id !== lineId), bag);
 }
 
 /** A line that cannot go to checkout: gone, or its batch is full or closed. It stays in the bag until removed. */
@@ -71,12 +84,21 @@ export function isOut(l: BagLine): boolean {
   return l.note === "gone" || l.note === "batch_full" || l.note === "batch_closed";
 }
 
-/** The count and subtotal of some lines, leaving out what is no longer available, as the store API counts them. */
-export function totals(lines: BagLine[]): Bag {
+/**
+ * The count, subtotal, saving and total of some lines, leaving out what is no longer available, as the store API
+ * counts them. The code stays as the bag had it (from), until the store says otherwise.
+ */
+export function totals(lines: BagLine[], from: Bag = EMPTY_BAG): Bag {
   const live = lines.filter((l) => !isOut(l));
+  const subtotal = live.reduce((n, l) => n + l.quantity * l.price_paise, 0);
+  const saving = from.code ? live.reduce((n, l) => n + l.discount_paise, 0) : 0;
   return {
+    ...from,
+    merge_full: undefined,
     lines,
     count: live.reduce((n, l) => n + l.quantity, 0),
-    subtotal_paise: live.reduce((n, l) => n + l.quantity * l.price_paise, 0),
+    subtotal_paise: subtotal,
+    discount_paise: saving,
+    total_paise: subtotal - saving,
   };
 }
