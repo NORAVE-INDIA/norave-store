@@ -49,6 +49,9 @@ func mcPublicColumns() []Column {
 		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb", "piece_product_ids", "uuid[]")
 	add("catalog_public", "product_seo_v1", "id", "uuid", "seo_title", "text", "seo_description", "text")
+	add("catalog_public", "product_story_v1", "id", "uuid", "details", "jsonb", "questions", "jsonb")
+	add("catalog_public", "product_fit_v1", "id", "uuid", "fit_note", "text", "chart_kind", "text", "chart_columns", "jsonb",
+		"chart_rows", "jsonb", "chart_note", "text")
 	add("catalog_public", "trending_v1", "product_id", "uuid", "position", "integer")
 	add("content_public", "delivery_v1", "version", "integer", "ready_min_days", "integer", "ready_max_days", "integer")
 	add("content_public", "order_invoices_v1", "order_number", "text", "number", "text", "pdf", "bytea")
@@ -56,6 +59,12 @@ func mcPublicColumns() []Column {
 		"version", "integer", "legal_name", "text", "trade_name", "text", "gstin", "text", "state_code", "text",
 		"address_line1", "text", "address_line2", "text", "city", "text", "pincode", "text", "signatory_name", "text",
 		"signatory_title", "text")
+	// Redeem codes (Phase 7): the active codes and what each covers.
+	add("catalog_public", "discount_code_targets_v1", "code_id", "uuid", "product_id", "uuid", "variant_id", "uuid")
+	add("catalog_public", "discount_codes_v1",
+		"id", "uuid", "code", "text", "kind", "text", "value", "integer", "applies_to", "text", "min_order_paise", "bigint",
+		"max_uses", "integer", "max_per_person", "integer", "starts_at", "timestamp with time zone",
+		"ends_at", "timestamp with time zone", "first_order_only", "boolean")
 	add("content_public", "site_v1",
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
 	add("content_public", "trending_rail_v1", "enabled", "boolean", "eyebrow", "text", "heading", "text")

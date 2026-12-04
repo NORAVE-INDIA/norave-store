@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Lookbook } from "./lookbook";
 import { ProductGallery } from "./product-gallery";
 import { ProductLegal } from "./product-legal";
+import { ProductQuestions } from "./product-questions";
 import { type ProductChoice, ProductPurchase } from "./product-purchase";
 
 const LAYOUT = "container-page grid gap-8 py-8 lg:grid-cols-2 lg:gap-16 lg:py-12";
@@ -62,7 +63,8 @@ function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, no
             ))}
           </section>
         ) : null}
-        <ProductLegal legal={product.legal ?? null} />
+        <ProductLegal legal={product.legal ?? null} details={product.details} />
+        <ProductQuestions questions={product.questions} />
       </div>
     </article>
   );

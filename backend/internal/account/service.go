@@ -20,7 +20,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/oauth2"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
 // Refusals the website turns into plain words.
@@ -96,13 +100,15 @@ type ListJoin struct {
 
 // Shopper is what the account page shows about the person.
 type Shopper struct {
-	Name        string     `json:"name"`
-	Email       string     `json:"email"`
-	BatchEmails bool       `json:"batch_emails"`
-	SignedUpAt  *time.Time `json:"signed_up_at"`
-	Photo       string     `json:"photo"`        // Google's profile photo address, "" for none
-	HasPassword bool       `json:"has_password"` // a password is set
-	CanSetPass  bool       `json:"can_set_password"`
+	Name        string `json:"name"`
+	Email       string `json:"email"`
+	BatchEmails bool   `json:"batch_emails"`
+	// Offers: the shopper's yes to emails about offers (Phase 6a), off until ticked.
+	OffersEmails bool       `json:"offers_emails"`
+	SignedUpAt   *time.Time `json:"signed_up_at"`
+	Photo        string     `json:"photo"`        // Google's profile photo address, "" for none
+	HasPassword  bool       `json:"has_password"` // a password is set
+	CanSetPass   bool       `json:"can_set_password"`
 }
 
 // CodeSignIn is what the database needs to sign in with an email code.
@@ -163,7 +169,7 @@ type Store interface {
 	Leave(ctx context.Context, customerID, joinID string) (bool, error)
 	Devices(ctx context.Context, tokenHash []byte) ([]Device, error)
 	SignOut(ctx context.Context, tokenHash []byte, sessionID string, all bool) (int, error)
-	Update(ctx context.Context, tokenHash []byte, name *string, batchEmails *bool) (bool, error)
+	Update(ctx context.Context, tokenHash []byte, name *string, choice Choice) (bool, error)
 	Delete(ctx context.Context, tokenHash []byte, email string) (string, error)
 	VisitKnown(ctx context.Context, visit string) (bool, error)
 	AddEvent(ctx context.Context, visit, name, path string, at time.Time) error
@@ -175,6 +181,17 @@ type Store interface {
 	SignInPassword(ctx context.Context, in PasswordSignInRow) (string, error)
 	SetPassword(ctx context.Context, tokenHash []byte, hash string) (string, error)
 	SignInState(ctx context.Context, tokenHash []byte) (SignInState, error)
+	// Your sizes (Phase 4, step 4b).
+	ShopperSizes(ctx context.Context, customerID string) (map[string]string, error)
+	SaveSize(ctx context.Context, customerID, kind, size string) error
+	ForgetSize(ctx context.Context, customerID, kind string) error
+	SizeChoices(ctx context.Context) (map[string][]string, error)
+	// Saved pieces (Phase 4, step 4c).
+	SavedPieces(ctx context.Context, customerID string) ([]dbq.SavedPieceIDsRow, error)
+	CountSaved(ctx context.Context, customerID string) (int, error)
+	SaveProduct(ctx context.Context, customerID string, productID pgtype.UUID) error
+	Unsave(ctx context.Context, customerID string, productID pgtype.UUID) error
+	LiveProductID(ctx context.Context, slug string) (pgtype.UUID, error)
 }
 
 // KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.
@@ -192,6 +209,8 @@ type Service struct {
 	Mailer      Mailer    // tests only: sends instead of Resend, Gmail or the mail catcher
 	HTTP        *http.Client
 	Now         func() time.Time
+	// Cards reads live products as the store's cards, for Saved pieces (Phase 4); the catalog service's Cards.
+	Cards func(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]catalog.Card, error)
 }
 
 func (s *Service) now() time.Time {
@@ -508,8 +527,39 @@ func (s *Service) SignOut(ctx context.Context, token, deviceID string, all bool,
 	return n, nil
 }
 
-// Update changes the name and the batch emails choice. A nil leaves that part as it is.
-func (s *Service) Update(ctx context.Context, token string, name *string, batchEmails *bool) (Shopper, error) {
+// Choice is a change of the batches or the offers emails (Phase 6a): one at a time, with where it was made (account
+// or welcome) and the exact words shown beside the box, kept in the choice record. Nil leaves that choice as it is.
+type Choice struct {
+	Batches, Offers *bool
+	Place, Words    string
+}
+
+// noWords stands in the choice record for a page opened before choices were recorded, which sends no place or words:
+// its tap still saves.
+const noWords = "The page did not send the words it showed."
+
+// check refuses two choices at once (the words belong to one box), an unknown place and words that are too long.
+func (c *Choice) check() bool {
+	if c.Batches == nil && c.Offers == nil {
+		return true
+	}
+	// The database refuses a NUL in text, so one sent by a page would fail the save.
+	c.Words = strings.TrimSpace(strings.ReplaceAll(c.Words, "\x00", ""))
+	if c.Words == "" {
+		c.Words = noWords
+	}
+	if c.Place == "" {
+		c.Place = "account"
+	}
+	return (c.Batches == nil || c.Offers == nil) && (c.Place == "account" || c.Place == "welcome") &&
+		utf8.RuneCountInString(c.Words) <= 1000
+}
+
+// Update changes the name and a message choice. A nil leaves that part as it is.
+func (s *Service) Update(ctx context.Context, token string, name *string, choice Choice) (Shopper, error) {
+	if !choice.check() {
+		return Shopper{}, ErrBadRequest
+	}
 	if name != nil {
 		clean := CleanName(*name)
 		if clean == "" {
@@ -520,7 +570,7 @@ func (s *Service) Update(ctx context.Context, token string, name *string, batchE
 	if !tokenRe.MatchString(token) {
 		return Shopper{}, ErrSignedOut
 	}
-	ok, err := s.Store.Update(ctx, HashToken(token), name, batchEmails)
+	ok, err := s.Store.Update(ctx, HashToken(token), name, choice)
 	if err != nil {
 		return Shopper{}, fmt.Errorf("update account: %w", err)
 	}

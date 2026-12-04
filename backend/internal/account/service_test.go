@@ -11,7 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/account/fakegoogle"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
 // memStore is a small stand-in for the database functions, enough to test the service's own rules. The real
@@ -27,12 +30,16 @@ type memStore struct {
 	events   []string
 	n        int
 	// Email codes and passwords (email_test.go).
-	codes     map[string]memCode    // by secret hash
-	sent      map[string]int        // codes sent per email
-	passwords map[string]string     // by email, lower case
-	wrong     map[string]int        // password tries per email
-	proved    map[string]bool       // by token hash: the inbox was just proved on this session
-	joins     map[string][]ListJoin // Notify me lists by person
+	codes     map[string]memCode           // by secret hash
+	sent      map[string]int               // codes sent per email
+	passwords map[string]string            // by email, lower case
+	wrong     map[string]int               // password tries per email
+	proved    map[string]bool              // by token hash: the inbox was just proved on this session
+	joins     map[string][]ListJoin        // Notify me lists by person
+	sizes     map[string]map[string]string // Your sizes by person, then kind (sizes_test.go)
+	choices   map[string][]string
+	saved     map[string][]dbq.SavedPieceIDsRow // Saved pieces by person, newest first (saved_test.go)
+	live      map[string]pgtype.UUID            // live products by web address
 }
 
 func newMem() *memStore {
@@ -132,7 +139,8 @@ func (m *memStore) SignOut(_ context.Context, h []byte, _ string, _ bool) (int, 
 	return 1, nil
 }
 
-func (m *memStore) Update(_ context.Context, h []byte, name *string, batch *bool) (bool, error) {
+func (m *memStore) Update(_ context.Context, h []byte, name *string, c Choice) (bool, error) {
+	batch := c.Batches
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s, ok := m.sessions[string(h)]
@@ -332,16 +340,45 @@ func TestUpdateCleansTheName(t *testing.T) {
 		t.Fatal(err)
 	}
 	name, on := " Simran\u202e  K ", true
-	me, err := r.svc.Update(context.Background(), f.Token, &name, &on)
+	box := Choice{Batches: &on, Place: "account", Words: " Email me when a new batch opens. "}
+	me, err := r.svc.Update(context.Background(), f.Token, &name, box)
 	if err != nil || me.Name != "Simran K" || !me.BatchEmails {
 		t.Fatalf("update = %+v, %v", me, err)
 	}
 	blank := "   "
-	if _, err := r.svc.Update(context.Background(), f.Token, &blank, nil); !errors.Is(err, ErrBadRequest) {
+	if _, err := r.svc.Update(context.Background(), f.Token, &blank, Choice{}); !errors.Is(err, ErrBadRequest) {
 		t.Fatalf("a blank name = %v", err)
 	}
-	if _, err := r.svc.Update(context.Background(), "x", nil, &on); !errors.Is(err, ErrSignedOut) {
+	if _, err := r.svc.Update(context.Background(), "x", nil, box); !errors.Is(err, ErrSignedOut) {
 		t.Fatalf("no session = %v", err)
+	}
+}
+
+// Phase 6a: a choice is kept only with its place and the words shown, one box at a time.
+func TestChoiceCheck(t *testing.T) {
+	on := true
+	long := strings.Repeat("a", 1001)
+	for _, tc := range []struct {
+		name string
+		c    Choice
+		ok   bool
+	}{
+		{"no choice", Choice{}, true},
+		{"batches with words", Choice{Batches: &on, Place: "account", Words: "w"}, true},
+		{"offers on the welcome", Choice{Offers: &on, Place: "welcome", Words: "w"}, true},
+		{"an old page without place or words still saves", Choice{Batches: &on}, true},
+		{"only a NUL for words", Choice{Offers: &on, Place: "welcome", Words: "\x00"}, true},
+		{"words too long", Choice{Offers: &on, Place: "account", Words: long}, false},
+		{"unknown place", Choice{Offers: &on, Place: "notify", Words: "w"}, false},
+		{"two boxes at once", Choice{Batches: &on, Offers: &on, Place: "account", Words: "w"}, false},
+	} {
+		c := tc.c
+		if got := c.check(); got != tc.ok {
+			t.Errorf("%s: check = %v, want %v", tc.name, got, tc.ok)
+		}
+		if tc.ok && (c.Batches != nil || c.Offers != nil) && (c.Words == "" || c.Place == "" || strings.ContainsRune(c.Words, 0)) {
+			t.Errorf("%s: kept place %q, words %q", tc.name, c.Place, c.Words)
+		}
 	}
 }
 

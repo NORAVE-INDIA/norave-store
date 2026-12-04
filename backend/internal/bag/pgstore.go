@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
@@ -213,7 +214,7 @@ func (t pgTx) Lines(ctx context.Context, bag string) ([]Row, error) {
 	out := make([]Row, 0, len(rows))
 	for _, r := range rows {
 		row := Row{
-			ID: visits.FormatUUID(r.ID), VariantID: visits.FormatUUID(r.VariantID), Quantity: int(r.Quantity),
+			ID: visits.FormatUUID(r.ID), ProductID: r.ProductID, VariantID: visits.FormatUUID(r.VariantID), Quantity: int(r.Quantity),
 			PriceAdded: int64(r.PricePaiseAdded), Slug: r.Slug, Name: r.Name, SellState: r.SellState, Size: r.Size,
 			Colour: r.Colour, Price: r.PricePaise, MRP: r.MrpPaise, Available: int(r.Available),
 		}
@@ -269,4 +270,22 @@ func PruneBags(ctx context.Context, q interface {
 		return 0, fmt.Errorf("remove old bags: %w", err)
 	}
 	return n, nil
+}
+
+// FindCode is the active redeem code with this text (Phase 7); a wrong one counts towards the network's day.
+func (s PGStore) FindCode(ctx context.Context, text string) (codes.Code, bool, error) {
+	return codes.Lookup(ctx, dbq.New(s.Pool), text)
+}
+
+// PieceSizes is a product's sizes with their prices, by its page name, for the code's price on its page.
+func (s PGStore) PieceSizes(ctx context.Context, slug string) ([]codes.Piece, error) {
+	rows, err := dbq.New(s.Pool).PieceSizes(ctx, slug)
+	if err != nil {
+		return nil, fmt.Errorf("read the piece's sizes: %w", err)
+	}
+	out := make([]codes.Piece, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, codes.Piece{ProductID: r.ProductID, VariantID: r.VariantID, UnitPaise: r.PricePaise, Quantity: 1})
+	}
+	return out, nil
 }

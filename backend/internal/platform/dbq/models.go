@@ -94,6 +94,26 @@ type CatalogPublicCollectionsV1 struct {
 	CoverVariants  []byte      `json:"cover_variants"`
 }
 
+type CatalogPublicDiscountCodeTargetsV1 struct {
+	CodeID    pgtype.UUID `json:"code_id"`
+	ProductID pgtype.UUID `json:"product_id"`
+	VariantID pgtype.UUID `json:"variant_id"`
+}
+
+type CatalogPublicDiscountCodesV1 struct {
+	ID             pgtype.UUID        `json:"id"`
+	Code           *string            `json:"code"`
+	Kind           *string            `json:"kind"`
+	Value          *int32             `json:"value"`
+	AppliesTo      *string            `json:"applies_to"`
+	MinOrderPaise  *int64             `json:"min_order_paise"`
+	MaxUses        *int32             `json:"max_uses"`
+	MaxPerPerson   *int32             `json:"max_per_person"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	EndsAt         pgtype.Timestamptz `json:"ends_at"`
+	FirstOrderOnly *bool              `json:"first_order_only"`
+}
+
 type CatalogPublicLooksV1 struct {
 	ID       pgtype.UUID `json:"id"`
 	Position *int32      `json:"position"`
@@ -104,6 +124,15 @@ type CatalogPublicLooksV1 struct {
 	Height   *int32      `json:"height"`
 	Variants []byte      `json:"variants"`
 	Pieces   []byte      `json:"pieces"`
+}
+
+type CatalogPublicProductFitV1 struct {
+	ID           pgtype.UUID `json:"id"`
+	FitNote      *string     `json:"fit_note"`
+	ChartKind    *string     `json:"chart_kind"`
+	ChartColumns []byte      `json:"chart_columns"`
+	ChartRows    []byte      `json:"chart_rows"`
+	ChartNote    *string     `json:"chart_note"`
 }
 
 type CatalogPublicProductImagesV1 struct {
@@ -146,6 +175,12 @@ type CatalogPublicProductSeoV1 struct {
 	ID             pgtype.UUID `json:"id"`
 	SeoTitle       *string     `json:"seo_title"`
 	SeoDescription *string     `json:"seo_description"`
+}
+
+type CatalogPublicProductStoryV1 struct {
+	ID        pgtype.UUID `json:"id"`
+	Details   []byte      `json:"details"`
+	Questions []byte      `json:"questions"`
 }
 
 type CatalogPublicProductsV1 struct {
@@ -256,6 +291,24 @@ type CommerceCancelRequest struct {
 	Note        string             `json:"note"`
 }
 
+type CommerceCodeTry struct {
+	ID      int64              `json:"id"`
+	Network string             `json:"network"`
+	At      pgtype.Timestamptz `json:"at"`
+}
+
+type CommerceConsent struct {
+	ID         pgtype.UUID        `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	Channel    string             `json:"channel"`
+	Yes        bool               `json:"yes"`
+	Place      string             `json:"place"`
+	Words      string             `json:"words"`
+	ListKind   *string            `json:"list_kind"`
+	ListID     pgtype.UUID        `json:"list_id"`
+	At         pgtype.Timestamptz `json:"at"`
+}
+
 type CommerceCustomer struct {
 	ID              pgtype.UUID        `json:"id"`
 	Email           interface{}        `json:"email"`
@@ -274,6 +327,8 @@ type CommerceCustomer struct {
 	PhotoUrl        *string            `json:"photo_url"`
 	SignupPage      *string            `json:"signup_page"`
 	SignupAt        pgtype.Timestamptz `json:"signup_at"`
+	OffersOk        bool               `json:"offers_ok"`
+	OffersOkAt      pgtype.Timestamptz `json:"offers_ok_at"`
 }
 
 type CommerceCustomerIdentity struct {
@@ -289,6 +344,13 @@ type CommerceCustomerPassword struct {
 	CustomerID pgtype.UUID        `json:"customer_id"`
 	Hash       string             `json:"hash"`
 	SetAt      pgtype.Timestamptz `json:"set_at"`
+}
+
+type CommerceCustomerSize struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	Kind       string             `json:"kind"`
+	Size       string             `json:"size"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
 type CommerceCustomerToken struct {
@@ -311,6 +373,12 @@ type CommerceEmailCode struct {
 	Tries      int16              `json:"tries"`
 	NextPath   string             `json:"next_path"`
 	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceForgetRequest struct {
+	ID      pgtype.UUID        `json:"id"`
+	Outcome string             `json:"outcome"`
+	At      pgtype.Timestamptz `json:"at"`
 }
 
 type CommerceInternalEvent struct {
@@ -377,6 +445,8 @@ type CommerceOrder struct {
 	IdempotencyKey *string            `json:"idempotency_key"`
 	HoldExpiresAt  pgtype.Timestamptz `json:"hold_expires_at"`
 	TrackUrl       *string            `json:"track_url"`
+	CodeID         pgtype.UUID        `json:"code_id"`
+	Code           *string            `json:"code"`
 }
 
 type CommerceOrderEmail struct {
@@ -414,6 +484,7 @@ type CommerceOrderLine struct {
 	BatchID        pgtype.UUID        `json:"batch_id"`
 	DispatchBy     pgtype.Date        `json:"dispatch_by"`
 	PieceNos       []int32            `json:"piece_nos"`
+	DiscountPaise  int64              `json:"discount_paise"`
 }
 
 type CommerceOrderTicket struct {
@@ -485,6 +556,12 @@ type CommerceRefund struct {
 	Actor            string             `json:"actor"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CommerceSavedPiece struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	ProductID  pgtype.UUID        `json:"product_id"`
+	SavedAt    pgtype.Timestamptz `json:"saved_at"`
 }
 
 type CommerceShopperSession struct {

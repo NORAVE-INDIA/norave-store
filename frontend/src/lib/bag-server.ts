@@ -5,6 +5,7 @@ import { z } from "zod";
 import { COOKIE, cookieBase, VISIT_ID } from "@/lib/analytics/ids";
 import { ACCOUNT_COOKIE, TOKEN } from "@/lib/api/account";
 import { BAG_COOKIE, BAG_KEY, BAG_MARK, BAG_S } from "@/lib/api/bag";
+import { codeHeaders, dropCode, REDEEM_COOKIE } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -19,13 +20,15 @@ export function keepBagMark(jar: Jar) {
 }
 
 /** What every bag call to the store carries: who sent it, the shopper's network, and the guest key and session. */
-function bagHeaders(from: Headers, key: string, session: string): Record<string, string> {
+function bagHeaders(from: Headers, key: string, session: string, code?: string): Record<string, string> {
   return {
     accept: "application/json",
     ...originHeaders(env.ORIGIN_SECRET),
     ...shopperHeaders(from),
     ...(BAG_KEY.test(key) ? { "x-norave-bag-key": key } : {}),
     ...(TOKEN.test(session) ? { "x-norave-session": session } : {}),
+    // The kept redeem code, so the bag shows its saving (Phase 7).
+    ...codeHeaders(code),
   };
 }
 
@@ -68,7 +71,14 @@ export function bagFail(status: number, code: string, message: string) {
  * bag's key comes back once and is kept in the cookie for 30 days; the page never sees it. Signed in, the bag is the
  * account's: the API joins any guest bag on this device to it, and the guest key is dropped here.
  */
-export async function callBag(request: NextRequest, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: Record<string, unknown>) {
+export async function callBag(
+  request: NextRequest,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: Record<string, unknown>,
+  /** Leaves the kept redeem code out (the shopper just took it away). */
+  withoutCode = false,
+) {
   const jar = await cookies();
   const key = jar.get(BAG_COOKIE)?.value ?? "";
   const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
@@ -77,7 +87,7 @@ export async function callBag(request: NextRequest, method: "GET" | "POST" | "PA
   try {
     res = await fetch(new URL(path, env.API_URL_INTERNAL), {
       method,
-      headers: { ...bagHeaders(request.headers, key, session), ...(body ? { "content-type": "application/json" } : {}) },
+      headers: { ...bagHeaders(request.headers, key, session, withoutCode ? undefined : jar.get(REDEEM_COOKIE)?.value), ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify({ ...body, visit: VISIT_ID.test(visit) ? visit : "" }) : undefined,
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
@@ -87,11 +97,14 @@ export async function callBag(request: NextRequest, method: "GET" | "POST" | "PA
   }
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 429) return bagFail(429, "RATE_LIMITED", "Too many changes. Please wait a moment.");
     const err = errorSchema.safeParse(json);
+    // A 429 with its own reason (too many codes today) says it; only the plain speed limit gets the general line.
+    if (res.status === 429 && (!err.success || err.data.error.code === "RATE_LIMITED")) return bagFail(429, "RATE_LIMITED", "Too many changes. Please wait a moment.");
     return err.success ? bagFail(res.status, err.data.error.code, err.data.error.message) : bagFail(503, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
   }
   const { key: made, account, ...bag } = (json ?? {}) as { key?: unknown; account?: unknown } & Record<string, unknown>;
+  // A kept code that is no longer a code (switched off, or never one): forgotten, so it stops counting as a wrong try.
+  if (!withoutCode && jar.get(REDEEM_COOKIE) && typeof bag.code_tried === "string" && bag.code_tried !== "" && bag.code_keep !== true) dropCode(jar);
   if (account === true) {
     // The account's bag: the guest key is no longer needed, and the mark keeps the page reading the bag.
     jar.delete(BAG_COOKIE);

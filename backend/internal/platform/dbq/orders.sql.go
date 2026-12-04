@@ -170,6 +170,7 @@ func (q *Queries) OpenCancelRequest(ctx context.Context, arg OpenCancelRequestPa
 
 const orderForShopper = `-- name: OrderForShopper :one
 SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_paise, o.is_test,
+       o.discount_paise, coalesce(o.code, '')::text AS code,
        coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
        coalesce(o.ship_name, '')::text AS ship_name, coalesce(o.ship_line1, '')::text AS ship_line1,
        coalesce(o.ship_line2, '')::text AS ship_line2, coalesce(o.ship_landmark, '')::text AS ship_landmark,
@@ -204,6 +205,8 @@ type OrderForShopperRow struct {
 	ShippingPaise       int64              `json:"shipping_paise"`
 	TotalPaise          int64              `json:"total_paise"`
 	IsTest              bool               `json:"is_test"`
+	DiscountPaise       int64              `json:"discount_paise"`
+	Code                string             `json:"code"`
 	PlacedAt            pgtype.Timestamptz `json:"placed_at"`
 	ShipName            string             `json:"ship_name"`
 	ShipLine1           string             `json:"ship_line1"`
@@ -239,6 +242,8 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.ShippingPaise,
 		&i.TotalPaise,
 		&i.IsTest,
+		&i.DiscountPaise,
+		&i.Code,
 		&i.PlacedAt,
 		&i.ShipName,
 		&i.ShipLine1,
@@ -285,7 +290,7 @@ func (q *Queries) OrderInvoiceCopy(ctx context.Context, id pgtype.UUID) (OrderIn
 }
 
 const orderLinesForShopper = `-- name: OrderLinesForShopper :many
-SELECT l.product_name, l.size, l.colour, l.quantity, l.unit_price_paise, l.line_total_paise,
+SELECT l.product_name, l.size, l.colour, l.quantity, l.unit_price_paise, l.line_total_paise, l.discount_paise,
        (l.batch_id IS NOT NULL)::boolean AS preorder, coalesce(b.number, 0)::int AS batch_number,
        l.dispatch_by, coalesce(l.piece_nos, '{}')::int[] AS piece_nos,
        l.variant_id, coalesce(p.slug, '')::text AS slug,
@@ -317,6 +322,7 @@ type OrderLinesForShopperRow struct {
 	Quantity       int32       `json:"quantity"`
 	UnitPricePaise int64       `json:"unit_price_paise"`
 	LineTotalPaise int64       `json:"line_total_paise"`
+	DiscountPaise  int64       `json:"discount_paise"`
 	Preorder       bool        `json:"preorder"`
 	BatchNumber    int32       `json:"batch_number"`
 	DispatchBy     pgtype.Date `json:"dispatch_by"`
@@ -347,6 +353,7 @@ func (q *Queries) OrderLinesForShopper(ctx context.Context, orderID pgtype.UUID)
 			&i.Quantity,
 			&i.UnitPricePaise,
 			&i.LineTotalPaise,
+			&i.DiscountPaise,
 			&i.Preorder,
 			&i.BatchNumber,
 			&i.DispatchBy,
@@ -541,6 +548,7 @@ func (q *Queries) ShopperOrderPieces(ctx context.Context, customerID pgtype.UUID
 const shopperOrders = `-- name: ShopperOrders :many
 
 SELECT o.number, o.status, o.total_paise, o.is_test, coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
+       o.discount_paise, coalesce(o.code, '')::text AS code,
        coalesce((SELECT sum(l.quantity) FROM commerce.order_lines l WHERE l.order_id = o.id), 0)::int AS pieces,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        o.shipped_at, o.delivered_at, o.cancelled_at, coalesce(o.awb, '')::text AS awb,
@@ -560,6 +568,8 @@ type ShopperOrdersRow struct {
 	TotalPaise        int64              `json:"total_paise"`
 	IsTest            bool               `json:"is_test"`
 	PlacedAt          pgtype.Timestamptz `json:"placed_at"`
+	DiscountPaise     int64              `json:"discount_paise"`
+	Code              string             `json:"code"`
 	Pieces            int32              `json:"pieces"`
 	Refund            string             `json:"refund"`
 	ShippedAt         pgtype.Timestamptz `json:"shipped_at"`
@@ -589,6 +599,8 @@ func (q *Queries) ShopperOrders(ctx context.Context, customerID pgtype.UUID) ([]
 			&i.TotalPaise,
 			&i.IsTest,
 			&i.PlacedAt,
+			&i.DiscountPaise,
+			&i.Code,
 			&i.Pieces,
 			&i.Refund,
 			&i.ShippedAt,

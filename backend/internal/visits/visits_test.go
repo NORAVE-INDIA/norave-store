@@ -80,6 +80,16 @@ func TestOriginOf(t *testing.T) {
 		{"facebook app FBAV", "/", "", "Mozilla/5.0 FBAV/400", Origin{Source: "facebook"}},
 		{"referrer beats app", "/", "https://wa.me/", "Instagram", Origin{Source: "whatsapp", ReferrerHost: "wa.me"}},
 		{"bad referrer", "/", "::::", laptopUA, Origin{Source: "direct"}},
+		// Phase 2: AI assistants are one source, the assistant its medium; Gemini is never Google search.
+		{"chatgpt link tag", "/p?utm_source=chatgpt.com", "", laptopUA, Origin{Source: "ai", Medium: "chatgpt"}},
+		{"chatgpt referrer", "/", "https://chatgpt.com/", laptopUA, Origin{Source: "ai", Medium: "chatgpt", ReferrerHost: "chatgpt.com"}},
+		{"perplexity", "/", "https://www.perplexity.ai/search", laptopUA, Origin{Source: "ai", Medium: "perplexity", ReferrerHost: "perplexity.ai"}},
+		{"claude", "/", "https://claude.ai/chat/x", laptopUA, Origin{Source: "ai", Medium: "claude", ReferrerHost: "claude.ai"}},
+		{"gemini before google", "/", "https://gemini.google.com/app", laptopUA, Origin{Source: "ai", Medium: "gemini", ReferrerHost: "gemini.google.com"}},
+		{"copilot", "/", "https://copilot.microsoft.com/", laptopUA, Origin{Source: "ai", Medium: "copilot", ReferrerHost: "copilot.microsoft.com"}},
+		{"assistant wins over a link medium", "/p?utm_source=claude.ai&utm_medium=referral", "", laptopUA, Origin{Source: "ai", Medium: "claude"}},
+		{"plain assistant tag", "/p?utm_source=perplexity", "", laptopUA, Origin{Source: "ai", Medium: "perplexity"}},
+		{"google search stays google", "/", "https://www.google.com/search", laptopUA, Origin{Source: "google", ReferrerHost: "google.com"}},
 	}
 	for _, c := range cases {
 		q := url.Values{}

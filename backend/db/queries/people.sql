@@ -51,7 +51,14 @@ WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 -- name: AgreeAsShopper :one
 -- S8b-3. A signed in shopper who ticked "Also email me when any new batch opens" beside Notify me. Through the
 -- guarded function, so the time they agreed is kept too.
-SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, NULL, true)::boolean AS updated;
+SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, NULL, true, NULL, 'notify', sqlc.arg(words)::text)::boolean AS updated;
+
+-- name: InsertConsent :exec
+-- Phase 6a: a guest's Notify me join (a yes for that one list) or a signup form's yes to every new batch, with the
+-- words the form showed.
+INSERT INTO commerce.consents (customer_id, channel, yes, place, words, list_kind, list_id)
+VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(channel)::text, true, sqlc.arg(place)::text, sqlc.arg(words)::text,
+        sqlc.narg(list_kind)::text, sqlc.narg(list_id)::uuid);
 
 -- name: InsertCustomer :one
 -- Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the
@@ -111,9 +118,12 @@ SELECT EXISTS (SELECT 1 FROM analytics.visits WHERE id = sqlc.arg(id)) AS known;
 
 -- name: MarkCustomerSignup :one
 -- A signup form's yes to every new batch. It agrees again (someone who once turned batch emails off and signs up now
--- means it); the first page and time stay. first is true when this was their first signup.
+-- means it); the first page and time stay. first is true when this was their first signup. was_yes: they had already
+-- said yes to every new batch (the account page's rule), so the signup is no new choice and gets no record (Phase 6a).
 WITH before AS (
-    SELECT c.signup_page IS NULL AS first FROM commerce.customers c WHERE c.id = sqlc.arg(id)::uuid FOR UPDATE
+    SELECT c.signup_page IS NULL AS first,
+           (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL))) AS was_yes
+    FROM commerce.customers c WHERE c.id = sqlc.arg(id)::uuid FOR UPDATE
 )
 UPDATE commerce.customers c
 SET contact_ok  = true,
@@ -121,7 +131,7 @@ SET contact_ok  = true,
     signup_at   = COALESCE(c.signup_at, now())
 FROM before
 WHERE c.id = sqlc.arg(id)::uuid
-RETURNING before.first::boolean AS first;
+RETURNING before.first::boolean AS first, before.was_yes::boolean AS was_yes;
 
 -- name: FindSignupPage :one
 -- A signup form's page: the home page, or a published page that is not hidden. Anything else is not a real page, so

@@ -22,5 +22,6 @@ func Hourly(ctx context.Context, q *dbq.Queries, now time.Time) error {
 	_, tokens := people.PruneTokens(ctx, q)
 	_, bags := bag.PruneBags(ctx, q)
 	_, signIns := account.ClearEnded(ctx, q)
-	return errors.Join(visits.RollupDays(ctx, q, now), events, tokens, bags, signIns)
+	_, tries := q.PruneCodeTries(ctx)
+	return errors.Join(visits.RollupDays(ctx, q, now), events, tokens, bags, signIns, tries)
 }

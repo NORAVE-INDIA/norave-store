@@ -10,6 +10,8 @@ vi.mock("next/headers", () => ({ cookies: async () => jarApi }));
 
 import { NextRequest } from "next/server";
 
+import { GET as PIECE } from "./code/piece/[slug]/route";
+import { POST as TRY_CODE } from "./code/route";
 import { DELETE, PATCH } from "./lines/[id]/route";
 import { GET, POST } from "./route";
 
@@ -114,5 +116,52 @@ describe("/api/bag/lines/[id]", () => {
     expect((await DELETE(req("DELETE", `/api/bag/lines/${LINE}`, undefined, { "sec-fetch-site": "cross-site" }), params(LINE))).status).toBe(403);
     expect((await PATCH(req("PATCH", "/api/bag/lines/nope", { quantity: 3 }), params("nope"))).status).toBe(404);
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+// Phase 7, 7b2: a kept redeem code the store no longer knows is forgotten, so it stops counting as a wrong try.
+describe("a kept redeem code", () => {
+  it("is forgotten when the bag says it is no longer a code, and sent while it is", async () => {
+    jar.set("nv_redeem", "OLDCODE1");
+    jar.set("nv_rm", "1");
+    const f = api(200, { ...BAG, code_tried: "OLDCODE1", code_problem: "That code does not work." });
+    await GET(req("GET", "/api/bag"));
+    expect(sentHeaders(f)["x-norave-code"]).toBe("OLDCODE1");
+    expect(jar.has("nv_redeem")).toBe(false);
+    expect(jar.has("nv_rm")).toBe(false);
+    // A code kept but not yet working (a minimum bag) stays.
+    jar.set("nv_redeem", "BIG500");
+    api(200, { ...BAG, code_tried: "BIG500", code_problem: "This code is for a bag of ₹3,000 or more.", code_keep: true });
+    await GET(req("GET", "/api/bag"));
+    expect(jar.get("nv_redeem")).toBe("BIG500");
+  });
+
+  it("is forgotten when the product page finds it is no longer a code", async () => {
+    jar.set("nv_redeem", "OLDCODE1");
+    jar.set("nv_rm", "1");
+    api(200, { known: false, code: "", min_order_paise: 0, prices: {} });
+    await PIECE(req("GET", "/api/bag/code/piece/ranch-hat"), { params: Promise.resolve({ slug: "ranch-hat" }) });
+    expect(jar.has("nv_redeem")).toBe(false);
+    expect(jar.has("nv_rm")).toBe(false);
+  });
+
+  it("asks the store nothing on the product page while no code is kept", async () => {
+    const f = api(200, {});
+    const res = await PIECE(req("GET", "/api/bag/code/piece/ranch-hat"), { params: Promise.resolve({ slug: "ranch-hat" }) });
+    expect(f).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ code: "", min_order_paise: 0, prices: {} });
+  });
+
+  it("says the minute's limit on codes as a limit on codes", async () => {
+    api(429, { error: { code: "RATE_LIMITED", message: "Too many requests." } });
+    const res = await TRY_CODE(req("POST", "/api/bag/code", { code: "GUESS001" }));
+    expect((await res.json()).error.message).toBe("That is a lot of codes in a minute. Please wait a moment, then try again.");
+  });
+
+  it("says the day's limit on wrong codes in its own words", async () => {
+    api(429, { error: { code: "TOO_MANY_CODES", message: "Too many codes were tried from here today. Please try again tomorrow." } });
+    const res = await TRY_CODE(req("POST", "/api/bag/code", { code: "GUESS001" }));
+    expect(res.status).toBe(429);
+    expect((await res.json()).error.message).toBe("Too many codes were tried from here today. Please try again tomorrow.");
   });
 });

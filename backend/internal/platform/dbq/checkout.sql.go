@@ -43,7 +43,7 @@ func (q *Queries) CapturedPaymentForOrder(ctx context.Context, orderID pgtype.UU
 }
 
 const checkoutLines = `-- name: CheckoutLines :many
-SELECT l.id, l.variant_id, l.quantity,
+SELECT l.id, l.variant_id, l.quantity, coalesce(p.id::text, '')::text AS product_id,
        coalesce(p.slug, '')::text AS slug, coalesce(p.name, '')::text AS name, coalesce(v.sku, '')::text AS sku,
        coalesce(v.size, '')::text AS size, coalesce(v.colour, '')::text AS colour,
        CASE WHEN p.sell_state = 'preorder' AND (b.product_id IS NULL OR NOT coalesce(b.taking, false)) THEN 'batch_closed'
@@ -72,6 +72,7 @@ type CheckoutLinesRow struct {
 	ID              pgtype.UUID `json:"id"`
 	VariantID       pgtype.UUID `json:"variant_id"`
 	Quantity        int32       `json:"quantity"`
+	ProductID       string      `json:"product_id"`
 	Slug            string      `json:"slug"`
 	Name            string      `json:"name"`
 	Sku             string      `json:"sku"`
@@ -106,6 +107,7 @@ func (q *Queries) CheckoutLines(ctx context.Context, customerID pgtype.UUID) ([]
 			&i.ID,
 			&i.VariantID,
 			&i.Quantity,
+			&i.ProductID,
 			&i.Slug,
 			&i.Name,
 			&i.Sku,
@@ -177,15 +179,16 @@ func (q *Queries) ClaimStuckRefund(ctx context.Context, arg ClaimStuckRefundPara
 
 const insertOrder = `-- name: InsertOrder :one
 INSERT INTO commerce.orders (
-    customer_id, email, subtotal_paise, shipping_paise, total_paise,
+    customer_id, email, subtotal_paise, shipping_paise, discount_paise, total_paise, code_id, code,
     ship_name, ship_phone, ship_line1, ship_line2, ship_landmark, ship_city, ship_state_code, ship_pincode, ship_note,
     gstin, pay_engine, pay_mode, is_test, idempotency_key, hold_expires_at)
 VALUES (
-    $1::uuid, $2::text, $3, 0, $4,
-    $5, $6, $7, $8, $9,
-    $10, $11, $12, $13,
-    $14, $15, $16, $17, $18,
-    $19)
+    $1::uuid, $2::text, $3, 0, $4, $5,
+    $6::uuid, $7::text,
+    $8, $9, $10, $11, $12,
+    $13, $14, $15, $16,
+    $17, $18, $19, $20, $21,
+    $22)
 RETURNING id, number
 `
 
@@ -193,7 +196,10 @@ type InsertOrderParams struct {
 	CustomerID     pgtype.UUID        `json:"customer_id"`
 	Email          string             `json:"email"`
 	SubtotalPaise  int64              `json:"subtotal_paise"`
+	DiscountPaise  int64              `json:"discount_paise"`
 	TotalPaise     int64              `json:"total_paise"`
+	CodeID         pgtype.UUID        `json:"code_id"`
+	Code           *string            `json:"code"`
 	ShipName       *string            `json:"ship_name"`
 	ShipPhone      *string            `json:"ship_phone"`
 	ShipLine1      *string            `json:"ship_line1"`
@@ -221,7 +227,10 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Inser
 		arg.CustomerID,
 		arg.Email,
 		arg.SubtotalPaise,
+		arg.DiscountPaise,
 		arg.TotalPaise,
+		arg.CodeID,
+		arg.Code,
 		arg.ShipName,
 		arg.ShipPhone,
 		arg.ShipLine1,
@@ -245,12 +254,12 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Inser
 
 const insertOrderLine = `-- name: InsertOrderLine :one
 INSERT INTO commerce.order_lines (
-    order_id, variant_id, product_name, sku, size, colour, unit_price_paise, quantity, line_total_paise,
+    order_id, variant_id, product_name, sku, size, colour, unit_price_paise, quantity, line_total_paise, discount_paise,
     batch_id, dispatch_by)
 VALUES (
     $1, $2, $3, $4, $5,
-    $6, $7, $8, $9,
-    $10::uuid, $11::date)
+    $6, $7, $8, $9, $10,
+    $11::uuid, $12::date)
 RETURNING id
 `
 
@@ -264,6 +273,7 @@ type InsertOrderLineParams struct {
 	UnitPricePaise int64       `json:"unit_price_paise"`
 	Quantity       int32       `json:"quantity"`
 	LineTotalPaise int64       `json:"line_total_paise"`
+	DiscountPaise  int64       `json:"discount_paise"`
 	BatchID        pgtype.UUID `json:"batch_id"`
 	DispatchBy     pgtype.Date `json:"dispatch_by"`
 }
@@ -279,6 +289,7 @@ func (q *Queries) InsertOrderLine(ctx context.Context, arg InsertOrderLineParams
 		arg.UnitPricePaise,
 		arg.Quantity,
 		arg.LineTotalPaise,
+		arg.DiscountPaise,
 		arg.BatchID,
 		arg.DispatchBy,
 	)

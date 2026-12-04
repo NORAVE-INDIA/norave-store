@@ -110,7 +110,7 @@ DELETE FROM commerce.bag_lines WHERE id = sqlc.arg(id) AND bag_id = sqlc.arg(bag
 -- The lines with today's product, size, price and stock. A size or product that is gone comes back with
 -- sell_state 'gone', so the bag can say it is no longer available; a Pre-order piece whose batch is not taking
 -- reservations comes back as batch_full or batch_closed, with its batch number and dispatch date.
-SELECT l.id, l.variant_id, l.quantity, l.price_paise_added,
+SELECT l.id, l.variant_id, l.quantity, l.price_paise_added, coalesce(p.id::text, '')::text AS product_id,
        coalesce(p.slug, '')::text AS slug, coalesce(p.name, '')::text AS name,
        CASE WHEN p.sell_state = 'preorder' AND b.product_id IS NULL THEN 'batch_closed'
             WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) AND b.held >= b.pieces THEN 'batch_full'

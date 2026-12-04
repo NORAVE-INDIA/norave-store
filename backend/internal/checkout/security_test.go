@@ -25,7 +25,7 @@ func TestProductionNeverUsesTheTestCheckout(t *testing.T) {
 	if _, err := s.Pay(ctx, "alice", PayRequest{AddressID: addrID, Key: payKey, Total: 149900}); !errors.Is(err, ErrUnavailable) || len(f.orders) != 0 {
 		t.Fatalf("no Razorpay on production means no checkout, not a free one: %v, orders %d", err, len(f.orders))
 	}
-	if _, err := s.Start(ctx, "alice", ""); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.Start(ctx, "alice", "", ""); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("start: %v", err)
 	}
 	// An order opened on the simulator earlier cannot be paid in the test window once it is switched off.

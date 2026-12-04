@@ -13,9 +13,15 @@ import (
 
 const getCatalogProductBySlug = `-- name: GetCatalogProductBySlug :one
 SELECT p.id, p.slug, p.name, p.description, coalesce(p.sell_state, 'notify')::text AS sell_state,
-       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description
+       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description,
+       coalesce(st.details, '[]'::jsonb) AS details, coalesce(st.questions, '[]'::jsonb) AS questions,
+       coalesce(f.fit_note, '')::text AS fit_note, coalesce(f.chart_kind, '')::text AS chart_kind,
+       coalesce(f.chart_columns, '[]'::jsonb) AS chart_columns, coalesce(f.chart_rows, '[]'::jsonb) AS chart_rows,
+       coalesce(f.chart_note, '')::text AS chart_note
 FROM catalog_public.products_v1 p
 LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
+LEFT JOIN catalog_public.product_story_v1 st ON st.id = p.id
+LEFT JOIN catalog_public.product_fit_v1 f ON f.id = p.id
 WHERE p.slug = $1
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id)
 `
@@ -28,10 +34,18 @@ type GetCatalogProductBySlugRow struct {
 	SellState      string      `json:"sell_state"`
 	SeoTitle       string      `json:"seo_title"`
 	SeoDescription string      `json:"seo_description"`
+	Details        []byte      `json:"details"`
+	Questions      []byte      `json:"questions"`
+	FitNote        string      `json:"fit_note"`
+	ChartKind      string      `json:"chart_kind"`
+	ChartColumns   []byte      `json:"chart_columns"`
+	ChartRows      []byte      `json:"chart_rows"`
+	ChartNote      string      `json:"chart_note"`
 }
 
 // Products with no variants have no price, so the store does not show them. The search title and description
-// the owner wrote in Mission Control come along, empty when there are none.
+// the owner wrote in Mission Control come along, empty when there are none, and so do the product's details and
+// questions (Phase 2), empty lists when there are none, and the size chart and fit note (Phase 4), empty when none.
 func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (GetCatalogProductBySlugRow, error) {
 	row := q.db.QueryRow(ctx, getCatalogProductBySlug, slug)
 	var i GetCatalogProductBySlugRow
@@ -43,6 +57,13 @@ func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (Ge
 		&i.SellState,
 		&i.SeoTitle,
 		&i.SeoDescription,
+		&i.Details,
+		&i.Questions,
+		&i.FitNote,
+		&i.ChartKind,
+		&i.ChartColumns,
+		&i.ChartRows,
+		&i.ChartNote,
 	)
 	return i, err
 }
@@ -177,7 +198,7 @@ func (q *Queries) ListCatalogImages(ctx context.Context, productIds []pgtype.UUI
 }
 
 const listCatalogProducts = `-- name: ListCatalogProducts :many
-SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state
+SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state, updated_at
 FROM catalog_public.products_v1
 WHERE (name, id) > ($1::text, $2::uuid)
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
@@ -192,11 +213,12 @@ type ListCatalogProductsParams struct {
 }
 
 type ListCatalogProductsRow struct {
-	ID          pgtype.UUID `json:"id"`
-	Slug        *string     `json:"slug"`
-	Name        *string     `json:"name"`
-	Description *string     `json:"description"`
-	SellState   string      `json:"sell_state"`
+	ID          pgtype.UUID        `json:"id"`
+	Slug        *string            `json:"slug"`
+	Name        *string            `json:"name"`
+	Description *string            `json:"description"`
+	SellState   string             `json:"sell_state"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 // One page of live products, ordered by name then id. The first page passes an
@@ -216,6 +238,7 @@ func (q *Queries) ListCatalogProducts(ctx context.Context, arg ListCatalogProduc
 			&i.Name,
 			&i.Description,
 			&i.SellState,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

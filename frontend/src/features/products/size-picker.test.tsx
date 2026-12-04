@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { fixtureProduct } from "@/test/fixtures";
 
 import { ProductPurchase } from "./product-purchase";
+import { SizePicker } from "./size-picker";
 
 import { BagProvider } from "@/features/bag/bag-provider";
 
@@ -16,6 +17,10 @@ describe("size picker in the purchase block", () => {
     renderBag(<ProductPurchase product={fixtureProduct()} />);
     const soldOut = screen.getByRole("radio", { name: "36, sold out" });
     expect(soldOut).toBeDisabled();
+  });
+  it("marks the shopper's own size by name, and never picks it for them", () => {
+    render(<SizePicker variants={fixtureProduct().variants} selectedId={null} onSelect={() => {}} yourSize="34" />);
+    expect(screen.getByRole("radio", { name: "34, your size" })).not.toBeChecked();
   });
   it("starts on the first size in stock", () => {
     renderBag(<ProductPurchase product={fixtureProduct()} />);
@@ -117,5 +122,43 @@ describe("a product with nothing to choose", () => {
     const only = { ...base.variants[0], size: "One size", colour: "", stock: "in_stock" as const };
     renderBag(<ProductPurchase product={{ ...base, variants: [only] }} />);
     expect(screen.getByRole("radio", { name: "One size" })).toBeChecked();
+  });
+});
+
+// Phase 7, 7b2: a shopper holding a redeem code sees its price under the plain one, for a size it covers.
+/** The code's price line: one paragraph, its words split over a few spans. */
+const codeLine = (_: string, el: Element | null) => el?.tagName === "P" && /with the code/.test(el.textContent ?? "");
+
+describe("a redeem code's price on the product page", () => {
+  it("asks nothing while the browser holds no code", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    document.cookie = "nv_rm=; max-age=0";
+    renderBag(<ProductPurchase product={fixtureProduct()} />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f).not.toHaveBeenCalled();
+    expect(screen.queryByText(codeLine)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the code's price for the chosen size, and only for sizes it covers", async () => {
+    document.cookie = "nv_rm=1";
+    const answer = { code: "WELCOME10", min_order_paise: 0, prices: { v2: 323900 } };
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify(answer), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    renderBag(<ProductPurchase product={fixtureProduct({ slug: "ranch-hat" })} />);
+    // The first size in stock starts chosen, and the code does not cover it: its plain price alone.
+    await waitFor(() => expect(f).toHaveBeenCalledWith("/api/bag/code/piece/ranch-hat", expect.anything()));
+    await waitFor(() => expect(screen.getByText(/is for other sizes of this piece/)).toBeInTheDocument());
+    expect(screen.queryByText(codeLine)).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: /^34/ }));
+    expect(await screen.findByText(codeLine)).toHaveTextContent("₹3,239 with the code WELCOME10");
+    expect(screen.getByText(codeLine)).not.toHaveTextContent("From");
+    await userEvent.click(screen.getByRole("radio", { name: /^32/ }));
+    expect(screen.queryByText(codeLine)).toBeNull();
+    // A size the code does not cover says so quietly, so the plain price makes sense.
+    expect(screen.getByText((_, el) => el?.tagName === "P" && /is for other sizes of this piece/.test(el.textContent ?? ""))).toHaveTextContent("The code WELCOME10 is for other sizes of this piece.");
+    document.cookie = "nv_rm=; max-age=0";
+    vi.unstubAllGlobals();
   });
 });

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Selling states Mission Control sets on a product. A product with no state yet is Notify me.
@@ -62,6 +63,8 @@ type Card struct {
 	Stock      string `json:"stock"`
 	// SellState is notify (Notify me, not open yet), preorder or ready (ready to ship).
 	SellState string `json:"sell_state"`
+	// UpdatedAt is when the product last changed, for the sitemap; only the product list sends it.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // Variant is one size and colour of a product.
@@ -126,6 +129,34 @@ type Product struct {
 	SellState string `json:"sell_state"`
 	// Batch is the latest batch that has opened (S8c), or null. The live count comes from GET .../batch.
 	Batch *Batch `json:"batch"`
+	// Details and Questions are the facts and the questions with answers written in Mission Control (Phase 2).
+	// Never null.
+	Details   []Detail   `json:"details"`
+	Questions []Question `json:"questions"`
+	// FitNote is a line on how it fits, and SizeChart the chart shoppers open from the size picker (Phase 4). The
+	// note is empty and the chart null when Mission Control has none for this product.
+	FitNote   string     `json:"fit_note"`
+	SizeChart *SizeChart `json:"size_chart"`
+}
+
+// SizeChart is a size table: its kind (hats, boots, belts or other), column names, rows and how to measure.
+type SizeChart struct {
+	Kind    string     `json:"kind"`
+	Columns []string   `json:"columns"`
+	Rows    [][]string `json:"rows"`
+	Note    string     `json:"note"`
+}
+
+// Detail is one fact line of a product (Material: Full grain leather).
+type Detail struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Question is a question shoppers ask, with its answer.
+type Question struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
 }
 
 // ListResponse is the payload of GET /v1/products.

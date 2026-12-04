@@ -125,9 +125,20 @@ func (t pgTx) PersonByID(ctx context.Context, id string) (Person, bool, error) {
 	return p, true, nil
 }
 
-func (t pgTx) AgreeAsShopper(ctx context.Context, sessionHash []byte) error {
-	if _, err := t.q.AgreeAsShopper(ctx, sessionHash); err != nil {
+func (t pgTx) AgreeAsShopper(ctx context.Context, sessionHash []byte, words string) error {
+	if _, err := t.q.AgreeAsShopper(ctx, dbq.AgreeAsShopperParams{TokenHash: sessionHash, Words: words}); err != nil {
 		return fmt.Errorf("record agreement: %w", err)
+	}
+	return nil
+}
+
+func (t pgTx) AddConsent(ctx context.Context, personID, channel, place, words, kind, listID string) error {
+	p := dbq.InsertConsentParams{CustomerID: uid(personID), Channel: channel, Place: place, Words: words}
+	if kind != "" {
+		p.ListKind, p.ListID = &kind, uid(listID)
+	}
+	if err := t.q.InsertConsent(ctx, p); err != nil {
+		return fmt.Errorf("record the choice: %w", err)
 	}
 	return nil
 }
@@ -241,10 +252,10 @@ func listOpen(sellState string, taking bool) bool {
 	return sellState == "notify" || (sellState == "preorder" && !taking)
 }
 
-func (t pgTx) MarkSignup(ctx context.Context, personID, page string) (bool, error) {
-	first, err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page})
+func (t pgTx) MarkSignup(ctx context.Context, personID, page string) (first, wasYes bool, err error) {
+	r, err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page})
 	if err != nil {
-		return false, fmt.Errorf("save signup page: %w", err)
+		return false, false, fmt.Errorf("save signup page: %w", err)
 	}
-	return first, nil
+	return r.First, r.WasYes, nil
 }

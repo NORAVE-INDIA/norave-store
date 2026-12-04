@@ -12,3 +12,8 @@ export function formatSaving(paise: number, mrpPaise: number | null): string | n
   if (mrpPaise === null || mrpPaise <= paise) return null;
   return `Save ${formatPrice(mrpPaise - paise)}`;
 }
+
+/** A redeem code's saving as a total line shows it, for example "−₹300" (a true minus sign, never a dash). */
+export function formatMinus(paise: number): string {
+  return `−${formatPrice(paise)}`;
+}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
@@ -56,6 +57,20 @@ type Request struct {
 	Session string `json:"-"`
 	// BatchEmails: a signed in shopper ticked "Also email me when any new batch opens" beside Notify me.
 	BatchEmails bool `json:"batch_emails"`
+	// Words is what the form showed (its line); BoxWords is the batch box's label and hint (Phase 6a).
+	Words    string `json:"words"`
+	BoxWords string `json:"box_words"`
+}
+
+// noWords stands in the choice record when a page (an old copy still open in a browser) sent no words.
+const noWords = "The page did not send the words it showed."
+
+func wordsOr(w string) string {
+	// The database refuses a NUL in text, so one sent by a page would fail the whole join.
+	if w = strings.TrimSpace(strings.ReplaceAll(w, "\x00", "")); w != "" {
+		return w
+	}
+	return noWords
 }
 
 // ListRef names a product or collection by its address word.
@@ -102,13 +117,16 @@ type Tx interface {
 	// PersonByID is the signed in shopper (S8b-3).
 	PersonByID(ctx context.Context, id string) (Person, bool, error)
 	// AgreeAsShopper records that the signed in shopper holding this session agreed to emails about every new batch.
-	AgreeAsShopper(ctx context.Context, sessionHash []byte) error
+	AgreeAsShopper(ctx context.Context, sessionHash []byte, words string) error
+	// AddConsent keeps a yes in the choice record: channel list (kind and listID set) or new_batches (Phase 6a).
+	AddConsent(ctx context.Context, personID, channel, place, words, kind, listID string) error
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
-	// MarkSignup keeps a signup form's yes on the person: agreed to be contacted again, and the page, once. True when it
+	// MarkSignup keeps a signup form's yes on the person: agreed to be contacted again, and the page, once. wasYes says
+	// they had already said yes to every new batch before this signup. The first bool is true when it
 	// was their first signup.
-	MarkSignup(ctx context.Context, personID, page string) (bool, error)
+	MarkSignup(ctx context.Context, personID, page string) (first, wasYes bool, err error)
 	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
 	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
 	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
@@ -256,10 +274,10 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			if c, ok := ParseContact(p.Email); ok {
 				out.Contact = c.Masked()
 			}
-			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it,
-			// or signed up for every new batch.
-			if (req.BatchEmails || signup) && !p.ContactOK {
-				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session)); err != nil {
+			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked the
+			// box; a signup form says it below, for everyone alike.
+			if req.BatchEmails && !signup && !p.ContactOK {
+				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session), wordsOr(req.BoxWords)); err != nil {
 					return err
 				}
 			}
@@ -271,13 +289,25 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 		fresh := false
 		if signup {
 			if created || !hasTyped {
-				if fresh, err = tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
+				var wasYes bool
+				if fresh, wasYes, err = tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
 					return err
+				}
+				// Recorded only when it is a new yes: signing up again, or after saying yes in the account, is none.
+				if !wasYes {
+					if err := tx.AddConsent(ctx, person.ID, "new_batches", "signup", wordsOr(req.Words), "", ""); err != nil {
+						return err
+					}
 				}
 			}
 		} else {
 			if fresh, err = tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != ""); err != nil {
 				return err
+			}
+			if fresh {
+				if err := tx.AddConsent(ctx, person.ID, "list", "notify", wordsOr(req.Words), req.List.Kind, list.ID); err != nil {
+					return err
+				}
 			}
 		}
 		out.Joined, out.Already = true, !fresh
