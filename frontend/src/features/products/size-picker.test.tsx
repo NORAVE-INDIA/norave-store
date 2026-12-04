@@ -149,12 +149,15 @@ describe("a redeem code's price on the product page", () => {
     renderBag(<ProductPurchase product={fixtureProduct({ slug: "ranch-hat" })} />);
     // The first size in stock starts chosen, and the code does not cover it: its plain price alone.
     await waitFor(() => expect(f).toHaveBeenCalledWith("/api/bag/code/piece/ranch-hat", expect.anything()));
+    await waitFor(() => expect(screen.getByText(/is for other sizes of this piece/)).toBeInTheDocument());
     expect(screen.queryByText(codeLine)).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: /^34/ }));
     expect(await screen.findByText(codeLine)).toHaveTextContent("₹3,239 with the code WELCOME10");
     expect(screen.getByText(codeLine)).not.toHaveTextContent("From");
     await userEvent.click(screen.getByRole("radio", { name: /^32/ }));
     expect(screen.queryByText(codeLine)).toBeNull();
+    // A size the code does not cover says so quietly, so the plain price makes sense.
+    expect(screen.getByText((_, el) => el?.tagName === "P" && /is for other sizes of this piece/.test(el.textContent ?? ""))).toHaveTextContent("The code WELCOME10 is for other sizes of this piece.");
     document.cookie = "nv_rm=; max-age=0";
     vi.unstubAllGlobals();
   });

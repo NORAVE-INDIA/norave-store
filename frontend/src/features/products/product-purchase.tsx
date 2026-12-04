@@ -113,7 +113,14 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         </p>
         <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" />
       </div>
-      {codePrice !== undefined && withCode.code ? <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} /> : null}
+      {codePrice !== undefined && withCode.code ? (
+        <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} />
+      ) : withCode.code && selected ? (
+        // The code covers other sizes of this piece, not this one: said quietly, so the price going back makes sense.
+        <p className="-mt-5 text-sm text-muted-foreground">
+          The code <span className="font-medium tracking-wide">{withCode.code}</span> is for other sizes of this piece.
+        </p>
+      ) : null}
       <SaveError />
       {hasChoice(product.variants) || product.size_chart || product.fit_note ? (
         <div className="flex flex-col gap-3">
