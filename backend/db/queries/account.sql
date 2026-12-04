@@ -121,7 +121,10 @@ ORDER BY chart_kind, jsonb_array_length(chart_rows) DESC, id;
 SELECT product_id, saved_at FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uuid ORDER BY saved_at DESC, product_id;
 
 -- name: CountSavedPieces :one
-SELECT count(*)::int FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uuid;
+-- Only live pieces count against the 200: one no longer on the store is hidden and cannot be let go of by the shopper.
+SELECT count(*)::int FROM commerce.saved_pieces s
+JOIN catalog_public.products_v1 p ON p.id = s.product_id
+WHERE s.customer_id = sqlc.arg(customer_id)::uuid;
 
 -- name: SavePiece :exec
 INSERT INTO commerce.saved_pieces (customer_id, product_id) VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(product_id)::uuid)

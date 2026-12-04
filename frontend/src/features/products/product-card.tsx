@@ -2,9 +2,9 @@ import Link from "next/link";
 import { memo } from "react";
 
 import { Ornament } from "@/components/shared/ornament";
-import { SaveHeart } from "@/features/account/save-heart";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { SaveHeart } from "@/features/account/save-heart";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 import { cn } from "@/lib/utils";

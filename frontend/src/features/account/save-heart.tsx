@@ -30,7 +30,16 @@ export function SaveHeart({ slug, name, variant, className }: Props) {
   const look = cn(BOX, variant === "card" && CARD, className);
   if (!saved.signedIn) {
     return (
-      <Link href={saved.signInToSave(slug)} aria-label={`Sign in to save ${name}`} className={cn(look, "text-foreground")}>
+      <Link
+        href={saved.signInToSave(slug)}
+        prefetch={false}
+        onClick={(e) => {
+          // The page's own filters and sort come back after sign in too.
+          e.currentTarget.href = saved.signInToSave(slug, window.location.search);
+        }}
+        aria-label={`Sign in to save ${name}`}
+        className={cn(look, "text-foreground")}
+      >
         <Heart aria-hidden className="size-5" strokeWidth={1.5} />
       </Link>
     );
@@ -39,6 +48,7 @@ export function SaveHeart({ slug, name, variant, className }: Props) {
     <button
       type="button"
       aria-pressed={on}
+      aria-busy={!saved.ready}
       aria-label={on ? `Saved. Let ${name} go` : `Save ${name}`}
       onClick={(e) => {
         e.preventDefault();
@@ -65,4 +75,14 @@ function PageHeart({ on }: { on: boolean }) {
       <Heart aria-hidden className={cn("size-5", on && "fill-current")} strokeWidth={1.5} />
     </motion.span>
   );
+}
+
+/** Why the last save was refused (the 200 limit, a piece gone), in the shopper's words; nothing otherwise. */
+export function SaveError() {
+  const { error } = useSaved();
+  return error ? (
+    <p role="alert" className="-mt-6 text-sm text-foreground">
+      {error}
+    </p>
+  ) : null;
 }

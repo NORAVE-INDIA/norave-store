@@ -32,11 +32,18 @@ export function SavedSection() {
   const pieces = saved.pieces.filter((p) => p.name); // a heart tapped a moment ago waits for its card
   if (pieces.length === 0) return <p className="text-sm text-pretty text-muted-foreground">Nothing saved yet. Tap the heart on a piece to keep it here.</p>;
   return (
-    <ul className="flex flex-col divide-y divide-border border-y border-border">
-      {pieces.map((p) => (
-        <SavedRow key={p.slug} piece={p} />
-      ))}
-    </ul>
+    <>
+      {saved.error ? (
+        <p role="alert" className="mb-3 text-sm text-foreground">
+          {saved.error}
+        </p>
+      ) : null}
+      <ul className="flex flex-col divide-y divide-border border-y border-border">
+        {pieces.map((p) => (
+          <SavedRow key={p.slug} piece={p} />
+        ))}
+      </ul>
+    </>
   );
 }
 

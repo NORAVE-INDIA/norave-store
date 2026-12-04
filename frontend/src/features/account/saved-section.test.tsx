@@ -45,6 +45,17 @@ describe("saved pieces", () => {
     await waitFor(() => expect(f.mock.calls.some(([u, i]) => u === `/api/account/saved/${piece.slug}` && i?.method === "DELETE")).toBe(true));
   });
 
+  it("never follows a crafted ?save= to another address", async () => {
+    const f = serve();
+    window.history.pushState(null, "", "/products/x?save=../sizes");
+    render(<SaveHeart slug="x" name="X" variant="page" />, { wrapper: BagProvider });
+    await screen.findByRole("button", { name: "Save X" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(f.mock.calls.some(([, i]) => i?.method === "PUT")).toBe(false);
+    expect(window.location.search).toBe("");
+    window.history.pushState(null, "", "/");
+  });
+
   it("turns the heart back when the save is refused", async () => {
     const user = userEvent.setup();
     serve(409);

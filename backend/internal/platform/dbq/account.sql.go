@@ -23,9 +23,12 @@ func (q *Queries) ClearEndedSignIns(ctx context.Context) (int32, error) {
 }
 
 const countSavedPieces = `-- name: CountSavedPieces :one
-SELECT count(*)::int FROM commerce.saved_pieces WHERE customer_id = $1::uuid
+SELECT count(*)::int FROM commerce.saved_pieces s
+JOIN catalog_public.products_v1 p ON p.id = s.product_id
+WHERE s.customer_id = $1::uuid
 `
 
+// Only live pieces count against the 200: one no longer on the store is hidden and cannot be let go of by the shopper.
 func (q *Queries) CountSavedPieces(ctx context.Context, customerID pgtype.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countSavedPieces, customerID)
 	var column_1 int32

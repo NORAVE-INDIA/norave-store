@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { SaveHeart } from "@/features/account/save-heart";
+import { SaveError, SaveHeart } from "@/features/account/save-heart";
 import { useMySizes } from "@/features/account/use-my-sizes";
 import { AddToBag } from "@/features/bag/add-to-bag";
 import type { Batch } from "@/lib/api/batch";
@@ -91,6 +91,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         </p>
         <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" />
       </div>
+      <SaveError />
       {hasChoice(product.variants) || product.size_chart || product.fit_note ? (
         <div className="flex flex-col gap-3">
           {hasChoice(product.variants) ? (

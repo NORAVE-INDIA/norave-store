@@ -14,6 +14,9 @@ import { useSignedIn } from "./use-signed-in";
 const SAVED_QUERY = ["account", "saved"] as const;
 const MOVE = ["account", "saved", "move"] as const;
 const SAVE_PARAM = "save";
+/** A product's web address, as the store makes them; anything else from ?save= is ignored. */
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isSlug = (s: string) => s.length <= 200 && SLUG.test(s);
 const NONE: SavedPiece[] = [];
 
 /**
@@ -40,7 +43,7 @@ export function useSaved() {
   const move = useMutation({
     mutationKey: MOVE,
     mutationFn: async ({ slug, on }: { slug: string; on: boolean }) => {
-      const res = await sendAccount(on ? "PUT" : "DELETE", `/api/account/saved/${slug}`, {});
+      const res = await sendAccount(on ? "PUT" : "DELETE", `/api/account/saved/${encodeURIComponent(slug)}`, {});
       if (!res.ok && res.code === "SIGNED_OUT") goSignInAgain(window.location.pathname);
       if (!res.ok) throw new Error(res.message);
     },
@@ -52,7 +55,13 @@ export function useSaved() {
       );
       return { before };
     },
-    onError: (_e, _v, ctx) => client.setQueryData(SAVED_QUERY, ctx?.before),
+    // Only the heart that failed turns back; taps on other pieces since then keep their state.
+    onError: (_e, { slug, on }, ctx) =>
+      client.setQueryData<SavedPiece[]>(SAVED_QUERY, (list = []) => {
+        if (on) return list.filter((p) => p.slug !== slug);
+        const was = ctx?.before?.find((p) => p.slug === slug);
+        return was && !list.some((p) => p.slug === slug) ? [was, ...list] : list;
+      }),
     onSuccess: (_d, { slug, on }) => {
       if (on) track("saved_piece", { slug });
     },
@@ -72,19 +81,28 @@ export function useSaved() {
     if (!signedIn || done.current) return;
     const url = new URL(window.location.href);
     const slug = url.searchParams.get(SAVE_PARAM);
-    if (!slug) return;
+    if (slug === null) return;
     done.current = true;
     url.searchParams.delete(SAVE_PARAM);
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    saveOnReturn.current({ slug, on: true });
+    if (isSlug(slug)) saveOnReturn.current({ slug, on: true });
   }, [signedIn]);
 
   return {
     signedIn,
     isSaved: (slug: string) => pieces.some((p) => p.slug === slug),
-    toggle: (slug: string) => move.mutate({ slug, on: !pieces.some((p) => p.slug === slug) }),
-    /** Where a signed out heart goes: sign in, then back here saving the piece. */
-    signInToSave: (slug: string) => signInHref(`${pathname || "/"}?${SAVE_PARAM}=${encodeURIComponent(slug)}`),
+    /** Waits for the list: a tap before it arrives could save a piece that is already saved instead of letting it go. */
+    ready: !signedIn || !query.isPending,
+    toggle: (slug: string) => {
+      if (signedIn && query.isPending) return;
+      move.mutate({ slug, on: !pieces.some((p) => p.slug === slug) });
+    },
+    /** Where a signed out heart goes: sign in, then back to this very page (its filters too) saving the piece. */
+    signInToSave: (slug: string, search = "") => {
+      const q = new URLSearchParams(search);
+      q.set(SAVE_PARAM, slug);
+      return signInHref(`${pathname || "/"}?${q.toString()}`);
+    },
     pieces,
     /** The list is on its way (signed in, not read yet). */
     loading: signedIn && query.isPending,
