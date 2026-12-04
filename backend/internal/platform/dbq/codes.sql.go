@@ -123,18 +123,6 @@ func (q *Queries) CodeTargets(ctx context.Context, codeID pgtype.UUID) ([]CodeTa
 	return items, nil
 }
 
-const codeTriesToday = `-- name: CodeTriesToday :one
-SELECT count(*)::int FROM commerce.code_tries WHERE network = $1::text AND at > now() - interval '1 day'
-`
-
-// Wrong codes this network tried in the last day (the daily cap, 7b2).
-func (q *Queries) CodeTriesToday(ctx context.Context, network string) (int32, error) {
-	row := q.db.QueryRow(ctx, codeTriesToday, network)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const codeUses = `-- name: CodeUses :one
 SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered')
                           OR (NOT $1::bool AND o.status = 'pending_payment' AND o.hold_expires_at > now()
@@ -172,6 +160,16 @@ func (q *Queries) CodeUses(ctx context.Context, arg CodeUsesParams) (CodeUsesRow
 	var i CodeUsesRow
 	err := row.Scan(&i.Total, &i.Mine)
 	return i, err
+}
+
+const giveBackCodeTry = `-- name: GiveBackCodeTry :exec
+DELETE FROM commerce.code_tries WHERE id = $1::bigint
+`
+
+// A code that exists costs no try.
+func (q *Queries) GiveBackCodeTry(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, giveBackCodeTry, id)
+	return err
 }
 
 const lockCode = `-- name: LockCode :exec
@@ -268,11 +266,19 @@ func (q *Queries) PruneCodeTries(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const recordCodeTry = `-- name: RecordCodeTry :exec
-INSERT INTO commerce.code_tries (network) VALUES ($1::text)
+const takeCodeTry = `-- name: TakeCodeTry :one
+SELECT coalesce(commerce.take_code_try($1::text, $2::int), 0)::bigint AS id
 `
 
-func (q *Queries) RecordCodeTry(ctx context.Context, network string) error {
-	_, err := q.db.Exec(ctx, recordCodeTry, network)
-	return err
+type TakeCodeTryParams struct {
+	Network string `json:"network"`
+	Cap     int32  `json:"cap"`
+}
+
+// One try for this network under its day's cap, taken under a lock on the network: its id, or 0 once the day is used.
+func (q *Queries) TakeCodeTry(ctx context.Context, arg TakeCodeTryParams) (int64, error) {
+	row := q.db.QueryRow(ctx, takeCodeTry, arg.Network, arg.Cap)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }

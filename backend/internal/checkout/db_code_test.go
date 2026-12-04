@@ -155,4 +155,27 @@ func TestDBKeptCodeDayCap(t *testing.T) {
 	if n := r.num(t, `SELECT count(*) FROM commerce.code_tries WHERE network = $1`, network); n != 30 {
 		t.Errorf("tries kept %d, want 30", n)
 	}
+
+	// A burst of 40 wrong tries at the same moment from a fresh network: exactly 30 are read, never more.
+	burst := "test-net-" + hexRand(6)
+	t.Cleanup(func() {
+		_, _ = r.storeMg.Exec(context.Background(), `DELETE FROM commerce.code_tries WHERE network = $1`, burst)
+	})
+	bctx := codes.WithNetwork(context.Background(), burst)
+	read := make(chan bool, 40)
+	for i := 0; i < 40; i++ {
+		go func() {
+			_, _, err := st.FindCode(bctx, "TEST-NOPE")
+			read <- err == nil
+		}()
+	}
+	n := 0
+	for i := 0; i < 40; i++ {
+		if <-read {
+			n++
+		}
+	}
+	if n != codes.DailyTries || r.num(t, `SELECT count(*) FROM commerce.code_tries WHERE network = $1`, burst) != codes.DailyTries {
+		t.Errorf("a burst of 40 read %d codes, want %d", n, codes.DailyTries)
+	}
 }

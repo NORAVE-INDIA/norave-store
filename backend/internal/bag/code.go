@@ -3,6 +3,7 @@ package bag
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -27,7 +28,7 @@ type CodeStore interface {
 // shopperCtx marks the request with the shopper's network, so every code read for it counts wrong tries: a kept code
 // comes from the browser's cookie, which it can set to anything.
 func shopperCtx(r *http.Request) context.Context {
-	return codes.WithNetwork(r.Context(), httpapi.NetworkOf(r))
+	return codes.WithNetwork(r.Context(), httpapi.WideNetworkOf(r))
 }
 
 // rupees is paise as the shopper reads it, for a code's minimum bag ("₹3,000").
@@ -64,13 +65,9 @@ func ApplyCode(b *Bag, typed string, c codes.Code, found bool, now time.Time) {
 	if len(pieces) == 0 {
 		return
 	}
-	if why := codes.Refusal(c, pieces, now, rupees); why != "" {
+	per, total, why := codes.Apply(c, pieces, now, rupees)
+	if why != "" {
 		b.CodeProblem = why
-		return
-	}
-	per, total := codes.Savings(c, pieces)
-	if total == 0 {
-		b.CodeProblem = codes.WordsNotHere
 		return
 	}
 	for k, i := range idx {
@@ -87,13 +84,19 @@ func (h *Handler) withCode(r *http.Request, b Bag) Bag {
 		return b
 	}
 	text := codes.Clean(typed)
-	c, found, err := h.Codes.FindCode(shopperCtx(r), text)
-	if err != nil {
-		return b // the bag still shows (too many wrong codes today, or the code could not be read); checkout checks again
-	}
 	if text == "" {
 		b.CodeProblem = codes.WordsUnknown
 		return b
+	}
+	c, found, err := h.Codes.FindCode(shopperCtx(r), text)
+	if errors.Is(err, codes.ErrTooManyTries) {
+		// Said, and the code is kept: it may be a real one, read again tomorrow.
+		b.CodeTried, b.CodeProblem, b.CodeKeep = text, codes.WordsTooMany, true
+		return b
+	}
+	if err != nil {
+		slog.WarnContext(r.Context(), "Bag shown without its redeem code, the code could not be read", "error", err)
+		return b // the bag still shows at its full price; checkout reads the code again
 	}
 	ApplyCode(&b, text, c, found, time.Now())
 	return b
@@ -141,6 +144,8 @@ func (h *Handler) tryCode(w http.ResponseWriter, r *http.Request) {
 // whole rupees as the bag takes it. The page stays the same for everyone and asks this from the browser, only while
 // it holds a code. Nothing when there is no code, it is not on, or it covers no size here.
 type pieceAnswer struct {
+	// Known is false when the kept code is not a code (switched off, or never one), so the website forgets it.
+	Known         bool             `json:"known"`
 	Code          string           `json:"code"`
 	MinOrderPaise int64            `json:"min_order_paise"`
 	Prices        map[string]int64 `json:"prices"`
@@ -155,10 +160,16 @@ func (h *Handler) pieceCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, found, err := h.Codes.FindCode(shopperCtx(r), text)
-	if err != nil && !errors.Is(err, codes.ErrTooManyTries) {
+	if errors.Is(err, codes.ErrTooManyTries) {
+		out.Known = true // not read today, so not forgotten either
+		httpapi.JSON(w, http.StatusOK, out)
+		return
+	}
+	if err != nil {
 		httpapi.Internal(w, r, err)
 		return
 	}
+	out.Known = found
 	if !found || !c.Running(time.Now()) {
 		httpapi.JSON(w, http.StatusOK, out)
 		return

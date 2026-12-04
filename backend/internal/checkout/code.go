@@ -41,13 +41,9 @@ func ApplyCode(p *Plan, typed string, c codes.Code, found bool, now time.Time) {
 	for i, l := range p.Lines {
 		pieces[i] = codes.Piece{ProductID: l.ProductID, VariantID: l.VariantID, UnitPaise: l.PricePaise, Quantity: l.Quantity}
 	}
-	if why := codes.Refusal(c, pieces, now, rupees); why != "" {
+	per, total, why := codes.Apply(c, pieces, now, rupees)
+	if why != "" {
 		p.CodeProblem = why
-		return
-	}
-	per, total := codes.Savings(c, pieces)
-	if total == 0 { // a tiny price where the saving rounds to nothing: no use is taken for nothing
-		p.CodeProblem = codes.WordsNotHere
 		return
 	}
 	for i := range p.Lines {

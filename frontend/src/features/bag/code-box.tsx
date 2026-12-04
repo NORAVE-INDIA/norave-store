@@ -25,6 +25,11 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
   const [error, setError] = useState("");
   // A second tap in the same moment never sends the code twice.
   const sending = useRef(false);
+  // Where focus goes once the next view is in: the view it was in has gone, so a keyboard shopper is never dropped.
+  const focusNext = useRef<"remove" | "ask" | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Said to a screen reader, from a region that is always there (one that appears already filled is often skipped).
+  const [said, setSaid] = useState("");
   const id = useId();
   const busy = change.isPending;
 
@@ -36,9 +41,12 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
       const bag = await change.mutateAsync({ text: value });
       if (value && !bag.code && !bag.code_keep) {
         setError(bag.code_problem || "That code does not work.");
+        inputRef.current?.focus();
       } else {
         setOpen(false);
         setText("");
+        focusNext.current = value ? "remove" : "ask";
+        setSaid(!value ? "Code removed." : bag.code ? `Code ${bag.code} applied.` : bag.code_problem);
       }
       onChanged?.();
     } catch (e) {
@@ -52,9 +60,17 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
     e.preventDefault();
     if (!text.trim()) {
       setError("Please type the code first.");
+      inputRef.current?.focus();
       return;
     }
     void send(text.trim());
+  };
+
+  const takeFocus = (el: HTMLElement | null, which: "remove" | "ask") => {
+    if (el && focusNext.current === which) {
+      focusNext.current = null;
+      el.focus();
+    }
   };
 
   // A wrong code just tried stays in the field with its reason; a kept one shows as a line with Remove.
@@ -75,12 +91,12 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
             {shown ? (
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-3">
-                  <p role="status" className="flex min-w-0 items-baseline gap-3 text-sm text-foreground">
+                  <p className="flex min-w-0 items-baseline gap-3 text-sm text-foreground">
                     <span className={FIELD_LABEL}>Code</span>
                     <span className="truncate font-medium tracking-wide">{shown}</span>
-                    {code ? <span className="sr-only">applied</span> : null}
                   </p>
                   <button
+                    ref={(el) => takeFocus(el, "remove")}
                     type="button"
                     onClick={() => void send("")}
                     disabled={busy}
@@ -95,6 +111,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
             ) : (
               <div className="flex flex-col gap-2">
                 <button
+                  ref={(el) => takeFocus(el, "ask")}
                   type="button"
                   aria-expanded={open}
                   aria-controls={`${id}-form`}
@@ -113,6 +130,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
                     </label>
                     <div className="flex gap-2">
                       <input
+                        ref={inputRef}
                         id={`${id}-code`}
                         value={text}
                         onChange={(e) => {
@@ -145,6 +163,9 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
             {error}
           </p>
         ) : null}
+        <p role="status" className="sr-only">
+          {said}
+        </p>
       </div>
     </LazyMotion>
   );

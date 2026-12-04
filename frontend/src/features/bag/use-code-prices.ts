@@ -23,7 +23,8 @@ export const CODE_PRICES = ["code-prices"] as const;
  */
 export function useCodePrices(slug: string): CodePrices {
   const { data } = useQuery({
-    queryKey: [...CODE_PRICES, slug],
+    // Whether a code is held is part of the key, so a code that arrived since (a link, another tab) is read at once.
+    queryKey: [...CODE_PRICES, slug, holdsCode()],
     queryFn: async () => {
       if (!holdsCode()) return NONE;
       const res = await fetch(`/api/bag/code/piece/${encodeURIComponent(slug)}`, { credentials: "same-origin" });

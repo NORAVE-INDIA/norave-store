@@ -140,15 +140,21 @@ func RateLimitBy(perMin int, key func(r *http.Request) string) func(http.Handler
 // NetworkOf is the shopper's network as the rate limits see it: the address, or for IPv6 the /64 it sits in.
 func NetworkOf(r *http.Request) string { return networkKey(logging.ClientIP(r)) }
 
+// WideNetworkOf is the shopper's network for the redeem code guesses (Phase 7): IPv6 widened to the /48 a provider
+// often hands one home, so moving between its /64s does not give a fresh day of tries.
+func WideNetworkOf(r *http.Request) string { return prefixKey(logging.ClientIP(r), 48) }
+
 // networkKey is the address, or for IPv6 the /64 it sits in. Anything that is not an address is kept as it is.
-func networkKey(ip string) string {
+func networkKey(ip string) string { return prefixKey(ip, 64) }
+
+func prefixKey(ip string, bits int) string {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil {
 		return ip
 	}
 	addr = addr.Unmap()
 	if addr.Is6() {
-		if p, err := addr.Prefix(64); err == nil {
+		if p, err := addr.Prefix(bits); err == nil {
 			return p.String()
 		}
 	}

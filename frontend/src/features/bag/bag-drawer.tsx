@@ -3,7 +3,7 @@
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { LinePrice, savingWords } from "@/components/shared/line-price";
@@ -116,9 +116,13 @@ const TOTAL_LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foregroun
  */
 function BagTotals({ bag }: { bag: Bag }) {
   const saving = bag.code ? bag.discount_paise : 0;
+  const path = usePathname();
+  const router = useRouter();
+  // Over checkout, a code changed in the bag reads the order again, so Pay never shows the old total.
+  const onCode = path === "/checkout" ? () => router.refresh() : undefined;
   return (
     <div className="flex flex-col gap-2">
-      <CodeBox code={bag.code} tried={bag.code_keep ? bag.code_tried : ""} problem={bag.code_keep ? bag.code_problem : ""} className="mb-3" />
+      <CodeBox code={bag.code} tried={bag.code_keep ? bag.code_tried : ""} problem={bag.code_keep ? bag.code_problem : ""} onChanged={onCode} className="mb-3" />
       <p className="flex items-baseline justify-between text-base text-foreground">
         <span className={TOTAL_LABEL}>Subtotal</span>
         <span className="tabular-nums">{formatPrice(bag.subtotal_paise)}</span>

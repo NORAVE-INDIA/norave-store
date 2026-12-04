@@ -178,6 +178,8 @@ export function CheckoutView({
   };
 
   const pay = async () => {
+    // The order is being read again after a code change: its total is not known yet.
+    if (repricing) return;
     if (!chosen) {
       setProblem("Please choose a delivery address.");
       return;

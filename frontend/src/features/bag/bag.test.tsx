@@ -213,7 +213,7 @@ describe("the bag with accounts", () => {
     vi.stubGlobal("fetch", f);
     const first = render(<Page />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
-    expect(await screen.findByRole("status")).toHaveTextContent("Some pieces from this device could not be added.");
+    expect(await screen.findByText("Some pieces from this device could not be added.", { exact: false })).toHaveAttribute("role", "status");
     first.unmount();
     render(<Page />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
@@ -275,7 +275,9 @@ describe("a redeem code in the bag", () => {
     await userEvent.click(screen.getByRole("button", { name: "Have a code?" }));
     await userEvent.type(screen.getByLabelText("Code"), "welcome10{Enter}");
     const dialog = screen.getByRole("dialog");
-    expect(await within(dialog).findByRole("status")).toHaveTextContent("WELCOME10");
+    // Said once to a screen reader, from the box's own live region, and shown as the code with Remove.
+    expect(await within(dialog).findByText("Code WELCOME10 applied.")).toHaveAttribute("role", "status");
+    expect(await within(dialog).findByRole("button", { name: "Remove the code WELCOME10" })).toHaveFocus();
     expect(within(dialog).getByText("Saving")).toBeInTheDocument();
     expect(within(dialog).getByText("−₹349")).toBeInTheDocument();
     // The line shows its old price struck through and the new one; the total is the new one.
@@ -283,7 +285,9 @@ describe("a redeem code in the bag", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Remove the code WELCOME10" }));
     expect(f).toHaveBeenLastCalledWith("/api/bag/code", expect.objectContaining({ method: "DELETE" }));
     await waitFor(() => expect(within(dialog).queryByText("Saving")).toBeNull());
-    expect(await within(dialog).findByRole("button", { name: "Have a code?" })).toBeInTheDocument();
+    // Focus moves to "Have a code?", so a keyboard shopper carries on from the same place.
+    expect(await within(dialog).findByRole("button", { name: "Have a code?" })).toHaveFocus();
+    expect(within(dialog).getByText("Code removed.")).toBeInTheDocument();
   });
 
   it("keeps a code that gives nothing yet, with why, and a way to remove it", async () => {
@@ -292,7 +296,7 @@ describe("a redeem code in the bag", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(answer(held)));
     render(<Page />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
-    expect(screen.getByRole("status")).toHaveTextContent("BIG500");
+    expect(screen.getByText("BIG500")).toBeInTheDocument();
     expect(screen.getByText("Add ₹1,501 more to use this code.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove the code BIG500" })).toBeInTheDocument();
   });

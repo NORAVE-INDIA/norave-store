@@ -165,6 +165,10 @@ export function useBagActions() {
       // The product page's code prices follow the new code, or go.
       void client.invalidateQueries({ queryKey: CODE_PRICES });
     },
+    // Changes waiting behind it still end on what the store holds; the words are said beside the code box.
+    onError: () => {
+      if (last()) void client.invalidateQueries({ queryKey: BAG_QUERY });
+    },
   });
 
   return { add, setQuantity, remove, code };

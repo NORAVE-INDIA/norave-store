@@ -242,7 +242,7 @@ func token(r *http.Request) string { return r.Header.Get(SessionHeader) }
 
 func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 	// The code comes from the browser's cookie, which it can set to anything: wrong ones count towards its network's day.
-	ctx := codes.WithNetwork(r.Context(), httpapi.NetworkOf(r))
+	ctx := codes.WithNetwork(r.Context(), httpapi.WideNetworkOf(r))
 	out, err := h.Service.Start(ctx, token(r), r.URL.Query().Get("visit"), r.Header.Get(CodeHeader))
 	answer(w, r, out, err)
 }
@@ -254,7 +254,7 @@ func (h *Handler) pay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.Code = r.Header.Get(CodeHeader)
-	out, err := h.Service.Pay(codes.WithNetwork(r.Context(), httpapi.NetworkOf(r)), token(r), in)
+	out, err := h.Service.Pay(codes.WithNetwork(r.Context(), httpapi.WideNetworkOf(r)), token(r), in)
 	answer(w, r, out, err)
 }
 

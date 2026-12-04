@@ -43,12 +43,13 @@ SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses,
 FROM catalog_public.discount_codes_v1
 WHERE id = sqlc.arg(id)::uuid;
 
--- name: CodeTriesToday :one
--- Wrong codes this network tried in the last day (the daily cap, 7b2).
-SELECT count(*)::int FROM commerce.code_tries WHERE network = sqlc.arg(network)::text AND at > now() - interval '1 day';
+-- name: TakeCodeTry :one
+-- One try for this network under its day's cap, taken under a lock on the network: its id, or 0 once the day is used.
+SELECT coalesce(commerce.take_code_try(sqlc.arg(network)::text, sqlc.arg(cap)::int), 0)::bigint AS id;
 
--- name: RecordCodeTry :exec
-INSERT INTO commerce.code_tries (network) VALUES (sqlc.arg(network)::text);
+-- name: GiveBackCodeTry :exec
+-- A code that exists costs no try.
+DELETE FROM commerce.code_tries WHERE id = sqlc.arg(id)::bigint;
 
 -- name: PruneCodeTries :execrows
 -- The hourly job: tries older than two days are no longer needed for the cap.

@@ -111,47 +111,34 @@ func WithNetwork(ctx context.Context, network string) context.Context {
 }
 
 // Lookup is Find for a code a shopper's browser sent, typed or kept in its cookie (which the browser can set to
-// anything): once the network has used its wrong tries for the day nothing is read (ErrTooManyTries), and a code that
-// is not an active code counts as a wrong try. Without a network in the context (jobs, tests) nothing is counted.
+// anything). Every read takes one of the network's 30 tries for the day under a lock, so a burst at once cannot pass
+// the cap; a code that exists gives its try back, so only wrong codes count. Once the day is used nothing is read, not
+// even a real code (ErrTooManyTries), so the answer never tells a guesser which code exists. Text that cannot be a code
+// reads nothing. Without a network in the context (jobs, tests) nothing is counted.
 func Lookup(ctx context.Context, q *dbq.Queries, text string) (Code, bool, error) {
+	if text == "" {
+		return Code{}, false, nil
+	}
 	network, _ := ctx.Value(networkKey{}).(string)
+	var try int64
 	if network != "" {
-		over, err := TooManyTries(ctx, q, network)
+		id, err := q.TakeCodeTry(ctx, dbq.TakeCodeTryParams{Network: network, Cap: DailyTries})
 		if err != nil {
-			return Code{}, false, err
+			return Code{}, false, fmt.Errorf("take a code try: %w", err)
 		}
-		if over {
+		if id == 0 {
 			return Code{}, false, ErrTooManyTries
 		}
+		try = id
 	}
-	c, found := Code{}, false
-	if text != "" {
-		var err error
-		if c, found, err = Find(ctx, q, text); err != nil {
-			return Code{}, false, err
-		}
+	c, found, err := Find(ctx, q, text)
+	if err != nil {
+		return Code{}, false, err
 	}
-	if !found && network != "" {
-		if err := NoteWrongTry(ctx, q, network); err != nil {
-			return Code{}, false, err
+	if found && try != 0 {
+		if err := q.GiveBackCodeTry(ctx, try); err != nil {
+			return Code{}, false, fmt.Errorf("give back a code try: %w", err)
 		}
 	}
 	return c, found, nil
-}
-
-// TooManyTries says whether this network has used its wrong tries for today.
-func TooManyTries(ctx context.Context, q *dbq.Queries, network string) (bool, error) {
-	n, err := q.CodeTriesToday(ctx, network)
-	if err != nil {
-		return false, fmt.Errorf("count code tries: %w", err)
-	}
-	return n >= DailyTries, nil
-}
-
-// NoteWrongTry keeps one wrong try of this network, naming nothing else.
-func NoteWrongTry(ctx context.Context, q *dbq.Queries, network string) error {
-	if err := q.RecordCodeTry(ctx, network); err != nil {
-		return fmt.Errorf("note a code try: %w", err)
-	}
-	return nil
 }

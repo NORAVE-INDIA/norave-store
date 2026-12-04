@@ -52,6 +52,9 @@ type fakeCodes struct {
 
 // FindCode acts as codes.Lookup: refused once the day is used, a miss counted as a wrong try.
 func (f *fakeCodes) FindCode(_ context.Context, text string) (codes.Code, bool, error) {
+	if text == "" {
+		return codes.Code{}, false, nil // text that cannot be a code reads nothing
+	}
 	if f.over {
 		return codes.Code{}, false, codes.ErrTooManyTries
 	}
@@ -88,8 +91,9 @@ func TestTryCode(t *testing.T) {
 			t.Errorf("%q: %d %+v", wrong, status, b)
 		}
 	}
-	if f.tries != 2 {
-		t.Errorf("wrong tries counted %d, want 2", f.tries)
+	// Text that cannot be a code ("a") reads nothing and says so, without spending a try.
+	if f.tries != 1 {
+		t.Errorf("wrong tries counted %d, want 1", f.tries)
 	}
 	f.over = true
 	if status, _ := tryCodeOn(t, f, "WELCOME10"); status != http.StatusTooManyRequests {
@@ -133,11 +137,15 @@ func TestPieceCode(t *testing.T) {
 	if a := pieceOn(t, f, ""); a.Code != "" || len(a.Prices) != 0 || f.tries != 0 {
 		t.Errorf("no code: %+v", a)
 	}
-	if a := pieceOn(t, f, "NOPE1234"); a.Code != "" || len(a.Prices) != 0 || f.tries != 1 {
+	if a := pieceOn(t, f, "WELCOME10"); !a.Known {
+		t.Errorf("a real code reads as unknown: %+v", a)
+	}
+	// A wrong kept code is said to be unknown, so the website forgets it and it stops counting.
+	if a := pieceOn(t, f, "NOPE1234"); a.Known || a.Code != "" || len(a.Prices) != 0 || f.tries != 1 {
 		t.Errorf("wrong code: %+v, tries %d", a, f.tries)
 	}
 	f.over = true
-	if a := pieceOn(t, f, "WELCOME10"); a.Code != "" || len(a.Prices) != 0 {
+	if a := pieceOn(t, f, "WELCOME10"); a.Code != "" || len(a.Prices) != 0 || !a.Known {
 		t.Errorf("over the day: %+v", a)
 	}
 }
@@ -154,7 +162,14 @@ func TestKeptCodeCountsWrongTries(t *testing.T) {
 			t.Errorf("%q: %+v", kept, b)
 		}
 	}
-	if f.tries != 2 {
-		t.Errorf("wrong kept codes counted %d, want 2", f.tries)
+	if f.tries != 1 {
+		t.Errorf("wrong kept codes counted %d, want 1", f.tries)
+	}
+	// A network over its day: a kept code is not read, says why, and stays kept (it may be a real one).
+	f.over = true
+	req := httptest.NewRequest(http.MethodGet, "/v1/bag", nil)
+	req.Header.Set(CodeHeader, "WELCOME10")
+	if b := h.withCode(req, Bag{SubtotalPaise: 100}); b.CodeProblem != codes.WordsTooMany || !b.CodeKeep || b.CodeTried != "WELCOME10" || b.TotalPaise != 100 {
+		t.Errorf("over the day: %+v", b)
 	}
 }

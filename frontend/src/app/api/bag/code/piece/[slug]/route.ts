@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 
-import { codeHeaders, REDEEM_COOKIE } from "@/lib/api/code";
+import { codeHeaders, dropCode, REDEEM_COOKIE } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -24,7 +24,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       cache: "no-store",
     });
     // Anything but an answer shows the plain prices: the code still applies in the bag.
-    return NextResponse.json(res.ok ? await res.json() : NONE, { headers: NO_STORE });
+    if (!res.ok) return NextResponse.json(NONE, { headers: NO_STORE });
+    const answer = (await res.json()) as { known?: unknown };
+    // A kept code that is no longer a code is forgotten, so it stops counting as a wrong try.
+    if (answer?.known === false) dropCode(await cookies());
+    return NextResponse.json(answer, { headers: NO_STORE });
   } catch {
     return NextResponse.json(NONE, { headers: NO_STORE });
   }

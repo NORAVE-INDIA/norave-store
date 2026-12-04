@@ -167,3 +167,17 @@ func Refusal(c Code, lines []Piece, now time.Time, rupees func(int64) string) st
 	}
 	return ""
 }
+
+// Apply is a code on some pieces, the one rule the bag and checkout share: each piece's saving and the total, or, in
+// the shopper's words, why it gives nothing here (dates, the minimum bag, nothing covered, a saving that rounds to
+// nothing). Uses and first order are checked under a lock at Pay.
+func Apply(c Code, pieces []Piece, now time.Time, rupees func(int64) string) ([]int64, int64, string) {
+	if why := Refusal(c, pieces, now, rupees); why != "" {
+		return nil, 0, why
+	}
+	per, total := Savings(c, pieces)
+	if total == 0 { // a tiny price where the saving rounds to nothing: no use is taken for nothing
+		return nil, 0, WordsNotHere
+	}
+	return per, total, ""
+}
