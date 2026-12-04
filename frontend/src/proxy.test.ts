@@ -98,6 +98,20 @@ describe("proxy and links with a redeem code (Phase 7)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("leaves Google's sign in return alone: its ?code= is never a redeem code", async () => {
+    const res = await run("/auth/google/callback?code=4%2F0AbCdEf&state=xyz");
+    expect(res.status).not.toBe(307);
+    expect(res.cookies.get("nv_redeem")).toBeUndefined();
+  });
+
+  it("never sends a code link to another site", async () => {
+    for (const path of ["https://store.example//evil.example/?code=WELCOME10", "https://store.example/%5Cevil.example/?code=WELCOME10"]) {
+      const res = await run(path);
+      expect(res.status).toBe(307);
+      expect(new URL(res.headers.get("location") ?? "").host).toBe("store.example");
+    }
+  });
+
   it("drops a code that cannot be one without keeping anything", async () => {
     const res = await run("/?code=%3Cscript%3E");
     expect(res.status).toBe(307);
