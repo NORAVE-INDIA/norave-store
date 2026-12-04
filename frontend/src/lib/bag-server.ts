@@ -97,8 +97,9 @@ export async function callBag(
   }
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 429) return bagFail(429, "RATE_LIMITED", "Too many changes. Please wait a moment.");
     const err = errorSchema.safeParse(json);
+    // A 429 with its own reason (too many codes today) says it; only the plain speed limit gets the general line.
+    if (res.status === 429 && (!err.success || err.data.error.code === "RATE_LIMITED")) return bagFail(429, "RATE_LIMITED", "Too many changes. Please wait a moment.");
     return err.success ? bagFail(res.status, err.data.error.code, err.data.error.message) : bagFail(503, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
   }
   const { key: made, account, ...bag } = (json ?? {}) as { key?: unknown; account?: unknown } & Record<string, unknown>;
