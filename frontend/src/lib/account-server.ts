@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { COOKIE, cookieBase, randomId, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
 import { PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
+import { codeHeaders, REDEEM_COOKIE } from "@/lib/api/code";
 import { ACCOUNT_COOKIE, ACCOUNT_MARK, ACCOUNT_S, CODE_COOKIE, CODE_COOKIE_PATH, FLOW_S, TOKEN } from "@/lib/api/account";
 import { BAG_COOKIE, BAG_MARK } from "@/lib/api/bag";
 import { joinGuestBag, keepBagMark } from "@/lib/bag-server";
@@ -18,8 +19,15 @@ const UNREACHABLE: AccountAnswer = { ok: false, status: 503, code: "UNAVAILABLE"
 
 /** What every account call carries: the origin lock, the shopper's address for the limits, and the session token from the HttpOnly cookie (never from the page). */
 async function accountHeaders(): Promise<Record<string, string>> {
-  const token = (await cookies()).get(ACCOUNT_COOKIE)?.value ?? "";
-  return { ...originHeaders(env.ORIGIN_SECRET), ...shopperHeaders(await headers()), ...(TOKEN.test(token) ? { "x-norave-session": token } : {}) };
+  const jar = await cookies();
+  const token = jar.get(ACCOUNT_COOKIE)?.value ?? "";
+  // The shopper's redeem code goes along, so checkout prices with it (Phase 7).
+  return {
+    ...originHeaders(env.ORIGIN_SECRET),
+    ...shopperHeaders(await headers()),
+    ...(TOKEN.test(token) ? { "x-norave-session": token } : {}),
+    ...codeHeaders(jar.get(REDEEM_COOKIE)?.value),
+  };
 }
 
 /**

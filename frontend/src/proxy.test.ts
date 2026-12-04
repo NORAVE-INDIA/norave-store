@@ -80,3 +80,25 @@ describe("proxy and the shopper's allowance", () => {
     expect((await ask(h))["x-norave-client-ip"]).toBeUndefined();
   });
 });
+
+describe("proxy and links with a redeem code (Phase 7)", () => {
+  it("keeps the code and lands on the same address without it, never kept in a cache or a referrer", async () => {
+    const res = await run("/collections/hats?code=welcome10&utm_source=ig");
+    expect(res.status).toBe(307);
+    const to = new URL(res.headers.get("location") ?? "");
+    expect(to.pathname).toBe("/collections/hats");
+    expect(to.searchParams.get("code")).toBeNull();
+    expect(to.searchParams.get("utm_source")).toBe("ig");
+    expect(res.cookies.get("nv_redeem")?.value).toBe("WELCOME10");
+    expect(res.cookies.get("nv_redeem")?.httpOnly).toBe(true);
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("drops a code that cannot be one without keeping anything", async () => {
+    const res = await run("/?code=%3Cscript%3E");
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location") ?? "").search).toBe("");
+    expect(res.cookies.get("nv_redeem")).toBeUndefined();
+  });
+});

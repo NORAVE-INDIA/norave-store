@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { cookieBase } from "@/lib/analytics/ids";
+import { cleanCode, CODE_S, REDEEM_COOKIE } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
@@ -82,6 +84,19 @@ export async function proxy(request: NextRequest) {
     return res;
   }
   const read = request.method === "GET" || request.method === "HEAD";
+  // A link with a redeem code (Phase 7): the code is kept for the bag and checkout, and the shopper lands on the same
+  // address without it, so links with codes are never indexed or passed on in a referrer. A code that cannot be one
+  // is simply dropped; whether it exists is said in the bag.
+  if (read && !OWN_PATHS.test(request.nextUrl.pathname) && request.nextUrl.searchParams.has("code")) {
+    const text = cleanCode(request.nextUrl.searchParams.get("code") ?? "");
+    const target = request.nextUrl.clone();
+    target.searchParams.delete("code");
+    const res = NextResponse.redirect(storeUrl(target.pathname + target.search, request), 307);
+    if (text) res.cookies.set(REDEEM_COOKIE, text, { ...cookieBase(), maxAge: CODE_S });
+    res.headers.set("cache-control", "no-store");
+    res.headers.set("referrer-policy", "no-referrer");
+    return res;
+  }
   if (read && !OWN_PATHS.test(request.nextUrl.pathname)) {
     const to = findRedirect(request.nextUrl.pathname, await redirects());
     if (to) {

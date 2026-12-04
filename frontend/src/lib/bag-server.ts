@@ -5,6 +5,7 @@ import { z } from "zod";
 import { COOKIE, cookieBase, VISIT_ID } from "@/lib/analytics/ids";
 import { ACCOUNT_COOKIE, TOKEN } from "@/lib/api/account";
 import { BAG_COOKIE, BAG_KEY, BAG_MARK, BAG_S } from "@/lib/api/bag";
+import { codeHeaders, REDEEM_COOKIE } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -19,13 +20,15 @@ export function keepBagMark(jar: Jar) {
 }
 
 /** What every bag call to the store carries: who sent it, the shopper's network, and the guest key and session. */
-function bagHeaders(from: Headers, key: string, session: string): Record<string, string> {
+function bagHeaders(from: Headers, key: string, session: string, code?: string): Record<string, string> {
   return {
     accept: "application/json",
     ...originHeaders(env.ORIGIN_SECRET),
     ...shopperHeaders(from),
     ...(BAG_KEY.test(key) ? { "x-norave-bag-key": key } : {}),
     ...(TOKEN.test(session) ? { "x-norave-session": session } : {}),
+    // The kept redeem code, so the bag shows its saving (Phase 7).
+    ...codeHeaders(code),
   };
 }
 
@@ -68,7 +71,14 @@ export function bagFail(status: number, code: string, message: string) {
  * bag's key comes back once and is kept in the cookie for 30 days; the page never sees it. Signed in, the bag is the
  * account's: the API joins any guest bag on this device to it, and the guest key is dropped here.
  */
-export async function callBag(request: NextRequest, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: Record<string, unknown>) {
+export async function callBag(
+  request: NextRequest,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: Record<string, unknown>,
+  /** Leaves the kept redeem code out (the shopper just took it away). */
+  withoutCode = false,
+) {
   const jar = await cookies();
   const key = jar.get(BAG_COOKIE)?.value ?? "";
   const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
@@ -77,7 +87,7 @@ export async function callBag(request: NextRequest, method: "GET" | "POST" | "PA
   try {
     res = await fetch(new URL(path, env.API_URL_INTERNAL), {
       method,
-      headers: { ...bagHeaders(request.headers, key, session), ...(body ? { "content-type": "application/json" } : {}) },
+      headers: { ...bagHeaders(request.headers, key, session, withoutCode ? undefined : jar.get(REDEEM_COOKIE)?.value), ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify({ ...body, visit: VISIT_ID.test(visit) ? visit : "" }) : undefined,
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
