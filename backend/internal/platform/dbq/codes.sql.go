@@ -123,6 +123,18 @@ func (q *Queries) CodeTargets(ctx context.Context, codeID pgtype.UUID) ([]CodeTa
 	return items, nil
 }
 
+const codeTriesToday = `-- name: CodeTriesToday :one
+SELECT count(*)::int FROM commerce.code_tries WHERE network = $1::text AND at > now() - interval '1 day'
+`
+
+// Wrong codes this network tried in the last day (the daily cap, 7b2).
+func (q *Queries) CodeTriesToday(ctx context.Context, network string) (int32, error) {
+	row := q.db.QueryRow(ctx, codeTriesToday, network)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const codeUses = `-- name: CodeUses :one
 SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered')
                           OR (NOT $1::bool AND o.status = 'pending_payment' AND o.hold_expires_at > now()
@@ -206,4 +218,26 @@ func (q *Queries) OrderedBefore(ctx context.Context, arg OrderedBeforeParams) (b
 	var ordered bool
 	err := row.Scan(&ordered)
 	return ordered, err
+}
+
+const pruneCodeTries = `-- name: PruneCodeTries :execrows
+DELETE FROM commerce.code_tries WHERE at < now() - interval '2 days'
+`
+
+// The hourly job: tries older than two days are no longer needed for the cap.
+func (q *Queries) PruneCodeTries(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneCodeTries)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const recordCodeTry = `-- name: RecordCodeTry :exec
+INSERT INTO commerce.code_tries (network) VALUES ($1::text)
+`
+
+func (q *Queries) RecordCodeTry(ctx context.Context, network string) error {
+	_, err := q.db.Exec(ctx, recordCodeTry, network)
+	return err
 }

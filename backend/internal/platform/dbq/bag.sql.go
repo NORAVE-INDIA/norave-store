@@ -274,7 +274,7 @@ func (q *Queries) InsertBag(ctx context.Context, arg InsertBagParams) (pgtype.UU
 }
 
 const listBagLines = `-- name: ListBagLines :many
-SELECT l.id, l.variant_id, l.quantity, l.price_paise_added,
+SELECT l.id, l.variant_id, l.quantity, l.price_paise_added, coalesce(p.id::text, '')::text AS product_id,
        coalesce(p.slug, '')::text AS slug, coalesce(p.name, '')::text AS name,
        CASE WHEN p.sell_state = 'preorder' AND b.product_id IS NULL THEN 'batch_closed'
             WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) AND b.held >= b.pieces THEN 'batch_full'
@@ -304,6 +304,7 @@ type ListBagLinesRow struct {
 	VariantID       pgtype.UUID `json:"variant_id"`
 	Quantity        int32       `json:"quantity"`
 	PricePaiseAdded int32       `json:"price_paise_added"`
+	ProductID       string      `json:"product_id"`
 	Slug            string      `json:"slug"`
 	Name            string      `json:"name"`
 	SellState       string      `json:"sell_state"`
@@ -337,6 +338,7 @@ func (q *Queries) ListBagLines(ctx context.Context, bagID pgtype.UUID) ([]ListBa
 			&i.VariantID,
 			&i.Quantity,
 			&i.PricePaiseAdded,
+			&i.ProductID,
 			&i.Slug,
 			&i.Name,
 			&i.SellState,

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
@@ -213,7 +214,7 @@ func (t pgTx) Lines(ctx context.Context, bag string) ([]Row, error) {
 	out := make([]Row, 0, len(rows))
 	for _, r := range rows {
 		row := Row{
-			ID: visits.FormatUUID(r.ID), VariantID: visits.FormatUUID(r.VariantID), Quantity: int(r.Quantity),
+			ID: visits.FormatUUID(r.ID), ProductID: r.ProductID, VariantID: visits.FormatUUID(r.VariantID), Quantity: int(r.Quantity),
 			PriceAdded: int64(r.PricePaiseAdded), Slug: r.Slug, Name: r.Name, SellState: r.SellState, Size: r.Size,
 			Colour: r.Colour, Price: r.PricePaise, MRP: r.MrpPaise, Available: int(r.Available),
 		}
@@ -269,4 +270,19 @@ func PruneBags(ctx context.Context, q interface {
 		return 0, fmt.Errorf("remove old bags: %w", err)
 	}
 	return n, nil
+}
+
+// FindCode is the active redeem code with this text (Phase 7).
+func (s PGStore) FindCode(ctx context.Context, text string) (codes.Code, bool, error) {
+	return codes.Find(ctx, dbq.New(s.Pool), text)
+}
+
+// TooManyTries says whether this network has used its wrong code tries for today.
+func (s PGStore) TooManyTries(ctx context.Context, network string) (bool, error) {
+	return codes.TooManyTries(ctx, dbq.New(s.Pool), network)
+}
+
+// NoteWrongTry keeps one wrong code try of this network.
+func (s PGStore) NoteWrongTry(ctx context.Context, network string) error {
+	return codes.NoteWrongTry(ctx, dbq.New(s.Pool), network)
 }

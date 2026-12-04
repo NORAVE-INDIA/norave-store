@@ -42,3 +42,14 @@ SELECT code_id, COALESCE(code, '')::text AS code, customer_id FROM commerce.orde
 SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only
 FROM catalog_public.discount_codes_v1
 WHERE id = sqlc.arg(id)::uuid;
+
+-- name: CodeTriesToday :one
+-- Wrong codes this network tried in the last day (the daily cap, 7b2).
+SELECT count(*)::int FROM commerce.code_tries WHERE network = sqlc.arg(network)::text AND at > now() - interval '1 day';
+
+-- name: RecordCodeTry :exec
+INSERT INTO commerce.code_tries (network) VALUES (sqlc.arg(network)::text);
+
+-- name: PruneCodeTries :execrows
+-- The hourly job: tries older than two days are no longer needed for the cap.
+DELETE FROM commerce.code_tries WHERE at < now() - interval '2 days';

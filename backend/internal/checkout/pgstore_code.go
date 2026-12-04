@@ -2,10 +2,8 @@ package checkout
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
@@ -15,64 +13,9 @@ import (
 // Redeem codes in the store's database (Phase 7, step 7b1): the active code by its text, and its uses counted from
 // orders under a lock on the code, at Pay and again when the payment arrives.
 
-func codeOf(id string, text, kind, appliesTo *string, value *int32, minOrder *int64, maxUses, perPerson *int32,
-	starts, ends pgtype.Timestamptz, firstOnly *bool) codes.Code {
-	c := codes.Code{ID: id, Text: deref(text), Kind: deref(kind), AppliesTo: deref(appliesTo), Products: map[string]bool{}, Variants: map[string]bool{}}
-	if value != nil {
-		c.Value = int64(*value)
-	}
-	if minOrder != nil {
-		c.MinOrderPaise = *minOrder
-	}
-	if maxUses != nil {
-		n := int(*maxUses)
-		c.MaxUses = &n
-	}
-	c.MaxPerPerson = 1
-	if perPerson != nil {
-		c.MaxPerPerson = int(*perPerson)
-	}
-	if starts.Valid {
-		t := starts.Time
-		c.StartsAt = &t
-	}
-	if ends.Valid {
-		t := ends.Time
-		c.EndsAt = &t
-	}
-	c.FirstOrderOnly = firstOnly != nil && *firstOnly
-	return c
-}
-
-func withTargets(ctx context.Context, q *dbq.Queries, c codes.Code) (codes.Code, error) {
-	if c.AppliesTo != "chosen" {
-		return c, nil
-	}
-	rows, err := q.CodeTargets(ctx, uid(c.ID))
-	if err != nil {
-		return codes.Code{}, fmt.Errorf("read what the code covers: %w", err)
-	}
-	for _, r := range rows {
-		if r.VariantID != "" {
-			c.Variants[r.VariantID] = true
-		} else {
-			c.Products[r.ProductID] = true
-		}
-	}
-	return c, nil
-}
-
 // FindCode is the active code with this text, with what it covers; false when there is none.
 func (s PGStore) FindCode(ctx context.Context, text string) (codes.Code, bool, error) {
-	r, err := s.q().CodeByText(ctx, text)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return codes.Code{}, false, nil
-	}
-	if err != nil {
-		return codes.Code{}, false, fmt.Errorf("read code: %w", err)
-	}
-	c, err := withTargets(ctx, s.q(), codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly))
-	return c, err == nil, err
+	return codes.Find(ctx, s.q(), text)
 }
 
 // checkCodeUses takes the code's lock and refuses a use over its limits, in the shopper's words. At Pay (paidOnly
@@ -114,13 +57,9 @@ func recheckCode(ctx context.Context, q *dbq.Queries, orderID pgtype.UUID) error
 	if !oc.CodeID.Valid {
 		return nil
 	}
-	r, err := q.CodeByID(ctx, oc.CodeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+	c, on, err := codes.ByID(ctx, q, oc.CodeID)
+	if err != nil || !on {
+		return err
 	}
-	if err != nil {
-		return fmt.Errorf("read the order's code: %w", err)
-	}
-	c := codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly)
 	return checkCodeUses(ctx, q, c, oc.CustomerID, orderID, true, false)
 }

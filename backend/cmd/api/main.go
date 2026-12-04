@@ -78,6 +78,7 @@ func run() error {
 	var counter *visits.Service
 	var joiner *people.Service
 	var bags *bag.Service
+	var bagCodes bag.CodeStore
 	var accounts *account.Service
 	var shop *checkout.Service
 	// Live updates (S12g): Mission Control's open screens are told of every order change, the sweeps' included.
@@ -108,6 +109,7 @@ func run() error {
 		counter = &visits.Service{Store: visits.PGStore{Pool: pool}, OwnHosts: ownHosts(cfg.PublicBaseURL)}
 		joiner = &people.Service{Store: people.PGStore{Pool: pool}}
 		bags = &bag.Service{Store: bag.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}}
+		bagCodes = bag.PGStore{Pool: pool}
 		accounts = &account.Service{Store: account.PGStore{Pool: pool},
 			Google:      &account.OIDC{Issuer: cfg.GoogleIssuer, RedirectURL: cfg.PublicBaseURL + "/auth/google/callback"},
 			DevKeys:     account.Keys{ClientID: cfg.GoogleDevClientID, ClientSecret: cfg.GoogleDevClientSecret},
@@ -232,7 +234,7 @@ func run() error {
 				people.Routes(r, &people.Handler{Service: joiner})
 			}
 			if bags != nil {
-				bag.Routes(r, &bag.Handler{Service: bags})
+				bag.Routes(r, &bag.Handler{Service: bags, Codes: bagCodes})
 			}
 			if accounts != nil {
 				account.Routes(r, &account.Handler{Service: accounts})

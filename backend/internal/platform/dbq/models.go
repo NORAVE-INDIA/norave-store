@@ -291,6 +291,12 @@ type CommerceCancelRequest struct {
 	Note        string             `json:"note"`
 }
 
+type CommerceCodeTry struct {
+	ID      int64              `json:"id"`
+	Network string             `json:"network"`
+	At      pgtype.Timestamptz `json:"at"`
+}
+
 type CommerceConsent struct {
 	ID         pgtype.UUID        `json:"id"`
 	CustomerID pgtype.UUID        `json:"customer_id"`
