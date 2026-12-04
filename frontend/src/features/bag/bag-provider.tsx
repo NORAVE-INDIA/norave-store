@@ -114,8 +114,12 @@ export function useBagActions() {
   // This change is still counted while its own answer is handled, so 1 means no other change is waiting.
   const last = () => client.isMutating({ mutationKey: BAG_CHANGE }) <= 1;
 
-  const done = (bag: Bag) => {
-    if (last()) client.setQueryData(BAG_QUERY, bag);
+  const done = async (bag: Bag) => {
+    if (last()) {
+      // A read that left before this change (one resumed when the connection came back) would draw the old bag over it.
+      await client.cancelQueries({ queryKey: BAG_QUERY });
+      client.setQueryData(BAG_QUERY, bag);
+    }
     setProblem("");
   };
   const showAtOnce = async (apply: (bag: Bag) => Bag) => {
@@ -135,8 +139,8 @@ export function useBagActions() {
       await settle();
       return send("POST", "/api/bag", { variant, quantity });
     },
-    onSuccess: (bag) => {
-      done(bag);
+    onSuccess: async (bag) => {
+      await done(bag);
       setOpen(true);
     },
   });
@@ -159,9 +163,11 @@ export function useBagActions() {
   // bag never draws over it. Its refusal is shown beside the code box by the caller, not at the top of the drawer.
   const code = useMutation({
     ...inTurn,
+    // Offline, the tap is answered at once ("could not be reached") instead of waiting silently for the connection.
+    networkMode: "always",
     mutationFn: ({ text }: { text: string }) => (text ? send("POST", "/api/bag/code", { code: text }) : send("DELETE", "/api/bag/code")),
-    onSuccess: (bag) => {
-      done(bag);
+    onSuccess: async (bag) => {
+      await done(bag);
       // The product page's code prices follow the new code, or go.
       void client.invalidateQueries({ queryKey: CODE_PRICES });
     },

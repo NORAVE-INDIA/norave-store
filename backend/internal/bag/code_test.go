@@ -74,7 +74,8 @@ func tryCodeOn(t *testing.T, f *fakeCodes, code string) (int, Bag) {
 	r := chi.NewRouter()
 	r.Post("/v1/bag/code", (&Handler{Service: &Service{}, Codes: f}).tryCode)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/bag/code", strings.NewReader(`{"code":"`+code+`"}`)))
+	// The body exactly as the website sends it: the code, and the visit it adds to every bag request.
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/bag/code", strings.NewReader(`{"code":"`+code+`","visit":""}`)))
 	var b Bag
 	_ = json.Unmarshal(rec.Body.Bytes(), &b)
 	return rec.Code, b

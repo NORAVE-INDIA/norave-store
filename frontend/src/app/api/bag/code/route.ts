@@ -26,6 +26,9 @@ export async function POST(request: NextRequest) {
     return bagFail(400, "BAD_REQUEST", "Something in that was not right.");
   }
   const res = await callBag(request, "POST", "/v1/bag/code", { code: typed });
+  // The minute's limit on codes (5) is said as what it is, not as a limit on bag changes.
+  if (res.status === 429 && (await res.clone().json().catch(() => null))?.error?.code === "RATE_LIMITED")
+    return bagFail(429, "RATE_LIMITED", "That is a lot of codes in a minute. Please wait a moment, then try again.");
   if (!res.ok) return res;
   const bag = (await res.clone().json().catch(() => null)) as { code_keep?: unknown } | null;
   const jar = await cookies();

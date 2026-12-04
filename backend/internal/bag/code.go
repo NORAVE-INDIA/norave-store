@@ -104,6 +104,8 @@ func (h *Handler) withCode(r *http.Request, b Bag) Bag {
 
 type codeBody struct {
 	Code string `json:"code" validate:"max=60"`
+	// Visit comes with every bag request from the website; a code try writes no event on it.
+	Visit string `json:"visit" validate:"max=40"`
 }
 
 // tryCode is a code typed in the bag or at checkout: the bag with it applied, or why it gives nothing. A wrong code

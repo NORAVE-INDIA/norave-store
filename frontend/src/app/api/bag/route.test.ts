@@ -152,6 +152,12 @@ describe("a kept redeem code", () => {
     expect(await res.json()).toEqual({ code: "", min_order_paise: 0, prices: {} });
   });
 
+  it("says the minute's limit on codes as a limit on codes", async () => {
+    api(429, { error: { code: "RATE_LIMITED", message: "Too many requests." } });
+    const res = await TRY_CODE(req("POST", "/api/bag/code", { code: "GUESS001" }));
+    expect((await res.json()).error.message).toBe("That is a lot of codes in a minute. Please wait a moment, then try again.");
+  });
+
   it("says the day's limit on wrong codes in its own words", async () => {
     api(429, { error: { code: "TOO_MANY_CODES", message: "Too many codes were tried from here today. Please try again tomorrow." } });
     const res = await TRY_CODE(req("POST", "/api/bag/code", { code: "GUESS001" }));
