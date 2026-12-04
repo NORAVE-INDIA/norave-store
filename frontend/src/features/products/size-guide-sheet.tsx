@@ -11,6 +11,8 @@ import { duration, ease } from "@/lib/motion";
 import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
+import { SizeFigure } from "./size-figure";
+import { figurePoints } from "./size-figures";
 import { type Chart, findFit, type Fit, inputMeasure, pairedUnits, readTyped, shownColumns, type Unit } from "./size-chart";
 
 const QUIET_LINK =
@@ -78,7 +80,7 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
 }
 
 type BodyProps = {
-  chart: Chart & { note: string };
+  chart: Chart & { note: string; kind: string };
   fitNote: string;
   guidePage: boolean;
   chosen: string | null;
@@ -95,6 +97,11 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
   const value = readTyped(typed);
   const fit = measure && value !== null ? findFit(chart, measure, value) : null;
   const columns = shownColumns(chart, unit);
+  // The measuring figure and the table point at each other: a dot lights its column, a column its dot.
+  const points = figurePoints(chart.kind, chart.columns);
+  const [active, setActive] = useState<string | null>(null);
+  const lit = new Set(points.find((p) => p.key === active)?.columns ?? []);
+  const pointOf = (ci: number) => points.find((p) => p.columns.includes(ci))?.key ?? null;
   const fitSize = fit ? chart.rows[fit.row][0] : null;
   const canPick = (s: string | null) => !!s && !!onPick && pickable.includes(s);
   // A typed measurement follows the switch: 57 cm becomes 22.4 in, never 57 in.
@@ -109,6 +116,13 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
           <span className={LABEL}>Fit</span>
           {fitNote}
         </p>
+      ) : null}
+
+      {points.length ? (
+        <div className="flex flex-col gap-3">
+          <span className={LABEL}>How to measure</span>
+          <SizeFigure kind={chart.kind} points={points} active={active} onActive={setActive} />
+        </div>
       ) : null}
 
       {measure ? (
@@ -135,7 +149,18 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
             <thead>
               <tr className="border-b border-foreground">
                 {columns.map((ci) => (
-                  <th key={ci} scope="col" className={cn(LABEL, "py-3 pr-5 text-left font-normal whitespace-nowrap", ci === 0 && "sticky left-0 z-10 bg-popover")}>
+                  <th
+                    key={ci}
+                    scope="col"
+                    onPointerEnter={(e) => e.pointerType === "mouse" && pointOf(ci) && setActive(pointOf(ci))}
+                    onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
+                    className={cn(
+                      LABEL,
+                      "py-3 pr-5 text-left font-normal whitespace-nowrap transition-colors duration-(--duration-base)",
+                      ci === 0 && "sticky left-0 z-10 bg-popover",
+                      lit.has(ci) && "text-foreground",
+                    )}
+                  >
                     {chart.columns[ci]}
                   </th>
                 ))}
@@ -146,6 +171,7 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
                 <ChartRow
                   key={ri}
                   cells={columns.map((ci) => r[ci] ?? "")}
+                  lit={columns.map((ci) => lit.has(ci))}
                   fits={fit?.row === ri}
                   chosen={r[0] === chosen}
                   pick={canPick(r[0]) ? () => onPick?.(r[0]) : undefined}
@@ -262,17 +288,17 @@ function UnitSwitch({ value, onChange }: { value: Unit; onChange: (u: Unit) => v
   );
 }
 
-type RowProps = { cells: string[]; fits: boolean; chosen: boolean; pick?: () => void };
+type RowProps = { cells: string[]; lit: boolean[]; fits: boolean; chosen: boolean; pick?: () => void };
 
 /** One size. The fitting size carries the house diamond; the size picked on the page is shaded; a size that can be picked picks on a tap. */
-function ChartRow({ cells, fits, chosen, pick }: RowProps) {
-  const shade = fits ? "bg-muted" : chosen ? "bg-muted/50" : "bg-popover";
+function ChartRow({ cells, lit, fits, chosen, pick }: RowProps) {
+  const shade = (i: number) => (fits ? "bg-muted" : lit[i] ? "bg-muted/70" : chosen ? "bg-muted/50" : "bg-popover");
   return (
     <tr className="border-b border-border last:border-b-0">
       {cells.map((cell, i) => (
         <td
           key={i}
-          className={cn("py-3 pr-5 whitespace-nowrap tabular-nums text-foreground transition-colors duration-(--duration-base)", shade, i === 0 && "sticky left-0 z-10")}
+          className={cn("py-3 pr-5 whitespace-nowrap tabular-nums text-foreground transition-colors duration-(--duration-base)", shade(i), i === 0 && "sticky left-0 z-10")}
         >
           {i === 0 ? <SizeCell size={cell} fits={fits} chosen={chosen} pick={pick} /> : cell}
         </td>
