@@ -12,7 +12,7 @@ JOIN commerce.customers c ON c.id = s.customer_id;
 -- The account's bag with today's price, stock and selling state, plus what an order line keeps: the SKU, the batch a
 -- Pre-order piece belongs to and the day it is promised by. The product's link and first picture show the piece on
 -- the checkout page, as in the bag.
-SELECT l.id, l.variant_id, l.quantity,
+SELECT l.id, l.variant_id, l.quantity, coalesce(p.id::text, '')::text AS product_id,
        coalesce(p.slug, '')::text AS slug, coalesce(p.name, '')::text AS name, coalesce(v.sku, '')::text AS sku,
        coalesce(v.size, '')::text AS size, coalesce(v.colour, '')::text AS colour,
        CASE WHEN p.sell_state = 'preorder' AND (b.product_id IS NULL OR NOT coalesce(b.taking, false)) THEN 'batch_closed'
@@ -49,11 +49,12 @@ WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.idempotency_key = sqlc.a
 
 -- name: InsertOrder :one
 INSERT INTO commerce.orders (
-    customer_id, email, subtotal_paise, shipping_paise, total_paise,
+    customer_id, email, subtotal_paise, shipping_paise, discount_paise, total_paise, code_id, code,
     ship_name, ship_phone, ship_line1, ship_line2, ship_landmark, ship_city, ship_state_code, ship_pincode, ship_note,
     gstin, pay_engine, pay_mode, is_test, idempotency_key, hold_expires_at)
 VALUES (
-    sqlc.arg(customer_id)::uuid, sqlc.arg(email)::text, sqlc.arg(subtotal_paise), 0, sqlc.arg(total_paise),
+    sqlc.arg(customer_id)::uuid, sqlc.arg(email)::text, sqlc.arg(subtotal_paise), 0, sqlc.arg(discount_paise), sqlc.arg(total_paise),
+    sqlc.narg(code_id)::uuid, sqlc.narg(code)::text,
     sqlc.arg(ship_name), sqlc.arg(ship_phone), sqlc.arg(ship_line1), sqlc.narg(ship_line2), sqlc.narg(ship_landmark),
     sqlc.arg(ship_city), sqlc.arg(ship_state_code), sqlc.arg(ship_pincode), sqlc.narg(ship_note),
     sqlc.narg(gstin), sqlc.arg(pay_engine), sqlc.arg(pay_mode), sqlc.arg(is_test), sqlc.arg(idempotency_key),
@@ -62,11 +63,11 @@ RETURNING id, number;
 
 -- name: InsertOrderLine :one
 INSERT INTO commerce.order_lines (
-    order_id, variant_id, product_name, sku, size, colour, unit_price_paise, quantity, line_total_paise,
+    order_id, variant_id, product_name, sku, size, colour, unit_price_paise, quantity, line_total_paise, discount_paise,
     batch_id, dispatch_by)
 VALUES (
     sqlc.arg(order_id), sqlc.arg(variant_id), sqlc.arg(product_name), sqlc.arg(sku), sqlc.arg(size),
-    sqlc.arg(colour), sqlc.arg(unit_price_paise), sqlc.arg(quantity), sqlc.arg(line_total_paise),
+    sqlc.arg(colour), sqlc.arg(unit_price_paise), sqlc.arg(quantity), sqlc.arg(line_total_paise), sqlc.arg(discount_paise),
     sqlc.narg(batch_id)::uuid, sqlc.narg(dispatch_by)::date)
 RETURNING id;
 

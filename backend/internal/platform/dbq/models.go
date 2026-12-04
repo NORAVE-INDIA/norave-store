@@ -94,6 +94,26 @@ type CatalogPublicCollectionsV1 struct {
 	CoverVariants  []byte      `json:"cover_variants"`
 }
 
+type CatalogPublicDiscountCodeTargetsV1 struct {
+	CodeID    pgtype.UUID `json:"code_id"`
+	ProductID pgtype.UUID `json:"product_id"`
+	VariantID pgtype.UUID `json:"variant_id"`
+}
+
+type CatalogPublicDiscountCodesV1 struct {
+	ID             pgtype.UUID        `json:"id"`
+	Code           *string            `json:"code"`
+	Kind           *string            `json:"kind"`
+	Value          *int32             `json:"value"`
+	AppliesTo      *string            `json:"applies_to"`
+	MinOrderPaise  *int64             `json:"min_order_paise"`
+	MaxUses        *int32             `json:"max_uses"`
+	MaxPerPerson   *int32             `json:"max_per_person"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	EndsAt         pgtype.Timestamptz `json:"ends_at"`
+	FirstOrderOnly *bool              `json:"first_order_only"`
+}
+
 type CatalogPublicLooksV1 struct {
 	ID       pgtype.UUID `json:"id"`
 	Position *int32      `json:"position"`
@@ -349,6 +369,12 @@ type CommerceEmailCode struct {
 	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
 }
 
+type CommerceForgetRequest struct {
+	ID      pgtype.UUID        `json:"id"`
+	Outcome string             `json:"outcome"`
+	At      pgtype.Timestamptz `json:"at"`
+}
+
 type CommerceInternalEvent struct {
 	EventID       pgtype.UUID        `json:"event_id"`
 	Event         string             `json:"event"`
@@ -413,6 +439,8 @@ type CommerceOrder struct {
 	IdempotencyKey *string            `json:"idempotency_key"`
 	HoldExpiresAt  pgtype.Timestamptz `json:"hold_expires_at"`
 	TrackUrl       *string            `json:"track_url"`
+	CodeID         pgtype.UUID        `json:"code_id"`
+	Code           *string            `json:"code"`
 }
 
 type CommerceOrderEmail struct {
@@ -450,6 +478,7 @@ type CommerceOrderLine struct {
 	BatchID        pgtype.UUID        `json:"batch_id"`
 	DispatchBy     pgtype.Date        `json:"dispatch_by"`
 	PieceNos       []int32            `json:"piece_nos"`
+	DiscountPaise  int64              `json:"discount_paise"`
 }
 
 type CommerceOrderTicket struct {

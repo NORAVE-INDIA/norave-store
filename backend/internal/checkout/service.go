@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
 )
 
@@ -133,6 +134,10 @@ type Store interface {
 	BagLines(ctx context.Context, customerID string) ([]BagLine, error)
 	// DeliveryWindow is the working days a Ready to ship piece takes to leave us.
 	DeliveryWindow(ctx context.Context) (DeliveryWindow, error)
+	// FindCode is the active redeem code with this text and what it covers; false when there is none (Phase 7).
+	FindCode(ctx context.Context, text string) (codes.Code, bool, error)
+	// PendingWithCode lists the shopper's own unpaid checkouts made with this code.
+	PendingWithCode(ctx context.Context, customerID, codeID string) ([]string, error)
 	OrderByKey(ctx context.Context, customerID, key string) (OrderRef, bool, error)
 	// CreateOrder writes the order, its lines and holds Ready to ship stock. Not enough stock is ErrBagChanged.
 	CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error)
@@ -282,7 +287,31 @@ type Summary struct {
 }
 
 // Start reads the bag as checkout will charge it and the saved addresses, and writes checkout_open on the visit.
-func (s *Service) Start(ctx context.Context, token, visit string) (Summary, error) {
+// planFor is the order the bag makes today with the shopper's code taken off (a code that gives nothing here leaves
+// the plan whole and says why).
+func (s *Service) planFor(ctx context.Context, lines []BagLine, w DeliveryWindow, typed string) (Plan, error) {
+	plan, err := PlanOf(lines, w, s.now())
+	if err != nil {
+		return Plan{}, err
+	}
+	text := codes.Clean(typed)
+	if typed != "" && text == "" {
+		ApplyCode(&plan, typed, codes.Code{}, false, s.now())
+		return plan, nil
+	}
+	if text == "" {
+		return plan, nil
+	}
+	c, found, err := s.Store.FindCode(ctx, text)
+	if err != nil {
+		return Plan{}, err
+	}
+	ApplyCode(&plan, text, c, found, s.now())
+	return plan, nil
+}
+
+// Start is the checkout page: the plan with the shopper's code, their addresses and the payments switch.
+func (s *Service) Start(ctx context.Context, token, visit, code string) (Summary, error) {
 	sh, hash, err := s.shopper(ctx, token)
 	if err != nil {
 		return Summary{}, err
@@ -295,7 +324,7 @@ func (s *Service) Start(ctx context.Context, token, visit string) (Summary, erro
 	if err != nil {
 		return Summary{}, err
 	}
-	plan, err := PlanOf(lines, w, s.now())
+	plan, err := s.planFor(ctx, lines, w, code)
 	if err != nil {
 		return Summary{}, err
 	}
@@ -320,6 +349,8 @@ type PayRequest struct {
 	Total int64 `json:"total_paise" validate:"required,gt=0"`
 	// Visit is the shopper's visit, added by the website's server from its cookie, for the pay_start step.
 	Visit string `json:"visit"`
+	// Code is the shopper's redeem code, from the website's server (CodeHeader), never the body.
+	Code string `json:"-"`
 }
 
 // Window is what the page needs to open the payment window.
@@ -391,12 +422,25 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	if err != nil {
 		return Window{}, err
 	}
-	plan, err := PlanOf(lines, dw, s.now())
+	plan, err := s.planFor(ctx, lines, dw, req.Code)
 	if err != nil {
 		return Window{}, err
 	}
 	if plan.TotalPaise != req.Total {
 		return Window{}, ErrBagChanged
+	}
+	// A shopper paying again with the same code lets their own older checkouts with it go first, so its own earlier
+	// try never counts as a use against them.
+	if plan.CodeRef != nil {
+		old, err := s.Store.PendingWithCode(ctx, sh.CustomerID, plan.CodeRef.ID)
+		if err != nil {
+			return Window{}, err
+		}
+		for _, id := range old {
+			if _, err := s.Store.CancelUnpaid(ctx, id, "The shopper paid again with the same code"); err != nil {
+				return Window{}, err
+			}
+		}
 	}
 	// Only now, with a Pay that will go ahead, is an older checkout let go for it.
 	if err := s.makeRoom(ctx, sh.CustomerID); err != nil {
