@@ -272,6 +272,16 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	if res, err := r.store.Delete(ctx, HashToken(tok), "someone-else@account.invalid"); err != nil || res != "wrong_email" {
 		t.Fatalf("delete with another email = %q, %v", res, err)
 	}
+	// Your sizes (Phase 4) go with the account: through the cascade here, and in delete_shopper for a person with
+	// orders, who is anonymised (checked on the function itself, as orders are never deleted from the dev database).
+	if err := r.store.SaveSize(ctx, got.CustomerID, "hats", "7 1/4"); err != nil {
+		t.Fatalf("save a size: %v", err)
+	}
+	var def string
+	if err := r.peer.QueryRow(ctx, `SELECT pg_get_functiondef('commerce.delete_shopper(bytea, text)'::regprocedure)`).Scan(&def); err != nil ||
+		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") {
+		t.Errorf("delete_shopper does not remove sizes when it anonymises: %v", err)
+	}
 	if res, err := r.store.Delete(ctx, HashToken(tok), "  "+strings.ToUpper(r.email("x"))+" "); err != nil || res != "deleted" {
 		t.Fatalf("delete = %q, %v", res, err)
 	}
@@ -281,6 +291,13 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	var left int
 	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_identities WHERE customer_id = $1`, got.CustomerID).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("Google sign ins left = %d, %v", left, err)
+	}
+	if sizes, err := r.store.ShopperSizes(ctx, got.CustomerID); err != nil || len(sizes) != 0 {
+		t.Fatalf("sizes left = %v, %v", sizes, err)
+	}
+	// Mission Control has no screen for sizes yet, so it cannot read them.
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_sizes`).Scan(&left); err == nil {
+		t.Error("Mission Control read the shoppers' sizes")
 	}
 }
 

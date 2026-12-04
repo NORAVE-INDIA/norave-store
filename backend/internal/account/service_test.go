@@ -27,12 +27,14 @@ type memStore struct {
 	events   []string
 	n        int
 	// Email codes and passwords (email_test.go).
-	codes     map[string]memCode    // by secret hash
-	sent      map[string]int        // codes sent per email
-	passwords map[string]string     // by email, lower case
-	wrong     map[string]int        // password tries per email
-	proved    map[string]bool       // by token hash: the inbox was just proved on this session
-	joins     map[string][]ListJoin // Notify me lists by person
+	codes     map[string]memCode           // by secret hash
+	sent      map[string]int               // codes sent per email
+	passwords map[string]string            // by email, lower case
+	wrong     map[string]int               // password tries per email
+	proved    map[string]bool              // by token hash: the inbox was just proved on this session
+	joins     map[string][]ListJoin        // Notify me lists by person
+	sizes     map[string]map[string]string // Your sizes by person, then kind (sizes_test.go)
+	choices   map[string][]string
 }
 
 func newMem() *memStore {

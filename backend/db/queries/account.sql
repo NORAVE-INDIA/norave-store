@@ -96,3 +96,20 @@ LIMIT 100;
 -- name: LeaveList :execrows
 -- S8b-3. Takes the signed in shopper off one list. Only their own join can go.
 DELETE FROM commerce.list_joins WHERE id = sqlc.arg(id)::uuid AND customer_id = sqlc.arg(customer_id)::uuid;
+
+-- name: ShopperSizes :many
+-- Phase 4, step 4b. The sizes the shopper keeps, one per kind of size chart.
+SELECT kind, size FROM commerce.customer_sizes WHERE customer_id = sqlc.arg(customer_id)::uuid ORDER BY kind;
+
+-- name: SaveShopperSize :exec
+INSERT INTO commerce.customer_sizes (customer_id, kind, size)
+VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(kind), sqlc.arg(size))
+ON CONFLICT (customer_id, kind) DO UPDATE SET size = EXCLUDED.size, updated_at = now();
+
+-- name: ForgetShopperSize :exec
+DELETE FROM commerce.customer_sizes WHERE customer_id = sqlc.arg(customer_id)::uuid AND kind = sqlc.arg(kind);
+
+-- name: SizeChartKinds :many
+-- The kinds and rows of the size charts live products show, for the sizes a shopper can pick per kind.
+SELECT chart_kind::text AS kind, chart_rows FROM catalog_public.product_fit_v1
+WHERE chart_kind IS NOT NULL AND chart_kind <> 'other';

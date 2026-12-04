@@ -55,6 +55,8 @@ func Routes(r chi.Router, h *Handler) {
 			r.Get("/devices", h.devices)
 			r.Get("/lists", h.lists)
 			r.Delete("/lists/{id}", h.leave)
+			r.Get("/sizes", h.sizes)
+			r.Put("/sizes", h.saveSize)
 			r.Post("/sign-out", h.signOut)
 			r.Post("/password", h.setPassword)
 		})
@@ -274,6 +276,36 @@ func (h *Handler) leave(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handler) sizes(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Service.Sizes(r.Context(), r.Header.Get(SessionHeader))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	noStore(w)
+	httpapi.JSON(w, http.StatusOK, out)
+}
+
+type sizeBody struct {
+	Kind string `json:"kind" validate:"required,max=20"`
+	Size string `json:"size" validate:"max=40"`
+}
+
+func (h *Handler) saveSize(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var in sizeBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Service.SaveSize(r.Context(), r.Header.Get(SessionHeader), in.Kind, in.Size)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	noStore(w)
+	httpapi.JSON(w, http.StatusOK, out)
+}
+
 func (h *Handler) signOut(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
 	var in signOutBody
@@ -322,6 +354,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.Error(w, r, http.StatusForbidden, "SIGN_IN_BLOCKED", "This account cannot sign in. Please write to us from the contact page.", nil)
 	case errors.Is(err, ErrEmailTaken):
 		httpapi.Error(w, r, http.StatusConflict, "EMAIL_TAKEN", "This email is already used by another Google account here. Please write to us from the contact page.", nil)
+	case errors.Is(err, ErrUnknownSize):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "UNKNOWN_SIZE", "That size is not in our size charts. Pick one from the list.", nil)
 	case errors.Is(err, ErrNotOnList):
 		httpapi.Error(w, r, http.StatusNotFound, "NOT_ON_LIST", "You are not on that list any more.", nil)
 	case errors.Is(err, ErrSignedOut):

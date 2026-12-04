@@ -306,6 +306,13 @@ type CommerceCustomerPassword struct {
 	SetAt      pgtype.Timestamptz `json:"set_at"`
 }
 
+type CommerceCustomerSize struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	Kind       string             `json:"kind"`
+	Size       string             `json:"size"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CommerceCustomerToken struct {
 	TokenHash  []byte             `json:"token_hash"`
 	CustomerID pgtype.UUID        `json:"customer_id"`

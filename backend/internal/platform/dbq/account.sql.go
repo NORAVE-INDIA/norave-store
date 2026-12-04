@@ -47,6 +47,20 @@ func (q *Queries) DropEmailCode(ctx context.Context, secretHash []byte) error {
 	return err
 }
 
+const forgetShopperSize = `-- name: ForgetShopperSize :exec
+DELETE FROM commerce.customer_sizes WHERE customer_id = $1::uuid AND kind = $2
+`
+
+type ForgetShopperSizeParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Kind       string      `json:"kind"`
+}
+
+func (q *Queries) ForgetShopperSize(ctx context.Context, arg ForgetShopperSizeParams) error {
+	_, err := q.db.Exec(ctx, forgetShopperSize, arg.CustomerID, arg.Kind)
+	return err
+}
+
 const getShopper = `-- name: GetShopper :one
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
        (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
@@ -176,6 +190,23 @@ func (q *Queries) PutEmailCode(ctx context.Context, arg PutEmailCodeParams) (boo
 	return send, err
 }
 
+const saveShopperSize = `-- name: SaveShopperSize :exec
+INSERT INTO commerce.customer_sizes (customer_id, kind, size)
+VALUES ($1::uuid, $2, $3)
+ON CONFLICT (customer_id, kind) DO UPDATE SET size = EXCLUDED.size, updated_at = now()
+`
+
+type SaveShopperSizeParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Kind       string      `json:"kind"`
+	Size       string      `json:"size"`
+}
+
+func (q *Queries) SaveShopperSize(ctx context.Context, arg SaveShopperSizeParams) error {
+	_, err := q.db.Exec(ctx, saveShopperSize, arg.CustomerID, arg.Kind, arg.Size)
+	return err
+}
+
 const sessionShopper = `-- name: SessionShopper :one
 SELECT s.customer_id::uuid AS customer_id, s.session_id::uuid AS session_id
 FROM commerce.session_shopper($1::bytea) AS s
@@ -286,6 +317,36 @@ func (q *Queries) ShopperLists(ctx context.Context, customerID pgtype.UUID) ([]S
 			&i.Slug,
 			&i.Name,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const shopperSizes = `-- name: ShopperSizes :many
+SELECT kind, size FROM commerce.customer_sizes WHERE customer_id = $1::uuid ORDER BY kind
+`
+
+type ShopperSizesRow struct {
+	Kind string `json:"kind"`
+	Size string `json:"size"`
+}
+
+// Phase 4, step 4b. The sizes the shopper keeps, one per kind of size chart.
+func (q *Queries) ShopperSizes(ctx context.Context, customerID pgtype.UUID) ([]ShopperSizesRow, error) {
+	rows, err := q.db.Query(ctx, shopperSizes, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShopperSizesRow{}
+	for rows.Next() {
+		var i ShopperSizesRow
+		if err := rows.Scan(&i.Kind, &i.Size); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -444,6 +505,37 @@ func (q *Queries) SignOut(ctx context.Context, arg SignOutParams) (int32, error)
 	var ended int32
 	err := row.Scan(&ended)
 	return ended, err
+}
+
+const sizeChartKinds = `-- name: SizeChartKinds :many
+SELECT chart_kind::text AS kind, chart_rows FROM catalog_public.product_fit_v1
+WHERE chart_kind IS NOT NULL AND chart_kind <> 'other'
+`
+
+type SizeChartKindsRow struct {
+	Kind      string `json:"kind"`
+	ChartRows []byte `json:"chart_rows"`
+}
+
+// The kinds and rows of the size charts live products show, for the sizes a shopper can pick per kind.
+func (q *Queries) SizeChartKinds(ctx context.Context) ([]SizeChartKindsRow, error) {
+	rows, err := q.db.Query(ctx, sizeChartKinds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SizeChartKindsRow{}
+	for rows.Next() {
+		var i SizeChartKindsRow
+		if err := rows.Scan(&i.Kind, &i.ChartRows); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const takeAuthFlow = `-- name: TakeAuthFlow :one

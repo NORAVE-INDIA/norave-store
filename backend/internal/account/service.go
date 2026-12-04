@@ -175,6 +175,11 @@ type Store interface {
 	SignInPassword(ctx context.Context, in PasswordSignInRow) (string, error)
 	SetPassword(ctx context.Context, tokenHash []byte, hash string) (string, error)
 	SignInState(ctx context.Context, tokenHash []byte) (SignInState, error)
+	// Your sizes (Phase 4, step 4b).
+	ShopperSizes(ctx context.Context, customerID string) (map[string]string, error)
+	SaveSize(ctx context.Context, customerID, kind, size string) error
+	ForgetSize(ctx context.Context, customerID, kind string) error
+	SizeChoices(ctx context.Context) (map[string][]string, error)
 }
 
 // KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.
