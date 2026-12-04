@@ -59,6 +59,8 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
   const line = stockLabel(stock, selected?.left) ?? "In stock";
   const state = product.sell_state;
   const sized = product.variants.some((v) => v.size !== "");
+  // Sizes the size guide may pick: every size, except sold out ones when the piece is bought from stock.
+  const pickableSizes = [...new Set(product.variants.filter((v) => v.size && (state !== "ready" || v.stock !== "sold_out")).map((v) => v.size))];
 
   const pick = (id: string) => {
     setSelectedId(id);
@@ -85,7 +87,18 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
           <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
           {product.fit_note ? <p className="text-sm text-muted-foreground">{product.fit_note}</p> : null}
           {product.size_chart ? (
-            <SizeGuideSheet product={product} guidePage={sizeGuide} />
+            <SizeGuideSheet
+              product={product}
+              guidePage={sizeGuide}
+              chosen={selected?.size ?? null}
+              pickable={pickableSizes}
+              onPick={(size) => {
+                // The same colour in the new size when there is one, else the first of that size.
+                const v =
+                  product.variants.find((x) => x.size === size && x.colour === (selected?.colour ?? "")) ?? product.variants.find((x) => x.size === size);
+                if (v) pick(v.id);
+              }}
+            />
           ) : sizeGuide && sized ? (
             <GuideLink href="/pages/size-guide">Size guide</GuideLink>
           ) : null}

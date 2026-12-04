@@ -1,32 +1,45 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import type { Product } from "@/lib/api/products";
 import { track } from "@/lib/analytics/track";
+import type { Product } from "@/lib/api/products";
+import { duration, ease } from "@/lib/motion";
 import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
+import { type Chart, findFit, type Fit, inputMeasure, pairedUnits, readTyped, shownColumns, type Unit } from "./size-chart";
+
 const QUIET_LINK =
   "tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground";
+const LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
+const SQUARE =
+  "min-h-11 min-w-11 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type Props = {
   product: Pick<Product, "slug" | "name" | "fit_note" | "size_chart">;
   /** A page called size-guide is published: the sheet ends with a link to it. */
   guidePage: boolean;
+  /** The size picked on the page, marked in the chart. */
+  chosen?: string | null;
+  /** Sizes that can be picked now; a row of one of them picks it and closes the sheet. */
+  pickable?: readonly string[];
+  onPick?: (size: string) => void;
 };
 
 /**
  * Size guide (Phase 4, step 4a): the product's size chart in a sheet, from the right on a computer and up from the
- * bottom on a phone, with its fit note and how to measure. It closes with Esc, the close button or a tap outside.
+ * bottom on a phone. A shopper types a measurement and the fitting size is marked (between two sizes, the larger),
+ * switches between cm and inches when the chart has both, and picks a size from the chart itself. It closes with Esc,
+ * the close button or a tap outside.
  */
-export function SizeGuideSheet({ product, guidePage }: Props) {
+export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [], onPick }: Props) {
   const [open, setOpen] = useState(false);
   const wide = useWide();
-  const chart = product.size_chart;
-  if (!chart) return null;
+  if (!product.size_chart) return null;
   return (
     <Sheet
       open={open}
@@ -38,59 +51,256 @@ export function SizeGuideSheet({ product, guidePage }: Props) {
       <button type="button" onClick={() => setOpen(true)} className={QUIET_LINK}>
         Size guide
       </button>
-      <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-lg" : "max-h-[85dvh]")}>
+      <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-lg" : "max-h-[88dvh]")}>
         <div className="border-b border-border px-6 pt-6 pb-5 pr-14">
           <SheetTitle className="font-luxe text-3xl font-light text-ink">Size guide</SheetTitle>
           <SheetDescription className="mt-1 text-sm text-muted-foreground">{product.name}</SheetDescription>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          {product.fit_note ? (
-            <p className="flex flex-col gap-1 text-base text-foreground">
-              <span className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Fit</span>
-              {product.fit_note}
-            </p>
-          ) : null}
-          <div className="relative overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  {chart.columns.map((c, i) => (
-                    <th
-                      key={i}
-                      scope="col"
-                      className={cn("tracking-label py-3 pr-4 text-left text-[0.7rem] font-normal whitespace-nowrap uppercase text-muted-foreground", i === 0 && "sticky left-0 bg-popover")}
-                    >
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {chart.rows.map((r, ri) => (
-                  <tr key={ri} className="border-b border-border last:border-b-0">
-                    {r.map((cell, ci) => (
-                      <td key={ci} className={cn("py-3 pr-4 whitespace-nowrap tabular-nums text-foreground", ci === 0 && "sticky left-0 bg-popover")}>
-                        {cell}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {chart.note ? (
-            <p className="flex flex-col gap-1 text-sm text-muted-foreground">
-              <span className="tracking-label text-[0.7rem] uppercase">How to measure</span>
-              {chart.note}
-            </p>
-          ) : null}
-          {guidePage ? (
-            <Link href="/pages/size-guide" onClick={() => setOpen(false)} className={QUIET_LINK}>
-              The full size guide
-            </Link>
-          ) : null}
-        </div>
+        <GuideBody
+          chart={product.size_chart}
+          fitNote={product.fit_note}
+          guidePage={guidePage}
+          chosen={chosen}
+          pickable={pickable}
+          onPick={
+            onPick
+              ? (size) => {
+                  onPick(size);
+                  setOpen(false);
+                }
+              : undefined
+          }
+          onLeave={() => setOpen(false)}
+        />
       </SheetContent>
     </Sheet>
+  );
+}
+
+type BodyProps = {
+  chart: Chart & { note: string };
+  fitNote: string;
+  guidePage: boolean;
+  chosen: string | null;
+  pickable: readonly string[];
+  onPick?: (size: string) => void;
+  onLeave: () => void;
+};
+
+function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeave }: BodyProps) {
+  const units = pairedUnits(chart);
+  const [unit, setUnit] = useState<Unit | null>(units[0] ?? null);
+  const [typed, setTyped] = useState("");
+  const measure = inputMeasure(chart, unit);
+  const value = readTyped(typed);
+  const fit = measure && value !== null ? findFit(chart, measure, value) : null;
+  const columns = shownColumns(chart, unit);
+  const fitSize = fit ? chart.rows[fit.row][0] : null;
+  const canPick = (s: string | null) => !!s && !!onPick && pickable.includes(s);
+  // A typed measurement follows the switch: 57 cm becomes 22.4 in, never 57 in.
+  const switchUnit = (next: Unit) => {
+    if (value !== null && unit && next !== unit) setTyped(String(Math.round((next === "in" ? value / 2.54 : value * 2.54) * 10) / 10));
+    setUnit(next);
+  };
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-6 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      {fitNote ? (
+        <p className="flex flex-col gap-1.5 text-base text-foreground">
+          <span className={LABEL}>Fit</span>
+          {fitNote}
+        </p>
+      ) : null}
+
+      {measure ? (
+        <FindSize
+          measure={measure.name}
+          unit={measure.unit}
+          typed={typed}
+          onType={setTyped}
+          fit={fit}
+          size={fitSize}
+          chosen={chosen}
+          canPick={canPick(fitSize)}
+          onPick={onPick}
+        />
+      ) : null}
+
+      <div className="flex flex-col gap-3">
+        <div className="flex items-end justify-between gap-4">
+          <span className={LABEL}>The chart</span>
+          {units.length ? <UnitSwitch value={unit ?? "cm"} onChange={switchUnit} /> : null}
+        </div>
+        <div className="relative overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-foreground">
+                {columns.map((ci) => (
+                  <th key={ci} scope="col" className={cn(LABEL, "py-3 pr-5 text-left font-normal whitespace-nowrap", ci === 0 && "sticky left-0 z-10 bg-popover")}>
+                    {chart.columns[ci]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {chart.rows.map((r, ri) => (
+                <ChartRow
+                  key={ri}
+                  cells={columns.map((ci) => r[ci] ?? "")}
+                  fits={fit?.row === ri}
+                  chosen={r[0] === chosen}
+                  pick={canPick(r[0]) ? () => onPick?.(r[0]) : undefined}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {chart.note ? <p className="text-sm text-muted-foreground">{chart.note}</p> : null}
+      </div>
+
+      {guidePage ? (
+        <Link href="/pages/size-guide" onClick={onLeave} className={QUIET_LINK}>
+          The full size guide
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+type FindProps = {
+  measure: string;
+  unit: Unit;
+  typed: string;
+  onType: (s: string) => void;
+  fit: Fit | null;
+  size: string | null;
+  chosen: string | null;
+  canPick: boolean;
+  onPick?: (size: string) => void;
+};
+
+/** Type a measurement; the size that fits is named and marked in the chart. */
+function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, onPick }: FindProps) {
+  const id = useId();
+  const reduce = useReducedMotion();
+  const word = unit === "cm" ? "cm" : "inches";
+  return (
+    <div className="flex flex-col gap-3 border-y border-border py-5">
+      <label htmlFor={id} className={LABEL}>
+        Find your size
+      </label>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex h-11 items-center border border-border-strong focus-within:border-foreground">
+          <input
+            id={id}
+            inputMode="decimal"
+            autoComplete="off"
+            value={typed}
+            placeholder={unit === "cm" ? "57" : "22.5"}
+            onChange={(e) => onType(e.target.value)}
+            aria-describedby={`${id}-said`}
+            className="h-full w-20 bg-transparent px-3 text-base tabular-nums text-foreground outline-none placeholder:text-muted-foreground"
+          />
+          <span className="pr-3 text-sm text-muted-foreground">{unit}</span>
+        </div>
+        <span className="text-sm text-muted-foreground">{`Your ${measure.toLowerCase()} in ${word}`}</span>
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        {fit && size ? (
+          <motion.div
+            key={size}
+            initial={reduce ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? undefined : { opacity: 0 }}
+            transition={{ duration: duration.fast, ease }}
+            className="flex flex-wrap items-center gap-x-4 gap-y-2"
+          >
+            <p id={`${id}-said`} aria-live="polite" className="text-base text-foreground">
+              {fitWords(fit, size)}
+            </p>
+            {canPick && size !== chosen ? (
+              <button type="button" onClick={() => onPick?.(size)} className={cn(SQUARE, "border-foreground bg-foreground text-background hover:opacity-90")}>
+                {`Choose ${size}`}
+              </button>
+            ) : size === chosen ? (
+              <span className={LABEL}>Chosen</span>
+            ) : null}
+          </motion.div>
+        ) : (
+          <p key="hint" id={`${id}-said`} className="text-sm text-muted-foreground">
+            {typed && readTyped(typed) === null ? "Type the number only, like 57 or 57.5." : "Measure with a soft tape, then type the number."}
+          </p>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function fitWords(fit: Fit, size: string): string {
+  if (fit.beyond === "small") return `Below the chart, so ${size}, the smallest.`;
+  if (fit.beyond === "large") return `Above the chart, so ${size}, the largest.`;
+  if (fit.between) return `Between two sizes, so ${size}, the larger.`;
+  return `Size ${size} fits.`;
+}
+
+/** cm or inches, when the chart gives both. */
+function UnitSwitch({ value, onChange }: { value: Unit; onChange: (u: Unit) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Measurements in" className="flex">
+      {(["cm", "in"] as const).map((u) => (
+        <button
+          key={u}
+          type="button"
+          role="radio"
+          aria-checked={value === u}
+          onClick={() => onChange(u)}
+          className={cn(SQUARE, "-ml-px first:ml-0", value === u ? "relative border-foreground bg-foreground text-background" : "border-border-strong text-foreground hover:border-foreground")}
+        >
+          {u}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type RowProps = { cells: string[]; fits: boolean; chosen: boolean; pick?: () => void };
+
+/** One size. The fitting size carries the house diamond; the size picked on the page is shaded; a size that can be picked picks on a tap. */
+function ChartRow({ cells, fits, chosen, pick }: RowProps) {
+  const shade = fits ? "bg-muted" : chosen ? "bg-muted/50" : "bg-popover";
+  return (
+    <tr className="border-b border-border last:border-b-0">
+      {cells.map((cell, i) => (
+        <td
+          key={i}
+          className={cn("py-3 pr-5 whitespace-nowrap tabular-nums text-foreground transition-colors duration-(--duration-base)", shade, i === 0 && "sticky left-0 z-10")}
+        >
+          {i === 0 ? <SizeCell size={cell} fits={fits} chosen={chosen} pick={pick} /> : cell}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+function SizeCell({ size, fits, chosen, pick }: { size: string; fits: boolean; chosen: boolean; pick?: () => void }) {
+  const mark = <span aria-hidden className={cn("ml-1 inline-block size-1.5 shrink-0 rotate-45", fits ? "bg-ink" : "bg-transparent")} />;
+  const label = chosen ? `${size}, chosen` : fits ? `${size}, fits you` : size;
+  if (!pick) {
+    return (
+      <span className="inline-flex items-center gap-3 font-medium" aria-label={label}>
+        {mark}
+        {size}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={pick}
+      aria-label={`Choose size ${label}`}
+      className="-my-3 inline-flex min-h-11 items-center gap-3 font-medium underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {mark}
+      {size}
+    </button>
   );
 }
