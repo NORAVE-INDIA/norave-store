@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -297,8 +298,21 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 		!strings.Contains(def, "offers_ok = false") || strings.Count(def, "INSERT INTO commerce.forget_requests") != 2 {
 		t.Errorf("delete_shopper does not remove sizes and saved pieces, end the offers yes, or note the request both ways: %v", err)
 	}
+	var asked time.Time
+	if err := r.peer.QueryRow(ctx, `SELECT now()`).Scan(&asked); err != nil {
+		t.Fatal(err)
+	}
 	if res, err := r.store.Delete(ctx, HashToken(tok), "  "+strings.ToUpper(r.email("x"))+" "); err != nil || res != "deleted" {
 		t.Fatalf("delete = %q, %v", res, err)
+	}
+	// Phase 6c: the request is noted, naming nobody, for Mission Control's dot; the store itself cannot read the note.
+	var noted int
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.forget_requests WHERE outcome = 'deleted' AND at >= $1`, asked).Scan(&noted); err != nil || noted < 1 {
+		t.Errorf("no forget request noted: %d, %v", noted, err)
+	}
+	var storeReads bool
+	if err := r.peer.QueryRow(ctx, `SELECT has_table_privilege('store_api', 'commerce.forget_requests', 'SELECT')`).Scan(&storeReads); err != nil || storeReads {
+		t.Errorf("the store can read the forget requests: %v, %v", storeReads, err)
 	}
 	if _, err := r.store.Shopper(ctx, got.CustomerID); !errors.Is(err, errNoSuchPerson) {
 		t.Fatalf("the person is still there: %v", err)
