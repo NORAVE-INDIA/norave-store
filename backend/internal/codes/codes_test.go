@@ -1,6 +1,7 @@
 package codes
 
 import (
+	"math/rand"
 	"strconv"
 	"testing"
 	"time"
@@ -96,6 +97,41 @@ func TestClean(t *testing.T) {
 	} {
 		if got := Clean(in); got != want {
 			t.Errorf("Clean(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestSavingsHoldOnRandomBags checks the money rules on many random bags (whole rupees, never below ₹1 a piece, the
+// lines add up, a flat code takes exactly what it can), with a fixed seed so a failure always repeats.
+func TestSavingsHoldOnRandomBags(t *testing.T) {
+	r := rand.New(rand.NewSource(1)) //nolint:gosec // a fixed seed for a test, not for anything secret
+	for it := 0; it < 200000; it++ {
+		var lines []Piece
+		for i := 0; i < 1+r.Intn(4); i++ {
+			u := int64(r.Intn(300000) + 1)
+			if r.Intn(3) == 0 {
+				u = int64(r.Intn(40)+1) * 100
+			}
+			lines = append(lines, Piece{ProductID: "p", VariantID: "v", UnitPaise: u, Quantity: 1 + r.Intn(10)})
+		}
+		c := Code{Kind: "percent", Value: int64(1+r.Intn(90)) * 100, AppliesTo: "all"}
+		if r.Intn(2) == 0 {
+			c = Code{Kind: "flat", Value: int64(1+r.Intn(5000)) * 100, AppliesTo: "all"}
+		}
+		per, total := Savings(c, lines)
+		var s, room int64
+		for i, p := range per {
+			s += p
+			room += most(lines[i])
+			if p < 0 || p%Rupee != 0 || p > most(lines[i]) {
+				t.Fatalf("line %d saves %d on %+v with %+v", i, p, lines[i], c)
+			}
+		}
+		if s != total {
+			t.Fatalf("lines %v add to %d, total %d", per, s, total)
+		}
+		if c.Kind == "flat" && total != min(c.Value, room) {
+			t.Fatalf("flat %d took %d of room %d on %+v", c.Value, total, room, lines)
 		}
 	}
 }

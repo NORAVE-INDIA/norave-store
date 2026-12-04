@@ -15,25 +15,24 @@ WHERE code_id = sqlc.arg(code_id)::uuid;
 SELECT pg_advisory_xact_lock(hashtextextended('code:' || sqlc.arg(code_id)::text, 0));
 
 -- name: CodeUses :one
--- A code's uses: its orders that are paid and not cancelled, returned or refunded, and those waiting for payment
--- while their hold lasts. Leaving one order out (except_order) counts the others, for the check when it is paid.
-SELECT count(*)::int AS total, count(*) FILTER (WHERE o.customer_id = sqlc.arg(customer_id)::uuid)::int AS mine
+-- A code's uses: its orders that are paid and not cancelled, returned or refunded, and (unless paid_only) other
+-- shoppers' checkouts waiting for payment while their hold lasts. The shopper's own unpaid tries never count against
+-- them, so trying again is never refused; mine counts only their paid orders. Leaving one order out (except_order)
+-- counts the others, for the check when it is paid, which counts paid orders only: an unpaid one has no claim yet.
+SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered')
+                          OR (NOT sqlc.arg(paid_only)::bool AND o.status = 'pending_payment' AND o.hold_expires_at > now()
+                              AND o.customer_id IS DISTINCT FROM sqlc.arg(customer_id)::uuid))::int AS total,
+       count(*) FILTER (WHERE o.customer_id = sqlc.arg(customer_id)::uuid
+                          AND o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS mine
 FROM commerce.orders o
 WHERE o.code_id = sqlc.arg(code_id)::uuid
-  AND o.id IS DISTINCT FROM sqlc.narg(except_order)::uuid
-  AND (o.status IN ('paid', 'packed', 'shipped', 'delivered')
-       OR (o.status = 'pending_payment' AND o.hold_expires_at > now()));
+  AND o.id IS DISTINCT FROM sqlc.narg(except_order)::uuid;
 
 -- name: OrderedBefore :one
 -- First order only: an order of this person that was paid, whatever came of it after, other than this one.
 SELECT EXISTS (SELECT 1 FROM commerce.orders o
                WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.status NOT IN ('pending_payment', 'cancelled')
                  AND o.id IS DISTINCT FROM sqlc.narg(except_order)::uuid) AS ordered;
-
--- name: OwnPendingWithCode :many
--- The shopper's own unpaid checkouts with this code, let go before a new Pay so a second try is never refused.
-SELECT id FROM commerce.orders
-WHERE customer_id = sqlc.arg(customer_id)::uuid AND code_id = sqlc.arg(code_id)::uuid AND status = 'pending_payment';
 
 -- name: OrderCode :one
 SELECT code_id, COALESCE(code, '')::text AS code, customer_id FROM commerce.orders WHERE id = sqlc.arg(id)::uuid;

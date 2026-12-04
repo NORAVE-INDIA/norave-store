@@ -136,8 +136,6 @@ type Store interface {
 	DeliveryWindow(ctx context.Context) (DeliveryWindow, error)
 	// FindCode is the active redeem code with this text and what it covers; false when there is none (Phase 7).
 	FindCode(ctx context.Context, text string) (codes.Code, bool, error)
-	// PendingWithCode lists the shopper's own unpaid checkouts made with this code.
-	PendingWithCode(ctx context.Context, customerID, codeID string) ([]string, error)
 	OrderByKey(ctx context.Context, customerID, key string) (OrderRef, bool, error)
 	// CreateOrder writes the order, its lines and holds Ready to ship stock. Not enough stock is ErrBagChanged.
 	CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error)
@@ -296,7 +294,12 @@ func (s *Service) planFor(ctx context.Context, lines []BagLine, w DeliveryWindow
 	}
 	text := codes.Clean(typed)
 	if typed != "" && text == "" {
-		ApplyCode(&plan, typed, codes.Code{}, false, s.now())
+		// Never echo back more than a code could be.
+		shown := []rune(typed)
+		if len(shown) > 24 {
+			shown = shown[:24]
+		}
+		ApplyCode(&plan, string(shown), codes.Code{}, false, s.now())
 		return plan, nil
 	}
 	if text == "" {
@@ -428,19 +431,6 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	}
 	if plan.TotalPaise != req.Total {
 		return Window{}, ErrBagChanged
-	}
-	// A shopper paying again with the same code lets their own older checkouts with it go first, so its own earlier
-	// try never counts as a use against them.
-	if plan.CodeRef != nil {
-		old, err := s.Store.PendingWithCode(ctx, sh.CustomerID, plan.CodeRef.ID)
-		if err != nil {
-			return Window{}, err
-		}
-		for _, id := range old {
-			if _, err := s.Store.CancelUnpaid(ctx, id, "The shopper paid again with the same code"); err != nil {
-				return Window{}, err
-			}
-		}
 	}
 	// Only now, with a Pay that will go ahead, is an older checkout let go for it.
 	if err := s.makeRoom(ctx, sh.CustomerID); err != nil {

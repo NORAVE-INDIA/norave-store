@@ -75,26 +75,14 @@ func (s PGStore) FindCode(ctx context.Context, text string) (codes.Code, bool, e
 	return c, err == nil, err
 }
 
-// PendingWithCode lists the shopper's own unpaid checkouts made with this code.
-func (s PGStore) PendingWithCode(ctx context.Context, customerID, codeID string) ([]string, error) {
-	rows, err := s.q().OwnPendingWithCode(ctx, dbq.OwnPendingWithCodeParams{CustomerID: uid(customerID), CodeID: uid(codeID)})
-	if err != nil {
-		return nil, fmt.Errorf("read checkouts with the code: %w", err)
-	}
-	out := make([]string, 0, len(rows))
-	for _, id := range rows {
-		out = append(out, idOf(id))
-	}
-	return out, nil
-}
-
-// checkCodeUses takes the code's lock and refuses a use over its limits, in the shopper's words. except leaves out the
-// order being paid (the check when its payment arrives); firstOnly checks the first order rule too.
-func checkCodeUses(ctx context.Context, q *dbq.Queries, c codes.Code, customerID, except pgtype.UUID, firstOnly bool) error {
+// checkCodeUses takes the code's lock and refuses a use over its limits, in the shopper's words. At Pay (paidOnly
+// false) other shoppers' open checkouts count too, so a code is never handed out past its limit; when a payment
+// arrives (paidOnly true, except the order being paid) only paid orders do. firstOnly checks the first order rule.
+func checkCodeUses(ctx context.Context, q *dbq.Queries, c codes.Code, customerID, except pgtype.UUID, paidOnly, firstOnly bool) error {
 	if err := q.LockCode(ctx, c.ID); err != nil {
 		return fmt.Errorf("lock code: %w", err)
 	}
-	n, err := q.CodeUses(ctx, dbq.CodeUsesParams{CodeID: uid(c.ID), CustomerID: customerID, ExceptOrder: except})
+	n, err := q.CodeUses(ctx, dbq.CodeUsesParams{CodeID: uid(c.ID), CustomerID: customerID, ExceptOrder: except, PaidOnly: paidOnly})
 	if err != nil {
 		return fmt.Errorf("count code uses: %w", err)
 	}
@@ -134,5 +122,5 @@ func recheckCode(ctx context.Context, q *dbq.Queries, orderID pgtype.UUID) error
 		return fmt.Errorf("read the order's code: %w", err)
 	}
 	c := codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly)
-	return checkCodeUses(ctx, q, c, oc.CustomerID, orderID, false)
+	return checkCodeUses(ctx, q, c, oc.CustomerID, orderID, true, false)
 }

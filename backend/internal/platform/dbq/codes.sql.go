@@ -124,15 +124,18 @@ func (q *Queries) CodeTargets(ctx context.Context, codeID pgtype.UUID) ([]CodeTa
 }
 
 const codeUses = `-- name: CodeUses :one
-SELECT count(*)::int AS total, count(*) FILTER (WHERE o.customer_id = $1::uuid)::int AS mine
+SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered')
+                          OR (NOT $1::bool AND o.status = 'pending_payment' AND o.hold_expires_at > now()
+                              AND o.customer_id IS DISTINCT FROM $2::uuid))::int AS total,
+       count(*) FILTER (WHERE o.customer_id = $2::uuid
+                          AND o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS mine
 FROM commerce.orders o
-WHERE o.code_id = $2::uuid
-  AND o.id IS DISTINCT FROM $3::uuid
-  AND (o.status IN ('paid', 'packed', 'shipped', 'delivered')
-       OR (o.status = 'pending_payment' AND o.hold_expires_at > now()))
+WHERE o.code_id = $3::uuid
+  AND o.id IS DISTINCT FROM $4::uuid
 `
 
 type CodeUsesParams struct {
+	PaidOnly    bool        `json:"paid_only"`
 	CustomerID  pgtype.UUID `json:"customer_id"`
 	CodeID      pgtype.UUID `json:"code_id"`
 	ExceptOrder pgtype.UUID `json:"except_order"`
@@ -143,10 +146,17 @@ type CodeUsesRow struct {
 	Mine  int32 `json:"mine"`
 }
 
-// A code's uses: its orders that are paid and not cancelled, returned or refunded, and those waiting for payment
-// while their hold lasts. Leaving one order out (except_order) counts the others, for the check when it is paid.
+// A code's uses: its orders that are paid and not cancelled, returned or refunded, and (unless paid_only) other
+// shoppers' checkouts waiting for payment while their hold lasts. The shopper's own unpaid tries never count against
+// them, so trying again is never refused; mine counts only their paid orders. Leaving one order out (except_order)
+// counts the others, for the check when it is paid, which counts paid orders only: an unpaid one has no claim yet.
 func (q *Queries) CodeUses(ctx context.Context, arg CodeUsesParams) (CodeUsesRow, error) {
-	row := q.db.QueryRow(ctx, codeUses, arg.CustomerID, arg.CodeID, arg.ExceptOrder)
+	row := q.db.QueryRow(ctx, codeUses,
+		arg.PaidOnly,
+		arg.CustomerID,
+		arg.CodeID,
+		arg.ExceptOrder,
+	)
 	var i CodeUsesRow
 	err := row.Scan(&i.Total, &i.Mine)
 	return i, err
@@ -196,35 +206,4 @@ func (q *Queries) OrderedBefore(ctx context.Context, arg OrderedBeforeParams) (b
 	var ordered bool
 	err := row.Scan(&ordered)
 	return ordered, err
-}
-
-const ownPendingWithCode = `-- name: OwnPendingWithCode :many
-SELECT id FROM commerce.orders
-WHERE customer_id = $1::uuid AND code_id = $2::uuid AND status = 'pending_payment'
-`
-
-type OwnPendingWithCodeParams struct {
-	CustomerID pgtype.UUID `json:"customer_id"`
-	CodeID     pgtype.UUID `json:"code_id"`
-}
-
-// The shopper's own unpaid checkouts with this code, let go before a new Pay so a second try is never refused.
-func (q *Queries) OwnPendingWithCode(ctx context.Context, arg OwnPendingWithCodeParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, ownPendingWithCode, arg.CustomerID, arg.CodeID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []pgtype.UUID{}
-	for rows.Next() {
-		var id pgtype.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

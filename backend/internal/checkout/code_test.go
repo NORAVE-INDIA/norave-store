@@ -36,11 +36,10 @@ func TestStartWithCode(t *testing.T) {
 	}
 }
 
-// Pay charges the total with the code, and first lets go of the shopper's own older checkouts with that code.
+// Pay charges the total with the code.
 func TestPayWithCode(t *testing.T) {
 	ctx := context.Background()
 	f := withCode()
-	f.pendingCodes = []string{"older-checkout"}
 	req := PayRequest{AddressID: addrID, Key: payKey, Total: 135000, Code: "WELCOME10"}
 	if _, err := newService(f).Pay(ctx, "alice", req); err != nil {
 		t.Fatal(err)
@@ -48,8 +47,8 @@ func TestPayWithCode(t *testing.T) {
 	if o := f.orders[payKey]; o.Total != 135000 {
 		t.Errorf("order total %d, want ₹1,350", o.Total)
 	}
-	if len(f.cancelled) != 1 || f.cancelled[0] != "older-checkout" {
-		t.Errorf("older checkouts let go: %v", f.cancelled)
+	if len(f.cancelled) != 0 {
+		t.Errorf("Pay let checkouts go: %v", f.cancelled)
 	}
 	// The page showed the full price but the code now applies (or the other way round): the shopper sees the bag again.
 	g := withCode()

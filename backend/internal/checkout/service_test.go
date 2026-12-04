@@ -26,18 +26,17 @@ const (
 
 // fakeStore keeps one shopper's world in memory.
 type fakeStore struct {
-	codes        map[string]codes.Code // active redeem codes by text
-	pendingCodes []string              // the shopper's unpaid checkouts with a code
-	hadRefund    bool                  // the order had a refund before (one that failed), so a new one is not its first
-	bag          []BagLine
-	orders       map[string]OrderRef // by key
-	payments     map[string]*fakePay // by provider order id
-	refunds      map[string]RefundRow
-	cancelled    []string
-	events       map[string]bool
-	paidSay      PaidResult
-	stale        []string
-	holds        []OpenHold
+	codes     map[string]codes.Code // active redeem codes by text
+	hadRefund bool                  // the order had a refund before (one that failed), so a new one is not its first
+	bag       []BagLine
+	orders    map[string]OrderRef // by key
+	payments  map[string]*fakePay // by provider order id
+	refunds   map[string]RefundRow
+	cancelled []string
+	events    map[string]bool
+	paidSay   PaidResult
+	stale     []string
+	holds     []OpenHold
 	// keep lists checkouts CancelUnpaid cannot let go (money arriving for them).
 	keep map[string]bool
 	// gone lists checkouts another request let go a moment ago: CancelUnpaid finds them no longer open.
@@ -85,9 +84,6 @@ func (f *fakeStore) BagLines(context.Context, string) ([]BagLine, error)   { ret
 func (f *fakeStore) FindCode(_ context.Context, text string) (codes.Code, bool, error) {
 	c, ok := f.codes[text]
 	return c, ok, nil
-}
-func (f *fakeStore) PendingWithCode(context.Context, string, string) ([]string, error) {
-	return f.pendingCodes, nil
 }
 func (f *fakeStore) DeliveryWindow(context.Context) (DeliveryWindow, error) {
 	return DefaultWindow, nil

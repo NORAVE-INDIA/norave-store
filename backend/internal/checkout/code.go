@@ -46,6 +46,10 @@ func ApplyCode(p *Plan, typed string, c codes.Code, found bool, now time.Time) {
 		return
 	}
 	per, total := codes.Savings(c, pieces)
+	if total == 0 { // a tiny price where the saving rounds to nothing: no use is taken for nothing
+		p.CodeProblem = codes.WordsNotHere
+		return
+	}
 	for i := range p.Lines {
 		p.Lines[i].DiscountPaise = per[i]
 	}

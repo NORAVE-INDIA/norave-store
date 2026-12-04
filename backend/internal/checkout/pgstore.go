@@ -203,7 +203,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 		var codeText *string
 		if c := o.Plan.CodeRef; c != nil {
 			// Under the code's lock, so two shoppers never take its last use; the count includes this shopper's own.
-			if err := checkCodeUses(ctx, q, *c, uid(o.Shopper.CustomerID), pgtype.UUID{}, true); err != nil {
+			if err := checkCodeUses(ctx, q, *c, uid(o.Shopper.CustomerID), pgtype.UUID{}, false, true); err != nil {
 				return err
 			}
 			codeID, codeText = uid(c.ID), &c.Text
