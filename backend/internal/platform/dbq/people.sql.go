@@ -329,7 +329,9 @@ func (q *Queries) LinkCustomerVisitor(ctx context.Context, arg LinkCustomerVisit
 
 const markCustomerSignup = `-- name: MarkCustomerSignup :one
 WITH before AS (
-    SELECT c.signup_page IS NULL AS first FROM commerce.customers c WHERE c.id = $2::uuid FOR UPDATE
+    SELECT c.signup_page IS NULL AS first,
+           (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL))) AS was_yes
+    FROM commerce.customers c WHERE c.id = $2::uuid FOR UPDATE
 )
 UPDATE commerce.customers c
 SET contact_ok  = true,
@@ -337,7 +339,7 @@ SET contact_ok  = true,
     signup_at   = COALESCE(c.signup_at, now())
 FROM before
 WHERE c.id = $2::uuid
-RETURNING before.first::boolean AS first
+RETURNING before.first::boolean AS first, before.was_yes::boolean AS was_yes
 `
 
 type MarkCustomerSignupParams struct {
@@ -345,13 +347,19 @@ type MarkCustomerSignupParams struct {
 	ID   pgtype.UUID `json:"id"`
 }
 
+type MarkCustomerSignupRow struct {
+	First  bool `json:"first"`
+	WasYes bool `json:"was_yes"`
+}
+
 // A signup form's yes to every new batch. It agrees again (someone who once turned batch emails off and signs up now
-// means it); the first page and time stay. first is true when this was their first signup.
-func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) (bool, error) {
+// means it); the first page and time stay. first is true when this was their first signup. was_yes: they had already
+// said yes to every new batch (the account page's rule), so the signup is no new choice and gets no record (Phase 6a).
+func (q *Queries) MarkCustomerSignup(ctx context.Context, arg MarkCustomerSignupParams) (MarkCustomerSignupRow, error) {
 	row := q.db.QueryRow(ctx, markCustomerSignup, arg.Page, arg.ID)
-	var first bool
-	err := row.Scan(&first)
-	return first, err
+	var i MarkCustomerSignupRow
+	err := row.Scan(&i.First, &i.WasYes)
+	return i, err
 }
 
 const markJoinToldOK = `-- name: MarkJoinToldOK :exec

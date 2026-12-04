@@ -39,4 +39,23 @@ describe("Message choices", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not save that just now.");
     expect(batches).toBeChecked();
   });
+
+  it("ignores a second tap while saving and keeps the keyboard on the box", async () => {
+    const user = userEvent.setup();
+    let finish: (v: unknown) => void = () => {};
+    const fetchMock = vi.fn().mockReturnValue(new Promise((r) => (finish = r)));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MessageChoices batchEmails={false} offersEmails={false} />);
+    const offers = screen.getByLabelText(/Email me about offers/);
+    offers.focus();
+    await user.keyboard(" ");
+    await user.keyboard(" ");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(offers).toHaveAttribute("aria-busy", "true");
+    expect(offers).toHaveFocus();
+    finish({ ok: true, status: 200, json: async () => ({}) });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(offers).toBeChecked();
+    expect(offers).toHaveFocus();
+  });
 });

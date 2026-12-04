@@ -19,7 +19,7 @@ export function BatchEmailsBox({
   label: string;
   hint: string;
   name?: string;
-  /** While its save is on the way. */
+  /** While its save is on the way: taps are ignored, and the box keeps the keyboard focus (a disabled box drops it). */
   disabled?: boolean;
 }) {
   const id = useId();
@@ -30,10 +30,12 @@ export function BatchEmailsBox({
         name={name}
         type="checkbox"
         checked={checked}
-        disabled={disabled}
+        aria-disabled={disabled || undefined}
         aria-busy={disabled || undefined}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 size-5 shrink-0 accent-foreground disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        onChange={(e) => {
+          if (!disabled) onChange(e.target.checked);
+        }}
+        className="mt-0.5 size-5 shrink-0 accent-foreground aria-disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
       <label htmlFor={id} className="flex flex-col gap-1 text-base text-foreground">
         {label}

@@ -27,6 +27,9 @@ CREATE TABLE commerce.consents (
 CREATE INDEX consents_customer_idx ON commerce.consents (customer_id, at DESC);
 -- The Notify me and signup forms write their yes as the store; the account choices through update_shopper below.
 GRANT INSERT ON commerce.consents TO store_api;
+-- A record of what was agreed is only ever added to: the store cannot change or remove a row (it goes only with the
+-- person, through the foreign key).
+REVOKE UPDATE, DELETE, TRUNCATE ON commerce.consents FROM store_api;
 GRANT INSERT ON commerce.consents TO order_owner;
 GRANT SELECT (offers_ok, offers_ok_at) ON commerce.customers TO order_owner;
 GRANT UPDATE (offers_ok, offers_ok_at) ON commerce.customers TO order_owner;

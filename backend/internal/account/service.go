@@ -534,14 +534,25 @@ type Choice struct {
 	Place, Words    string
 }
 
-// check refuses a choice without its place and words, or two choices at once (the words belong to one box).
+// noWords stands in the choice record for a page opened before choices were recorded, which sends no place or words:
+// its tap still saves.
+const noWords = "The page did not send the words it showed."
+
+// check refuses two choices at once (the words belong to one box), an unknown place and words that are too long.
 func (c *Choice) check() bool {
 	if c.Batches == nil && c.Offers == nil {
 		return true
 	}
-	c.Words = strings.TrimSpace(c.Words)
+	// The database refuses a NUL in text, so one sent by a page would fail the save.
+	c.Words = strings.TrimSpace(strings.ReplaceAll(c.Words, "\x00", ""))
+	if c.Words == "" {
+		c.Words = noWords
+	}
+	if c.Place == "" {
+		c.Place = "account"
+	}
 	return (c.Batches == nil || c.Offers == nil) && (c.Place == "account" || c.Place == "welcome") &&
-		c.Words != "" && utf8.RuneCountInString(c.Words) <= 1000
+		utf8.RuneCountInString(c.Words) <= 1000
 }
 
 // Update changes the name and a message choice. A nil leaves that part as it is.

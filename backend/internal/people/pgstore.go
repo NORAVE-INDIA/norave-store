@@ -252,10 +252,10 @@ func listOpen(sellState string, taking bool) bool {
 	return sellState == "notify" || (sellState == "preorder" && !taking)
 }
 
-func (t pgTx) MarkSignup(ctx context.Context, personID, page string) (bool, error) {
-	first, err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page})
+func (t pgTx) MarkSignup(ctx context.Context, personID, page string) (first, wasYes bool, err error) {
+	r, err := t.q.MarkCustomerSignup(ctx, dbq.MarkCustomerSignupParams{ID: uid(personID), Page: page})
 	if err != nil {
-		return false, fmt.Errorf("save signup page: %w", err)
+		return false, false, fmt.Errorf("save signup page: %w", err)
 	}
-	return first, nil
+	return r.First, r.WasYes, nil
 }

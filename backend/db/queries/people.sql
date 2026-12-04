@@ -118,9 +118,12 @@ SELECT EXISTS (SELECT 1 FROM analytics.visits WHERE id = sqlc.arg(id)) AS known;
 
 -- name: MarkCustomerSignup :one
 -- A signup form's yes to every new batch. It agrees again (someone who once turned batch emails off and signs up now
--- means it); the first page and time stay. first is true when this was their first signup.
+-- means it); the first page and time stay. first is true when this was their first signup. was_yes: they had already
+-- said yes to every new batch (the account page's rule), so the signup is no new choice and gets no record (Phase 6a).
 WITH before AS (
-    SELECT c.signup_page IS NULL AS first FROM commerce.customers c WHERE c.id = sqlc.arg(id)::uuid FOR UPDATE
+    SELECT c.signup_page IS NULL AS first,
+           (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL))) AS was_yes
+    FROM commerce.customers c WHERE c.id = sqlc.arg(id)::uuid FOR UPDATE
 )
 UPDATE commerce.customers c
 SET contact_ok  = true,
@@ -128,7 +131,7 @@ SET contact_ok  = true,
     signup_at   = COALESCE(c.signup_at, now())
 FROM before
 WHERE c.id = sqlc.arg(id)::uuid
-RETURNING before.first::boolean AS first;
+RETURNING before.first::boolean AS first, before.was_yes::boolean AS was_yes;
 
 -- name: FindSignupPage :one
 -- A signup form's page: the home page, or a published page that is not hidden. Anything else is not a real page, so

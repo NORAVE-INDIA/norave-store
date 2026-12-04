@@ -16,18 +16,19 @@ import (
 // fakeStore is an in memory Store, so the rules and the handler run without a database. Closed lists, which the
 // database tests cannot make, are covered here.
 type fakeStore struct {
-	lists    map[string]List // kind/slug
-	people   map[string]Person
-	tokens   map[string]string // hash -> person id
-	joins    map[string]bool
-	events   []string
-	links    map[string]string
-	visits   map[string]bool
-	txCount  int
-	agreed   []string          // session hashes that agreed to emails about every batch
-	consents []string          // choice records: channel, place, words, list
-	toldOK   []string          // joins kept with a signed in shopper's yes to that list
-	signups  map[string]string // person id -> page
+	lists     map[string]List // kind/slug
+	people    map[string]Person
+	tokens    map[string]string // hash -> person id
+	joins     map[string]bool
+	events    []string
+	links     map[string]string
+	visits    map[string]bool
+	txCount   int
+	agreed    []string          // session hashes that agreed to emails about every batch
+	consents  []string          // choice records: channel, place, words, list
+	yesBefore map[string]bool   // people who had said yes to every new batch before a signup
+	toldOK    []string          // joins kept with a signed in shopper's yes to that list
+	signups   map[string]string // person id -> page
 }
 
 func newFake() *fakeStore {
@@ -80,15 +81,15 @@ func (f *fakeStore) PersonByID(_ context.Context, id string) (Person, bool, erro
 	}
 	return Person{}, false, nil
 }
-func (f *fakeStore) MarkSignup(_ context.Context, person, page string) (bool, error) {
+func (f *fakeStore) MarkSignup(_ context.Context, person, page string) (bool, bool, error) {
 	if f.signups == nil {
 		f.signups = map[string]string{}
 	}
 	if _, ok := f.signups[person]; ok {
-		return false, nil
+		return false, true, nil
 	}
 	f.signups[person] = page
-	return true, nil
+	return true, f.yesBefore[person], nil
 }
 func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, bool, error) {
 	p := Person{ID: "u" + c.Value}
@@ -438,12 +439,18 @@ func TestSignupForEveryBatch(t *testing.T) {
 	// Signed in: one tap agrees to every batch for the account and keeps the page.
 	f.people["acct"] = Person{ID: "u-acct", Email: "ranch@example.com"}
 	f.consents = nil
-	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Session: "good-session", Words: "Every batch"}); err != nil || len(f.agreed) != 1 || f.signups["u-acct"] != "home" {
-		t.Errorf("signed in signup: %v, agreed %v, signups %v", err, f.agreed, f.signups)
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Session: "good-session", Words: "Every batch"}); err != nil || f.signups["u-acct"] != "home" {
+		t.Errorf("signed in signup: %v, signups %v", err, f.signups)
 	}
-	// Recorded once, through the account's own choice (which records only a real change).
-	if len(f.consents) != 1 || f.consents[0] != "new_batches:Every batch" {
-		t.Errorf("signed in signup choice records = %q", f.consents)
+	// Recorded once, on the signup form, whether signed in or not (the account had not said yes before).
+	if len(f.consents) != 1 || f.consents[0] != "new_batches:signup:Every batch:" || len(f.agreed) != 0 {
+		t.Errorf("signed in signup choice records = %q, agreed %v", f.consents, f.agreed)
+	}
+	// Signing up again, or with a yes given before in the account, is no new choice: no second record.
+	f.consents, f.signups = nil, nil
+	f.yesBefore = map[string]bool{"u-acct": true}
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Session: "good-session", Words: "Every batch"}); err != nil || len(f.consents) != 0 {
+		t.Errorf("a signup after a yes: %v, records %q", err, f.consents)
 	}
 	// A page word that is not an address word, or a page that does not exist, is refused before anything is saved.
 	for _, page := range []string{"../home", "free-gift"} {

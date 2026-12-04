@@ -366,13 +366,18 @@ func TestChoiceCheck(t *testing.T) {
 		{"no choice", Choice{}, true},
 		{"batches with words", Choice{Batches: &on, Place: "account", Words: "w"}, true},
 		{"offers on the welcome", Choice{Offers: &on, Place: "welcome", Words: "w"}, true},
-		{"no words", Choice{Batches: &on, Place: "account", Words: "  "}, false},
+		{"an old page without place or words still saves", Choice{Batches: &on}, true},
+		{"only a NUL for words", Choice{Offers: &on, Place: "welcome", Words: "\x00"}, true},
 		{"words too long", Choice{Offers: &on, Place: "account", Words: long}, false},
 		{"unknown place", Choice{Offers: &on, Place: "notify", Words: "w"}, false},
 		{"two boxes at once", Choice{Batches: &on, Offers: &on, Place: "account", Words: "w"}, false},
 	} {
-		if got := tc.c.check(); got != tc.ok {
+		c := tc.c
+		if got := c.check(); got != tc.ok {
 			t.Errorf("%s: check = %v, want %v", tc.name, got, tc.ok)
+		}
+		if tc.ok && (c.Batches != nil || c.Offers != nil) && (c.Words == "" || c.Place == "" || strings.ContainsRune(c.Words, 0)) {
+			t.Errorf("%s: kept place %q, words %q", tc.name, c.Place, c.Words)
 		}
 	}
 }

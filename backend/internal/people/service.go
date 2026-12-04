@@ -66,7 +66,8 @@ type Request struct {
 const noWords = "The page did not send the words it showed."
 
 func wordsOr(w string) string {
-	if w = strings.TrimSpace(w); w != "" {
+	// The database refuses a NUL in text, so one sent by a page would fail the whole join.
+	if w = strings.TrimSpace(strings.ReplaceAll(w, "\x00", "")); w != "" {
 		return w
 	}
 	return noWords
@@ -122,9 +123,10 @@ type Tx interface {
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
-	// MarkSignup keeps a signup form's yes on the person: agreed to be contacted again, and the page, once. True when it
+	// MarkSignup keeps a signup form's yes on the person: agreed to be contacted again, and the page, once. wasYes says
+	// they had already said yes to every new batch before this signup. The first bool is true when it
 	// was their first signup.
-	MarkSignup(ctx context.Context, personID, page string) (bool, error)
+	MarkSignup(ctx context.Context, personID, page string) (first, wasYes bool, err error)
 	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
 	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
 	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
@@ -272,14 +274,10 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			if c, ok := ParseContact(p.Email); ok {
 				out.Contact = c.Masked()
 			}
-			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it,
-			// or signed up for every new batch.
-			if (req.BatchEmails || signup) && !p.ContactOK {
-				words := req.BoxWords
-				if signup {
-					words = req.Words
-				}
-				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session), wordsOr(words)); err != nil {
+			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked the
+			// box; a signup form says it below, for everyone alike.
+			if req.BatchEmails && !signup && !p.ContactOK {
+				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session), wordsOr(req.BoxWords)); err != nil {
 					return err
 				}
 			}
@@ -291,11 +289,12 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 		fresh := false
 		if signup {
 			if created || !hasTyped {
-				if fresh, err = tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
+				var wasYes bool
+				if fresh, wasYes, err = tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
 					return err
 				}
-				// A signed in shopper's yes was recorded above, only when it changed.
-				if account == "" {
+				// Recorded only when it is a new yes: signing up again, or after saying yes in the account, is none.
+				if !wasYes {
 					if err := tx.AddConsent(ctx, person.ID, "new_batches", "signup", wordsOr(req.Words), "", ""); err != nil {
 						return err
 					}
