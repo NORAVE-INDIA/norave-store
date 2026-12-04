@@ -509,6 +509,12 @@ type CommerceRefund struct {
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
 
+type CommerceSavedPiece struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	ProductID  pgtype.UUID        `json:"product_id"`
+	SavedAt    pgtype.Timestamptz `json:"saved_at"`
+}
+
 type CommerceShopperSession struct {
 	ID                pgtype.UUID        `json:"id"`
 	TokenHash         []byte             `json:"token_hash"`

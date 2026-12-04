@@ -57,6 +57,9 @@ func Routes(r chi.Router, h *Handler) {
 			r.Delete("/lists/{id}", h.leave)
 			r.Get("/sizes", h.sizes)
 			r.Put("/sizes", h.saveSize)
+			r.Get("/saved", h.saved)
+			r.Put("/saved/{slug}", h.savePiece(true))
+			r.Delete("/saved/{slug}", h.savePiece(false))
 			r.Post("/sign-out", h.signOut)
 			r.Post("/password", h.setPassword)
 		})
@@ -306,6 +309,28 @@ func (h *Handler) saveSize(w http.ResponseWriter, r *http.Request) {
 	httpapi.JSON(w, http.StatusOK, out)
 }
 
+func (h *Handler) saved(w http.ResponseWriter, r *http.Request) {
+	list, err := h.Service.Saved(r.Context(), r.Header.Get(SessionHeader))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	noStore(w)
+	httpapi.JSON(w, http.StatusOK, map[string]any{"pieces": list})
+}
+
+// savePiece keeps (on) or lets go of a saved piece, named by its web address.
+func (h *Handler) savePiece(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := h.Service.Save(r.Context(), r.Header.Get(SessionHeader), chi.URLParam(r, "slug"), on); err != nil {
+			fail(w, r, err)
+			return
+		}
+		noStore(w)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 func (h *Handler) signOut(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
 	var in signOutBody
@@ -354,6 +379,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.Error(w, r, http.StatusForbidden, "SIGN_IN_BLOCKED", "This account cannot sign in. Please write to us from the contact page.", nil)
 	case errors.Is(err, ErrEmailTaken):
 		httpapi.Error(w, r, http.StatusConflict, "EMAIL_TAKEN", "This email is already used by another Google account here. Please write to us from the contact page.", nil)
+	case errors.Is(err, ErrTooManySaved):
+		httpapi.Error(w, r, http.StatusConflict, "TOO_MANY_SAVED", "You can keep up to 200 saved pieces. Let one go to save another.", nil)
+	case errors.Is(err, ErrNoSuchPiece):
+		httpapi.Error(w, r, http.StatusNotFound, "NO_SUCH_PIECE", "That piece is not on the store just now.", nil)
 	case errors.Is(err, ErrUnknownSize):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "UNKNOWN_SIZE", "That size is not in our size charts. Pick one from the list.", nil)
 	case errors.Is(err, ErrNotOnList):

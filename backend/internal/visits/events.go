@@ -48,6 +48,7 @@ var allowed = map[string]map[string]propRule{
 	"search":          {"q": textProp, "results": intProp(100000)},
 	"size_pick":       {"slug": slugProp, "size": textProp, "colour": textProp},
 	"size_guide_open": {"slug": slugProp}, // the size chart sheet on a product page (Phase 4)
+	"saved_piece":     {"slug": slugProp}, // a signed in shopper saved a piece with the heart (Phase 4)
 	"photo_swipe":     {"slug": slugProp, "index": intProp(1000)},
 	"look_open":       {"look": textProp, "slug": slugProp},
 	"rail_open":       {"slug": slugProp},

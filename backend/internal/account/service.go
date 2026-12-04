@@ -20,7 +20,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/oauth2"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/catalog"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
 // Refusals the website turns into plain words.
@@ -180,6 +184,12 @@ type Store interface {
 	SaveSize(ctx context.Context, customerID, kind, size string) error
 	ForgetSize(ctx context.Context, customerID, kind string) error
 	SizeChoices(ctx context.Context) (map[string][]string, error)
+	// Saved pieces (Phase 4, step 4c).
+	SavedPieces(ctx context.Context, customerID string) ([]dbq.SavedPieceIDsRow, error)
+	CountSaved(ctx context.Context, customerID string) (int, error)
+	SaveProduct(ctx context.Context, customerID string, productID pgtype.UUID) error
+	Unsave(ctx context.Context, customerID string, productID pgtype.UUID) error
+	LiveProductID(ctx context.Context, slug string) (pgtype.UUID, error)
 }
 
 // KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.
@@ -197,6 +207,8 @@ type Service struct {
 	Mailer      Mailer    // tests only: sends instead of Resend, Gmail or the mail catcher
 	HTTP        *http.Client
 	Now         func() time.Time
+	// Cards reads live products as the store's cards, for Saved pieces (Phase 4); the catalog service's Cards.
+	Cards func(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]catalog.Card, error)
 }
 
 func (s *Service) now() time.Time {

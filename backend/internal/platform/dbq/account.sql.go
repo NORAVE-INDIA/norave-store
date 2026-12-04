@@ -22,6 +22,17 @@ func (q *Queries) ClearEndedSignIns(ctx context.Context) (int32, error) {
 	return cleared, err
 }
 
+const countSavedPieces = `-- name: CountSavedPieces :one
+SELECT count(*)::int FROM commerce.saved_pieces WHERE customer_id = $1::uuid
+`
+
+func (q *Queries) CountSavedPieces(ctx context.Context, customerID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countSavedPieces, customerID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteShopper = `-- name: DeleteShopper :one
 SELECT commerce.delete_shopper($1::bytea, $2::text)::text AS result
 `
@@ -112,6 +123,18 @@ func (q *Queries) LeaveList(ctx context.Context, arg LeaveListParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const liveProductIDBySlug = `-- name: LiveProductIDBySlug :one
+SELECT id FROM catalog_public.products_v1 WHERE slug = $1
+`
+
+// A live product's id by its web address; only a live piece can be saved.
+func (q *Queries) LiveProductIDBySlug(ctx context.Context, slug *string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, liveProductIDBySlug, slug)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const passwordTry = `-- name: PasswordTry :one
 SELECT coalesce(p.hash, '')::text AS hash, coalesce(p.recent_tries, 0)::int AS recent_tries
 FROM commerce.password_try($1::text, $2::text) AS p
@@ -190,6 +213,21 @@ func (q *Queries) PutEmailCode(ctx context.Context, arg PutEmailCodeParams) (boo
 	return send, err
 }
 
+const savePiece = `-- name: SavePiece :exec
+INSERT INTO commerce.saved_pieces (customer_id, product_id) VALUES ($1::uuid, $2::uuid)
+ON CONFLICT (customer_id, product_id) DO NOTHING
+`
+
+type SavePieceParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ProductID  pgtype.UUID `json:"product_id"`
+}
+
+func (q *Queries) SavePiece(ctx context.Context, arg SavePieceParams) error {
+	_, err := q.db.Exec(ctx, savePiece, arg.CustomerID, arg.ProductID)
+	return err
+}
+
 const saveShopperSize = `-- name: SaveShopperSize :exec
 INSERT INTO commerce.customer_sizes (customer_id, kind, size)
 VALUES ($1::uuid, $2, $3)
@@ -205,6 +243,36 @@ type SaveShopperSizeParams struct {
 func (q *Queries) SaveShopperSize(ctx context.Context, arg SaveShopperSizeParams) error {
 	_, err := q.db.Exec(ctx, saveShopperSize, arg.CustomerID, arg.Kind, arg.Size)
 	return err
+}
+
+const savedPieceIDs = `-- name: SavedPieceIDs :many
+SELECT product_id, saved_at FROM commerce.saved_pieces WHERE customer_id = $1::uuid ORDER BY saved_at DESC, product_id
+`
+
+type SavedPieceIDsRow struct {
+	ProductID pgtype.UUID        `json:"product_id"`
+	SavedAt   pgtype.Timestamptz `json:"saved_at"`
+}
+
+// Phase 4, step 4c. The shopper's saved pieces, newest first. The list shows only the live ones.
+func (q *Queries) SavedPieceIDs(ctx context.Context, customerID pgtype.UUID) ([]SavedPieceIDsRow, error) {
+	rows, err := q.db.Query(ctx, savedPieceIDs, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SavedPieceIDsRow{}
+	for rows.Next() {
+		var i SavedPieceIDsRow
+		if err := rows.Scan(&i.ProductID, &i.SavedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const sessionShopper = `-- name: SessionShopper :one
@@ -563,6 +631,20 @@ func (q *Queries) TakeAuthFlow(ctx context.Context, secretHash []byte) (TakeAuth
 		&i.NextPath,
 	)
 	return i, err
+}
+
+const unsavePiece = `-- name: UnsavePiece :exec
+DELETE FROM commerce.saved_pieces WHERE customer_id = $1::uuid AND product_id = $2::uuid
+`
+
+type UnsavePieceParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ProductID  pgtype.UUID `json:"product_id"`
+}
+
+func (q *Queries) UnsavePiece(ctx context.Context, arg UnsavePieceParams) error {
+	_, err := q.db.Exec(ctx, unsavePiece, arg.CustomerID, arg.ProductID)
+	return err
 }
 
 const updateShopper = `-- name: UpdateShopper :one

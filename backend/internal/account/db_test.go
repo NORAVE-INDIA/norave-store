@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
@@ -277,9 +278,22 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	if err := r.store.SaveSize(ctx, got.CustomerID, "hats", "7 1/4"); err != nil {
 		t.Fatalf("save a size: %v", err)
 	}
+	// Saved pieces (Phase 4, step 4c) go with the account too, the same two ways.
+	var live pgtype.UUID
+	if err := r.pool.QueryRow(ctx, `SELECT id FROM catalog_public.products_v1 LIMIT 1`).Scan(&live); err == nil {
+		if err := r.store.SaveProduct(ctx, got.CustomerID, live); err != nil {
+			t.Fatalf("save a piece: %v", err)
+		}
+		if err := r.store.SaveProduct(ctx, got.CustomerID, live); err != nil {
+			t.Fatalf("save the piece again: %v", err)
+		}
+		if n, err := r.store.CountSaved(ctx, got.CustomerID); err != nil || n != 1 {
+			t.Errorf("saving twice = %d rows, %v", n, err)
+		}
+	}
 	var def string
 	if err := r.peer.QueryRow(ctx, `SELECT pg_get_functiondef('commerce.delete_shopper(bytea, text)'::regprocedure)`).Scan(&def); err != nil ||
-		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") {
+		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") || !strings.Contains(def, "DELETE FROM commerce.saved_pieces") {
 		t.Errorf("delete_shopper does not remove sizes when it anonymises: %v", err)
 	}
 	if res, err := r.store.Delete(ctx, HashToken(tok), "  "+strings.ToUpper(r.email("x"))+" "); err != nil || res != "deleted" {
@@ -294,6 +308,13 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	}
 	if sizes, err := r.store.ShopperSizes(ctx, got.CustomerID); err != nil || len(sizes) != 0 {
 		t.Fatalf("sizes left = %v, %v", sizes, err)
+	}
+	if n, err := r.store.CountSaved(ctx, got.CustomerID); err != nil || n != 0 {
+		t.Fatalf("saved pieces left = %d, %v", n, err)
+	}
+	// Mission Control reads saves for the Saved column on Demand.
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.saved_pieces`).Scan(&left); err != nil {
+		t.Errorf("Mission Control cannot read saves for Demand: %v", err)
 	}
 	// Mission Control has no screen for sizes yet, so it cannot read them.
 	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_sizes`).Scan(&left); err == nil {

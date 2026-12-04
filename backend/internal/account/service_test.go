@@ -11,7 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/account/fakegoogle"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
 // memStore is a small stand-in for the database functions, enough to test the service's own rules. The real
@@ -35,6 +38,8 @@ type memStore struct {
 	joins     map[string][]ListJoin        // Notify me lists by person
 	sizes     map[string]map[string]string // Your sizes by person, then kind (sizes_test.go)
 	choices   map[string][]string
+	saved     map[string][]dbq.SavedPieceIDsRow // Saved pieces by person, newest first (saved_test.go)
+	live      map[string]pgtype.UUID            // live products by web address
 }
 
 func newMem() *memStore {

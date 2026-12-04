@@ -115,3 +115,21 @@ DELETE FROM commerce.customer_sizes WHERE customer_id = sqlc.arg(customer_id)::u
 SELECT chart_kind::text AS kind, chart_rows FROM catalog_public.product_fit_v1
 WHERE chart_kind IS NOT NULL AND chart_kind <> 'other'
 ORDER BY chart_kind, jsonb_array_length(chart_rows) DESC, id;
+
+-- name: SavedPieceIDs :many
+-- Phase 4, step 4c. The shopper's saved pieces, newest first. The list shows only the live ones.
+SELECT product_id, saved_at FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uuid ORDER BY saved_at DESC, product_id;
+
+-- name: CountSavedPieces :one
+SELECT count(*)::int FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uuid;
+
+-- name: SavePiece :exec
+INSERT INTO commerce.saved_pieces (customer_id, product_id) VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(product_id)::uuid)
+ON CONFLICT (customer_id, product_id) DO NOTHING;
+
+-- name: UnsavePiece :exec
+DELETE FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uuid AND product_id = sqlc.arg(product_id)::uuid;
+
+-- name: LiveProductIDBySlug :one
+-- A live product's id by its web address; only a live piece can be saved.
+SELECT id FROM catalog_public.products_v1 WHERE slug = sqlc.arg(slug);

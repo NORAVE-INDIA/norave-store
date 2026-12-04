@@ -111,7 +111,7 @@ func run() error {
 		accounts = &account.Service{Store: account.PGStore{Pool: pool},
 			Google:      &account.OIDC{Issuer: cfg.GoogleIssuer, RedirectURL: cfg.PublicBaseURL + "/auth/google/callback"},
 			DevKeys:     account.Keys{ClientID: cfg.GoogleDevClientID, ClientSecret: cfg.GoogleDevClientSecret},
-			DevMailAddr: cfg.DevMailAddr}
+			DevMailAddr: cfg.DevMailAddr, Cards: products.Cards}
 		// The bag and Notify me ask the account who a session belongs to: "" when signed out, so they act as a guest.
 		who := func(ctx context.Context, token string) (string, error) {
 			id, err := accounts.Who(ctx, token)
