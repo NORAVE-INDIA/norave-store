@@ -4,10 +4,13 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { LinePrice, savingWords } from "@/components/shared/line-price";
 import { Ornament } from "@/components/shared/ornament";
 import { ProductImage } from "@/components/shared/product-image";
 import type { PlanLine, Summary } from "@/lib/api/checkout";
 import { formatPrice } from "@/lib/format/price";
+
+import { CodeBox } from "../bag/code-box";
 
 type Plan = Summary["plan"];
 
@@ -31,11 +34,17 @@ function pieces(n: number): string {
   return n === 1 ? "1 piece" : `${n} pieces`;
 }
 
+/** The code box at checkout: the plan says which code applies, or which kept code gives nothing and why. */
+export function PlanCode({ plan, onCode, className }: { plan: Plan; onCode: () => void; className?: string }) {
+  return <CodeBox code={plan.code} tried={plan.code_tried} problem={plan.code_problem} onChanged={onCode} className={className} />;
+}
+
 /**
  * The order beside the steps: each piece with its photo, name (a link back to it), size, colour and promise, then
- * the subtotal, free delivery and the total, and the closing line from Mission Control.
+ * the code box (onCode reads the order again after a code change; the phone bar shows the box itself), the subtotal,
+ * a code's saving, free delivery and the total, and the closing line from Mission Control.
  */
-export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: string; headingId: string }) {
+export function OrderCard({ plan, closing, headingId, onCode }: { plan: Plan; closing: string; headingId: string; onCode?: () => void }) {
   return (
     <div className="flex flex-col bg-surface px-5 py-7 sm:px-8 sm:py-9">
       <h2 id={headingId} className="tracking-label flex items-center gap-3 text-xs uppercase text-muted-foreground">
@@ -62,7 +71,7 @@ export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: s
                 </p>
               ) : null}
             </div>
-            <span className="text-sm tabular-nums text-foreground">{formatPrice(l.total_paise)}</span>
+            <LinePrice total={l.total_paise} saving={l.discount_paise} className="text-sm text-foreground" />
           </li>
         ))}
       </ul>
@@ -71,11 +80,18 @@ export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: s
           {plan.left_out === 1 ? "One piece in your bag can no longer be ordered, so it is left out." : `${plan.left_out} pieces in your bag can no longer be ordered, so they are left out.`}
         </p>
       ) : null}
+      {onCode ? <PlanCode plan={plan} onCode={onCode} className="border-t border-border pt-4 pb-4" /> : null}
       <div className="flex flex-col gap-2 border-t border-border pt-5 text-sm text-muted-foreground">
         <p className="flex justify-between">
           <span>Subtotal</span>
           <span className="tabular-nums text-foreground">{formatPrice(plan.subtotal_paise)}</span>
         </p>
+        {plan.code && plan.discount_paise > 0 ? (
+          <p className="flex justify-between">
+            <span>Code {plan.code}</span>
+            <span className="tabular-nums text-foreground">{savingWords(plan.discount_paise)}</span>
+          </p>
+        ) : null}
         <p className="flex justify-between">
           <span>Delivery</span>
           <span className="text-foreground">Complimentary</span>
@@ -90,8 +106,11 @@ export function OrderCard({ plan, closing, headingId }: { plan: Plan; closing: s
   );
 }
 
-/** On a phone: a slim bar with small photos, the piece count and the total, that opens the full order. */
-export function OrderBar({ plan, closing }: { plan: Plan; closing: string }) {
+/**
+ * On a phone: a slim bar with small photos, the piece count and the total, that opens the full order; the code box
+ * sits under it, in sight without opening anything.
+ */
+export function OrderBar({ plan, closing, onCode }: { plan: Plan; closing: string; onCode: () => void }) {
   const [open, setOpen] = useState(false);
   const count = plan.lines.reduce((n, l) => n + l.quantity, 0);
   return (
@@ -115,6 +134,7 @@ export function OrderBar({ plan, closing }: { plan: Plan; closing: string }) {
           <span className="sr-only">{open ? "Hide your order" : "Show your order"}</span>
         </span>
       </button>
+      <PlanCode plan={plan} onCode={onCode} className="border-b border-border px-4 py-2" />
       {open ? (
         <div id="order-phone">
           <OrderCard plan={plan} closing={closing} headingId="order-phone-title" />

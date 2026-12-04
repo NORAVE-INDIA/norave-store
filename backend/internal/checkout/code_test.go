@@ -36,6 +36,19 @@ func TestStartWithCode(t *testing.T) {
 	}
 }
 
+// 7b2: a code this shopper may not use (used already, a first order only) is said when checkout opens, with the full
+// price, so Pay is never the first to say it.
+func TestStartCodeNotForThisShopper(t *testing.T) {
+	f := withCode()
+	f.codeRefused = codes.WordsYoursUsed
+	sum, err := newService(f).Start(context.Background(), "alice", "", "WELCOME10")
+	p := sum.Plan
+	if err != nil || p.Code != "" || p.CodeTried != "WELCOME10" || p.CodeProblem != codes.WordsYoursUsed ||
+		p.DiscountPaise != 0 || p.TotalPaise != p.SubtotalPaise || p.Lines[0].DiscountPaise != 0 || p.CodeRef != nil {
+		t.Fatalf("plan = %+v, %v", p, err)
+	}
+}
+
 // Pay charges the total with the code.
 func TestPayWithCode(t *testing.T) {
 	ctx := context.Background()

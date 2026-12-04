@@ -1,0 +1,151 @@
+"use client";
+
+import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
+import { useId, useRef, useState } from "react";
+
+import { FIELD, FIELD_LABEL, OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { duration, ease } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+import { useBagActions } from "./bag-provider";
+
+const TRY_AGAIN = "The code could not be checked just now. Please try again.";
+
+/**
+ * The redeem code box, the same in the bag and at checkout (Phase 7). One code at a time: the code that applies with
+ * Remove; a kept code that gives nothing yet, with why; or "Have a code?", which opens a field. A wrong code is said
+ * beside the field and nothing is kept. onChanged runs after every change the store took (checkout reads its order
+ * again), and the store's answer is the bag, so the drawer shows the new prices at once.
+ */
+export function CodeBox({ code, tried, problem, onChanged, className }: { code: string; tried: string; problem: string; onChanged?: () => void; className?: string }) {
+  const { code: change } = useBagActions();
+  const still = useReducedMotion();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  // A second tap in the same moment never sends the code twice.
+  const sending = useRef(false);
+  const id = useId();
+  const busy = change.isPending;
+
+  const send = async (value: string) => {
+    if (sending.current) return;
+    sending.current = true;
+    setError("");
+    try {
+      const bag = await change.mutateAsync({ text: value });
+      if (value && !bag.code && !bag.code_keep) {
+        setError(bag.code_problem || "That code does not work.");
+      } else {
+        setOpen(false);
+        setText("");
+      }
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : TRY_AGAIN);
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) {
+      setError("Please type the code first.");
+      return;
+    }
+    void send(text.trim());
+  };
+
+  // A wrong code just tried stays in the field with its reason; a kept one shows as a line with Remove.
+  const shown = code || (!open && problem ? tried : "");
+  const view = shown ? "kept" : "ask";
+
+  return (
+    <LazyMotion features={domAnimation}>
+      <div className={cn("flex flex-col", className)}>
+        <AnimatePresence mode="wait" initial={false}>
+          <m.div
+            key={view}
+            initial={still ? { opacity: 0 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: duration.fast } }}
+            transition={{ duration: duration.base, ease }}
+          >
+            {shown ? (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-3">
+                  <p role="status" className="flex min-w-0 items-baseline gap-3 text-sm text-foreground">
+                    <span className={FIELD_LABEL}>Code</span>
+                    <span className="truncate font-medium tracking-wide">{shown}</span>
+                    {code ? <span className="sr-only">applied</span> : null}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void send("")}
+                    disabled={busy}
+                    aria-label={`Remove the code ${shown}`}
+                    className={cn(TEXT_BUTTON, "tracking-label shrink-0 text-[0.7rem] uppercase")}
+                  >
+                    Remove
+                  </button>
+                </div>
+                {!code && problem ? <p className="text-sm text-pretty text-foreground">{problem}</p> : null}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={`${id}-form`}
+                  onClick={() => {
+                    setOpen((o) => !o);
+                    setError("");
+                  }}
+                  className={cn(TEXT_BUTTON, "self-start")}
+                >
+                  Have a code?
+                </button>
+                {open ? (
+                  <form id={`${id}-form`} onSubmit={submit} noValidate className="flex flex-col gap-2">
+                    <label htmlFor={`${id}-code`} className={FIELD_LABEL}>
+                      Code
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id={`${id}-code`}
+                        value={text}
+                        onChange={(e) => {
+                          setText(e.target.value);
+                          if (error) setError("");
+                        }}
+                        autoFocus
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        enterKeyHint="go"
+                        maxLength={40}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={error ? `${id}-error` : undefined}
+                        className={cn(FIELD, "min-w-0 flex-1 uppercase")}
+                      />
+                      <button type="submit" disabled={busy} aria-busy={busy} className={cn(OUTLINE_BUTTON, "w-auto shrink-0 px-5")}>
+                        {busy ? "Applying" : "Apply"}
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+              </div>
+            )}
+          </m.div>
+        </AnimatePresence>
+        {error ? (
+          <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-pretty text-foreground">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </LazyMotion>
+  );
+}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LinePrice, savingWords } from "@/components/shared/line-price";
 import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder } from "@/features/orders/cancel-order";
@@ -79,7 +80,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
               <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="flex items-baseline justify-between gap-4 text-base text-foreground">
                 <span className="min-w-0 font-luxe text-lg text-ink">{l.name}</span>
-                <span className="shrink-0 tabular-nums">{formatPrice(l.total_paise)}</span>
+                <LinePrice total={l.total_paise} saving={l.discount_paise} />
               </p>
               <p className="text-sm text-muted-foreground">{[l.size, l.colour, l.quantity > 1 ? `${l.quantity} pieces` : ""].filter(Boolean).join(" · ")}</p>
               {l.preorder && l.piece_numbers.length > 0 ? (
@@ -116,6 +117,12 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
             <span>Subtotal</span>
             <span className="tabular-nums">{formatPrice(order.subtotal_paise)}</span>
           </p>
+          {order.discount_paise > 0 ? (
+            <p className="flex justify-between text-muted-foreground">
+              <span>{order.code ? `Code ${order.code}` : "Saving"}</span>
+              <span className="tabular-nums">{savingWords(order.discount_paise)}</span>
+            </p>
+          ) : null}
           <p className="flex justify-between text-muted-foreground">
             <span>Delivery</span>
             <span>{order.delivery_paise > 0 ? formatPrice(order.delivery_paise) : "Complimentary"}</span>

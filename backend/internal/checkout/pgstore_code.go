@@ -25,6 +25,16 @@ func checkCodeUses(ctx context.Context, q *dbq.Queries, c codes.Code, customerID
 	if err := q.LockCode(ctx, c.ID); err != nil {
 		return fmt.Errorf("lock code: %w", err)
 	}
+	return codeUses(ctx, q, c, customerID, except, paidOnly, firstOnly)
+}
+
+// CodeAllowed reads, without a lock, whether this shopper may use the code now (the checkout page says so before
+// Pay); Pay checks it again under the lock. A refusal is CodeRefused.
+func (s PGStore) CodeAllowed(ctx context.Context, c codes.Code, customerID string) error {
+	return codeUses(ctx, s.q(), c, nuid(customerID), pgtype.UUID{}, false, true)
+}
+
+func codeUses(ctx context.Context, q *dbq.Queries, c codes.Code, customerID, except pgtype.UUID, paidOnly, firstOnly bool) error {
 	n, err := q.CodeUses(ctx, dbq.CodeUsesParams{CodeID: uid(c.ID), CustomerID: customerID, ExceptOrder: except, PaidOnly: paidOnly})
 	if err != nil {
 		return fmt.Errorf("count code uses: %w", err)

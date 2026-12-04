@@ -83,7 +83,9 @@ func TestDBCodeLastUseGoesOnce(t *testing.T) {
 	text := "TEST-" + strings.ToUpper(hexRand(4))
 	codeID := r.q(t, r.catalog, `INSERT INTO catalog.discount_codes (code, kind, value, max_uses, created_by_name, updated_by_name)
 		VALUES ($1, 'percent', 1000, 1, 'Test', 'Test') RETURNING id::text`, text)
-	t.Cleanup(func() { _, _ = r.catalog.Exec(context.Background(), `UPDATE catalog.discount_codes SET active = false WHERE id = $1::uuid`, codeID) })
+	t.Cleanup(func() {
+		_, _ = r.catalog.Exec(context.Background(), `UPDATE catalog.discount_codes SET active = false WHERE id = $1::uuid`, codeID)
+	})
 	s := r.service()
 	type who struct{ tok, addr string }
 	var shoppers []who

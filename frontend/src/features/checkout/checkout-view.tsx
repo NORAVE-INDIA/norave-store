@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { Markdown } from "@/components/shared/markdown";
 import { SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
@@ -140,6 +140,9 @@ export function CheckoutView({
     amount: number;
   } | null>(null);
   const [choosing, setChoosing] = useState(false);
+  // A code was added or taken away: the order is read again, and Pay waits for the new total.
+  const [repricing, reprice] = useTransition();
+  const onCode = () => reprice(() => router.refresh());
   // One key per address and total: a new choice after a closed window is a new order, never the old one.
   const key = useRef({ value: "", for: "" });
   const { left: waitLeft, waitFor } = usePayAgain();
@@ -168,7 +171,8 @@ export function CheckoutView({
       return waitFor(retryIn);
     }
     if (code === "START_OVER") key.current = { value: "", for: "" };
-    if (code === "BAG_CHANGED" || code === "EMPTY_BAG" || code === "START_OVER")
+    // A code used up since the page opened: read again, the order then shows the full price and why.
+    if (code === "BAG_CHANGED" || code === "EMPTY_BAG" || code === "START_OVER" || code === "CODE_REFUSED")
       router.refresh();
     setProblem(message);
   };
@@ -264,8 +268,8 @@ export function CheckoutView({
     <button
       type="button"
       onClick={() => void pay()}
-      disabled={pending || editing !== null}
-      aria-busy={pending}
+      disabled={pending || repricing || editing !== null}
+      aria-busy={pending || repricing}
       className={SOLID_BUTTON}
     >
       {pending ? "Opening payment" : `Pay ${formatPrice(plan.total_paise)}`}
@@ -274,7 +278,7 @@ export function CheckoutView({
 
   return (
     <>
-      <OrderBar plan={plan} closing={words.closing} />
+      <OrderBar plan={plan} closing={words.closing} onCode={onCode} />
       <div className="mt-10 grid gap-12 md:mt-0 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:gap-16 md:pb-0 lg:gap-24">
         <div className="flex flex-col gap-10">
           <div className="flex flex-col gap-7">
@@ -486,6 +490,7 @@ export function CheckoutView({
             plan={plan}
             closing={words.closing}
             headingId="summary-title"
+            onCode={onCode}
           />
         </aside>
 

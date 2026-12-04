@@ -136,6 +136,9 @@ type Store interface {
 	DeliveryWindow(ctx context.Context) (DeliveryWindow, error)
 	// FindCode is the active redeem code with this text and what it covers; false when there is none (Phase 7).
 	FindCode(ctx context.Context, text string) (codes.Code, bool, error)
+	// CodeAllowed says whether this shopper may use the code now (used up, used already, a first order only); a
+	// refusal is CodeRefused. Read without the lock: Pay checks again under it.
+	CodeAllowed(ctx context.Context, c codes.Code, customerID string) error
 	OrderByKey(ctx context.Context, customerID, key string) (OrderRef, bool, error)
 	// CreateOrder writes the order, its lines and holds Ready to ship stock. Not enough stock is ErrBagChanged.
 	CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error)
@@ -330,6 +333,16 @@ func (s *Service) Start(ctx context.Context, token, visit, code string) (Summary
 	plan, err := s.planFor(ctx, lines, w, code)
 	if err != nil {
 		return Summary{}, err
+	}
+	if plan.CodeRef != nil {
+		// The bag cannot know who is shopping; checkout can, so a code this shopper may not use is said here, not at Pay.
+		if err := s.Store.CodeAllowed(ctx, *plan.CodeRef, sh.CustomerID); err != nil {
+			words, refused := IsCodeRefused(err)
+			if !refused {
+				return Summary{}, err
+			}
+			DropCode(&plan, words)
+		}
 	}
 	addrs, err := s.Store.Addresses(ctx, hash)
 	if err != nil {

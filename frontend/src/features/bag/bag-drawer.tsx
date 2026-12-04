@@ -6,10 +6,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { LinePrice, savingWords } from "@/components/shared/line-price";
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
-import { type BagLine, isOut } from "@/lib/api/bag";
+import { type Bag, type BagLine, EMPTY_BAG, isOut } from "@/lib/api/bag";
 import { formatDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 import { useWide } from "@/lib/use-wide";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { useSignedIn } from "../account/use-signed-in";
 import { MERGE_FULL, MERGE_FULL_NOTE, useBag, useBagActions, useBagUi } from "./bag-provider";
+import { CodeBox } from "./code-box";
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -90,10 +92,7 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
       )}
       {lines.length > 0 ? (
         <div className="border-t border-border px-6 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <p className="flex items-baseline justify-between text-base text-foreground">
-            <span className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Subtotal</span>
-            <span className="tabular-nums">{formatPrice(data?.subtotal_paise ?? 0)}</span>
-          </p>
+          <BagTotals bag={data ?? EMPTY_BAG} />
           <Link href="/checkout" onClick={() => setOpen(false)} className={`${SOLID_BUTTON} mt-5`}>
             Checkout
           </Link>
@@ -104,6 +103,37 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
           </p>
           {signInOn && !signedIn ? <KeepEverywhere /> : null}
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+const TOTAL_LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
+
+/**
+ * The bag's sums: the code box, then the subtotal; with a code, its saving and the total after it, so the figures add
+ * up as checkout will take them.
+ */
+function BagTotals({ bag }: { bag: Bag }) {
+  const saving = bag.code ? bag.discount_paise : 0;
+  return (
+    <div className="flex flex-col gap-2">
+      <CodeBox code={bag.code} tried={bag.code_keep ? bag.code_tried : ""} problem={bag.code_keep ? bag.code_problem : ""} className="mb-3" />
+      <p className="flex items-baseline justify-between text-base text-foreground">
+        <span className={TOTAL_LABEL}>Subtotal</span>
+        <span className="tabular-nums">{formatPrice(bag.subtotal_paise)}</span>
+      </p>
+      {saving > 0 ? (
+        <>
+          <p className="flex items-baseline justify-between text-base text-foreground">
+            <span className={TOTAL_LABEL}>Saving</span>
+            <span className="tabular-nums">{savingWords(saving)}</span>
+          </p>
+          <p className="flex items-baseline justify-between border-t border-border pt-2 text-base text-foreground">
+            <span className={TOTAL_LABEL}>Total</span>
+            <span className="tabular-nums">{formatPrice(bag.total_paise)}</span>
+          </p>
+        </>
       ) : null}
     </div>
   );
@@ -228,7 +258,7 @@ function BagRow({ line: l }: { line: BagLine }) {
           <Link href={`/products/${l.slug}`} className="truncate font-luxe text-lg text-ink">
             {l.name}
           </Link>
-          {gone ? null : <span className="text-sm tabular-nums text-foreground">{formatPrice(l.price_paise * Math.max(1, l.quantity))}</span>}
+          {gone ? null : <LinePrice total={l.price_paise * Math.max(1, l.quantity)} saving={l.discount_paise} className="text-sm text-foreground" />}
         </div>
         {details ? <p className="text-sm text-muted-foreground">{details}</p> : null}
         {l.batch && !gone ? (

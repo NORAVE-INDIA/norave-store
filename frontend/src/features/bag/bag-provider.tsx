@@ -153,5 +153,13 @@ export function useBagActions() {
     onSuccess: done,
   });
 
-  return { add, setQuantity, remove };
+  // A redeem code typed in the bag or at checkout, or taken away (""): in turn with the other changes, so an older
+  // bag never draws over it. Its refusal is shown beside the code box by the caller, not at the top of the drawer.
+  const code = useMutation({
+    ...inTurn,
+    mutationFn: ({ text }: { text: string }) => (text ? send("POST", "/api/bag/code", { code: text }) : send("DELETE", "/api/bag/code")),
+    onSuccess: done,
+  });
+
+  return { add, setQuantity, remove, code };
 }

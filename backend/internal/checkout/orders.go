@@ -314,9 +314,11 @@ type OrderPiece struct {
 	Quantity int    `json:"quantity"`
 	Price    int64  `json:"price_paise"`
 	Total    int64  `json:"total_paise"`
-	Preorder bool   `json:"preorder"`
-	BatchNo  int    `json:"batch_number,omitempty"`
-	Pieces   []int  `json:"piece_numbers"`
+	// Discount is what a redeem code took off this line in all (Phase 7); the line cost Total less it.
+	Discount int64 `json:"discount_paise"`
+	Preorder bool  `json:"preorder"`
+	BatchNo  int   `json:"batch_number,omitempty"`
+	Pieces   []int `json:"piece_numbers"`
 	// Promise is when the line leaves us, as promised when it was bought.
 	Promise string `json:"promise"`
 	// VariantID, Slug and Buyable serve Buy again: the piece to add, its page, and whether the bag can take it now.
@@ -329,8 +331,11 @@ type OrderPiece struct {
 // OrderPage is one order in full. The address is only filled for its owner, never for Track your order.
 type OrderPage struct {
 	OrderLine
-	Subtotal int64        `json:"subtotal_paise"`
-	Delivery int64        `json:"delivery_paise"`
+	Subtotal int64 `json:"subtotal_paise"`
+	Delivery int64 `json:"delivery_paise"`
+	// Discount and Code are the redeem code the order was paid with and its saving (Phase 7), so the lines add up.
+	Discount int64        `json:"discount_paise"`
+	Code     string       `json:"code,omitempty"`
 	Lines    []OrderPiece `json:"lines"`
 	Address  *ShipTo      `json:"address,omitempty"`
 	// Receipt and RefundVoucher are the GST vouchers for the money paid and paid back (13c-4), for the emails only.
@@ -611,7 +616,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
 			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
 			CancelRequestedAt: timeOrNil(o.CancelRequestedAt)},
-		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise,
+		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, Discount: o.DiscountPaise, Code: o.Code,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
 	}
@@ -623,7 +628,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	}
 	for _, r := range rows {
 		l := OrderPiece{Name: r.ProductName, Size: r.Size, Colour: r.Colour, Quantity: int(r.Quantity),
-			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
+			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Discount: r.DiscountPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
 			Pieces: make([]int, 0, len(r.PieceNos)), Promise: DefaultWindow.Promise(), VariantID: idOf(r.VariantID), Slug: r.Slug,
 			Buyable: r.Buyable, Image: s.cardImage(r.ImageAlt, r.ImageWidth, r.ImageHeight, r.ImageVariants)}
 		for _, n := range r.PieceNos {

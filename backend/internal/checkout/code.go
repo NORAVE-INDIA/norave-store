@@ -56,3 +56,12 @@ func ApplyCode(p *Plan, typed string, c codes.Code, found bool, now time.Time) {
 	p.DiscountPaise, p.TotalPaise = total, p.SubtotalPaise-total
 	p.Code, p.CodeRef = c.Text, &c
 }
+
+// DropCode takes a code back off the plan, keeping what the shopper gave and why it gives nothing.
+func DropCode(p *Plan, why string) {
+	for i := range p.Lines {
+		p.Lines[i].DiscountPaise = 0
+	}
+	p.DiscountPaise, p.TotalPaise = 0, p.SubtotalPaise
+	p.Code, p.CodeRef, p.CodeProblem = "", nil, why
+}
