@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
@@ -71,6 +71,9 @@ export function useSaved() {
     },
   });
 
+  // Every heart has its own save, so why the last one was refused is read across all of them.
+  const refused = useMutationState({ filters: { mutationKey: MOVE, status: "error" }, select: (m) => (m.state.error as Error | null)?.message ?? "" });
+
   // Back from sign in with ?save=: save that piece once, then take the word out of the address.
   const saveOnReturn = useRef(move.mutate);
   useEffect(() => {
@@ -108,6 +111,6 @@ export function useSaved() {
     loading: signedIn && query.isPending,
     /** The list could not be read. */
     failed: signedIn && query.isError,
-    error: move.error?.message ?? "",
+    error: refused.at(-1) ?? "",
   };
 }

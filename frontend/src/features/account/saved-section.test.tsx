@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BagProvider } from "@/features/bag/bag-provider";
 import { fixtureCard } from "@/test/fixtures";
 
-import { SaveHeart } from "./save-heart";
+import { SaveError, SaveHeart } from "./save-heart";
 import { SavedSection, savedLine } from "./saved-section";
 
 const piece = { ...fixtureCard(), saved_at: "2026-12-04T00:00:00Z" };
@@ -63,5 +63,19 @@ describe("saved pieces", () => {
     const heart = await screen.findByRole("button", { name: "Save Another piece" });
     await user.click(heart);
     await waitFor(() => expect(screen.getByRole("button", { name: "Save Another piece" })).toHaveAttribute("aria-pressed", "false"));
+  });
+
+  it("says why a save was refused, under the price, from any heart's save", async () => {
+    const user = userEvent.setup();
+    serve(409);
+    render(
+      <>
+        <SaveHeart slug="another-piece" name="Another piece" variant="page" />
+        <SaveError />
+      </>,
+      { wrapper: BagProvider },
+    );
+    await user.click(await screen.findByRole("button", { name: "Save Another piece" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You can keep up to 200 saved pieces.");
   });
 });
