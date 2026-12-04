@@ -52,9 +52,3 @@ export function useMySizes(wanted = true) {
   });
   return { signedIn, sizes: (signedIn && query.data) || EMPTY, save };
 }
-
-/** After the account page keeps or forgets a size, product pages read the new sizes, never an older copy. */
-export function useSizesChanged(): (next: Sizes) => void {
-  const client = useQueryClient();
-  return (next) => client.setQueryData(SIZES_QUERY, next);
-}

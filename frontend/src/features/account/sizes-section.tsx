@@ -4,10 +4,8 @@ import { useId, useState } from "react";
 
 import { PxSelect } from "@/components/shared/px-select";
 import type { Sizes } from "@/lib/api/account";
-import { sizesSchema } from "@/lib/api/account";
 
-import { goSignInAgain, sendAccount } from "./send";
-import { SIZE_KIND_LABELS, useSizesChanged } from "./use-my-sizes";
+import { SIZE_KIND_LABELS, useMySizes } from "./use-my-sizes";
 
 const ORDER = Object.keys(SIZE_KIND_LABELS);
 
@@ -19,7 +17,8 @@ export function SizesSection({ initial }: { initial: Sizes | null }) {
   const [sizes, setSizes] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
-  const changed = useSizesChanged();
+  // The one way a size is saved: it updates the sizes product pages read, and asks to sign in again when needed.
+  const { save: keep } = useMySizes(false);
 
   if (sizes === null) return <p className="text-sm text-muted-foreground">Your sizes could not be read just now. Please try again in a moment.</p>;
   const kinds = ORDER.filter((k) => (sizes.choices[k] ?? []).length > 0);
@@ -28,19 +27,14 @@ export function SizesSection({ initial }: { initial: Sizes | null }) {
   const save = async (kind: string, size: string) => {
     setBusy(kind);
     setSaid(null);
-    const res = await sendAccount("PUT", "/api/account/sizes", { kind, size });
-    setBusy(null);
-    if (!res.ok && res.code === "SIGNED_OUT") return goSignInAgain("/account");
-    if (!res.ok) {
-      setSaid({ text: res.message, bad: true });
-      return;
+    try {
+      setSizes(await keep.mutateAsync({ kind, size }));
+      setSaid({ text: size ? `Kept. Pieces in ${size} show it as your size.` : "Taken off.", bad: false });
+    } catch (e) {
+      setSaid({ text: e instanceof Error ? e.message : "That could not be saved just now. Please try again.", bad: true });
+    } finally {
+      setBusy(null);
     }
-    const next = sizesSchema.safeParse(res.body);
-    if (next.success) {
-      setSizes(next.data);
-      changed(next.data);
-    }
-    setSaid({ text: size ? `Kept. Pieces in ${size} show it as your size.` : "Taken off.", bad: false });
   };
 
   return (
