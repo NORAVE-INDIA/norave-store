@@ -62,7 +62,10 @@ BEGIN
         RETURN QUERY SELECT 'from_has_account'::text, 0, 0, 0, 0, false;
         RETURN;
     END IF;
-    IF EXISTS (SELECT 1 FROM commerce.orders o WHERE o.customer_id = p_from) THEN
+    -- An order is the record's by its person, or (placed without one) by its email, which the merge would not keep.
+    IF EXISTS (SELECT 1 FROM commerce.orders o WHERE o.customer_id = p_from)
+       OR (f.email IS NOT NULL AND EXISTS (SELECT 1 FROM commerce.orders o
+                                          WHERE o.customer_id IS NULL AND o.email OPERATOR(public.=) f.email)) THEN
         RETURN QUERY SELECT 'from_has_orders'::text, 0, 0, 0, 0, false;
         RETURN;
     END IF;

@@ -53,6 +53,38 @@ func TestDBMergePeople(t *testing.T) {
 			t.Errorf("merge(%s, %s) = %s, want %s", c.from, c.into, got, c.want)
 		}
 	}
+	// A record with an account, a forgotten one, and one whose email placed an order are never merged away.
+	other, _ := r.signIn(t, "o", r.email("o"))
+	var forgotten string
+	if err := r.pool.QueryRow(ctx, `INSERT INTO commerce.customers (email, anonymised_at) VALUES ($1, now()) RETURNING id::text`, r.email("f")).Scan(&forgotten); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ from, want string }{
+		{other.CustomerID, `"result":"from_has_account"`},
+		{forgotten, `"result":"forgotten"`},
+	} {
+		if got := merge(c.from, acct.CustomerID); !strings.Contains(got, c.want) {
+			t.Errorf("merge(%s) = %s, want %s", c.from, got, c.want)
+		}
+	}
+	// An order placed without a person, by email only (orders are never made here: an existing one is borrowed).
+	var orderEmail string
+	if err := r.peer.QueryRow(ctx, `SELECT o.email::text FROM commerce.orders o WHERE o.customer_id IS NULL
+	  AND NOT EXISTS (SELECT 1 FROM commerce.customers c WHERE c.email = o.email) LIMIT 1`).Scan(&orderEmail); err == nil {
+		var buyer string
+		if err := r.pool.QueryRow(ctx, `INSERT INTO commerce.customers (email, contact_ok) VALUES ($1, true) RETURNING id::text`, orderEmail).Scan(&buyer); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = r.pool.Exec(context.Background(), `DELETE FROM commerce.customers WHERE id = $1::uuid`, buyer)
+		})
+		if got := merge(buyer, acct.CustomerID); !strings.Contains(got, `"result":"from_has_orders"`) {
+			t.Errorf("a record whose email placed an order = %s", got)
+		}
+	} else {
+		t.Log("no order without a person on this database: the email rule was not exercised")
+	}
+
 	want := `{"result":"merged","lists_moved":1,"lists_joined":1,"visitors":1,"choices":1,"phone_moved":true}`
 	if got := merge(guest, acct.CustomerID); got != want {
 		t.Fatalf("merge = %s, want %s", got, want)
