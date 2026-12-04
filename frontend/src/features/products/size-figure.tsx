@@ -70,13 +70,17 @@ function Dot({ point, numbered, active, onActive }: DotProps) {
       role="button"
       tabIndex={0}
       aria-label={point.label}
-      aria-pressed={active}
       onPointerEnter={(e) => e.pointerType === "mouse" && onActive(point.key)}
       onPointerLeave={(e) => e.pointerType === "mouse" && onActive(null)}
       onFocus={() => onActive(point.key)}
       onBlur={() => onActive(null)}
-      // A mouse already lit the dot by pointing; a tap toggles it.
-      onClick={(e) => ((e.nativeEvent as PointerEvent).pointerType === "mouse" ? onActive(point.key) : onActive(active ? null : point.key))}
+      // Pointing, a tap (which may focus it first) and Enter or Space all light it; it goes out when focus leaves.
+      onClick={() => onActive(point.key)}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        onActive(point.key);
+      }}
       className="cursor-pointer outline-none [&:focus-visible>circle:last-of-type]:stroke-ring"
     >
       <circle cx={point.x} cy={point.y} r={14} fill="transparent" />

@@ -22,7 +22,9 @@ CREATE TABLE commerce.consents (
     list_kind   text CHECK (list_kind IN ('product', 'collection')),
     list_id     uuid,
     at          timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT consents_list_ref CHECK ((channel = 'list') = (list_kind IS NOT NULL AND list_id IS NOT NULL))
+    -- A list yes names its product or collection; any other row names none (never half of one).
+    CONSTRAINT consents_list_ref CHECK ((channel = 'list') = (list_kind IS NOT NULL AND list_id IS NOT NULL)
+                                        AND (list_kind IS NULL) = (list_id IS NULL))
 );
 CREATE INDEX consents_customer_idx ON commerce.consents (customer_id, at DESC);
 -- The Notify me and signup forms write their yes as the store; the account choices through update_shopper below.
@@ -99,9 +101,105 @@ $$;
 REVOKE ALL ON FUNCTION commerce.update_shopper(bytea, text, boolean, boolean, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION commerce.update_shopper(bytea, text, boolean, boolean, text, text) TO store_api;
 
+-- delete_shopper as in 00033, and an anonymised person's offers yes ends too (their batches yes already did), so no
+-- later offers send can reach them.
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION commerce.delete_shopper(p_token_hash bytea, p_email text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+    v_customer uuid;
+BEGIN
+    SELECT s.customer_id INTO v_customer FROM commerce.session_shopper(p_token_hash) s;
+    IF v_customer IS NULL THEN
+        RETURN 'not_signed_in';
+    END IF;
+    IF p_email IS NULL OR NOT EXISTS (SELECT 1 FROM commerce.customers c WHERE c.id = v_customer
+                                      AND c.email OPERATOR(public.=) btrim(p_email)::public.citext) THEN
+        RETURN 'wrong_email';
+    END IF;
+    IF EXISTS (SELECT 1 FROM commerce.orders o WHERE o.customer_id = v_customer) THEN
+        -- Orders are kept for GST (72 months), so a person with orders is anonymised instead: everything that
+        -- names or reaches them is removed, and the orders keep only their own copy of the delivery address.
+        DELETE FROM commerce.addresses a WHERE a.customer_id = v_customer;
+        DELETE FROM commerce.shopper_sessions s WHERE s.customer_id = v_customer;
+        DELETE FROM commerce.customer_identities i WHERE i.customer_id = v_customer;
+        DELETE FROM commerce.customer_passwords p WHERE p.customer_id = v_customer;
+        DELETE FROM commerce.sign_ins s WHERE s.customer_id = v_customer;
+        DELETE FROM commerce.list_joins j WHERE j.customer_id = v_customer;
+        DELETE FROM commerce.customer_tokens t WHERE t.customer_id = v_customer;
+        DELETE FROM commerce.customer_visitors v WHERE v.customer_id = v_customer;
+        DELETE FROM commerce.bags b WHERE b.customer_id = v_customer;
+        DELETE FROM commerce.customer_sizes z WHERE z.customer_id = v_customer;
+        DELETE FROM commerce.saved_pieces w WHERE w.customer_id = v_customer;
+        UPDATE commerce.customers c
+        SET email = ('anonymised-' || c.id::text || '@deleted.invalid')::public.citext,
+            full_name = NULL, phone = NULL, photo_url = NULL, first_visit_id = NULL,
+            contact_ok = false, contact_ok_at = now(), offers_ok = false, offers_ok_at = now(), anonymised_at = now()
+        WHERE c.id = v_customer;
+        RETURN 'anonymised';
+    END IF;
+    DELETE FROM commerce.customers c WHERE c.id = v_customer;
+    RETURN 'deleted';
+END;
+$$;
+-- +goose StatementEnd
+
 RESET ROLE;
 
 -- +goose Down
+SET ROLE order_owner;
+
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION commerce.delete_shopper(p_token_hash bytea, p_email text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+    v_customer uuid;
+BEGIN
+    SELECT s.customer_id INTO v_customer FROM commerce.session_shopper(p_token_hash) s;
+    IF v_customer IS NULL THEN
+        RETURN 'not_signed_in';
+    END IF;
+    IF p_email IS NULL OR NOT EXISTS (SELECT 1 FROM commerce.customers c WHERE c.id = v_customer
+                                      AND c.email OPERATOR(public.=) btrim(p_email)::public.citext) THEN
+        RETURN 'wrong_email';
+    END IF;
+    IF EXISTS (SELECT 1 FROM commerce.orders o WHERE o.customer_id = v_customer) THEN
+        -- Orders are kept for GST (72 months), so a person with orders is anonymised instead: everything that
+        -- names or reaches them is removed, and the orders keep only their own copy of the delivery address.
+        DELETE FROM commerce.addresses a WHERE a.customer_id = v_customer;
+        DELETE FROM commerce.shopper_sessions s WHERE s.customer_id = v_customer;
+        DELETE FROM commerce.customer_identities i WHERE i.customer_id = v_customer;
+        DELETE FROM commerce.customer_passwords p WHERE p.customer_id = v_customer;
+        DELETE FROM commerce.sign_ins s WHERE s.customer_id = v_customer;
+        DELETE FROM commerce.list_joins j WHERE j.customer_id = v_customer;
+        DELETE FROM commerce.customer_tokens t WHERE t.customer_id = v_customer;
+        DELETE FROM commerce.customer_visitors v WHERE v.customer_id = v_customer;
+        DELETE FROM commerce.bags b WHERE b.customer_id = v_customer;
+        DELETE FROM commerce.customer_sizes z WHERE z.customer_id = v_customer;
+        DELETE FROM commerce.saved_pieces w WHERE w.customer_id = v_customer;
+        UPDATE commerce.customers c
+        SET email = ('anonymised-' || c.id::text || '@deleted.invalid')::public.citext,
+            full_name = NULL, phone = NULL, photo_url = NULL, first_visit_id = NULL,
+            contact_ok = false, contact_ok_at = now(), anonymised_at = now()
+        WHERE c.id = v_customer;
+        RETURN 'anonymised';
+    END IF;
+    DELETE FROM commerce.customers c WHERE c.id = v_customer;
+    RETURN 'deleted';
+END;
+$$;
+-- +goose StatementEnd
+
+RESET ROLE;
+
 DROP FUNCTION commerce.update_shopper(bytea, text, boolean, boolean, text, text);
 
 SET ROLE order_owner;

@@ -19,6 +19,12 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isSlug = (s: string) => s.length <= 200 && SLUG.test(s);
 const NONE: SavedPiece[] = [];
 
+/** The list with the piece saved or let go, as the heart shows it at once. */
+function withPiece(list: SavedPiece[], slug: string, on: boolean): SavedPiece[] {
+  if (!on) return list.filter((p) => p.slug !== slug);
+  return list.some((p) => p.slug === slug) ? list : [{ slug } as SavedPiece, ...list];
+}
+
 /**
  * Saved pieces (Phase 4, step 4c): the hearts. Read on the shopper's side once per page, as product pages and lists
  * are cached and shared by everyone. A heart turns at once and turns back if the save fails; quick taps end in the
@@ -42,24 +48,20 @@ export function useSaved() {
 
   const move = useMutation({
     mutationKey: MOVE,
-    mutationFn: async ({ slug, on }: { slug: string; on: boolean }) => {
+    // One save at a time across every heart, in tap order, so quick taps end on the server in the last state.
+    scope: { id: "account-saved" },
+    // was: the piece as the list held it before this tap, to put back if the save fails.
+    mutationFn: async ({ slug, on }: { slug: string; on: boolean; was?: SavedPiece }) => {
       const res = await sendAccount(on ? "PUT" : "DELETE", `/api/account/saved/${encodeURIComponent(slug)}`, {});
       if (!res.ok && res.code === "SIGNED_OUT") goSignInAgain(window.location.pathname);
       if (!res.ok) throw new Error(res.message);
     },
-    onMutate: async ({ slug, on }) => {
-      await client.cancelQueries({ queryKey: SAVED_QUERY });
-      const before = client.getQueryData<SavedPiece[]>(SAVED_QUERY);
-      client.setQueryData<SavedPiece[]>(SAVED_QUERY, (list = []) =>
-        on ? (list.some((p) => p.slug === slug) ? list : [{ slug } as SavedPiece, ...list]) : list.filter((p) => p.slug !== slug),
-      );
-      return { before };
-    },
+    // The heart already turned (in send); a list read on its way must not bring the old state back.
+    onMutate: () => client.cancelQueries({ queryKey: SAVED_QUERY }, { revert: false }),
     // Only the heart that failed turns back; taps on other pieces since then keep their state.
-    onError: (_e, { slug, on }, ctx) =>
+    onError: (_e, { slug, on, was }) =>
       client.setQueryData<SavedPiece[]>(SAVED_QUERY, (list = []) => {
         if (on) return list.filter((p) => p.slug !== slug);
-        const was = ctx?.before?.find((p) => p.slug === slug);
         return was && !list.some((p) => p.slug === slug) ? [was, ...list] : list;
       }),
     onSuccess: (_d, { slug, on }) => {
@@ -71,13 +73,24 @@ export function useSaved() {
     },
   });
 
-  // Every heart has its own save, so why the last one was refused is read across all of them.
-  const refused = useMutationState({ filters: { mutationKey: MOVE, status: "error" }, select: (m) => (m.state.error as Error | null)?.message ?? "" });
+  // Every heart has its own save, so the last save is read across all of them: its reason shows only while that last
+  // one is the refused one (a later save that worked clears it).
+  const moves = useMutationState({
+    filters: { mutationKey: MOVE },
+    select: (m) => (m.state.status === "error" ? ((m.state.error as Error | null)?.message ?? "") : ""),
+  });
+
+  // The heart turns in the same moment as the tap, so a quick next tap reads the new state and lets it go again.
+  const send = (slug: string, on: boolean) => {
+    const before = client.getQueryData<SavedPiece[]>(SAVED_QUERY) ?? [];
+    client.setQueryData<SavedPiece[]>(SAVED_QUERY, withPiece(before, slug, on));
+    move.mutate({ slug, on, was: before.find((p) => p.slug === slug) });
+  };
 
   // Back from sign in with ?save=: save that piece once, then take the word out of the address.
-  const saveOnReturn = useRef(move.mutate);
+  const saveOnReturn = useRef(send);
   useEffect(() => {
-    saveOnReturn.current = move.mutate;
+    saveOnReturn.current = send;
   });
   const done = useRef(false);
   useEffect(() => {
@@ -88,7 +101,7 @@ export function useSaved() {
     done.current = true;
     url.searchParams.delete(SAVE_PARAM);
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    if (isSlug(slug)) saveOnReturn.current({ slug, on: true });
+    if (isSlug(slug)) saveOnReturn.current(slug, true);
   }, [signedIn]);
 
   return {
@@ -98,7 +111,9 @@ export function useSaved() {
     ready: !signedIn || !query.isPending,
     toggle: (slug: string) => {
       if (signedIn && query.isPending) return;
-      move.mutate({ slug, on: !pieces.some((p) => p.slug === slug) });
+      // Read the list as it stands after earlier taps (they change it at once), not as this render saw it.
+      const now = client.getQueryData<SavedPiece[]>(SAVED_QUERY) ?? [];
+      send(slug, !now.some((p) => p.slug === slug));
     },
     /** Where a signed out heart goes: sign in, then back to this very page (its filters too) saving the piece. */
     signInToSave: (slug: string, search = "") => {
@@ -111,6 +126,6 @@ export function useSaved() {
     loading: signedIn && query.isPending,
     /** The list could not be read. */
     failed: signedIn && query.isError,
-    error: refused.at(-1) ?? "",
+    error: moves.at(-1) ?? "",
   };
 }

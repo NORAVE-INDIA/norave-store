@@ -28,19 +28,21 @@ const BOXES: { channel: Channel; label: string; hint: string }[] = [
  */
 export function MessageChoices({ batchEmails, offersEmails }: { batchEmails: boolean; offersEmails: boolean }) {
   const [on, setOn] = useState<Record<Channel, boolean>>({ batch_emails: batchEmails, offers_emails: offersEmails });
-  const [busy, setBusy] = useState<Channel | null>(null);
+  // Each box waits for its own save, so tapping the other box meanwhile never frees or undoes this one.
+  const [busy, setBusy] = useState<Record<Channel, boolean>>({ batch_emails: false, offers_emails: false });
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
   const change = async (channel: Channel, next: boolean, words: string) => {
     setOn((s) => ({ ...s, [channel]: next }));
-    setBusy(channel);
+    setBusy((b) => ({ ...b, [channel]: true }));
     setStatus("");
     setError("");
     const res = await sendAccount("PATCH", "/api/account", { [channel]: next, place: "account", words });
-    setBusy(null);
+    setBusy((b) => ({ ...b, [channel]: false }));
     if (res.ok) return setStatus("Saved.");
     if (res.code === "SIGNED_OUT") return goSignInAgain("/account");
+    // Back to what it was before this tap (a box only takes one tap at a time, so that is the other value).
     setOn((s) => ({ ...s, [channel]: !next }));
     setError(res.message);
   };
@@ -58,7 +60,7 @@ export function MessageChoices({ batchEmails, offersEmails }: { batchEmails: boo
           key={b.channel}
           name={b.channel}
           checked={on[b.channel]}
-          disabled={busy === b.channel}
+          disabled={busy[b.channel]}
           onChange={(next) => void change(b.channel, next, `${b.label}. ${b.hint}`)}
           label={b.label}
           hint={b.hint}

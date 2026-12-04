@@ -34,8 +34,13 @@ export function SaveHeart({ slug, name, variant, className }: Props) {
         href={saved.signInToSave(slug)}
         prefetch={false}
         onClick={(e) => {
-          // The page's own filters and sort come back after sign in too.
-          e.currentTarget.href = saved.signInToSave(slug, window.location.search);
+          // The page's own filters and sort come back after sign in too. The router would go to its own href, not the
+          // link's, so a plain click goes there itself (sign in leaves the page anyway); a new tab takes the link.
+          const to = saved.signInToSave(slug, window.location.search);
+          e.currentTarget.href = to;
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          window.location.assign(to);
         }}
         aria-label={`Sign in to save ${name}`}
         className={cn(look, "text-foreground")}

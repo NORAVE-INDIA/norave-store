@@ -298,7 +298,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
             ) : null}
           </motion.div>
         ) : (
-          <p key="hint" id={`${id}-said`} className="text-sm text-muted-foreground">
+          <p key="hint" id={`${id}-said`} aria-live="polite" className="text-sm text-muted-foreground">
             {typed && readTyped(typed) === null ? `Type the number only, like ${example || "57"}.` : "Measure with a soft tape, then type the number."}
           </p>
         )}

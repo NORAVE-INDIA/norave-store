@@ -78,4 +78,54 @@ describe("saved pieces", () => {
     await user.click(await screen.findByRole("button", { name: "Save Another piece" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("You can keep up to 200 saved pieces.");
   });
+
+  it("clears the refusal once a later save goes through", async () => {
+    const user = userEvent.setup();
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/account/saved") return { ok: true, status: 200, json: async () => ({ pieces: [piece] }) };
+      const refused = init?.method === "PUT";
+      return {
+        ok: !refused,
+        status: refused ? 409 : 200,
+        json: async () => (refused ? { error: { code: "TOO_MANY_SAVED", message: "You can keep up to 200 saved pieces." } } : { saved: false }),
+      };
+    });
+    vi.stubGlobal("fetch", f);
+    render(
+      <>
+        <SaveHeart slug="another-piece" name="Another piece" variant="page" />
+        <SaveHeart slug={piece.slug} name={piece.name} variant="card" />
+        <SaveError />
+      </>,
+      { wrapper: BagProvider },
+    );
+    await user.click(await screen.findByRole("button", { name: "Save Another piece" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You can keep up to 200 saved pieces.");
+    await user.click(await screen.findByRole("button", { name: `Saved. Let ${piece.name} go` }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("sends quick taps on one heart one after another, ending in the last tap", async () => {
+    const user = userEvent.setup();
+    // A server that remembers: the list read after a save holds what was saved.
+    const held = new Set<string>();
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/account/saved") return { ok: true, status: 200, json: async () => ({ pieces: [...held].map((slug) => ({ ...piece, slug })) }) };
+      const slug = url.split("/").pop() ?? "";
+      await new Promise((r) => setTimeout(r, 40)); // a slow link: the next taps land while this save is on its way
+      if (init?.method === "PUT") held.add(slug);
+      else held.delete(slug);
+      return { ok: true, status: 200, json: async () => ({ saved: init?.method === "PUT" }) };
+    });
+    vi.stubGlobal("fetch", f);
+    render(<SaveHeart slug="another-piece" name="Another piece" variant="card" />, { wrapper: BagProvider });
+    const heart = await screen.findByRole("button", { name: "Save Another piece" });
+    await waitFor(() => expect(heart).toHaveAttribute("aria-busy", "false"));
+    await user.click(heart);
+    await user.click(heart);
+    await user.click(heart);
+    await waitFor(() => expect(f.mock.calls.filter(([, i]) => i?.method === "PUT" || i?.method === "DELETE")).toHaveLength(3));
+    expect(f.mock.calls.filter(([, i]) => i?.method === "PUT" || i?.method === "DELETE").map(([, i]) => i?.method)).toEqual(["PUT", "DELETE", "PUT"]);
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+  });
 });
