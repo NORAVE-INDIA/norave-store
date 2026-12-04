@@ -133,6 +133,18 @@ type Product struct {
 	// Never null.
 	Details   []Detail   `json:"details"`
 	Questions []Question `json:"questions"`
+	// FitNote is a line on how it fits, and SizeChart the chart shoppers open from the size picker (Phase 4). The
+	// note is empty and the chart null when Mission Control has none for this product.
+	FitNote   string     `json:"fit_note"`
+	SizeChart *SizeChart `json:"size_chart"`
+}
+
+// SizeChart is a size table: its kind (hats, boots, belts or other), column names, rows and how to measure.
+type SizeChart struct {
+	Kind    string     `json:"kind"`
+	Columns []string   `json:"columns"`
+	Rows    [][]string `json:"rows"`
+	Note    string     `json:"note"`
 }
 
 // Detail is one fact line of a product (Material: Full grain leather).

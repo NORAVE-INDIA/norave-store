@@ -192,7 +192,20 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
 		SellState: sellState(row.SellState), Batch: batch,
 		Details: jsonList[Detail](row.Details), Questions: jsonList[Question](row.Questions),
+		FitNote: row.FitNote, SizeChart: sizeChartOf(row.ChartKind, row.ChartColumns, row.ChartRows, row.ChartNote),
 	}}, nil
+}
+
+// sizeChartOf is the product's size chart, or nil when it has none (no kind) or what was published cannot be read.
+func sizeChartOf(kind string, columns, rows []byte, note string) *SizeChart {
+	cols, list := jsonList[string](columns), jsonList[[]string](rows)
+	if kind == "" || len(cols) == 0 {
+		return nil
+	}
+	if list == nil {
+		list = [][]string{}
+	}
+	return &SizeChart{Kind: kind, Columns: cols, Rows: list, Note: note}
 }
 
 // buildCard is one product in a list: the starting price over all its variants and its first two pictures.

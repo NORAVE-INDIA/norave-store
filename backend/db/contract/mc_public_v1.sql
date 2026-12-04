@@ -67,6 +67,15 @@ CREATE TABLE catalog_public.looks_v1 (
   pieces jsonb
 );
 
+CREATE TABLE catalog_public.product_fit_v1 (
+  id uuid,
+  fit_note text,
+  chart_kind text,
+  chart_columns jsonb,
+  chart_rows jsonb,
+  chart_note text
+);
+
 CREATE TABLE catalog_public.product_images_v1 (
   product_id uuid,
   position integer,

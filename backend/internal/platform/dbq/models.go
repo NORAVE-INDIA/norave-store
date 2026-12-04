@@ -106,6 +106,15 @@ type CatalogPublicLooksV1 struct {
 	Pieces   []byte      `json:"pieces"`
 }
 
+type CatalogPublicProductFitV1 struct {
+	ID           pgtype.UUID `json:"id"`
+	FitNote      *string     `json:"fit_note"`
+	ChartKind    *string     `json:"chart_kind"`
+	ChartColumns []byte      `json:"chart_columns"`
+	ChartRows    []byte      `json:"chart_rows"`
+	ChartNote    *string     `json:"chart_note"`
+}
+
 type CatalogPublicProductImagesV1 struct {
 	ProductID pgtype.UUID `json:"product_id"`
 	Position  *int32      `json:"position"`
