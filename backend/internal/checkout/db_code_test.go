@@ -58,6 +58,18 @@ func TestDBCheckoutWithACode(t *testing.T) {
 	if d, err := s.Simulate(ctx, tokA, SimulateRequest{ProviderOrderID: w2.ProviderOrderID, Outcome: "paid"}); err != nil || !d.Paid {
 		t.Fatalf("paid %+v %v", d, err)
 	}
+	// Your orders carries the code and its saving on the paid order, so Your account can list the codes used (7e3).
+	book := &Book{Service: s, Records: PGStore{Pool: r.pool}}
+	list, err := book.Orders(ctx, tokA)
+	found := false
+	for _, o := range list {
+		if o.Number == w2.OrderNumber {
+			found = o.Code == text && o.Discount == 14900
+		}
+	}
+	if err != nil || !found {
+		t.Fatalf("your orders do not show the code on %s: %+v %v", w2.OrderNumber, list, err)
+	}
 	// The first try is then paid too, late: the code's one use is taken, so that money goes back.
 	if d, err := s.Simulate(ctx, tokA, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); err != nil || d.Paid || !d.Refunded {
 		t.Fatalf("a late payment on a used code = %+v %v, want refunded", d, err)

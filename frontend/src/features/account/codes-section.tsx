@@ -4,10 +4,11 @@ import type { OrderLine } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 
-/** Whether an order that used a code was undone (cancelled, or refunded after it left us), so its use went back. */
-function givenBack(o: OrderLine): boolean {
-  return o.status === "cancelled" || o.status === "refunded" || o.status === "returned" || o.refund === "processed";
-}
+/** The orders a code's use counts on, as the store counts them: paid and not cancelled, returned or refunded. */
+const COUNTED = new Set(["paid", "packed", "shipped", "delivered"]);
+
+/** The most orders Your orders reads; past it, Your codes says it shows the latest ones only. */
+const LISTED = 50;
 
 /**
  * Your codes (Phase 7, step 7e3): the redeem codes this shopper used, each with the order it came with and what it
@@ -16,10 +17,17 @@ function givenBack(o: OrderLine): boolean {
  */
 export function CodesSection({ orders }: { orders: OrderLine[] }) {
   const used = orders.filter((o) => o.code !== "");
+  const latest = orders.length >= LISTED ? <p className="text-sm text-muted-foreground">From your latest {LISTED} orders.</p> : null;
   if (used.length === 0) {
-    return <p className="text-sm text-pretty text-muted-foreground">No codes used yet. A code you use at checkout shows here with its order.</p>;
+    return (
+      <>
+        <p className="text-sm text-pretty text-muted-foreground">No codes used yet. A code you use at checkout shows here with its order.</p>
+        {latest}
+      </>
+    );
   }
   return (
+    <>
     <ul className="flex list-none flex-col divide-y divide-border border-y border-border">
       {used.map((o) => (
         <li key={o.number}>
@@ -31,10 +39,11 @@ export function CodesSection({ orders }: { orders: OrderLine[] }) {
               <span className="w-fit rounded-full border border-foreground/60 px-2.5 py-0.5 text-sm font-medium tracking-wide text-foreground">{o.code}</span>
               <span className="text-sm text-muted-foreground">
                 {o.number} · {formatInstantDay(o.placed_at)}
+                {o.test ? " · Test order" : ""}
               </span>
             </span>
             <span className="text-right text-sm text-muted-foreground">
-              {givenBack(o) ? (
+              {!COUNTED.has(o.status) ? (
                 "The order was undone, so this use does not count"
               ) : o.discount_paise > 0 ? (
                 <>
@@ -46,5 +55,7 @@ export function CodesSection({ orders }: { orders: OrderLine[] }) {
         </li>
       ))}
     </ul>
+    {latest}
+    </>
   );
 }
