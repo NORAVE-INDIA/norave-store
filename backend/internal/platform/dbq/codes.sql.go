@@ -220,6 +220,41 @@ func (q *Queries) OrderedBefore(ctx context.Context, arg OrderedBeforeParams) (b
 	return ordered, err
 }
 
+const pieceSizes = `-- name: PieceSizes :many
+SELECT p.id::text AS product_id, v.id::text AS variant_id, coalesce(v.price_paise, 0)::bigint AS price_paise
+FROM catalog_public.products_v1 p
+JOIN catalog_public.variants_v2 v ON v.product_id = p.id
+WHERE p.slug = $1::text
+LIMIT 60
+`
+
+type PieceSizesRow struct {
+	ProductID  string `json:"product_id"`
+	VariantID  string `json:"variant_id"`
+	PricePaise int64  `json:"price_paise"`
+}
+
+// A product's sizes and prices by its page name, for the code's price on the product page (7b2).
+func (q *Queries) PieceSizes(ctx context.Context, slug string) ([]PieceSizesRow, error) {
+	rows, err := q.db.Query(ctx, pieceSizes, slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PieceSizesRow{}
+	for rows.Next() {
+		var i PieceSizesRow
+		if err := rows.Scan(&i.ProductID, &i.VariantID, &i.PricePaise); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pruneCodeTries = `-- name: PruneCodeTries :execrows
 DELETE FROM commerce.code_tries WHERE at < now() - interval '2 days'
 `

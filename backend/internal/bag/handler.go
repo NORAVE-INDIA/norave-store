@@ -39,6 +39,8 @@ type Handler struct {
 func Routes(r chi.Router, h *Handler) {
 	r.Route("/bag", func(r chi.Router) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.get)
+		// The shopper's code on one product page (Phase 7): read only while the browser holds a code.
+		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/code/piece/{slug}", h.pieceCode)
 		r.Group(func(r chi.Router) {
 			r.Use(httpapi.RateLimitNetwork(changesPerMinute))
 			r.Post("/lines", h.add)

@@ -97,6 +97,48 @@ func ByID(ctx context.Context, q *dbq.Queries, id pgtype.UUID) (Code, bool, erro
 // DailyTries is how many wrong codes a network may try in a day before it waits until tomorrow.
 const DailyTries = 30
 
+// ErrTooManyTries is a network that has used its wrong tries for today: no code is read for it until tomorrow.
+var ErrTooManyTries = errors.New("too many wrong codes from this network today")
+
+// WordsTooMany is ErrTooManyTries in the shopper's words.
+const WordsTooMany = "Too many codes were tried from here today. Please try again tomorrow."
+
+type networkKey struct{}
+
+// WithNetwork marks a request's context with the shopper's network, so every code read for it counts wrong tries.
+func WithNetwork(ctx context.Context, network string) context.Context {
+	return context.WithValue(ctx, networkKey{}, network)
+}
+
+// Lookup is Find for a code a shopper's browser sent, typed or kept in its cookie (which the browser can set to
+// anything): once the network has used its wrong tries for the day nothing is read (ErrTooManyTries), and a code that
+// is not an active code counts as a wrong try. Without a network in the context (jobs, tests) nothing is counted.
+func Lookup(ctx context.Context, q *dbq.Queries, text string) (Code, bool, error) {
+	network, _ := ctx.Value(networkKey{}).(string)
+	if network != "" {
+		over, err := TooManyTries(ctx, q, network)
+		if err != nil {
+			return Code{}, false, err
+		}
+		if over {
+			return Code{}, false, ErrTooManyTries
+		}
+	}
+	c, found := Code{}, false
+	if text != "" {
+		var err error
+		if c, found, err = Find(ctx, q, text); err != nil {
+			return Code{}, false, err
+		}
+	}
+	if !found && network != "" {
+		if err := NoteWrongTry(ctx, q, network); err != nil {
+			return Code{}, false, err
+		}
+	}
+	return c, found, nil
+}
+
 // TooManyTries says whether this network has used its wrong tries for today.
 func TooManyTries(ctx context.Context, q *dbq.Queries, network string) (bool, error) {
 	n, err := q.CodeTriesToday(ctx, network)

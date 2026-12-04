@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
@@ -240,7 +241,9 @@ func (h *Handler) teamTicket(w http.ResponseWriter, r *http.Request) {
 func token(r *http.Request) string { return r.Header.Get(SessionHeader) }
 
 func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
-	out, err := h.Service.Start(r.Context(), token(r), r.URL.Query().Get("visit"), r.Header.Get(CodeHeader))
+	// The code comes from the browser's cookie, which it can set to anything: wrong ones count towards its network's day.
+	ctx := codes.WithNetwork(r.Context(), httpapi.NetworkOf(r))
+	out, err := h.Service.Start(ctx, token(r), r.URL.Query().Get("visit"), r.Header.Get(CodeHeader))
 	answer(w, r, out, err)
 }
 
@@ -251,7 +254,7 @@ func (h *Handler) pay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.Code = r.Header.Get(CodeHeader)
-	out, err := h.Service.Pay(r.Context(), token(r), in)
+	out, err := h.Service.Pay(codes.WithNetwork(r.Context(), httpapi.NetworkOf(r)), token(r), in)
 	answer(w, r, out, err)
 }
 

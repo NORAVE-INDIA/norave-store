@@ -2,6 +2,7 @@ package checkout
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -59,9 +60,10 @@ func TestDBCheckoutWithACode(t *testing.T) {
 		t.Errorf("the late order is %s, want cancelled for its refund", st)
 	}
 
-	// The code allowed one use, and it is taken: another shopper sees the saving but is refused at Pay, in words.
+	// The code allowed one use, and it is taken: another shopper's checkout says so with the full price (7b2), and
+	// a Pay sent with the code anyway (a page left open from before) is refused, in words.
 	sumB, err := s.Start(ctx, tokB, "", text)
-	if err != nil || sumB.Plan.DiscountPaise != 14900 {
+	if err != nil || sumB.Plan.DiscountPaise != 0 || sumB.Plan.TotalPaise != 149900 || sumB.Plan.CodeProblem != codes.WordsUsedUp {
 		t.Fatalf("start for the second shopper: %+v %v", sumB.Plan, err)
 	}
 	_, err = s.Pay(ctx, tokB, PayRequest{AddressID: addrB, Key: "test-key-" + hexRand(8), Total: 135000, Code: text})
@@ -113,5 +115,44 @@ func TestDBCodeLastUseGoesOnce(t *testing.T) {
 	}
 	if took != 1 || usedUp != 4 {
 		t.Fatalf("%d took the code and %d were told it is used up, want 1 and 4", took, usedUp)
+	}
+}
+
+// TestDBKeptCodeDayCap: a code read from the browser (typed or from its cookie) counts towards the network's 30
+// wrong tries a day; once used, not even a real code is read until tomorrow. Off unless NORAVE_DB_TESTS=1.
+func TestDBKeptCodeDayCap(t *testing.T) {
+	r := newDBRig(t)
+	network := "test-net-" + hexRand(6)
+	t.Cleanup(func() {
+		_, _ = r.storeMg.Exec(context.Background(), `DELETE FROM commerce.code_tries WHERE network = $1`, network)
+	})
+	text := "TEST-" + strings.ToUpper(hexRand(4))
+	codeID := r.q(t, r.catalog, `INSERT INTO catalog.discount_codes (code, kind, value, created_by_name, updated_by_name)
+		VALUES ($1, 'percent', 1000, 'Test', 'Test') RETURNING id::text`, text)
+	t.Cleanup(func() {
+		_, _ = r.catalog.Exec(context.Background(), `UPDATE catalog.discount_codes SET active = false WHERE id = $1::uuid`, codeID)
+	})
+	if _, err := r.storeMg.Exec(context.Background(), `INSERT INTO commerce.code_tries (network) SELECT $1 FROM generate_series(1, 28)`, network); err != nil {
+		t.Fatal(err)
+	}
+	st := PGStore{Pool: r.pool}
+	ctx := codes.WithNetwork(context.Background(), network)
+	if _, found, err := st.FindCode(ctx, text); err != nil || !found {
+		t.Fatalf("a real code under the cap: %v %v", found, err)
+	}
+	for i := 0; i < 2; i++ { // the 29th and 30th wrong tries are still read
+		if _, found, err := st.FindCode(ctx, "TEST-NOPE"); err != nil || found {
+			t.Fatalf("wrong try %d: %v %v", i, found, err)
+		}
+	}
+	if _, _, err := st.FindCode(ctx, text); !errors.Is(err, codes.ErrTooManyTries) {
+		t.Fatalf("after 30 wrong tries a real code was read: %v", err)
+	}
+	// Another network, or a read with no network (jobs), is not held back.
+	if _, found, err := st.FindCode(context.Background(), text); err != nil || !found {
+		t.Fatalf("without a network: %v %v", found, err)
+	}
+	if n := r.num(t, `SELECT count(*) FROM commerce.code_tries WHERE network = $1`, network); n != 30 {
+		t.Errorf("tries kept %d, want 30", n)
 	}
 }

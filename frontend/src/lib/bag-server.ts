@@ -5,7 +5,7 @@ import { z } from "zod";
 import { COOKIE, cookieBase, VISIT_ID } from "@/lib/analytics/ids";
 import { ACCOUNT_COOKIE, TOKEN } from "@/lib/api/account";
 import { BAG_COOKIE, BAG_KEY, BAG_MARK, BAG_S } from "@/lib/api/bag";
-import { codeHeaders, REDEEM_COOKIE } from "@/lib/api/code";
+import { codeHeaders, dropCode, REDEEM_COOKIE } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
 
@@ -102,6 +102,8 @@ export async function callBag(
     return err.success ? bagFail(res.status, err.data.error.code, err.data.error.message) : bagFail(503, "UNAVAILABLE", "Your bag could not be reached just now. Please try again.");
   }
   const { key: made, account, ...bag } = (json ?? {}) as { key?: unknown; account?: unknown } & Record<string, unknown>;
+  // A kept code that is no longer a code (switched off, or never one): forgotten, so it stops counting as a wrong try.
+  if (!withoutCode && jar.get(REDEEM_COOKIE) && typeof bag.code_tried === "string" && bag.code_tried !== "" && bag.code_keep !== true) dropCode(jar);
   if (account === true) {
     // The account's bag: the guest key is no longer needed, and the mark keeps the page reading the bag.
     jar.delete(BAG_COOKIE);

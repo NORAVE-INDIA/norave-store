@@ -272,17 +272,20 @@ func PruneBags(ctx context.Context, q interface {
 	return n, nil
 }
 
-// FindCode is the active redeem code with this text (Phase 7).
+// FindCode is the active redeem code with this text (Phase 7); a wrong one counts towards the network's day.
 func (s PGStore) FindCode(ctx context.Context, text string) (codes.Code, bool, error) {
-	return codes.Find(ctx, dbq.New(s.Pool), text)
+	return codes.Lookup(ctx, dbq.New(s.Pool), text)
 }
 
-// TooManyTries says whether this network has used its wrong code tries for today.
-func (s PGStore) TooManyTries(ctx context.Context, network string) (bool, error) {
-	return codes.TooManyTries(ctx, dbq.New(s.Pool), network)
-}
-
-// NoteWrongTry keeps one wrong code try of this network.
-func (s PGStore) NoteWrongTry(ctx context.Context, network string) error {
-	return codes.NoteWrongTry(ctx, dbq.New(s.Pool), network)
+// PieceSizes is a product's sizes with their prices, by its page name, for the code's price on its page.
+func (s PGStore) PieceSizes(ctx context.Context, slug string) ([]codes.Piece, error) {
+	rows, err := dbq.New(s.Pool).PieceSizes(ctx, slug)
+	if err != nil {
+		return nil, fmt.Errorf("read the piece's sizes: %w", err)
+	}
+	out := make([]codes.Piece, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, codes.Piece{ProductID: r.ProductID, VariantID: r.VariantID, UnitPaise: r.PricePaise, Quantity: 1})
+	}
+	return out, nil
 }

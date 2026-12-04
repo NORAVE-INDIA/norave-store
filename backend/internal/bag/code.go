@@ -2,10 +2,13 @@ package bag
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
@@ -14,11 +17,17 @@ import (
 // CodeHeader carries the shopper's redeem code from the website's server (its cookie), as checkout reads it.
 const CodeHeader = "X-Norave-Code"
 
-// CodeStore reads codes and keeps the daily count of wrong tries (Phase 7, step 7b2).
+// CodeStore reads codes (Phase 7, step 7b2). FindCode counts a wrong code towards the network in the context
+// (codes.WithNetwork) and answers codes.ErrTooManyTries once it has used its day.
 type CodeStore interface {
 	FindCode(ctx context.Context, text string) (codes.Code, bool, error)
-	TooManyTries(ctx context.Context, network string) (bool, error)
-	NoteWrongTry(ctx context.Context, network string) error
+	PieceSizes(ctx context.Context, slug string) ([]codes.Piece, error)
+}
+
+// shopperCtx marks the request with the shopper's network, so every code read for it counts wrong tries: a kept code
+// comes from the browser's cookie, which it can set to anything.
+func shopperCtx(r *http.Request) context.Context {
+	return codes.WithNetwork(r.Context(), httpapi.NetworkOf(r))
 }
 
 // rupees is paise as the shopper reads it, for a code's minimum bag ("₹3,000").
@@ -78,14 +87,13 @@ func (h *Handler) withCode(r *http.Request, b Bag) Bag {
 		return b
 	}
 	text := codes.Clean(typed)
-	if text == "" {
-		ApplyCode(&b, "", codes.Code{}, false, time.Now())
-		b.CodeTried, b.CodeProblem = "", codes.WordsUnknown
-		return b
-	}
-	c, found, err := h.Codes.FindCode(r.Context(), text)
+	c, found, err := h.Codes.FindCode(shopperCtx(r), text)
 	if err != nil {
-		return b // the bag still shows; the code is checked again at checkout
+		return b // the bag still shows (too many wrong codes today, or the code could not be read); checkout checks again
+	}
+	if text == "" {
+		b.CodeProblem = codes.WordsUnknown
+		return b
 	}
 	ApplyCode(&b, text, c, found, time.Now())
 	return b
@@ -107,37 +115,66 @@ func (h *Handler) tryCode(w http.ResponseWriter, r *http.Request) {
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "CODES_UNAVAILABLE", "Codes cannot be used just now.", nil)
 		return
 	}
-	network := httpapi.NetworkOf(r)
-	if over, err := h.Codes.TooManyTries(r.Context(), network); err != nil {
-		httpapi.Internal(w, r, err)
-		return
-	} else if over {
-		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_CODES", "Too many codes were tried from here today. Please try again tomorrow.", nil)
-		return
-	}
 	b, err := h.Service.Get(r.Context(), Change{Key: r.Header.Get(KeyHeader), Session: r.Header.Get(SessionHeader)})
 	if err != nil {
 		answer(w, r, b, err)
 		return
 	}
 	text := codes.Clean(in.Code)
-	found := false
-	var c codes.Code
-	if text != "" {
-		if c, found, err = h.Codes.FindCode(r.Context(), text); err != nil {
-			httpapi.Internal(w, r, err)
-			return
-		}
+	c, found, err := h.Codes.FindCode(shopperCtx(r), text)
+	if errors.Is(err, codes.ErrTooManyTries) {
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_CODES", codes.WordsTooMany, nil)
+		return
 	}
-	if !found {
-		if err := h.Codes.NoteWrongTry(r.Context(), network); err != nil {
-			httpapi.Internal(w, r, err)
-			return
-		}
+	if err != nil {
+		httpapi.Internal(w, r, err)
+		return
 	}
 	ApplyCode(&b, text, c, found, time.Now())
 	if text == "" {
 		b.CodeProblem = codes.WordsUnknown
 	}
 	answer(w, r, b, nil)
+}
+
+// pieceCode is the shopper's code on one product page (7b2): for each size the code covers, the price with it alone,
+// whole rupees as the bag takes it. The page stays the same for everyone and asks this from the browser, only while
+// it holds a code. Nothing when there is no code, it is not on, or it covers no size here.
+type pieceAnswer struct {
+	Code          string           `json:"code"`
+	MinOrderPaise int64            `json:"min_order_paise"`
+	Prices        map[string]int64 `json:"prices"`
+}
+
+func (h *Handler) pieceCode(w http.ResponseWriter, r *http.Request) {
+	out := pieceAnswer{Prices: map[string]int64{}}
+	text := codes.Clean(r.Header.Get(CodeHeader))
+	slug := chi.URLParam(r, "slug")
+	if text == "" || h.Codes == nil || len(slug) > 200 {
+		httpapi.JSON(w, http.StatusOK, out)
+		return
+	}
+	c, found, err := h.Codes.FindCode(shopperCtx(r), text)
+	if err != nil && !errors.Is(err, codes.ErrTooManyTries) {
+		httpapi.Internal(w, r, err)
+		return
+	}
+	if !found || !c.Running(time.Now()) {
+		httpapi.JSON(w, http.StatusOK, out)
+		return
+	}
+	pieces, err := h.Codes.PieceSizes(r.Context(), slug)
+	if err != nil {
+		httpapi.Internal(w, r, err)
+		return
+	}
+	for _, p := range pieces {
+		if _, saving := codes.Savings(c, []codes.Piece{p}); saving > 0 {
+			out.Prices[p.VariantID] = p.UnitPaise - saving
+		}
+	}
+	if len(out.Prices) > 0 {
+		out.Code, out.MinOrderPaise = c.Text, c.MinOrderPaise
+	}
+	httpapi.JSON(w, http.StatusOK, out)
 }

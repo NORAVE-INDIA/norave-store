@@ -44,16 +44,27 @@ func TestApplyCodeToTheBag(t *testing.T) {
 
 type fakeCodes struct {
 	codes map[string]codes.Code
+	sizes []codes.Piece
 	tries int
 	over  bool
+	asked []string // the slugs whose sizes were read
 }
 
+// FindCode acts as codes.Lookup: refused once the day is used, a miss counted as a wrong try.
 func (f *fakeCodes) FindCode(_ context.Context, text string) (codes.Code, bool, error) {
+	if f.over {
+		return codes.Code{}, false, codes.ErrTooManyTries
+	}
 	c, ok := f.codes[text]
+	if !ok {
+		f.tries++
+	}
 	return c, ok, nil
 }
-func (f *fakeCodes) TooManyTries(context.Context, string) (bool, error) { return f.over, nil }
-func (f *fakeCodes) NoteWrongTry(context.Context, string) error         { f.tries++; return nil }
+func (f *fakeCodes) PieceSizes(_ context.Context, slug string) ([]codes.Piece, error) {
+	f.asked = append(f.asked, slug)
+	return f.sizes, nil
+}
 
 func tryCodeOn(t *testing.T, f *fakeCodes, code string) (int, Bag) {
 	t.Helper()
@@ -83,5 +94,67 @@ func TestTryCode(t *testing.T) {
 	f.over = true
 	if status, _ := tryCodeOn(t, f, "WELCOME10"); status != http.StatusTooManyRequests {
 		t.Errorf("over the day's tries = %d", status)
+	}
+}
+
+func pieceOn(t *testing.T, f *fakeCodes, code string) pieceAnswer {
+	t.Helper()
+	r := chi.NewRouter()
+	r.Get("/v1/bag/code/piece/{slug}", (&Handler{Service: &Service{}, Codes: f}).pieceCode)
+	req := httptest.NewRequest(http.MethodGet, "/v1/bag/code/piece/ranch-hat", nil)
+	if code != "" {
+		req.Header.Set(CodeHeader, code)
+	}
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	var a pieceAnswer
+	_ = json.Unmarshal(rec.Body.Bytes(), &a)
+	return a
+}
+
+// The product page: each size the code covers gets its price with the code, whole rupees; others are left out.
+func TestPieceCode(t *testing.T) {
+	chosen := codes.Code{ID: "c2", Text: "HATS500", Kind: "flat", Value: 50000, AppliesTo: "chosen", MinOrderPaise: 300000,
+		Products: map[string]bool{}, Variants: map[string]bool{"h7": true}}
+	f := &fakeCodes{
+		codes: map[string]codes.Code{"WELCOME10": {ID: "c1", Text: "WELCOME10", Kind: "percent", Value: 1000, AppliesTo: "all"}, "HATS500": chosen},
+		sizes: []codes.Piece{{ProductID: "hat", VariantID: "h7", UnitPaise: 249900, Quantity: 1}, {ProductID: "hat", VariantID: "h8", UnitPaise: 259900, Quantity: 1}},
+	}
+	if a := pieceOn(t, f, "welcome10"); a.Code != "WELCOME10" || a.Prices["h7"] != 225000 || a.Prices["h8"] != 234000 {
+		t.Errorf("percent: %+v", a)
+	}
+	if a := pieceOn(t, f, "HATS500"); a.Code != "HATS500" || a.Prices["h7"] != 199900 || len(a.Prices) != 1 || a.MinOrderPaise != 300000 {
+		t.Errorf("chosen size, with a minimum: %+v", a)
+	}
+	// No code reads nothing; a wrong one is counted and says nothing; the day used up says nothing either.
+	if a := pieceOn(t, f, ""); a.Code != "" || len(a.Prices) != 0 || f.tries != 0 {
+		t.Errorf("no code: %+v", a)
+	}
+	if a := pieceOn(t, f, "NOPE1234"); a.Code != "" || len(a.Prices) != 0 || f.tries != 1 {
+		t.Errorf("wrong code: %+v, tries %d", a, f.tries)
+	}
+	f.over = true
+	if a := pieceOn(t, f, "WELCOME10"); a.Code != "" || len(a.Prices) != 0 {
+		t.Errorf("over the day: %+v", a)
+	}
+}
+
+// A code kept in the browser's cookie counts like a typed one: the cookie can be set to anything, so the bag never
+// becomes a way round the day's 30 wrong tries.
+func TestKeptCodeCountsWrongTries(t *testing.T) {
+	f := &fakeCodes{codes: map[string]codes.Code{}}
+	h := &Handler{Codes: f}
+	for _, kept := range []string{"GUESS001", "a"} {
+		req := httptest.NewRequest(http.MethodGet, "/v1/bag", nil)
+		req.Header.Set(CodeHeader, kept)
+		if b := h.withCode(req, Bag{SubtotalPaise: 100}); b.Code != "" || b.CodeProblem != codes.WordsUnknown || b.TotalPaise != 100 {
+			t.Errorf("%q: %+v", kept, b)
+		}
+	}
+	if f.tries != 2 {
+		t.Errorf("wrong kept codes counted %d, want 2", f.tries)
 	}
 }

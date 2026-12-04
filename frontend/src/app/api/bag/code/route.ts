@@ -2,8 +2,7 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { cookieBase } from "@/lib/analytics/ids";
-import { cleanCode, CODE_S, REDEEM_COOKIE } from "@/lib/api/code";
+import { cleanCode, dropCode, keepCode } from "@/lib/api/code";
 import { bagFail, callBag } from "@/lib/bag-server";
 import { isJson, isSameSite, readLimited } from "@/lib/request-guards";
 
@@ -31,14 +30,14 @@ export async function POST(request: NextRequest) {
   const bag = (await res.clone().json().catch(() => null)) as { code_keep?: unknown } | null;
   const jar = await cookies();
   const text = cleanCode(typed);
-  if (bag?.code_keep === true && text) jar.set(REDEEM_COOKIE, text, { ...cookieBase(), maxAge: CODE_S });
-  else jar.delete(REDEEM_COOKIE);
+  if (bag?.code_keep === true && text) keepCode(jar, text);
+  else dropCode(jar);
   return res;
 }
 
 /** Takes the code away: the bag is shown at its full price again. */
 export async function DELETE(request: NextRequest) {
   if (!isSameSite(request.headers)) return bagFail(403, "FORBIDDEN", "That cannot be done from here.");
-  (await cookies()).delete(REDEEM_COOKIE);
+  dropCode(await cookies());
   return callBag(request, "GET", "/v1/bag", undefined, true);
 }

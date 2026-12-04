@@ -13,9 +13,10 @@ import (
 // Redeem codes in the store's database (Phase 7, step 7b1): the active code by its text, and its uses counted from
 // orders under a lock on the code, at Pay and again when the payment arrives.
 
-// FindCode is the active code with this text, with what it covers; false when there is none.
+// FindCode is the active code with this text, with what it covers; false when there is none. A wrong code counts
+// towards the shopper's network's day (codes.Lookup).
 func (s PGStore) FindCode(ctx context.Context, text string) (codes.Code, bool, error) {
-	return codes.Find(ctx, s.q(), text)
+	return codes.Lookup(ctx, s.q(), text)
 }
 
 // checkCodeUses takes the code's lock and refuses a use over its limits, in the shopper's words. At Pay (paidOnly

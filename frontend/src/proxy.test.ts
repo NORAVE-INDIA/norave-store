@@ -91,6 +91,9 @@ describe("proxy and links with a redeem code (Phase 7)", () => {
     expect(to.searchParams.get("utm_source")).toBe("ig");
     expect(res.cookies.get("nv_redeem")?.value).toBe("WELCOME10");
     expect(res.cookies.get("nv_redeem")?.httpOnly).toBe(true);
+    // The readable mark beside it, so the product page asks for the code's prices only while one is held.
+    expect(res.cookies.get("nv_rm")?.value).toBe("1");
+    expect(res.cookies.get("nv_rm")?.httpOnly).toBe(false);
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -100,5 +103,6 @@ describe("proxy and links with a redeem code (Phase 7)", () => {
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get("location") ?? "").search).toBe("");
     expect(res.cookies.get("nv_redeem")).toBeUndefined();
+    expect(res.cookies.get("nv_rm")).toBeUndefined();
   });
 });

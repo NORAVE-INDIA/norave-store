@@ -1,7 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { cookieBase } from "@/lib/analytics/ids";
-import { cleanCode, CODE_S, REDEEM_COOKIE } from "@/lib/api/code";
+import { cleanCode, keepCode } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
@@ -92,7 +91,7 @@ export async function proxy(request: NextRequest) {
     const target = request.nextUrl.clone();
     target.searchParams.delete("code");
     const res = NextResponse.redirect(storeUrl(target.pathname + target.search, request), 307);
-    if (text) res.cookies.set(REDEEM_COOKIE, text, { ...cookieBase(), maxAge: CODE_S });
+    if (text) keepCode(res.cookies, text);
     res.headers.set("cache-control", "no-store");
     res.headers.set("referrer-policy", "no-referrer");
     return res;

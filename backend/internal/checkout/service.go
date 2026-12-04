@@ -295,25 +295,32 @@ func (s *Service) planFor(ctx context.Context, lines []BagLine, w DeliveryWindow
 	if err != nil {
 		return Plan{}, err
 	}
+	if typed == "" {
+		return plan, nil
+	}
 	text := codes.Clean(typed)
-	if typed != "" && text == "" {
-		// Never echo back more than a code could be.
-		shown := []rune(typed)
-		if len(shown) > 24 {
-			shown = shown[:24]
-		}
-		ApplyCode(&plan, string(shown), codes.Code{}, false, s.now())
-		return plan, nil
-	}
-	if text == "" {
-		return plan, nil
-	}
 	c, found, err := s.Store.FindCode(ctx, text)
+	if errors.Is(err, codes.ErrTooManyTries) {
+		plan.CodeTried, plan.CodeProblem = clip(typed), codes.WordsTooMany
+		return plan, nil
+	}
 	if err != nil {
 		return Plan{}, err
 	}
+	if text == "" {
+		ApplyCode(&plan, clip(typed), codes.Code{}, false, s.now())
+		return plan, nil
+	}
 	ApplyCode(&plan, text, c, found, s.now())
 	return plan, nil
+}
+
+// clip never echoes back more than a code could be.
+func clip(typed string) string {
+	if r := []rune(typed); len(r) > 24 {
+		return string(r[:24])
+	}
+	return typed
 }
 
 // Start is the checkout page: the plan with the shopper's code, their addresses and the payments switch.

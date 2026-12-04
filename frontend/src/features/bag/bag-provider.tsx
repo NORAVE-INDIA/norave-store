@@ -6,6 +6,8 @@ import { createContext, useContext, useMemo, useState } from "react";
 import { settle } from "@/lib/analytics/track";
 import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
 
+import { CODE_PRICES } from "./use-code-prices";
+
 const BAG_QUERY = ["bag"] as const;
 const BAG_CHANGE = ["bag-change"] as const;
 
@@ -158,7 +160,11 @@ export function useBagActions() {
   const code = useMutation({
     ...inTurn,
     mutationFn: ({ text }: { text: string }) => (text ? send("POST", "/api/bag/code", { code: text }) : send("DELETE", "/api/bag/code")),
-    onSuccess: done,
+    onSuccess: (bag) => {
+      done(bag);
+      // The product page's code prices follow the new code, or go.
+      void client.invalidateQueries({ queryKey: CODE_PRICES });
+    },
   });
 
   return { add, setQuantity, remove, code };
