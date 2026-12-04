@@ -75,7 +75,8 @@ function Dot({ point, numbered, active, onActive }: DotProps) {
       onPointerLeave={(e) => e.pointerType === "mouse" && onActive(null)}
       onFocus={() => onActive(point.key)}
       onBlur={() => onActive(null)}
-      onClick={() => onActive(active ? null : point.key)}
+      // A mouse already lit the dot by pointing; a tap toggles it.
+      onClick={(e) => ((e.nativeEvent as PointerEvent).pointerType === "mouse" ? onActive(point.key) : onActive(active ? null : point.key))}
       className="cursor-pointer outline-none [&:focus-visible>circle:last-of-type]:stroke-ring"
     >
       <circle cx={point.x} cy={point.y} r={14} fill="transparent" />

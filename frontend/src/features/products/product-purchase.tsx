@@ -82,9 +82,11 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
           </>
         ) : null}
       </p>
-      {hasChoice(product.variants) ? (
+      {hasChoice(product.variants) || product.size_chart || product.fit_note ? (
         <div className="flex flex-col gap-3">
-          <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
+          {hasChoice(product.variants) ? (
+            <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
+          ) : null}
           {product.fit_note ? <p className="text-sm text-muted-foreground">{product.fit_note}</p> : null}
           {product.size_chart ? (
             <SizeGuideSheet

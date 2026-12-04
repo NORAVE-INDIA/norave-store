@@ -52,7 +52,10 @@ export function pairedUnits(chart: Chart): Unit[] {
 
 /** The columns to show: with both units in the chart, only the chosen one's measurement columns. */
 export function shownColumns(chart: Chart, unit: Unit | null): number[] {
-  const hidden = new Set(unit && pairedUnits(chart).length ? measures(chart).filter((m) => m.unit !== unit).map((m) => m.index) : []);
+  // Only a measurement also given in the chosen unit is hidden; one given in a single unit always shows.
+  const list = measures(chart);
+  const inChosen = new Set(list.filter((m) => m.unit === unit).map((m) => m.name.toLowerCase()));
+  const hidden = new Set(unit ? list.filter((m) => m.unit !== unit && inChosen.has(m.name.toLowerCase())).map((m) => m.index) : []);
   return chart.columns.map((_, i) => i).filter((i) => !hidden.has(i));
 }
 

@@ -45,12 +45,16 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
   return (
     <Sheet
       open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) track("size_guide_open", { slug: product.slug });
-      }}
+      onOpenChange={setOpen}
     >
-      <button type="button" onClick={() => setOpen(true)} className={QUIET_LINK}>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          track("size_guide_open", { slug: product.slug });
+        }}
+        className={QUIET_LINK}
+      >
         Size guide
       </button>
       <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-lg" : "max-h-[88dvh]")}>

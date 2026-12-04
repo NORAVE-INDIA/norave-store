@@ -30,6 +30,9 @@ describe("reading a size chart", () => {
     expect(shownColumns(hats, "in")).toEqual([0, 2]);
     expect(shownColumns(belts, "cm")).toEqual([0, 1]);
     expect(inputMeasure(belts, "cm")?.unit).toBe("in");
+    // A measurement in one unit only never disappears when the other unit is chosen.
+    const mixed = { columns: ["Size", "Chest (cm)", "Chest (in)", "Length (cm)"], rows: [["M", "100", "40", "70"]] };
+    expect(shownColumns(mixed, "in")).toEqual([0, 2, 3]);
   });
 
   it("fits a measurement: exact, inside a range, between two sizes (larger), and off either end", () => {
