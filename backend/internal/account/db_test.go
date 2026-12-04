@@ -294,8 +294,8 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	var def string
 	if err := r.peer.QueryRow(ctx, `SELECT pg_get_functiondef('commerce.delete_shopper(bytea, text)'::regprocedure)`).Scan(&def); err != nil ||
 		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") || !strings.Contains(def, "DELETE FROM commerce.saved_pieces") ||
-		!strings.Contains(def, "offers_ok = false") {
-		t.Errorf("delete_shopper does not remove sizes and saved pieces, or end the offers yes, when it anonymises: %v", err)
+		!strings.Contains(def, "offers_ok = false") || strings.Count(def, "INSERT INTO commerce.forget_requests") != 2 {
+		t.Errorf("delete_shopper does not remove sizes and saved pieces, end the offers yes, or note the request both ways: %v", err)
 	}
 	if res, err := r.store.Delete(ctx, HashToken(tok), "  "+strings.ToUpper(r.email("x"))+" "); err != nil || res != "deleted" {
 		t.Fatalf("delete = %q, %v", res, err)
