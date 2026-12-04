@@ -36,6 +36,8 @@ export const planLineSchema = z.object({
   preorder: z.boolean(),
   batch_number: z.number().optional(),
   promise: z.string(),
+  /** What a redeem code takes off this line in all, whole rupees (Phase 7). */
+  discount_paise: z.number().default(0),
   // The piece's link and first photo, as in the bag; no photo shows the house mark.
   slug: z.string().default(""),
   image: imageSchema.nullable().catch(null).default(null),
@@ -43,7 +45,17 @@ export const planLineSchema = z.object({
 export type PlanLine = z.infer<typeof planLineSchema>;
 
 export const summarySchema = z.object({
-  plan: z.object({ lines: z.array(planLineSchema), left_out: z.number(), subtotal_paise: z.number(), total_paise: z.number() }),
+  plan: z.object({
+    lines: z.array(planLineSchema),
+    left_out: z.number(),
+    subtotal_paise: z.number(),
+    discount_paise: z.number().default(0),
+    total_paise: z.number(),
+    // The redeem code that applies; or the code kept and, in plain words, why it gives nothing here (Phase 7).
+    code: z.string().default(""),
+    code_tried: z.string().default(""),
+    code_problem: z.string().default(""),
+  }),
   addresses: z.array(addressSchema),
   email: z.string(),
   states: z.array(stateSchema),
@@ -81,6 +93,10 @@ export const orderLineSchema = z.object({
   number: z.string(),
   status: z.string(),
   total_paise: z.number(),
+  // The redeem code the order was paid with and its saving (Phase 7): the order page's lines add up, and Your account
+  // lists the codes used (7e3).
+  code: z.string().default(""),
+  discount_paise: z.number().default(0),
   test: z.boolean(),
   placed_at: z.string(),
   pieces: z.number(),
@@ -114,6 +130,7 @@ export const orderPageSchema = orderLineSchema.extend({
       quantity: z.number(),
       price_paise: z.number(),
       total_paise: z.number(),
+      discount_paise: z.number().default(0),
       preorder: z.boolean(),
       batch_number: z.number().optional(),
       piece_numbers: z.array(z.number()),

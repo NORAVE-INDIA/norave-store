@@ -42,13 +42,17 @@ function imageUrls(images: ProductImage[]): string[] {
 
 type Offer = { price_paise: number; stock: Stock; sku: string };
 
-/** Product, with one Offer per size, or an AggregateOffer when the sizes cost different amounts. */
+/**
+ * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
+ * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
+ * way Google reads clothing and footwear sizes. The details from Mission Control go in as properties either way.
+ */
 export function productJsonLd(product: Product, opts: { brand: string; siteUrl: string }): Json {
   const url = `${trimSlash(opts.siteUrl)}/products/${product.slug}`;
   const taking = product.sell_state === "preorder" && product.batch?.state === "taking";
-  const offerOf = (o: Offer): Json => ({
+  const offerOf = (o: Offer, at: string): Json => ({
     "@type": "Offer",
-    url,
+    url: at,
     priceCurrency: "INR",
     price: rupees(o.price_paise),
     availability: availability(o.stock, product.sell_state, taking),
@@ -57,37 +61,101 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     itemCondition: "https://schema.org/NewCondition",
     ...(o.sku ? { sku: o.sku } : {}),
   });
+  const description = plainDescription(product.description, DESCRIPTION_MAX);
+  const images = imageUrls(product.images);
+  const shared: Json = {
+    name: product.name,
+    ...(description ? { description } : {}),
+    ...(images.length ? { image: images } : {}),
+    ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
+    // The facts written in Mission Control, as name and value pairs search engines and AI assistants read.
+    ...(product.details.length
+      ? { additionalProperty: product.details.map((d) => ({ "@type": "PropertyValue", name: d.label, value: d.value })) }
+      : {}),
+  };
   const rows: Offer[] = product.variants.length
     ? product.variants.map((v) => ({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }))
     : [{ price_paise: product.price_paise, stock: product.stock, sku: "" }];
+  // The price range across the sizes, for readers that look only at the main item.
   const prices = rows.map((r) => r.price_paise);
   const low = Math.min(...prices);
   const high = Math.max(...prices);
   const offers: Json | Json[] =
     low !== high
-      ? { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length, offers: rows.map(offerOf) }
+      ? { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length, offers: rows.map((r) => offerOf(r, url)) }
       : rows.length === 1
-        ? offerOf(rows[0])
-        : rows.map(offerOf);
-  const description = plainDescription(product.description, DESCRIPTION_MAX);
-  const images = imageUrls(product.images);
+        ? offerOf(rows[0], url)
+        : rows.map((r) => offerOf(r, url));
+  // A group needs every size told apart by its size or colour; otherwise the page stays one Product.
+  const keys = product.variants.map((v) => `${v.size}|${v.colour ?? ""}`);
+  const distinct = keys.every((k) => k !== "|") && new Set(keys).size === keys.length;
+  if (product.variants.length > 1 && distinct) {
+    const colours = product.variants.some((v) => v.colour);
+    return {
+      "@context": CONTEXT,
+      "@type": "ProductGroup",
+      ...shared,
+      url,
+      productGroupID: product.slug,
+      offers: low !== high ? offers : { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length },
+      variesBy: ["https://schema.org/size", ...(colours ? ["https://schema.org/color"] : [])],
+      hasVariant: product.variants.map((v) => {
+        const at = new URL(url);
+        if (v.size) at.searchParams.set("size", v.size);
+        if (v.colour) at.searchParams.set("colour", v.colour);
+        const name = [product.name, v.size, v.colour].filter(Boolean).join(", ");
+        return {
+          "@type": "Product",
+          name,
+          ...(v.sku ? { sku: v.sku } : {}),
+          ...(v.size ? { size: v.size } : {}),
+          ...(v.colour ? { color: v.colour } : {}),
+          ...(images.length ? { image: images[0] } : {}),
+          ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
+          url: at.toString(),
+          offers: offerOf({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }, at.toString()),
+        };
+      }),
+    };
+  }
   const sku = product.variants.length === 1 ? product.variants[0].sku : "";
+  return { "@context": CONTEXT, "@type": "Product", ...shared, ...(sku ? { sku } : {}), url, offers };
+}
+
+/**
+ * The product's questions and answers as FAQPage data, or null when there are none. Google shows FAQ results only
+ * for a few kinds of sites, but AI assistants read the questions and quote the answers.
+ */
+export function questionsJsonLd(product: Product, siteUrl: string): Json | null {
+  // Answers are at most 800 characters, so the plain text is never cut; one that says nothing in words is left out.
+  const items = product.questions.map((q) => ({ name: q.question, text: plainDescription(q.answer, 2000) })).filter((q) => q.text);
+  if (items.length === 0) return null;
   return {
     "@context": CONTEXT,
-    "@type": "Product",
-    name: product.name,
-    ...(description ? { description } : {}),
-    ...(images.length ? { image: images } : {}),
-    ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
-    ...(sku ? { sku } : {}),
-    url,
-    offers,
+    "@type": "FAQPage",
+    url: `${trimSlash(siteUrl)}/products/${product.slug}`,
+    mainEntity: items.map((q) => ({ "@type": "Question", name: q.name, acceptedAnswer: { "@type": "Answer", text: q.text } })),
   };
 }
 
-/** Organization and WebSite for the home page. Only what the site publishes: no logo until the API has one. */
+/**
+ * Other ways people type the brand: without the accent ("NORAVE") and in plain case ("Norave"), so a search
+ * typed either way finds the same house. Worked out from the published name, never typed here.
+ */
+export function brandAlternates(name: string): string[] {
+  const plain = name.normalize("NFD").replace(/\p{M}/gu, "");
+  const titled = plain.toLowerCase().replace(/(^|\s)(\S)/g, (_, gap: string, c: string) => gap + c.toUpperCase());
+  return [...new Set([plain, titled])].filter((n) => n && n !== name);
+}
+
+/**
+ * Organization and WebSite for the home page. The logo is the store's own app icon (the diamond mark, square and
+ * larger than the 112 pixels Google asks for), so search results show the brand mark beside the name.
+ */
 export function homeJsonLd(site: Site, siteUrl: string): Json {
   const home = `${trimSlash(siteUrl)}/`;
+  const alternateName = brandAlternates(site.brand.name);
+  const description = site.seo.description.trim();
   const orgId = `${home}#organization`;
   const sameAs = site.footer.social.map((s) => s.href).filter((h) => h.startsWith("https://"));
   const { email, phone } = site.contact;
@@ -99,11 +167,21 @@ export function homeJsonLd(site: Site, siteUrl: string): Json {
         "@type": "Organization",
         "@id": orgId,
         name: site.brand.name,
+        ...(alternateName.length ? { alternateName } : {}),
+        ...(description ? { description } : {}),
         url: home,
+        logo: `${home}apple-icon.png`,
         ...(sameAs.length ? { sameAs } : {}),
         ...(contactPoint ? { contactPoint } : {}),
       },
-      { "@type": "WebSite", "@id": `${home}#website`, name: site.brand.name, url: home, publisher: { "@id": orgId } },
+      {
+        "@type": "WebSite",
+        "@id": `${home}#website`,
+        name: site.brand.name,
+        ...(alternateName.length ? { alternateName } : {}),
+        url: home,
+        publisher: { "@id": orgId },
+      },
     ],
   };
 }

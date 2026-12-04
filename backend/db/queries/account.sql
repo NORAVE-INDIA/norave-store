@@ -30,7 +30,9 @@ FROM commerce.shopper_devices(sqlc.arg(token_hash)::bytea) AS d;
 SELECT commerce.sign_out(sqlc.arg(token_hash)::bytea, sqlc.narg(session_id)::uuid, sqlc.arg(all_devices)::boolean)::int AS ended;
 
 -- name: UpdateShopper :one
-SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, sqlc.narg(name)::text, sqlc.narg(contact_ok)::boolean)::boolean AS updated;
+-- Phase 6a: a changed batches or offers choice is recorded with where it was made and the words shown.
+SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, sqlc.narg(name)::text, sqlc.narg(contact_ok)::boolean,
+                               sqlc.narg(offers_ok)::boolean, sqlc.narg(place)::text, sqlc.narg(words)::text)::boolean AS updated;
 
 -- name: DeleteShopper :one
 SELECT commerce.delete_shopper(sqlc.arg(token_hash)::bytea, sqlc.arg(email)::text)::text AS result;
@@ -43,7 +45,8 @@ SELECT commerce.clear_ended_sign_ins()::int AS cleared;
 -- contact_ok is the shopper's own yes to every new batch, the rule of Mission Control's Every new batch list: a guest
 -- kept with contact_ok true only for a list they joined is shown unticked.
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
-       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
+       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo,
+       c.offers_ok
 FROM commerce.customers c
 WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 
@@ -96,3 +99,46 @@ LIMIT 100;
 -- name: LeaveList :execrows
 -- S8b-3. Takes the signed in shopper off one list. Only their own join can go.
 DELETE FROM commerce.list_joins WHERE id = sqlc.arg(id)::uuid AND customer_id = sqlc.arg(customer_id)::uuid;
+
+-- name: ShopperSizes :many
+-- Phase 4, step 4b. The sizes the shopper keeps, one per kind of size chart.
+SELECT kind, size FROM commerce.customer_sizes WHERE customer_id = sqlc.arg(customer_id)::uuid ORDER BY kind;
+
+-- name: SaveShopperSize :exec
+INSERT INTO commerce.customer_sizes (customer_id, kind, size)
+VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(kind), sqlc.arg(size))
+ON CONFLICT (customer_id, kind) DO UPDATE SET size = EXCLUDED.size, updated_at = now();
+
+-- name: ForgetShopperSize :exec
+DELETE FROM commerce.customer_sizes WHERE customer_id = sqlc.arg(customer_id)::uuid AND kind = sqlc.arg(kind);
+
+-- name: SizeChartKinds :many
+-- The kinds and rows of the size charts live products show, for the sizes a shopper can pick per kind. The
+-- longest chart of a kind comes first, so its order leads and a shorter chart only adds sizes it lacks. A chart many
+-- products share is read once.
+SELECT d.kind, d.chart_rows FROM (
+    SELECT DISTINCT chart_kind::text AS kind, chart_rows FROM catalog_public.product_fit_v1
+    WHERE chart_kind IS NOT NULL AND chart_kind <> 'other'
+) d
+ORDER BY d.kind, jsonb_array_length(d.chart_rows) DESC, d.chart_rows::text;
+
+-- name: SavedPieceIDs :many
+-- Phase 4, step 4c. The shopper's saved pieces, newest first. The list shows only the live ones.
+SELECT product_id, saved_at FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uuid ORDER BY saved_at DESC, product_id;
+
+-- name: CountSavedPieces :one
+-- Only live pieces count against the 200: one no longer on the store is hidden and cannot be let go of by the shopper.
+SELECT count(*)::int FROM commerce.saved_pieces s
+JOIN catalog_public.products_v1 p ON p.id = s.product_id
+WHERE s.customer_id = sqlc.arg(customer_id)::uuid;
+
+-- name: SavePiece :exec
+INSERT INTO commerce.saved_pieces (customer_id, product_id) VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(product_id)::uuid)
+ON CONFLICT (customer_id, product_id) DO NOTHING;
+
+-- name: UnsavePiece :exec
+DELETE FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uuid AND product_id = sqlc.arg(product_id)::uuid;
+
+-- name: LiveProductIDBySlug :one
+-- A live product's id by its web address; only a live piece can be saved.
+SELECT id FROM catalog_public.products_v1 WHERE slug = sqlc.arg(slug);

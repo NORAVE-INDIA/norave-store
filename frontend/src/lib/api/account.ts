@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { cardSchema } from "./products";
+
 /**
  * Shopper accounts (S8b): the cookies and the shapes of the store API's account answers. Safe for the page: the
  * session token itself is only ever read and set by the store's own routes (lib/account-server.ts).
@@ -30,6 +32,7 @@ export const shopperSchema = z.object({
   name: z.string(),
   email: z.string(),
   batch_emails: z.boolean(),
+  offers_emails: z.boolean().default(false),
   signed_up_at: z.string().nullable(),
   photo: z.string().default(""),
   has_password: z.boolean().default(false),
@@ -63,6 +66,17 @@ const listJoinSchema = z.object({
   joined_at: z.string(),
 });
 export const listsSchema = z.object({ lists: z.array(listJoinSchema) });
+
+/** Your sizes (Phase 4, step 4b): the shopper's size per kind of chart, and the sizes each kind offers. */
+export const sizesSchema = z.object({
+  mine: z.record(z.string(), z.string()).catch({}).default({}),
+  choices: z.record(z.string(), z.array(z.string())).catch({}).default({}),
+});
+export type Sizes = z.infer<typeof sizesSchema>;
+
+/** Saved pieces (Phase 4, step 4c): the shopper's live saved pieces as cards, newest first. */
+export const savedSchema = z.object({ pieces: z.array(cardSchema.extend({ saved_at: z.string() })).catch([]).default([]) });
+export type SavedPiece = z.infer<typeof savedSchema>["pieces"][number];
 export type ListJoin = z.infer<typeof listJoinSchema>;
 
 export type Shopper = z.infer<typeof shopperSchema>;

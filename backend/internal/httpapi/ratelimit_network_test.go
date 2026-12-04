@@ -22,6 +22,19 @@ func TestNetworkKey(t *testing.T) {
 	}
 }
 
+// Redeem code guesses count a whole /48, so a home's many /64s share one day of tries.
+func TestWideNetworkKey(t *testing.T) {
+	for in, want := range map[string]string{
+		"2001:db8:1:2::1":    "2001:db8:1::/48",
+		"2001:db8:1:ffff::9": "2001:db8:1::/48",
+		"203.0.113.8":        "203.0.113.8",
+	} {
+		if got := prefixKey(in, 48); got != want {
+			t.Errorf("prefixKey(%q, 48) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestRateLimitNetworkSharesOneAllowancePerIPv6Network(t *testing.T) {
 	h := RateLimitNetwork(2)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	call := func(ip string) int {

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/storesecrets"
 )
@@ -25,16 +26,18 @@ const (
 
 // fakeStore keeps one shopper's world in memory.
 type fakeStore struct {
-	hadRefund bool // the order had a refund before (one that failed), so a new one is not its first
-	bag       []BagLine
-	orders    map[string]OrderRef // by key
-	payments  map[string]*fakePay // by provider order id
-	refunds   map[string]RefundRow
-	cancelled []string
-	events    map[string]bool
-	paidSay   PaidResult
-	stale     []string
-	holds     []OpenHold
+	codes       map[string]codes.Code // active redeem codes by text
+	codeRefused string                // what CodeAllowed says, "" when the shopper may use the code
+	hadRefund   bool                  // the order had a refund before (one that failed), so a new one is not its first
+	bag         []BagLine
+	orders      map[string]OrderRef // by key
+	payments    map[string]*fakePay // by provider order id
+	refunds     map[string]RefundRow
+	cancelled   []string
+	events      map[string]bool
+	paidSay     PaidResult
+	stale       []string
+	holds       []OpenHold
 	// keep lists checkouts CancelUnpaid cannot let go (money arriving for them).
 	keep map[string]bool
 	// gone lists checkouts another request let go a moment ago: CancelUnpaid finds them no longer open.
@@ -79,6 +82,16 @@ func (f *fakeStore) Addresses(_ context.Context, h []byte) ([]Address, error) {
 }
 func (f *fakeStore) MarkAddressUsed(context.Context, []byte, string) error { return nil }
 func (f *fakeStore) BagLines(context.Context, string) ([]BagLine, error)   { return f.bag, nil }
+func (f *fakeStore) FindCode(_ context.Context, text string) (codes.Code, bool, error) {
+	c, ok := f.codes[text]
+	return c, ok, nil
+}
+func (f *fakeStore) CodeAllowed(_ context.Context, c codes.Code, _ string) error {
+	if f.codeRefused != "" {
+		return CodeRefused{Words: f.codeRefused}
+	}
+	return nil
+}
 func (f *fakeStore) DeliveryWindow(context.Context) (DeliveryWindow, error) {
 	return DefaultWindow, nil
 }
@@ -236,8 +249,8 @@ func (f *fakeStore) RecordEvent(_ context.Context, _, id, _ string) error {
 	return nil
 }
 func (f *fakeStore) StaleOrders(context.Context, time.Time) ([]string, error) { return f.stale, nil }
-func (f *fakeStore) AddEvent(_ context.Context, _, name, order string, _ time.Time) error {
-	f.steps = append(f.steps, strings.TrimSpace(name+" "+order))
+func (f *fakeStore) AddEvent(_ context.Context, _, name string, details map[string]string, _ time.Time) error {
+	f.steps = append(f.steps, strings.TrimSpace(strings.Join([]string{name, details["order"], details["code"]}, " ")))
 	return nil
 }
 
@@ -342,7 +355,7 @@ func TestCheckoutSteps(t *testing.T) {
 	f := newFake()
 	s := newService(f)
 	const visit = "44444444-4444-4444-8444-444444444444"
-	if _, err := s.Start(ctx, "alice", visit); err != nil {
+	if _, err := s.Start(ctx, "alice", visit, ""); err != nil {
 		t.Fatal(err)
 	}
 	r := PayRequest{AddressID: addrID, Key: payKey, Total: 149900, Visit: visit}
@@ -351,7 +364,7 @@ func TestCheckoutSteps(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.Start(ctx, "alice", "not-a-visit"); err != nil {
+	if _, err := s.Start(ctx, "alice", "not-a-visit", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(f.steps, ","); got != "checkout_open,pay_start NRV-1001" {

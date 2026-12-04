@@ -55,6 +55,26 @@ CREATE TABLE catalog_public.collections_v1 (
   cover_variants jsonb
 );
 
+CREATE TABLE catalog_public.discount_code_targets_v1 (
+  code_id uuid,
+  product_id uuid,
+  variant_id uuid
+);
+
+CREATE TABLE catalog_public.discount_codes_v1 (
+  id uuid,
+  code text,
+  kind text,
+  value integer,
+  applies_to text,
+  min_order_paise bigint,
+  max_uses integer,
+  max_per_person integer,
+  starts_at timestamp with time zone,
+  ends_at timestamp with time zone,
+  first_order_only boolean
+);
+
 CREATE TABLE catalog_public.looks_v1 (
   id uuid,
   position integer,
@@ -65,6 +85,15 @@ CREATE TABLE catalog_public.looks_v1 (
   height integer,
   variants jsonb,
   pieces jsonb
+);
+
+CREATE TABLE catalog_public.product_fit_v1 (
+  id uuid,
+  fit_note text,
+  chart_kind text,
+  chart_columns jsonb,
+  chart_rows jsonb,
+  chart_note text
 );
 
 CREATE TABLE catalog_public.product_images_v1 (
@@ -107,6 +136,12 @@ CREATE TABLE catalog_public.product_seo_v1 (
   id uuid,
   seo_title text,
   seo_description text
+);
+
+CREATE TABLE catalog_public.product_story_v1 (
+  id uuid,
+  details jsonb,
+  questions jsonb
 );
 
 CREATE TABLE catalog_public.products_v1 (

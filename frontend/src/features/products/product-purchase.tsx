@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { SaveError, SaveHeart } from "@/features/account/save-heart";
+import { useMySizes } from "@/features/account/use-my-sizes";
 import { AddToBag } from "@/features/bag/add-to-bag";
+import { useCodePrices } from "@/features/bag/use-code-prices";
 import type { Batch } from "@/lib/api/batch";
 import { track } from "@/lib/analytics/track";
 import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
 import { BatchBlock, batchPause } from "./batch-block";
+import { SizeGuideSheet } from "./size-guide-sheet";
 import { hasChoice, SizePicker } from "./size-picker";
 import { stockLabel } from "./stock-label";
 import { useLiveBatch } from "./use-live-batch";
@@ -24,6 +28,24 @@ function GuideLink({ href, children }: { href: string; children: React.ReactNode
     >
       {children}
     </Link>
+  );
+}
+
+function lowest(prices: number[]): number | undefined {
+  return prices.length ? Math.min(...prices) : undefined;
+}
+
+/** The price with the shopper's code, under the plain price, said plainly: what it is, with which code, and when. */
+function CodePriceLine({ paise, from, code, minimum }: { paise: number; from: boolean; code: string; minimum: number }) {
+  return (
+    <p className="-mt-5 flex flex-wrap items-baseline gap-x-2 text-sm text-foreground">
+      <span aria-hidden className="size-1.5 shrink-0 translate-y-[-1px] rotate-45 bg-ink" />
+      <span>
+        {from ? "From " : ""}
+        <span className="tabular-nums">{formatPrice(paise)}</span> with the code <span className="font-medium tracking-wide">{code}</span>
+        {minimum > 0 ? ` on a bag of ${formatPrice(minimum)} or more` : ""}
+      </span>
+    </p>
   );
 }
 
@@ -54,10 +76,19 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
   const price = selected?.price_paise ?? product.price_paise;
   const mrp = selected ? selected.mrp_paise : product.mrp_paise;
   const saving = formatSaving(price, mrp);
+  // The shopper's redeem code on this piece (Phase 7): its price for the chosen size, or the lowest it gives.
+  const withCode = useCodePrices(product.slug);
+  const codePrice = selected ? withCode.prices[selected.id] : lowest(Object.values(withCode.prices));
   const stock = selected?.stock ?? product.stock;
   const line = stockLabel(stock, selected?.left) ?? "In stock";
   const state = product.sell_state;
   const sized = product.variants.some((v) => v.size !== "");
+  // Your size for this kind (Phase 4): read for a signed in shopper only, outside the shared page.
+  const kind = product.size_chart?.kind ?? "";
+  const my = useMySizes(kind !== "" && kind !== "other");
+  const yourSize = kind ? (my.sizes.mine[kind] ?? "") : "";
+  // Sizes the size guide may pick: every size, except sold out ones when the piece is bought from stock.
+  const pickableSizes = [...new Set(product.variants.filter((v) => v.size && (state !== "ready" || v.stock !== "sold_out")).map((v) => v.size))];
 
   const pick = (id: string) => {
     setSelectedId(id);
@@ -70,20 +101,52 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
 
   return (
     <div className="flex flex-col gap-8">
-      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
-        <span>{formatPrice(price)}</span>
-        {mrp !== null && saving ? (
-          <>
-            <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
-            <span className="text-sm text-muted-foreground">{saving}</span>
-          </>
-        ) : null}
-      </p>
-      {hasChoice(product.variants) ? (
+      <div className="flex items-start justify-between gap-4">
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
+          <span>{formatPrice(price)}</span>
+          {mrp !== null && saving ? (
+            <>
+              <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
+              <span className="text-sm text-muted-foreground">{saving}</span>
+            </>
+          ) : null}
+        </p>
+        <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" />
+      </div>
+      {codePrice !== undefined && withCode.code ? (
+        <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} />
+      ) : withCode.code && selected ? (
+        // The code covers other sizes of this piece, not this one: said quietly, so the price going back makes sense.
+        <p className="-mt-5 text-sm text-muted-foreground">
+          The code <span className="font-medium tracking-wide">{withCode.code}</span> is for other sizes of this piece.
+        </p>
+      ) : null}
+      <SaveError />
+      {hasChoice(product.variants) || product.size_chart || product.fit_note ? (
         <div className="flex flex-col gap-3">
-          <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} />
-          {sizeGuide && sized ? (
-<GuideLink href="/pages/size-guide">Size guide</GuideLink>
+          {hasChoice(product.variants) ? (
+            <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} yourSize={yourSize} />
+          ) : null}
+          {product.fit_note ? <p className="text-sm text-muted-foreground">{product.fit_note}</p> : null}
+          {product.size_chart ? (
+            <SizeGuideSheet
+              product={product}
+              guidePage={sizeGuide}
+              chosen={selected?.size ?? null}
+              yourSize={yourSize}
+              onKeep={my.signedIn && kind !== "other" ? (size) => my.save.mutate({ kind, size }) : undefined}
+              keeping={my.save.isPending}
+              keepError={my.save.error?.message ?? ""}
+              pickable={pickableSizes}
+              onPick={(size) => {
+                // The same colour in the new size when there is one, else the first of that size.
+                const v =
+                  product.variants.find((x) => x.size === size && x.colour === (selected?.colour ?? "")) ?? product.variants.find((x) => x.size === size);
+                if (v) pick(v.id);
+              }}
+            />
+          ) : sizeGuide && sized ? (
+            <GuideLink href="/pages/size-guide">Size guide</GuideLink>
           ) : null}
         </div>
       ) : null}

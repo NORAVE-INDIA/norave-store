@@ -28,6 +28,8 @@ export const cardSchema = z.object({
   hover_image: imageSchema.nullable(),
   stock: stockSchema,
   sell_state: sellStateSchema,
+  /** When the product last changed; only the product list sends it (for the sitemap). */
+  updated_at: z.string().optional(),
 });
 export type ProductCard = z.infer<typeof cardSchema>;
 
@@ -118,6 +120,16 @@ export const productSchema = z.object({
   collections: z.array(collectionLinkSchema).catch([]).default([]),
   // The latest batch that has opened (Pre-order). Null when none; the page reads the live count from /api.
   batch: batchSchema.nullable().catch(null).default(null),
+  // The facts and the questions with answers written in Mission Control (Phase 2). Empty when none.
+  details: z.array(z.object({ label: z.string(), value: z.string() })).catch([]).default([]),
+  questions: z.array(z.object({ question: z.string(), answer: z.string() })).catch([]).default([]),
+  // A line on how it fits, and the size chart opened from the size picker (Phase 4). Empty and null when none.
+  fit_note: z.string().catch("").default(""),
+  size_chart: z
+    .object({ kind: z.string(), columns: z.array(z.string()), rows: z.array(z.array(z.string())), note: z.string() })
+    .nullable()
+    .catch(null)
+    .default(null),
 });
 export type Product = z.infer<typeof productSchema>;
 

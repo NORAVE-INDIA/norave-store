@@ -1,7 +1,7 @@
 -- name: ListCatalogProducts :many
 -- One page of live products, ordered by name then id. The first page passes an
 -- empty name and the nil uuid, which sort before every real product.
-SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state
+SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state, updated_at
 FROM catalog_public.products_v1
 WHERE (name, id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::uuid)
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
@@ -10,11 +10,18 @@ LIMIT sqlc.arg(page_size)::int;
 
 -- name: GetCatalogProductBySlug :one
 -- Products with no variants have no price, so the store does not show them. The search title and description
--- the owner wrote in Mission Control come along, empty when there are none.
+-- the owner wrote in Mission Control come along, empty when there are none, and so do the product's details and
+-- questions (Phase 2), empty lists when there are none, and the size chart and fit note (Phase 4), empty when none.
 SELECT p.id, p.slug, p.name, p.description, coalesce(p.sell_state, 'notify')::text AS sell_state,
-       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description
+       coalesce(s.seo_title, '')::text AS seo_title, coalesce(s.seo_description, '')::text AS seo_description,
+       coalesce(st.details, '[]'::jsonb) AS details, coalesce(st.questions, '[]'::jsonb) AS questions,
+       coalesce(f.fit_note, '')::text AS fit_note, coalesce(f.chart_kind, '')::text AS chart_kind,
+       coalesce(f.chart_columns, '[]'::jsonb) AS chart_columns, coalesce(f.chart_rows, '[]'::jsonb) AS chart_rows,
+       coalesce(f.chart_note, '')::text AS chart_note
 FROM catalog_public.products_v1 p
 LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
+LEFT JOIN catalog_public.product_story_v1 st ON st.id = p.id
+LEFT JOIN catalog_public.product_fit_v1 f ON f.id = p.id
 WHERE p.slug = $1
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id);
 

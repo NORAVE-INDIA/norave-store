@@ -24,9 +24,10 @@ const line = (over: Partial<BagLine> = {}): BagLine => ({
   price_added_paise: 349900,
   image: null,
   note: "",
+  discount_paise: 0,
   ...over,
 });
-const bagOf = (lines: BagLine[]): Bag => ({ lines, count: lines.reduce((n, l) => n + l.quantity, 0), subtotal_paise: lines.reduce((n, l) => n + l.quantity * l.price_paise, 0) });
+const bagOf = (lines: BagLine[]): Bag => totals(lines);
 
 function answer(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -212,7 +213,7 @@ describe("the bag with accounts", () => {
     vi.stubGlobal("fetch", f);
     const first = render(<Page />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
-    expect(await screen.findByRole("status")).toHaveTextContent("Some pieces from this device could not be added.");
+    expect(await screen.findByText("Some pieces from this device could not be added.", { exact: false })).toHaveAttribute("role", "status");
     first.unmount();
     render(<Page />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
@@ -230,5 +231,81 @@ describe("the bag with accounts", () => {
     expect(dialog).not.toHaveTextContent("₹0");
     expect(within(dialog).getByText("Batch 01")).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent("dispatched by");
+  });
+});
+
+// Phase 7, 7b2: the code box in the bag.
+describe("a redeem code in the bag", () => {
+  const withCode = (b: Bag, code: string, perLine: number): Bag => {
+    const lines = b.lines.map((l) => ({ ...l, discount_paise: perLine * l.quantity }));
+    const saving = lines.reduce((n, l) => n + l.discount_paise, 0);
+    return { ...b, lines, code, code_keep: true, discount_paise: saving, total_paise: b.subtotal_paise - saving };
+  };
+
+  it("says why a wrong code gives nothing, beside the field, and keeps nothing", async () => {
+    document.cookie = "nv_bh=1";
+    const wrong = { ...bagOf([line()]), code_tried: "NOPE1234", code_problem: "That code does not work. Check the letters, or it may have ended." };
+    const f = vi.fn().mockResolvedValueOnce(answer(bagOf([line()]))).mockResolvedValueOnce(answer(wrong));
+    vi.stubGlobal("fetch", f);
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    await userEvent.click(screen.getByRole("button", { name: "Have a code?" }));
+    // Apply with nothing typed asks for the code, and sends nothing.
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please type the code first.");
+    expect(f).toHaveBeenCalledTimes(1);
+    await userEvent.type(screen.getByLabelText("Code"), "nope1234{Enter}");
+    expect(f).toHaveBeenLastCalledWith("/api/bag/code", expect.objectContaining({ method: "POST", body: JSON.stringify({ code: "nope1234" }) }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That code does not work.");
+    expect(screen.getByLabelText("Code")).toHaveValue("nope1234");
+    expect(screen.queryByText("Saving")).toBeNull();
+  });
+
+  it("shows the code with its saving on the line and in the sums, and Remove takes it away", async () => {
+    document.cookie = "nv_bh=1";
+    const plain = bagOf([line()]);
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(answer(plain))
+      .mockResolvedValueOnce(answer(withCode(plain, "WELCOME10", 34900)))
+      .mockResolvedValueOnce(answer(plain));
+    vi.stubGlobal("fetch", f);
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    await userEvent.click(screen.getByRole("button", { name: "Have a code?" }));
+    await userEvent.type(screen.getByLabelText("Code"), "welcome10{Enter}");
+    const dialog = screen.getByRole("dialog");
+    // Said once to a screen reader, from the box's own live region, and shown as the code with Remove.
+    expect(await within(dialog).findByText("Code WELCOME10 applied.")).toHaveAttribute("role", "status");
+    expect(await within(dialog).findByRole("button", { name: "Remove the code WELCOME10" })).toHaveFocus();
+    expect(within(dialog).getByText("Saving")).toBeInTheDocument();
+    expect(within(dialog).getByText("−₹349")).toBeInTheDocument();
+    // The line shows its old price struck through and the new one; the total is the new one.
+    expect(within(dialog).getAllByText("₹3,150").length).toBe(2);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove the code WELCOME10" }));
+    expect(f).toHaveBeenLastCalledWith("/api/bag/code", expect.objectContaining({ method: "DELETE" }));
+    await waitFor(() => expect(within(dialog).queryByText("Saving")).toBeNull());
+    // Focus moves to "Have a code?", so a keyboard shopper carries on from the same place.
+    expect(await within(dialog).findByRole("button", { name: "Have a code?" })).toHaveFocus();
+    expect(within(dialog).getByText("Code removed.")).toBeInTheDocument();
+  });
+
+  it("keeps a code that gives nothing yet, with why, and a way to remove it", async () => {
+    document.cookie = "nv_bh=1";
+    const held = { ...bagOf([line()]), code_tried: "BIG500", code_problem: "Add ₹1,501 more to use this code.", code_keep: true };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(answer(held)));
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    expect(screen.getByText("BIG500")).toBeInTheDocument();
+    expect(screen.getByText("Add ₹1,501 more to use this code.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove the code BIG500" })).toBeInTheDocument();
+  });
+
+  it("moves the saving with the pieces at once, before the store answers", () => {
+    const b = withCode(bagOf([line({ quantity: 2 })]), "WELCOME10", 34900);
+    const more = totals(b.lines.map((l) => ({ ...l, quantity: 3, discount_paise: 34900 * 3 })), b);
+    expect(more.code).toBe("WELCOME10");
+    expect(more.discount_paise).toBe(104700);
+    expect(more.total_paise).toBe(3 * 349900 - 104700);
   });
 });

@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -135,7 +136,12 @@ func (s *Service) list(ctx context.Context, limit int, cursor string) (ListRespo
 		if len(vs) == 0 {
 			continue
 		}
-		out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID]))
+		c := buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID])
+		if r.UpdatedAt.Valid {
+			at := r.UpdatedAt.Time.UTC()
+			c.UpdatedAt = &at
+		}
+		out.Products = append(out.Products, c)
 	}
 	return out, nil
 }
@@ -185,7 +191,21 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
 		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
 		SellState: sellState(row.SellState), Batch: batch,
+		Details: jsonList[Detail](row.Details), Questions: jsonList[Question](row.Questions),
+		FitNote: row.FitNote, SizeChart: sizeChartOf(row.ChartKind, row.ChartColumns, row.ChartRows, row.ChartNote),
 	}}, nil
+}
+
+// sizeChartOf is the product's size chart, or nil when it has none (no kind) or what was published cannot be read.
+func sizeChartOf(kind string, columns, rows []byte, note string) *SizeChart {
+	cols, list := jsonList[string](columns), jsonList[[]string](rows)
+	if kind == "" || len(cols) == 0 {
+		return nil
+	}
+	if list == nil {
+		list = [][]string{}
+	}
+	return &SizeChart{Kind: kind, Columns: cols, Rows: list, Note: note}
 }
 
 // buildCard is one product in a list: the starting price over all its variants and its first two pictures.
@@ -251,4 +271,13 @@ func uuidString(u pgtype.UUID) string {
 		return ""
 	}
 	return v.(string)
+}
+
+// jsonList reads a list Mission Control published. A broken value reads as empty rather than failing the page.
+func jsonList[T any](raw []byte) []T {
+	out := []T{}
+	if err := json.Unmarshal(raw, &out); err != nil || out == nil {
+		return []T{}
+	}
+	return out
 }

@@ -298,13 +298,27 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	if o.Delivery > 0 {
 		delivery = rupees(o.Delivery)
 	}
+	// The sums under the pieces; a redeem code's saving sits between the subtotal and delivery, so they add up.
+	sums := [][2]string{{"Subtotal", rupees(o.Subtotal)}}
+	if o.Discount > 0 {
+		label := "Saving"
+		if o.Code != "" {
+			label = "Code " + o.Code
+		}
+		sums = append(sums, [2]string{label, "\u2212" + rupees(o.Discount)})
+	}
+	sums = append(sums, [2]string{"Delivery", delivery})
+	var sumText strings.Builder
+	for _, t := range sums {
+		sumText.WriteString(t[0] + " " + t[1] + "\n")
+	}
 
 	var factText strings.Builder
 	for _, f := range facts {
 		factText.WriteString(f[0] + ": " + f[1] + "\n")
 	}
 	text := "◆\n" + brand + "\n\n" + strings.TrimSpace(words.Title+"\n\n"+words.Body) + "\n\n" + factText.String() + "\n" +
-		strings.Join(plain, "\n\n") + "\n\nSubtotal " + rupees(o.Subtotal) + "\nDelivery " + delivery + "\nTotal paid " + rupees(o.Total) +
+		strings.Join(plain, "\n\n") + "\n\n" + sumText.String() + "Total paid " + rupees(o.Total) +
 		"\n\n" + button + ": " + link + "\n\n◆\nThank you for choosing " + brand + ".\n" + tagline + "\n"
 	if voucher != nil {
 		text += "\n" + strings.ToUpper(voucherTitle) + "\n"
@@ -377,12 +391,12 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 		}
 		b.WriteString(`</td><td valign="top" align="right" style="padding:21px 0 20px;white-space:nowrap;` + line + serif + `font-size:16px;` + ink + `">` + esc(p.total) + `</td></tr>`)
 	}
-	for i, t := range [][2]string{{"Subtotal", rupees(o.Subtotal)}, {"Delivery", delivery}} {
+	for i, t := range sums {
 		top := `padding:6px 0 0;`
 		if i == 0 {
 			top = `padding:14px 0 0;` + rule
 		}
-		b.WriteString(`<tr><td style="` + top + sans + `font-size:14px;` + grey + `">` + t[0] + `</td>` +
+		b.WriteString(`<tr><td style="` + top + sans + `font-size:14px;` + grey + `">` + esc(t[0]) + `</td>` +
 			`<td align="right" style="` + top + sans + `font-size:14px;` + grey + `">` + esc(t[1]) + `</td></tr>`)
 	}
 	b.WriteString(`<tr><td style="padding:22px 0 0;` + label + `">Total paid</td>` +

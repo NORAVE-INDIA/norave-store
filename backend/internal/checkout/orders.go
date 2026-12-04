@@ -295,6 +295,10 @@ type OrderLine struct {
 	CancelRequestedAt *time.Time `json:"cancel_requested_at"`
 	// Items are the order's pieces with their photos, on Your orders only.
 	Items []ListPiece `json:"items,omitempty"`
+	// Code and Discount are the redeem code the order was paid with and its saving (Phase 7), so the order page's lines
+	// add up and Your account can list the codes the shopper used (7e3).
+	Code     string `json:"code,omitempty"`
+	Discount int64  `json:"discount_paise"`
 }
 
 // ListPiece is one piece of an order on Your orders, with the piece's main photo today.
@@ -314,9 +318,11 @@ type OrderPiece struct {
 	Quantity int    `json:"quantity"`
 	Price    int64  `json:"price_paise"`
 	Total    int64  `json:"total_paise"`
-	Preorder bool   `json:"preorder"`
-	BatchNo  int    `json:"batch_number,omitempty"`
-	Pieces   []int  `json:"piece_numbers"`
+	// Discount is what a redeem code took off this line in all (Phase 7); the line cost Total less it.
+	Discount int64 `json:"discount_paise"`
+	Preorder bool  `json:"preorder"`
+	BatchNo  int   `json:"batch_number,omitempty"`
+	Pieces   []int `json:"piece_numbers"`
 	// Promise is when the line leaves us, as promised when it was bought.
 	Promise string `json:"promise"`
 	// VariantID, Slug and Buyable serve Buy again: the piece to add, its page, and whether the bag can take it now.
@@ -558,8 +564,8 @@ func (s PGStore) Orders(ctx context.Context, customerID string) ([]OrderLine, er
 			PlacedAt: r.PlacedAt.Time, Pieces: int(r.Pieces), Refund: r.Refund, Tracking: r.Awb,
 			ShippedAt: timeOrNil(r.ShippedAt), DeliveredAt: timeOrNil(r.DeliveredAt), CancelledAt: timeOrNil(r.CancelledAt),
 			ExpectedBy: timeOrNil(r.ExpectedBy), Invoice: r.InvoiceNumber, CanCancel: canCancel(r.Status, r.Refund, r.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(r.CancelRequestedAt),
-			Items:             items[r.Number]})
+			CancelRequestedAt: timeOrNil(r.CancelRequestedAt), Code: r.Code, Discount: r.DiscountPaise,
+			Items: items[r.Number]})
 	}
 	return out, nil
 }
@@ -610,7 +616,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time,
 			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
 			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(o.CancelRequestedAt)},
+			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise},
 		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
@@ -623,7 +629,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	}
 	for _, r := range rows {
 		l := OrderPiece{Name: r.ProductName, Size: r.Size, Colour: r.Colour, Quantity: int(r.Quantity),
-			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
+			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Discount: r.DiscountPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
 			Pieces: make([]int, 0, len(r.PieceNos)), Promise: DefaultWindow.Promise(), VariantID: idOf(r.VariantID), Slug: r.Slug,
 			Buyable: r.Buyable, Image: s.cardImage(r.ImageAlt, r.ImageWidth, r.ImageHeight, r.ImageVariants)}
 		for _, n := range r.PieceNos {
