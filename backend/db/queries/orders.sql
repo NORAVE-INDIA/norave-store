@@ -4,6 +4,7 @@
 -- name: ShopperOrders :many
 -- Your orders (S10a1-2): each order with what Your orders shows on it, newest first.
 SELECT o.number, o.status, o.total_paise, o.is_test, coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
+       o.discount_paise, coalesce(o.code, '')::text AS code,
        coalesce((SELECT sum(l.quantity) FROM commerce.order_lines l WHERE l.order_id = o.id), 0)::int AS pieces,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        o.shipped_at, o.delivered_at, o.cancelled_at, coalesce(o.awb, '')::text AS awb,

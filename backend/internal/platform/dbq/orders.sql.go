@@ -548,6 +548,7 @@ func (q *Queries) ShopperOrderPieces(ctx context.Context, customerID pgtype.UUID
 const shopperOrders = `-- name: ShopperOrders :many
 
 SELECT o.number, o.status, o.total_paise, o.is_test, coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
+       o.discount_paise, coalesce(o.code, '')::text AS code,
        coalesce((SELECT sum(l.quantity) FROM commerce.order_lines l WHERE l.order_id = o.id), 0)::int AS pieces,
        coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        o.shipped_at, o.delivered_at, o.cancelled_at, coalesce(o.awb, '')::text AS awb,
@@ -567,6 +568,8 @@ type ShopperOrdersRow struct {
 	TotalPaise        int64              `json:"total_paise"`
 	IsTest            bool               `json:"is_test"`
 	PlacedAt          pgtype.Timestamptz `json:"placed_at"`
+	DiscountPaise     int64              `json:"discount_paise"`
+	Code              string             `json:"code"`
 	Pieces            int32              `json:"pieces"`
 	Refund            string             `json:"refund"`
 	ShippedAt         pgtype.Timestamptz `json:"shipped_at"`
@@ -596,6 +599,8 @@ func (q *Queries) ShopperOrders(ctx context.Context, customerID pgtype.UUID) ([]
 			&i.TotalPaise,
 			&i.IsTest,
 			&i.PlacedAt,
+			&i.DiscountPaise,
+			&i.Code,
 			&i.Pieces,
 			&i.Refund,
 			&i.ShippedAt,

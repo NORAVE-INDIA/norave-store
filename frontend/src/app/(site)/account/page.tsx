@@ -13,6 +13,7 @@ import { Avatar } from "@/features/account/avatar";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
+import { CodesSection } from "@/features/account/codes-section";
 import { type ListLine, ListsSection } from "@/features/account/lists-section";
 import { MessageChoices } from "@/features/account/message-choices";
 import { PasswordSection } from "@/features/account/password-section";
@@ -153,6 +154,12 @@ async function AccountBody() {
                 {orders.data.orders.length > 3 ? `All your orders (${orders.data.orders.length})` : "All your orders"}
               </Link>
             ) : null}
+          </LabelledBlock>
+        ) : null}
+        {orders?.success ? (
+          // Your codes (Phase 7e3): read from the orders above, so no other call is made.
+          <LabelledBlock id="codes" title="Your codes">
+            <CodesSection orders={orders.data.orders} />
           </LabelledBlock>
         ) : null}
         {book?.success ? (

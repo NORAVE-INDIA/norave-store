@@ -93,6 +93,10 @@ export const orderLineSchema = z.object({
   number: z.string(),
   status: z.string(),
   total_paise: z.number(),
+  // The redeem code the order was paid with and its saving (Phase 7): the order page's lines add up, and Your account
+  // lists the codes used (7e3).
+  code: z.string().default(""),
+  discount_paise: z.number().default(0),
   test: z.boolean(),
   placed_at: z.string(),
   pieces: z.number(),
@@ -118,9 +122,6 @@ export type OrderLine = z.infer<typeof orderLineSchema>;
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
   delivery_paise: z.number(),
-  // The redeem code the order was paid with and its saving (Phase 7).
-  discount_paise: z.number().default(0),
-  code: z.string().default(""),
   lines: z.array(
     z.object({
       name: z.string(),

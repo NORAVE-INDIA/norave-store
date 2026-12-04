@@ -295,6 +295,10 @@ type OrderLine struct {
 	CancelRequestedAt *time.Time `json:"cancel_requested_at"`
 	// Items are the order's pieces with their photos, on Your orders only.
 	Items []ListPiece `json:"items,omitempty"`
+	// Code and Discount are the redeem code the order was paid with and its saving (Phase 7), so the order page's lines
+	// add up and Your account can list the codes the shopper used (7e3).
+	Code     string `json:"code,omitempty"`
+	Discount int64  `json:"discount_paise"`
 }
 
 // ListPiece is one piece of an order on Your orders, with the piece's main photo today.
@@ -331,11 +335,8 @@ type OrderPiece struct {
 // OrderPage is one order in full. The address is only filled for its owner, never for Track your order.
 type OrderPage struct {
 	OrderLine
-	Subtotal int64 `json:"subtotal_paise"`
-	Delivery int64 `json:"delivery_paise"`
-	// Discount and Code are the redeem code the order was paid with and its saving (Phase 7), so the lines add up.
-	Discount int64        `json:"discount_paise"`
-	Code     string       `json:"code,omitempty"`
+	Subtotal int64        `json:"subtotal_paise"`
+	Delivery int64        `json:"delivery_paise"`
 	Lines    []OrderPiece `json:"lines"`
 	Address  *ShipTo      `json:"address,omitempty"`
 	// Receipt and RefundVoucher are the GST vouchers for the money paid and paid back (13c-4), for the emails only.
@@ -563,8 +564,8 @@ func (s PGStore) Orders(ctx context.Context, customerID string) ([]OrderLine, er
 			PlacedAt: r.PlacedAt.Time, Pieces: int(r.Pieces), Refund: r.Refund, Tracking: r.Awb,
 			ShippedAt: timeOrNil(r.ShippedAt), DeliveredAt: timeOrNil(r.DeliveredAt), CancelledAt: timeOrNil(r.CancelledAt),
 			ExpectedBy: timeOrNil(r.ExpectedBy), Invoice: r.InvoiceNumber, CanCancel: canCancel(r.Status, r.Refund, r.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(r.CancelRequestedAt),
-			Items:             items[r.Number]})
+			CancelRequestedAt: timeOrNil(r.CancelRequestedAt), Code: r.Code, Discount: r.DiscountPaise,
+			Items: items[r.Number]})
 	}
 	return out, nil
 }
@@ -615,8 +616,8 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time,
 			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
 			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(o.CancelRequestedAt)},
-		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, Discount: o.DiscountPaise, Code: o.Code,
+			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise},
+		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
 	}
