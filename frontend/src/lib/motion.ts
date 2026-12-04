@@ -20,3 +20,5 @@ export const stagger = {
 
 /** The redeem moment (Phase 7c): a soft spring of about half a second, with a little settle. */
 export const spring = { type: "spring", duration: 0.5, bounce: 0.15 } as const;
+/** Its way back (a code taken away): quicker and without the settle, since leaving should never keep anyone waiting. */
+export const springOut = { type: "spring", duration: 0.25, bounce: 0 } as const;

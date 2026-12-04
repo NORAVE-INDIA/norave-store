@@ -30,6 +30,8 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
   const inputRef = useRef<HTMLInputElement>(null);
   // Said to a screen reader, from a region that is always there (one that appears already filled is often skipped).
   const [said, setSaid] = useState("");
+  // The pill settles only when the shopper has just applied the code here, never when the box opens with it.
+  const [justApplied, setJustApplied] = useState(false);
   const id = useId();
   const busy = change.isPending;
 
@@ -46,6 +48,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
         setOpen(false);
         setText("");
         focusNext.current = value ? "remove" : "ask";
+        setJustApplied(Boolean(bag.code));
         setSaid(!value ? "Code removed." : bag.code ? `Code ${bag.code} applied.` : bag.code_problem);
       }
       onChanged?.();
@@ -97,7 +100,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
                       // The code that applies settles into a pill (Phase 7c); a page that opens with it shows it settled.
                       <m.span
                         className="truncate rounded-full border border-foreground/60 px-2.5 py-0.5 font-medium tracking-wide"
-                        initial={still ? false : { scale: 0.94, opacity: 0 }}
+                        initial={justApplied && !still ? { scale: 0.94, opacity: 0 } : false}
                         animate={{ scale: 1, opacity: 1 }}
                         transition={still ? { duration: 0 } : spring}
                       >

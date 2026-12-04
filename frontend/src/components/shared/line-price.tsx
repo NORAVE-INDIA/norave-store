@@ -3,16 +3,14 @@
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 
 import { formatMinus, formatPrice } from "@/lib/format/price";
-import { spring } from "@/lib/motion";
+import { spring, springOut } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /** How the redeem moment moves: the soft spring, or at once for reduced motion and for long lists. */
-function useMove(still: boolean) {
+function useMove(still: boolean, leaving = false) {
   const reduce = useReducedMotion();
-  return still || reduce ? { duration: 0 } : spring;
+  return still || reduce ? { duration: 0 } : leaving ? springOut : spring;
 }
-
-const roll = { hidden: { y: "-100%", opacity: 0 }, shown: { y: 0, opacity: 1 } };
 
 /**
  * A line's price. When a redeem code takes something off (Phase 7c), the full price strikes through and steps back,
@@ -21,8 +19,33 @@ const roll = { hidden: { y: "-100%", opacity: 0 }, shown: { y: 0, opacity: 1 } }
  * where every line moving is too much). A screen reader hears "was" and "now".
  */
 export function LinePrice({ total, saving = 0, still = false, className }: { total: number; saving?: number; still?: boolean; className?: string }) {
-  const move = useMove(still);
+  if (still) return <StillPrice total={total} saving={saving} className={className} />;
+  return <MovingPrice total={total} saving={saving} className={className} />;
+}
+
+/** A long list's line price: the end state, with no motion on any line. */
+function StillPrice({ total, saving, className }: { total: number; saving: number; className?: string }) {
+  if (saving <= 0) return <span className={cn("shrink-0 tabular-nums", className)}>{formatPrice(total)}</span>;
+  return (
+    <span className={cn("flex shrink-0 flex-col items-end tabular-nums", className)}>
+      <s className="inline-block origin-right scale-[0.86] opacity-60">
+        <span className="sr-only">Was </span>
+        {formatPrice(total)}
+      </s>
+      <span>
+        <span className="sr-only">now </span>
+        {formatPrice(total - saving)}
+      </span>
+    </span>
+  );
+}
+
+function MovingPrice({ total, saving, className }: { total: number; saving: number; className?: string }) {
   const saved = saving > 0;
+  const move = useMove(false, !saved);
+  const out = useMove(false, true);
+  // The new price rolls down on the full spring and back up on the quick one.
+  const roll = { hidden: { y: "-100%", opacity: 0, transition: out }, shown: { y: 0, opacity: 1, transition: move } };
   return (
     <LazyMotion features={domAnimation}>
       <span className={cn("flex shrink-0 flex-col items-end tabular-nums", className)}>
@@ -40,7 +63,7 @@ export function LinePrice({ total, saving = 0, still = false, className }: { tot
         <AnimatePresence initial={false}>
           {saved ? (
             <m.span key="now" className="block overflow-hidden" variants={{ hidden: {}, shown: {} }} initial="hidden" animate="shown" exit="hidden">
-              <m.span className="block" variants={roll} transition={move}>
+              <m.span className="block" variants={roll}>
                 <span className="sr-only">now </span>
                 {formatPrice(total - saving)}
               </m.span>
@@ -58,6 +81,7 @@ export function LinePrice({ total, saving = 0, still = false, className }: { tot
  */
 export function SavingFigure({ paise, still = false }: { paise: number; still?: boolean }) {
   const move = useMove(still);
+  const out = useMove(still, true);
   return (
     <LazyMotion features={domAnimation}>
       <span className="relative inline-block tabular-nums">
@@ -67,7 +91,7 @@ export function SavingFigure({ paise, still = false }: { paise: number; still?: 
           className="pointer-events-none absolute inset-x-0 -bottom-1 h-px origin-right bg-ink"
           initial={{ scaleX: 0 }}
           animate={{ scaleX: 1 }}
-          exit={{ scaleX: 0 }}
+          exit={{ scaleX: 0, transition: out }}
           transition={move}
         />
       </span>
@@ -78,11 +102,12 @@ export function SavingFigure({ paise, still = false }: { paise: number; still?: 
 /** The rows that come and go with a code (the saving, and the bag's total after it), fading as one. */
 export function SavingRows({ shown, still = false, className, children }: { shown: boolean; still?: boolean; className?: string; children: React.ReactNode }) {
   const move = useMove(still);
+  const out = useMove(still, true);
   return (
     <LazyMotion features={domAnimation}>
       <AnimatePresence initial={false}>
         {shown ? (
-          <m.div key="saving" className={className} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={move}>
+          <m.div key="saving" className={className} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: out }} transition={move}>
             {children}
           </m.div>
         ) : null}
