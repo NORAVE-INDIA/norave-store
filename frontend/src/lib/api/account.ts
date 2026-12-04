@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { cardSchema } from "./products";
+
 /**
  * Shopper accounts (S8b): the cookies and the shapes of the store API's account answers. Safe for the page: the
  * session token itself is only ever read and set by the store's own routes (lib/account-server.ts).
@@ -70,6 +72,10 @@ export const sizesSchema = z.object({
   choices: z.record(z.string(), z.array(z.string())).catch({}).default({}),
 });
 export type Sizes = z.infer<typeof sizesSchema>;
+
+/** Saved pieces (Phase 4, step 4c): the shopper's live saved pieces as cards, newest first. */
+export const savedSchema = z.object({ pieces: z.array(cardSchema.extend({ saved_at: z.string() })).catch([]).default([]) });
+export type SavedPiece = z.infer<typeof savedSchema>["pieces"][number];
 export type ListJoin = z.infer<typeof listJoinSchema>;
 
 export type Shopper = z.infer<typeof shopperSchema>;

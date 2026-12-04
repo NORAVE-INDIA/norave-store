@@ -22,6 +22,7 @@ export type AccountPath =
   | "/api/account/password/confirm"
   | `/api/account/lists/${string}`
   | "/api/account/sizes"
+  | `/api/account/saved/${string}`
   | "/api/addresses"
   | `/api/addresses/${string}`
   | `/api/checkout/${"pay" | "confirm" | "simulate"}`

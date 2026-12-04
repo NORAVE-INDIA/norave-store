@@ -15,6 +15,7 @@ import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
 import { type ListLine, ListsSection } from "@/features/account/lists-section";
 import { PasswordSection } from "@/features/account/password-section";
+import { SavedSection } from "@/features/account/saved-section";
 import { SizesSection } from "@/features/account/sizes-section";
 import { AddressBook } from "@/features/checkout/address-book";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
@@ -155,6 +156,9 @@ async function AccountBody() {
             <AddressBook initial={book.data} />
           </LabelledBlock>
         ) : null}
+        <LabelledBlock id="saved" title="Saved pieces">
+          <SavedSection />
+        </LabelledBlock>
         <LabelledBlock id="sizes" title="Your sizes">
           <SizesSection initial={sizes} />
         </LabelledBlock>

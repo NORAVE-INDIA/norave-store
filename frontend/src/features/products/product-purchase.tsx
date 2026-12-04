@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { SaveHeart } from "@/features/account/save-heart";
 import { useMySizes } from "@/features/account/use-my-sizes";
 import { AddToBag } from "@/features/bag/add-to-bag";
 import type { Batch } from "@/lib/api/batch";
@@ -78,15 +79,18 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
 
   return (
     <div className="flex flex-col gap-8">
-      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
-        <span>{formatPrice(price)}</span>
-        {mrp !== null && saving ? (
-          <>
-            <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
-            <span className="text-sm text-muted-foreground">{saving}</span>
-          </>
-        ) : null}
-      </p>
+      <div className="flex items-start justify-between gap-4">
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
+          <span>{formatPrice(price)}</span>
+          {mrp !== null && saving ? (
+            <>
+              <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
+              <span className="text-sm text-muted-foreground">{saving}</span>
+            </>
+          ) : null}
+        </p>
+        <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" />
+      </div>
       {hasChoice(product.variants) || product.size_chart || product.fit_note ? (
         <div className="flex flex-col gap-3">
           {hasChoice(product.variants) ? (
