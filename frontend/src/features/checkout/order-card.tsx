@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { LinePrice, savingWords } from "@/components/shared/line-price";
+import { LinePrice, SavingFigure, SavingRows } from "@/components/shared/line-price";
 import { Ornament } from "@/components/shared/ornament";
 import { ProductImage } from "@/components/shared/product-image";
 import type { PlanLine, Summary } from "@/lib/api/checkout";
@@ -71,7 +71,7 @@ export function OrderCard({ plan, closing, headingId, onCode }: { plan: Plan; cl
                 </p>
               ) : null}
             </div>
-            <LinePrice total={l.total_paise} saving={l.discount_paise} className="text-sm text-foreground" />
+            <LinePrice total={l.total_paise} saving={l.discount_paise} still={plan.lines.length >= 10} className="text-sm text-foreground" />
           </li>
         ))}
       </ul>
@@ -86,12 +86,14 @@ export function OrderCard({ plan, closing, headingId, onCode }: { plan: Plan; cl
           <span>Subtotal</span>
           <span className="tabular-nums text-foreground">{formatPrice(plan.subtotal_paise)}</span>
         </p>
-        {plan.code && plan.discount_paise > 0 ? (
+        <SavingRows shown={plan.code !== "" && plan.discount_paise > 0}>
           <p className="flex justify-between">
             <span>Code {plan.code}</span>
-            <span className="tabular-nums text-foreground">{savingWords(plan.discount_paise)}</span>
+            <span className="text-foreground">
+              <SavingFigure paise={plan.discount_paise} />
+            </span>
           </p>
-        ) : null}
+        </SavingRows>
         <p className="flex justify-between">
           <span>Delivery</span>
           <span className="text-foreground">Complimentary</span>

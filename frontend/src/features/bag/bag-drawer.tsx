@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { LinePrice, savingWords } from "@/components/shared/line-price";
+import { LinePrice, SavingFigure, SavingRows } from "@/components/shared/line-price";
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
@@ -86,7 +86,7 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
       ) : (
         <ul className="min-h-0 flex-1 list-none divide-y divide-border overflow-y-auto px-6">
           {lines.map((l) => (
-            <BagRow key={l.id} line={l} />
+            <BagRow key={l.id} line={l} still={lines.length >= 10} />
           ))}
         </ul>
       )}
@@ -127,18 +127,16 @@ function BagTotals({ bag }: { bag: Bag }) {
         <span className={TOTAL_LABEL}>Subtotal</span>
         <span className="tabular-nums">{formatPrice(bag.subtotal_paise)}</span>
       </p>
-      {saving > 0 ? (
-        <>
-          <p className="flex items-baseline justify-between text-base text-foreground">
-            <span className={TOTAL_LABEL}>Saving</span>
-            <span className="tabular-nums">{savingWords(saving)}</span>
-          </p>
-          <p className="flex items-baseline justify-between border-t border-border pt-2 text-base text-foreground">
-            <span className={TOTAL_LABEL}>Total</span>
-            <span className="tabular-nums">{formatPrice(bag.total_paise)}</span>
-          </p>
-        </>
-      ) : null}
+      <SavingRows shown={saving > 0} className="flex flex-col gap-2">
+        <p className="flex items-baseline justify-between text-base text-foreground">
+          <span className={TOTAL_LABEL}>Saving</span>
+          <SavingFigure paise={saving} />
+        </p>
+        <p className="flex items-baseline justify-between border-t border-border pt-2 text-base text-foreground">
+          <span className={TOTAL_LABEL}>Total</span>
+          <span className="tabular-nums">{formatPrice(bag.total_paise)}</span>
+        </p>
+      </SavingRows>
     </div>
   );
 }
@@ -246,7 +244,8 @@ function thumbnail(l: BagLine): string | null {
   return (sources.find((s) => s.width >= 240) ?? sources[sources.length - 1])?.src ?? null;
 }
 
-function BagRow({ line: l }: { line: BagLine }) {
+/** One piece in the bag; still: a long bag shows a code's change on its lines at once (no motion on every line). */
+function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
   const { setQuantity, remove } = useBagActions();
   const gone = isOut(l);
   const note = noteWords(l);
@@ -262,7 +261,7 @@ function BagRow({ line: l }: { line: BagLine }) {
           <Link href={`/products/${l.slug}`} className="truncate font-luxe text-lg text-ink">
             {l.name}
           </Link>
-          {gone ? null : <LinePrice total={l.price_paise * Math.max(1, l.quantity)} saving={l.discount_paise} className="text-sm text-foreground" />}
+          {gone ? null : <LinePrice total={l.price_paise * Math.max(1, l.quantity)} saving={l.discount_paise} still={still} className="text-sm text-foreground" />}
         </div>
         {details ? <p className="text-sm text-muted-foreground">{details}</p> : null}
         {l.batch && !gone ? (

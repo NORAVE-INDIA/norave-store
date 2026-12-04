@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { LinePrice, savingWords } from "@/components/shared/line-price";
+import { LinePrice } from "@/components/shared/line-price";
 import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder } from "@/features/orders/cancel-order";
@@ -9,7 +9,7 @@ import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
 import { stepTimes } from "@/features/orders/order-words";
 import { type OrderPage, orderStep, orderState, pieceNumber } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
-import { formatPrice } from "@/lib/format/price";
+import { formatMinus, formatPrice } from "@/lib/format/price";
 
 import { ParcelProgress } from "./parcel-progress";
 
@@ -120,7 +120,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
           {order.discount_paise > 0 ? (
             <p className="flex justify-between text-muted-foreground">
               <span>{order.code ? `Code ${order.code}` : "Saving"}</span>
-              <span className="tabular-nums">{savingWords(order.discount_paise)}</span>
+              <span className="tabular-nums">{formatMinus(order.discount_paise)}</span>
             </p>
           ) : null}
           <p className="flex justify-between text-muted-foreground">

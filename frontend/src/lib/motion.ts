@@ -17,3 +17,6 @@ export const stagger = {
   /** between neighbouring cards */
   card: 0.08,
 } as const;
+
+/** The redeem moment (Phase 7c): a soft spring of about half a second, with a little settle. */
+export const spring = { type: "spring", duration: 0.5, bounce: 0.15 } as const;

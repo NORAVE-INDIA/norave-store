@@ -4,7 +4,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "
 import { useId, useRef, useState } from "react";
 
 import { FIELD, FIELD_LABEL, OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
-import { duration, ease } from "@/lib/motion";
+import { duration, ease, spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { useBagActions } from "./bag-provider";
@@ -93,7 +93,19 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
                 <div className="flex items-center justify-between gap-3">
                   <p className="flex min-w-0 items-baseline gap-3 text-sm text-foreground">
                     <span className={FIELD_LABEL}>Code</span>
-                    <span className="truncate font-medium tracking-wide">{shown}</span>
+                    {code ? (
+                      // The code that applies settles into a pill (Phase 7c); a page that opens with it shows it settled.
+                      <m.span
+                        className="truncate rounded-full border border-foreground/60 px-2.5 py-0.5 font-medium tracking-wide"
+                        initial={still ? false : { scale: 0.94, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={still ? { duration: 0 } : spring}
+                      >
+                        {shown}
+                      </m.span>
+                    ) : (
+                      <span className="truncate font-medium tracking-wide">{shown}</span>
+                    )}
                   </p>
                   <button
                     ref={(el) => takeFocus(el, "remove")}
