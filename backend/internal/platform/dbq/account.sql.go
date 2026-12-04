@@ -77,7 +77,8 @@ func (q *Queries) ForgetShopperSize(ctx context.Context, arg ForgetShopperSizePa
 
 const getShopper = `-- name: GetShopper :one
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
-       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
+       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo,
+       c.offers_ok
 FROM commerce.customers c
 WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
 `
@@ -89,6 +90,7 @@ type GetShopperRow struct {
 	ContactOk  bool               `json:"contact_ok"`
 	SignedUpAt pgtype.Timestamptz `json:"signed_up_at"`
 	Photo      string             `json:"photo"`
+	OffersOk   bool               `json:"offers_ok"`
 }
 
 // The person behind a session (found through SessionShopper first), for the account page.
@@ -104,6 +106,7 @@ func (q *Queries) GetShopper(ctx context.Context, id pgtype.UUID) (GetShopperRow
 		&i.ContactOk,
 		&i.SignedUpAt,
 		&i.Photo,
+		&i.OffersOk,
 	)
 	return i, err
 }
@@ -651,17 +654,29 @@ func (q *Queries) UnsavePiece(ctx context.Context, arg UnsavePieceParams) error 
 }
 
 const updateShopper = `-- name: UpdateShopper :one
-SELECT commerce.update_shopper($1::bytea, $2::text, $3::boolean)::boolean AS updated
+SELECT commerce.update_shopper($1::bytea, $2::text, $3::boolean,
+                               $4::boolean, $5::text, $6::text)::boolean AS updated
 `
 
 type UpdateShopperParams struct {
 	TokenHash []byte  `json:"token_hash"`
 	Name      *string `json:"name"`
 	ContactOk *bool   `json:"contact_ok"`
+	OffersOk  *bool   `json:"offers_ok"`
+	Place     *string `json:"place"`
+	Words     *string `json:"words"`
 }
 
+// Phase 6a: a changed batches or offers choice is recorded with where it was made and the words shown.
 func (q *Queries) UpdateShopper(ctx context.Context, arg UpdateShopperParams) (bool, error) {
-	row := q.db.QueryRow(ctx, updateShopper, arg.TokenHash, arg.Name, arg.ContactOk)
+	row := q.db.QueryRow(ctx, updateShopper,
+		arg.TokenHash,
+		arg.Name,
+		arg.ContactOk,
+		arg.OffersOk,
+		arg.Place,
+		arg.Words,
+	)
 	var updated bool
 	err := row.Scan(&updated)
 	return updated, err

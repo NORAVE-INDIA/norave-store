@@ -30,7 +30,9 @@ FROM commerce.shopper_devices(sqlc.arg(token_hash)::bytea) AS d;
 SELECT commerce.sign_out(sqlc.arg(token_hash)::bytea, sqlc.narg(session_id)::uuid, sqlc.arg(all_devices)::boolean)::int AS ended;
 
 -- name: UpdateShopper :one
-SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, sqlc.narg(name)::text, sqlc.narg(contact_ok)::boolean)::boolean AS updated;
+-- Phase 6a: a changed batches or offers choice is recorded with where it was made and the words shown.
+SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, sqlc.narg(name)::text, sqlc.narg(contact_ok)::boolean,
+                               sqlc.narg(offers_ok)::boolean, sqlc.narg(place)::text, sqlc.narg(words)::text)::boolean AS updated;
 
 -- name: DeleteShopper :one
 SELECT commerce.delete_shopper(sqlc.arg(token_hash)::bytea, sqlc.arg(email)::text)::text AS result;
@@ -43,7 +45,8 @@ SELECT commerce.clear_ended_sign_ins()::int AS cleared;
 -- contact_ok is the shopper's own yes to every new batch, the rule of Mission Control's Every new batch list: a guest
 -- kept with contact_ok true only for a list they joined is shown unticked.
 SELECT c.id, coalesce(c.full_name, '')::text AS name, coalesce(c.email::text, '')::text AS email,
-       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo
+       (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS contact_ok, c.signed_up_at, coalesce(c.photo_url, '')::text AS photo,
+       c.offers_ok
 FROM commerce.customers c
 WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 

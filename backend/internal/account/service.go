@@ -100,13 +100,15 @@ type ListJoin struct {
 
 // Shopper is what the account page shows about the person.
 type Shopper struct {
-	Name        string     `json:"name"`
-	Email       string     `json:"email"`
-	BatchEmails bool       `json:"batch_emails"`
-	SignedUpAt  *time.Time `json:"signed_up_at"`
-	Photo       string     `json:"photo"`        // Google's profile photo address, "" for none
-	HasPassword bool       `json:"has_password"` // a password is set
-	CanSetPass  bool       `json:"can_set_password"`
+	Name        string `json:"name"`
+	Email       string `json:"email"`
+	BatchEmails bool   `json:"batch_emails"`
+	// Offers: the shopper's yes to emails about offers (Phase 6a), off until ticked.
+	OffersEmails bool       `json:"offers_emails"`
+	SignedUpAt   *time.Time `json:"signed_up_at"`
+	Photo        string     `json:"photo"`        // Google's profile photo address, "" for none
+	HasPassword  bool       `json:"has_password"` // a password is set
+	CanSetPass   bool       `json:"can_set_password"`
 }
 
 // CodeSignIn is what the database needs to sign in with an email code.
@@ -167,7 +169,7 @@ type Store interface {
 	Leave(ctx context.Context, customerID, joinID string) (bool, error)
 	Devices(ctx context.Context, tokenHash []byte) ([]Device, error)
 	SignOut(ctx context.Context, tokenHash []byte, sessionID string, all bool) (int, error)
-	Update(ctx context.Context, tokenHash []byte, name *string, batchEmails *bool) (bool, error)
+	Update(ctx context.Context, tokenHash []byte, name *string, choice Choice) (bool, error)
 	Delete(ctx context.Context, tokenHash []byte, email string) (string, error)
 	VisitKnown(ctx context.Context, visit string) (bool, error)
 	AddEvent(ctx context.Context, visit, name, path string, at time.Time) error
@@ -525,8 +527,28 @@ func (s *Service) SignOut(ctx context.Context, token, deviceID string, all bool,
 	return n, nil
 }
 
-// Update changes the name and the batch emails choice. A nil leaves that part as it is.
-func (s *Service) Update(ctx context.Context, token string, name *string, batchEmails *bool) (Shopper, error) {
+// Choice is a change of the batches or the offers emails (Phase 6a): one at a time, with where it was made (account
+// or welcome) and the exact words shown beside the box, kept in the choice record. Nil leaves that choice as it is.
+type Choice struct {
+	Batches, Offers *bool
+	Place, Words    string
+}
+
+// check refuses a choice without its place and words, or two choices at once (the words belong to one box).
+func (c *Choice) check() bool {
+	if c.Batches == nil && c.Offers == nil {
+		return true
+	}
+	c.Words = strings.TrimSpace(c.Words)
+	return (c.Batches == nil || c.Offers == nil) && (c.Place == "account" || c.Place == "welcome") &&
+		c.Words != "" && utf8.RuneCountInString(c.Words) <= 1000
+}
+
+// Update changes the name and a message choice. A nil leaves that part as it is.
+func (s *Service) Update(ctx context.Context, token string, name *string, choice Choice) (Shopper, error) {
+	if !choice.check() {
+		return Shopper{}, ErrBadRequest
+	}
 	if name != nil {
 		clean := CleanName(*name)
 		if clean == "" {
@@ -537,7 +559,7 @@ func (s *Service) Update(ctx context.Context, token string, name *string, batchE
 	if !tokenRe.MatchString(token) {
 		return Shopper{}, ErrSignedOut
 	}
-	ok, err := s.Store.Update(ctx, HashToken(token), name, batchEmails)
+	ok, err := s.Store.Update(ctx, HashToken(token), name, choice)
 	if err != nil {
 		return Shopper{}, fmt.Errorf("update account: %w", err)
 	}

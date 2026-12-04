@@ -32,6 +32,7 @@ export const shopperSchema = z.object({
   name: z.string(),
   email: z.string(),
   batch_emails: z.boolean(),
+  offers_emails: z.boolean().default(false),
   signed_up_at: z.string().nullable(),
   photo: z.string().default(""),
   has_password: z.boolean().default(false),

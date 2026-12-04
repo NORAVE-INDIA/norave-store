@@ -79,8 +79,12 @@ type finishBody struct {
 }
 
 type updateBody struct {
-	Name        *string `json:"name" validate:"omitempty,max=200"`
-	BatchEmails *bool   `json:"batch_emails"`
+	Name         *string `json:"name" validate:"omitempty,max=200"`
+	BatchEmails  *bool   `json:"batch_emails"`
+	OffersEmails *bool   `json:"offers_emails"`
+	// Where a batches or offers choice was made and the exact words shown beside it (Phase 6a).
+	Place string `json:"place" validate:"omitempty,oneof=account welcome"`
+	Words string `json:"words" validate:"max=1000"`
 }
 
 type signOutBody struct {
@@ -241,7 +245,8 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &in) {
 		return
 	}
-	me, err := h.Service.Update(r.Context(), r.Header.Get(SessionHeader), in.Name, in.BatchEmails)
+	me, err := h.Service.Update(r.Context(), r.Header.Get(SessionHeader), in.Name,
+		Choice{Batches: in.BatchEmails, Offers: in.OffersEmails, Place: in.Place, Words: in.Words})
 	if err != nil {
 		fail(w, r, err)
 		return

@@ -14,6 +14,7 @@ import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
 import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
 import { type ListLine, ListsSection } from "@/features/account/lists-section";
+import { MessageChoices } from "@/features/account/message-choices";
 import { PasswordSection } from "@/features/account/password-section";
 import { SavedSection } from "@/features/account/saved-section";
 import { SizesSection } from "@/features/account/sizes-section";
@@ -29,7 +30,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
 /**
- * Your account: the photo, the name and the batch emails choice, the lists you are on, the password, the devices
+ * Your account: the photo, the name, the message choices, the lists you are on, the password, the devices
  * signed in, and Delete my account. Read fresh on every visit and never kept by any cache, so no other shopper ever
  * sees it. Your orders and Addresses came with checkout (S9a); either part is left out if it cannot be read.
  */
@@ -118,6 +119,9 @@ async function AccountBody() {
           <div className="mt-4">
             <DetailsForm name={me.name} batchEmails={me.batch_emails} mode={{ kind: "account" }} />
           </div>
+        </LabelledBlock>
+        <LabelledBlock id="messages" title="Message choices">
+          <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} />
         </LabelledBlock>
         {orders?.success ? (
           <LabelledBlock id="orders" title="Your orders">

@@ -51,7 +51,14 @@ WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 -- name: AgreeAsShopper :one
 -- S8b-3. A signed in shopper who ticked "Also email me when any new batch opens" beside Notify me. Through the
 -- guarded function, so the time they agreed is kept too.
-SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, NULL, true)::boolean AS updated;
+SELECT commerce.update_shopper(sqlc.arg(token_hash)::bytea, NULL, true, NULL, 'notify', sqlc.arg(words)::text)::boolean AS updated;
+
+-- name: InsertConsent :exec
+-- Phase 6a: a guest's Notify me join (a yes for that one list) or a signup form's yes to every new batch, with the
+-- words the form showed.
+INSERT INTO commerce.consents (customer_id, channel, yes, place, words, list_kind, list_id)
+VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(channel)::text, true, sqlc.arg(place)::text, sqlc.arg(words)::text,
+        sqlc.narg(list_kind)::text, sqlc.narg(list_id)::uuid);
 
 -- name: InsertCustomer :one
 -- Makes a person, agreed to be contacted (the form says how the details are used). Nothing is returned when the

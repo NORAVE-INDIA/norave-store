@@ -12,13 +12,18 @@ import (
 )
 
 const agreeAsShopper = `-- name: AgreeAsShopper :one
-SELECT commerce.update_shopper($1::bytea, NULL, true)::boolean AS updated
+SELECT commerce.update_shopper($1::bytea, NULL, true, NULL, 'notify', $2::text)::boolean AS updated
 `
+
+type AgreeAsShopperParams struct {
+	TokenHash []byte `json:"token_hash"`
+	Words     string `json:"words"`
+}
 
 // S8b-3. A signed in shopper who ticked "Also email me when any new batch opens" beside Notify me. Through the
 // guarded function, so the time they agreed is kept too.
-func (q *Queries) AgreeAsShopper(ctx context.Context, tokenHash []byte) (bool, error) {
-	row := q.db.QueryRow(ctx, agreeAsShopper, tokenHash)
+func (q *Queries) AgreeAsShopper(ctx context.Context, arg AgreeAsShopperParams) (bool, error) {
+	row := q.db.QueryRow(ctx, agreeAsShopper, arg.TokenHash, arg.Words)
 	var updated bool
 	err := row.Scan(&updated)
 	return updated, err
@@ -177,6 +182,35 @@ func (q *Queries) GetCustomerByToken(ctx context.Context, tokenHash []byte) (Get
 	var i GetCustomerByTokenRow
 	err := row.Scan(&i.ID, &i.Phone, &i.Email)
 	return i, err
+}
+
+const insertConsent = `-- name: InsertConsent :exec
+INSERT INTO commerce.consents (customer_id, channel, yes, place, words, list_kind, list_id)
+VALUES ($1::uuid, $2::text, true, $3::text, $4::text,
+        $5::text, $6::uuid)
+`
+
+type InsertConsentParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Channel    string      `json:"channel"`
+	Place      string      `json:"place"`
+	Words      string      `json:"words"`
+	ListKind   *string     `json:"list_kind"`
+	ListID     pgtype.UUID `json:"list_id"`
+}
+
+// Phase 6a: a guest's Notify me join (a yes for that one list) or a signup form's yes to every new batch, with the
+// words the form showed.
+func (q *Queries) InsertConsent(ctx context.Context, arg InsertConsentParams) error {
+	_, err := q.db.Exec(ctx, insertConsent,
+		arg.CustomerID,
+		arg.Channel,
+		arg.Place,
+		arg.Words,
+		arg.ListKind,
+		arg.ListID,
+	)
+	return err
 }
 
 const insertCustomer = `-- name: InsertCustomer :one

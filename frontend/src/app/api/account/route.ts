@@ -5,12 +5,19 @@ import { answer, readBody } from "@/lib/account-route";
 import { callAccount, forgetSession } from "@/lib/account-server";
 
 const updateSchema = z
-  .object({ name: z.string().max(200).optional(), batch_emails: z.boolean().optional() })
+  .object({
+    name: z.string().max(200).optional(),
+    batch_emails: z.boolean().optional(),
+    offers_emails: z.boolean().optional(),
+    // Where a message choice was made and the words shown beside it, kept in the choice record.
+    place: z.enum(["account", "welcome"]).optional(),
+    words: z.string().max(1000).optional(),
+  })
   .strict()
-  .refine((v) => v.name !== undefined || v.batch_emails !== undefined);
+  .refine((v) => v.name !== undefined || v.batch_emails !== undefined || v.offers_emails !== undefined);
 const deleteSchema = z.object({ email: z.string().max(320) }).strict();
 
-/** The account's name and the batch emails choice. */
+/** The account's name and its message choices. */
 export async function PATCH(request: NextRequest) {
   const body = await readBody(request, updateSchema);
   if (body instanceof NextResponse) return body;

@@ -125,9 +125,20 @@ func (t pgTx) PersonByID(ctx context.Context, id string) (Person, bool, error) {
 	return p, true, nil
 }
 
-func (t pgTx) AgreeAsShopper(ctx context.Context, sessionHash []byte) error {
-	if _, err := t.q.AgreeAsShopper(ctx, sessionHash); err != nil {
+func (t pgTx) AgreeAsShopper(ctx context.Context, sessionHash []byte, words string) error {
+	if _, err := t.q.AgreeAsShopper(ctx, dbq.AgreeAsShopperParams{TokenHash: sessionHash, Words: words}); err != nil {
 		return fmt.Errorf("record agreement: %w", err)
+	}
+	return nil
+}
+
+func (t pgTx) AddConsent(ctx context.Context, personID, channel, place, words, kind, listID string) error {
+	p := dbq.InsertConsentParams{CustomerID: uid(personID), Channel: channel, Place: place, Words: words}
+	if kind != "" {
+		p.ListKind, p.ListID = &kind, uid(listID)
+	}
+	if err := t.q.InsertConsent(ctx, p); err != nil {
+		return fmt.Errorf("record the choice: %w", err)
 	}
 	return nil
 }

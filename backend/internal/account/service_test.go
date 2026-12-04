@@ -139,7 +139,8 @@ func (m *memStore) SignOut(_ context.Context, h []byte, _ string, _ bool) (int, 
 	return 1, nil
 }
 
-func (m *memStore) Update(_ context.Context, h []byte, name *string, batch *bool) (bool, error) {
+func (m *memStore) Update(_ context.Context, h []byte, name *string, c Choice) (bool, error) {
+	batch := c.Batches
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s, ok := m.sessions[string(h)]
@@ -339,16 +340,40 @@ func TestUpdateCleansTheName(t *testing.T) {
 		t.Fatal(err)
 	}
 	name, on := " Simran\u202e  K ", true
-	me, err := r.svc.Update(context.Background(), f.Token, &name, &on)
+	box := Choice{Batches: &on, Place: "account", Words: " Email me when a new batch opens. "}
+	me, err := r.svc.Update(context.Background(), f.Token, &name, box)
 	if err != nil || me.Name != "Simran K" || !me.BatchEmails {
 		t.Fatalf("update = %+v, %v", me, err)
 	}
 	blank := "   "
-	if _, err := r.svc.Update(context.Background(), f.Token, &blank, nil); !errors.Is(err, ErrBadRequest) {
+	if _, err := r.svc.Update(context.Background(), f.Token, &blank, Choice{}); !errors.Is(err, ErrBadRequest) {
 		t.Fatalf("a blank name = %v", err)
 	}
-	if _, err := r.svc.Update(context.Background(), "x", nil, &on); !errors.Is(err, ErrSignedOut) {
+	if _, err := r.svc.Update(context.Background(), "x", nil, box); !errors.Is(err, ErrSignedOut) {
 		t.Fatalf("no session = %v", err)
+	}
+}
+
+// Phase 6a: a choice is kept only with its place and the words shown, one box at a time.
+func TestChoiceCheck(t *testing.T) {
+	on := true
+	long := strings.Repeat("a", 1001)
+	for _, tc := range []struct {
+		name string
+		c    Choice
+		ok   bool
+	}{
+		{"no choice", Choice{}, true},
+		{"batches with words", Choice{Batches: &on, Place: "account", Words: "w"}, true},
+		{"offers on the welcome", Choice{Offers: &on, Place: "welcome", Words: "w"}, true},
+		{"no words", Choice{Batches: &on, Place: "account", Words: "  "}, false},
+		{"words too long", Choice{Offers: &on, Place: "account", Words: long}, false},
+		{"unknown place", Choice{Offers: &on, Place: "notify", Words: "w"}, false},
+		{"two boxes at once", Choice{Batches: &on, Offers: &on, Place: "account", Words: "w"}, false},
+	} {
+		if got := tc.c.check(); got != tc.ok {
+			t.Errorf("%s: check = %v, want %v", tc.name, got, tc.ok)
+		}
 	}
 }
 

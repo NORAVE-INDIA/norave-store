@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
@@ -56,6 +57,19 @@ type Request struct {
 	Session string `json:"-"`
 	// BatchEmails: a signed in shopper ticked "Also email me when any new batch opens" beside Notify me.
 	BatchEmails bool `json:"batch_emails"`
+	// Words is what the form showed (its line); BoxWords is the batch box's label and hint (Phase 6a).
+	Words    string `json:"words"`
+	BoxWords string `json:"box_words"`
+}
+
+// noWords stands in the choice record when a page (an old copy still open in a browser) sent no words.
+const noWords = "The page did not send the words it showed."
+
+func wordsOr(w string) string {
+	if w = strings.TrimSpace(w); w != "" {
+		return w
+	}
+	return noWords
 }
 
 // ListRef names a product or collection by its address word.
@@ -102,7 +116,9 @@ type Tx interface {
 	// PersonByID is the signed in shopper (S8b-3).
 	PersonByID(ctx context.Context, id string) (Person, bool, error)
 	// AgreeAsShopper records that the signed in shopper holding this session agreed to emails about every new batch.
-	AgreeAsShopper(ctx context.Context, sessionHash []byte) error
+	AgreeAsShopper(ctx context.Context, sessionHash []byte, words string) error
+	// AddConsent keeps a yes in the choice record: channel list (kind and listID set) or new_batches (Phase 6a).
+	AddConsent(ctx context.Context, personID, channel, place, words, kind, listID string) error
 	// AddPerson makes the person (agreed to be contacted, because the form says how the details are used), or
 	// returns the one who took the details a moment ago with created false. Only a made person gets contact_ok.
 	AddPerson(ctx context.Context, c Contact, firstVisit string) (p Person, created bool, err error)
@@ -259,7 +275,11 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			// Tapping Notify me says yes to this list only (kept on the join). Every new batch only when they ticked it,
 			// or signed up for every new batch.
 			if (req.BatchEmails || signup) && !p.ContactOK {
-				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session)); err != nil {
+				words := req.BoxWords
+				if signup {
+					words = req.Words
+				}
+				if err := tx.AgreeAsShopper(ctx, HashToken(req.Session), wordsOr(words)); err != nil {
 					return err
 				}
 			}
@@ -274,10 +294,21 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 				if fresh, err = tx.MarkSignup(ctx, person.ID, req.List.Slug); err != nil {
 					return err
 				}
+				// A signed in shopper's yes was recorded above, only when it changed.
+				if account == "" {
+					if err := tx.AddConsent(ctx, person.ID, "new_batches", "signup", wordsOr(req.Words), "", ""); err != nil {
+						return err
+					}
+				}
 			}
 		} else {
 			if fresh, err = tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != ""); err != nil {
 				return err
+			}
+			if fresh {
+				if err := tx.AddConsent(ctx, person.ID, "list", "notify", wordsOr(req.Words), req.List.Kind, list.ID); err != nil {
+					return err
+				}
 			}
 		}
 		out.Joined, out.Already = true, !fresh

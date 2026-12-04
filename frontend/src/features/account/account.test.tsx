@@ -53,7 +53,16 @@ describe("welcome", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: /Email me when a new batch opens/ }));
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/collections/hats"));
-    expect(call(fetchMock)).toEqual({ path: "/api/account", method: "PATCH", body: { batch_emails: true } });
+    // The yes goes with where it was made and the words beside the box, for the choice record.
+    expect(call(fetchMock)).toEqual({
+      path: "/api/account",
+      method: "PATCH",
+      body: {
+        batch_emails: true,
+        place: "welcome",
+        words: "Email me when a new batch opens. Only about new batches, never anything else. You can turn it off in your account at any time.",
+      },
+    });
   });
 
   it("lets an account made by email code go on without a name", async () => {
@@ -105,7 +114,9 @@ describe("your details on the account page", () => {
   it("sends the shopper to sign in again when the session has ended", async () => {
     vi.stubGlobal("fetch", answer(401, { error: { code: "SIGNED_OUT", message: "You are signed out." } }));
     render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "account" }} />);
-    await userEvent.click(screen.getByRole("checkbox"));
+    // On the account page the batch box lives in Message choices, not here.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Your name"), " K");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(goSignInAgain).toHaveBeenCalledWith("/account"));
   });

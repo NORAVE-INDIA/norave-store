@@ -2,7 +2,7 @@
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useId, useState, useSyncExternalStore } from "react";
+import { useCallback, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
@@ -16,6 +16,9 @@ import { joinList, type ListRef } from "./join";
 const BUTTON = SOLID_BUTTON;
 const LINK =
   "inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+const BOX_LABEL = "Also email me when any new batch opens";
+const BOX_HINT = "Only about new batches. You can turn it off in your account at any time.";
 
 type Props = {
   list: ListRef;
@@ -79,6 +82,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
   const fieldId = useId();
   const errorId = useId();
   // The done words take the keyboard focus when they appear, so a keyboard shopper is not left on a button that went.
+  const lineRef = useRef<HTMLDivElement>(null);
   const focusDone = useCallback((el: HTMLParagraphElement | null) => el?.focus({ preventScroll: true }), []);
 
   const submit = async (typed: string) => {
@@ -86,7 +90,9 @@ export function NotifyJoin({ list, button, done, children }: Props) {
     setError("");
     setNotice("");
     // A signed in one tap is a yes to this piece only; every new batch only when the box is ticked.
-    const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails);
+    // What the shopper saw is kept with their yes: the line under the field, or the button they tapped.
+    const words = (typed !== "" && lineRef.current?.textContent?.trim()) || button;
+    const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails, words, `${BOX_LABEL}. ${BOX_HINT}`);
     setPending(false);
     if (out.ok) {
       setJoined({ contact: out.contact });
@@ -148,8 +154,8 @@ export function NotifyJoin({ list, button, done, children }: Props) {
                 <BatchEmailsBox
                   checked={batchEmails}
                   onChange={setBatchEmails}
-                  label="Also email me when any new batch opens"
-                  hint="Only about new batches. You can turn it off in your account at any time."
+                  label={BOX_LABEL}
+                  hint={BOX_HINT}
                 />
               ) : null}
               {error ? (
@@ -208,7 +214,9 @@ export function NotifyJoin({ list, button, done, children }: Props) {
                 </p>
               ) : null}
               {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
-              <div className="text-sm leading-relaxed text-pretty text-muted-foreground">{children}</div>
+              <div ref={lineRef} className="text-sm leading-relaxed text-pretty text-muted-foreground">
+                {children}
+              </div>
               <button type="submit" disabled={pending} aria-busy={pending} className={BUTTON}>
                 {button}
               </button>
