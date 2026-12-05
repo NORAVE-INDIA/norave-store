@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 5, Reel, as a shop</title>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<link rel="stylesheet" href="lib/shop.css">
+<style>
+/* Reel, as a shop. Still made for the phone: the stories became rings that choose a category, the story card sells
+   the leading piece, every rounded card has its button, and the dock keeps home, search, offers and the bag in reach. */
+:root { --bg: #f4f3f0; --card: #fff; --ink: #0a0a0a; --mute: #666; --line: rgb(10 10 10 / 0.12); --sale: #d4111e; --sale-bg: #d4111e; --ok: #12784a; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(12px, 2.4vw, 40px); --r: 28px; --r-s: 999px; --k-r: 999px; --tile: clamp(200px, 14vw, 300px); }
+[data-theme="dark"] { --bg: #070707; --card: #151515; --ink: #f4f2ed; --mute: #a1a1a1; --line: rgb(255 255 255 / 0.14); --sale: #ff6a70; --ok: #5ed39b; }
+.opts { top: 10px; bottom: auto; }
+body { padding-top: 62px; }
+.top { display: grid; justify-items: center; gap: 14px; padding: 10px var(--pad) 0; }
+.top .field { width: min(100%, 560px); height: 50px; border-radius: 999px; padding: 0 20px; }
+/* The rings: a category each, like stories. The ring turns red on the one you are in. */
+.rings { justify-content: center; gap: clamp(10px, 2vw, 26px); padding: 18px var(--pad) 6px; }
+.rings a { flex-direction: column; gap: 8px; font-size: 0.78rem; color: var(--mute); }
+.rings .ring { width: 70px; height: 70px; padding: 3px; border-radius: 50%; background: var(--line); display: grid; place-items: center; transition: background 300ms ease, transform 160ms var(--e); }
+.rings .ring > * { width: 100%; height: 100%; border-radius: 50%; border: 3px solid var(--bg); object-fit: cover; background: var(--card); }
+.rings .ring svg { padding: 17px; color: var(--ink); }
+.rings a[aria-current] { color: var(--ink); font-weight: 500; }
+.rings a[aria-current] .ring { background: linear-gradient(135deg, var(--sale-bg), #ff8a3c); }
+.rings a:active .ring { transform: scale(0.94); }
+.wrap { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: clamp(18px, 3vw, 40px); align-items: start; padding: 18px var(--pad) 40px; }
+/* The story card: the leading piece, with its price and button on the picture. */
+.story { position: sticky; top: 76px; display: grid; align-content: end; aspect-ratio: 9/14; max-height: calc(100svh - 170px); width: 100%; border-radius: var(--r); overflow: hidden; color: #fff; --ink: #fff; --mute: rgb(255 255 255 / 0.72); --sale: #ff8d92; --ok: #8fe5b9; --line: rgb(255 255 255 / 0.3); background: #111; }
+.story > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / 0.86) 4%, transparent 58%), linear-gradient(to bottom, rgb(0 0 0 / 0.4), transparent 16%); pointer-events: none; }
+.story .bars { position: absolute; z-index: 1; top: 14px; left: 14px; right: 14px; display: flex; gap: 4px; }
+.story .bars i { flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.4); }
+.story .bars i:first-child { background: #fff; }
+.story .in { position: relative; z-index: 1; display: grid; gap: 8px; padding: 22px; }
+.story h1 { font-size: clamp(1.9rem, 2.6vw, 2.5rem); line-height: 1.02; }
+.story .add { margin-top: 8px; min-height: 52px; border-radius: 999px; background: #fff; color: #000; border-color: #fff; }
+.story .add:disabled { background: none; color: #fff; border-color: rgb(255 255 255 / 0.5); }
+.story .see { justify-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.86rem; color: rgb(255 255 255 / 0.85); }
+.ctl h2 { font-size: 1.7rem; line-height: 1; }
+.sortl select { border-radius: 999px; padding: 0 14px; }
+.grid { gap: 14px; }
+.card { display: flex; flex-direction: column; padding: 8px 8px 12px; border-radius: var(--r); background: var(--card); box-shadow: 0 1px 0 var(--line), 0 14px 30px -24px rgb(0 0 0 / 0.5); }
+.card .ph { aspect-ratio: 4/5; border-radius: 21px; }
+.card .ph .off { border-radius: 999px; }
+.card h3 { font-size: 1.2rem; line-height: 1.15; margin: 12px 8px 6px; }
+.card .pb, .card .st { margin: 0 8px; }
+.card .st { margin-block: 6px 12px; }
+.card .add { margin-top: auto; border-radius: 999px; min-height: 46px; background: var(--ink); color: var(--bg); }
+.card .add:disabled { background: none; color: var(--mute); }
+/* The dock: what a menu would hold, under the thumb. */
+.dock { position: fixed; z-index: 70; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 2px; padding: 5px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 14px 34px rgb(0 0 0 / 0.35); }
+.dock > * { display: grid; justify-items: center; gap: 3px; min-width: 66px; padding: 8px 10px 7px; border-radius: 999px; font-size: 0.66rem; cursor: pointer; transition: background 200ms ease, transform 160ms var(--e); }
+.dock > *:active { transform: scale(0.94); }
+.dock svg { width: 20px; height: 20px; }
+.dock .on { background: var(--bg); color: var(--ink); }
+.dock .hot { color: #ff8d92; }
+.dock b { font-weight: 500; }
+.pd [data-main] { border-radius: var(--r); }
+.thumbs button { border-radius: 14px; }
+.kfoot { padding-bottom: 130px; }
+.sbar { bottom: 86px; border-radius: 22px; }
+@media (max-width: 860px) {
+  .rings { justify-content: flex-start; }
+  .rings .ring { width: 62px; height: 62px; }
+  .wrap { grid-template-columns: minmax(0, 1fr); }
+  .story { position: relative; top: 0; aspect-ratio: 4/5; max-height: none; }
+  .grid { gap: 10px; }
+  .card h3 { font-size: 1.05rem; }
+  .dock > * { min-width: 60px; }
+}
+</style>
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script src="lib/shop.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const ring = (c) => `<span class="ring">${c.name === "All" ? icon.grid : N.img(c.p.images[0])}</span>${c.name}`;
+const head = () => `<header class="top">${N.wordmark()}${S.search()}</header><nav class="cats rings" aria-label="Categories">${S.catLinks(ring)}</nav>
+  <nav class="dock" aria-label="Quick menu"><a href="#/" data-cat="All" class="${location.hash.startsWith("#/p/") ? "" : "on"}">${icon.home}<b>Home</b></a><button data-find>${S.ic.search}<b>Search</b></button>
+    <button data-deals class="${S.st.offers ? "hot" : ""}">${S.ic.tag}<b>Offers</b></button><button data-bag-open aria-label="Open your bag">${icon.bag}<b>Bag <span data-bag-count>${N.bag.length}</span></b></button></nav>`;
+const card = (p) => `<article class="card">${Shop.ph(p)}${Shop.name(p)}${S.price(p)}${S.status(p)}${S.add(p)}</article>`;
+const home = () => { const p = products[0]; return `
+  <div class="wrap"><section class="story" data-buy>${N.img(p.hover ?? p.images[0], 'fetchpriority="high"')}<div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="in"><p class="lab">${esc(D.home.headline)}</p><h1>${esc(p.name)}</h1>${S.price(p, true)}${S.save(p)}${S.add(p)}<a class="see" href="#/p/${p.slug}">View details ${icon.arrow}</a></div></section>
+    <main id="pieces">${Shop.ctl("All pieces")}<div class="grid" data-grid></div></main></div>`; };
+// The dock: Search puts the cursor in the search field; Offers shows only the pieces with a saving (and takes you to the list from a piece).
+const after = (root, p) => {
+  root.querySelector("[data-find]").addEventListener("click", () => { scrollTo({ top: 0, behavior: N.reduce ? "auto" : "smooth" }); root.querySelector("[data-q]").focus({ preventScroll: true }); });
+  root.querySelector("[data-deals]").addEventListener("click", (e) => {
+    const box = root.querySelector("[data-offers]");
+    if (!box) { S.st.offers = true; location.hash = "#/"; return; }
+    box.checked = !box.checked; box.dispatchEvent(new Event("input", { bubbles: true }));
+    e.currentTarget.classList.toggle("hot", box.checked);
+    root.querySelector("#pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" });
+  });
+  root.querySelector("[data-offers]")?.addEventListener("input", (e) => root.querySelector("[data-deals]").classList.toggle("hot", e.target.checked));
+};
+Shop.start({ head, card, home, after });
+</script>
+</body>
+</html>

@@ -6,7 +6,9 @@
   // Opening order: the hero hat first (the store takes this order from Mission Control); new pieces follow.
   const ORDER = ["ranch-felt-cowboy-hat", "midnight-western-ankle-boot", "prairie-felt-hat", "cognac-western-boot", "classic-leather-belt", "belt-and-wallet-gift-set", "wallet"];
   const rank = (p) => (ORDER.indexOf(p.slug) + 1 || 99);
-  const products = [...D.products].sort((a, b) => rank(a) - rank(b));
+  const real = [...D.products].sort((a, b) => rank(a) - rank(b));
+  // v3 preview of a full shop (the tick box on the overview page): the real pieces repeated to 120, to see how a design holds a large catalogue.
+  const products = document.documentElement.dataset.fill ? Array.from({ length: 120 }, (_, i) => real[i % real.length]) : real;
   const svg = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const icon = {
     bag: svg('<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
@@ -100,22 +102,30 @@
     ["12-saddle", "Saddle"], ["13-vitrine", "Vitrine"], ["14-lens", "Lens"], ["15-clay", "Clay"], ["16-bento", "Bento"], ["17-brut", "Brut"], ["18-aurora", "Aurora"], ["19-sterling", "Sterling"], ["20-collage", "Collage"],
     ["21-counter", "Counter"], ["22-ledger", "Ledger"], ["23-maison", "Maison"], ["24-pocket", "Pocket"],
     ["25-aisle", "Aisle"], ["26-marine", "Marine"], ["27-pastel", "Pastel"], ["28-emerald", "Emerald"], ["29-spread", "Spread"], ["30-salon", "Salon"]];
-  const here = location.pathname.split("/").pop().replace(".html", "");
+  const here = location.pathname.split("/").pop().replace(/(-shop)?\.html$/, "");
+  // v3: designs 1 to 12 open as their shop twin (lib/v.js). The file of design i in version v:
+  const rv = document.documentElement.dataset.rv || "1", TWINS = 12, at = PAGES.findIndex(([f]) => f === here);
+  const file = (i, v) => `${PAGES[i][0]}${v === "3" && i < TWINS ? "-shop" : ""}.html`;
   const setTheme = (t) => {
     document.documentElement.dataset.theme = t;
     const b = document.querySelector("[data-theme-toggle]");
     if (b) b.innerHTML = t === "dark" ? icon.sun : icon.moon;
   };
+  // The versions this design has: v3 where it changes something (the shop twins of 1 to 12, and the simple shops from 21). On 13 to 20 v3 looks like v2, so v2 stays lit.
+  const VERS = [["1", "this design's own fonts"], ["2", "the store's fonts"], ...((at > -1 && at < TWINS) || at >= 20 ? [["3", "a shop built for a large catalogue"]] : [])];
+  const lit = VERS.some(([v]) => v === rv) ? rv : "2";
   document.body.insertAdjacentHTML("beforeend", `<nav class="opts" aria-label="Design options">
-    <a href="index.html" title="All options">◆</a>${PAGES.map(([f, name], i) => `${[11, 20, 24, 29].includes(i) ? "<i></i>" : ""}<a href="${f}.html" title="${name}" ${f === here ? 'aria-current="page"' : ""}>${i + 1}<span>${name}</span></a>`).join("")}
-    <button data-theme-toggle aria-label="Switch light and dark"></button><button data-vt aria-label="Switch between this design's own fonts (v1) and the store's fonts (v2)"></button></nav>`);
+    <a href="index.html" title="All options">◆</a>${PAGES.map(([f, name], i) => `${[11, 20, 24, 29].includes(i) ? "<i></i>" : ""}<a href="${file(i, rv)}" title="${name}" ${f === here ? 'aria-current="page"' : ""}>${i + 1}<span>${name}</span></a>`).join("")}
+    <button data-theme-toggle aria-label="Switch light and dark"></button><span class="vt" role="group" aria-label="Version">${VERS.map(([v, t]) => `<button data-vt="${v}" title="${t}" aria-label="v${v}, ${t}" aria-pressed="${v === lit}">v${v}</button>`).join("")}</span></nav>`);
   setTheme(document.documentElement.dataset.theme || "light");
-  // v1 / v2: the page loads again in the other type, because several designs measure their layout once at the start.
-  const vt = document.querySelector("[data-vt]"), ver = document.documentElement.dataset.v === "2" ? "2" : "1";
-  vt.textContent = "v" + ver;
+  // v1 / v2 / v3: the page loads again in that version, because several designs measure their layout once at the start.
   // The version also travels in the address, so the choice holds in a browser that blocks storage (lib/v.js tidies it away when storage works).
-  vt.addEventListener("click", () => { const n = ver === "2" ? "1" : "2"; window.setV?.(n); location.replace(`${location.pathname}?v=${n}${location.hash}`); });
-  document.querySelectorAll(".opts a").forEach((a) => (a.search = "?v=" + ver));
+  document.querySelector(".vt").addEventListener("click", (e) => {
+    const to = e.target.closest("[data-vt]")?.dataset.vt;
+    if (!to || to === lit) return;
+    window.setV?.(to); location.replace(`${file(at, to)}?v=${to}${location.hash}`);
+  });
+  document.querySelectorAll(".opts a").forEach((a) => (a.search = "?v=" + rv));
   // Twenty designs do not fit a phone: the bar scrolls sideways and opens on the design you are in.
   const bar = document.querySelector(".opts"), cur = bar.querySelector("[aria-current]");
   if (cur) bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.clientWidth / 2;

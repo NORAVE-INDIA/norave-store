@@ -49,5 +49,5 @@
 /* Kinetic: its giant letters hold photographs, so they stay bold capitals in the store's headline face. */
 :root[data-v="2"][data-p="9"] { --display: "V2 Luxe Heavy", "V2 Gelasio", Georgia, serif; }
 :root[data-v="2"][data-p="9"] :is(.hero h1, .ptitle) { font-weight: 700; text-transform: uppercase; letter-spacing: 0; }
-
-:root[data-v="2"] .opts [data-vt] { background: #fff; color: #000; }
+/* The wordmark stays Gelasio everywhere; the shop twins load only the store's faces. */
+:root[data-v="2"] .wm b { font-family: "V2 Gelasio", Gelasio, Georgia, serif; }
