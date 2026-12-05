@@ -96,7 +96,9 @@
   });
 
   // Options bar: jump between the five directions, switch light and dark.
-  const PAGES = [["1-atelier", "Atelier"], ["2-noir", "Noir"], ["3-index", "Index"], ["4-runway", "Runway"], ["5-reel", "Reel"], ["6-glass", "Glass"], ["7-porcelain", "Porcelain"], ["8-orbit", "Orbit"], ["9-kinetic", "Kinetic"], ["10-keynote", "Keynote"], ["11-chapters", "Chapters"]];
+  const PAGES = [["1-atelier", "Atelier"], ["2-noir", "Noir"], ["3-index", "Index"], ["4-runway", "Runway"], ["5-reel", "Reel"], ["6-glass", "Glass"], ["7-porcelain", "Porcelain"], ["8-orbit", "Orbit"], ["9-kinetic", "Kinetic"], ["10-keynote", "Keynote"], ["11-chapters", "Chapters"],
+    ["12-saddle", "Saddle"], ["13-vitrine", "Vitrine"], ["14-lens", "Lens"], ["15-clay", "Clay"], ["16-bento", "Bento"], ["17-brut", "Brut"], ["18-aurora", "Aurora"], ["19-sterling", "Sterling"], ["20-collage", "Collage"],
+    ["21-counter", "Counter"], ["22-ledger", "Ledger"], ["23-maison", "Maison"], ["24-pocket", "Pocket"]];
   const here = location.pathname.split("/").pop().replace(".html", "");
   const setTheme = (t) => {
     document.documentElement.dataset.theme = t;
@@ -104,9 +106,12 @@
     if (b) b.innerHTML = t === "dark" ? icon.sun : icon.moon;
   };
   document.body.insertAdjacentHTML("beforeend", `<nav class="opts" aria-label="Design options">
-    <a href="index.html" title="All options">◆</a>${PAGES.map(([f, name], i) => `<a href="${f}.html" ${f === here ? 'aria-current="page"' : ""}>${i + 1}<span>${name}</span></a>`).join("")}
+    <a href="index.html" title="All options">◆</a>${PAGES.map(([f, name], i) => `${i === 11 || i === 20 ? "<i></i>" : ""}<a href="${f}.html" title="${name}" ${f === here ? 'aria-current="page"' : ""}>${i + 1}<span>${name}</span></a>`).join("")}
     <button data-theme-toggle aria-label="Switch light and dark"></button></nav>`);
   setTheme(document.documentElement.dataset.theme || "light");
+  // Twenty designs do not fit a phone: the bar scrolls sideways and opens on the design you are in.
+  const bar = document.querySelector(".opts"), cur = bar.querySelector("[aria-current]");
+  if (cur) bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.clientWidth / 2;
 
   // Router: views.home(root) and views.product(root, piece). A view registers what to stop with N.keep().
   let homeY = 0;

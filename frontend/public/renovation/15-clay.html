@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 15, Clay</title>
+<link rel="stylesheet" href="fonts/15-clay.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Clay: claymorphism. Everything is soft, thick and a little inflated, as if pressed from warm clay: fat rounded
+   cards, buttons that squash under the finger, a photograph in a shape that slowly breathes. The pieces come as a
+   stack of cards, each one sliding over the last as the page moves. */
+:root { --bg: #efe5d7; --ink: #2b1c13; --mute: #7b6758; --line: rgb(43 28 19 / 0.12); --c0: #f8efe3; --c1: #ecd6bd; --c2: #dd9369; --c3: #bdc6a7; --c4: #e9c7c0; --sh: 107 68 38;
+  --clay: 0 30px 46px -22px rgb(var(--sh) / 0.6), inset 0 -12px 22px rgb(var(--sh) / 0.2), inset 0 12px 22px rgb(255 255 255 / 0.75);
+  --clay-s: 0 14px 20px -10px rgb(var(--sh) / 0.6), inset 0 -6px 10px rgb(var(--sh) / 0.22), inset 0 6px 10px rgb(255 255 255 / 0.7);
+  --display: Manrope, system-ui, sans-serif; --body: Manrope, system-ui, sans-serif; --pad: clamp(14px, 3vw, 48px); --e: cubic-bezier(0.22, 1, 0.36, 1); --k-r: 22px; }
+[data-theme="dark"] { --bg: #201611; --ink: #f8ecdf; --mute: #b9a595; --line: rgb(248 236 223 / 0.12); --c0: #30231c; --c1: #3d2c22; --c2: #b9663f; --c3: #55604a; --c4: #5a3b38; --sh: 0 0 0;
+  --clay: 0 30px 46px -22px rgb(0 0 0 / 0.8), inset 0 -12px 22px rgb(0 0 0 / 0.35), inset 0 10px 18px rgb(255 255 255 / 0.1);
+  --clay-s: 0 14px 20px -10px rgb(0 0 0 / 0.8), inset 0 -6px 10px rgb(0 0 0 / 0.35), inset 0 5px 9px rgb(255 255 255 / 0.12); }
+.lab { font: 700 0.68rem/1.2 var(--body); letter-spacing: 0.14em; text-transform: uppercase; }
+.clay { background: var(--c0); border-radius: 46px; box-shadow: var(--clay); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 30px; border-radius: 999px; background: var(--c2); color: #2b1408; font-weight: 800; box-shadow: var(--clay-s); transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.btn:active { transform: scale(1.05, 0.9); }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; background: var(--c0); box-shadow: var(--clay-s); font-weight: 700; font-size: 0.86rem; white-space: nowrap; }
+em { font: italic 400 1.04em/1 Gelasio, Georgia, serif; }
+
+.top { position: sticky; top: 12px; z-index: 40; margin: 12px auto 0; width: min(1120px, calc(100% - 24px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 76px; padding: 0 30px; border-radius: 999px; }
+.top .r { justify-self: end; }
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(26px, 5vw, 80px); align-items: center; padding: clamp(40px, 5vw, 70px) calc(var(--pad) + 14px) 50px; min-height: calc(100svh - 100px); }
+.hero h1 { font: 800 clamp(3rem, 7vw, 7.2rem)/0.94 var(--display); letter-spacing: -0.045em; text-wrap: balance; }
+.hero .sub { color: var(--mute); max-width: 32ch; margin: 26px 0 34px; font-size: 1.1rem; font-weight: 500; }
+.blobwrap { position: relative; justify-self: center; width: min(100%, 460px); }
+.blob { display: block; aspect-ratio: 1/1.08; padding: 16px; background: var(--c1); box-shadow: var(--clay); border-radius: 58% 42% 52% 48% / 46% 54% 46% 54%; }
+.blob .ph { width: 100%; height: 100%; overflow: hidden; border-radius: inherit; box-shadow: inset 0 8px 18px rgb(0 0 0 / 0.35); }
+.blob img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.blobwrap .chip { position: absolute; z-index: 2; }
+.blobwrap .a { left: -18px; top: 16%; background: var(--c3); color: #20270f; } .blobwrap .b { right: -10px; bottom: 18%; background: var(--c4); color: #3c1712; }
+
+/* The stack: each card stays put while the next slides over it. */
+.stack { padding: clamp(50px, 7vw, 100px) var(--pad) 0; }
+.stack > h2, .more > h2 { font: 800 clamp(2.6rem, 5.4vw, 5rem)/1 var(--display); letter-spacing: -0.04em; margin: 0 14px 40px; }
+.slide { position: sticky; top: calc(104px + var(--i) * 12px); display: grid; grid-template-columns: 1fr 1.05fr; gap: clamp(18px, 3vw, 50px); align-items: center; height: min(74svh, 620px); padding: clamp(14px, 1.8vw, 24px); margin-bottom: 34px; background: var(--tone); transform-origin: 50% 0; will-change: transform; }
+.slide .ph { height: 100%; min-height: 0; border-radius: 32px; overflow: hidden; box-shadow: inset 0 8px 18px rgb(0 0 0 / 0.3); }
+.slide .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 26%; }
+.slide .tx { padding: 10px clamp(8px, 2vw, 30px) 10px 0; color: var(--on); }
+.slide .no { font: 800 0.9rem/1 var(--body); opacity: 0.6; }
+.slide h3 { font: 800 clamp(2rem, 4.2vw, 4rem)/0.98 var(--display); letter-spacing: -0.04em; margin: 14px 0 18px; text-wrap: balance; }
+.slide .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; }
+.slide .chip { background: rgb(255 255 255 / 0.5); color: inherit; box-shadow: inset 0 3px 6px rgb(255 255 255 / 0.5), inset 0 -3px 6px rgb(0 0 0 / 0.1); }
+.slide .chip s { color: inherit; opacity: 0.55; }
+.slide .btn { background: var(--on); color: var(--tone); }
+.vows { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2.4vw, 32px); padding: clamp(60px, 8vw, 110px) var(--pad); }
+.vows p { display: grid; gap: 22px; padding: 34px 32px 40px; font: 800 clamp(1.3rem, 2.1vw, 1.9rem)/1.1 var(--display); letter-spacing: -0.03em; }
+.vows p span { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: var(--c2); color: #2b1408; box-shadow: var(--clay-s); }
+.vows p:nth-child(2) span { background: var(--c3); } .vows p:nth-child(3) span { background: var(--c4); }
+.foot { margin: 0 var(--pad) 90px; }
+
+.pdp { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 2.6vw, 38px); padding: 36px var(--pad) 20px; align-items: start; }
+.pdp .left { position: sticky; top: 104px; padding: 16px; background: var(--c1); }
+.pdp .left .ph { height: calc(100svh - 230px); min-height: 400px; border-radius: 32px; overflow: hidden; box-shadow: inset 0 8px 18px rgb(0 0 0 / 0.3); }
+.pdp .left .ph img { width: 100%; height: 100%; object-fit: cover; }
+.thumbs { display: flex; gap: 10px; padding: 14px 4px 2px; }
+.thumbs button { width: 58px; aspect-ratio: 1; border-radius: 20px; padding: 5px; background: var(--c0); box-shadow: var(--clay-s); transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.thumbs button[aria-pressed="true"] { transform: scale(1.1); background: var(--c2); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; border-radius: 15px; }
+.panel { padding: clamp(26px, 4vw, 54px); }
+.kit h1 { font-weight: 800; letter-spacing: -0.04em; }
+.kit .desc { font: 500 1.08rem/1.5 var(--body); color: var(--mute); }
+.kit .sizes button { border: 0; background: var(--c0); box-shadow: var(--clay-s); font-weight: 700; }
+.kit .sizes button[aria-checked="true"] { background: var(--c3); color: #20270f; }
+.kit .buy { border: 0; border-radius: 999px; background: var(--c2); color: #2b1408; font-weight: 800; box-shadow: var(--clay-s); transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.kit .buy:active { transform: scale(1.03, 0.9); }
+.kit .buy:disabled { background: var(--c3); color: #20270f; }
+.more { padding: 56px var(--pad) 0; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2.4vw, 32px); }
+.card { display: block; padding: 14px 14px 24px; transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.card .ph { aspect-ratio: 4/5; border-radius: 34px; overflow: hidden; box-shadow: inset 0 8px 18px rgb(0 0 0 / 0.3); }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; }
+.card h3 { font: 800 1.35rem/1.1 var(--display); letter-spacing: -0.03em; margin: 18px 12px 6px; }
+.card p { margin: 0 12px; color: var(--mute); font-weight: 500; }
+@media (hover: hover) { .card:hover { transform: translateY(-8px) rotate(-1deg); } }
+
+@media (max-width: 860px) {
+  .clay { border-radius: 34px; }
+  .top { height: 64px; padding: 0 22px; }
+  .hero { grid-template-columns: 1fr; min-height: 0; }
+  .blobwrap { width: min(84%, 360px); }
+  .slide { grid-template-columns: 1fr; grid-template-rows: 1fr auto; height: min(78svh, 600px); top: calc(88px + var(--i) * 8px); gap: 14px; }
+  .slide .ph { border-radius: 24px; }
+  .slide .tx { padding: 0 8px 10px; }
+  .slide h3 { margin: 8px 0 12px; }
+  .slide .row { margin-bottom: 14px; }
+  .slide .btn { min-height: 50px; }
+  .vows, .grid { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { padding: 8px 8px 16px; }
+  .card .ph { border-radius: 26px; }
+  .card h3 { font-size: 1.05rem; margin: 12px 8px 4px; }
+  .card p { margin: 0 8px; font-size: 0.86rem; }
+  .pdp { grid-template-columns: 1fr; padding-top: 28px; }
+  .pdp .left { position: static; }
+  .pdp .left .ph { height: auto; aspect-ratio: 4/5; min-height: 0; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/lenis.min.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, E = [0.22, 1, 0.36, 1], POP = { type: "spring", duration: 0.9, bounce: 0.38 };
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const TONES = [["var(--c1)", "var(--ink)"], ["var(--c2)", "#2b1408"], ["var(--c3)", "#20270f"], ["var(--c4)", "#3c1712"]];
+const header = () => N.header().replace('class="top"', 'class="top clay"');
+const card = (p) => `<a class="card clay" href="#/p/${p.slug}"><div class="ph" style="view-transition-name:p-${p.slug}">${N.img(p.images[0], 'loading="lazy"')}</div><h3>${esc(p.name)}</h3><p>${N.price(p)} · ${N.tag(p)}</p></a>`;
+const pop = (root, sel) => root.querySelectorAll(sel).forEach((el, i) => {
+  el.style.opacity = 0;
+  N.keep(M.inView(el, () => { M.animate(el, { opacity: [0, 1], y: [50, 0], scale: [0.86, 1], rotate: [i % 2 ? 3 : -3, 0] }, { ...POP, delay: (i % 3) * 0.08 }); }, { amount: 0.15 }));
+});
+
+function home(root) {
+  const hero = products[0];
+  root.innerHTML = `${header()}
+  <main>
+    <section class="hero">
+      <div><h1>${esc(D.home.headline).replace(/(\S+)$/, "<em>$1</em>")}</h1><p class="sub">${esc(D.home.body)}</p>
+        <a class="btn" href="#/" data-down>View the pieces ${icon.arrow}</a></div>
+      <div class="blobwrap"><a class="blob" href="#/p/${hero.slug}" aria-label="${esc(hero.name)}"><div class="ph" style="view-transition-name:p-${hero.slug}">${N.img(hero.images[0])}</div></a>
+        <span class="chip a">${N.tag(hero)}</span><span class="chip b">${esc(hero.name)} · ${N.rupee(hero.price)}</span></div>
+    </section>
+    <section class="stack" id="pieces"><h2>The <em>pieces</em></h2>
+      ${products.map((p, i) => `<article class="slide clay" style="--i:${i};--tone:${TONES[i % 4][0]};--on:${TONES[i % 4][1]}">
+        <a class="ph" href="#/p/${p.slug}" aria-label="${esc(p.name)}" style="view-transition-name:${i ? `p-${p.slug}` : "none"}">${N.img(p.images[0], 'loading="lazy"')}</a>
+        <div class="tx"><span class="no">${String(i + 1).padStart(2, "0")} of ${String(products.length).padStart(2, "0")}</span><h3>${esc(p.name)}</h3>
+          <div class="row"><span class="chip">${N.price(p)}</span><span class="chip">${N.tag(p)}</span></div>
+          <a class="btn" href="#/p/${p.slug}">View the piece ${icon.arrow}</a></div>
+      </article>`).join("")}
+    </section>
+    <section class="vows">${["Free delivery on every order", "One free size exchange", "Refundable until dispatch"].map((v) => `<p class="clay"><span>${icon.check}</span>${v}</p>`).join("")}</section>
+  </main><div class="foot clay">${N.footer()}</div>`;
+  root.querySelector("[data-down]").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); });
+  if (N.reduce) return;
+  // A card settles back and dims a little while the next one slides over it.
+  const slides = [...root.querySelectorAll(".slide")];
+  slides.forEach((el, i) => { const next = slides[i + 1]; if (next) N.onScroll(next, ["start end", "start 20%"], (t) => { el.style.transform = `scale(${1 - t * 0.06})`; el.style.filter = `brightness(${1 - t * 0.12})`; }); });
+  // The photograph's shape breathes.
+  M.animate(".blob", { borderRadius: ["58% 42% 52% 48% / 46% 54% 46% 54%", "44% 56% 46% 54% / 56% 44% 56% 44%", "58% 42% 52% 48% / 46% 54% 46% 54%"] }, { duration: 11, repeat: Infinity, ease: "easeInOut" });
+  M.animate(".blobwrap .a", { y: [0, -12, 0] }, { duration: 4.2, repeat: Infinity, ease: "easeInOut" });
+  M.animate(".blobwrap .b", { y: [0, 10, 0] }, { duration: 5.1, repeat: Infinity, ease: "easeInOut" });
+  M.animate(".hero h1, .hero .sub, .hero .btn", { opacity: [0, 1], y: [30, 0], scale: [0.94, 1] }, { ...POP, delay: M.stagger(0.1, { startDelay: 0.05 }) });
+  M.animate(".blobwrap", { opacity: [0, 1], scale: [0.7, 1], rotate: [-8, 0] }, { ...POP, duration: 1.3, delay: 0.2 });
+  pop(root, ".vows p");
+}
+
+function product(root, p) {
+  const shots = N.shots(p);
+  root.innerHTML = `${header()}
+  <main>
+    <section class="pdp">
+      <div class="left clay"><div class="ph" style="view-transition-name:p-${p.slug}">${N.img(shots[0])}</div>
+        ${shots.length > 1 ? `<div class="thumbs">${shots.map((s, i) => `<button aria-pressed="${!i}" aria-label="Photo ${i + 1}" data-shot="${i}">${N.img(s)}</button>`).join("")}</div>` : ""}</div>
+      <div class="panel clay">${N.info(p)}</div>
+    </section>
+    <section class="more"><h2>More <em>pieces</em></h2><div class="grid">${N.others(p).map(card).join("")}</div></section>
+  </main><div class="foot clay" style="margin-top:44px">${N.footer()}</div>`;
+  const main = root.querySelector(".pdp .ph img");
+  root.querySelector(".thumbs")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const s = shots[+b.dataset.shot];
+    root.querySelectorAll(".thumbs button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    main.src = s.src; main.alt = s.alt;
+    if (!N.reduce) M.animate(main, { opacity: [0.3, 1], scale: [1.08, 1] }, POP);
+  });
+  if (N.reduce) return;
+  M.animate(".panel", { opacity: [0, 1], y: [40, 0], scale: [0.94, 1] }, { ...POP, delay: 0.05 });
+  M.animate(".kit > *", { opacity: [0, 1], y: [14, 0] }, { duration: 0.7, ease: E, delay: M.stagger(0.05, { startDelay: 0.25 }) });
+  pop(root, ".more .card");
+}
+
+N.smooth();
+N.start({ home, product });
+</script>
+</body>
+</html>

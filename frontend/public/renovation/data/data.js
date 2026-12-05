@@ -97,7 +97,7 @@ window.NORAVE = {
    "images": [
     {
      "src": "img/01a1cf3b-f567-7e80-9969-0c560d56af4f_v1-2b5802a0_4x5_1280.webp",
-     "alt": "Brown leather wallet and belt in an open black NORAVE gift box",
+     "alt": "Brown leather wallet and belt in an open black NORAVÉ gift box",
      "w": 1280,
      "h": 1600
     }
