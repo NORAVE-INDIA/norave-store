@@ -108,8 +108,14 @@
   };
   document.body.insertAdjacentHTML("beforeend", `<nav class="opts" aria-label="Design options">
     <a href="index.html" title="All options">◆</a>${PAGES.map(([f, name], i) => `${[11, 20, 24, 29].includes(i) ? "<i></i>" : ""}<a href="${f}.html" title="${name}" ${f === here ? 'aria-current="page"' : ""}>${i + 1}<span>${name}</span></a>`).join("")}
-    <button data-theme-toggle aria-label="Switch light and dark"></button></nav>`);
+    <button data-theme-toggle aria-label="Switch light and dark"></button><button data-vt aria-label="Switch between this design's own fonts (v1) and the store's fonts (v2)"></button></nav>`);
   setTheme(document.documentElement.dataset.theme || "light");
+  // v1 / v2: the page loads again in the other type, because several designs measure their layout once at the start.
+  const vt = document.querySelector("[data-vt]"), ver = document.documentElement.dataset.v === "2" ? "2" : "1";
+  vt.textContent = "v" + ver;
+  // The version also travels in the address, so the choice holds in a browser that blocks storage (lib/v.js tidies it away when storage works).
+  vt.addEventListener("click", () => { const n = ver === "2" ? "1" : "2"; window.setV?.(n); location.replace(`${location.pathname}?v=${n}${location.hash}`); });
+  document.querySelectorAll(".opts a").forEach((a) => (a.search = "?v=" + ver));
   // Twenty designs do not fit a phone: the bar scrolls sideways and opens on the design you are in.
   const bar = document.querySelector(".opts"), cur = bar.querySelector("[aria-current]");
   if (cur) bar.scrollLeft = cur.offsetLeft - bar.clientWidth / 2 + cur.clientWidth / 2;
@@ -130,7 +136,8 @@
         N.lenis ? N.lenis.scrollTo(p ? 0 : homeY, { immediate: true, force: true }) : scrollTo(0, p ? 0 : homeY);
         wasHome = !p;
       };
-      document.startViewTransition && !reduce ? document.startViewTransition(draw) : draw();
+      // A phone can skip the transition (its address bar moves the viewport); the page is still drawn, so that is not an error.
+      document.startViewTransition && !reduce ? document.startViewTransition(draw).ready.catch(() => { }) : draw();
     };
     addEventListener("hashchange", go);
     const first = N.by((location.hash.match(/^#\/p\/(.+)$/) || [])[1]);
