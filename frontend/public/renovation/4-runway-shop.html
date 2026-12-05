@@ -94,10 +94,13 @@
   .show .buyit { grid-row: 2; max-width: none; }
   .show .house { grid-column: 1; grid-row: 3; justify-self: start; text-align: left; justify-items: start; }
   .show .add { width: 100%; }
-  .grid { grid-template-columns: 1fr; }
-  .card:nth-child(even) { --bg: var(--ink0); --ink: var(--bg0); --sale: #ff7a70; --ok: #72c99c; --mute: color-mix(in srgb, var(--ink) 62%, var(--bg)); --line: color-mix(in srgb, var(--ink) 18%, transparent); --card: color-mix(in srgb, var(--ink) 7%, var(--bg)); }
-  [data-theme="dark"] .card:nth-child(even) { --sale: #b3261e; --ok: #1f6b47; }
-  .card .add { width: 100%; }
+  .grid { grid-template-columns: 1fr 1fr; }
+  .card { padding: 16px 10px 20px; gap: 6px; }
+  .card h3 { font-size: 1.2rem; margin-top: 6px; color: var(--ink); mix-blend-mode: normal; }
+  .card .pb { flex-wrap: wrap; }
+  .card:nth-child(4n + 2), .card:nth-child(4n + 3) { --bg: var(--ink0); --ink: var(--bg0); --sale: #ff7a70; --ok: #72c99c; --mute: color-mix(in srgb, var(--ink) 62%, var(--bg)); --line: color-mix(in srgb, var(--ink) 18%, transparent); --card: color-mix(in srgb, var(--ink) 7%, var(--bg)); }
+  [data-theme="dark"] .card:nth-child(4n + 2), [data-theme="dark"] .card:nth-child(4n + 3) { --sale: #b3261e; --ok: #1f6b47; }
+  .card .add { width: 100%; min-width: 0; min-height: 44px; }
 }
 </style>
 <link rel="stylesheet" href="lib/v2.css">

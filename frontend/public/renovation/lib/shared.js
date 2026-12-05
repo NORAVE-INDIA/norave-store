@@ -122,7 +122,7 @@
   // The version also travels in the address, so the choice holds in a browser that blocks storage (lib/v.js tidies it away when storage works).
   document.querySelector(".vt").addEventListener("click", (e) => {
     const to = e.target.closest("[data-vt]")?.dataset.vt;
-    if (!to || to === lit) return;
+    if (!to || to === rv) return;   // the kept choice, not the lit button: on 13 to 20 in v3 the v2 button is lit and still switches the other designs back to v2
     window.setV?.(to); location.replace(`${file(at, to)}?v=${to}${location.hash}`);
   });
   document.querySelectorAll(".opts a").forEach((a) => (a.search = "?v=" + rv));
