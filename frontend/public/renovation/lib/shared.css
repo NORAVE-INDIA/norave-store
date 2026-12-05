@@ -58,7 +58,8 @@ svg.i { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 .opts a span { display: none; }
 .opts a[aria-current] span { display: inline; }
 .opts i { flex: none; width: 1px; height: 18px; background: #444; margin: 0 5px; }
-.opts [data-vt] { font-weight: 600; color: #fff; }
+/* Pinned to the bar's right end, so the version switch is in view however far the thirty numbers scroll. */
+.opts [data-vt] { font-weight: 600; color: #fff; position: sticky; right: 0; background: #111; box-shadow: -10px 0 8px #111, 6px 0 0 #111; }
 @media (max-width: 720px) { .opts { gap: 0; } .opts a, .opts button { padding: 0 8px; height: 32px; } .opts a[aria-current] span { display: none; } }
 
 /* The kit: the piece's details, button and footer for directions 6 to 9. A page tunes it with --k-r (corner),
