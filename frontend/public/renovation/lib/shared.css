@@ -58,6 +58,7 @@ svg.i { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 .opts a span { display: none; }
 .opts a[aria-current] span { display: inline; }
 .opts i { flex: none; width: 1px; height: 18px; background: #444; margin: 0 5px; }
+.opts [data-vt] { font-weight: 600; color: #fff; }
 @media (max-width: 720px) { .opts { gap: 0; } .opts a, .opts button { padding: 0 8px; height: 32px; } .opts a[aria-current] span { display: none; } }
 
 /* The kit: the piece's details, button and footer for directions 6 to 9. A page tunes it with --k-r (corner),
