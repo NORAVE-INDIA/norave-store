@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 11, Chapters, as a shop</title>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<link rel="stylesheet" href="lib/shop.css">
+<style>
+/* Chapters, as a shop. The wall of photographs is kept, but it now sells: each chapter is a category, and every
+   tile on the wall carries its name, price, saving and button. The light of the film stays on the piece you point at. */
+:root { --bg: #000; --card: #111; --ink: #f5f5f2; --mute: #a3a3a3; --line: rgb(255 255 255 / 0.16); --sale: #ff7468; --sale-bg: #c4161c; --ok: #6fcf97; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(16px, 3.4vw, 56px); --r: 0px; --r-s: 999px; --k-r: 999px; --tile: clamp(250px, 17vw, 340px); }
+[data-theme="light"] { --bg: #f7f6f3; --card: #ebe9e4; --ink: #0a0a0a; --mute: #666; --line: rgb(0 0 0 / 0.14); --sale: #b3261e; --sale-bg: #b3261e; --ok: #1f6b47; }
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px 24px; min-height: 76px; padding: 0 var(--pad); background: var(--bg); }
+.top .field { width: min(100%, 280px); height: 44px; border-radius: 999px; padding: 0 18px; }
+.top .bagb { justify-self: end; }
+/* The wall: every photograph, dim, behind the opening lines. */
+.wall { position: relative; display: grid; place-items: center; text-align: center; min-height: clamp(320px, 52svh, 540px); padding: 40px var(--pad); overflow: hidden; color: #f5f5f2; --sale: #ff8d85; background: #000; }
+.wall .tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 50%; gap: 3px; opacity: 0.42; }
+.wall .tiles img { width: 100%; height: 100%; object-fit: cover; }
+.wall::after { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 80% at 50% 50%, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.2)); }
+.wall .in { position: relative; z-index: 1; display: grid; justify-items: center; gap: 14px; }
+.wall h1 { font-size: clamp(2.8rem, 6.4vw, 6.4rem); line-height: 0.96; max-width: 12ch; }
+.wall .sub { color: rgb(255 255 255 / 0.78); max-width: 38ch; }
+.wall .go { display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 26px; margin-top: 8px; border-radius: 999px; background: #f5f5f2; color: #000; font-weight: 500; font-size: 0.875rem; }
+.cats { justify-content: center; gap: clamp(6px, 1.6vw, 26px); padding: 6px var(--pad) 0; border-bottom: 1px solid var(--line); }
+.cats a { gap: 8px; padding: 6px 4px 10px; color: var(--mute); border-bottom: 1px solid transparent; }
+.cats a small { font: italic 400 1rem/1 var(--display); letter-spacing: 0; }
+.cats a[aria-current] { color: var(--ink); border-color: var(--ink); }
+main { padding: clamp(22px, 3vw, 40px) var(--pad) 40px; }
+.ctl h2 { font-style: italic; font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1; }
+.sortl select { border-radius: 999px; padding: 0 14px; }
+.grid { gap: 4px; grid-auto-flow: dense; }
+.card { position: relative; display: grid; align-content: end; aspect-ratio: 4/5; overflow: hidden; color: #f5f5f2; --ink: #f5f5f2; --mute: rgb(255 255 255 / 0.74); --sale: #ff8d85; --ok: #8fe5b9; --line: rgb(255 255 255 / 0.4); background: #111; }
+.card .ph { position: absolute; inset: 0; }
+.card .ph img { filter: brightness(0.82); transition: filter 500ms ease, transform 1400ms var(--e); }
+.card::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgb(0 0 0 / 0.92) 10%, rgb(0 0 0 / 0.5) 46%, transparent 74%); }
+@media (hover: hover) { .card:hover .ph img { filter: none; transform: scale(1.04); } }
+.card .tx { position: relative; z-index: 1; display: grid; gap: 6px; padding: clamp(12px, 1.4vw, 20px); pointer-events: none; }
+.card .tx a, .card .tx button { pointer-events: auto; }
+.card h3 { font-size: clamp(1.25rem, 1.6vw, 1.6rem); line-height: 1.08; }
+.card .add { margin-top: 6px; min-height: 44px; border-radius: 999px; }
+@media (hover: hover) { .card .add:not(:disabled):hover { background: #f5f5f2; color: #000; } }
+.pd [data-main] { border-radius: 0; }
+@media (min-width: 861px) {
+  #pieces .card:nth-child(10n + 1) { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; min-height: 420px; }
+  #pieces .card:nth-child(10n + 1) h3 { font-size: clamp(1.8rem, 2.6vw, 2.6rem); }
+  #pieces .card:nth-child(10n + 1) .add { justify-self: start; width: auto; min-width: 200px; }
+}
+@media (max-width: 860px) {
+  .top { grid-template-columns: 1fr auto; padding-block: 12px; }
+  .top .wm { grid-row: 1; grid-column: 1; justify-self: start; }
+  .top .bagb { grid-row: 1; grid-column: 2; }
+  .top .field { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+  .cats { justify-content: flex-start; gap: 18px; }
+  .wall .tiles { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 33.4%; }
+  .card { aspect-ratio: 3/4.6; }
+  .card h3 { font-size: 1.1rem; }
+}
+</style>
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script src="lib/shop.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const head = () => `<header class="top">${S.search("Search")}${N.wordmark()}${S.bagBtn()}</header>`;
+const card = (p) => `<article class="card">${Shop.ph(p)}<div class="tx">${Shop.name(p)}${S.price(p)}${S.status(p)}${S.add(p)}</div></article>`;
+const shots = [...new Set(products)].flatMap((p) => N.shots(p));
+const home = () => `
+  <section class="wall"><div class="tiles" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => N.img(shots[i % shots.length], 'loading="lazy"')).join("")}</div>
+    <div class="in"><h1>${Shop.headline()}</h1><p class="sub">${esc(D.home.body)}</p>${Shop.deal()}<a class="go press" href="#/" data-down>Shop the pieces ${icon.arrow}</a></div></section>
+  <nav class="cats" aria-label="Chapters">${S.catLinks((c) => `<small>${ROMAN[S.cats.indexOf(c)] ?? ""}</small>${c.name}`)}</nav>
+  <main id="pieces">${Shop.ctl("The wall")}<div class="grid" data-grid></div></main>`;
+Shop.start({ head, card, home });
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 3, Index, as a shop</title>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<link rel="stylesheet" href="lib/shop.css">
+<style>
+/* Index, as a shop. The ruled black and white catalogue, kept exact: every piece in a numbered cell, the price
+   set large, the saving in red, and the button as the foot of its cell. */
+:root { --bg: #fff; --ink: #000; --mute: #666; --line: #000; --card: #f3f3f3; --sale: #d40b0b; --sale-bg: #d40b0b; --ok: #0a7a45; --e: cubic-bezier(0.23, 1, 0.32, 1); --pad: clamp(14px, 1.5vw, 22px); --r: 0px; --r-s: 0px; --k-r: 0px; --tile: clamp(230px, 16vw, 330px); }
+[data-theme="dark"] { --bg: #000; --ink: #fff; --mute: #a0a0a0; --line: #fff; --card: #141414; --sale: #ff5b4f; --sale-bg: #d40b0b; --ok: #5ed39b; }
+body { font-size: 0.92rem; }
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; min-height: 64px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top > * { display: flex; align-items: center; padding: 0 var(--pad); }
+.top > * + * { border-left: 1px solid var(--line); }
+.top .wm { flex-direction: column; justify-content: center; }
+.top .field { height: auto; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; }
+.top .field:focus-within { box-shadow: inset 0 -3px 0 var(--ink); }
+.intro { display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px 40px; align-items: end; padding: clamp(24px, 3.4vw, 52px) var(--pad); border-bottom: 1px solid var(--line); }
+.intro h1 { font-size: clamp(3rem, 8.2vw, 8.6rem); line-height: 0.88; }
+.intro .sub { max-width: 34ch; margin-bottom: 10px; }
+.bar { position: sticky; top: 64px; z-index: 30; display: flex; align-items: stretch; min-height: 46px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar .cats { flex: 1; min-width: 0; }
+.bar .cats a { gap: 8px; padding: 0 16px; border-right: 1px solid var(--line); min-height: 46px; }
+.bar .cats small { color: var(--mute); letter-spacing: 0; }
+.bar .cats a[aria-current] { background: var(--ink); color: var(--bg); }
+.bar .cats a[aria-current] small { color: inherit; opacity: 0.7; }
+.bar .chk, .bar .sortl { padding: 0 16px; border-left: 1px solid var(--line); color: var(--ink); }
+.bar .sortl select { border: 0; background: none; height: 44px; padding: 0 4px; }
+.bar [data-count] { display: flex; align-items: center; padding: 0 16px; color: var(--mute); white-space: nowrap; border-left: 1px solid var(--line); }
+.grid { border-bottom: 1px solid var(--line); margin-bottom: -1px; }
+.card { display: flex; flex-direction: column; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.card .no { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px var(--pad); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.card .no .st { white-space: nowrap; }
+.card .ph { aspect-ratio: 1/1.12; background: var(--card); border-bottom: 1px solid var(--line); }
+.card .ph .off { left: 0; top: 0; height: 28px; }
+.card .tx { display: grid; gap: 10px; padding: 14px var(--pad) 18px; flex: 1; align-content: start; }
+.card h3 { font-size: 1.5rem; line-height: 1.05; }
+.card .pb .now { font-size: 1.5rem; line-height: 1; }
+.card .add { border: 0; border-top: 1px solid var(--line); min-height: 52px; background: var(--ink); color: var(--bg); }
+.card .add:disabled { background: none; color: var(--mute); border-color: var(--line); }
+@media (hover: hover) { .card .add:not(:disabled):hover { background: var(--sale-bg); color: #fff; } }
+.none { padding: 40px var(--pad); }
+.piece { padding-bottom: clamp(40px, 5vw, 70px); }
+.more { padding: 0; border-top: 1px solid var(--line); }
+.more > h2 { padding: 18px var(--pad); margin: 0; border-bottom: 1px solid var(--line); }
+.kfoot { margin-top: 0; border-top: 0; }
+@media (max-width: 860px) {
+  .top { grid-template-columns: 1fr auto; }
+  .top .wm { align-items: flex-start; min-height: 60px; }
+  .top .field { grid-row: 2; grid-column: 1 / -1; min-height: 48px; border-left: 0; border-top: 1px solid var(--line); }
+  .intro { grid-template-columns: 1fr; }
+  .bar { position: static; flex-wrap: wrap; }
+  .bar .cats { flex: 1 0 100%; border-bottom: 1px solid var(--line); }
+  .bar [data-count] { border-left: 0; margin-right: auto; }
+  .card h3, .card .pb .now { font-size: 1.2rem; }
+  .card .no { padding-inline: 10px; letter-spacing: 0.12em; font-size: 0.62rem; }
+  .card .no .st { font-size: inherit; gap: 5px; }
+}
+</style>
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script src="lib/shop.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const head = () => `<header class="top">${N.wordmark()}${S.search("Search the catalogue")}${S.bagBtn()}</header>`;
+const card = (p, i) => `<article class="card"><p class="no lab"><span>${String(i + 1).padStart(2, "0")}</span>${S.status(p)}</p>${Shop.ph(p)}
+  <div class="tx">${Shop.name(p)}${S.price(p)}</div>${S.add(p)}</article>`;
+const home = () => `
+  <section class="intro"><h1>${Shop.headline()}</h1><div><p class="sub">${esc(D.home.body)}</p>${Shop.deal()}</div></section>
+  <main id="pieces"><div class="bar"><nav class="cats lab" aria-label="Categories">${S.catLinks((c) => `${c.name} <small>${c.n}</small>`)}</nav><span data-count></span>${S.offers()}${S.sort()}</div>
+    <div class="grid" data-grid></div></main>`;
+Shop.start({ head, card, home });
+</script>
+</body>
+</html>

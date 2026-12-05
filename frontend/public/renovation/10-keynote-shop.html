@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 10, Keynote, as a shop</title>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<link rel="stylesheet" href="lib/shop.css">
+<style>
+/* Keynote, as a shop. The launch page became the store of a launch: everything centred, large rounded tiles on a
+   quiet ground, a pill button on every piece, and the leading piece on a wide stage with its price and button. */
+:root { --bg: #fbfaf8; --card: #f1efea; --ink: #0a0a0a; --mute: #696969; --line: rgb(0 0 0 / 0.12); --sale: #bf2219; --sale-bg: #bf2219; --ok: #1f6b47; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(16px, 3.4vw, 56px); --r: 28px; --r-s: 999px; --k-r: 999px; --tile: clamp(290px, 21vw, 430px); }
+[data-theme="dark"] { --bg: #000; --card: #131313; --ink: #f5f5f2; --mute: #a3a3a3; --line: rgb(255 255 255 / 0.16); --sale: #ff7a70; --ok: #72c99c; }
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px 24px; min-height: 64px; padding: 0 var(--pad); background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); border-bottom: 1px solid var(--line); }
+.top .wm { justify-self: start; }
+.cats { gap: 4px; }
+.cats a { padding: 0 14px; border-radius: 999px; color: var(--mute); font-size: 0.88rem; min-height: 38px; }
+.cats a[aria-current] { color: var(--ink); background: var(--card); }
+.top .side { justify-self: end; display: flex; align-items: center; gap: 18px; min-width: 0; }
+.top .field { width: 200px; height: 40px; border-radius: 999px; border-color: transparent; padding: 0 16px; }
+.hero { display: grid; justify-items: center; text-align: center; padding: clamp(34px, 5vw, 76px) var(--pad) 0; }
+.hero h1 { font-size: clamp(2.8rem, 6.4vw, 6.2rem); line-height: 0.98; margin-top: 14px; }
+.hero .sub { color: var(--mute); max-width: 40ch; margin: 18px 0 10px; font-size: 1.1rem; }
+.pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 26px; border-radius: 999px; border: 1px solid var(--ink); font-weight: 500; font-size: 0.875rem; transition: background 200ms ease, color 200ms ease; }
+.pill.solid, .pill[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+/* The stage: the leading piece, wide, with what you need to buy it. */
+.stage { position: relative; display: grid; align-content: end; width: min(100%, 1500px); aspect-ratio: 21/9; min-height: 340px; margin: clamp(26px, 4vw, 54px) auto 0; border-radius: var(--r); overflow: hidden; color: #fff; text-align: left; --ink: #fff; --mute: rgb(255 255 255 / 0.74); --sale: #ff938b; --ok: #8fe5b9; --line: rgb(255 255 255 / 0.4); background: #111; }
+.stage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; }
+.stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / 0.78), transparent 60%); }
+.stage .in { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px 30px; padding: clamp(18px, 2.6vw, 36px); }
+.stage h2 { font-size: clamp(1.8rem, 3vw, 2.8rem); line-height: 1; margin: 8px 0; }
+.stage .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.stage .add { width: auto; min-width: 190px; min-height: 50px; border-radius: 999px; background: #fff; color: #000; border-color: #fff; }
+.stage .add:disabled { background: none; color: #fff; border-color: rgb(255 255 255 / 0.5); }
+.stage .see { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 0.9rem; }
+main { padding: clamp(40px, 5vw, 76px) var(--pad) 40px; }
+.ctl h2 { font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1; }
+.sortl select { border-radius: 999px; padding: 0 14px; }
+.grid { gap: clamp(12px, 1.4vw, 20px); }
+.card { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: clamp(24px, 2.6vw, 38px); border-radius: var(--r); background: var(--card); overflow: hidden; }
+.card h3 { font-size: clamp(1.5rem, 2vw, 1.9rem); line-height: 1.08; margin: 10px 18px 8px; }
+.card .pb { justify-content: center; }
+.card .acts { display: flex; align-items: center; justify-content: center; gap: 8px 18px; flex-wrap: wrap; margin: 16px 18px 22px; }
+.card .add { width: auto; min-width: 150px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--ink); color: var(--bg); }
+.card .add:disabled { background: none; color: var(--mute); }
+.card .see { font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.card .ph { width: 100%; aspect-ratio: 4/3; margin-top: auto; }
+.card .ph img { object-position: 50% 26%; transition: transform 1200ms var(--e); }
+@media (hover: hover) { .card:hover .ph img { transform: scale(1.04); } }
+.card .ph .off { border-radius: 999px; height: 28px; padding: 0 12px; }
+.pd [data-main] { border-radius: var(--r); }
+.thumbs button { border-radius: 14px; }
+@media (max-width: 860px) {
+  .top { grid-template-columns: 1fr auto; padding-block: 10px; }
+  .top .side { display: contents; }
+  .top .bagb { grid-row: 1; grid-column: 2; }
+  .top .field { grid-row: 2; grid-column: 1 / -1; width: 100%; border-color: var(--line); }
+  .top .cats { grid-row: 3; grid-column: 1 / -1; }
+  .stage { aspect-ratio: 4/5; }
+  .stage .add { width: 100%; }
+  .stage .acts { width: 100%; }
+  .card { padding-top: 18px; border-radius: 20px; }
+  .card h3 { font-size: 1.15rem; margin-inline: 10px; }
+  .card .acts { margin: 12px 10px 16px; width: calc(100% - 20px); }
+  .card .add { min-width: 0; width: 100%; padding: 0 10px; }
+  .card .see { display: none; }
+}
+</style>
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script src="lib/shop.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const head = () => `<header class="top">${N.wordmark()}<nav class="cats" aria-label="Categories">${S.catLinks()}</nav><div class="side">${S.search("Search")}${S.bagBtn()}</div></header>`;
+const card = (p) => `<article class="card">${S.status(p)}${Shop.name(p)}${S.price(p)}<div class="acts">${S.add(p)}<a class="see" href="#/p/${p.slug}">View ${S.ic.chev}</a></div>${Shop.ph(p)}</article>`;
+const home = () => { const p = products[0]; return `
+  <section class="hero"><p class="lab">${esc(D.home.eyebrow)}</p><h1>${Shop.headline()}</h1><p class="sub">${esc(D.home.body)}</p>${Shop.deal()}
+    <div class="pills"><a class="pill solid press" href="#/" data-down>Shop the pieces ${icon.arrow}</a>${S.max ? `<button class="pill press" data-deals aria-pressed="${S.st.offers}">${S.ic.tag} See the offers</button>` : ""}</div>
+    <div class="stage" data-buy>${N.img(p.hover ?? p.images[0], 'fetchpriority="high"')}<div class="in"><div><p class="lab">New this season</p><h2>${esc(p.name)}</h2>${S.price(p, true)}</div>
+      <div class="acts">${S.add(p)}<a class="see" href="#/p/${p.slug}">View details ${icon.arrow}</a></div></div></div></section>
+  <main id="pieces">${Shop.ctl("The pieces")}<div class="grid" data-grid></div></main>`; };
+// "See the offers" is the same switch as "Offers only", and brings the list into view.
+const after = (root, p) => {
+  const deals = root.querySelector("[data-deals]"), box = root.querySelector("[data-offers]");
+  if (!deals || !box) return;
+  deals.addEventListener("click", () => { box.checked = !box.checked; box.dispatchEvent(new Event("input", { bubbles: true })); root.querySelector("#pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); });
+  root.addEventListener("input", (e) => e.target === box && deals.setAttribute("aria-pressed", box.checked), { signal: (() => { const ac = new AbortController(); N.keep(() => ac.abort()); return ac.signal; })() });
+};
+Shop.start({ head, card, home, after });
+</script>
+</body>
+</html>

@@ -33,7 +33,7 @@
   const S = (window.S = {
     ic, cat, off, cats, st, list,
     max: Math.max(0, ...products.map(off)),
-    deals: products.filter(off).sort((a, b) => off(b) - off(a)),
+    deals: [...new Set(products)].filter(off).sort((a, b) => off(b) - off(a)).slice(0, 12),   // the twelve largest savings: an offers row stays a row in a large shop
     promises: [[ic.truck, "Free delivery on every order"], [ic.swap, "One free size exchange"], [ic.undo, "Refundable until dispatch"]],
     status: (p) => { const [t, tone] = stock(p); return `<span class="st" data-tone="${tone}">${t}</span>`; },
     badge: (p) => (off(p) ? `<span class="off">${off(p)}% off</span>` : ""),
@@ -63,13 +63,15 @@
       const ac = new AbortController(), o = { signal: ac.signal };
       N.keep(() => ac.abort());
       const grid = root.querySelector("[data-grid]");
-      const draw = () => {
+      const PAGE = 24; let shown = PAGE;   // a long list opens with this many pieces; "Show more" adds the next ones
+      const draw = (more) => {
+        shown = more ? shown + PAGE : PAGE;
         root.querySelectorAll("[data-cat]:not(.crumbs *)").forEach((a) => (a.dataset.cat === st.cat ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
         root.querySelectorAll("[data-sort]").forEach((s) => (s.value = st.sort));
         root.querySelectorAll("[data-offers]").forEach((c) => (c.checked = st.offers));
         if (!grid) return;
         const l = list();
-        grid.innerHTML = l.length ? l.map(card).join("") : `<div class="none"><p>No pieces match.</p><button class="press" data-clear>${icon.close} Show all pieces</button></div>`;
+        grid.innerHTML = l.length ? l.slice(0, shown).map(card).join("") + (l.length > shown ? `<div class="morep"><button class="press" data-more>${icon.plus} Show more pieces</button><small>Showing ${shown} of ${l.length}</small></div>` : "") : `<div class="none"><p>No pieces match.</p><button class="press" data-clear>${icon.close} Show all pieces</button></div>`;
         root.querySelectorAll("[data-count]").forEach((el) => (el.textContent = `${l.length} ${l.length === 1 ? "piece" : "pieces"}`));
       };
       root.addEventListener("input", (e) => {
@@ -83,8 +85,9 @@
         if (grid) grid.scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); else location.hash = "#/";
       }, o);
       root.addEventListener("click", (e) => {
-        const c = e.target.closest("[data-cat],[data-clear],[data-down]");
+        const c = e.target.closest("[data-cat],[data-clear],[data-down],[data-more]");
         if (!c) return;
+        if (c.matches("[data-more]")) { draw(true); return grid.children[shown - PAGE]?.querySelector("a[href]:not([tabindex])")?.focus({ preventScroll: true }); }   // the button is gone after the redraw: the keyboard carries on at the first new piece
         if (c.dataset.cat) st.cat = c.dataset.cat;
         else if (c.matches("[data-clear]")) { Object.assign(st, { q: "", cat: "All", offers: false }); root.querySelectorAll("[data-q]").forEach((i) => (i.value = "")); }
         if (!grid) return;
