@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 28, Emerald</title>
+<link rel="stylesheet" href="fonts/28-emerald.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<style>
+/* Emerald: a jeweller's window. Deep green, ivory and gold, everything centred and unhurried. Each photograph
+   sits in an ivory mount like a print, with its name and price set quietly beneath. */
+:root { --bg: #0b2a22; --ink: #f3ecdc; --mute: #a7b8ac; --line: #1f4a3b; --card: #0f3329; --gold: #d3b56c; --mat: #f3ecdc; --sale: #ff9483; --sale-bg: #b93a2b; --ok: #8fe0b4;
+  --display: "Cormorant Garamond", Georgia, serif; --body: Inter, system-ui, sans-serif; --pad: clamp(16px, 4vw, 72px); --r: 0px; --r-s: 0px; --k-r: 0px; --buy: #d3b56c; --buy-ink: #0b2a22; }
+[data-theme="light"] { --bg: #f3ecdc; --ink: #0b2a22; --mute: #55695e; --line: #d6ccb4; --card: #fbf7ec; --gold: #8a6a24; --mat: #fff; --sale: #b3261e; --ok: #1f6b47; --buy: #0b2a22; --buy-ink: #f3ecdc; }
+.top { display: grid; justify-items: center; gap: 16px; padding: 26px var(--pad) 0; position: relative; }
+.top .bagb { position: absolute; right: var(--pad); top: 26px; }
+.top .bagb b { background: var(--gold); color: #0b2a22; }
+.top .field { width: min(100%, 420px); background: none; border-width: 0 0 1px; justify-content: center; padding: 0 4px; }
+.top .field:focus-within { box-shadow: none; border-color: var(--gold); }
+.pills { display: flex; justify-content: center; gap: 8px; padding: 18px var(--pad) 0; overflow-x: auto; scrollbar-width: none; }
+.pills a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--line); color: var(--mute); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 600; transition: color 200ms ease, border-color 200ms ease; }
+.pills a[aria-current] { color: var(--gold); border-color: var(--gold); }
+.hero { display: grid; justify-items: center; gap: 16px; text-align: center; padding: clamp(40px, 6vw, 84px) var(--pad) clamp(30px, 4vw, 56px); }
+.hero .lab { color: var(--gold); }
+.hero h1 { font: 400 clamp(2.6rem, 5.6vw, 5.2rem)/1 var(--display); max-width: 14ch; text-wrap: balance; }
+.hero h1 em { font-style: italic; color: var(--gold); }
+.hero p { color: var(--mute); max-width: 42ch; }
+.hero hr { width: 70px; border: 0; border-top: 1px solid var(--gold); margin-top: 8px; }
+main { padding: 0 var(--pad); }
+.ctl { justify-content: center; }
+.ctl > :first-child { margin-right: 0; color: var(--mute); font-size: 0.9rem; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(36px, 5vw, 72px) clamp(18px, 3.4vw, 54px); }
+.card { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.mat { position: relative; display: block; padding: clamp(8px, 1.2vw, 16px); background: var(--mat); box-shadow: 0 20px 40px -22px rgb(0 0 0 / 0.6); }
+.mat span { display: block; aspect-ratio: 4/5; overflow: hidden; }
+.mat img { width: 100%; height: 100%; object-fit: cover; }
+.mat .off { position: absolute; left: 0; top: 18px; aspect-ratio: auto; display: inline-flex; }
+.card .tx { display: grid; gap: 6px; justify-items: center; flex: 1; align-content: start; }
+.card h3 { font: 400 1.6rem/1.1 var(--display); }
+.card .pb { justify-content: center; }
+.card .add { border-color: var(--line); }
+@media (hover: hover) { .card .add:not(:disabled):hover { background: var(--gold); border-color: var(--gold); color: #0b2a22; } }
+.pd { padding-top: 20px; }
+.pd [data-main] { padding: clamp(8px, 1.2vw, 16px); background: var(--mat); }
+.kit.s h1 { font-weight: 400; font-size: clamp(2.4rem, 3.8vw, 3.6rem); line-height: 1; }
+.kit.s .desc { font: italic 400 1.35rem/1.45 var(--display); }
+.kit.s .buy { letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.82rem; }
+.kit .prom svg { color: var(--gold); }
+.more { padding-top: clamp(50px, 6vw, 90px); }
+.more h2 { font: italic 400 2.2rem/1 var(--display); text-align: center; margin-bottom: 34px; }
+@media (max-width: 860px) {
+  .top { justify-items: start; padding-top: 16px; }
+  .top .bagb { top: 16px; }
+  .top .field { width: 100%; }
+  .pills { justify-content: flex-start; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 34px 14px; }
+  .card h3 { font-size: 1.25rem; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const card = (p) => `<article class="card"><a class="mat" href="#/p/${p.slug}" tabindex="-1" aria-hidden="true"><span>${N.img(p.images[0], 'loading="lazy"')}</span>${S.badge(p)}</a>
+  <div class="tx"><h3><a href="#/p/${p.slug}">${esc(p.name)}</a></h3>${S.price(p)}${S.status(p)}</div>${S.add(p)}</article>`;
+const head = () => `<header class="top">${N.wordmark()}${S.bagBtn()}${S.search("Search")}</header><nav class="pills" aria-label="Categories">${S.catLinks()}</nav>`;
+
+function home(root) {
+  root.innerHTML = `${head()}
+  <section class="hero"><p class="lab">${esc(D.home.eyebrow)}</p><h1>${esc(D.home.headline).replace(/(\S+)$/, "<em>$1</em>")}</h1><p>${esc(D.home.body)}</p>${S.max ? `<span class="off">Up to ${S.max}% off selected pieces</span>` : ""}<hr></section>
+  <main><section id="pieces"><div class="ctl"><p data-count></p>${S.offers()}${S.sort()}</div><div class="grid" data-grid></div></section></main>${N.footer()}`;
+  S.wire(root, card);
+}
+function product(root, p) {
+  root.innerHTML = `${head()}
+  <main>${S.pd(p, `<p class="lab" style="color:var(--gold);margin-bottom:10px">${S.cat(p)}</p>`)}
+    <section class="more"><h2>More pieces</h2><div class="grid">${N.others(p, 3).map(card).join("")}</div></section>
+  </main>${N.footer()}`;
+  S.piece(root, p);
+}
+N.start({ home, product });
+</script>
+</body>
+</html>

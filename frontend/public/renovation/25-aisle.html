@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 25, Aisle</title>
+<link rel="stylesheet" href="fonts/25-aisle.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<style>
+/* Aisle: the shop with its signboard down the side. A deep green panel holds the name, the search and the
+   categories and never moves; the pieces scroll beside it. */
+:root { --bg: #f3f0e8; --ink: #16201b; --mute: #626d66; --line: #d9d5c8; --card: #fbf9f4; --sale: #b3261e; --sale-bg: #b3261e; --ok: #1f6b47; --green: #0f3d2e;
+  --display: "Cormorant Garamond", Georgia, serif; --body: "DM Sans", system-ui, sans-serif; --pad: clamp(16px, 3vw, 48px); --r: 6px; --k-r: 6px; --buy: #0f3d2e; --buy-ink: #f3f0e8; }
+[data-theme="dark"] { --bg: #0d1310; --ink: #e9efe9; --mute: #93a199; --line: #25312b; --card: #141c18; --sale: #ff7a70; --ok: #6fd0a0; --buy: #e9efe9; --buy-ink: #0d1310; }
+.wrap { display: grid; grid-template-columns: 290px minmax(0, 1fr); align-items: start; }
+.side { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; gap: 22px; padding: 30px 26px 80px; overflow-y: auto; background: #0f3d2e; color: #f3f0e8; --ink: #f3f0e8; --mute: #b5c7bc; --line: rgb(255 255 255 / 0.22); --card: rgb(255 255 255 / 0.08); --bg: #0f3d2e; --ok: #d3b56c; }
+.side .wm { align-self: center; margin-bottom: 6px; }
+.side .bagb { justify-content: space-between; padding: 0 16px; min-height: 50px; border: 1px solid var(--line); border-radius: var(--r); }
+.side .bagb span { margin-right: auto; }
+.cl { display: grid; }
+.cl a { display: flex; justify-content: space-between; align-items: baseline; padding: 11px 0; font: 500 1.55rem/1 var(--display); color: var(--mute); border-bottom: 1px solid var(--line); transition: color 200ms ease; }
+.cl a span { font: 500 0.78rem/1 var(--body); }
+.cl a[aria-current] { color: var(--ink); }
+.side .prom { margin-top: auto; font-size: 0.84rem; color: var(--mute); }
+.main { min-width: 0; padding: clamp(24px, 3.4vw, 52px) var(--pad) 0; }
+.intro { padding-bottom: clamp(26px, 3.4vw, 48px); }
+.intro h1 { font: 500 clamp(2.4rem, 4.6vw, 4.4rem)/0.98 var(--display); letter-spacing: -0.01em; max-width: 15ch; text-wrap: balance; }
+.intro h1 em { font-style: italic; }
+.intro p { color: var(--mute); max-width: 44ch; margin-top: 14px; }
+.intro .deal { display: flex; align-items: center; gap: 8px; color: var(--sale); font-weight: 700; }
+.ctl h2 { font: 500 2rem/1 var(--display); display: flex; align-items: baseline; gap: 12px; }
+.ctl h2 small { font: 400 0.86rem/1 var(--body); color: var(--mute); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 20px; }
+.card { display: flex; flex-direction: column; gap: 12px; }
+.card .ph { position: relative; display: block; aspect-ratio: 4/5; overflow: hidden; background: var(--card); border-radius: var(--r); }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; }
+.card .off { position: absolute; left: 10px; top: 10px; }
+.card .tx { display: grid; gap: 5px; flex: 1; align-content: start; }
+.card h3 { font: 500 1.45rem/1.12 var(--display); }
+.more { padding-top: clamp(40px, 5vw, 70px); }
+.kit.s h1 { font-size: clamp(2.2rem, 3.4vw, 3.2rem); line-height: 1; }
+.kfoot { margin-inline: calc(var(--pad) * -1); }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; height: auto; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; padding: 16px; }
+  .side .wm { justify-self: start; margin: 0; }
+  .side .bagb { border: 0; padding: 0; gap: 8px; }
+  .side .field, .cl { grid-column: 1 / -1; }
+  .cl { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .cl a { flex: none; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; font: 500 0.9rem/1 var(--body); border: 1px solid var(--line); border-radius: 999px; }
+  .cl a[aria-current] { background: #f3f0e8; color: #0f3d2e; }
+  .side .prom { display: none; }
+  .grid { gap: 26px 12px; }
+  .card h3 { font-size: 1.2rem; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const card = (p) => `<article class="card"><a class="ph" href="#/p/${p.slug}" tabindex="-1" aria-hidden="true">${N.img(p.images[0], 'loading="lazy"')}${S.badge(p)}</a>
+  <div class="tx"><h3><a href="#/p/${p.slug}">${esc(p.name)}</a></h3>${S.price(p)}${S.status(p)}</div>${S.add(p)}</article>`;
+const side = () => `<aside class="side">${N.wordmark()}${S.bagBtn()}${S.search("Search the store")}<nav class="cl" aria-label="Categories">${S.catLinks((c) => `${c.name}<span>${c.n}</span>`)}</nav>${S.prom()}</aside>`;
+
+function home(root) {
+  root.innerHTML = `<div class="wrap">${side()}<div class="main"><main>
+    <section class="intro"><h1>${esc(D.home.headline).replace(/(\S+)$/, "<em>$1</em>")}</h1><p>${esc(D.home.body)}</p>${S.max ? `<p class="deal">${S.ic.tag} Up to ${S.max}% off selected pieces</p>` : ""}</section>
+    <section id="pieces"><div class="ctl"><h2>The pieces <small data-count></small></h2>${S.offers()}${S.sort()}</div><div class="grid" data-grid></div></section>
+  </main>${N.footer()}</div></div>`;
+  S.wire(root, card);
+}
+function product(root, p) {
+  root.innerHTML = `<div class="wrap">${side()}<div class="main"><main>${S.pd(p)}
+    <section class="more"><div class="ctl"><h2>More pieces</h2></div><div class="grid">${N.others(p, 3).map(card).join("")}</div></section>
+  </main>${N.footer()}</div></div>`;
+  S.piece(root, p);
+}
+N.start({ home, product });
+</script>
+</body>
+</html>

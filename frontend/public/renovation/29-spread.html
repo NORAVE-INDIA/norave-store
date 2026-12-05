@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 29, Spread</title>
+<link rel="stylesheet" href="fonts/29-spread.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<style>
+/* Spread: one piece at a time, like turning the pages of a catalogue. Each piece gets half the page for its
+   photograph and half for its words, price and button, and the sides swap as you go down. */
+:root { --bg: #fff; --ink: #0c0c0c; --mute: #646464; --line: #e6e6e6; --card: #f5f4f1; --sale: #d4111e; --sale-bg: #d4111e; --ok: #12784a;
+  --display: "Playfair Display", Georgia, serif; --body: "DM Sans", system-ui, sans-serif; --pad: clamp(16px, 3.4vw, 56px); --r: 0px; --r-s: 0px; --k-r: 0px; }
+[data-theme="dark"] { --bg: #0b0b0b; --ink: #f4f4f4; --mute: #9b9b9b; --line: #262626; --card: #141414; --sale: #ff5f69; --ok: #5ed39b; }
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px 26px; padding: 12px var(--pad); background: var(--bg); border-bottom: 1px solid var(--line); }
+.cats { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; }
+.top .cats a { flex: none; display: inline-flex; align-items: center; min-height: 44px; color: var(--mute); font-weight: 500; font-size: 0.92rem; border-bottom: 2px solid transparent; }
+.top .cats a[aria-current] { color: var(--ink); border-color: var(--ink); }
+.top .field { width: 240px; height: 42px; }
+.intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 40px; padding: clamp(28px, 4vw, 56px) var(--pad) 22px; }
+.intro h1 { font: 400 clamp(2.2rem, 4.6vw, 4.2rem)/1.02 var(--display); letter-spacing: -0.02em; max-width: 14ch; text-wrap: balance; }
+.intro p { color: var(--mute); max-width: 36ch; }
+.intro .deal { color: var(--sale); font-weight: 700; display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.ctl { padding: 14px var(--pad); margin: 0; border-block: 1px solid var(--line); }
+.ctl > :first-child { color: var(--mute); }
+.sp { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+.sp .ph { position: relative; display: block; overflow: hidden; background: var(--card); height: min(78svh, 720px); }
+.sp .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.sp .off { position: absolute; left: 0; top: 22px; height: 30px; padding: 0 12px; font-size: 0.86rem; }
+.sp:nth-child(even) .ph { order: 2; }
+.sp .tx { display: grid; gap: 12px; align-content: center; justify-items: start; padding: clamp(22px, 5vw, 84px); }
+.sp .lab { color: var(--mute); }
+.sp h3 { font: 400 clamp(2rem, 3.6vw, 3.4rem)/1.04 var(--display); letter-spacing: -0.015em; }
+.sp .d { color: var(--mute); max-width: 44ch; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 8px; }
+.acts .add { width: auto; min-width: 210px; min-height: 52px; background: var(--ink); color: var(--bg); }
+.acts .add:disabled { background: none; color: var(--mute); }
+.acts .see { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.piece { padding: 14px var(--pad) 0; --stick: 96px; }
+.kit.s h1 { font-weight: 400; font-size: clamp(2.2rem, 3.6vw, 3.4rem); line-height: 1.04; }
+.more h2 { font: 400 2rem/1 var(--display); padding: clamp(40px, 5vw, 70px) var(--pad) 22px; border-bottom: 1px solid var(--line); }
+.more .sp .ph { height: min(56svh, 480px); }
+.kfoot { margin-top: 0; border-top: 0; }
+@media (max-width: 860px) {
+  .top { grid-template-columns: 1fr auto; }
+  .top .wm { justify-self: start; }
+  .top .cats { grid-column: 1 / -1; grid-row: 3; }
+  .top .field { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .sp { grid-template-columns: minmax(0, 1fr); }
+  .sp .ph, .more .sp .ph { height: auto; aspect-ratio: 1/1.05; }
+  .sp:nth-child(even) .ph { order: 0; }
+  .sp .tx { padding: 22px var(--pad) 34px; gap: 9px; }
+  .acts .add { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const sp = (p) => `<article class="sp"><a class="ph" href="#/p/${p.slug}" tabindex="-1" aria-hidden="true">${N.img(p.images[0], 'loading="lazy"')}${S.badge(p)}</a>
+  <div class="tx"><p class="lab">${S.cat(p)}</p><h3><a href="#/p/${p.slug}">${esc(p.name)}</a></h3><p class="d">${esc(p.description)}</p>${S.price(p, true)}${S.save(p)}${S.status(p)}
+  <div class="acts">${S.add(p)}<a class="see" href="#/p/${p.slug}">View details ${icon.arrow}</a></div></div></article>`;
+const head = () => `<header class="top">${N.wordmark()}<nav class="cats" aria-label="Categories">${S.catLinks()}</nav>${S.search("Search")}${S.bagBtn()}</header>`;
+
+function home(root) {
+  root.innerHTML = `${head()}
+  <section class="intro"><h1>${esc(D.home.headline)}</h1><div><p>${esc(D.home.body)}</p>${S.max ? `<p class="deal">${S.ic.tag} Up to ${S.max}% off selected pieces</p>` : ""}</div></section>
+  <main id="pieces"><div class="ctl"><p data-count></p>${S.offers()}${S.sort()}</div><div data-grid></div></main>${N.footer()}`;
+  S.wire(root, sp);
+}
+function product(root, p) {
+  root.innerHTML = `${head()}
+  <main><div class="piece">${S.pd(p)}</div><section class="more"><h2>More pieces</h2>${N.others(p, 2).map(sp).join("")}</section></main>${N.footer()}`;
+  S.piece(root, p);
+}
+N.start({ home, product });
+</script>
+</body>
+</html>
