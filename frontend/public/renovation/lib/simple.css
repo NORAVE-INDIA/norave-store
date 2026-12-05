@@ -87,6 +87,8 @@
   :root[data-rv="3"]:is([data-p="21"], [data-p="23"], [data-p="24"], [data-p="25"], [data-p="26"], [data-p="27"], [data-p="28"], [data-p="30"]) .grid { grid-template-columns: repeat(auto-fill, minmax(var(--tile, clamp(230px, 16vw, 340px)), 1fr)); }
   :root[data-rv="3"][data-p="27"] { --tile: clamp(330px, 24vw, 460px); }
 }
+/* Counter (21) in v3: the offers row keeps its cards at shop size on a wide screen. */
+:root[data-rv="3"][data-p="21"] .rail { grid-auto-columns: minmax(180px, 320px); justify-content: start; }
 /* Ledger (22) in v3: the list runs in two or more columns once the screen is wide enough for them. */
 @media (min-width: 1101px) { :root[data-rv="3"][data-p="22"] [data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); column-gap: clamp(32px, 3vw, 64px); } }
 /* Spread (29) in v3: one piece to a tile in a ruled grid, where v1 and v2 give each piece half the page. */
