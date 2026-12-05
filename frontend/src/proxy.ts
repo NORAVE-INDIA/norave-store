@@ -55,6 +55,13 @@ export const PREVIEW_HEADERS = {
   "referrer-policy": "no-referrer",
 } as const;
 
+/**
+ * The renovation design options: plain pages in public/renovation that the partners open on staging to choose a
+ * direction. Never on the live store and never indexed. Remove the folder and this rule once a direction is chosen.
+ */
+const DEMO_PATH = /^\/renovation(\/|$)/;
+const DEMO_HOME = "/renovation/index.html";
+
 /** Pages and files the store serves itself, never redirected. */
 const OWN_PATHS = /^\/(_next|api|media)\/|\.[a-z0-9]+$/i;
 /** Sign in's own pages, whose ?code= belongs to Google. */
@@ -69,6 +76,8 @@ const SIGN_IN_PATHS = /^\/auth\//;
  * Preview: /preview answers right after the origin lock, with no redirects and no missing page lookup, and with
  * headers that keep it private. Public pages never read a preview link.
  *
+ * Renovation demo: /renovation answers on staging and on this computer only; the live store says page not found.
+ *
  * Missing pages: a product that does not exist, or a contact page with nothing
  * published, answers a real 404 instead of a 200 (see lib/seo/missing-page.ts).
  */
@@ -82,6 +91,14 @@ export async function proxy(request: NextRequest) {
   if (PREVIEW_PATH.test(request.nextUrl.pathname)) {
     const res = NextResponse.next();
     for (const [name, value] of Object.entries(PREVIEW_HEADERS)) res.headers.set(name, value);
+    return res;
+  }
+  if (DEMO_PATH.test(request.nextUrl.pathname)) {
+    if (process.env.APP_ENV === "production") return NextResponse.rewrite(new URL(MISSING_PATH, request.url));
+    // The pages link to each other by file name, so the bare address moves to the overview file itself.
+    if (!/\.[a-z0-9]+$/i.test(request.nextUrl.pathname)) return NextResponse.redirect(storeUrl(DEMO_HOME, request), 307);
+    const res = NextResponse.next();
+    res.headers.set("x-robots-tag", "noindex, nofollow");
     return res;
   }
   const read = request.method === "GET" || request.method === "HEAD";

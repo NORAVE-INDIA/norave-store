@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Direction 9, Kinetic</title>
+<link rel="stylesheet" href="fonts/9-kinetic.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Kinetic: the type is the picture. The headline is set as wide as the screen and the photographs live inside its
+   letters; the names of the pieces run past in bands; a row opens to show its piece when you point at it. */
+:root { --bg: #f2efe9; --ink: #0a0a0a; --mute: #625f59; --line: rgb(10 10 10 / 0.16); --display: "Playfair Display", Georgia, serif; --body: "Source Sans 3", system-ui, sans-serif; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(16px, 2.6vw, 40px); --k-r: 0px; }
+[data-theme="dark"] { --bg: #080808; --ink: #f4f1ea; --mute: #a4a19b; --line: rgb(255 255 255 / 0.18); }
+.inv { --bg0: var(--ink); background: var(--ink); color: var(--bg); }
+.lab { font: 500 0.72rem/1.2 var(--body); letter-spacing: 0.2em; text-transform: uppercase; }
+.top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 76px; padding: 0 var(--pad); }
+.top .r { justify-self: end; }
+.fill { background-size: 100% auto; background-position: 50% var(--py, 30%); -webkit-background-clip: text; background-clip: text; }
+
+.hero { padding: 8px var(--pad) 40px; }
+.hero h1 { font: 900 100px/0.84 var(--display); text-transform: uppercase; letter-spacing: -0.03em; }
+.hero h1 span { display: block; width: max-content; color: transparent; -webkit-text-stroke: 1px var(--line); padding-bottom: 0.04em; will-change: background-position; }
+.hero .under { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-top: 30px; }
+.hero .under p { max-width: 36ch; font-size: 1.1rem; }
+.go { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; border-bottom: 1px solid currentColor; }
+
+.bands { padding: 26px 0; border-block: 1px solid var(--line); overflow: hidden; display: grid; gap: 6px; }
+.band { display: flex; width: max-content; align-items: center; gap: 0.5em; white-space: nowrap; font: italic 400 clamp(2.6rem, 6.4vw, 6.4rem)/1.1 var(--display); will-change: transform; }
+.band:nth-child(2) { font-style: normal; font-weight: 900; text-transform: uppercase; letter-spacing: -0.02em; }
+.band a { transition: opacity 250ms ease; }
+.band img { width: 1.7em; height: 0.78em; object-fit: cover; border-radius: 999px; }
+@media (hover: hover) { .bands:hover a { opacity: 0.25; } .bands a:hover { opacity: 1; } }
+
+.rows { padding: clamp(60px, 8vw, 120px) 0 0; }
+.rows h2 { font: italic 400 clamp(2.4rem, 4.6vw, 4.2rem)/1 var(--display); padding: 0 var(--pad) 30px; display: flex; align-items: baseline; gap: 14px; }
+.rows h2 span { font: 500 0.95rem/1 var(--body); color: var(--mute); font-style: normal; }
+.rowk { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; height: 108px; padding: 0 var(--pad); border-top: 1px solid var(--line); overflow: hidden; transition: height 650ms var(--e); }
+.rowk:last-child { border-bottom: 1px solid var(--line); }
+.rowk b { font: 900 clamp(1.9rem, 4.3vw, 4.6rem)/1 var(--display); text-transform: uppercase; letter-spacing: -0.025em; color: var(--ink); transition: color 350ms ease; white-space: nowrap; --py: 35%; }
+.rowk .meta { text-align: right; display: grid; gap: 4px; font-size: 1.05rem; }
+.rowk .meta small { color: var(--mute); }
+.rowk .ph { position: absolute; top: 14px; bottom: 14px; right: 20%; aspect-ratio: 4/5; overflow: hidden; clip-path: inset(100% 0 0 0); transition: clip-path 650ms var(--e); }
+.rowk .ph img { width: 100%; height: 100%; object-fit: cover; }
+@media (hover: hover) and (min-width: 861px) { .rowk:hover { height: 360px; } .rowk:hover .ph { clip-path: inset(0); } .rowk:hover b { color: transparent; } }
+
+.tick { padding: clamp(70px, 10vw, 150px) var(--pad); }
+.tick div { height: 1.12em; overflow: hidden; font: 900 clamp(1.7rem, 6.2vw, 6.4rem)/1.12 var(--display); text-transform: uppercase; letter-spacing: -0.03em; }
+.tick p { white-space: nowrap; }
+.kfoot { border-top: 1px solid var(--line); }
+
+.ptitle { padding: 0 var(--pad) 26px; font: 900 100px/0.84 var(--display); text-transform: uppercase; letter-spacing: -0.03em; }
+.ptitle span { display: block; width: max-content; color: transparent; -webkit-text-stroke: 1px var(--line); padding-bottom: 0.04em; }
+.pdp { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 6vw, 100px); padding: 0 var(--pad) 90px; align-items: start; }
+.gal { display: grid; gap: 10px; }
+.gal .ph { aspect-ratio: 4/5; overflow: hidden; background: var(--line); }
+.gal .ph img { width: 100%; height: 100%; object-fit: cover; }
+.kit { position: sticky; top: 28px; max-width: 480px; }
+.kit h1 { font: italic 400 clamp(2rem, 3vw, 2.8rem)/1.05 var(--display); }
+.more { border-top: 1px solid var(--line); }
+.more h2 { font: italic 400 2.6rem/1 var(--display); padding: 30px var(--pad); }
+
+@media (max-width: 860px) {
+  .hero .under { flex-direction: column; align-items: flex-start; }
+  .rowk { grid-template-columns: 66px 1fr; height: auto; padding: 12px var(--pad); gap: 4px 16px; }
+  .rowk .ph { position: static; clip-path: none; width: 66px; grid-row: span 2; }
+  .rowk b { font-size: 1.5rem; white-space: normal; align-self: end; }
+  .rowk .meta { text-align: left; display: flex; gap: 10px; font-size: 0.95rem; align-self: start; }
+  .pdp { grid-template-columns: 1fr; }
+  .kit { position: static; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/lenis.min.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, E = [0.22, 1, 0.36, 1];
+
+// Each line is set exactly as wide as the screen (never taller than a third of it), whatever the words are.
+function fit(lines) {
+  const run = () => lines.forEach((el) => {
+    el.style.fontSize = "100px";
+    const box = el.parentElement, cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    el.style.fontSize = `${Math.min(100 * room / el.offsetWidth, innerWidth * 0.3)}px`;
+  });
+  run(); document.fonts.ready.then(run);
+  addEventListener("resize", run); N.keep(() => removeEventListener("resize", run));
+}
+const row = (p) => `<a class="rowk" href="#/p/${p.slug}">
+  <div class="ph">${N.img(p.images[0], 'loading="lazy"')}</div>
+  <b class="fill" style="background-image:url('${p.images[0].src}')">${esc(p.name)}</b>
+  <div class="meta"><span>${N.price(p)}</span><small class="lab">${N.tag(p)}</small></div>
+</a>`;
+
+function home(root) {
+  const words = D.home.headline.split(" "), per = Math.ceil(words.length / 3);
+  const lines = [0, 1, 2].map((i) => words.slice(i * per, (i + 1) * per).join(" ")).filter(Boolean);
+  const names = (list, alt) => list.map((p) => `<a href="#/p/${p.slug}">${esc(p.name)}</a>${N.img((alt && p.hover) || p.images[0], 'loading="lazy"')}`).join("");
+  root.innerHTML = `${N.header()}
+  <main>
+    <section class="hero">
+      <h1 aria-label="${esc(D.home.headline)}">${lines.map((l, i) => `<span class="fill" aria-hidden="true" style="background-image:url('${products[i % products.length].images[0].src}')">${esc(l)}</span>`).join("")}</h1>
+      <div class="under"><p>${esc(D.home.body)}</p><a class="go lab" href="#/" data-down>View the pieces ${icon.arrow}</a></div>
+    </section>
+    <section class="bands" aria-label="The pieces">
+      <div class="band">${names(products).repeat(2)}</div>
+      <div class="band">${names([...products].reverse(), true).repeat(2)}</div>
+    </section>
+    <section class="rows" id="pieces"><h2>The pieces <span>${products.length}</span></h2>${products.map(row).join("")}</section>
+    <section class="tick inv"><div><p>Free delivery on every order</p><p>One free size exchange</p><p>Refundable until dispatch</p><p>Free delivery on every order</p></div></section>
+  </main>${N.footer()}`;
+  const fills = [...root.querySelectorAll(".hero h1 span")];
+  fit(fills);
+  root.querySelector("[data-down]").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); });
+  if (N.reduce) return;
+
+  M.animate(fills, { y: ["60%", "0%"], opacity: [0, 1] }, { duration: 1.1, ease: E, delay: M.stagger(0.12) });
+  M.animate(".hero .under > *", { opacity: [0, 1], y: [14, 0] }, { duration: 0.8, ease: E, delay: M.stagger(0.1, { startDelay: 0.7 }) });
+  // The photographs travel inside the letters as the page moves, and lean a little towards the pointer.
+  let sy = 0, my = 0;
+  const paint = () => fills.forEach((el, i) => el.style.setProperty("--py", `${Math.min(100, Math.max(0, 22 + i * 14 + sy * 46 + my * 10))}%`));
+  N.onScroll(root.querySelector(".hero"), ["start start", "end start"], (t) => { sy = t; paint(); });
+  const onMove = (e) => { my = e.clientY / innerHeight - 0.5; paint(); };
+  addEventListener("pointermove", onMove, { passive: true }); N.keep(() => removeEventListener("pointermove", onMove));
+  paint();
+  // The bands run on their own and the scroll pushes them along, one each way.
+  const bands = [...root.querySelectorAll(".band")], t0 = performance.now();
+  let live = true, push = 0;
+  N.onScroll(root.querySelector(".bands"), ["start end", "end start"], (t) => (push = t));
+  const loop = (now) => {
+    if (!live) return;
+    bands.forEach((b, i) => { const half = b.scrollWidth / 2, x = (((now - t0) * 0.03 + push * 420) % half); b.style.transform = `translateX(${i ? x - half : -x}px)`; });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop); N.keep(() => (live = false));
+  // The promise band rolls from one line to the next.
+  const roll = root.querySelector(".tick div"); let k = 0;
+  const id = setInterval(async () => {
+    k++;
+    await M.animate(roll.children, { y: [`${-(k - 1) * 100}%`, `${-k * 100}%`] }, { duration: 0.9, ease: [0.77, 0, 0.175, 1] });
+    if (k === 3) k = 0; // the fourth line repeats the first, so the roll starts over unseen
+  }, 2600);
+  N.keep(() => clearInterval(id));
+}
+
+function product(root, p) {
+  const shots = N.shots(p), words = p.name.split(" "), half = Math.ceil(words.length / 2);
+  root.innerHTML = `${N.header()}
+  <main>
+    <p class="ptitle" aria-hidden="true">${[words.slice(0, half), words.slice(half)].filter((w) => w.length).map((w) => `<span class="fill" style="background-image:url('${shots[0].src}')">${esc(w.join(" "))}</span>`).join("")}</p>
+    <section class="pdp">
+      <div class="gal">${shots.map((s, i) => `<div class="ph" ${i ? "" : `style="view-transition-name:p-${p.slug}"`}>${N.img(s)}</div>`).join("")}</div>
+      ${N.info(p)}
+    </section>
+    <section class="more rows" style="padding-top:0"><h2>More pieces</h2>${N.others(p, 4).map(row).join("")}</section>
+  </main>${N.footer()}`;
+  const fills = [...root.querySelectorAll(".ptitle span")];
+  fit(fills);
+  if (N.reduce) return;
+  M.animate(fills, { y: ["50%", "0%"], opacity: [0, 1] }, { duration: 1, ease: E, delay: M.stagger(0.12) });
+  M.animate(".kit > *", { opacity: [0, 1], y: [14, 0] }, { duration: 0.7, ease: E, delay: M.stagger(0.05, { startDelay: 0.3 }) });
+  N.onScroll(root.querySelector(".ptitle"), ["start start", "end start"], (t) => fills.forEach((el, i) => el.style.setProperty("--py", `${25 + i * 20 + t * 40}%`)));
+}
+
+N.smooth();
+N.start({ home, product });
+</script>
+</body>
+</html>

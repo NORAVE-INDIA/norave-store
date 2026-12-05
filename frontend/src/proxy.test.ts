@@ -62,6 +62,33 @@ describe("proxy and /preview", () => {
   });
 });
 
+describe("proxy and the renovation demo", () => {
+  it("is a missing page on the live store, the overview and every file in it", async () => {
+    for (const path of ["/renovation", "/renovation/index.html", "/renovation/img/a.jpg"]) {
+      const res = await run(path);
+      expect(res.headers.get("x-middleware-rewrite")).toBe("https://store.example/page-not-found");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("on staging sends the bare address to the overview and serves the files, never indexed", async () => {
+    vi.stubEnv("APP_ENV", "staging");
+    const bare = await run("/renovation");
+    expect(bare.status).toBe(307);
+    expect(new URL(bare.headers.get("location") ?? "").pathname).toBe("/renovation/index.html");
+    const file = await run("/renovation/10-keynote.html");
+    expect(file.status).toBe(200);
+    expect(file.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(file.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("keeps the origin lock first and leaves a similar public path alone", async () => {
+    vi.stubEnv("APP_ENV", "staging");
+    expect((await run("/renovation/index.html", null)).status).toBe(403);
+    expect((await run("/renovations")).headers.get("x-robots-tag")).toBeNull();
+  });
+});
+
 describe("proxy and the shopper's allowance", () => {
   async function ask(extra: Record<string, string>) {
     const { proxy } = await import("./proxy");

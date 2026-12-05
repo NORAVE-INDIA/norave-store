@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Direction 1, Atelier</title>
+<link rel="stylesheet" href="fonts/1-atelier.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Atelier: paper, a light serif set very large, photographs hung like a magazine spread. Slow, soft, rare motion. */
+:root { --bg: #f7f6f3; --ink: #0a0a0a; --mute: #666; --line: rgb(10 10 10 / 0.14); --display: "Cormorant Garamond", Georgia, serif; --body: Inter, system-ui, sans-serif; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(20px, 3.2vw, 48px); }
+[data-theme="dark"] { --bg: #0b0b0b; --ink: #f3f1ec; --mute: #9d9d9d; --line: rgb(255 255 255 / 0.16); }
+.lab { font: 500 0.68rem/1.2 var(--body); letter-spacing: 0.22em; text-transform: uppercase; }
+.ph { overflow: hidden; background: var(--line); }
+.ph img { width: 100%; height: 100%; object-fit: cover; }
+
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 76px; padding: 0 var(--pad); background: var(--bg); border-bottom: 1px solid transparent; transition: border-color 300ms ease; }
+.top.scrolled { border-color: var(--line); }
+.top nav { display: flex; gap: 28px; }
+.top nav a, .top .r button { position: relative; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.top nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 10px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 400ms var(--e); }
+.top .r { justify-self: end; }
+@media (hover: hover) { .top nav a:hover::after { transform: scaleX(1); } }
+
+.hero { display: grid; grid-template-columns: 7fr 5fr; gap: 32px; align-items: end; padding: 12px var(--pad) 72px; min-height: calc(100svh - 76px); }
+.hero h1 { font: 300 clamp(3.3rem, 8.6vw, 8.8rem)/0.9 var(--display); letter-spacing: -0.025em; text-wrap: balance; }
+.hero h1 em { font-style: italic; }
+.hero p { max-width: 34ch; margin: 36px 0 28px; color: var(--mute); font-size: 1.02rem; }
+.go { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; border-bottom: 1px solid var(--ink); padding-bottom: 2px; }
+.go svg { transition: transform 400ms var(--e); }
+@media (hover: hover) { .go:hover svg { transform: translateX(6px); } }
+.hero figure { justify-self: end; }
+.hero .ph { display: block; height: min(calc(100svh - 150px), 860px); aspect-ratio: 4/5; max-width: 100%; }
+.hero .par { height: 100%; }
+.hero figcaption { display: flex; justify-content: space-between; gap: 16px; padding-top: 12px; color: var(--mute); }
+
+.pieces { padding: 110px var(--pad) 150px; }
+.pieces > h2 { font: italic 300 clamp(2.4rem, 4.4vw, 4rem)/1 var(--display); display: flex; align-items: baseline; gap: 16px; padding-bottom: 28px; border-bottom: 1px solid var(--line); margin-bottom: 64px; }
+.pieces > h2 span { font: 400 0.9rem/1 var(--body); color: var(--mute); }
+.cols { display: grid; grid-template-columns: 5fr 1.4fr 4fr; }
+.col { display: flex; flex-direction: column; gap: clamp(90px, 11vw, 170px); }
+.col.b { grid-column: 3; margin-top: clamp(140px, 20vw, 300px); }
+.col.a .card:nth-child(even) { width: 76%; margin-left: auto; }
+.col.b .card:nth-child(even) { width: 82%; }
+.card { display: block; }
+.card .ph { position: relative; aspect-ratio: 4/5; }
+.card .ph img { transition: transform 1400ms var(--e), opacity 700ms ease; }
+.card .ph .alt { position: absolute; inset: 0; opacity: 0; }
+@media (hover: hover) { .card:hover .ph img { transform: scale(1.045); } .card:hover .ph .alt { opacity: 1; } }
+.cap { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 16px; }
+.cap h3 { font: 400 clamp(1.5rem, 2.1vw, 1.9rem)/1.1 var(--display); }
+.cap p { white-space: nowrap; font-size: 0.95rem; }
+.card small { color: var(--mute); display: block; margin-top: 8px; }
+
+.say { padding: clamp(90px, 13vw, 190px) var(--pad); border-top: 1px solid var(--line); text-align: center; }
+.say p { font: italic 300 clamp(2rem, 5vw, 4.8rem)/1.1 var(--display); max-width: 17ch; margin: 0 auto; text-wrap: balance; letter-spacing: -0.01em; }
+.say ul { list-style: none; padding: 0; margin-top: 72px; display: flex; justify-content: center; flex-wrap: wrap; gap: 14px 34px; color: var(--mute); }
+.say li { display: flex; align-items: center; gap: 34px; }
+.say li + li::before { content: ""; width: 5px; height: 5px; background: currentColor; transform: rotate(45deg); }
+
+.foot { border-top: 1px solid var(--line); padding: 64px var(--pad) 90px; overflow: hidden; }
+.foot .cols4 { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 32px; }
+.foot h4 { margin-bottom: 16px; color: var(--mute); }
+.foot ul { padding: 0; list-style: none; }
+.foot li a { display: inline-flex; min-height: 34px; align-items: center; }
+.foot .note { max-width: 30ch; font: 300 1.5rem/1.25 var(--display); }
+.foot .big { font: 400 clamp(3rem, 15.2vw, 17rem)/0.85 Gelasio, Georgia, serif; letter-spacing: 0.1em; margin: 90px -0.1em 0 0; text-align: center; white-space: nowrap; }
+
+/* Product */
+.pdp { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 80px); padding: 8px var(--pad) 120px; }
+.gal { display: grid; gap: 10px; }
+.gal .ph { aspect-ratio: 4/5; }
+.info { position: sticky; top: 100px; align-self: start; width: 100%; max-width: 440px; justify-self: center; padding-top: 12px; }
+.back { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--mute); margin-bottom: 28px; }
+.info .tag { color: var(--mute); }
+.info h1 { font: 300 clamp(2.6rem, 4.4vw, 4rem)/0.98 var(--display); letter-spacing: -0.015em; margin: 14px 0 16px; text-wrap: balance; }
+.info .pr { font-size: 1.1rem; }
+.info .desc { font: italic 400 1.35rem/1.35 var(--display); margin: 28px 0; }
+.sizes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.sizes button { min-width: 58px; height: 52px; padding: 0 14px; border: 1px solid var(--line); display: grid; place-content: center; font-size: 0.9rem; transition: background 200ms ease, color 200ms ease, border-color 200ms ease, transform 160ms var(--e); }
+.sizes button small { font-size: 0.6rem; color: var(--mute); letter-spacing: 0.06em; }
+.sizes button[aria-checked="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sizes button[aria-checked="true"] small { color: inherit; opacity: 0.7; }
+.sizes button:disabled { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
+.buy { width: 100%; height: 60px; background: var(--ink); color: var(--bg); border: 1px solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 12px; transition: background 300ms ease, color 300ms ease, transform 160ms var(--e); }
+@media (hover: hover) { .buy:not(:disabled):hover { background: transparent; color: var(--ink); } }
+.buy:disabled { background: transparent; color: var(--ink); cursor: default; }
+.facts { color: var(--mute); font-size: 0.85rem; margin: 14px 0 34px; }
+.info dl { border-top: 1px solid var(--line); }
+.info dl div { display: flex; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.info dt { color: var(--mute); }
+.info details { border-bottom: 1px solid var(--line); }
+.info summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 52px; cursor: pointer; font-size: 0.92rem; }
+.info summary::-webkit-details-marker { display: none; }
+.info summary svg { transition: transform 300ms var(--e); }
+.info details[open] summary svg { transform: rotate(45deg); }
+.info details p { color: var(--mute); padding-bottom: 18px; font-size: 0.92rem; max-width: 46ch; }
+.more { padding: 0 var(--pad) 140px; }
+.more h2 { font: italic 300 2.4rem/1 var(--display); padding: 28px 0; border-top: 1px solid var(--line); }
+.more .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+
+@media (max-width: 800px) {
+  .top nav a + a { display: none; }
+  .top .r span:not([data-bag-count]) { display: none; }
+  .hero { grid-template-columns: 1fr; min-height: 0; padding-top: 28px; gap: 36px; }
+  .hero p { margin: 22px 0 16px; }
+  .hero figure { justify-self: stretch; }
+  .hero .ph { height: auto; width: 100%; }
+  .pieces { padding: 72px var(--pad) 90px; }
+  .pieces > h2 { margin-bottom: 36px; }
+  .cols { grid-template-columns: 1fr; }
+  .col { gap: 64px; }
+  .col.b { grid-column: 1; margin-top: 64px; }
+  .col .card:nth-child(even) { width: 80% !important; }
+  .col.b .card:nth-child(odd) { width: 88%; margin-left: auto; }
+  .foot .cols4 { grid-template-columns: 1fr 1fr; }
+  .foot .note { grid-column: 1 / -1; }
+  .pdp { grid-template-columns: 1fr; padding: 0 0 72px; }
+  .gal { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 6px; scrollbar-width: none; }
+  .gal .ph { flex: 0 0 88%; scroll-snap-align: start; }
+  .gal .ph:only-child { flex-basis: 100%; }
+  .info { position: static; padding: 20px var(--pad) 0; max-width: none; }
+  .more .row { grid-template-columns: 1fr 1fr; }
+  .more .row .card:last-child { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/lenis.min.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, E = [0.22, 1, 0.36, 1];
+
+const header = () => `<header class="top">
+  <nav class="lab"><a href="#/">Pieces</a>${D.nav.map((n) => `<a href="#/">${esc(n.label)}</a>`).join("")}</nav>
+  ${N.wordmark()}
+  <div class="r lab"><button class="press" data-bag-open aria-label="Open your bag">${icon.bag}<span>Bag</span><span data-bag-count>${N.bag.length}</span></button></div>
+</header>`;
+
+const card = (p) => `<a class="card" href="#/p/${p.slug}">
+  <div class="ph" style="view-transition-name:p-${p.slug}">${N.img(p.images[0], 'loading="lazy"')}${p.hover ? N.img(p.hover, 'class="alt" loading="lazy"') : ""}</div>
+  <div class="cap"><h3>${esc(p.name)}</h3><p>${N.price(p)}</p></div>
+  <small class="lab">${N.tag(p)}</small>
+</a>`;
+
+const footer = () => `<footer class="foot">
+  <div class="cols4">
+    <p class="note">${esc(D.footer.note)}</p>
+    ${D.footer.columns.map((c) => `<div><h4 class="lab">${esc(c.title)}</h4><ul>${c.links.map((l) => `<li><a href="#/">${esc(l.label)}</a></li>`).join("")}</ul></div>`).join("")}
+  </div>
+  <p class="big" aria-hidden="true">${D.brand}</p>
+</footer>`;
+
+// Pictures open like a curtain lifting, once, when they come into view.
+function curtain(root) {
+  if (N.reduce) return;
+  root.querySelectorAll(".card .ph, .gal .ph + .ph").forEach((el) => {
+    el.style.clipPath = "inset(0 0 100% 0)";
+    N.keep(M.inView(el.parentElement, () => { M.animate(el, { clipPath: ["inset(0 0 100% 0)", "inset(0 0 0% 0)"] }, { duration: 1.2, ease: E }); }, { amount: 0.12 }));
+  });
+}
+function chrome(root) {
+  const top = root.querySelector(".top");
+  const on = () => top.classList.toggle("scrolled", scrollY > 8);
+  addEventListener("scroll", on, { passive: true });
+  N.keep(() => removeEventListener("scroll", on));
+}
+
+function home(root) {
+  const hero = products[0];
+  const [a, b] = [products.filter((_, i) => i % 2 === 0), products.filter((_, i) => i % 2 === 1)];
+  root.innerHTML = `${header()}
+  <main>
+    <section class="hero">
+      <div>
+        <h1 aria-label="${esc(D.home.headline)}">${N.words(D.home.headline).replace(/<span>([^<]+)<\/span><\/span>$/, "<span><em>$1</em></span></span>")}</h1>
+        <p>${esc(D.home.body)}</p>
+        <a class="go lab" href="#pieces" data-down>View the pieces ${icon.arrow}</a>
+      </div>
+      <figure>
+        <a class="ph" href="#/p/${hero.slug}"><div class="par">${N.img(hero.hover ?? hero.images[0], 'fetchpriority="high"')}</div></a>
+        <figcaption class="lab"><span>${esc(hero.name)}</span><span>${N.rupee(hero.price)}</span></figcaption>
+      </figure>
+    </section>
+    <section class="pieces" id="pieces">
+      <h2>The pieces <span>${products.length}</span></h2>
+      <div class="cols"><div class="col a">${a.map(card).join("")}</div><div class="col b">${b.map(card).join("")}</div></div>
+    </section>
+    <section class="say">
+      <p>${D.home.body.split(" ").map((w) => `<span>${esc(w)}</span>`).join(" ")}</p>
+      <ul class="lab"><li>Free delivery on every order</li><li>One free size exchange</li><li>Refundable until dispatch</li></ul>
+    </section>
+  </main>${footer()}`;
+  chrome(root);
+  root.querySelector("[data-down]").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); });
+  if (N.reduce) return;
+  M.animate(".hero .w > span", { y: ["108%", "0%"] }, { duration: 1.2, ease: E, delay: M.stagger(0.08, { startDelay: 0.1 }) });
+  M.animate(".hero p, .hero .go, .hero figcaption", { opacity: [0, 1], y: [14, 0] }, { duration: 0.9, ease: E, delay: M.stagger(0.1, { startDelay: 0.7 }) });
+  M.animate(".hero .ph", { clipPath: ["inset(100% 0 0 0)", "inset(0% 0 0 0)"] }, { duration: 1.4, ease: E, delay: 0.15 });
+  M.animate(".hero .ph img", { scale: [1.22, 1] }, { duration: 2, ease: E, delay: 0.15 });
+  const par = root.querySelector(".hero .par"), colB = root.querySelector(".col.b");
+  N.onScroll(root.querySelector(".hero"), ["start start", "end start"], (t) => (par.style.transform = `translateY(${t * 80}px)`));
+  if (innerWidth > 800) N.onScroll(root.querySelector(".cols"), ["start end", "end start"], (t) => (colB.style.transform = `translateY(${70 - t * 140}px)`));
+  // The closing line lights up word by word as it is read.
+  const words = [...root.querySelectorAll(".say p span")];
+  words.forEach((w) => (w.style.opacity = 0.14));
+  N.onScroll(root.querySelector(".say p"), ["start 0.9", "end 0.45"], (t) => words.forEach((w, i) => (w.style.opacity = Math.min(1, Math.max(0.14, t * (words.length + 2) - i)))));
+  curtain(root);
+}
+
+function product(root, p) {
+  const shots = [...p.images, ...(p.hover && !p.images.some((i) => i.src === p.hover.src) ? [p.hover] : [])];
+  root.innerHTML = `${header()}
+  <main>
+    <section class="pdp">
+      <div class="gal">${shots.map((s, i) => `<div class="ph" ${i ? "" : `style="view-transition-name:p-${p.slug}"`}>${N.img(s)}</div>`).join("")}</div>
+      <div class="info" data-buy>
+        <a class="back lab" href="#/">${icon.back} All pieces</a>
+        <p class="lab tag">${N.tag(p)}</p>
+        <h1>${esc(p.name)}</h1>
+        <p class="pr">${N.price(p)}</p>
+        <p class="desc">${esc(p.description)}</p>
+        ${N.sizes(p)}
+        <button class="buy press lab" data-act="${p.slug}">${N.ctaIcon(p)} ${N.cta(p)}</button>
+        <p class="facts">Free delivery on every order. One free size exchange.</p>
+        ${p.details.length ? `<dl>${p.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value)}</dd></div>`).join("")}</dl>` : ""}
+        ${p.questions.map((q) => `<details><summary>${esc(q.question)} ${icon.plus}</summary><p>${esc(q.answer)}</p></details>`).join("")}
+      </div>
+    </section>
+    <section class="more"><h2>More pieces</h2><div class="row">${N.others(p).map(card).join("")}</div></section>
+  </main>${footer()}`;
+  chrome(root);
+  if (N.reduce) return;
+  M.animate(".info > *", { opacity: [0, 1], y: [16, 0] }, { duration: 0.8, ease: E, delay: M.stagger(0.05, { startDelay: 0.15 }) });
+  curtain(root);
+}
+
+N.smooth();
+N.start({ home, product });
+</script>
+</body>
+</html>
