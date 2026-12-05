@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 24, Pocket</title>
+<link rel="stylesheet" href="fonts/24-pocket.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<style>
+/* Pocket: the shop as a tidy phone app. Soft grey page, white rounded cards, round category photos to tap, an
+   offers row you swipe, and one large button. Everything is within a thumb's reach. */
+:root { --bg: #f1f1f3; --ink: #131316; --mute: #6a6a73; --line: #e2e2e7; --card: #fff; --sale: #d92d20; --sale-bg: #d92d20; --ok: #12805c;
+  --display: Manrope, system-ui, sans-serif; --body: Manrope, system-ui, sans-serif; --pad: clamp(12px, 3vw, 44px); --r: 14px; --r-s: 8px; --k-r: 14px; }
+[data-theme="dark"] { --bg: #0b0b0d; --ink: #f3f3f5; --mute: #9d9da7; --line: #27272c; --card: #17171a; --sale: #ff7366; --ok: #53d3a4; }
+body { font-weight: 500; }
+.top { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 12px 22px; padding: 12px var(--pad); background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.top .field { flex: 1; border-radius: 999px; border-color: transparent; height: 48px; padding: 0 18px; }
+.top .bagb { width: 48px; height: 48px; justify-content: center; border-radius: 50%; background: var(--card); position: relative; flex: none; }
+.top .bagb span { display: none; }
+.top .bagb b { position: absolute; right: -3px; top: -3px; background: var(--sale-bg); color: #fff; }
+.circles { display: flex; gap: clamp(10px, 2vw, 26px); padding: 10px var(--pad) 4px; overflow-x: auto; scrollbar-width: none; }
+.circles a { flex: none; display: grid; justify-items: center; gap: 8px; width: 76px; font-size: 0.8rem; font-weight: 700; color: var(--mute); text-align: center; }
+.circles .ci { width: 68px; height: 68px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--card); outline: 2px solid transparent; outline-offset: 3px; transition: outline-color 200ms ease; }
+.circles .ci img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.circles a[aria-current] { color: var(--ink); }
+.circles a[aria-current] .ci { outline-color: var(--ink); }
+.banner { position: relative; display: grid; align-items: center; margin: 14px var(--pad) 0; min-height: 300px; border-radius: 22px; overflow: hidden; background: #131316; color: #f3f3f5; }
+.banner img { position: absolute; right: 0; top: 0; width: 46%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #131316 54%, transparent 80%); }
+.banner .t { position: relative; z-index: 1; display: grid; justify-items: start; gap: 12px; padding: clamp(22px, 4vw, 52px); max-width: 60%; }
+.banner h1 { font: 800 clamp(1.6rem, 3.6vw, 3rem)/1.06 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
+.banner .b { color: #b6b6bf; }
+.banner .go { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; background: #fff; color: #131316; border-radius: 999px; font-weight: 800; font-size: 0.88rem; }
+.sec { padding: 28px var(--pad) 0; }
+.hd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 14px; }
+.hd h2 { font: 800 1.3rem/1.1 var(--display); letter-spacing: -0.02em; margin-right: auto; display: flex; align-items: baseline; gap: 10px; }
+.hd h2 small { font: 500 0.82rem/1 var(--body); color: var(--mute); letter-spacing: 0; }
+.sortl select { border-radius: 999px; border-color: transparent; padding: 0 14px; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(280px, 1fr); gap: 12px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.deal { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px; background: var(--card); border-radius: var(--r); scroll-snap-align: start; }
+.deal img { width: 92px; aspect-ratio: 1; object-fit: cover; object-position: 50% 25%; border-radius: 10px; }
+.deal b { display: block; font-weight: 700; font-size: 0.92rem; margin-bottom: 4px; }
+.deal .save { font-size: 0.8rem; margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.card { display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; background: var(--card); border-radius: var(--r); }
+.card .ph { position: relative; display: block; aspect-ratio: 1/1.1; overflow: hidden; border-radius: 10px; background: var(--bg); }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.card .off { position: absolute; left: 8px; top: 8px; border-radius: 999px; }
+.card .tx { display: grid; gap: 4px; flex: 1; align-content: start; padding: 0 4px; }
+.card h3 { font: 700 0.92rem/1.3 var(--body); }
+.card .add { border: 0; background: var(--bg); border-radius: 999px; font-weight: 700; }
+.pdp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px clamp(14px, 2.4vw, 32px); padding: 6px var(--pad) 0; align-items: start; }
+.pdp .crumbs { grid-column: 1 / -1; }
+.gal { position: sticky; top: 84px; display: grid; gap: 12px; padding: 10px; background: var(--card); border-radius: 22px; }
+.gal [data-main] { height: calc(100svh - 190px); min-height: 380px; overflow: hidden; border-radius: 14px; }
+.blocks { display: grid; gap: 12px; }
+.blocks > div { padding: clamp(16px, 2vw, 24px); background: var(--card); border-radius: 22px; }
+.kit.s h1 { font-weight: 800; letter-spacing: -0.03em; }
+.kit.s .desc { margin-bottom: 0; color: var(--mute); }
+.kit.s .buy { height: 58px; border-radius: 999px; font-weight: 800; }
+.kit.s .sizes, .kit.s .prom { margin: 0; }
+.kit .sizes button { border-radius: 12px; }
+.kit .save { margin-top: 6px; }
+.kit dl div:first-child, .kit details:first-of-type { border-top: 0; }
+.kit details:last-of-type { border-bottom: 0; }
+.sbar { border-radius: 999px; padding-left: 20px; }
+.sbar .buy { border-radius: 999px; }
+.kfoot { border-top: 0; }
+@media (max-width: 1100px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 860px) {
+  .top { flex-wrap: wrap; }
+  .top .wm { margin-right: auto; }
+  .top .field { order: 3; flex: 1 0 100%; }
+  .banner { min-height: 250px; }
+  .banner img { width: 52%; }
+  .banner::after { background: linear-gradient(90deg, #131316 46%, rgb(19 19 22 / 0.5) 66%, transparent 90%); }
+  .banner .t { max-width: 72%; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rail { grid-auto-columns: 84%; }
+  .pdp { grid-template-columns: minmax(0, 1fr); }
+  .gal { position: static; }
+  .gal [data-main] { height: auto; min-height: 0; aspect-ratio: 4/5; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const card = (p) => `<article class="card"><a class="ph" href="#/p/${p.slug}" tabindex="-1" aria-hidden="true">${N.img(p.images[0], 'loading="lazy"')}${S.badge(p)}</a>
+  <div class="tx"><h3><a href="#/p/${p.slug}">${esc(p.name)}</a></h3>${S.price(p)}${S.status(p)}</div>${S.add(p)}</article>`;
+const head = () => `<header class="top">${N.wordmark()}${S.search()}${S.bagBtn()}</header>`;
+
+function home(root) {
+  const hero = products[0];
+  root.innerHTML = `${head()}
+  <nav class="circles" aria-label="Categories">${S.catLinks((c) => `<span class="ci">${c.name === "All" ? icon.grid : N.img(c.p.images[0])}</span>${c.name}`)}</nav>
+  <main>
+    <section class="banner">${N.img(hero.images[0])}<div class="t"><h1>${esc(D.home.headline)}</h1><p class="b">${esc(D.home.body)}</p>
+      ${S.max ? `<span class="off">Up to ${S.max}% off</span>` : ""}<a class="go press" href="#/" data-down>Shop now ${icon.arrow}</a></div></section>
+    ${S.deals.length ? `<section class="sec"><div class="hd"><h2>Offers</h2></div><div class="rail">${S.deals.map((p) => `<a class="deal" href="#/p/${p.slug}">${N.img(p.images[0], 'loading="lazy"')}<span><b>${esc(p.name)}</b>${S.price(p)}${S.save(p)}</span></a>`).join("")}</div></section>` : ""}
+    <section class="sec" id="pieces"><div class="hd"><h2>All pieces <small data-count></small></h2>${S.offers()}${S.sort()}</div><div class="grid" data-grid></div></section>
+  </main>${N.footer()}`;
+  S.wire(root, card);
+}
+
+function product(root, p) {
+  const extra = S.facts(p) + S.asks(p);
+  root.innerHTML = `${head()}
+  <main>
+    <section class="pdp" data-buy>${S.crumbs(p)}
+      <div class="gal"><div data-main>${N.img(N.shots(p)[0])}</div>${S.thumbs(p)}</div>
+      <div class="blocks">
+        <div class="kit s">${S.status(p)}<h1>${esc(p.name)}</h1>${S.price(p, true)}${S.save(p)}<p class="desc">${esc(p.description)}</p></div>
+        ${p.sizes.length > 1 ? `<div class="kit s">${S.sizes(p)}</div>` : ""}
+        <div class="kit s">${S.buy(p)}</div>
+        <div class="kit s">${S.prom()}</div>
+        ${extra ? `<div class="kit s">${extra}</div>` : ""}
+      </div>
+      ${S.sbar(p)}</section>
+    <section class="sec"><div class="hd"><h2>More pieces</h2></div><div class="grid">${N.others(p, 4).map(card).join("")}</div></section>
+  </main>${N.footer()}`;
+  S.piece(root, p);
+}
+
+N.start({ home, product });
+</script>
+</body>
+</html>

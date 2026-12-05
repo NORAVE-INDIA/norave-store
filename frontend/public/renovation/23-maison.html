@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 23, Maison</title>
+<link rel="stylesheet" href="fonts/23-maison.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<style>
+/* Maison: the same easy shop, dressed for the evening. Black, cream and a thin line of gold; large photographs,
+   a serif for the names, and the saving in red beside each price. */
+:root { --bg: #0c0c0c; --ink: #f0ebe1; --mute: #a39d91; --line: #2b2925; --card: #151514; --gold: #c9a45c; --sale: #f0605f; --sale-bg: #c62828; --ok: #7fc8a0;
+  --display: "Playfair Display", Georgia, serif; --body: "DM Sans", system-ui, sans-serif; --pad: clamp(16px, 3.6vw, 60px); --r: 0px; --r-s: 0px; --k-r: 0px; --buy: var(--gold); --buy-ink: #14110a; }
+[data-theme="light"] { --bg: #f8f5ef; --ink: #151412; --mute: #6b655b; --line: #e0d9cc; --card: #fff; --gold: #8a6a24; --sale: #c62828; --ok: #2c7a55; --buy: #151412; --buy-ink: #f8f5ef; }
+.top { position: sticky; top: 0; z-index: 40; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top .cats a + a { display: inline-flex; }
+.top .r1 { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; padding: 16px var(--pad) 10px; }
+.top .field { width: min(100%, 300px); height: 42px; background: none; border-width: 0 0 1px; padding: 0 2px; }
+.top .field:focus-within { box-shadow: none; border-color: var(--gold); }
+.top .bagb { justify-self: end; }
+.top .bagb b { background: var(--gold); color: #14110a; }
+.cats { display: flex; justify-content: center; gap: clamp(8px, 2.4vw, 34px); padding: 0 var(--pad); overflow-x: auto; scrollbar-width: none; }
+.cats a { flex: none; padding: 10px 2px 12px; color: var(--mute); border-bottom: 1px solid transparent; transition: color 200ms ease; }
+.cats a[aria-current] { color: var(--ink); border-color: var(--gold); }
+.hero { position: relative; display: grid; align-items: center; min-height: min(66svh, 620px); background: #0c0c0c; color: #f0ebe1; overflow: hidden; }
+.hero img { position: absolute; right: 0; top: 0; width: 56%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0c0c0c 44%, rgb(12 12 12 / 0.55) 62%, transparent 82%); }
+.hero .t { position: relative; z-index: 1; display: grid; justify-items: start; gap: 18px; padding: 60px var(--pad); max-width: 720px; }
+.hero .lab { color: #c9a45c; }
+.hero h1 { font: 400 clamp(2.4rem, 5vw, 4.6rem)/1.02 var(--display); letter-spacing: -0.015em; text-wrap: balance; }
+.hero .b { color: #b9b3a6; max-width: 38ch; }
+.hero .go { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 26px; margin-top: 8px; background: #c9a45c; color: #14110a; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.hero .deal { display: inline-flex; align-items: center; gap: 10px; font-size: 0.95rem; }
+.vows { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px clamp(20px, 5vw, 70px); padding: 18px var(--pad); border-bottom: 1px solid var(--line); font-size: 0.88rem; color: var(--mute); }
+.vows span { display: inline-flex; align-items: center; gap: 10px; }
+.vows svg { color: var(--gold); }
+.sec { padding: clamp(40px, 5vw, 76px) var(--pad) 0; }
+.hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 28px; }
+.hd h2 { font: 400 clamp(1.8rem, 3vw, 2.6rem)/1.1 var(--display); margin-right: auto; display: flex; align-items: baseline; gap: 14px; }
+.hd h2 small { font: 400 0.86rem/1 var(--body); color: var(--mute); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(34px, 4vw, 60px) clamp(16px, 2.4vw, 36px); }
+.card { display: flex; flex-direction: column; gap: 14px; }
+.card .ph { position: relative; display: block; aspect-ratio: 4/5; overflow: hidden; background: var(--card); }
+.card .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 500ms ease, transform 700ms cubic-bezier(0.22, 1, 0.36, 1); }
+.card .ph .alt { opacity: 0; }
+.card .off { position: absolute; left: 0; top: 14px; z-index: 1; }
+.card .tx { display: grid; gap: 6px; flex: 1; align-content: start; }
+.card h3 { font: 400 1.35rem/1.2 var(--display); }
+.card .add { border-color: var(--line); }
+@media (hover: hover) { .card:hover .ph img { transform: scale(1.03); } .card:hover .ph .alt { opacity: 1; } .card .add:not(:disabled):hover { background: var(--gold); border-color: var(--gold); color: #14110a; } }
+.pdp { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px clamp(26px, 4.4vw, 76px); padding: 16px var(--pad) 0; align-items: start; }
+.pdp .crumbs { grid-column: 1 / -1; }
+.gal { display: grid; gap: 12px; }
+.gal [data-main] { aspect-ratio: 4/5; overflow: hidden; background: var(--card); }
+.pdp .kit { position: sticky; top: 130px; }
+.kit .lab { color: var(--gold); }
+.kit.s h1 { font-weight: 400; font-size: clamp(2.1rem, 3.4vw, 3.2rem); line-height: 1.04; margin-top: 12px; }
+.kit.s .buy { letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.82rem; }
+.kit .save { margin: 6px 0 14px; }
+.kit .st { margin-bottom: 16px; }
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-top: 6px; }
+.tabs button { min-height: 46px; color: var(--mute); border-bottom: 1px solid transparent; margin-bottom: -1px; font-size: 0.9rem; transition: color 200ms ease; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--gold); }
+.panel { padding-top: 18px; color: var(--mute); }
+.panel .desc { margin-top: 0; color: var(--ink); }
+.panel .prom { margin: 0; color: var(--ink); }
+.panel .prom svg { color: var(--gold); }
+@media (max-width: 860px) {
+  .top .r1 { grid-template-columns: 1fr auto; padding-bottom: 8px; }
+  .top .wm { justify-self: start; grid-row: 1; }
+  .top .field { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .cats { justify-content: flex-start; gap: 20px; }
+  .hero { min-height: 540px; align-items: end; }
+  .hero img { width: 100%; }
+  .hero::after { background: linear-gradient(0deg, #0c0c0c 22%, rgb(12 12 12 / 0.5) 52%, transparent 78%); }
+  .hero .t { padding: 30px var(--pad); gap: 12px; }
+  .vows { justify-content: flex-start; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 30px 12px; }
+  .card h3 { font-size: 1.1rem; }
+  .pdp { grid-template-columns: minmax(0, 1fr); }
+  .pdp .kit { position: static; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const card = (p) => `<article class="card"><a class="ph" href="#/p/${p.slug}" tabindex="-1" aria-hidden="true">${N.img(p.images[0], 'loading="lazy"')}${p.hover ? `<img class="alt" src="${p.hover.src}" alt="" loading="lazy">` : ""}${S.badge(p)}</a>
+  <div class="tx"><h3><a href="#/p/${p.slug}">${esc(p.name)}</a></h3>${S.price(p)}${S.status(p)}</div>${S.add(p)}</article>`;
+const head = () => `<header class="top"><div class="r1">${S.search("Search")}${N.wordmark()}${S.bagBtn()}</div><nav class="cats lab" aria-label="Categories">${S.catLinks()}</nav></header>`;
+
+function home(root) {
+  const hero = products[0];
+  root.innerHTML = `${head()}
+  <main>
+    <section class="hero">${N.img(hero.images[0])}<div class="t"><p class="lab">${esc(D.home.eyebrow)}</p><h1>${esc(D.home.headline)}</h1><p class="b">${esc(D.home.body)}</p>
+      ${S.max ? `<p class="deal"><span class="off">Up to ${S.max}% off</span> on selected pieces</p>` : ""}<a class="go press" href="#/" data-down>View the pieces ${icon.arrow}</a></div></section>
+    <div class="vows">${S.promises.map(([i, t]) => `<span>${i} ${t}</span>`).join("")}</div>
+    <section class="sec" id="pieces"><div class="hd"><h2>The pieces <small data-count></small></h2>${S.offers()}${S.sort()}</div><div class="grid" data-grid></div></section>
+  </main>${N.footer()}`;
+  S.wire(root, card);
+}
+
+function product(root, p) {
+  const tabs = [["Details", `<p class="desc">${esc(p.description)}</p>${S.facts(p)}`], ["Delivery and returns", S.prom()], ...(p.questions.length ? [["Questions", S.asks(p)]] : [])];
+  root.innerHTML = `${head()}
+  <main>
+    <section class="pdp" data-buy>${S.crumbs(p)}
+      <div class="gal"><div data-main>${N.img(N.shots(p)[0])}</div>${S.thumbs(p)}</div>
+      <div class="kit s"><p class="lab">${S.cat(p)}</p><h1>${esc(p.name)}</h1>${S.price(p, true)}${S.save(p)}${S.status(p)}${S.sizes(p)}${S.buy(p)}
+        <div class="tabs" role="tablist" aria-label="About this piece">${tabs.map(([t], i) => `<button role="tab" id="t${i}" aria-selected="${!i}" aria-controls="p${i}">${t}</button>`).join("")}</div>
+        ${tabs.map(([, body], i) => `<div class="panel" role="tabpanel" id="p${i}" aria-labelledby="t${i}" ${i ? "hidden" : ""}>${body}</div>`).join("")}</div>
+      ${S.sbar(p)}</section>
+    <section class="sec"><div class="hd"><h2>More pieces</h2></div><div class="grid">${N.others(p, 3).map(card).join("")}</div></section>
+  </main>${N.footer()}`;
+  S.piece(root, p);
+  root.querySelector(".tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[role=tab]"); if (!b) return;
+    root.querySelectorAll(".tabs [role=tab]").forEach((x) => x.setAttribute("aria-selected", x === b));
+    root.querySelectorAll(".panel").forEach((x) => (x.hidden = x.id !== b.getAttribute("aria-controls")));
+  });
+}
+
+N.start({ home, product });
+</script>
+</body>
+</html>
