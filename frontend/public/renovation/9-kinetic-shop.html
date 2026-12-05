@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 9, Kinetic, as a shop</title>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<link rel="stylesheet" href="lib/shop.css">
+<style>
+/* Kinetic, as a shop. The type is still the picture: the category you are in is set in giant letters filled with
+   its photograph. Under it, a plain bold shop: categories in a band, the offers in an ink band, and a clear grid. */
+:root { --bg: #f2efe9; --ink: #0a0a0a; --mute: #625f59; --line: rgb(10 10 10 / 0.16); --card: #e6e2da; --sale: #c8141e; --sale-bg: #c8141e; --ok: #1f6b47; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(16px, 2.6vw, 40px); --r: 0px; --r-s: 0px; --k-r: 0px; --tile: clamp(230px, 16vw, 340px); }
+[data-theme="dark"] { --bg: #080808; --ink: #f4f1ea; --mute: #a4a19b; --line: rgb(255 255 255 / 0.18); --card: #161616; --sale: #ff6a5e; --ok: #72c99c; }
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; min-height: 76px; padding: 0 var(--pad); background: var(--bg); border-bottom: 2px solid var(--ink); }
+.top .field { justify-self: center; width: min(100%, 520px); border-width: 0 0 2px; border-color: var(--ink); background: none; padding: 0 2px; }
+.top .field:focus-within { box-shadow: none; }
+/* The giant word: the category, cut out of its own photograph. */
+.mega { padding: clamp(10px, 1.6vw, 24px) var(--pad) 0; font: 700 min(calc(92vw / (var(--n, 4) * 0.66)), 17rem)/0.84 "V2 Luxe Heavy", "V2 Luxe", Georgia, serif; text-transform: uppercase; white-space: nowrap; overflow: hidden;
+  background: var(--card) center 28% / cover no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+[data-theme="dark"] .mega { filter: brightness(1.9); }
+.under { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px 40px; padding: 16px var(--pad) 22px; }
+.under h1 { font-size: clamp(1.5rem, 2.2vw, 2.1rem); line-height: 1.05; }
+.under p { color: var(--mute); max-width: 44ch; }
+.band { border-block: 2px solid var(--ink); }
+.band a { padding: 0 clamp(14px, 1.8vw, 26px); min-height: 52px; gap: 8px; border-right: 1px solid var(--line); font: 500 0.78rem/1 var(--body); letter-spacing: 0.16em; text-transform: uppercase; }
+.band a small { color: var(--mute); letter-spacing: 0; }
+.band a[aria-current] { background: var(--ink); color: var(--bg); }
+.band a[aria-current] small { color: inherit; opacity: 0.7; }
+.inv { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 30px; padding: clamp(18px, 2.4vw, 30px) var(--pad); background: var(--ink); color: var(--bg); }
+.inv p { font: 300 clamp(1.7rem, 3.4vw, 3.2rem)/1 var(--display); }
+.inv p b { font-weight: 500; color: #ff6a5e; }
+.inv button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border: 1px solid currentColor; font-weight: 500; font-size: 0.875rem; transition: background 200ms ease, color 200ms ease; }
+.inv button[aria-pressed="true"] { background: #c8141e; border-color: #c8141e; color: #fff; }
+main { padding: clamp(22px, 3vw, 40px) var(--pad) 40px; }
+.ctl h2 { font-size: clamp(1.8rem, 3vw, 2.6rem); line-height: 1; }
+.grid { gap: clamp(30px, 3.4vw, 50px) clamp(14px, 1.8vw, 26px); }
+.card { display: flex; flex-direction: column; border-top: 2px solid var(--ink); padding-top: 12px; }
+.card .ph { aspect-ratio: 4/5; background: var(--card); }
+.card .ph img { transition: transform 1200ms var(--e); }
+@media (hover: hover) { .card:hover .ph img { transform: scale(1.05); } }
+.card .ph .off { left: 0; top: 0; height: 30px; padding: 0 12px; }
+.card h3 { font-size: 1.5rem; line-height: 1.08; margin: 14px 0 6px; }
+.card .st { margin: 6px 0 14px; }
+.card .add { margin-top: auto; min-height: 48px; background: var(--ink); color: var(--bg); }
+.card .add:disabled { background: none; color: var(--mute); }
+@media (hover: hover) { .card .add:not(:disabled):hover { background: var(--sale-bg); border-color: var(--sale-bg); color: #fff; } }
+@media (max-width: 860px) {
+  .top { grid-template-columns: 1fr auto; padding-block: 12px; }
+  .top .field { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+  .card h3 { font-size: 1.18rem; }
+}
+</style>
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script src="lib/shop.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const head = () => `<header class="top">${N.wordmark()}${S.search()}${S.bagBtn()}</header>`;
+const card = (p) => `<article class="card">${Shop.ph(p)}${Shop.name(p)}${S.price(p)}${S.status(p)}${S.add(p)}</article>`;
+const home = () => `
+  <div class="mega" data-mega aria-hidden="true"></div>
+  <section class="under"><h1>${Shop.headline()}</h1><p>${esc(D.home.body)}</p></section>
+  <nav class="cats band" aria-label="Categories">${S.catLinks((c) => `${c.name} <small>${c.n}</small>`)}</nav>
+  ${S.max ? `<section class="inv" aria-label="Offers"><p>Up to <b>${S.max}% off</b> selected pieces</p><button class="press" data-deals aria-pressed="${S.st.offers}">${S.ic.tag} Show the offers</button></section>` : ""}
+  <main id="pieces">${Shop.ctl("The pieces")}<div class="grid" data-grid></div></main>`;
+// The giant word follows the category; the offers button is the same switch as "Offers only".
+const after = (root, p) => {
+  if (p) return;
+  const ac = new AbortController(), o = { signal: ac.signal }; N.keep(() => ac.abort());
+  const mega = root.querySelector("[data-mega]"), deals = root.querySelector("[data-deals]"), box = root.querySelector("[data-offers]");
+  const word = () => { const c = S.cats.find((x) => x.name === S.st.cat) ?? S.cats[0], t = c.name === "All" ? "The pieces" : c.name; mega.textContent = t; mega.style.setProperty("--n", t.length); mega.style.backgroundImage = `url("${(c.name === "All" ? c.p.hover ?? c.p.images[0] : c.p.images[0]).src}")`; };
+  root.addEventListener("click", (e) => { if (e.target.closest("[data-cat],[data-clear]")) { word(); deals?.setAttribute("aria-pressed", S.st.offers); } }, o);
+  deals?.addEventListener("click", () => { box.checked = !box.checked; box.dispatchEvent(new Event("input", { bubbles: true })); root.querySelector("#pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); }, o);
+  box.addEventListener("input", () => deals?.setAttribute("aria-pressed", box.checked), o);
+  word();
+};
+Shop.start({ head, card, home, after });
+</script>
+</body>
+</html>
