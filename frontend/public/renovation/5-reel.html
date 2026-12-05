@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NORAVÉ · Direction 5, Reel</title>
+<link rel="stylesheet" href="fonts/5-reel.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Reel: built for the phone in Instagram's browser. The store opens as stories you tap through, pieces sit on soft
+   rounded cards, a floating dock takes the place of a menu, and a piece opens like a sheet with its button always in reach. */
+:root { --bg: #f4f3f0; --card: #fff; --ink: #0a0a0a; --mute: #666; --line: rgb(10 10 10 / 0.12); --display: Gelasio, Georgia, serif; --body: Manrope, system-ui, sans-serif; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(12px, 2.4vw, 40px); --r: 28px; }
+[data-theme="dark"] { --bg: #070707; --card: #151515; --ink: #f4f2ed; --mute: #a1a1a1; --line: rgb(255 255 255 / 0.14); }
+.opts { top: 10px; bottom: auto; }
+#app { padding-top: 58px; }
+.lab { font: 600 0.66rem/1.2 var(--body); letter-spacing: 0.16em; text-transform: uppercase; }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 24px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 500; }
+.pill.soft { background: rgb(255 255 255 / 0.16); color: #fff; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / 0.28); }
+.round { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--card) 78%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); color: var(--ink); }
+.heart[aria-pressed="true"] svg { fill: currentColor; }
+
+.top { display: flex; justify-content: center; padding: 14px var(--pad) 16px; }
+
+.hero { display: grid; grid-template-columns: 1fr 440px 1fr; gap: clamp(24px, 4vw, 64px); align-items: center; padding: 0 var(--pad); }
+.hero .say h1 { font: 400 clamp(2.6rem, 4.7vw, 4.8rem)/0.98 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
+.hero .say h1 em { font-style: italic; }
+.hero .say p { color: var(--mute); max-width: 32ch; margin: 22px 0 26px; }
+.story { position: relative; height: min(calc(100svh - 190px), 780px); min-height: 520px; border-radius: var(--r); overflow: hidden; background: #000; color: #fff; box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.5); isolation: isolate; touch-action: pan-y; }
+.bars { position: absolute; z-index: 4; top: 12px; left: 12px; right: 12px; display: flex; gap: 4px; }
+.bars span { flex: 1; height: 2.5px; border-radius: 2px; background: rgb(255 255 255 / 0.34); overflow: hidden; }
+.bars i { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(0); }
+.slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 500ms ease, visibility 0s 500ms; }
+.slide.on { opacity: 1; visibility: visible; transition-delay: 0s; }
+.slide img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.1); transition: transform 0s 500ms; }
+.slide.on img { transform: scale(1); transition: transform 7s cubic-bezier(0.2, 0.6, 0.3, 1); }
+.slide::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(to top, rgb(0 0 0 / 0.86), transparent); }
+.slide .txt { position: absolute; z-index: 3; left: 22px; right: 22px; bottom: 22px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
+.slide .txt > * { pointer-events: auto; }
+.slide h2 { font: 400 clamp(2rem, 7vw, 2.7rem)/1 var(--display); letter-spacing: -0.015em; text-wrap: balance; }
+.slide h2 em { font-style: italic; }
+.slide .txt p { color: rgb(255 255 255 / 0.85); }
+.slide .txt s { color: rgb(255 255 255 / 0.6); }
+.slide .pill { margin-top: 10px; }
+.tap { position: absolute; z-index: 2; top: 0; bottom: 0; }
+.tap.prev { left: 0; width: 32%; } .tap.next { right: 0; width: 68%; }
+.next-up { align-self: center; justify-self: start; display: grid; gap: 4px; width: 100%; max-width: 330px; }
+.next-up h3 { color: var(--mute); margin: 0 0 10px 10px; }
+.next-up button { display: grid; grid-template-columns: 52px 1fr auto; gap: 14px; align-items: center; text-align: left; padding: 8px 14px 8px 8px; border-radius: 18px; transition: background 200ms ease; }
+.next-up button img { width: 52px; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.next-up button b { font: 400 1.05rem/1.15 var(--display); display: block; }
+.next-up button span { color: var(--mute); font-size: 0.85rem; }
+.next-up button[aria-current="true"] { background: var(--card); box-shadow: 0 10px 24px -16px rgb(0 0 0 / 0.4); }
+@media (hover: hover) { .next-up button:hover { background: var(--card); } }
+
+.pieces { padding: clamp(64px, 8vw, 120px) var(--pad) 0; }
+.pieces > h2 { font: 400 clamp(2.2rem, 4.4vw, 3.8rem)/1 var(--display); letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 12px; margin: 0 6px 26px; }
+.pieces > h2 span { font: 500 0.9rem/1 var(--body); color: var(--mute); }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.card { position: relative; background: var(--card); border-radius: var(--r); padding: 8px 8px 18px; display: block; transition: transform 500ms var(--e), box-shadow 500ms ease; }
+.card .ph { position: relative; aspect-ratio: 4/5; border-radius: 21px; overflow: hidden; background: var(--line); }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; transition: opacity 500ms ease; }
+.card .ph .alt { position: absolute; inset: 0; opacity: 0; }
+.card .chip { position: absolute; left: 10px; top: 10px; padding: 7px 11px; border-radius: 999px; background: rgb(0 0 0 / 0.42); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.card .heart { position: absolute; right: 18px; top: 18px; z-index: 2; }
+.card h3 { font: 400 1.25rem/1.15 var(--display); margin: 14px 10px 4px; }
+.card p { margin: 0 10px; font-size: 0.92rem; }
+@media (hover: hover) { .card:hover { transform: translateY(-6px); box-shadow: 0 30px 40px -30px rgb(0 0 0 / 0.45); } .card:hover .ph .alt { opacity: 1; } }
+
+.vow { margin: 12px var(--pad) 0; border-radius: var(--r); background: var(--ink); color: var(--bg); padding: clamp(36px, 6vw, 90px) clamp(24px, 5vw, 80px); display: grid; gap: 6px; }
+.vow p { font: 400 clamp(1.7rem, 4.4vw, 4rem)/1.08 var(--display); letter-spacing: -0.02em; }
+.vow p:nth-child(2) { font-style: italic; }
+.foot { padding: 56px calc(var(--pad) + 8px) 120px; overflow: hidden; }
+.foot .cols4 { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 28px; }
+.foot h4 { margin-bottom: 14px; color: var(--mute); }
+.foot ul { padding: 0; list-style: none; }
+.foot li a { display: inline-flex; min-height: 34px; align-items: center; }
+.foot .note { max-width: 30ch; font: 400 1.3rem/1.3 var(--display); }
+.foot .big { font: 400 clamp(3rem, 15vw, 17rem)/0.85 var(--display); letter-spacing: 0.1em; margin: 72px -0.1em 0 0; text-align: center; white-space: nowrap; }
+
+.dock { position: fixed; z-index: 60; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 4px; padding: 6px; border-radius: 999px; background: color-mix(in srgb, var(--card) 72%, transparent); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border: 1px solid var(--line); box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.5); }
+.dock a, .dock button { position: relative; width: 54px; height: 48px; border-radius: 999px; display: grid; place-items: center; font-size: 1.15rem; transition: background 250ms ease, color 250ms ease; }
+.dock [aria-current="page"] { background: var(--ink); color: var(--bg); }
+.dock sup { position: absolute; top: 6px; right: 8px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--ink); color: var(--bg); font: 600 0.6rem/16px var(--body); text-align: center; }
+
+/* Product: the photograph on top, the details as a sheet that rises over it, the button always in reach. */
+.pdp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 var(--pad) 12px; align-items: start; }
+.shotbox { position: sticky; top: 12px; height: calc(100svh - 82px); min-height: 480px; border-radius: var(--r); overflow: hidden; background: #000; }
+.shotbox .reel { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.shotbox .reel img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; }
+.shotbox .round { position: absolute; top: 14px; z-index: 2; }
+.shotbox .back { left: 14px; } .shotbox .heart { right: 14px; }
+.dots { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 6px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / 0.45); transition: background 200ms ease, transform 200ms ease; }
+.dots i.on { background: #fff; transform: scale(1.3); }
+.sheet { background: var(--card); border-radius: var(--r); padding: clamp(24px, 4vw, 56px); min-height: calc(100svh - 82px); }
+.sheet .tag { color: var(--mute); }
+.sheet h1 { font: 400 clamp(2.3rem, 4.2vw, 4rem)/1 var(--display); letter-spacing: -0.02em; margin: 12px 0 14px; text-wrap: balance; }
+.sheet .pr { font-size: 1.15rem; font-weight: 500; }
+.sheet .desc { font: italic 400 1.3rem/1.4 var(--display); margin: 24px 0 28px; max-width: 32ch; }
+.sizes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+.sizes button { min-width: 64px; height: 56px; padding: 0 16px; border-radius: 18px; background: var(--bg); display: grid; place-content: center; font-weight: 500; transition: background 200ms ease, color 200ms ease, transform 160ms var(--e); }
+.sizes button small { font-size: 0.6rem; color: var(--mute); font-weight: 400; }
+.sizes button[aria-checked="true"] { background: var(--ink); color: var(--bg); }
+.sizes button[aria-checked="true"] small { color: inherit; opacity: 0.7; }
+.sizes button:disabled { opacity: 0.4; cursor: not-allowed; text-decoration: line-through; }
+.sheet dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.sheet dl div { background: var(--bg); border-radius: 18px; padding: 14px 16px; }
+.sheet dt { color: var(--mute); font-size: 0.8rem; }
+.sheet details { background: var(--bg); border-radius: 18px; padding: 0 16px; margin-bottom: 8px; }
+.sheet summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 56px; cursor: pointer; font-weight: 500; }
+.sheet summary::-webkit-details-marker { display: none; }
+.sheet summary svg { transition: transform 300ms var(--e); }
+.sheet details[open] summary svg { transform: rotate(45deg); }
+.sheet details p { color: var(--mute); padding-bottom: 16px; }
+.sheet .facts { color: var(--mute); font-size: 0.85rem; margin: 18px 4px 0; }
+.act { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 28px; padding: 8px 8px 8px 22px; border-radius: 999px; background: color-mix(in srgb, var(--card) 76%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 18px 40px -20px rgb(0 0 0 / 0.5); }
+.act .pill { flex: 1; max-width: 300px; min-height: 54px; }
+.act .pill:disabled { background: transparent; color: var(--ink); cursor: default; }
+.more { padding: 40px var(--pad) 0; }
+.more h2 { font: 400 2.2rem/1 var(--display); margin: 0 6px 22px; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero .say, .next-up { display: none; }
+  .story { height: calc(100svh - 170px); }
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .card { border-radius: 22px; padding: 6px 6px 14px; }
+  .card .ph { border-radius: 17px; }
+  .card h3 { font-size: 1.1rem; margin: 12px 8px 4px; }
+  .card p { margin: 0 8px; }
+  .card .heart { right: 12px; top: 12px; width: 40px; height: 40px; }
+  .foot .cols4 { grid-template-columns: 1fr 1fr; }
+  .foot .note { grid-column: 1 / -1; }
+  .pdp { grid-template-columns: 1fr; gap: 0; padding: 0 0 100px; }
+  .shotbox { position: relative; top: 0; height: 64svh; margin: 0 var(--pad); }
+  .sheet { margin-top: -30px; position: relative; z-index: 3; min-height: 0; border-radius: var(--r) var(--r) 0 0; }
+  .act { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; }
+  body[data-view="product"] .dock { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, E = [0.22, 1, 0.36, 1];
+const heart = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>';
+const saved = new Set();
+const lastItalic = (html) => html.replace(/(\S+)$/, "<em>$1</em>");
+
+const heartBtn = (p) => `<button class="round heart press" data-heart="${p.slug}" aria-pressed="${saved.has(p.slug)}" aria-label="Save ${esc(p.name)}">${heart}</button>`;
+const card = (p) => `<div class="card">
+  ${heartBtn(p)}
+  <a href="#/p/${p.slug}">
+    <div class="ph" style="view-transition-name:p-${p.slug}">${N.img(p.images[0], 'loading="lazy"')}${p.hover ? N.img(p.hover, 'class="alt" loading="lazy"') : ""}<span class="chip lab">${N.tag(p)}</span></div>
+    <h3>${esc(p.name)}</h3><p>${N.price(p)}</p>
+  </a>
+</div>`;
+const dock = (onHome) => `<nav class="dock" aria-label="Store">
+  <a href="#/" ${onHome ? 'aria-current="page"' : ""} aria-label="Home">${icon.home}</a>
+  <a href="#/" data-to-pieces aria-label="All pieces">${icon.grid}</a>
+  <a href="#/" aria-label="${esc(D.nav[0]?.label ?? "Lookbook")}">${icon.look}</a>
+  <button data-bag-open aria-label="Open your bag">${icon.bag}<sup data-bag-count>${N.bag.length}</sup></button>
+</nav>`;
+const footer = () => `<footer class="foot">
+  <div class="cols4">
+    <p class="note">${esc(D.footer.note)}</p>
+    ${D.footer.columns.map((c) => `<div><h4 class="lab">${esc(c.title)}</h4><ul>${c.links.map((l) => `<li><a href="#/">${esc(l.label)}</a></li>`).join("")}</ul></div>`).join("")}
+  </div>
+  <p class="big" aria-hidden="true">${D.brand}</p>
+</footer>`;
+
+document.addEventListener("click", (e) => {
+  const h = e.target.closest("[data-heart]");
+  if (!h) return;
+  e.preventDefault();
+  saved.has(h.dataset.heart) ? saved.delete(h.dataset.heart) : saved.add(h.dataset.heart);
+  h.setAttribute("aria-pressed", saved.has(h.dataset.heart));
+  if (!N.reduce) M.animate(h.firstElementChild, { scale: [0.7, 1.25, 1] }, { duration: 0.45, ease: E });
+});
+
+function home(root) {
+  const cover = products[0];
+  const slides = [
+    `<div class="slide">${N.img(cover.hover ?? cover.images[0], 'fetchpriority="high"')}<div class="txt"><h2>${lastItalic(esc(D.home.headline))}</h2><p>${esc(D.home.body)}</p></div></div>`,
+    ...products.map((p) => `<div class="slide">${N.img(p.images[0])}<div class="txt"><span class="lab">${N.tag(p)}</span><h2>${esc(p.name)}</h2><p>${N.price(p)}</p><a class="pill soft press" href="#/p/${p.slug}">View the piece ${icon.arrow}</a></div></div>`),
+  ];
+  root.innerHTML = `<header class="top">${N.wordmark()}</header>
+  <main>
+    <section class="hero">
+      <div class="say"><h1>${lastItalic(esc(D.home.headline))}</h1><p>${esc(D.home.body)}</p><a class="pill press" href="#/" data-to-pieces>See the pieces ${icon.arrow}</a></div>
+      <div class="story" aria-roledescription="Stories">
+        <div class="bars" aria-hidden="true">${slides.map(() => "<span><i></i></span>").join("")}</div>
+        ${slides.join("")}
+        <button class="tap prev" aria-label="Previous story"></button><button class="tap next" aria-label="Next story"></button>
+      </div>
+      <div class="next-up"><h3 class="lab">In this story</h3>${products.map((p, i) => `<button data-story="${i + 1}">${N.img(p.images[0])}<div><b>${esc(p.name)}</b><span>${N.tag(p)}</span></div><span>${N.rupee(p.price)}</span></button>`).join("")}</div>
+    </section>
+    <section class="pieces" id="pieces"><h2>The pieces <span>${products.length}</span></h2><div class="grid">${products.map(card).join("")}</div></section>
+    <section class="vow"><p>Free delivery on every order</p><p>One free size exchange</p><p>Refundable until dispatch</p></section>
+  </main>${footer()}${dock(true)}`;
+
+  // Stories: each one fills its bar and hands over to the next. Tap right for next, left for back, hold to pause.
+  const story = root.querySelector(".story"), els = [...story.querySelectorAll(".slide")], bars = [...story.querySelectorAll(".bars i")], ups = [...root.querySelectorAll("[data-story]")];
+  let i = 0, run = 0, anim;
+  const go = (k) => {
+    i = (k + els.length) % els.length;
+    const mine = ++run;
+    anim?.cancel();
+    els.forEach((el, j) => el.classList.toggle("on", j === i));
+    bars.forEach((b, j) => (b.style.transform = `scaleX(${j < i ? 1 : 0})`));
+    ups.forEach((b) => b.setAttribute("aria-current", +b.dataset.story === i));
+    if (N.reduce) return;
+    anim = M.animate(bars[i], { scaleX: [0, 1] }, { duration: 5.5, ease: "linear" });
+    anim.then(() => mine === run && go(i + 1));
+  };
+  go(0);
+  N.keep(() => { run++; anim?.cancel(); });
+  story.querySelector(".prev").addEventListener("click", () => go(i - 1));
+  story.querySelector(".next").addEventListener("click", () => go(i + 1));
+  story.addEventListener("pointerdown", () => anim?.pause());
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) story.addEventListener(ev, () => anim?.play());
+  root.querySelector(".next-up").addEventListener("click", (e) => { const b = e.target.closest("[data-story]"); if (b) go(+b.dataset.story); });
+  root.querySelectorAll("[data-to-pieces]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); document.getElementById("pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); }));
+
+  if (N.reduce) return;
+  M.animate(story, { opacity: [0, 1], y: [40, 0], scale: [0.96, 1] }, { type: "spring", duration: 0.9, bounce: 0.18 });
+  M.animate(".say > *, .next-up > *", { opacity: [0, 1], y: [14, 0] }, { duration: 0.7, ease: E, delay: M.stagger(0.05, { startDelay: 0.25 }) });
+  M.animate(".dock", { y: [90, 0] }, { type: "spring", duration: 0.8, bounce: 0.25, delay: 0.5 });
+  root.querySelectorAll(".card, .vow").forEach((el) => {
+    el.style.opacity = 0;
+    N.keep(M.inView(el, () => { M.animate(el, { opacity: [0, 1], y: [28, 0] }, { type: "spring", duration: 0.8, bounce: 0.15 }); }, { amount: 0.15 }));
+  });
+}
+
+function product(root, p) {
+  const shots = [...p.images, ...(p.hover && !p.images.some((i) => i.src === p.hover.src) ? [p.hover] : [])];
+  root.innerHTML = `<header class="top">${N.wordmark()}</header>
+  <main data-buy>
+    <section class="pdp">
+      <div class="shotbox" style="view-transition-name:p-${p.slug}">
+        <div class="reel">${shots.map((s) => N.img(s)).join("")}</div>
+        <a class="round back press" href="#/" aria-label="Back to all pieces">${icon.back}</a>
+        ${heartBtn(p)}
+        ${shots.length > 1 ? `<div class="dots" aria-hidden="true">${shots.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
+      </div>
+      <div class="sheet">
+        <p class="lab tag">${N.tag(p)}</p>
+        <h1>${esc(p.name)}</h1>
+        <p class="pr">${N.price(p)}</p>
+        <p class="desc">${esc(p.description)}</p>
+        ${N.sizes(p)}
+        ${p.details.length ? `<dl>${p.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value)}</dd></div>`).join("")}</dl>` : ""}
+        ${p.questions.map((q) => `<details><summary>${esc(q.question)} ${icon.plus}</summary><p>${esc(q.answer)}</p></details>`).join("")}
+        <p class="facts">Free delivery on every order. One free size exchange.</p>
+        <div class="act"><span class="pr">${N.price(p)}</span><button class="pill press" data-act="${p.slug}">${N.ctaIcon(p)} ${N.cta(p)}</button></div>
+      </div>
+    </section>
+    <section class="more"><h2>More pieces</h2><div class="grid">${N.others(p, 4).map(card).join("")}</div></section>
+  </main>${footer()}${dock(false)}`;
+  const reel = root.querySelector(".reel"), dots = [...root.querySelectorAll(".dots i")];
+  reel.addEventListener("scroll", () => { const k = Math.round(reel.scrollLeft / reel.clientWidth); dots.forEach((d, j) => d.classList.toggle("on", j === k)); }, { passive: true });
+  if (N.reduce) return;
+  M.animate(".sheet", { y: [80, 0], opacity: [0, 1] }, { type: "spring", duration: 0.8, bounce: 0.16, delay: 0.05 });
+  M.animate(".sheet > *:not(.act)", { opacity: [0, 1], y: [12, 0] }, { duration: 0.6, ease: E, delay: M.stagger(0.04, { startDelay: 0.25 }) });
+}
+
+N.start({ home, product });
+</script>
+</body>
+</html>
