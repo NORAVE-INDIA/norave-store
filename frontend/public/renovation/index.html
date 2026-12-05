@@ -20,6 +20,13 @@ header { display: grid; justify-items: start; gap: 36px; margin-bottom: clamp(40
 h1 { font: 400 clamp(2.4rem, 6vw, 5.4rem)/0.98 Gelasio, Georgia, serif; letter-spacing: -0.02em; max-width: 16ch; text-wrap: balance; }
 h1 em { font-style: italic; }
 header p { max-width: 62ch; color: #555; }
+.ver { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid rgb(0 0 0 / 0.16); background: #fff; }
+.ver button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border: 0; background: none; color: #555; font: 500 0.875rem/1.2 Inter, system-ui, sans-serif; cursor: pointer; text-align: left; transition: background 200ms ease, color 200ms ease; }
+.ver button b { font-weight: 600; color: #0a0a0a; }
+.ver button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ver button[aria-pressed="true"] { background: #0a0a0a; color: #d8d6d0; }
+.ver button[aria-pressed="true"] b { color: #fff; }
+@media (max-width: 560px) { .ver { display: grid; width: 100%; } }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 3.4vw, 56px) clamp(16px, 2.4vw, 36px); }
 .opt { display: block; }
 .opt .shot { aspect-ratio: 16/10; overflow: hidden; background: #ddd; }
@@ -32,12 +39,19 @@ header p { max-width: 62ch; color: #555; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
 </style>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
 </head>
 <body>
 <header>
   <span class="wm"><i></i><b>NORAVÉ</b><small>ESTD 2026</small></span>
   <h1>Store renovation, thirty <em>options</em></h1>
   <p>Each one is the same store, with the real pieces, prices and photographs, drawn in a different way. Open one, scroll, tap a piece, try the size buttons and the bag. The black bar inside each page jumps between all of them and switches light and dark. Look at them on a phone as well as a computer. In the Simple UI groups and the last one, the search, the categories and the sorting work.</p>
+  <div class="ver" role="group" aria-label="Type version">
+    <button data-set-v="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg><span><b>v1</b> Each design in its own fonts</span></button>
+    <button data-set-v="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 12 5l7 14"/><path d="M8 13h8"/></svg><span><b>v2</b> Every design in the store's fonts</span></button>
+  </div>
 </header>
 <main class="grid">
   <p class="sep">Fashion house directions</p>
@@ -78,5 +92,15 @@ header p { max-width: 62ch; color: #555; }
   <p class="sep">Vitrine, as a simple shop</p>
   <a class="opt" href="30-salon.html"><div class="shot"><img src="thumbs/30.jpg" alt="Salon home page" loading="lazy"></div><h2><span>30</span>Salon</h2><p>Design 13, Vitrine, as a simple shop. The same framed photos, museum labels and moving light, with search, categories and the saving on every label.</p></a>
 </main>
+<script>
+// The v1 / v2 choice: kept on this device, carried into every design, and the small pictures follow it.
+const show = (v) => {
+  document.querySelectorAll("[data-set-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.setV === v));
+  document.querySelectorAll(".opt img").forEach((i) => { const to = (v === "2" ? "thumbs/v2/" : "thumbs/") + i.src.split("/").pop(); if (i.getAttribute("src") !== to) i.src = to; });
+  document.querySelectorAll("a.opt").forEach((a) => (a.search = "?v=" + v));
+};
+document.querySelector(".ver").addEventListener("click", (e) => { const b = e.target.closest("[data-set-v]"); if (b) { window.setV(b.dataset.setV); show(b.dataset.setV); } });
+show(document.documentElement.dataset.v);
+</script>
 </body>
 </html>

@@ -1,0 +1,53 @@
+/* v2: every design set in the type the store and Mission Control use today, nothing else changed.
+   Taken from the store (src/styles/tokens.css, brand.css, document.css and its components):
+   - headlines: Cormorant Garamond light, tracking -0.01em, with ligatures, balanced lines (the store's font-luxe font-light)
+   - piece names: the same face, regular
+   - italic descriptions: Gelasio italic, relaxed leading (the store's font-display italic)
+   - text: Inter regular and medium only, with tidy last lines
+   - labels and link buttons: Inter, capitals, tracking 0.22em (the store's tracking-label)
+   - action buttons: Inter medium, sentence case
+   - prices and counts: Inter, lining figures of equal width
+   The wordmark stays Gelasio, as on the store. Every rule starts with :root[data-v="2"], so v1 is untouched.
+   The faces in fonts/v2.css stop at medium, so a bold asked for by a design comes out medium, as on the store. */
+:root[data-v="2"] { --display: "V2 Luxe", "V2 Gelasio", Georgia, "Times New Roman", serif; --head: "V2 Gelasio", Georgia, "Times New Roman", serif; --body: "V2 Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-synthesis-weight: none; }
+/* Cormorant is a small face. Designs drawn around a larger serif or a sans get a larger cut of it, so headlines keep the size they were composed at. */
+:root[data-v="2"]:is([data-p="5"], [data-p="6"], [data-p="16"], [data-p="18"], [data-p="21"], [data-p="26"]) { --display: "V2 Luxe 112", "V2 Gelasio", Georgia, serif; }
+:root[data-v="2"]:is([data-p="2"], [data-p="8"], [data-p="12"], [data-p="17"], [data-p="19"], [data-p="23"], [data-p="27"], [data-p="29"]) { --display: "V2 Luxe 118", "V2 Gelasio", Georgia, serif; }
+:root[data-v="2"]:is([data-p="3"], [data-p="15"], [data-p="24"]) { --display: "V2 Luxe 122", "V2 Gelasio", Georgia, serif; }
+
+:root[data-v="2"] body { font-family: var(--body); font-kerning: normal; }
+:root[data-v="2"] p { text-wrap: pretty; }
+
+/* Headlines and piece names */
+:root[data-v="2"] :is(h1, h2, h3):not(.lab) { font-family: var(--display); font-weight: 300; font-feature-settings: "liga" 1, "dlig" 1, "kern" 1; letter-spacing: -0.01em; text-transform: none; text-wrap: balance; }
+:root[data-v="2"] h3:not(.lab) { font-weight: 400; }
+:root[data-v="2"] :is(h1, h2, h3) em { font-family: inherit; }
+/* Small headings on the simple shops are too fine in light: regular, and piece names at the store's size. */
+:root[data-v="2"]:is([data-p="21"], [data-p="24"], [data-p="26"], [data-p="27"]) h2 { font-weight: 400; }
+:root[data-v="2"]:is([data-p="21"], [data-p="24"], [data-p="26"]) h3 { font-size: 1.125rem; line-height: 1.25; }
+/* Keynote and Chapters were already drawn on the house type: their section heads stay Gelasio. */
+:root[data-v="2"]:is([data-p="10"], [data-p="11"]) h3 { font-family: var(--head); }
+
+/* Labels, and link buttons in the label style */
+:root[data-v="2"] .lab { font-family: var(--body); font-weight: 400; font-size: 0.7rem; letter-spacing: 0.22em; text-transform: uppercase; }
+:root[data-v="2"] :is(.brass, .cbtn, .pbtn, [data-p="17"] .btn, [data-p="23"] .go, [data-p="30"] .go, [data-p="28"] .cats a) { font-family: var(--body); font-weight: 400; font-size: 0.75rem; letter-spacing: 0.22em; text-transform: uppercase; }
+/* Action buttons */
+:root[data-v="2"] :is(.buy, .add, .bag footer button) { font-family: var(--body); font-weight: 500; font-size: 0.875rem; letter-spacing: 0; text-transform: none; }
+
+/* Descriptions, prices, small print, the footer wordmark */
+:root[data-v="2"] p.desc { font: italic 400 1.125rem/1.625 var(--head); letter-spacing: 0; }
+:root[data-v="2"] :is(.price, .pr, .pb, .now) { font-family: var(--body); letter-spacing: 0; }
+:root[data-v="2"] :is(.price, .pb, .pr, .save, s, dd, [data-bag-count], [data-count], .bag li, .bag footer) { font-variant-numeric: lining-nums tabular-nums; }
+:root[data-v="2"] .sizes small { font-size: 0.65rem; }
+:root[data-v="2"] :is(.foot, .kfoot) .big { font-family: "V2 Gelasio", Georgia, serif; font-weight: 400; letter-spacing: 0.1em; }
+
+/* Per design: words set in the headline face outside a heading take its case and spacing too. */
+:root[data-v="2"]:is([data-p="3"], [data-p="15"], [data-p="18"]) :is(.rows b, .facts3 p, .vows p) { font-family: var(--display); font-weight: 400; letter-spacing: -0.01em; }
+:root[data-v="2"]:is([data-p="17"], [data-p="19"]) :is(.tick p, .vows p, .band p, .plate) { text-transform: none; font-weight: 400; letter-spacing: -0.01em; }
+/* Sterling pours silver into its headlines: medium, so the strokes are wide enough to hold it. */
+:root[data-v="2"][data-p="19"] :is(h1, h2, .band p) { font-weight: 500; }
+/* Kinetic: its giant letters hold photographs, so they stay bold capitals in the store's headline face. */
+:root[data-v="2"][data-p="9"] { --display: "V2 Luxe Heavy", "V2 Gelasio", Georgia, serif; }
+:root[data-v="2"][data-p="9"] :is(.hero h1, .ptitle) { font-weight: 700; text-transform: uppercase; letter-spacing: 0; }
+
+:root[data-v="2"] .opts [data-vt] { background: #fff; color: #000; }
