@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Store renovation, eleven directions</title>
+<link rel="stylesheet" href="fonts/index.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+body { background: #f6f4f0; color: #0a0a0a; font: 400 16px/1.55 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; padding: clamp(20px, 4vw, 64px); }
+a { color: inherit; text-decoration: none; }
+::selection { background: #0a0a0a; color: #f6f4f0; }
+:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 4px; }
+.wm { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
+.wm i { width: 8px; height: 8px; background: currentColor; transform: rotate(45deg); }
+.wm b { font: 400 1.25rem/1 Gelasio, Georgia, serif; letter-spacing: 0.42em; margin-right: -0.42em; }
+.wm small { font: 500 0.56rem/1 Inter, sans-serif; letter-spacing: 0.22em; color: #666; }
+header { display: grid; justify-items: start; gap: 36px; margin-bottom: clamp(40px, 6vw, 80px); }
+h1 { font: 400 clamp(2.4rem, 6vw, 5.4rem)/0.98 Gelasio, Georgia, serif; letter-spacing: -0.02em; max-width: 16ch; text-wrap: balance; }
+h1 em { font-style: italic; }
+header p { max-width: 62ch; color: #555; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 3.4vw, 56px) clamp(16px, 2.4vw, 36px); }
+.opt { display: block; }
+.opt .shot { aspect-ratio: 16/10; overflow: hidden; background: #ddd; }
+.opt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 1200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.opt h2 { font: 400 1.9rem/1.1 Gelasio, Georgia, serif; margin: 18px 0 6px; display: flex; align-items: baseline; gap: 12px; }
+.opt h2 span { font: 500 0.72rem/1 Inter, sans-serif; letter-spacing: 0.2em; color: #666; }
+.opt p { color: #555; max-width: 44ch; }
+.sep { grid-column: 1 / -1; font: 500 0.72rem/1 Inter, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #666; padding-top: 22px; border-top: 1px solid rgb(0 0 0 / 0.14); }
+@media (hover: hover) { .opt:hover img { transform: scale(1.04); } }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="wm"><i></i><b>NORAVÉ</b><small>ESTD 2026</small></span>
+  <h1>Store renovation, eleven <em>directions</em></h1>
+  <p>Each one is the same store, with the real pieces, prices and photographs, drawn in a different way. Open one, scroll, tap a piece, try the size buttons and the bag. The black bar inside each page jumps between the eleven and switches light and dark. Look at them on a phone as well as a computer.</p>
+</header>
+<main class="grid">
+  <p class="sep">Fashion house directions</p>
+  <a class="opt" href="1-atelier.html"><div class="shot"><img src="thumbs/1.jpg" alt="Atelier home page"></div><h2><span>1</span>Atelier</h2><p>A quiet magazine. Paper white, a light serif set very large, photographs hung in a staggered spread. Calm and slow.</p></a>
+  <a class="opt" href="2-noir.html"><div class="shot"><img src="thumbs/2.jpg" alt="Noir home page"></div><h2><span>2</span>Noir</h2><p>A dark cinema. Three tall frames open the page and the pieces pass sideways like a film reel.</p></a>
+  <a class="opt" href="3-index.html"><div class="shot"><img src="thumbs/3.jpg" alt="Index home page"></div><h2><span>3</span>Index</h2><p>A catalogue on a ruled grid, pure black and white. Filter the pieces, switch between grid and list, and in the list the photo follows the pointer.</p></a>
+  <a class="opt" href="4-runway.html"><div class="shot"><img src="thumbs/4.jpg" alt="Runway home page"></div><h2><span>4</span>Runway</h2><p>The scroll is the show. One piece fills the screen, its name crosses the photo, and the room flips between paper and ink.</p></a>
+  <a class="opt" href="5-reel.html"><div class="shot"><img src="thumbs/5.jpg" alt="Reel home page"></div><h2><span>5</span>Reel</h2><p>Made for the phone. It opens as stories you tap through, with soft rounded cards, a floating dock and the buy button always in reach.</p></a>
+  <p class="sep">Material and motion directions</p>
+  <a class="opt" href="6-glass.html"><div class="shot"><img src="thumbs/6.jpg" alt="Glass home page"></div><h2><span>6</span>Glass</h2><p>Liquid glass. The photo of the piece becomes the light of the whole room and everything floats on frosted panes. Tap the deck of cards.</p></a>
+  <a class="opt" href="7-porcelain.html"><div class="shot"><img src="thumbs/7.jpg" alt="Porcelain home page"></div><h2><span>7</span>Porcelain</h2><p>Soft to the touch. One matte surface: panels rise out of it, photos sit in wells, and every button presses in.</p></a>
+  <a class="opt" href="8-orbit.html"><div class="shot"><img src="thumbs/8.jpg" alt="Orbit home page"></div><h2><span>8</span>Orbit</h2><p>Depth. The pieces stand in a ring you can take hold of and spin, and each photo leans towards the pointer.</p></a>
+  <a class="opt" href="9-kinetic.html"><div class="shot"><img src="thumbs/9.jpg" alt="Kinetic home page"></div><h2><span>9</span>Kinetic</h2><p>The type is the picture. Photographs live inside giant letters, the names run past in bands, and a row opens when you point at it.</p></a>
+  <p class="sep">Scroll story directions, on the house type</p>
+  <a class="opt" href="10-keynote.html"><div class="shot"><img src="thumbs/10.jpg" alt="Keynote home page"></div><h2><span>10</span>Keynote</h2><p>A launch page for one piece. The photo opens from a small tile to the whole screen as you scroll, the words light up one by one, and the buy bar stays at the top.</p></a>
+  <a class="opt" href="11-chapters.html"><div class="shot"><img src="thumbs/11.jpg" alt="Chapters home page"></div><h2><span>11</span>Chapters</h2><p>A dark film told by the scroll. It opens on a wall of every photograph and flies into one, then each piece gets its own chapter behind a circle of light.</p></a>
+</main>
+</body>
+</html>

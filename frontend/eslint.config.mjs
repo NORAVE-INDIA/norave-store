@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The renovation design options: plain demo pages with their own small libraries, not store code.
+    "public/renovation/**",
   ]),
 ]);
 
