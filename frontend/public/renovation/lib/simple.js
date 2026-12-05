@@ -52,6 +52,9 @@
     facts: (p) => (p.details.length ? `<dl>${p.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value)}</dd></div>`).join("")}</dl>` : ""),
     asks: (p) => p.questions.map((q) => `<details><summary>${esc(q.question)} ${icon.plus}</summary><p>${esc(q.answer)}</p></details>`).join(""),
     thumbs: (p) => { const s = N.shots(p); return s.length > 1 ? `<div class="thumbs" data-thumbs>${s.map((x, i) => `<button aria-pressed="${!i}" aria-label="Photo ${i + 1}" data-shot="${i}">${N.img(x)}</button>`).join("")}</div>` : ""; },
+    // The standard piece page section: photos on one side, everything needed to buy on the other.
+    pd: (p, top = "") => `<section class="pd" data-buy>${S.crumbs(p)}<div class="gal"><div data-main>${N.img(N.shots(p)[0])}</div>${S.thumbs(p)}</div>
+      <div class="kit s">${top}${S.status(p)}<h1>${esc(p.name)}</h1>${S.price(p, true)}${S.save(p)}<p class="desc">${esc(p.description)}</p>${S.sizes(p)}${S.buy(p)}${S.prom()}${S.facts(p)}${S.asks(p)}</div>${S.sbar(p)}</section>`,
     sbar: (p) => `<div class="sbar"><div><b>${esc(p.name)}</b>${S.price(p)}</div>${S.buy(p)}</div>`,
 
     // Wires a view. With a card function it is the list page: search, category, offers and sort redraw the grid at once.
