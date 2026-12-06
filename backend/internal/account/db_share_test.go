@@ -9,7 +9,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
-// Database tests for migration 00040 (share link codes and openings), on the shared Neon dev branch, off unless
+// Database tests for migrations 00040 and 00041 (share link codes and openings), on the shared Neon dev branch, off unless
 // NORAVE_DB_TESTS=1. The functions take a link's id, so a made up one stands for a link Mission Control made; reading a
 // link by its key is walked in the browser with a real link. Openings are read back through Mission Control's login,
 // as 17c will. Codes and openings left behind run out (10 minutes) or are cleared by the hourly job.
@@ -84,11 +84,18 @@ func TestDBShareCodeOpensOnceForItsLink(t *testing.T) {
 	}
 	var seconds int
 	var looks []string
-	if err := r.peer.QueryRow(ctx, `SELECT seconds, looks FROM commerce.share_views WHERE token_hash = $1`, HashToken(tok)).Scan(&seconds, &looks); err != nil {
+	if err := r.peer.QueryRow(ctx, `SELECT seconds, looks FROM commerce.share_views WHERE link_id = $1`, link).Scan(&seconds, &looks); err != nil {
 		t.Fatal(err)
 	}
 	if seconds != 180 || len(looks) != 2 {
 		t.Errorf("at most a minute a call, each look once: %d %v", seconds, looks)
+	}
+	// Mission Control reads the openings, never a code waiting to be typed or a viewer's key (00041).
+	for _, q := range []string{`SELECT count(*) FROM commerce.share_codes`, `SELECT count(token_hash) FROM commerce.share_views`} {
+		var n int
+		if err := r.peer.QueryRow(ctx, q).Scan(&n); err == nil {
+			t.Errorf("Mission Control could read %q", q)
+		}
 	}
 }
 
