@@ -90,6 +90,7 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
 
   return (
     <form
+      method="post"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
