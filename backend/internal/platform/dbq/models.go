@@ -192,6 +192,15 @@ type CatalogPublicProductsV1 struct {
 	SellState   *string            `json:"sell_state"`
 }
 
+type CatalogPublicShareLinksV1 struct {
+	ID           pgtype.UUID        `json:"id"`
+	KeyHash      []byte             `json:"key_hash"`
+	Kind         *string            `json:"kind"`
+	CollectionID pgtype.UUID        `json:"collection_id"`
+	Gate         *bool              `json:"gate"`
+	EndsAt       pgtype.Timestamptz `json:"ends_at"`
+}
+
 type CatalogPublicTrendingV1 struct {
 	ProductID pgtype.UUID `json:"product_id"`
 	Position  *int32      `json:"position"`
@@ -562,6 +571,26 @@ type CommerceSavedPiece struct {
 	CustomerID pgtype.UUID        `json:"customer_id"`
 	ProductID  pgtype.UUID        `json:"product_id"`
 	SavedAt    pgtype.Timestamptz `json:"saved_at"`
+}
+
+type CommerceShareCode struct {
+	SecretHash []byte             `json:"secret_hash"`
+	LinkID     pgtype.UUID        `json:"link_id"`
+	Email      interface{}        `json:"email"`
+	CodeHash   []byte             `json:"code_hash"`
+	Tries      int16              `json:"tries"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+}
+
+type CommerceShareView struct {
+	ID         pgtype.UUID        `json:"id"`
+	LinkID     pgtype.UUID        `json:"link_id"`
+	TokenHash  []byte             `json:"token_hash"`
+	Email      interface{}        `json:"email"`
+	OpenedAt   pgtype.Timestamptz `json:"opened_at"`
+	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
+	Seconds    int32              `json:"seconds"`
+	Looks      []string           `json:"looks"`
 }
 
 type CommerceShopperSession struct {

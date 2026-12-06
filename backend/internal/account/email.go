@@ -143,13 +143,18 @@ func (s *Service) CodeStart(ctx context.Context, rawEmail, next, network string)
 // the notification. Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and
 // subtext grey #7a7a7a.
 func codeMail(to, code string) Mail {
+	return codeMailWith(to, code, "Here is your code to continue.", "If you did not ask for this code, there is nothing you need to do. No one can sign in without it.")
+}
+
+// codeMailWith is the code email in the house look: lede says what the code is for, safe why ignoring it is safe.
+func codeMailWith(to, code, lede, safe string) Mail {
 	subject := "Your NORAVÉ code: " + code
 	text := "◆\nNORAVÉ\n\n" +
 		"Good to see you.\n\n" +
-		"Here is your code to continue:\n\n" +
+		lede + "\n\n" +
 		"    " + code + "\n\n" +
 		"Enter it on the page you came from. It is for you alone, works once, and stays valid for ten minutes.\n\n" +
-		"If you did not ask for this code, there is nothing you need to do. No one can sign in without it.\n\n" +
+		safe + "\n\n" +
 		"With warm regards,\n" +
 		"NORAVÉ\n" +
 		"The House of Western Couture\n"
@@ -165,10 +170,10 @@ func codeMail(to, code string) Mail {
 		`<p style="margin:0 0 40px;padding-left:0.42em;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVÉ</p>` +
 		`<div style="border-top:1px solid #000000;width:32px;margin:0 auto 40px"></div>` +
 		`<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">Good to see you.</p>` +
-		`<p style="margin:0 0 28px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">Here is your code to continue.</p>` +
+		`<p style="margin:0 0 28px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">` + html.EscapeString(lede) + `</p>` +
 		`<p style="margin:0 0 28px;` + sans + `font-size:34px;font-weight:300;letter-spacing:0.32em;font-variant-numeric:lining-nums tabular-nums;text-align:center">` + c + `</p>` +
 		`<p style="margin:0 0 12px;` + sans + `font-size:14px;line-height:1.7;color:#000000;text-align:center">Enter it on the page you came from. It is for you alone, works once, and stays valid for ten minutes.</p>` +
-		`<p style="margin:0 0 48px;` + sans + `font-size:13px;line-height:1.7;color:#7a7a7a;text-align:center">If you did not ask for this code, there is nothing you need to do. No one can sign in without it.</p>` +
+		`<p style="margin:0 0 48px;` + sans + `font-size:13px;line-height:1.7;color:#7a7a7a;text-align:center">` + html.EscapeString(safe) + `</p>` +
 		`<div style="border-top:1px solid #e5e5e5;margin:0 0 24px"></div>` +
 		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVÉ, The House of Western Couture</p>` +
 		`</div></body></html>`

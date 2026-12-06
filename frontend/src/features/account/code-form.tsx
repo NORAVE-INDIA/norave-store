@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 
-import { sendAccount } from "./send";
+import { type SendResult, sendAccount } from "./send";
 
 /** How a code sign in ended: where to go, whether the account is new, and whether it has a password. */
 export type CodeDone = { next: string; isNew: boolean; hasPassword: boolean };
@@ -20,7 +20,10 @@ type Props = {
   email: string;
   /** Sends another code (the page knows whether it is a sign in or a confirm). */
   resend: () => Promise<{ ok: true } | { ok: false; message: string }>;
-  onDone: (done: CodeDone) => void;
+  onDone?: (done: CodeDone) => void;
+  /** Checks the code somewhere else than sign in (a share link, Phase 17b); onChecked follows when it passes. */
+  checkWith?: (code: string) => Promise<SendResult>;
+  onChecked?: () => void;
   /** Back to typing another email; left out where the email cannot change (the account page). */
   onOtherEmail?: () => void;
   /** Seconds before Send a new code works (tests use a shorter wait). */
@@ -31,7 +34,7 @@ type Props = {
  * The six digit code: one field the phone can fill from the email (one-time-code), checked as soon as six digits are
  * in. A wrong code can be tried again; a code that ran out offers a new one.
  */
-export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RESEND_AFTER }: Props) {
+export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RESEND_AFTER, checkWith, onChecked }: Props) {
   const [code, setCode] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -53,11 +56,15 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
     setPending(true);
     setError("");
     setNotice("");
-    const res = await sendAccount("POST", "/api/account/email/finish", { code: value });
+    const res = checkWith ? await checkWith(value) : await sendAccount("POST", "/api/account/email/finish", { code: value });
     busy.current = false;
     setPending(false);
     if (!res.ok) {
       setError(res.message);
+      return;
+    }
+    if (checkWith) {
+      onChecked?.();
       return;
     }
     const done = doneSchema.safeParse(res.body);
@@ -65,7 +72,7 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
       setError("Something went wrong on our side. Please try again.");
       return;
     }
-    onDone({ next: done.data.next, isNew: done.data.is_new, hasPassword: done.data.has_password });
+    onDone?.({ next: done.data.next, isNew: done.data.is_new, hasPassword: done.data.has_password });
   };
 
   const again = async () => {
