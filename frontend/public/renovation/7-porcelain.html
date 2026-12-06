@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Direction 7, Porcelain</title>
+<link rel="stylesheet" href="fonts/7-porcelain.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Porcelain: soft surfaces. The whole store is one piece of matte porcelain: panels rise out of it, photographs sit in
+   wells pressed into it, and every button goes in under the finger. No lines, no boxes, only light and shadow. */
+:root { --bg: #e8e6e1; --ink: #161616; --mute: #615f5a; --hi: #ffffff; --lo: #c2bfb8; --line: rgb(0 0 0 / 0.08);
+  --display: "Cormorant Garamond", Georgia, serif; --body: Manrope, system-ui, sans-serif; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(16px, 3vw, 48px); --r: 36px; --k-r: 20px;
+  --up: 10px 10px 26px var(--lo), -10px -10px 26px var(--hi); --up-s: 5px 5px 12px var(--lo), -5px -5px 12px var(--hi); --dn: inset 6px 6px 14px var(--lo), inset -6px -6px 14px var(--hi); }
+[data-theme="dark"] { --bg: #1d1d20; --ink: #f1efea; --mute: #a5a39e; --hi: #2a2a2e; --lo: #0e0e10; --line: rgb(255 255 255 / 0.07); }
+.lab { font: 600 0.66rem/1.2 var(--body); letter-spacing: 0.18em; text-transform: uppercase; }
+.up { background: var(--bg); box-shadow: var(--up); border-radius: var(--r); }
+.dn { background: var(--bg); box-shadow: var(--dn); border-radius: var(--r); }
+.key { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; padding: 0 28px; border-radius: 999px; background: var(--bg); box-shadow: var(--up-s); transition: box-shadow 220ms ease, transform 160ms var(--e); }
+.key:active { box-shadow: var(--dn); }
+
+.top { position: sticky; top: 12px; z-index: 40; margin: 12px auto 0; width: min(1080px, calc(100% - 28px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 72px; padding: 0 28px; border-radius: 999px; }
+.top .r { justify-self: end; }
+
+.hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(36px, 5vw, 70px) calc(var(--pad) + 12px) 40px; min-height: calc(100svh - 96px); }
+.hero h1 { font: 500 clamp(3rem, 6.8vw, 7rem)/0.92 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
+.hero h1 em { font-style: italic; }
+.hero p { color: var(--mute); max-width: 34ch; margin: 26px 0 32px; font-size: 1.05rem; }
+.well { padding: 14px; justify-self: center; width: min(100%, 470px); }
+.well .ph { aspect-ratio: 4/5; border-radius: 24px; overflow: hidden; position: relative; background: var(--lo); }
+.well .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pick { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 6px 4px; }
+.pick b { font: 500 1.35rem/1.1 var(--display); display: block; }
+.pick span { color: var(--mute); font-size: 0.88rem; }
+.seg { position: relative; display: flex; gap: 8px; padding: 6px; border-radius: 999px; flex: none; }
+.seg i { position: absolute; left: 6px; top: 6px; width: 46px; height: 46px; border-radius: 50%; background: var(--bg); box-shadow: var(--up-s); }
+.seg button { position: relative; width: 46px; height: 46px; border-radius: 50%; padding: 6px; }
+.seg button img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; opacity: 0.55; transition: opacity 300ms ease; }
+.seg button[aria-pressed="true"] img { opacity: 1; }
+
+.pieces { padding: clamp(60px, 8vw, 120px) var(--pad) 0; }
+.pieces > h2 { font: italic 500 clamp(2.5rem, 4.8vw, 4.4rem)/1 var(--display); margin: 0 12px 40px; display: flex; align-items: baseline; gap: 14px; }
+.pieces > h2 span { font: 500 0.9rem/1 var(--body); color: var(--mute); font-style: normal; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(18px, 2.6vw, 38px); }
+.card { display: block; padding: 14px 14px 24px; transition: box-shadow 300ms ease, transform 500ms var(--e); }
+.card .ph { aspect-ratio: 4/5; border-radius: 24px; overflow: hidden; position: relative; }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; transition: opacity 600ms ease; }
+.card .ph .alt { position: absolute; inset: 0; opacity: 0; }
+.card h3 { font: 500 1.5rem/1.1 var(--display); margin: 18px 10px 6px; }
+.card p { display: flex; justify-content: space-between; gap: 12px; margin: 0 10px; font-size: 0.92rem; color: var(--mute); align-items: baseline; }
+.card p .price { color: var(--ink); font-weight: 500; }
+@media (hover: hover) { .card:hover { transform: translateY(-5px); box-shadow: 18px 18px 40px var(--lo), -18px -18px 40px var(--hi); } .card:hover .ph .alt { opacity: 1; } }
+.card:active { box-shadow: var(--dn); transform: none; }
+.vows { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(18px, 2.6vw, 38px); padding: clamp(60px, 8vw, 120px) var(--pad); }
+.vows p { padding: 34px 30px 60px; font: 500 clamp(1.4rem, 2.3vw, 2.1rem)/1.1 var(--display); border-radius: 28px; }
+.vows p::before { content: ""; display: block; width: 8px; height: 8px; background: var(--ink); transform: rotate(45deg); margin: 2px 0 26px 2px; }
+.wrapfoot { margin: 0 var(--pad) 90px; }
+
+.pdp { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(18px, 2.6vw, 38px); padding: 36px var(--pad) 20px; align-items: start; }
+.pdp .well { position: sticky; top: 104px; width: 100%; }
+.pdp .well .ph { aspect-ratio: auto; height: calc(100svh - 170px); min-height: 440px; }
+.thumbs { display: flex; gap: 10px; padding: 14px 4px 2px; }
+.thumbs button { width: 54px; aspect-ratio: 1; border-radius: 16px; padding: 5px; background: var(--bg); box-shadow: var(--up-s); transition: box-shadow 220ms ease; }
+.thumbs button[aria-pressed="true"] { box-shadow: var(--dn); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; border-radius: 11px; }
+.panel { padding: clamp(26px, 4vw, 56px); }
+.kit h1 { font-weight: 500; }
+.kit .sizes { gap: 12px; margin-bottom: 22px; }
+.kit .sizes button { border: 0; background: var(--bg); box-shadow: var(--up-s); font-weight: 500; }
+.kit .sizes button[aria-checked="true"] { background: var(--bg); color: var(--ink); box-shadow: var(--dn), inset 0 0 0 1.5px var(--ink); font-weight: 600; }
+.kit .sizes button[aria-checked="true"] small { opacity: 1; color: var(--mute); }
+.kit .buy { border: 0; border-radius: 999px; box-shadow: 8px 8px 20px var(--lo), -8px -8px 20px var(--hi); }
+.kit .buy:active { box-shadow: var(--up-s); }
+.kit .buy:disabled { background: var(--bg); box-shadow: var(--dn); }
+.more { padding: 50px var(--pad) 0; }
+.more h2 { font: italic 500 2.7rem/1 var(--display); margin: 0 12px 32px; }
+
+@media (max-width: 860px) {
+  :root { --up: 7px 7px 18px var(--lo), -7px -7px 18px var(--hi); --r: 28px; }
+  .top { height: 62px; padding: 0 20px; }
+  .hero { grid-template-columns: 1fr; min-height: 0; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card { padding: 8px 8px 16px; --r: 24px; }
+  .card .ph { border-radius: 17px; }
+  .card h3 { font-size: 1.2rem; margin: 12px 6px 4px; }
+  .card p { margin: 0 6px; flex-direction: column; gap: 2px; }
+  .vows { grid-template-columns: 1fr; }
+  .vows p { padding-bottom: 34px; }
+  .pdp { grid-template-columns: 1fr; padding-top: 28px; }
+  .pdp .well { position: static; }
+  .pdp .well .ph { height: auto; aspect-ratio: 4/5; min-height: 0; }
+}
+</style>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, E = [0.22, 1, 0.36, 1];
+
+const header = () => N.header().replace('class="top"', 'class="top up"');
+const card = (p) => `<a class="card up" href="#/p/${p.slug}">
+  <div class="ph" style="view-transition-name:p-${p.slug}">${N.img(p.images[0], 'loading="lazy"')}${p.hover ? N.img(p.hover, 'class="alt" loading="lazy"') : ""}</div>
+  <h3>${esc(p.name)}</h3><p><span class="lab">${N.tag(p)}</span><span>${N.price(p)}</span></p>
+</a>`;
+const rise = (root, sel) => root.querySelectorAll(sel).forEach((el) => {
+  el.style.opacity = 0;
+  N.keep(M.inView(el, () => { M.animate(el, { opacity: [0, 1], y: [30, 0], scale: [0.97, 1] }, { type: "spring", duration: 0.9, bounce: 0.2 }); }, { amount: 0.12 }));
+});
+
+function home(root) {
+  const picks = products.slice(0, 4);
+  root.innerHTML = `${header()}
+  <main>
+    <section class="hero">
+      <div>
+        <h1 aria-label="${esc(D.home.headline)}">${N.words(D.home.headline).replace(/<span>([^<]+)<\/span><\/span>$/, "<span><em>$1</em></span></span>")}</h1>
+        <p>${esc(D.home.body)}</p>
+        <a class="key press lab" href="#/" data-down>View the pieces ${icon.arrow}</a>
+      </div>
+      <div class="well dn">
+        <a class="ph" href="#/p/${picks[0].slug}" style="display:block">${picks.map((p, i) => N.img(p.images[0], `style="opacity:${i ? 0 : 1}"`)).join("")}</a>
+        <div class="pick"><div><b></b><span></span></div>
+          <div class="seg dn" role="group" aria-label="Featured piece"><i></i>${picks.map((p, i) => `<button aria-pressed="${!i}" aria-label="${esc(p.name)}" data-pick="${i}">${N.img(p.images[0])}</button>`).join("")}</div>
+        </div>
+      </div>
+    </section>
+    <section class="pieces" id="pieces"><h2>The pieces <span>${products.length}</span></h2><div class="grid">${products.map(card).join("")}</div></section>
+    <section class="vows"><p class="dn">Free delivery on every order</p><p class="dn">One free size exchange</p><p class="dn">Refundable until dispatch</p></section>
+  </main><div class="wrapfoot up">${N.footer()}</div>`;
+  root.querySelector("[data-down]").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); });
+
+  // The selector: the raised bead slides to the piece you choose and the photograph in the well changes with it.
+  const well = root.querySelector(".well"), imgs = [...well.querySelectorAll(".ph img")], bead = well.querySelector(".seg i"), btns = [...well.querySelectorAll("[data-pick]")];
+  const name = well.querySelector(".pick b"), sub = well.querySelector(".pick span"), link = well.querySelector(".ph");
+  const pick = (k, move) => {
+    const p = picks[k];
+    btns.forEach((b, j) => b.setAttribute("aria-pressed", j === k));
+    imgs.forEach((im, j) => (N.reduce || !move ? (im.style.opacity = j === k ? 1 : 0) : M.animate(im, { opacity: j === k ? 1 : 0, scale: j === k ? [1.06, 1] : 1 }, { duration: 0.7, ease: E })));
+    name.textContent = p.name; sub.textContent = `${N.rupee(p.price)} · ${N.tag(p)}`; link.href = `#/p/${p.slug}`;
+    N.reduce || !move ? (bead.style.transform = `translateX(${k * 54}px)`) : M.animate(bead, { x: k * 54 }, { type: "spring", duration: 0.55, bounce: 0.3 });
+  };
+  pick(0, false);
+  well.querySelector(".seg").addEventListener("click", (e) => { const b = e.target.closest("[data-pick]"); if (b) pick(+b.dataset.pick, true); });
+
+  if (N.reduce) return;
+  M.animate(".hero .w > span", { y: ["105%", "0%"] }, { duration: 1.1, ease: E, delay: M.stagger(0.08, { startDelay: 0.1 }) });
+  M.animate(".hero p, .hero .key", { opacity: [0, 1], y: [16, 0] }, { duration: 0.9, ease: E, delay: M.stagger(0.1, { startDelay: 0.6 }) });
+  M.animate(".well", { opacity: [0, 1], scale: [0.94, 1] }, { type: "spring", duration: 1.1, bounce: 0.2, delay: 0.2 });
+  rise(root, ".card, .vows p");
+}
+
+function product(root, p) {
+  const shots = N.shots(p);
+  root.innerHTML = `${header()}
+  <main>
+    <section class="pdp">
+      <div class="well dn">
+        <div class="ph" style="view-transition-name:p-${p.slug}">${N.img(shots[0])}</div>
+        ${shots.length > 1 ? `<div class="thumbs">${shots.map((s, i) => `<button aria-pressed="${!i}" aria-label="Photo ${i + 1}" data-shot="${i}">${N.img(s)}</button>`).join("")}</div>` : ""}
+      </div>
+      <div class="panel up">${N.info(p)}</div>
+    </section>
+    <section class="more"><h2>More pieces</h2><div class="grid">${N.others(p).map(card).join("")}</div></section>
+  </main><div class="wrapfoot up" style="margin-top:38px">${N.footer()}</div>`;
+  const main = root.querySelector(".well .ph img");
+  root.querySelector(".thumbs")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const s = shots[+b.dataset.shot];
+    root.querySelectorAll(".thumbs button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    main.src = s.src; main.alt = s.alt;
+    if (!N.reduce) M.animate(main, { opacity: [0.3, 1], scale: [1.05, 1] }, { duration: 0.6, ease: E });
+  });
+  if (N.reduce) return;
+  M.animate(".panel", { opacity: [0, 1], y: [40, 0] }, { type: "spring", duration: 0.9, bounce: 0.2, delay: 0.05 });
+  M.animate(".kit > *", { opacity: [0, 1], y: [14, 0] }, { duration: 0.7, ease: E, delay: M.stagger(0.05, { startDelay: 0.25 }) });
+  rise(root, ".more .card");
+}
+
+N.start({ home, product });
+</script>
+</body>
+</html>

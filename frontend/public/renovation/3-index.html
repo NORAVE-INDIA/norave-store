@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Direction 3, Index</title>
+<link rel="stylesheet" href="fonts/3-index.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Index: a catalogue on a ruled grid. Pure black and white, one tight sans set very large, hairlines instead of boxes.
+   Fast and exact: a grid or a list, and in the list the photograph follows the pointer. */
+:root { --bg: #fff; --ink: #000; --mute: #666; --line: #000; --display: Inter, system-ui, sans-serif; --body: Inter, system-ui, sans-serif; --e: cubic-bezier(0.23, 1, 0.32, 1); --pad: clamp(14px, 1.5vw, 22px); --h: 64px; }
+[data-theme="dark"] { --bg: #000; --ink: #fff; --mute: #a0a0a0; --line: #fff; }
+body { font-size: 0.92rem; }
+.lab { font: 500 0.66rem/1.2 var(--body); letter-spacing: 0.14em; text-transform: uppercase; }
+.ph { overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, var(--bg)); position: relative; }
+.ph img { width: 100%; height: 100%; object-fit: cover; }
+
+.top { position: sticky; top: 0; z-index: 40; display: flex; height: var(--h); background: var(--bg); border-bottom: 1px solid var(--line); }
+.top > * { display: flex; align-items: center; gap: 8px; padding: 0 var(--pad); border-right: 1px solid var(--line); min-width: 64px; justify-content: center; transition: background 150ms ease, color 150ms ease; }
+.top > :first-child { flex: 1; justify-content: flex-start; }
+.top > :last-child { border-right: 0; }
+.top .wm b { font-size: 1.05rem; }
+@media (hover: hover) { .top > a:not(:first-child):hover, .top > button:hover { background: var(--ink); color: var(--bg); } }
+
+.hero { padding: clamp(40px, 7vw, 110px) var(--pad) var(--pad); }
+.hero h1 { font: 600 clamp(3rem, 10.6vw, 11.5rem)/0.88 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
+.hero p { max-width: 36ch; margin-top: clamp(28px, 4vw, 56px); font-size: 1rem; }
+
+.tools { position: sticky; top: var(--h); z-index: 30; display: flex; justify-content: space-between; background: var(--bg); border-block: 1px solid var(--line); margin-top: var(--pad); }
+.tools div { display: flex; overflow-x: auto; scrollbar-width: none; }
+.tools button { height: 48px; padding: 0 var(--pad); display: flex; align-items: center; gap: 8px; border-right: 1px solid var(--line); white-space: nowrap; transition: background 150ms ease, color 150ms ease; }
+.tools div:last-child button { border-right: 0; border-left: 1px solid var(--line); }
+.tools button sup { font-size: 0.62rem; color: var(--mute); }
+.tools button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.tools button[aria-pressed="true"] sup { color: inherit; }
+
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+.cell { display: block; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.cell:nth-child(4n) { border-right: 0; }
+.cell .ph { aspect-ratio: 4/5; }
+.cell .ph .alt { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease; }
+.cell .meta { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px var(--pad) 16px; transition: background 150ms ease, color 150ms ease; }
+.cell .meta b { font-weight: 500; }
+.cell .meta small { grid-column: 1 / -1; color: var(--mute); }
+@media (hover: hover) { .cell:hover .meta { background: var(--ink); color: var(--bg); } .cell:hover .meta small, .cell:hover .meta s { color: inherit; opacity: 0.7; } .cell:hover .ph .alt { opacity: 1; } }
+
+.rows a { display: grid; grid-template-columns: 1fr 180px 150px; gap: 24px; align-items: baseline; padding: 14px var(--pad) 18px; border-bottom: 1px solid var(--line); transition: opacity 200ms ease; }
+.rows b { font: 600 clamp(1.7rem, 5.4vw, 5.2rem)/1 var(--display); letter-spacing: -0.04em; transition: transform 400ms var(--e); display: flex; align-items: center; gap: 16px; }
+.rows b img { display: none; width: 44px; aspect-ratio: 4/5; object-fit: cover; flex: none; }
+.rows span:last-child { text-align: right; font-size: 1rem; }
+@media (hover: hover) { .rows:hover a:not(:hover) { opacity: 0.22; } .rows a:hover b { transform: translateX(18px); } }
+.peek { position: fixed; top: 0; left: 0; width: 270px; aspect-ratio: 4/5; overflow: hidden; pointer-events: none; z-index: 35; opacity: 0; transition: opacity 180ms ease; will-change: transform; }
+.peek img { width: 100%; height: 100%; object-fit: cover; }
+
+.facts3 { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.facts3 p { padding: var(--pad) var(--pad) clamp(48px, 7vw, 110px); border-right: 1px solid var(--line); font: 500 clamp(1.2rem, 2.2vw, 2rem)/1.1 var(--display); letter-spacing: -0.03em; }
+.facts3 p:last-child { border-right: 0; }
+.facts3 p::before { content: ""; display: block; width: 7px; height: 7px; background: var(--ink); transform: rotate(45deg); margin: 4px 0 28px 2px; }
+
+.foot { overflow: hidden; }
+.foot .cols4 { display: grid; grid-template-columns: 2fr repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.foot .cols4 > * { padding: var(--pad) var(--pad) 48px; border-right: 1px solid var(--line); }
+.foot .cols4 > :last-child { border-right: 0; }
+.foot h4 { margin-bottom: 18px; color: var(--mute); }
+.foot ul { padding: 0; list-style: none; }
+.foot li a { display: inline-flex; min-height: 32px; align-items: center; }
+.foot .note { max-width: 34ch; font-size: 1rem; }
+.foot .big { font: 400 clamp(3rem, 15.4vw, 17.5rem)/0.82 Gelasio, Georgia, serif; letter-spacing: 0.1em; margin-right: -0.1em; padding: 48px 0 100px; text-align: center; white-space: nowrap; overflow: hidden; }
+
+/* Product */
+.pdp { display: grid; grid-template-columns: 1fr 1.45fr 1fr; border-bottom: 1px solid var(--line); }
+.side { position: sticky; top: var(--h); align-self: start; min-height: calc(100svh - var(--h)); padding: var(--pad); display: flex; flex-direction: column; }
+.side.l { justify-content: space-between; gap: 48px; }
+.shots { border-inline: 1px solid var(--line); }
+.shots .ph { aspect-ratio: 4/5; }
+.shots .ph + .ph { border-top: 1px solid var(--line); }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 20px; }
+.side h1 { font: 600 clamp(2.2rem, 3.6vw, 3.8rem)/0.92 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
+.side .desc { font-size: 1rem; max-width: 38ch; margin-bottom: 20px; }
+.side dl div { display: flex; justify-content: space-between; gap: 24px; padding: 10px 0; border-top: 1px solid var(--line); }
+.side dt { color: var(--mute); }
+.side .pr { font: 500 2rem/1 var(--display); letter-spacing: -0.03em; margin: 10px 0 28px; }
+.side .pr s { font-size: 1rem; }
+.side .tag { color: var(--mute); }
+.sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); border: 1px solid var(--line); margin-bottom: -1px; }
+.sizes button { height: 56px; display: grid; place-content: center; border-right: 1px solid var(--line); transition: background 150ms ease, color 150ms ease; }
+.sizes button:last-child { border-right: 0; }
+.sizes button small { font-size: 0.6rem; color: var(--mute); }
+.sizes button[aria-checked="true"] { background: var(--ink); color: var(--bg); }
+.sizes button[aria-checked="true"] small { color: inherit; }
+.sizes button:disabled { color: var(--mute); text-decoration: line-through; cursor: not-allowed; }
+.buy { width: 100%; height: 64px; background: var(--ink); color: var(--bg); border: 1px solid var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); transition: background 150ms ease, color 150ms ease, transform 160ms var(--e); }
+@media (hover: hover) { .buy:not(:disabled):hover { background: var(--bg); color: var(--ink); } }
+.buy:disabled { background: var(--bg); color: var(--ink); cursor: default; justify-content: flex-start; gap: 10px; }
+.side .facts { color: var(--mute); margin: 14px 0 28px; }
+.side details { border-top: 1px solid var(--line); }
+.side details:last-of-type { border-bottom: 1px solid var(--line); }
+.side summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 50px; cursor: pointer; }
+.side summary::-webkit-details-marker { display: none; }
+.side summary svg { transition: transform 250ms var(--e); }
+.side details[open] summary svg { transform: rotate(45deg); }
+.side details p { color: var(--mute); padding-bottom: 16px; max-width: 44ch; }
+.more h2 { padding: var(--pad); font: 600 clamp(2rem, 5vw, 4.6rem)/0.9 var(--display); letter-spacing: -0.04em; border-bottom: 1px solid var(--line); }
+
+@media (max-width: 800px) {
+  .top > a:not(:first-child) { display: none; }
+  .tools { top: var(--h); }
+  .grid { grid-template-columns: repeat(2, 1fr); }
+  .cell:nth-child(4n) { border-right: 1px solid var(--line); }
+  .cell:nth-child(2n) { border-right: 0; }
+  .cell .meta { grid-template-columns: 1fr; }
+  .rows a { grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  .rows b { font-size: 1.5rem; letter-spacing: -0.03em; grid-row: span 2; }
+  .rows b img { display: block; }
+  .rows span:last-child { font-size: 0.92rem; }
+  .facts3 { grid-template-columns: 1fr; }
+  .facts3 p { border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 36px; }
+  .facts3 p:last-child { border-bottom: 0; }
+  .foot .cols4 { grid-template-columns: 1fr 1fr; }
+  .foot .cols4 > * { border-bottom: 1px solid var(--line); }
+  .foot .note { grid-column: 1 / -1; border-right: 0; }
+  .pdp { grid-template-columns: 1fr; }
+  .shots { order: -1; border: 0; border-bottom: 1px solid var(--line); display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .shots .ph { flex: 0 0 100%; scroll-snap-align: start; }
+  .shots .ph + .ph { border-top: 0; border-left: 1px solid var(--line); }
+  .side { position: static; min-height: 0; }
+  .side.l { border-bottom: 1px solid var(--line); gap: 28px; }
+}
+</style>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, E = [0.23, 1, 0.32, 1];
+const rowsIcon = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+let view = "grid", filter = "All";
+
+const header = () => `<header class="top">
+  <div>${N.wordmark()}</div>
+  <a class="lab" href="#/">Pieces</a>${D.nav.map((n) => `<a class="lab" href="#/">${esc(n.label)}</a>`).join("")}
+  <button class="lab" data-bag-open aria-label="Open your bag">${icon.bag} Bag <span data-bag-count>${N.bag.length}</span></button>
+</header>`;
+
+const cell = (p) => `<a class="cell" href="#/p/${p.slug}">
+  <div class="ph" style="view-transition-name:p-${p.slug}">${N.img(p.images[0], 'loading="lazy"')}${p.hover ? N.img(p.hover, 'class="alt" loading="lazy"') : ""}</div>
+  <div class="meta"><b>${esc(p.name)}</b><span>${N.price(p)}</span><small class="lab">${N.tag(p)}</small></div>
+</a>`;
+const row = (p) => `<a href="#/p/${p.slug}" data-peek="${p.images[0].src}"><b>${N.img(p.images[0], 'loading="lazy"')}${esc(p.name)}</b><span class="lab">${N.tag(p)}</span><span>${N.price(p)}</span></a>`;
+
+const footer = () => `<footer class="foot">
+  <div class="cols4">
+    <p class="note">${esc(D.footer.note)}</p>
+    ${D.footer.columns.map((c) => `<div><h4 class="lab">${esc(c.title)}</h4><ul>${c.links.map((l) => `<li><a href="#/">${esc(l.label)}</a></li>`).join("")}</ul></div>`).join("")}
+  </div>
+  <p class="big" aria-hidden="true">${D.brand}</p>
+</footer>`;
+
+function home(root) {
+  const kinds = ["All", ...new Set(products.map(N.tag))];
+  const count = (k) => (k === "All" ? products.length : products.filter((p) => N.tag(p) === k).length);
+  root.innerHTML = `${header()}
+  <main>
+    <section class="hero">
+      <h1 aria-label="${esc(D.home.headline)}">${N.words(D.home.headline)}</h1>
+      <p>${esc(D.home.body)}</p>
+    </section>
+    <div class="tools">
+      <div role="group" aria-label="Show">${kinds.map((k) => `<button class="lab" data-filter="${k}" aria-pressed="${k === filter}">${k}<sup>${count(k)}</sup></button>`).join("")}</div>
+      <div role="group" aria-label="Layout">
+        <button class="lab" data-view="grid" aria-pressed="${view === "grid"}">${icon.grid} Grid</button>
+        <button class="lab" data-view="rows" aria-pressed="${view === "rows"}">${rowsIcon} List</button>
+      </div>
+    </div>
+    <section id="list"></section>
+    <section class="facts3"><p>Free delivery on every order</p><p>One free size exchange</p><p>Refundable until dispatch</p></section>
+  </main>${footer()}
+  <div class="peek" aria-hidden="true"><img alt=""></div>`;
+
+  const list = root.querySelector("#list"), peek = root.querySelector(".peek"), peekImg = peek.querySelector("img");
+  const draw = (animate) => {
+    const shown = products.filter((p) => filter === "All" || N.tag(p) === filter);
+    list.className = view;
+    list.innerHTML = shown.map(view === "grid" ? cell : row).join("");
+    peek.style.opacity = 0;
+    if (animate && !N.reduce) M.animate(list.children, { opacity: [0, 1], y: [10, 0] }, { duration: 0.45, ease: E, delay: M.stagger(0.035) });
+  };
+  draw(false);
+  root.querySelector(".tools").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.filter) filter = b.dataset.filter; else view = b.dataset.view;
+    b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    draw(true);
+  });
+
+  // In the list, the photograph of the piece under the pointer follows it, a little behind.
+  let tx = 0, ty = 0, x = 0, y = 0, live = true;
+  list.addEventListener("pointermove", (e) => {
+    const a = e.target.closest("[data-peek]");
+    if (!a || e.pointerType !== "mouse") { peek.style.opacity = 0; return; }
+    if (!peekImg.src.endsWith(a.dataset.peek)) peekImg.src = a.dataset.peek;
+    peek.style.opacity = 1; tx = e.clientX + 28; ty = e.clientY - 170;
+  });
+  list.addEventListener("pointerleave", () => (peek.style.opacity = 0));
+  const loop = () => { if (!live) return; x += (tx - x) * 0.14; y += (ty - y) * 0.14; peek.style.transform = `translate(${x}px, ${y}px) rotate(${(tx - x) * 0.02}deg)`; requestAnimationFrame(loop); };
+  loop(); N.keep(() => (live = false));
+
+  if (N.reduce) return;
+  M.animate(".hero .w > span", { y: ["105%", "0%"] }, { duration: 0.9, ease: E, delay: M.stagger(0.05) });
+  M.animate(".hero p", { opacity: [0, 1] }, { duration: 0.6, delay: 0.5 });
+  M.animate(list.children, { opacity: [0, 1], y: [14, 0] }, { duration: 0.6, ease: E, delay: M.stagger(0.04, { startDelay: 0.45 }) });
+}
+
+function product(root, p) {
+  const shots = [...p.images, ...(p.hover && !p.images.some((i) => i.src === p.hover.src) ? [p.hover] : [])];
+  root.innerHTML = `${header()}
+  <main>
+    <section class="pdp">
+      <div class="side l">
+        <div><a class="back lab" href="#/">${icon.back} All pieces</a><h1>${esc(p.name)}</h1></div>
+        <div><p class="desc">${esc(p.description)}</p>
+          ${p.details.length ? `<dl>${p.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value)}</dd></div>`).join("")}</dl>` : ""}</div>
+      </div>
+      <div class="shots">${shots.map((s, i) => `<div class="ph" ${i ? "" : `style="view-transition-name:p-${p.slug}"`}>${N.img(s)}</div>`).join("")}</div>
+      <div class="side r" data-buy>
+        <p class="lab tag">${N.tag(p)}</p>
+        <p class="pr">${N.price(p)}</p>
+        ${N.sizes(p)}
+        <button class="buy press lab" data-act="${p.slug}"><span>${N.cta(p)}</span>${N.ctaIcon(p)}</button>
+        <p class="facts">Free delivery on every order. One free size exchange.</p>
+        ${p.questions.map((q) => `<details><summary>${esc(q.question)} ${icon.plus}</summary><p>${esc(q.answer)}</p></details>`).join("")}
+      </div>
+    </section>
+    <section class="more"><h2>More pieces</h2><div class="grid">${N.others(p, 4).map(cell).join("")}</div></section>
+  </main>${footer()}`;
+  if (N.reduce) return;
+  M.animate(".side > *", { opacity: [0, 1], y: [12, 0] }, { duration: 0.5, ease: E, delay: M.stagger(0.05, { startDelay: 0.1 }) });
+}
+
+N.start({ home, product });
+</script>
+</body>
+</html>

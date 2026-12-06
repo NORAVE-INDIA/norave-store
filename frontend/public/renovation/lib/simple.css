@@ -1,0 +1,109 @@
+/* Simple UI group (designs 21 on): the parts every calm shop page shares. Search field, price with its saving,
+   stock line, breadcrumbs, the buy bar that follows on a phone. Colours and corners come from each page's variables. */
+.lab { font: 600 0.7rem/1.2 var(--body); letter-spacing: 0.18em; text-transform: uppercase; }
+.off { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; background: var(--sale-bg, var(--sale)); color: #fff; font: 700 0.74rem/1 var(--body); border-radius: var(--r-s, 3px); white-space: nowrap; }
+.pb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.pb .now { font-weight: 700; font-size: 1.05rem; }
+.pb s { font-size: 0.86rem; }
+.pb .pct { color: var(--sale); font-weight: 700; font-size: 0.86rem; }
+.pb.big .now { font-size: clamp(1.7rem, 2.6vw, 2.1rem); line-height: 1.1; }
+.pb.big s, .pb.big .pct { font-size: 1rem; }
+.save { display: flex; align-items: center; gap: 6px; color: var(--sale); font-size: 0.9rem; font-weight: 600; }
+.st { display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; font-weight: 600; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.st[data-tone="ok"] { color: var(--ok); }
+.st[data-tone="low"] { color: var(--sale); }
+.st[data-tone="mute"], .st[data-tone="wait"] { color: var(--mute); }
+.field { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r, 4px); background: var(--card); color: var(--ink); transition: border-color 200ms ease, box-shadow 200ms ease; }
+.field svg { color: var(--mute); }
+.field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: inherit; color: inherit; -webkit-appearance: none; appearance: none; }
+.field input::placeholder { color: var(--mute); }
+.field:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.sortl { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--mute); }
+.sortl select { height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r, 4px); background: var(--card); color: var(--ink); font: inherit; }
+.chk { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.88rem; cursor: pointer; }
+.chk input { width: 18px; height: 18px; accent-color: var(--sale); }
+.bagb { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; font-size: 0.9rem; }
+.bagb b { min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 0.74rem; }
+.add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--ink); border-radius: var(--r, 4px); font-size: 0.84rem; font-weight: 600; text-align: center; transition: background 200ms ease, color 200ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.add:disabled { border-color: var(--line); color: var(--mute); cursor: default; }
+@media (hover: hover) { .add:not(:disabled):hover { background: var(--ink); color: var(--bg); } }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.84rem; color: var(--mute); }
+.crumbs a { min-height: 32px; display: inline-flex; align-items: center; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.crumbs span { color: var(--ink); }
+.crumbs svg { width: 0.9em; height: 0.9em; }
+.thumbs { display: flex; gap: 10px; }
+.thumbs button { width: 64px; aspect-ratio: 4/5; flex: none; overflow: hidden; border-radius: var(--r-s, 3px); outline: 1px solid var(--line); opacity: 0.6; transition: opacity 200ms ease; }
+.thumbs button[aria-pressed="true"] { opacity: 1; outline: 2px solid var(--ink); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; }
+[data-main] img { width: 100%; height: 100%; object-fit: cover; }
+.slab { font-size: 0.84rem; font-weight: 600; margin-bottom: 8px; }
+.prom { list-style: none; padding: 0; display: grid; gap: 10px; font-size: 0.9rem; }
+.prom li { display: flex; align-items: center; gap: 10px; }
+.prom svg { color: var(--ok); width: 1.25em; height: 1.25em; }
+.none { grid-column: 1 / -1; display: grid; justify-items: start; gap: 14px; padding: 40px 0; color: var(--mute); }
+.none button { display: inline-flex; gap: 8px; align-items: center; min-height: 42px; padding: 0 16px; border: 1px solid var(--ink); border-radius: var(--r, 4px); color: var(--ink); font-weight: 600; font-size: 0.86rem; }
+[data-grid] { scroll-margin-top: 150px; }
+
+/* The piece's details on the simple pages: the kit from shared.css, quieter. */
+.kit.s h1 { font: 500 clamp(1.7rem, 2.6vw, 2.4rem)/1.12 var(--display); letter-spacing: -0.01em; margin: 10px 0 12px; }
+.kit.s .desc { font: 400 1rem/1.6 var(--body); max-width: 52ch; margin: 18px 0; }
+.kit.s .sizes { margin-bottom: 18px; }
+.kit.s .prom { margin: 18px 0 26px; }
+.kit.s .buy, .sbar .buy { display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; background: var(--buy, var(--ink)); color: var(--buy-ink, var(--bg)); border: 1px solid var(--buy, var(--ink)); border-radius: var(--k-r, 4px); font-weight: 700; font-size: 0.92rem; }
+.kit.s .buy:disabled, .sbar .buy:disabled { background: transparent; color: var(--ink); border-color: var(--line); }
+.kfoot { margin-top: clamp(56px, 7vw, 96px); padding: 48px var(--pad) 110px; border-top: 1px solid var(--line); }
+.kfoot .big { display: none; }
+.kfoot .note { font: 400 1.1rem/1.45 var(--display); }
+
+/* On a phone the buy button follows once the real one has scrolled away. It sits above the options bar. */
+.sbar { display: none; }
+@media (max-width: 860px) {
+  .sbar { position: fixed; left: 8px; right: 8px; bottom: 58px; z-index: 60; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r, 4px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+    transform: translateY(170%); visibility: hidden; transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 300ms; }
+  .sbar.on { transform: none; visibility: visible; transition-delay: 0s; }
+  .sbar div { flex: 1; min-width: 0; }
+  .sbar b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.86rem; }
+  .sbar .buy { height: 46px; padding: 0 16px; flex: none; font-size: 0.82rem; }
+}
+
+/* Parts shared by the later simple designs (25 on): the line of controls above the list and the standard piece page. */
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 20px; }
+.ctl > :first-child { margin-right: auto; }
+.pd { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px clamp(24px, 4vw, 64px); align-items: start; }
+.pd .crumbs { grid-column: 1 / -1; }
+.pd .gal { position: sticky; top: var(--stick, 24px); display: grid; gap: 12px; }
+.pd [data-main] { aspect-ratio: 4/5; max-height: calc(100svh - 150px); overflow: hidden; border-radius: var(--r, 4px); background: var(--card); }
+@media (max-width: 860px) { .pd { grid-template-columns: minmax(0, 1fr); } .pd .gal { position: static; } .pd [data-main] { max-height: none; } }
+
+/* A long list: the next pieces are one tap away, and the line says how many are showing. */
+.morep { grid-column: 1 / -1; display: grid; justify-items: center; gap: 10px; padding: 34px 0 12px; background: var(--bg); color: var(--mute); font-size: 0.86rem; }
+.morep button { display: inline-flex; gap: 8px; align-items: center; min-height: 48px; padding: 0 24px; border: 1px solid var(--ink); border-radius: var(--r, 4px); color: var(--ink); font-weight: 600; font-size: 0.875rem; }
+
+/* v3 for the simple shops (21 on): built for a large catalogue. A wide screen shows more pieces to a row instead of
+   larger ones; v1 and v2 keep each design's own fixed rows. (The shop twins of 1 to 12 do the same in lib/shop.css.) */
+@media (min-width: 1101px) {
+  :root[data-rv="3"]:is([data-p="21"], [data-p="23"], [data-p="24"], [data-p="25"], [data-p="26"], [data-p="27"], [data-p="28"], [data-p="30"]) .grid { grid-template-columns: repeat(auto-fill, minmax(var(--tile, clamp(230px, 16vw, 340px)), 1fr)); }
+  :root[data-rv="3"][data-p="27"] { --tile: clamp(330px, 24vw, 460px); }
+}
+/* Counter (21) in v3: the offers row keeps its cards at shop size on a wide screen. */
+:root[data-rv="3"][data-p="21"] .rail { grid-auto-columns: minmax(180px, 320px); justify-content: start; }
+/* Ledger (22) in v3: the list runs in two or more columns once the screen is wide enough for them. */
+@media (min-width: 1101px) { :root[data-rv="3"][data-p="22"] [data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); column-gap: clamp(32px, 3vw, 64px); } }
+/* Spread (29) in v3: one piece to a tile in a ruled grid, where v1 and v2 give each piece half the page. */
+:root[data-rv="3"][data-p="29"] [data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(250px, 17vw, 360px), 1fr)); gap: 1px; padding: 1px 0; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; border: 0; box-shadow: 0 0 0 1px var(--line); }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp .ph { order: 0; height: auto; aspect-ratio: 4/5; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp .tx { padding: 16px 18px 22px; gap: 8px; align-content: start; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp h3 { font-size: 1.5rem; line-height: 1.08; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp :is(.d, .see) { display: none; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp .pb.big .now { font-size: 1.15rem; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp .pb.big :is(s, .pct) { font-size: 0.86rem; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp .acts { margin-top: auto; padding-top: 8px; align-self: end; width: 100%; }
+:root[data-rv="3"][data-p="29"] [data-grid] .sp .add { width: 100%; min-width: 0; min-height: 46px; }
+@media (max-width: 860px) {
+  :root[data-rv="3"][data-p="29"] [data-grid] { grid-template-columns: 1fr 1fr; }
+  :root[data-rv="3"][data-p="29"] [data-grid] .sp .tx { padding: 12px 12px 16px; }
+  :root[data-rv="3"][data-p="29"] [data-grid] .sp h3 { font-size: 1.15rem; }
+}

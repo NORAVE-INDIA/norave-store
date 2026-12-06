@@ -11,3 +11,6 @@ coverage
 *.log
 .claude/settings.local.json
 tmp/
+
+# Design checker scratch notes (per session, local paths)
+**/.impeccable/hook.cache.json

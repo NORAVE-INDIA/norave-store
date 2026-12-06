@@ -154,7 +154,8 @@ export function SearchPageResults({ result, shown }: { result: SearchResult; sho
   }
   return (
     <div className="mt-12 flex flex-col gap-10">
-      <p className={LABEL}>{pieces(result.total)}</p>
+      {/* The heading the result cards (h3) sit under, so the page reads h1, h2, h3 (14e). */}
+      <h2 className={LABEL}>{pieces(result.total)}</h2>
       <CollectionLinks collections={result.collections} />
       {result.products.length > 0 ? (
         <ul className={cn(GRID, "list-none")}>

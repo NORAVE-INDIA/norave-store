@@ -82,11 +82,11 @@ func dbCode(err error) string {
 
 // unfillable are the refusals that mean the pieces are no longer there to sell.
 var unfillable = map[string]string{
-	"OUT_OF_STOCK":          "The last pieces were bought while you paid",
-	"BATCH_FULL":            "Every piece of the batch was reserved while you paid",
-	"BATCH_CLOSED":          "The batch stopped taking reservations while you paid",
-	"VARIANT_UNAVAILABLE":   "The piece was taken off the store while you paid",
-	"RESERVATION_NOT_FOUND": "The pieces held for you were let go before the payment arrived",
+	"OUT_OF_STOCK":          "This piece is no longer available. Your payment will be returned to you in full.",
+	"BATCH_FULL":            "This batch is now complete. Your payment will be returned to you in full.",
+	"BATCH_CLOSED":          "This batch has now closed. Your payment will be returned to you in full.",
+	"VARIANT_UNAVAILABLE":   "This piece has been withdrawn from the collection for now. Your payment will be returned to you in full.",
+	"RESERVATION_NOT_FOUND": "The time reserved for your pieces has passed. Your payment will be returned to you in full.",
 }
 
 // Shopper implements Store.

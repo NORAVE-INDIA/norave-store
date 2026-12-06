@@ -8,7 +8,7 @@ import { loadShop } from "@/lib/api/collections-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, collectionJsonLd } from "@/lib/seo/json-ld";
-import { socialMetadata } from "@/lib/seo/meta";
+import { siteDescription, socialMetadata } from "@/lib/seo/meta";
 
 type Props = PageProps<"/shop">;
 
@@ -16,7 +16,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const [picks, site] = await Promise.all([searchParams, loadSite()]);
   const ready = site.state === "ready" ? site.site : null;
   const title = shopLabel(ready);
-  const description = ready?.seo.description ?? "";
+  // The owner's site description, else the home words, as the home page does (14e: Shop had none when it was empty).
+  const description = ready ? siteDescription(ready) : "";
   return {
     title,
     description: description || undefined,

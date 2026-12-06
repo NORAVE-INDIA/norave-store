@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Store renovation, thirty options</title>
+<link rel="stylesheet" href="fonts/index.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+body { background: #f6f4f0; color: #0a0a0a; font: 400 16px/1.55 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; padding: clamp(20px, 4vw, 64px); }
+a { color: inherit; text-decoration: none; }
+::selection { background: #0a0a0a; color: #f6f4f0; }
+:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 4px; }
+.wm { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
+.wm i { width: 8px; height: 8px; background: currentColor; transform: rotate(45deg); }
+.wm b { font: 400 1.25rem/1 Gelasio, Georgia, serif; letter-spacing: 0.42em; margin-right: -0.42em; }
+.wm small { font: 500 0.56rem/1 Inter, sans-serif; letter-spacing: 0.22em; color: #666; }
+header { display: grid; justify-items: start; gap: 36px; margin-bottom: clamp(40px, 6vw, 80px); }
+h1 { font: 400 clamp(2.4rem, 6vw, 5.4rem)/0.98 Gelasio, Georgia, serif; letter-spacing: -0.02em; max-width: 16ch; text-wrap: balance; }
+h1 em { font-style: italic; }
+header p { max-width: 62ch; color: #555; }
+.ver { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid rgb(0 0 0 / 0.16); background: #fff; }
+.ver button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border: 0; background: none; color: #555; font: 500 0.875rem/1.2 Inter, system-ui, sans-serif; cursor: pointer; text-align: left; transition: background 200ms ease, color 200ms ease; }
+.ver button b { font-weight: 600; color: #0a0a0a; }
+.ver button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ver button[aria-pressed="true"] { background: #0a0a0a; color: #d8d6d0; }
+.ver button[aria-pressed="true"] b { color: #fff; }
+.ver { flex-wrap: wrap; }
+.v3note { margin-top: 18px; max-width: 78ch; }
+.fill { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font: 500 0.875rem/1.3 Inter, system-ui, sans-serif; color: #0a0a0a; cursor: pointer; }
+.fill input { width: 18px; height: 18px; accent-color: #0a0a0a; }
+[hidden] { display: none !important; }
+@media (max-width: 560px) { .ver { display: grid; width: 100%; } }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 3.4vw, 56px) clamp(16px, 2.4vw, 36px); }
+.opt { display: block; }
+.opt .shot { aspect-ratio: 16/10; overflow: hidden; background: #ddd; }
+.opt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 1200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.opt h2 { font: 400 1.9rem/1.1 Gelasio, Georgia, serif; margin: 18px 0 6px; display: flex; align-items: baseline; gap: 12px; }
+.opt h2 span { font: 500 0.72rem/1 Inter, sans-serif; letter-spacing: 0.2em; color: #666; }
+.opt p { color: #555; max-width: 44ch; }
+.sep { grid-column: 1 / -1; font: 500 0.72rem/1 Inter, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #666; padding-top: 22px; border-top: 1px solid rgb(0 0 0 / 0.14); }
+@media (hover: hover) { .opt:hover img { transform: scale(1.04); } }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+</style>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<header>
+  <span class="wm"><i></i><b>NORAVÉ</b><small>ESTD 2026</small></span>
+  <h1>Store renovation, thirty <em>options</em></h1>
+  <p>Each one is the same store, with the real pieces, prices and photographs, drawn in a different way. Open one, scroll, tap a piece, try the size buttons and the bag. The black bar inside each page jumps between all of them and switches light and dark. Look at them on a phone as well as a computer. In the Simple UI groups and the last one, the search, the categories and the sorting work.</p>
+  <div class="ver" role="group" aria-label="Version">
+    <button data-set-v="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg><span><b>v1</b> Each design in its own fonts</span></button>
+    <button data-set-v="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 12 5l7 14"/><path d="M8 13h8"/></svg><span><b>v2</b> Every design in the store's fonts</span></button>
+    <button data-set-v="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span><b>v3</b> Built as shops for a large catalogue</span></button>
+  </div>
+  <p class="v3note" hidden>In v3, designs 1 to 12 are rebuilt as shops with search, categories, sorting and the saving in red. From 21 on, the shops show more pieces to a row on a wide screen, and a long list opens in steps with a Show more button. Designs 13 to 20 stay as in v2.</p>
+  <label class="fill" hidden><input type="checkbox" data-fill> Preview a full shop: repeat the pieces to 120 in the v3 shops</label>
+</header>
+<main class="grid">
+  <p class="sep">Fashion house directions</p>
+  <a class="opt" href="1-atelier.html"><div class="shot"><img src="thumbs/1.jpg" alt="Atelier home page"></div><h2><span>1</span>Atelier</h2><p>A quiet magazine. Paper white, a light serif set very large, photographs hung in a staggered spread. Calm and slow.</p></a>
+  <a class="opt" href="2-noir.html"><div class="shot"><img src="thumbs/2.jpg" alt="Noir home page"></div><h2><span>2</span>Noir</h2><p>A dark cinema. Three tall frames open the page and the pieces pass sideways like a film reel.</p></a>
+  <a class="opt" href="3-index.html"><div class="shot"><img src="thumbs/3.jpg" alt="Index home page"></div><h2><span>3</span>Index</h2><p>A catalogue on a ruled grid, pure black and white. Filter the pieces, switch between grid and list, and in the list the photo follows the pointer.</p></a>
+  <a class="opt" href="4-runway.html"><div class="shot"><img src="thumbs/4.jpg" alt="Runway home page"></div><h2><span>4</span>Runway</h2><p>The scroll is the show. One piece fills the screen, its name crosses the photo, and the room flips between paper and ink.</p></a>
+  <a class="opt" href="5-reel.html"><div class="shot"><img src="thumbs/5.jpg" alt="Reel home page"></div><h2><span>5</span>Reel</h2><p>Made for the phone. It opens as stories you tap through, with soft rounded cards, a floating dock and the buy button always in reach.</p></a>
+  <p class="sep">Material and motion directions</p>
+  <a class="opt" href="6-glass.html"><div class="shot"><img src="thumbs/6.jpg" alt="Glass home page"></div><h2><span>6</span>Glass</h2><p>Liquid glass. The photo of the piece becomes the light of the whole room and everything floats on frosted panes. Tap the deck of cards.</p></a>
+  <a class="opt" href="7-porcelain.html"><div class="shot"><img src="thumbs/7.jpg" alt="Porcelain home page"></div><h2><span>7</span>Porcelain</h2><p>Soft to the touch. One matte surface: panels rise out of it, photos sit in wells, and every button presses in.</p></a>
+  <a class="opt" href="8-orbit.html"><div class="shot"><img src="thumbs/8.jpg" alt="Orbit home page"></div><h2><span>8</span>Orbit</h2><p>Depth. The pieces stand in a ring you can take hold of and spin, and each photo leans towards the pointer.</p></a>
+  <a class="opt" href="9-kinetic.html"><div class="shot"><img src="thumbs/9.jpg" alt="Kinetic home page"></div><h2><span>9</span>Kinetic</h2><p>The type is the picture. Photographs live inside giant letters, the names run past in bands, and a row opens when you point at it.</p></a>
+  <p class="sep">Scroll story directions, on the house type</p>
+  <a class="opt" href="10-keynote.html"><div class="shot"><img src="thumbs/10.jpg" alt="Keynote home page"></div><h2><span>10</span>Keynote</h2><p>A launch page for one piece. The photo opens from a small tile to the whole screen as you scroll, the words light up one by one, and the buy bar stays at the top.</p></a>
+  <a class="opt" href="11-chapters.html"><div class="shot"><img src="thumbs/11.jpg" alt="Chapters home page"></div><h2><span>11</span>Chapters</h2><p>A dark film told by the scroll. It opens on a wall of every photograph and flies into one, then each piece gets its own chapter behind a circle of light.</p></a>
+  <p class="sep">New designs, the latest styles</p>
+  <a class="opt" href="12-saddle.html"><div class="shot"><img src="thumbs/12.jpg" alt="Saddle home page" loading="lazy"></div><h2><span>12</span>Saddle</h2><p>Skeuomorphism. The store made of saddle leather: stitched panels, brass buttons that press, paper tags that swing and a belt that runs through its buckle as you scroll.</p></a>
+  <a class="opt" href="13-vitrine.html"><div class="shot"><img src="thumbs/13.jpg" alt="Vitrine home page" loading="lazy"></div><h2><span>13</span>Vitrine</h2><p>Realism. A gallery at night: framed photographs under glass that catch the light of your pointer, museum labels and a walk past every piece.</p></a>
+  <a class="opt" href="14-lens.html"><div class="shot"><img src="thumbs/14.jpg" alt="Lens home page" loading="lazy"></div><h2><span>14</span>Lens</h2><p>Liquid glass that really bends the picture behind it. A glass bar, a glass bead that follows you and a lens that passes over the words.</p></a>
+  <a class="opt" href="15-clay.html"><div class="shot"><img src="thumbs/15.jpg" alt="Clay home page" loading="lazy"></div><h2><span>15</span>Clay</h2><p>Claymorphism. Soft, rounded and friendly: puffy cards that squash when you press them and stack on each other as you scroll.</p></a>
+  <a class="opt" href="16-bento.html"><div class="shot"><img src="thumbs/16.jpg" alt="Bento home page" loading="lazy"></div><h2><span>16</span>Bento</h2><p>A bento grid. The whole store on one board of tiles: a photo, a number that counts up, a slideshow, the promises and a quick add to bag.</p></a>
+  <a class="opt" href="17-brut.html"><div class="shot"><img src="thumbs/17.jpg" alt="Brut home page" loading="lazy"></div><h2><span>17</span>Brut</h2><p>Neo brutalism. Thick outlines, hard shadows, bright stickers, a turning stamp and a ticker that moves with the scroll. Loud on purpose.</p></a>
+  <a class="opt" href="18-aurora.html"><div class="shot"><img src="thumbs/18.jpg" alt="Aurora home page" loading="lazy"></div><h2><span>18</span>Aurora</h2><p>Slow coloured light drifting behind dark glass cards, a ring of light travelling round the edges and photos that tilt flat as you scroll.</p></a>
+  <a class="opt" href="19-sterling.html"><div class="shot"><img src="thumbs/19.jpg" alt="Sterling home page" loading="lazy"></div><h2><span>19</span>Sterling</h2><p>Liquid chrome. Headlines poured in silver, photos in polished bezels and round conchos that turn, with reflections that slide as you move.</p></a>
+  <a class="opt" href="20-collage.html"><div class="shot"><img src="thumbs/20.jpg" alt="Collage home page" loading="lazy"></div><h2><span>20</span>Collage</h2><p>A desk of paper. Instant photos held with tape, torn paper headlines, kraft price labels and an ink stamp. On a computer you can pick the photos up.</p></a>
+  <p class="sep">Simple UI, calm and familiar with little motion</p>
+  <a class="opt" href="21-counter.html"><div class="shot"><img src="thumbs/21.jpg" alt="Counter home page" loading="lazy"></div><h2><span>21</span>Counter</h2><p>The shop everyone knows how to use. Search at the top, categories in a row, an offers row and a clear grid. Red shows only what you save.</p></a>
+  <a class="opt" href="22-ledger.html"><div class="shot"><img src="thumbs/22.jpg" alt="Ledger home page" loading="lazy"></div><h2><span>22</span>Ledger</h2><p>A catalogue you read down. Filters on the left, each piece on its own line with its description and saving, and the price and button together in one box.</p></a>
+  <a class="opt" href="23-maison.html"><div class="shot"><img src="thumbs/23.jpg" alt="Maison home page" loading="lazy"></div><h2><span>23</span>Maison</h2><p>The same easy shop in black, cream and gold. Large photographs, serif names, and details, delivery and questions in tabs.</p></a>
+  <a class="opt" href="24-pocket.html"><div class="shot"><img src="thumbs/24.jpg" alt="Pocket home page" loading="lazy"></div><h2><span>24</span>Pocket</h2><p>Like a tidy phone app. Round category photos, an offers row to swipe, white rounded cards and one large button that follows you on a phone.</p></a>
+  <p class="sep">More Simple UI</p>
+  <a class="opt" href="25-aisle.html"><div class="shot"><img src="thumbs/25.jpg" alt="Aisle home page" loading="lazy"></div><h2><span>25</span>Aisle</h2><p>The name, search and categories stay on a deep green panel down the side while the pieces scroll beside it.</p></a>
+  <a class="opt" href="26-marine.html"><div class="shot"><img src="thumbs/26.jpg" alt="Marine home page" loading="lazy"></div><h2><span>26</span>Marine</h2><p>The big store layout in navy. A wide search with its button, the biggest saving shown first, then white cards with price, saving and button.</p></a>
+  <a class="opt" href="27-pastel.html"><div class="shot"><img src="thumbs/27.jpg" alt="Pastel home page" loading="lazy"></div><h2><span>27</span>Pastel</h2><p>Colour does the sorting. Hats, boots, belts and wallets each sit on their own soft tint, in large rounded cards.</p></a>
+  <a class="opt" href="28-emerald.html"><div class="shot"><img src="thumbs/28.jpg" alt="Emerald home page" loading="lazy"></div><h2><span>28</span>Emerald</h2><p>A jeweller's window in deep green, ivory and gold. Everything centred, each photo in an ivory mount.</p></a>
+  <a class="opt" href="29-spread.html"><div class="shot"><img src="thumbs/29.jpg" alt="Spread home page" loading="lazy"></div><h2><span>29</span>Spread</h2><p>One piece at a time. Half the page for the photograph, half for the words, price and button, and the sides swap as you go down.</p></a>
+  <p class="sep">Vitrine, as a simple shop</p>
+  <a class="opt" href="30-salon.html"><div class="shot"><img src="thumbs/30.jpg" alt="Salon home page" loading="lazy"></div><h2><span>30</span>Salon</h2><p>Design 13, Vitrine, as a simple shop. The same framed photos, museum labels and moving light, with search, categories and the saving on every label.</p></a>
+</main>
+<script>
+// The v1 / v2 / v3 choice: kept on this device, carried into every design, and the small pictures follow it.
+// v3 is v2 built for a large shop: designs 1 to 12 open as their shop twins, and the simple shops from 21 change their rows.
+const SHOP = { 1: "A calm paper shop. Search and categories in the header, a clear grid of framed photographs, and the saving in red under every price.",
+  2: "A dark cinema that sells. Tall frames choose the category, the offers pass as a strip of film, and every poster has its price and button.",
+  3: "A ruled catalogue in black and white. Numbered cells, the price set large, the saving in red and one button at the foot of every cell.",
+  4: "The show, now with a till. One piece opens the page with its price and button, then squares of paper and ink you can buy from directly.",
+  5: "Made for the phone. Story rings choose the category, rounded cards add to the bag with one tap, and the dock keeps search, offers and bag in reach.",
+  6: "Frosted glass over the colour of the piece. A glass search bar, glass category chips, glass cards and the saving on a red glass tag.",
+  7: "One soft surface. The search is pressed into it, the cards rise out of it, and every button goes in under the finger.",
+  8: "Depth, kept for the shelf. The offers stand on a curved shelf and each photograph leans towards the pointer, with price and button below.",
+  9: "The type sells. The category is set in giant letters filled with its photograph, above a bold grid with the saving in red.",
+  10: "A launch page turned into a store. The leading piece on a wide stage, rounded tiles, everything centred and a pill button on every piece.",
+  11: "The wall of photographs, as a shop. A dark mosaic where every tile carries its name, price, saving and button.",
+  12: "The leather shop. A stitched leather counter with search, paper price tags with the saving in red ink and brass buttons.",
+  29: "A ruled grid of pieces. Each tile has its photograph, price, saving and button, and a wide screen shows more tiles to a row." };
+const opts = [...document.querySelectorAll("a.opt")].map((a, i) => ({ a, n: i + 1, img: a.querySelector("img"), p: a.querySelector("p"), href: a.getAttribute("href"), text: a.querySelector("p").textContent }));
+const show = (v) => {
+  document.querySelectorAll("[data-set-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.setV === v));
+  document.querySelectorAll(".v3note, .fill").forEach((el) => (el.hidden = v !== "3"));
+  opts.forEach(({ a, n, img, p, href, text }) => {
+    const v3 = v === "3" && (n <= 12 || n >= 21), to = (v3 ? "thumbs/v3/" : v === "1" ? "thumbs/" : "thumbs/v2/") + n + ".jpg";
+    if (img.getAttribute("src") !== to) img.src = to;
+    a.href = (v3 && n <= 12 ? href.replace(".html", "-shop.html") : href) + "?v=" + v;
+    p.textContent = (v === "3" && SHOP[n]) || text;
+  });
+};
+document.querySelector(".ver").addEventListener("click", (e) => { const b = e.target.closest("[data-set-v]"); if (b) { window.setV(b.dataset.setV); show(b.dataset.setV); } });
+// The full shop preview is kept on this device like the version. shortcut: a browser that blocks storage cannot keep it, so the box stays unticked there.
+const fill = document.querySelector("[data-fill]");
+try { fill.checked = localStorage.getItem("rf") === "1"; } catch { fill.disabled = true; }
+fill.addEventListener("change", () => { try { fill.checked ? localStorage.setItem("rf", "1") : localStorage.removeItem("rf"); } catch { fill.checked = false; } });
+show(document.documentElement.dataset.rv);
+</script>
+</body>
+</html>

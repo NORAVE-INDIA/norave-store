@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 17, Brut</title>
+<link rel="stylesheet" href="fonts/17-brut.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Brut: neo brutalism. Thick black lines, hard shadows with no blur, flat blocks of colour and type that shouts,
+   like a poster nailed to a wall. Buttons drop onto their shadow when pressed; a round stamp turns with the page. */
+:root { --bg: #f2eee4; --ink: #0c0c0c; --mute: #4b4a46; --line: #0c0c0c; --card: #ffffff; --acc: #ff5a1f; --acc2: #f0e84a; --sh: 7px 7px 0 var(--ink);
+  --display: "Playfair Display", Georgia, serif; --body: Inter, system-ui, sans-serif; --pad: clamp(14px, 3vw, 44px); --k-r: 0px; }
+[data-theme="dark"] { --bg: #0c0c0c; --ink: #f2eee4; --mute: #bdb9ae; --line: #f2eee4; --card: #191919; }
+body { font-weight: 500; }
+#app { overflow-x: clip; }
+.lab { font: 800 0.72rem/1.2 var(--body); letter-spacing: 0.1em; text-transform: uppercase; }
+.box { border: 3px solid var(--ink); box-shadow: var(--sh); background: var(--card); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 26px; border: 3px solid var(--ink); background: var(--acc); color: #0c0c0c; box-shadow: 5px 5px 0 var(--ink); font: 800 0.84rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; transition: transform 90ms linear, box-shadow 90ms linear; }
+@media (hover: hover) { .btn:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--ink); } }
+.btn:active { transform: translate(5px, 5px); box-shadow: 0 0 0 var(--ink); }
+.stick { display: inline-block; padding: 6px 12px; border: 3px solid #0c0c0c; background: var(--acc2); color: #0c0c0c; font: 800 0.7rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 80px; padding: 0 var(--pad); background: var(--bg); border-bottom: 3px solid var(--ink); }
+.top .r { justify-self: end; }
+.top nav a, .top .r button { padding: 0 14px; border: 3px solid var(--ink); background: var(--card); box-shadow: 3px 3px 0 var(--ink); font-weight: 800; }
+.top nav { gap: 12px; }
+.hero { position: relative; display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(26px, 4vw, 70px); align-items: center; padding: clamp(40px, 5vw, 76px) var(--pad) clamp(50px, 6vw, 90px); }
+.hero h1 { font: 900 clamp(3.2rem, 8.6vw, 9rem)/0.88 var(--display); letter-spacing: -0.035em; text-transform: uppercase; }
+.hero h1 .w { padding-bottom: 0.08em; }
+.hero h1 mark { display: inline-block; background: var(--acc); color: #0c0c0c; padding: 0 0.12em; border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); rotate: -2deg; font-style: italic; margin-top: 0.08em; }
+.hero .sub { max-width: 34ch; margin: 30px 0 30px; font-size: 1.1rem; font-weight: 700; }
+.poster { position: relative; justify-self: center; width: min(100%, 430px); rotate: 2deg; }
+.poster .ph { display: block; aspect-ratio: 4/5; overflow: hidden; }
+.poster img { width: 100%; height: 100%; object-fit: cover; }
+.poster .foot { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 16px; border-top: 3px solid var(--ink); font-weight: 800; }
+.stamp { position: absolute; left: -62px; top: -34px; width: 132px; height: 132px; z-index: 2; will-change: transform; }
+.stamp circle { fill: var(--acc2); stroke: #0c0c0c; stroke-width: 3; }
+.stamp text { font: 800 10.5px var(--body); letter-spacing: 0.22em; fill: #0c0c0c; text-transform: uppercase; }
+.stamp rect { fill: #0c0c0c; }
+.tick { border-block: 3px solid var(--ink); background: var(--acc2); color: #0c0c0c; overflow: hidden; padding: 16px 0; }
+.tick p { white-space: nowrap; width: max-content; font: 900 clamp(1.5rem, 3vw, 2.6rem)/1 var(--display); text-transform: uppercase; will-change: transform; }
+.tick p i { display: inline-block; width: 0.42em; height: 0.42em; background: currentColor; transform: rotate(45deg); margin: 0 0.9em 0.1em; }
+
+.pieces { padding: clamp(60px, 8vw, 110px) var(--pad) 0; position: relative; }
+.pieces > h2, .more > h2 { font: 900 clamp(3rem, 8vw, 8rem)/0.9 var(--display); text-transform: uppercase; letter-spacing: -0.03em; margin-bottom: 44px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(22px, 3vw, 44px); }
+.card { position: relative; display: block; transition: transform 120ms linear, box-shadow 120ms linear; }
+.card:nth-child(3n + 1) { rotate: -0.8deg; } .card:nth-child(3n) { rotate: 0.8deg; }
+.card .ph { aspect-ratio: 4/5; overflow: hidden; border-bottom: 3px solid var(--ink); }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; }
+.card .tx { padding: 16px 18px 18px; display: grid; gap: 10px; }
+.card h3 { font: 800 1.25rem/1.1 var(--body); text-transform: uppercase; letter-spacing: -0.01em; }
+.card .pr { justify-self: start; background: var(--ink); color: var(--bg); padding: 6px 10px; font-weight: 800; }
+.card .pr s { color: inherit; opacity: 0.6; }
+.card .stick { position: absolute; top: -14px; right: -12px; rotate: 5deg; z-index: 2; }
+@media (hover: hover) { .card:hover { transform: translate(-4px, -4px); box-shadow: 11px 11px 0 var(--ink); } }
+.card:active { transform: translate(5px, 5px); box-shadow: 2px 2px 0 var(--ink); }
+.vows { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(22px, 3vw, 44px); padding: clamp(70px, 9vw, 130px) var(--pad); }
+.vows p { padding: 30px 26px 54px; font: 900 clamp(1.5rem, 2.6vw, 2.5rem)/1 var(--display); text-transform: uppercase; color: #0c0c0c; }
+.vows p:nth-child(1) { background: var(--acc); rotate: -1deg; } .vows p:nth-child(2) { background: var(--acc2); } .vows p:nth-child(3) { background: #fff; rotate: 1deg; }
+.vows p::before { content: ""; display: block; width: 14px; height: 14px; background: #0c0c0c; transform: rotate(45deg); margin: 0 0 28px 3px; }
+.kfoot { border-top: 3px solid var(--ink); background: var(--acc); color: #0c0c0c; --mute: #0c0c0c; }
+.kfoot .big { font-family: var(--display); font-weight: 900; letter-spacing: 0.02em; }
+
+.pdp { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(26px, 3.6vw, 56px); padding: 46px var(--pad) 30px; align-items: start; }
+.pdp .left { position: sticky; top: 120px; }
+.pdp .ph { height: calc(100svh - 250px); min-height: 400px; overflow: hidden; }
+.pdp .ph img { width: 100%; height: 100%; object-fit: cover; }
+.thumbs { display: flex; gap: 14px; margin-top: 22px; }
+.thumbs button { width: 64px; aspect-ratio: 1; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); transition: transform 90ms linear, box-shadow 90ms linear; }
+.thumbs button[aria-pressed="true"] { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); outline: 3px solid var(--acc); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.panel { padding: clamp(24px, 3.4vw, 46px); }
+.kit h1 { font: 900 clamp(2.4rem, 4.6vw, 4.4rem)/0.92 var(--display); text-transform: uppercase; }
+.kit .desc { font: 700 1.08rem/1.45 var(--body); }
+.kit .tag { display: inline-block; padding: 6px 12px; border: 3px solid #0c0c0c; background: var(--acc2); color: #0c0c0c; }
+.kit .sizes { gap: 12px; margin-bottom: 22px; }
+.kit .sizes button { border: 3px solid var(--ink); background: var(--card); box-shadow: 4px 4px 0 var(--ink); font-weight: 800; transition: transform 90ms linear, box-shadow 90ms linear; }
+.kit .sizes button[aria-checked="true"] { background: var(--acc2); color: #0c0c0c; border-color: var(--ink); transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
+.kit .buy { border: 3px solid var(--ink); background: var(--acc); color: #0c0c0c; box-shadow: 6px 6px 0 var(--ink); font-weight: 800; transition: transform 90ms linear, box-shadow 90ms linear; }
+.kit .buy:active { transform: translate(6px, 6px); box-shadow: 0 0 0 var(--ink); }
+.kit .buy:disabled { background: var(--acc2); color: #0c0c0c; }
+.kit dl div, .kit details { border-color: var(--ink); border-width: 3px; }
+.kit details:last-of-type { border-bottom-width: 3px; }
+.more { padding: 60px var(--pad) clamp(70px, 9vw, 120px); }
+
+@media (max-width: 860px) {
+  :root { --sh: 5px 5px 0 var(--ink); }
+  .top { height: 70px; }
+  .hero { grid-template-columns: 1fr; }
+  .poster { width: min(80%, 340px); justify-self: end; margin-top: 20px; }
+  .stamp { left: -74px; width: 110px; height: 110px; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card:nth-child(n) { rotate: 0deg; }
+  .card h3 { font-size: 0.95rem; }
+  .card .tx { padding: 12px; }
+  .card .stick { right: -6px; font-size: 0.58rem; padding: 5px 7px; }
+  .vows { grid-template-columns: 1fr; }
+  .pdp { grid-template-columns: 1fr; padding-top: 30px; }
+  .pdp .left { position: static; }
+  .pdp .ph { height: auto; aspect-ratio: 4/5; min-height: 0; }
+}
+</style>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, SNAP = { duration: 0.22, ease: [0.2, 0, 0, 1] };
+const card = (p) => `<a class="card box" href="#/p/${p.slug}"><span class="stick">${N.tag(p)}</span>
+  <div class="ph" style="view-transition-name:p-${p.slug}">${N.img(p.images[0], 'loading="lazy"')}</div>
+  <div class="tx"><h3>${esc(p.name)}</h3><span class="pr">${N.price(p)}</span></div></a>`;
+// Things land the way a stamp does: big, then down hard.
+const stampIn = (root, sel) => root.querySelectorAll(sel).forEach((el, i) => {
+  el.style.opacity = 0;
+  N.keep(M.inView(el, () => { M.animate(el, { opacity: [0, 1], scale: [1.18, 1] }, { ...SNAP, delay: (i % 3) * 0.09 }); }, { amount: 0.2 }));
+});
+function ticker(root) {
+  const line = root.querySelector(".tick p");
+  if (!line || N.reduce) return;
+  N.keep(M.scroll((t) => (line.style.transform = `translateX(${-t * line.offsetWidth * 0.4}px)`)));
+}
+const vows = ["Free delivery on every order", "One free size exchange", "Refundable until dispatch"];
+const tick = () => `<div class="tick" aria-hidden="true"><p>${[...vows, ...vows, ...vows].join("<i></i>")}</p></div>`;
+
+function home(root) {
+  const hero = products[0], words = D.home.headline.split(" "), last = words.pop();
+  const ring = `${D.brand} · ${D.home.eyebrow} · `.toUpperCase();
+  root.innerHTML = `${N.header()}
+  <main>
+    <section class="hero">
+      <div><h1 aria-label="${esc(D.home.headline)}">${N.words(words.join(" "))} <mark>${esc(last)}</mark></h1><p class="sub">${esc(D.home.body)}</p>
+        <a class="btn" href="#/" data-down>View the pieces ${icon.arrow}</a></div>
+      <div class="poster">
+        <svg class="stamp" viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="63"/><path id="ring" d="M66 66m-46 0a46 46 0 1 1 92 0a46 46 0 1 1-92 0" fill="none"/><text><textPath href="#ring">${esc(ring + ring)}</textPath></text><rect x="57" y="57" width="18" height="18" transform="rotate(45 66 66)"/></svg>
+        <div class="box"><a class="ph" href="#/p/${hero.slug}" aria-label="${esc(hero.name)}" style="view-transition-name:p-${hero.slug}">${N.img(hero.images[0])}</a>
+          <div class="foot"><span>${esc(hero.name)}</span><span class="stick">${N.tag(hero)}</span></div></div>
+      </div>
+    </section>
+    ${tick()}
+    <section class="pieces" id="pieces"><h2>The pieces</h2><div class="grid">${products.map(card).join("")}</div></section>
+    <section class="vows">${vows.map((v) => `<p class="box">${v}</p>`).join("")}</section>
+  </main>${N.footer()}`;
+  root.querySelector("[data-down]").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("pieces").scrollIntoView({ behavior: N.reduce ? "auto" : "smooth" }); });
+  if (N.reduce) return;
+  ticker(root);
+  // The round stamp turns as the page moves.
+  const stamp = root.querySelector(".stamp");
+  N.keep(M.scroll((t) => (stamp.style.transform = `rotate(${t * 540}deg)`)));
+  M.animate(".hero .w > span", { y: ["110%", "0%"] }, { duration: 0.5, ease: [0.2, 0, 0, 1], delay: M.stagger(0.07) });
+  M.animate(".hero mark", { opacity: [0, 1], scale: [1.6, 1], rotate: [-12, -2] }, { ...SNAP, delay: 0.42 });
+  M.animate(".hero .sub, .hero .btn", { opacity: [0, 1], y: [16, 0] }, { duration: 0.3, delay: M.stagger(0.08, { startDelay: 0.6 }) });
+  M.animate(".poster", { opacity: [0, 1], scale: [1.2, 1], rotate: [9, 2] }, { ...SNAP, delay: 0.3 });
+  stampIn(root, ".card, .vows p");
+}
+
+function product(root, p) {
+  const shots = N.shots(p);
+  root.innerHTML = `${N.header()}
+  <main>
+    <section class="pdp">
+      <div class="left"><div class="ph box" style="view-transition-name:p-${p.slug}">${N.img(shots[0])}</div>
+        ${shots.length > 1 ? `<div class="thumbs">${shots.map((s, i) => `<button aria-pressed="${!i}" aria-label="Photo ${i + 1}" data-shot="${i}">${N.img(s)}</button>`).join("")}</div>` : ""}</div>
+      <div class="panel box">${N.info(p)}</div>
+    </section>
+    ${tick()}
+    <section class="more"><h2>More pieces</h2><div class="grid">${N.others(p).map(card).join("")}</div></section>
+  </main>${N.footer()}`;
+  const main = root.querySelector(".pdp .ph img");
+  root.querySelector(".thumbs")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const s = shots[+b.dataset.shot];
+    root.querySelectorAll(".thumbs button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    main.src = s.src; main.alt = s.alt;
+    if (!N.reduce) M.animate(main, { scale: [1.12, 1] }, SNAP);
+  });
+  if (N.reduce) return;
+  ticker(root);
+  M.animate(".panel", { opacity: [0, 1], scale: [1.08, 1] }, { ...SNAP, delay: 0.08 });
+  M.animate(".kit > *", { opacity: [0, 1], x: [-14, 0] }, { duration: 0.25, delay: M.stagger(0.04, { startDelay: 0.2 }) });
+  stampIn(root, ".more .card");
+}
+
+N.start({ home, product });
+</script>
+</body>
+</html>

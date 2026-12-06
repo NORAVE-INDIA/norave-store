@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 7, Porcelain, as a shop</title>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<link rel="stylesheet" href="lib/shop.css">
+<style>
+/* Porcelain, as a shop. One matte surface still: the search is pressed into it, the categories and cards rise out
+   of it, photographs sit in wells, and every button goes in under the finger. Red is the only colour, for the saving. */
+:root { --bg: #e8e6e1; --ink: #161616; --mute: #615f5a; --hi: #ffffff; --lo: #c2bfb8; --line: rgb(0 0 0 / 0.08); --card: var(--bg); --sale: #b8241c; --sale-bg: #b8241c; --ok: #1d6a45;
+  --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(16px, 3vw, 48px); --r: 36px; --r-s: 999px; --k-r: 999px; --buy: var(--ink); --buy-ink: var(--bg); --tile: clamp(240px, 16vw, 340px);
+  --up: 10px 10px 26px var(--lo), -10px -10px 26px var(--hi); --up-s: 5px 5px 12px var(--lo), -5px -5px 12px var(--hi); --dn: inset 6px 6px 14px var(--lo), inset -6px -6px 14px var(--hi); --dn-s: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi); }
+[data-theme="dark"] { --bg: #1d1d20; --ink: #f1efea; --mute: #a5a39e; --hi: #2a2a2e; --lo: #0e0e10; --line: rgb(255 255 255 / 0.07); --sale: #ff8177; --ok: #7ad3a5; }
+.top { position: sticky; top: 12px; z-index: 40; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; margin: 14px var(--pad) 0; padding: 10px 26px; border-radius: 999px; background: var(--bg); box-shadow: var(--up-s); }
+.field { border: 0; border-radius: 999px; background: var(--bg); box-shadow: var(--dn-s); padding: 0 20px; }
+.field:focus-within { box-shadow: var(--dn); }
+.bagb { padding: 0 18px; border-radius: 999px; box-shadow: var(--up-s); transition: box-shadow 200ms ease; }
+.bagb:active { box-shadow: var(--dn-s); }
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(20px, 4vw, 60px); align-items: center; margin: 30px var(--pad) 0; padding: clamp(18px, 2.4vw, 30px) clamp(18px, 2.4vw, 30px) clamp(18px, 2.4vw, 30px) clamp(24px, 4vw, 60px); border-radius: var(--r); box-shadow: var(--up); }
+.hero h1 { font-size: clamp(2.6rem, 5.4vw, 5.4rem); line-height: 0.96; }
+.hero .sub { color: var(--mute); max-width: 34ch; margin: 22px 0 12px; font-size: 1.04rem; }
+.hero .go, .card .add { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 999px; background: var(--bg); box-shadow: var(--up-s); transition: box-shadow 200ms ease, color 200ms ease; }
+.hero .go { min-height: 54px; padding: 0 28px; margin-top: 22px; font-weight: 500; }
+.hero .go:active, .card .add:not(:disabled):active { box-shadow: var(--dn-s); }
+.well { display: block; padding: 10px; border-radius: 30px; box-shadow: var(--dn); }
+.well img, .card .ph img { border-radius: 21px; }
+.hero .well img { width: 100%; aspect-ratio: 5/4; max-height: 62svh; object-fit: cover; object-position: 50% 22%; }
+.cats { gap: 14px; padding: 30px var(--pad) 12px; }
+.cats a { padding: 0 22px; border-radius: 999px; color: var(--mute); box-shadow: var(--up-s); transition: box-shadow 200ms ease, color 200ms ease; }
+.cats a[aria-current] { color: var(--ink); box-shadow: var(--dn-s); font-weight: 500; }
+main { padding: 16px var(--pad) 40px; }
+.ctl h2 { font-style: italic; font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1; }
+.sortl select { border: 0; border-radius: 999px; padding: 0 16px; background: var(--bg); box-shadow: var(--dn-s); }
+.grid { gap: clamp(20px, 2.6vw, 34px); }
+.card { display: flex; flex-direction: column; padding: 14px 14px 18px; border-radius: var(--r); box-shadow: var(--up); }
+.card .ph { padding: 8px; border-radius: 28px; box-shadow: var(--dn); overflow: visible; }
+.card .ph img { aspect-ratio: 4/5; }
+.card .ph .off { left: 20px; top: 20px; border-radius: 999px; height: 28px; padding: 0 12px; }
+.card h3 { font-size: 1.4rem; line-height: 1.12; margin: 16px 8px 6px; }
+.card .pb, .card .st { margin-inline: 8px; }
+.card .st { margin-block: 6px 16px; }
+.card .add { margin-top: auto; min-height: 50px; }
+@media (hover: hover) { .card .add:not(:disabled):hover { background: var(--bg); color: var(--sale); } }
+.card .add:disabled { box-shadow: var(--dn-s); }
+.piece .pd .kit { padding: clamp(18px, 2.6vw, 36px); border-radius: var(--r); box-shadow: var(--up); }
+.pd [data-main] { padding: 10px; border-radius: 32px; box-shadow: var(--dn); background: none; overflow: visible; }
+.pd [data-main] img { border-radius: 22px; }
+.thumbs button { border-radius: 16px; outline: 0; box-shadow: var(--up-s); opacity: 1; padding: 4px; }
+.thumbs button[aria-pressed="true"] { outline: 0; box-shadow: var(--dn-s); }
+.thumbs img { border-radius: 12px; }
+.kit .sizes button { border: 0; border-radius: 18px; background: var(--bg); box-shadow: var(--up-s); }
+.kit .sizes button[aria-checked="true"] { background: var(--bg); color: var(--ink); box-shadow: var(--dn-s); font-weight: 500; }
+.kit .sizes button[aria-checked="true"] small { color: var(--mute); opacity: 1; }
+.kit.s .buy, .sbar .buy { box-shadow: var(--up-s); }
+.kfoot { border-top: 0; }
+.sbar { border: 0; border-radius: 26px; }
+@media (max-width: 860px) {
+  .top { grid-template-columns: 1fr auto; border-radius: 30px; padding: 14px 18px; }
+  .top .field { grid-row: 2; grid-column: 1 / -1; }
+  .hero { grid-template-columns: 1fr; padding: 14px 14px 22px; }
+  .hero > div { padding: 0 8px; }
+  .hero .well { grid-row: 1; }
+  .grid { gap: 14px; }
+  .card { padding: 8px 8px 12px; border-radius: 26px; box-shadow: var(--up-s); }
+  .card .ph { padding: 5px; border-radius: 20px; box-shadow: var(--dn-s); }
+  .card .ph img { border-radius: 15px; }
+  .card .ph .off { left: 12px; top: 12px; }
+  .card h3 { font-size: 1.12rem; margin-inline: 4px; }
+  .card .pb, .card .st { margin-inline: 4px; }
+}
+</style>
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script src="lib/shop.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const head = () => `<header class="top">${N.wordmark()}${S.search()}${S.bagBtn()}</header>`;
+const card = (p) => `<article class="card">${Shop.ph(p)}${Shop.name(p)}${S.price(p)}${S.status(p)}${S.add(p)}</article>`;
+const home = () => { const p = products[0]; return `
+  <section class="hero"><div><h1>${Shop.headline()}</h1><p class="sub">${esc(D.home.body)}</p>${Shop.deal()}<a class="go" href="#/" data-down>Shop the pieces ${icon.arrow}</a></div>
+    <a class="well" href="#/p/${p.slug}" aria-label="${esc(p.name)}">${N.img(p.hover ?? p.images[0], 'fetchpriority="high"')}</a></section>
+  <nav class="cats" aria-label="Categories">${S.catLinks()}</nav>
+  <main id="pieces">${Shop.ctl("The pieces")}<div class="grid" data-grid></div></main>`; };
+Shop.start({ head, card, home });
+</script>
+</body>
+</html>

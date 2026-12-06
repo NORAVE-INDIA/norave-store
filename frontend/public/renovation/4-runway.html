@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Direction 4, Runway</title>
+<link rel="stylesheet" href="fonts/4-runway.css">
+<link rel="stylesheet" href="lib/shared.css">
+<style>
+/* Runway: the scroll is the show. One piece holds the whole screen, its name crosses the photograph, and the next
+   piece rises over it while the room turns from paper to ink and back. */
+:root { --bg0: #f5f3ee; --ink0: #0a0a0a; --bg: var(--bg0); --ink: var(--ink0); --display: "EB Garamond", Georgia, serif; --body: "DM Sans", system-ui, sans-serif; --e: cubic-bezier(0.22, 1, 0.36, 1); --pad: clamp(20px, 3.2vw, 52px); }
+[data-theme="dark"] { --bg0: #0a0a0a; --ink0: #f5f3ee; }
+.inv { --bg: var(--ink0); --ink: var(--bg0); }
+:root, .inv { --mute: color-mix(in srgb, var(--ink) 62%, var(--bg)); --line: color-mix(in srgb, var(--ink) 18%, transparent); }
+.lab { font: 500 0.68rem/1.2 var(--body); letter-spacing: 0.22em; text-transform: uppercase; }
+.ph { overflow: hidden; background: var(--line); }
+.ph img, .shot img { width: 100%; height: 100%; object-fit: cover; }
+
+.top { position: fixed; inset: 0 0 auto 0; z-index: 40; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 78px; padding: 0 var(--pad); color: #fff; mix-blend-mode: difference; transition: transform 500ms var(--e); }
+.top.away { transform: translateY(-100%); }
+.top .wm, .top .wm small { color: #fff; }
+.top nav { display: flex; gap: 30px; }
+.top nav a, .top .r button { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.top .r { justify-self: end; }
+
+.hero { height: 100svh; min-height: 560px; display: grid; place-content: center; justify-items: center; text-align: center; padding: 78px var(--pad) 0; }
+.hero h1 { font: 400 clamp(3.1rem, 8.4vw, 8.6rem)/0.94 var(--display); letter-spacing: -0.025em; max-width: 12ch; text-wrap: balance; }
+.hero h1 em { font-style: italic; }
+.hero p { max-width: 36ch; margin-top: 28px; color: var(--mute); }
+.cue { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; color: var(--mute); }
+.cue i { width: 1px; height: 54px; background: var(--ink); transform-origin: top; }
+
+.stage { position: sticky; top: 0; height: 100svh; overflow: hidden; background: var(--bg); color: var(--ink); transition: background 700ms ease, color 700ms ease; }
+.frame { position: absolute; left: 50%; top: 50%; height: min(72svh, 780px); aspect-ratio: 4/5; max-width: 80vw; transform: translate(-50%, -50%); display: block; }
+.shot { position: absolute; inset: 0; overflow: hidden; clip-path: inset(100% 0 0 0); will-change: clip-path; }
+.shot:first-child { clip-path: none; }
+.title { position: absolute; left: 0; top: 50%; margin-top: -0.55em; white-space: nowrap; font: italic 400 clamp(5.5rem, 19vw, 21rem)/1 var(--display); letter-spacing: -0.03em; color: #fff; mix-blend-mode: difference; pointer-events: none; opacity: 0; transition: opacity 350ms ease; will-change: transform; }
+.meta { position: absolute; left: var(--pad); bottom: clamp(76px, 11vh, 120px); display: grid; gap: 10px; justify-items: start; max-width: min(320px, 60vw); }
+.meta .tag { color: var(--mute); }
+.meta b { font: 400 1.6rem/1.1 var(--display); }
+.meta .go { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid currentColor; margin-top: 4px; }
+.meta .go svg { transition: transform 400ms var(--e); }
+@media (hover: hover) { .meta .go:hover svg { transform: translateX(6px); } }
+.count { position: absolute; right: var(--pad); bottom: clamp(76px, 11vh, 120px); display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
+.count i { width: clamp(60px, 10vw, 150px); height: 1px; background: var(--line); position: relative; }
+.count i::after { content: ""; position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(var(--t, 0)); }
+
+.all { padding: clamp(80px, 10vw, 150px) var(--pad); }
+.all h2 { font: italic 400 clamp(2.6rem, 5vw, 4.6rem)/1 var(--display); margin-bottom: 44px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 44px 22px; }
+.card { display: block; }
+.card .ph { aspect-ratio: 4/5; position: relative; }
+.card .ph img { transition: transform 1400ms var(--e), opacity 600ms ease; }
+.card .ph .alt { position: absolute; inset: 0; opacity: 0; }
+@media (hover: hover) { .card:hover .ph img { transform: scale(1.05); } .card:hover .ph .alt { opacity: 1; } }
+.card h3 { font: 400 1.35rem/1.15 var(--display); margin-top: 14px; }
+.card p { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 0.9rem; color: var(--mute); align-items: baseline; }
+.card p .price { color: var(--ink); }
+
+.vow { background: var(--bg); color: var(--ink); padding: clamp(90px, 13vw, 190px) var(--pad); text-align: center; }
+.vow p { font: 400 clamp(2.1rem, 5.6vw, 5.6rem)/1.04 var(--display); letter-spacing: -0.02em; }
+.vow p:nth-child(2) { font-style: italic; }
+.foot { padding: 64px var(--pad) 96px; overflow: hidden; border-top: 1px solid var(--line); }
+.foot .cols4 { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 32px; }
+.foot h4 { margin-bottom: 16px; color: var(--mute); }
+.foot ul { padding: 0; list-style: none; }
+.foot li a { display: inline-flex; min-height: 34px; align-items: center; }
+.foot .note { max-width: 30ch; font: 400 1.4rem/1.3 var(--display); }
+.foot .big { font: 400 clamp(3rem, 15.2vw, 17rem)/0.85 Gelasio, Georgia, serif; letter-spacing: 0.1em; margin: 90px -0.1em 0 0; text-align: center; white-space: nowrap; }
+
+/* Product */
+.pstage { position: relative; height: 100svh; min-height: 600px; overflow: hidden; background: var(--bg); color: var(--ink); }
+.pstage .frame { overflow: hidden; }
+.pstage .title { opacity: 1; }
+.thumbs { position: absolute; right: var(--pad); bottom: 90px; display: flex; gap: 8px; }
+.thumbs button { width: 54px; aspect-ratio: 4/5; overflow: hidden; opacity: 0.55; outline: 1px solid var(--line); transition: opacity 200ms ease; }
+.thumbs button[aria-pressed="true"] { opacity: 1; outline-color: var(--ink); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.back { position: absolute; left: var(--pad); bottom: 90px; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
+.pinfo { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(32px, 7vw, 120px); padding: clamp(64px, 8vw, 120px) var(--pad); }
+.pinfo .tag { color: var(--mute); }
+.pinfo h1 { font: 400 clamp(2.8rem, 5.4vw, 5.4rem)/0.96 var(--display); letter-spacing: -0.02em; margin: 14px 0 28px; text-wrap: balance; }
+.pinfo .desc { font: italic 400 clamp(1.4rem, 2.2vw, 2rem)/1.3 var(--display); max-width: 26ch; }
+.pinfo dl { margin-top: 40px; border-top: 1px solid var(--line); max-width: 460px; }
+.pinfo dl div { display: flex; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.pinfo dt { color: var(--mute); }
+.buybox { align-self: start; position: sticky; top: 100px; max-width: 440px; width: 100%; justify-self: end; }
+.buybox .pr { font: 400 2.2rem/1 var(--display); margin-bottom: 26px; }
+.buybox .pr s { font-size: 1.1rem; }
+.sizes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.sizes button { min-width: 60px; height: 54px; padding: 0 14px; border: 1px solid var(--line); display: grid; place-content: center; transition: background 200ms ease, color 200ms ease, border-color 200ms ease, transform 160ms var(--e); }
+.sizes button small { font-size: 0.6rem; color: var(--mute); }
+.sizes button[aria-checked="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sizes button[aria-checked="true"] small { color: inherit; opacity: 0.7; }
+.sizes button:disabled { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
+.buy { width: 100%; height: 62px; background: var(--ink); color: var(--bg); border: 1px solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 12px; transition: background 300ms ease, color 300ms ease, transform 160ms var(--e); }
+@media (hover: hover) { .buy:not(:disabled):hover { background: transparent; color: var(--ink); } }
+.buy:disabled { background: transparent; color: var(--ink); cursor: default; }
+.buybox .facts { color: var(--mute); font-size: 0.85rem; margin: 14px 0 30px; }
+.buybox details { border-top: 1px solid var(--line); }
+.buybox details:last-of-type { border-bottom: 1px solid var(--line); }
+.buybox summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 54px; cursor: pointer; font-size: 0.92rem; }
+.buybox summary::-webkit-details-marker { display: none; }
+.buybox summary svg { transition: transform 300ms var(--e); }
+.buybox details[open] summary svg { transform: rotate(45deg); }
+.buybox details p { color: var(--mute); padding-bottom: 18px; font-size: 0.92rem; }
+
+@media (max-width: 800px) {
+  .top nav a + a { display: none; }
+  .top .r span:not([data-bag-count]) { display: none; }
+  .frame { height: min(50svh, 460px); top: 41%; }
+  .pstage .frame { top: 46%; }
+  .meta b { font-size: 1.3rem; }
+  .count i { display: none; }
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 32px 14px; }
+  .foot .cols4 { grid-template-columns: 1fr 1fr; }
+  .foot .note { grid-column: 1 / -1; }
+  .pinfo { grid-template-columns: 1fr; }
+  .buybox { position: static; justify-self: stretch; max-width: none; }
+}
+</style>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/motion.js"></script>
+<script src="lib/lenis.min.js"></script>
+<script src="lib/shared.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const M = Motion, E = [0.22, 1, 0.36, 1];
+const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+
+const header = () => `<header class="top">
+  <nav class="lab"><a href="#/">Pieces</a>${D.nav.map((n) => `<a href="#/">${esc(n.label)}</a>`).join("")}</nav>
+  ${N.wordmark()}
+  <div class="r lab"><button class="press" data-bag-open aria-label="Open your bag">${icon.bag}<span>Bag</span><span data-bag-count>${N.bag.length}</span></button></div>
+</header>`;
+
+const card = (p) => `<a class="card" href="#/p/${p.slug}">
+  <div class="ph">${N.img(p.images[0], 'loading="lazy"')}${p.hover ? N.img(p.hover, 'class="alt" loading="lazy"') : ""}</div>
+  <h3>${esc(p.name)}</h3><p><span class="lab">${N.tag(p)}</span><span>${N.price(p)}</span></p>
+</a>`;
+
+const footer = () => `<footer class="foot">
+  <div class="cols4">
+    <p class="note">${esc(D.footer.note)}</p>
+    ${D.footer.columns.map((c) => `<div><h4 class="lab">${esc(c.title)}</h4><ul>${c.links.map((l) => `<li><a href="#/">${esc(l.label)}</a></li>`).join("")}</ul></div>`).join("")}
+  </div>
+  <p class="big" aria-hidden="true">${D.brand}</p>
+</footer>`;
+
+function chrome(root) {
+  const top = root.querySelector(".top");
+  let last = scrollY;
+  const on = () => { top.classList.toggle("away", scrollY > last && scrollY > 120); last = scrollY; };
+  addEventListener("scroll", on, { passive: true });
+  N.keep(() => removeEventListener("scroll", on));
+}
+
+function home(root) {
+  const n = products.length;
+  root.innerHTML = `${header()}
+  <main>
+    <section class="hero">
+      <h1 aria-label="${esc(D.home.headline)}">${N.words(D.home.headline).replace(/<span>([^<]+)<\/span><\/span>$/, "<span><em>$1</em></span></span>")}</h1>
+      <p>${esc(D.home.body)}</p>
+      <div class="cue lab" aria-hidden="true">Scroll<i></i></div>
+    </section>
+    <section class="run" style="height:${(n + 0.5) * 100}svh">
+      <div class="stage">
+        <a class="frame" href="#/p/${products[0].slug}">${products.map((p) => `<div class="shot">${N.img(p.images[0])}</div>`).join("")}</a>
+        ${products.map((p) => `<p class="title" aria-hidden="true">${esc(p.name)}</p>`).join("")}
+        <div class="meta"></div>
+        <div class="count lab"><span data-n>1</span><i></i><span>${n}</span></div>
+      </div>
+    </section>
+    <section class="all"><h2>All pieces</h2><div class="grid">${products.map(card).join("")}</div></section>
+    <section class="vow inv"><p>Free delivery on every order</p><p>One free size exchange</p><p>Refundable until dispatch</p></section>
+  </main>${footer()}`;
+  chrome(root);
+
+  const run = root.querySelector(".run"), stage = run.querySelector(".stage"), frame = run.querySelector(".frame");
+  const shots = [...run.querySelectorAll(".shot")], titles = [...run.querySelectorAll(".title")];
+  const meta = run.querySelector(".meta"), num = run.querySelector("[data-n]"), line = run.querySelector(".count i");
+  let active = -1;
+  const show = (i) => {
+    if (i === active) return;
+    active = i;
+    const p = products[i];
+    stage.classList.toggle("inv", i % 2 === 1);
+    frame.href = `#/p/${p.slug}`;
+    num.textContent = i + 1;
+    meta.innerHTML = `<span class="lab tag">${N.tag(p)}</span><b>${esc(p.name)}</b><span>${N.price(p)}</span><a class="go lab" href="#/p/${p.slug}">View the piece ${icon.arrow}</a>`;
+    if (!N.reduce) M.animate(meta.children, { opacity: [0, 1], y: [12, 0] }, { duration: 0.6, ease: E, delay: M.stagger(0.05) });
+  };
+  // 0 to 1 over the whole run: which piece is on, and how far the next one has risen over it.
+  N.onScroll(run, ["start start", "end end"], (t) => {
+    const f = Math.min(t * (n - 0.5), n - 1), i = Math.floor(f), local = f - i, k = smooth((local - 0.55) / 0.45);
+    shots.forEach((s, j) => {
+      if (!j) return;
+      s.style.clipPath = j <= i ? "inset(0)" : j === i + 1 ? `inset(${(1 - k) * 100}% 0 0 0)` : "inset(100% 0 0 0)";
+      s.firstElementChild.style.transform = j === i + 1 ? `scale(${1.25 - k * 0.25})` : "";
+    });
+    const on = k > 0.5 && i < n - 1 ? i + 1 : i;
+    titles.forEach((el, j) => {
+      el.style.opacity = j === on ? 1 : 0;
+      if (j !== on) return;
+      const along = j === i ? 0.5 + local * 0.5 : (local - 0.55) / 0.9; // enters as its picture rises, keeps travelling while it holds
+      el.style.transform = `translateX(${innerWidth * 0.55 - along * (el.offsetWidth + innerWidth * 0.1)}px)`;
+    });
+    line.style.setProperty("--t", t);
+    show(on);
+  });
+  show(0);
+
+  if (N.reduce) return;
+  M.animate(".hero .w > span", { y: ["108%", "0%"] }, { duration: 1.2, ease: E, delay: M.stagger(0.08, { startDelay: 0.1 }) });
+  M.animate(".hero p", { opacity: [0, 1], y: [14, 0] }, { duration: 0.9, ease: E, delay: 0.8 });
+  M.animate(".cue i", { scaleY: [0, 1, 1], opacity: [1, 1, 0] }, { duration: 2.2, ease: "easeInOut", repeat: Infinity, delay: 1.2 });
+  const hero = root.querySelector(".hero"), h1 = hero.querySelector("h1");
+  N.onScroll(hero, ["start start", "end start"], (t) => { h1.style.transform = `scale(${1 - t * 0.12})`; hero.style.opacity = 1 - t * 1.1; });
+  root.querySelectorAll(".vow p").forEach((el) => (el.style.opacity = 0));
+  N.keep(M.inView(root.querySelector(".vow"), () => { M.animate(".vow p", { opacity: [0, 1], y: [40, 0] }, { duration: 1.1, ease: E, delay: M.stagger(0.14) }); }, { amount: 0.4 }));
+}
+
+function product(root, p) {
+  const shots = [...p.images, ...(p.hover && !p.images.some((i) => i.src === p.hover.src) ? [p.hover] : [])];
+  root.innerHTML = `${header()}
+  <main>
+    <section class="pstage inv">
+      <div class="frame" style="view-transition-name:p-${p.slug}">${N.img(shots[0], 'style="width:100%;height:100%;object-fit:cover"')}</div>
+      <p class="title" aria-hidden="true">${esc(p.name)}</p>
+      <a class="back lab" href="#/">${icon.back} All pieces</a>
+      ${shots.length > 1 ? `<div class="thumbs">${shots.map((s, i) => `<button class="press" aria-pressed="${!i}" aria-label="Photo ${i + 1}" data-shot="${i}">${N.img(s)}</button>`).join("")}</div>` : ""}
+    </section>
+    <section class="pinfo">
+      <div>
+        <p class="lab tag">${N.tag(p)}</p>
+        <h1>${esc(p.name)}</h1>
+        <p class="desc">${esc(p.description)}</p>
+        ${p.details.length ? `<dl>${p.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value)}</dd></div>`).join("")}</dl>` : ""}
+      </div>
+      <div class="buybox" data-buy>
+        <p class="pr">${N.price(p)}</p>
+        ${N.sizes(p)}
+        <button class="buy press lab" data-act="${p.slug}">${N.ctaIcon(p)} ${N.cta(p)}</button>
+        <p class="facts">Free delivery on every order. One free size exchange.</p>
+        ${p.questions.map((q) => `<details><summary>${esc(q.question)} ${icon.plus}</summary><p>${esc(q.answer)}</p></details>`).join("")}
+      </div>
+    </section>
+    <section class="all" style="padding-top:0"><h2>More pieces</h2><div class="grid">${N.others(p, 4).map(card).join("")}</div></section>
+  </main>${footer()}`;
+  chrome(root);
+  const stage = root.querySelector(".pstage"), title = stage.querySelector(".title"), main = stage.querySelector(".frame img");
+  const place = (t) => (title.style.transform = `translateX(${innerWidth * 0.5 - title.offsetWidth * 0.5 - t * innerWidth * 0.35}px)`);
+  place(0);
+  N.onScroll(stage, ["start start", "end start"], place);
+  stage.querySelector(".thumbs")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const s = shots[+b.dataset.shot];
+    stage.querySelectorAll(".thumbs button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    main.src = s.src; main.alt = s.alt;
+    if (!N.reduce) M.animate(main, { opacity: [0.2, 1], scale: [1.06, 1] }, { duration: 0.7, ease: E });
+  });
+  if (N.reduce) return;
+  M.animate(title, { opacity: [0, 1] }, { duration: 1.2, delay: 0.2 });
+  M.animate(".pinfo > div > *", { opacity: [0, 1], y: [16, 0] }, { duration: 0.8, ease: E, delay: M.stagger(0.05, { startDelay: 0.2 }) });
+}
+
+N.smooth();
+N.start({ home, product });
+</script>
+</body>
+</html>

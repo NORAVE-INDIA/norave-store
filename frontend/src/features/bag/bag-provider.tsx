@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 
 import { settle } from "@/lib/analytics/track";
 import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
@@ -17,6 +17,10 @@ type BagUi = {
   /** The last thing that went wrong, in plain words, shown in the drawer until the next change works. */
   problem: string;
   setProblem: (problem: string) => void;
+  /** What had focus when the bag opened (Add to bag, the bag button), so closing it goes back there (14e). */
+  returnFocusRef: React.RefObject<HTMLElement | null>;
+  /** Keeps what has focus now as where the bag's close returns to. */
+  rememberFocus: () => void;
 };
 
 const BagUiContext = createContext<BagUi | null>(null);
@@ -27,9 +31,21 @@ const BagUiContext = createContext<BagUi | null>(null);
  */
 export function BagProvider({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }));
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const [problem, setProblem] = useState("");
-  const ui = useMemo(() => ({ open, setOpen, problem, setProblem }), [open, problem]);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const rememberFocus = useCallback(() => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el !== document.body) returnFocusRef.current = el;
+  }, []);
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (next) rememberFocus();
+      setOpenState(next);
+    },
+    [rememberFocus],
+  );
+  const ui = useMemo(() => ({ open, setOpen, problem, setProblem, returnFocusRef, rememberFocus }), [open, setOpen, problem, rememberFocus]);
   return (
     <QueryClientProvider client={client}>
       <BagUiContext.Provider value={ui}>{children}</BagUiContext.Provider>
@@ -110,7 +126,7 @@ export function useBag(freshFor = 30_000) {
  */
 export function useBagActions() {
   const client = useQueryClient();
-  const { setOpen, setProblem } = useBagUi();
+  const { setOpen, setProblem, rememberFocus } = useBagUi();
   // This change is still counted while its own answer is handled, so 1 means no other change is waiting.
   const last = () => client.isMutating({ mutationKey: BAG_CHANGE }) <= 1;
 
@@ -139,6 +155,8 @@ export function useBagActions() {
       await settle();
       return send("POST", "/api/bag", { variant, quantity });
     },
+    // Add to bag is switched off while it works, which takes the focus away: remember it first, for the drawer's close.
+    onMutate: rememberFocus,
     onSuccess: async (bag) => {
       await done(bag);
       setOpen(true);

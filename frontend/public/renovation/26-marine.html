@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORAVÉ · Design 26, Marine</title>
+<link rel="stylesheet" href="fonts/26-marine.css">
+<link rel="stylesheet" href="lib/shared.css">
+<link rel="stylesheet" href="lib/simple.css">
+<style>
+/* Marine: the big store layout, dressed in navy. A dark bar with a wide search and its button, the biggest
+   saving shown first, then white cards that each say the price, the saving and what to do next. */
+:root { --bg: #eef0f3; --ink: #0f1728; --mute: #5a6375; --line: #dde2ea; --card: #fff; --sale: #c81e1e; --sale-bg: #c81e1e; --ok: #137a4b; --amber: #f3b21b;
+  --display: Gelasio, Georgia, serif; --body: "Source Sans 3", system-ui, sans-serif; --pad: clamp(12px, 3vw, 44px); --r: 8px; --r-s: 4px; --k-r: 8px; --buy: #f3b21b; --buy-ink: #17130a; }
+[data-theme="dark"] { --bg: #0a0e17; --ink: #eef1f6; --mute: #98a2b5; --line: #232b3d; --card: #121826; --sale: #ff7272; --ok: #5fd09a; }
+.top { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 30px; padding: 12px var(--pad); background: #101a30; color: #fff; --ink: #fff; --mute: #aab4c8; --bg: #101a30; }
+.top .field { height: 46px; padding: 0 0 0 16px; background: #fff; color: #0f1728; border: 0; overflow: hidden; --mute: #5a6375; --ink: #0f1728; }
+.top .field:focus-within { box-shadow: 0 0 0 2px #f3b21b; }
+.sb { align-self: stretch; width: 54px; display: grid; place-items: center; background: #f3b21b; color: #17130a; }
+.sb svg { color: inherit; }
+.top .bagb b { background: #f3b21b; color: #17130a; }
+.sub { display: flex; align-items: center; gap: 6px 22px; padding: 0 var(--pad); background: #1a2742; color: #dfe5f1; font-size: 0.9rem; overflow-x: auto; scrollbar-width: none; }
+.sub a { flex: none; padding: 11px 0; border-bottom: 2px solid transparent; }
+.sub a[aria-current] { color: #fff; border-color: #f3b21b; font-weight: 600; }
+.sub span { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 8px; color: #aab4c8; }
+main { padding: 18px var(--pad) 0; }
+.hello { margin-bottom: 14px; color: var(--mute); }
+.hello b { font: 400 1.25rem/1.3 var(--display); color: var(--ink); margin-right: 6px; }
+.lead { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: clamp(18px, 3vw, 44px); align-items: center; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.lead .ph { aspect-ratio: 4/4.2; overflow: hidden; border-radius: var(--r-s); }
+.lead .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.lead .tx { display: grid; gap: 10px; justify-items: start; }
+.lead h1 { font: 400 clamp(1.8rem, 3.2vw, 2.8rem)/1.08 var(--display); }
+.lead .d { color: var(--mute); max-width: 52ch; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 6px; }
+.acts .add { width: auto; min-width: 200px; min-height: 48px; }
+.acts .see { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+.add { background: var(--amber); border-color: var(--amber); color: #17130a; }
+.add:disabled { background: none; }
+@media (hover: hover) { .add:not(:disabled):hover { background: #e0a00f; border-color: #e0a00f; color: #17130a; } }
+.ctl { margin-top: 26px; }
+.ctl h2 { font: 400 1.6rem/1 var(--display); display: flex; align-items: baseline; gap: 12px; }
+.ctl h2 small { font: 400 0.88rem/1 var(--body); color: var(--mute); }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.card { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.card .ph { position: relative; display: block; aspect-ratio: 1/1.1; overflow: hidden; border-radius: var(--r-s); }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.card .off { position: absolute; left: 0; top: 10px; border-radius: 0 4px 4px 0; }
+.card .tx { display: grid; gap: 4px; flex: 1; align-content: start; }
+.card h3 { font: 600 1rem/1.3 var(--body); }
+.card .save { font-size: 0.82rem; }
+.sheet { padding: clamp(14px, 2.4vw, 30px); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); --stick: 96px; }
+@media (max-width: 1100px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 860px) {
+  .top { grid-template-columns: 1fr auto; }
+  .top .wm { justify-self: start; }
+  .top .field { grid-column: 1 / -1; grid-row: 2; }
+  .sub span { display: none; }
+  .lead { grid-template-columns: minmax(0, 1fr); }
+  .acts .add { width: 100%; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { padding: 8px 8px 10px; }
+}
+</style>
+<link rel="stylesheet" href="fonts/v2.css">
+<link rel="stylesheet" href="lib/v2.css">
+<script src="lib/v.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/data.js"></script>
+<script src="lib/shared.js"></script>
+<script src="lib/simple.js"></script>
+<script>
+const { D, products, icon, esc } = N;
+const card = (p) => `<article class="card"><a class="ph" href="#/p/${p.slug}" tabindex="-1" aria-hidden="true">${N.img(p.images[0], 'loading="lazy"')}${S.badge(p)}</a>
+  <div class="tx"><h3><a href="#/p/${p.slug}">${esc(p.name)}</a></h3>${S.price(p)}${S.save(p)}${S.status(p)}</div>${S.add(p)}</article>`;
+const head = () => `<header class="top">${N.wordmark()}<form class="field" data-search role="search"><input data-q type="search" enterkeyhint="search" placeholder="Search hats, boots, belts" aria-label="Search the store" value="${esc(S.st.q)}"><button class="sb press" aria-label="Search">${S.ic.search}</button></form>${S.bagBtn()}</header>
+  <nav class="sub" aria-label="Categories">${S.catLinks()}<span>${S.ic.truck} ${S.promises[0][1]}</span></nav>`;
+
+function home(root) {
+  const top = S.deals[0];
+  root.innerHTML = `${head()}
+  <main>
+    <p class="hello"><b>${esc(D.home.headline)}.</b>${esc(D.home.body)}</p>
+    ${top ? `<section class="lead"><a class="ph" href="#/p/${top.slug}" tabindex="-1" aria-hidden="true">${N.img(top.images[0])}</a><div class="tx"><span class="off">Biggest saving</span><h1><a href="#/p/${top.slug}">${esc(top.name)}</a></h1>
+      ${S.price(top, true)}${S.save(top)}<p class="d">${esc(top.description)}</p>${S.status(top)}<div class="acts">${S.add(top)}<a class="see" href="#/p/${top.slug}">See the piece ${icon.arrow}</a></div></div></section>` : ""}
+    <section id="pieces"><div class="ctl"><h2>All pieces <small data-count></small></h2>${S.offers()}${S.sort()}</div><div class="grid" data-grid></div></section>
+  </main>${N.footer()}`;
+  S.wire(root, card);
+}
+function product(root, p) {
+  root.innerHTML = `${head()}
+  <main><div class="sheet">${S.pd(p)}</div>
+    <section><div class="ctl"><h2>More pieces</h2></div><div class="grid">${N.others(p, 4).map(card).join("")}</div></section>
+  </main>${N.footer()}`;
+  S.piece(root, p);
+}
+N.start({ home, product });
+</script>
+</body>
+</html>
