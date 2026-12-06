@@ -126,7 +126,8 @@ func (s *Service) ShareView(ctx context.Context, key, viewer string) (ShareView,
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return ShareView{}, fmt.Errorf("read share viewer: %w", err)
 		}
-		out.Open, out.Email = v.Found, v.Email
+		// A link that starts asking for an email after this viewer came in without one asks them too.
+		out.Open, out.Email = v.Found && (!l.Gate || v.Email != ""), v.Email
 	}
 	return out, nil
 }
