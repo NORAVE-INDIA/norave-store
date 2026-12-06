@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import worker, { CLIENT_IP_HEADER, isBlockedPath, LIVE_GATE_HEADER, ORIGIN_HEADER, isApiPath, sessionOf } from "./index.js";
+import worker, { CLIENT_IP_HEADER, isBlockedPath, keepable, LIVE_GATE_HEADER, ORIGIN_HEADER, isApiPath, pageKey, sessionOf } from "./index.js";
 
 const env = {
   ORIGIN_SECRET: "s".repeat(40),
@@ -242,5 +242,77 @@ describe("an order page joining its live room (S12g-2b)", () => {
   it("is off until the room link and its gate are set", async () => {
     const res = await worker.fetch(new Request("https://norave.in/live?order=NRV-1001", { headers: { upgrade: "websocket" } }), env);
     assert.equal(res.status, 404);
+  });
+});
+
+describe("edge copies of public pages (Phase 14b)", () => {
+  const page = (path, headers = {}) => new Request(`https://norave.in${path}`, { headers: { accept: "text/html", ...headers } });
+  const session = `nv_a=${"a".repeat(43)}`;
+
+  it("keeps only public pages, whole page loads, for visitors not signed in", () => {
+    for (const path of ["/", "/shop", "/contact", "/collections", "/collections/hats", "/products/classic-belt", "/pages/our-story"]) {
+      assert.ok(pageKey(page(path)), path);
+    }
+    for (const path of ["/account", "/checkout", "/orders/NRV-1", "/track", "/track/NRV-1", "/search", "/sign-in", "/s/abc", "/preview", "/v1/site"]) {
+      assert.equal(pageKey(page(path)), null, path);
+    }
+    assert.equal(pageKey(page("/", { cookie: session })), null, "a signed in shopper");
+    assert.equal(pageKey(page("/", { rsc: "1" })), null, "Next's in page data");
+    assert.equal(pageKey(page("/", { "next-router-prefetch": "1" })), null, "a prefetch");
+    assert.equal(pageKey(page("/", { "sec-purpose": "prefetch" })), null, "a browser prefetch");
+    assert.equal(pageKey(new Request("https://norave.in/", { headers: { accept: "*/*" } })), null, "not a page load");
+    assert.equal(pageKey(new Request("https://norave.in/", { method: "POST", headers: { accept: "text/html" } })), null);
+    assert.equal(pageKey(page("/shop?code=SAVE10")), null, "a redeem code link reaches the website");
+    assert.equal(pageKey(page("/shop?_rsc=x")), null);
+  });
+
+  it("one copy for every Instagram visitor, filters kept apart", () => {
+    const a = pageKey(page("/collections/hats?utm_source=ig&igsh=abc123"));
+    const b = pageKey(page("/collections/hats?fbclid=zz"));
+    assert.equal(a.url, "https://norave.in/collections/hats");
+    assert.equal(b.url, a.url);
+    assert.equal(pageKey(page("/collections/hats?size=M&sort=new")).url, "https://norave.in/collections/hats?size=M&sort=new");
+    assert.equal(pageKey(page("/collections/hats?sort=new&size=M")).url, "https://norave.in/collections/hats?size=M&sort=new");
+  });
+
+  it("keeps only whole pages that set no cookie", () => {
+    const html = { "content-type": "text/html; charset=utf-8" };
+    assert.ok(keepable(new Response("<html>", { status: 200, headers: html })));
+    assert.ok(!keepable(new Response("<html>", { status: 200, headers: { ...html, "set-cookie": "nv_v=1" } })));
+    assert.ok(!keepable(new Response("<html>", { status: 404, headers: html })));
+    assert.ok(!keepable(new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
+  });
+
+  it("answers the second visitor from the copy, the browser never keeping it", async () => {
+    const store = new Map();
+    globalThis.caches = { default: { match: async (r) => store.get(r.url)?.clone(), put: async (r, res) => void store.set(r.url, res) } };
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init });
+      return new Response("<html>home</html>", { status: 200, headers: { "content-type": "text/html", "cache-control": "private, no-store" } });
+    };
+    const waits = [];
+    const ctx = { waitUntil: (p) => waits.push(p) };
+    try {
+      const first = await worker.fetch(page("/?igsh=1"), env, ctx);
+      await Promise.all(waits);
+      assert.equal(first.headers.get("x-norave-edge"), "miss");
+      const second = await worker.fetch(page("/"), env, ctx);
+      assert.equal(second.headers.get("x-norave-edge"), "hit");
+      assert.equal(await second.text(), "<html>home</html>");
+      assert.equal(calls.length, 1, "the servers answered once");
+      assert.match(second.headers.get("cache-control"), /no-store/);
+      assert.equal(second.headers.get("x-content-type-options"), "nosniff");
+      const signedIn = await worker.fetch(page("/", { cookie: session }), env, ctx);
+      assert.equal(signedIn.headers.get("x-norave-edge"), null);
+      assert.equal(calls.length, 2, "a signed in shopper always reaches the servers");
+    } finally {
+      delete globalThis.caches;
+    }
+  });
+
+  it("puts the safety headers on every answer, the site's files included", async () => {
+    const res = await worker.fetch(new Request("https://norave.in/_next/static/chunks/a.js"), env);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.match(res.headers.get("strict-transport-security"), /max-age=/);
   });
 });

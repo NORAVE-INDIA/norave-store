@@ -39,6 +39,54 @@ export function isBlockedPath(pathname) {
   return SERVER_ONLY.includes(p) || SERVER_ONLY_AREAS.some((area) => p === area || p.startsWith(`${area}/`));
 }
 
+/**
+ * Edge copies of public pages (Phase 14b, owner's choice 7 Dec 2026). An Instagram rush is mostly first visits, and
+ * these pages draw nothing about the visitor on the server (the bag and account load in the browser afterwards), so
+ * one copy a minute answers everyone and the servers see a trickle. Only these paths, only whole page loads (never
+ * Next's in page data or a prefetch), never for a signed in shopper, and a page is kept only when its answer sets no
+ * cookie. Published changes show within a minute (owner accepted). Never kept: bag, account, checkout, orders,
+ * tracking, search, sign in, share links and previews.
+ */
+export const EDGE_TTL_S = 60;
+const KEPT_PAGES = [/^\/$/, /^\/shop$/, /^\/contact$/, /^\/collections(\/[a-z0-9-]{1,120})?$/, /^\/products\/[a-z0-9-]{1,120}$/, /^\/pages\/[a-z0-9-]{1,120}$/];
+// Campaign and click tags Instagram, Meta and Google add; the page is the same with or without them.
+const TRACKING_PARAM = /^(utm_[a-z_]+|igsh|igshid|fbclid|gclid|gbraid|wbraid|ttclid|mc_[a-z]+)$/i;
+
+/** The key a public page is kept under, or null when this request must reach the servers. */
+export function pageKey(request) {
+  if (request.method !== "GET") return null;
+  const h = request.headers;
+  if (h.has("rsc") || h.has("next-router-prefetch") || h.has("next-router-state-tree") || h.has("authorization")) return null;
+  if (/prefetch/i.test(h.get("sec-purpose") ?? h.get("purpose") ?? "")) return null;
+  if (!(h.get("accept") ?? "").includes("text/html")) return null;
+  if (sessionOf(h.get("cookie"))) return null;
+  const url = new URL(request.url);
+  if (!KEPT_PAGES.some((p) => p.test(url.pathname))) return null;
+  for (const name of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);
+  // A redeem code link must reach the website, which keeps the code in a cookie.
+  if (url.searchParams.has("_rsc") || url.searchParams.has("code")) return null;
+  url.searchParams.sort();
+  return new Request(url.toString(), { method: "GET" });
+}
+
+/** True when an answer may be kept for everyone: a whole page, and nothing in it set for one visitor. */
+export function keepable(res) {
+  return res.status === 200 && (res.headers.get("content-type") ?? "").startsWith("text/html") && !res.headers.has("set-cookie");
+}
+
+/** The headers every answer carries, the site's own files included (ZAP, 7 Dec 2026: Next's static files had none). */
+export function withSafetyHeaders(res, kept) {
+  const out = new Response(res.body, res);
+  if (!out.headers.has("x-content-type-options")) out.headers.set("x-content-type-options", "nosniff");
+  if (!out.headers.has("strict-transport-security")) out.headers.set("strict-transport-security", "max-age=63072000; includeSubDomains");
+  if (kept !== undefined) {
+    // The browser never keeps the page itself; only Cloudflare does, for a minute.
+    out.headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
+    out.headers.set("x-norave-edge", kept);
+  }
+  return out;
+}
+
 export const LIVE_GATE_HEADER = "x-norave-live-gate";
 const ORDER_NUMBER = /^NRV-[0-9]{1,9}$/;
 const LIVE_ROOM = /^order-[0-9a-f-]{36}$/;
@@ -90,7 +138,7 @@ async function joinOrderLive(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (!env.ORIGIN_SECRET || !env.API_ORIGIN || !env.WEB_ORIGIN) {
       return new Response("This site is being set up. Please try again soon.", { status: 503 });
     }
@@ -104,6 +152,12 @@ export default {
     }
     if (url.pathname === "/live" && request.headers.get("upgrade") === "websocket") return joinOrderLive(request, env, url);
     if (isBlockedPath(url.pathname)) return new Response("Not found", { status: 404 });
+    const key = isApiPath(url.pathname) ? null : pageKey(request);
+    const edge = key && typeof caches !== "undefined" ? caches.default : null;
+    if (edge) {
+      const hit = await edge.match(key);
+      if (hit) return withSafetyHeaders(hit, "hit");
+    }
     const upstreamBase = isApiPath(url.pathname) ? env.API_ORIGIN : env.WEB_ORIGIN;
     const upstream = new URL(url.pathname + url.search, upstreamBase);
 
@@ -136,11 +190,17 @@ export default {
     if (location) {
       const target = new URL(location, upstream);
       if (target.origin === upstream.origin) {
-        const out = new Response(res.body, res);
+        const out = withSafetyHeaders(res);
         out.headers.set("location", url.origin + target.pathname + target.search + target.hash);
         return out;
       }
     }
-    return res;
+    if (edge && keepable(res)) {
+      const copy = new Response(res.clone().body, res);
+      copy.headers.set("cache-control", `public, max-age=${EDGE_TTL_S}`);
+      ctx?.waitUntil(edge.put(key, copy));
+      return withSafetyHeaders(res, "miss");
+    }
+    return withSafetyHeaders(res);
   },
 };
