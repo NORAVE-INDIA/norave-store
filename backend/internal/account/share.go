@@ -63,22 +63,32 @@ type ShareStore interface {
 	ShareSeen(ctx context.Context, arg dbq.ShareSeenParams) error
 }
 
-// The PGStore's share queries: the generated ones, through the pool.
+// ShareLinkByHash reads a live link by the hash of its key.
 func (s PGStore) ShareLinkByHash(ctx context.Context, h []byte) (dbq.ShareLinkByHashRow, error) {
 	return s.q().ShareLinkByHash(ctx, h)
 }
+
+// ShareCodePut keeps a share code, false past the email's hourly limits.
 func (s PGStore) ShareCodePut(ctx context.Context, a dbq.ShareCodePutParams) (bool, error) {
 	return s.q().ShareCodePut(ctx, a)
 }
+
+// ShareCodeDrop takes back a code whose email could not be sent.
 func (s PGStore) ShareCodeDrop(ctx context.Context, h []byte) error {
 	return s.q().ShareCodeDrop(ctx, h)
 }
+
+// ShareOpen lets a viewer in: ok, wrong or gone.
 func (s PGStore) ShareOpen(ctx context.Context, a dbq.ShareOpenParams) (string, error) {
 	return s.q().ShareOpen(ctx, a)
 }
+
+// ShareViewer reads a viewer's opening of a link.
 func (s PGStore) ShareViewer(ctx context.Context, a dbq.ShareViewerParams) (dbq.ShareViewerRow, error) {
 	return s.q().ShareViewer(ctx, a)
 }
+
+// ShareSeen notes time on the page and a look seen.
 func (s PGStore) ShareSeen(ctx context.Context, a dbq.ShareSeenParams) error {
 	return s.q().ShareSeen(ctx, a)
 }

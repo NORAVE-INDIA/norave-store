@@ -18,9 +18,11 @@ func (m *shareMem) ShareLinkByHash(context.Context, []byte) (dbq.ShareLinkByHash
 	kind := "lookbook"
 	return dbq.ShareLinkByHashRow{ID: "7a5471ef-b291-4904-b4fc-cf3781e37c81", Kind: &kind, Gate: &m.gate}, nil
 }
-func (m *shareMem) ShareCodePut(context.Context, dbq.ShareCodePutParams) (bool, error) { return true, nil }
-func (m *shareMem) ShareCodeDrop(context.Context, []byte) error                         { return nil }
-func (m *shareMem) ShareOpen(context.Context, dbq.ShareOpenParams) (string, error)      { return "ok", nil }
+func (m *shareMem) ShareCodePut(context.Context, dbq.ShareCodePutParams) (bool, error) {
+	return true, nil
+}
+func (m *shareMem) ShareCodeDrop(context.Context, []byte) error                    { return nil }
+func (m *shareMem) ShareOpen(context.Context, dbq.ShareOpenParams) (string, error) { return "ok", nil }
 func (m *shareMem) ShareViewer(context.Context, dbq.ShareViewerParams) (dbq.ShareViewerRow, error) {
 	return m.viewer, nil
 }
