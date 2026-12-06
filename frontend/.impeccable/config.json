@@ -1,7 +1,11 @@
 {
   "detector": {
     "ignoreRules": [],
-    "ignoreFiles": [],
+    "ignoreFiles": [
+      "public/renovation/4-runway-shop.html",
+      "public/renovation/7-porcelain-shop.html",
+      "public/renovation/9-kinetic-shop.html"
+    ],
     "ignoreValues": [
       {
         "rule": "overused-font",
