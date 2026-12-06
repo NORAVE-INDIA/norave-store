@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { LoadFailed } from "@/components/layout/load-failed";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CollectionView } from "@/features/collections/collection-view";
 import { Lookbook } from "@/features/products/lookbook";
 import { ShareGate } from "@/features/share/share-gate";
@@ -20,6 +23,9 @@ export const metadata: Metadata = {
   title: "Shared with you",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
+  // A private link pasted in a chat shows no preview card.
+  openGraph: null,
+  twitter: null,
 };
 
 /** The quiet column the gate and the ended link sit in, under the store's own header. */
@@ -39,7 +45,27 @@ function Note({ title, children }: { title: string; children: React.ReactNode })
  * an email shows the email and code steps first; an ended or switched off link says so calmly with nothing behind it.
  * Plan: norave-workspace/08-strategy/tech/PHASE-17-SHARE-TOOLS-PLAN.md.
  */
-export default async function SharePage({ params, searchParams }: Props) {
+export default function SharePageRoute(props: Props) {
+  return (
+    <Suspense
+      fallback={
+        <section className="container-page flex flex-1 flex-col items-center justify-center py-20">
+          <div className="flex w-full max-w-sm flex-col items-center gap-6">
+            <Skeleton className="h-9 w-64 max-w-full rounded-sm" />
+            <Skeleton className="h-4 w-56 max-w-full rounded-sm" />
+            <Skeleton className="h-12 w-full rounded-sm" />
+          </div>
+        </section>
+      }
+    >
+      <SharePage {...props} />
+    </Suspense>
+  );
+}
+
+async function SharePage({ params, searchParams }: Props) {
+  // Read for every visit (this browser's opening), never built ahead, as the tracking page.
+  await connection();
   const [{ key }, picks] = await Promise.all([params, searchParams]);
   const result = await loadShare(key);
   if (result.state === "gone") {

@@ -25,6 +25,8 @@ export function SharePresence({ shareKey, email, look }: { shareKey: string; ema
   return (
     <p
       aria-hidden
+      // The page is drawn for each visit; around midnight the server and the phone may name different days.
+      suppressHydrationWarning
       className="pointer-events-none fixed bottom-3 left-3 z-40 max-w-[70vw] truncate text-[0.6rem] tracking-label text-muted-foreground uppercase opacity-60 select-none"
     >
       {email} · {today}
