@@ -26,7 +26,8 @@ export type AccountPath =
   | "/api/addresses"
   | `/api/addresses/${string}`
   | `/api/checkout/${"pay" | "confirm" | "simulate"}`
-  | "/api/orders/track";
+  | "/api/orders/track"
+  | `/api/share/${string}`;
 
 export async function sendAccount(method: "POST" | "PUT" | "PATCH" | "DELETE", path: AccountPath, body: Record<string, unknown>): Promise<SendResult> {
   let res: Response;
