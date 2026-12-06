@@ -69,7 +69,7 @@ export function ShareGate({ shareKey, gate }: { shareKey: string; gate: boolean 
         e.preventDefault();
         if (busy.current) return;
         if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-          setError("Please type the email this link was sent to.");
+          setError("Please type your email, like name@example.com.");
           return;
         }
         busy.current = true;
