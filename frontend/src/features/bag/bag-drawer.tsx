@@ -49,11 +49,11 @@ export function BagButton() {
  * set up, so a guest can be told once that signing in keeps the bag on every device.
  */
 export function BagDrawer({ signInOn = false }: { signInOn?: boolean }) {
-  const { open, setOpen, returnFocus } = useBagUi();
+  const { open, setOpen, returnFocusRef } = useBagUi();
   const wide = useWide();
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent finalFocus={returnFocus} side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-md" : "max-h-[85dvh]")}>
+      <SheetContent finalFocus={returnFocusRef} side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-md" : "max-h-[85dvh]")}>
         <BagPanel signInOn={signInOn} />
       </SheetContent>
     </Sheet>
