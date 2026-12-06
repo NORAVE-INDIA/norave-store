@@ -153,6 +153,15 @@ CREATE TABLE catalog_public.products_v1 (
   sell_state text
 );
 
+CREATE TABLE catalog_public.share_links_v1 (
+  id uuid,
+  key_hash bytea,
+  kind text,
+  collection_id uuid,
+  gate boolean,
+  ends_at timestamp with time zone
+);
+
 CREATE TABLE catalog_public.trending_v1 (
   product_id uuid,
   position integer
