@@ -15,7 +15,7 @@ import (
 )
 
 // Hourly adds up the visit days, removes raw events past six months, and clears one tap tokens, bags, ended sessions
-// and unused sign in flows past their time. Every step runs even when one before it fails (they do not depend on
+// and unused sign in flows past their time, share link codes past theirs and openings past 12 months. Every step runs even when one before it fails (they do not depend on
 // each other), and every step is safe to run twice. The errors come back joined.
 func Hourly(ctx context.Context, q *dbq.Queries, now time.Time) error {
 	_, events := visits.PruneEvents(ctx, q, now)
@@ -23,5 +23,7 @@ func Hourly(ctx context.Context, q *dbq.Queries, now time.Time) error {
 	_, bags := bag.PruneBags(ctx, q)
 	_, signIns := account.ClearEnded(ctx, q)
 	_, tries := q.PruneCodeTries(ctx)
-	return errors.Join(visits.RollupDays(ctx, q, now), events, tokens, bags, signIns, tries)
+	// Share link codes past their time and openings older than 12 months (Phase 17b).
+	shares := q.SharePurge(ctx)
+	return errors.Join(visits.RollupDays(ctx, q, now), events, tokens, bags, signIns, tries, shares)
 }

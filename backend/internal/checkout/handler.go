@@ -409,7 +409,7 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrEmptyBag):
 		httpapi.Error(w, r, http.StatusConflict, "EMPTY_BAG", "Nothing in your bag can be ordered right now.", nil)
 	case errors.Is(err, ErrBagChanged):
-		httpapi.Error(w, r, http.StatusConflict, "BAG_CHANGED", "Your bag changed while you were here. Please check it and try again.", nil)
+		httpapi.Error(w, r, http.StatusConflict, "BAG_CHANGED", "Your bag has been refreshed with the pieces available to you now. Kindly review it before you continue.", nil)
 	case errors.Is(err, ErrNoAddress):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "NO_ADDRESS", "Please choose a delivery address.", nil)
 	case errors.Is(err, ErrNotFound):
