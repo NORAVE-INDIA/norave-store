@@ -331,7 +331,8 @@ func TestAnUnsentCodeIsTakenBack(t *testing.T) {
 
 func TestNetworkTagKeepsNoAddress(t *testing.T) {
 	a, b := NetworkTag("203.0.113.9"), NetworkTag("198.51.100.7")
-	if a == b || len(a) != 32 || strings.Contains(a, "203") || NetworkTag("203.0.113.9") != a || NetworkTag("") != "" {
+	// The tag is random hex, so it may hold "203" by chance; an address would need its dots or colons.
+	if a == b || len(a) != 32 || strings.ContainsAny(a, ".:") || NetworkTag("203.0.113.9") != a || NetworkTag("") != "" {
 		t.Fatalf("tags %q %q", a, b)
 	}
 }
