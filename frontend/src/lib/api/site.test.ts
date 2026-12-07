@@ -64,3 +64,13 @@ describe("siteSchema store design (Phase 19a)", () => {
     for (const design of [undefined, "", "v3", 1]) expect(siteSchema.parse({ ...base, home, design }).design).toBe("current");
   });
 });
+
+describe("siteSchema highlight (Phase 19b)", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("reads red unless Mission Control picked the ink", () => {
+    expect(siteSchema.parse({ ...base, home }).theme.accent).toBe("red");
+    expect(siteSchema.parse({ ...base, home, theme: { greys: "warm" } }).theme.accent).toBe("red");
+    expect(siteSchema.parse({ ...base, home, theme: { greys: "", accent: "ink" } }).theme.accent).toBe("ink");
+    expect(siteSchema.parse({ ...base, home, theme: { greys: "", accent: "gold" } }).theme.accent).toBe("red");
+  });
+});

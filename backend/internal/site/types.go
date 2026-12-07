@@ -126,7 +126,15 @@ type Fonts struct {
 // src/lib/greys.ts). Empty or unknown keys mean today's neutral greys.
 type Theme struct {
 	Greys string `json:"greys"`
+	// Accent is the new store's highlight (Phase 19b): AccentRed, or AccentInk for the ink itself.
+	Accent string `json:"accent"`
 }
+
+// The new store's highlight choices. Anything else, an old site included, is red (owner, 8 Dec 2026).
+const (
+	AccentRed = "red"
+	AccentInk = "ink"
+)
 
 // Grievance is the grievance officer: who handles complaints, their role and how to reach them.
 type Grievance struct {

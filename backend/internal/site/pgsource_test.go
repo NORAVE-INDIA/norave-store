@@ -223,13 +223,17 @@ func TestDecodeFonts(t *testing.T) {
 }
 
 func TestDecodeTheme(t *testing.T) {
-	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"theme":{"greys":"warm"}}`))
-	if err != nil || s.Theme != (Theme{Greys: "warm"}) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"theme":{"greys":"warm","accent":"ink"}}`))
+	if err != nil || s.Theme != (Theme{Greys: "warm", Accent: AccentInk}) {
 		t.Errorf("decoded %+v %v", s.Theme, err)
 	}
 	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
-	if err != nil || old.Theme != (Theme{}) {
-		t.Errorf("a site published before greys should read as empty: %+v %v", old.Theme, err)
+	if err != nil || old.Theme != (Theme{Accent: AccentRed}) {
+		t.Errorf("a site published before greys and the accent should read as empty greys and the red accent: %+v %v", old.Theme, err)
+	}
+	odd, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"theme":{"greys":"","accent":"gold"}}`))
+	if err != nil || odd.Theme.Accent != AccentRed {
+		t.Errorf("an accent this store does not know should read as red: %+v %v", odd.Theme, err)
 	}
 }
 

@@ -74,6 +74,9 @@ func Decode(payload []byte) (Site, error) {
 	if s.Design != DesignTeam && s.Design != DesignEveryone {
 		s.Design = DesignCurrent
 	}
+	if s.Theme.Accent != AccentInk {
+		s.Theme.Accent = AccentRed
+	}
 	if s.Footer.Columns == nil {
 		s.Footer.Columns = []FooterColumn{}
 	}

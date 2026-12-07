@@ -24,7 +24,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
-  --color-card: var(--background);
+  --color-card: var(--card);
   --color-card-foreground: var(--foreground);
   --color-popover: var(--background);
   --color-popover-foreground: var(--foreground);
@@ -51,6 +51,20 @@
   --radius-4xl: var(--radius-sm);
 
   --ease-soft: var(--ease-soft);
+
+  /* The new store (Phase 19b): set only inside its frame by src/v2/palette.ts, so today's store never uses them. */
+  --color-highlight: var(--highlight);
+  --color-highlight-fill: var(--highlight-fill);
+  --color-on-highlight: var(--on-highlight);
+  --color-sale: var(--sale);
+  --color-ready: var(--ready);
+  --radius-card: var(--radius-card-v2);
+  --radius-inner: var(--radius-inner-v2);
+  --shadow-lift: var(--lift);
+  /* Its curves, mirrored in src/v2/motion.ts. */
+  --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 /* Wide brand tracking. The negative end margin keeps centred text centred. */
