@@ -89,6 +89,8 @@ export function SearchSheet({ className, children }: { className?: string; child
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-background/80 backdrop-blur-xl transition-opacity duration-300 data-[ending-style]:opacity-0 data-[ending-style]:duration-200 data-[starting-style]:opacity-0" />
         <Dialog.Popup
           initialFocus={input}
+          // Back to the search button only after a keyboard close (Esc), so a tap never leaves a ring on the dock.
+          finalFocus={(closeType) => closeType === "keyboard"}
           // base-ui waits for this fade before it closes, so the bar's own drop has time to finish.
           className="group fixed inset-x-0 top-0 z-50 h-dvh outline-none transition-opacity duration-300 data-[ending-style]:duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
         >
