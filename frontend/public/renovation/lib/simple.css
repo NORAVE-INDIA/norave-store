@@ -84,26 +84,26 @@
 /* v3 for the simple shops (21 on): built for a large catalogue. A wide screen shows more pieces to a row instead of
    larger ones; v1 and v2 keep each design's own fixed rows. (The shop twins of 1 to 12 do the same in lib/shop.css.) */
 @media (min-width: 1101px) {
-  :root[data-rv="3"]:is([data-p="21"], [data-p="23"], [data-p="24"], [data-p="25"], [data-p="26"], [data-p="27"], [data-p="28"], [data-p="30"]) .grid { grid-template-columns: repeat(auto-fill, minmax(var(--tile, clamp(230px, 16vw, 340px)), 1fr)); }
-  :root[data-rv="3"][data-p="27"] { --tile: clamp(330px, 24vw, 460px); }
+  :root:is([data-rv="3"], [data-rv="4"]):is([data-p="21"], [data-p="23"], [data-p="24"], [data-p="25"], [data-p="26"], [data-p="27"], [data-p="28"], [data-p="30"]) .grid { grid-template-columns: repeat(auto-fill, minmax(var(--tile, clamp(230px, 16vw, 340px)), 1fr)); }
+  :root:is([data-rv="3"], [data-rv="4"])[data-p="27"] { --tile: clamp(330px, 24vw, 460px); }
 }
 /* Counter (21) in v3: the offers row keeps its cards at shop size on a wide screen. */
-:root[data-rv="3"][data-p="21"] .rail { grid-auto-columns: minmax(180px, 320px); justify-content: start; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="21"] .rail { grid-auto-columns: minmax(180px, 320px); justify-content: start; }
 /* Ledger (22) in v3: the list runs in two or more columns once the screen is wide enough for them. */
-@media (min-width: 1101px) { :root[data-rv="3"][data-p="22"] [data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); column-gap: clamp(32px, 3vw, 64px); } }
+@media (min-width: 1101px) { :root:is([data-rv="3"], [data-rv="4"])[data-p="22"] [data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); column-gap: clamp(32px, 3vw, 64px); } }
 /* Spread (29) in v3: one piece to a tile in a ruled grid, where v1 and v2 give each piece half the page. */
-:root[data-rv="3"][data-p="29"] [data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(250px, 17vw, 360px), 1fr)); gap: 1px; padding: 1px 0; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; border: 0; box-shadow: 0 0 0 1px var(--line); }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp .ph { order: 0; height: auto; aspect-ratio: 4/5; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp .tx { padding: 16px 18px 22px; gap: 8px; align-content: start; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp h3 { font-size: 1.5rem; line-height: 1.08; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp :is(.d, .see) { display: none; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp .pb.big .now { font-size: 1.15rem; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp .pb.big :is(s, .pct) { font-size: 0.86rem; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp .acts { margin-top: auto; padding-top: 8px; align-self: end; width: 100%; }
-:root[data-rv="3"][data-p="29"] [data-grid] .sp .add { width: 100%; min-width: 0; min-height: 46px; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(250px, 17vw, 360px), 1fr)); gap: 1px; padding: 1px 0; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; border: 0; box-shadow: 0 0 0 1px var(--line); }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp .ph { order: 0; height: auto; aspect-ratio: 4/5; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp .tx { padding: 16px 18px 22px; gap: 8px; align-content: start; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp h3 { font-size: 1.5rem; line-height: 1.08; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp :is(.d, .see) { display: none; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp .pb.big .now { font-size: 1.15rem; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp .pb.big :is(s, .pct) { font-size: 0.86rem; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp .acts { margin-top: auto; padding-top: 8px; align-self: end; width: 100%; }
+:root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp .add { width: 100%; min-width: 0; min-height: 46px; }
 @media (max-width: 860px) {
-  :root[data-rv="3"][data-p="29"] [data-grid] { grid-template-columns: 1fr 1fr; }
-  :root[data-rv="3"][data-p="29"] [data-grid] .sp .tx { padding: 12px 12px 16px; }
-  :root[data-rv="3"][data-p="29"] [data-grid] .sp h3 { font-size: 1.15rem; }
+  :root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] { grid-template-columns: 1fr 1fr; }
+  :root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp .tx { padding: 12px 12px 16px; }
+  :root:is([data-rv="3"], [data-rv="4"])[data-p="29"] [data-grid] .sp h3 { font-size: 1.15rem; }
 }
