@@ -6,8 +6,8 @@ import { RetryButton } from "./retry-button";
 import { SiteFrame, siteStyleCSS } from "./site-frame";
 import { StatusPage } from "./status-page";
 
-/** Loads the site, shows the unpublished, unavailable and closed store messages, or else the page in its frame. */
-export async function SiteShell({ children }: { children: React.ReactNode }) {
+/** Loads the site, shows the unpublished, unavailable and closed store messages, or else the page in its frame (v2: the new store's). */
+export async function SiteShell({ children, v2 = false }: { children: React.ReactNode; v2?: boolean }) {
   const result = await loadSite();
 
   if (result.state === "unpublished") {
@@ -46,7 +46,7 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <SiteFrame site={site} signInOn={await loadSignInOn()}>
+    <SiteFrame site={site} signInOn={await loadSignInOn()} v2={v2}>
       {children}
     </SiteFrame>
   );

@@ -27,13 +27,13 @@ const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center te
  * the drawer itself is drawn once for the page (BagDrawer), because the header draws its buttons twice (phone and
  * computer layouts, one hidden).
  */
-export function BagButton() {
+export function BagButton({ className }: { className?: string }) {
   const { data } = useBag();
   const { setOpen } = useBagUi();
   const count = data?.count ?? 0;
   if (count === 0 && (data?.lines.length ?? 0) === 0) return null;
   return (
-    <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={ICON_BUTTON} onClick={() => setOpen(true)}>
+    <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={cn(ICON_BUTTON, className)} onClick={() => setOpen(true)}>
       <ShoppingBag aria-hidden className="size-5" strokeWidth={1.5} />
       {count > 0 ? (
         <span aria-hidden className="absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full bg-ink px-1 text-[0.6rem] leading-4 text-background tabular-nums">

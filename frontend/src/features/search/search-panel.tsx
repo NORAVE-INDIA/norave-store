@@ -19,15 +19,16 @@ const ICON_BUTTON = "inline-flex size-11 items-center justify-center text-foregr
  * The search button in the top bar. It opens a full width panel with results as the shopper types. The panel and its
  * searching only exist while it is open, so the button costs every page nothing.
  */
-export function SearchButton({ className }: { className?: string }) {
+export function SearchButton({ className, children }: { className?: string; children?: React.ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   // Kept while the panel is closed, so opening it again shows the last search.
   const [text, setText] = useState("");
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger aria-label="Search" className={cn(ICON_BUTTON, className)}>
-        <Search aria-hidden className="size-5" strokeWidth={1.5} />
+      {/* children: the new store's search bar or dock button draw their own face (className replaces the icon's). */}
+      <SheetTrigger aria-label="Search" className={children ? className : cn(ICON_BUTTON, className)}>
+        {children ?? <Search aria-hidden className="size-5" strokeWidth={1.5} />}
       </SheetTrigger>
       <SheetContent side="top" showCloseButton={false} initialFocus={input} className="gap-0 border-border p-0">
         <SheetTitle className="sr-only">Search the store</SheetTitle>

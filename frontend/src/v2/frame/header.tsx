@@ -1,0 +1,45 @@
+import { ThemeSwitch } from "@/components/shared/theme-switch";
+import { Wordmark } from "@/components/shared/wordmark";
+import { AccountButton } from "@/features/account/account-button";
+import { BagButton } from "@/features/bag/bag-drawer";
+import { SearchButton } from "@/features/search/search-panel";
+import type { Site } from "@/lib/api/site";
+
+import { Categories } from "./categories";
+
+/**
+ * Design 5's round button, for every button in the frame: a 46px circle in the card colour, a little see through
+ * with a soft blur, a hairline edge, and a small press.
+ */
+export const ROUND =
+  "relative grid size-11.5 min-w-0 place-items-center rounded-full border border-border bg-card/80 p-0 text-foreground backdrop-blur-md transition-transform duration-120 ease-snap active:scale-[0.97]";
+
+/**
+ * The new store's header (Phase 19c, design 5 with design 23's computer layout). Phone: the theme switch, the lockup
+ * and the account; search and the bag live in the dock. Computer: search left, the lockup centred, the account, bag
+ * and theme switch right. The category words sit underneath on both.
+ */
+export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: boolean }) {
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-(--gutter) pt-3.5 pb-2 md:pt-5 md:pb-3">
+        <div className="flex items-center">
+          <div className="md:hidden">
+            <ThemeSwitch side="bottom" align="start" className={ROUND} />
+          </div>
+          <SearchButton className={`${ROUND} hidden md:grid`} />
+        </div>
+        <Wordmark name={site.brand.name} size="sm" className="md:hidden" />
+        <Wordmark name={site.brand.name} tagline={site.brand.tagline} size="md" className="hidden md:flex" />
+        <div className="flex items-center justify-end gap-2">
+          <AccountButton signInOn={signInOn} className={ROUND} />
+          <div className="hidden items-center gap-2 md:flex">
+            <BagButton className={ROUND} />
+            <ThemeSwitch side="bottom" align="end" className={ROUND} />
+          </div>
+        </div>
+      </div>
+      <Categories nav={site.nav} />
+    </header>
+  );
+}

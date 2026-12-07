@@ -7,6 +7,9 @@ import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { greyCSS } from "@/lib/greys";
+import { Dock } from "@/v2/frame/dock";
+import { V2Header } from "@/v2/frame/header";
+import { v2CSS } from "@/v2/palette";
 
 import { AnnouncementBar } from "./announcement-bar";
 import { ShellSkeleton } from "./shell-skeleton";
@@ -21,24 +24,28 @@ export function siteStyleCSS(site: Site): string | null {
 
 /**
  * Header, page and footer around an already loaded site, with the picked fonts and greys. Visits are counted and
- * the first visit's notice shown, except where `counted` is off (the private draft preview).
+ * the first visit's notice shown, except where `counted` is off (the private draft preview). `v2` dresses it as the
+ * new store (Phase 19c): its colours and shape, its header and the phone dock.
  */
 export function SiteFrame({
   site,
   children,
   counted = true,
   signInOn = false,
+  v2 = false,
 }: {
   site: Site;
   children: React.ReactNode;
   counted?: boolean;
   signInOn?: boolean;
+  v2?: boolean;
 }) {
   const fonts = siteStyleCSS(site);
   const wait = fontWaitScript(site.fonts);
   return (
     <BagProvider>
       {fonts ? <style>{fonts}</style> : null}
+      {v2 ? <style>{v2CSS(site.theme.accent)}</style> : null}
       {wait ? <InlineScript html={wait} /> : null}
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}
       {wait ? (
@@ -53,14 +60,18 @@ export function SiteFrame({
         Skip to content
       </a>
       {site.announcement ? <AnnouncementBar announcement={site.announcement} /> : null}
-      <SiteHeader site={site} signInOn={signInOn} />
-      <main id="main" className="flex flex-1 flex-col">
+      {v2 ? <V2Header site={site} signInOn={signInOn} /> : <SiteHeader site={site} signInOn={signInOn} />}
+      {/* data-store: the mark v2CSS waits for, so the new colours reach only the new store's pages. */}
+      <main id="main" data-store={v2 ? "v2" : undefined} className="flex flex-1 flex-col">
         {children}
       </main>
       <FooterForPage checkout={<CheckoutFooter note={site.footer.note} />}>
         <SiteFooter site={site} />
       </FooterForPage>
+      {/* Room under the footer on a phone, so the dock never covers its last line. */}
+      {v2 ? <div aria-hidden className="h-24 md:hidden" /> : null}
       <BagDrawer signInOn={signInOn} />
+      {v2 ? <Dock /> : null}
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
         // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in

@@ -1,0 +1,84 @@
+"use client";
+
+import { House, Search, ShoppingBag, Tag } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { useBag, useBagUi } from "@/features/bag/bag-provider";
+import { SearchButton } from "@/features/search/search-panel";
+import { cn } from "@/lib/utils";
+
+import { duration, ease } from "../motion";
+
+/** Where Offers leads: the shop with only pieces below their MRP (the filter itself arrives in step 19e). */
+export const OFFERS_HREF = "/shop?offers=1";
+
+const ITEM =
+  "relative grid h-12 w-14 place-items-center rounded-full text-foreground outline-none transition-transform duration-120 ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring";
+
+const FIELD = "input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable]";
+
+/** True while the shopper types in a field, so the dock steps aside for the keyboard. */
+function useTyping(): boolean {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const field = (t: EventTarget | null) => t instanceof HTMLElement && t.matches(FIELD);
+    const on = (e: FocusEvent) => field(e.target) && setTyping(true);
+    const off = (e: FocusEvent) => field(e.target) && setTyping(false);
+    document.addEventListener("focusin", on);
+    document.addEventListener("focusout", off);
+    return () => {
+      document.removeEventListener("focusin", on);
+      document.removeEventListener("focusout", off);
+    };
+  }, []);
+  return typing;
+}
+
+/**
+ * The floating dock on phones (owner, 8 Dec 2026): Home, Search, Offers and the bag, always in reach of the thumb.
+ * It steps down out of the way while the shopper types, and is gone on checkout, which has its own way forward.
+ */
+export function Dock() {
+  const path = usePathname() ?? "/";
+  const typing = useTyping();
+  const reduce = useReducedMotion();
+  const { data } = useBag();
+  const { setOpen } = useBagUi();
+  const count = data?.count ?? 0;
+  if (path.startsWith("/checkout")) return null;
+  const home = path === "/";
+  return (
+    <motion.nav
+      aria-label="Store"
+      initial={false}
+      animate={typing ? { y: reduce ? 0 : 96, opacity: 0 } : { y: 0, opacity: 1 }}
+      transition={{ duration: typing ? duration.sheetOut : duration.toast, ease: ease.out }}
+      className={cn(
+        "fixed inset-x-0 bottom-[max(14px,env(safe-area-inset-bottom))] z-40 mx-auto flex w-max gap-1 rounded-full border border-border p-1.5 shadow-lift md:hidden",
+        "bg-card/75 backdrop-blur-xl backdrop-saturate-150",
+        typing && "pointer-events-none",
+      )}
+    >
+      <Link href="/" aria-label="Home" aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
+        <House aria-hidden strokeWidth={1.5} className="size-5" />
+      </Link>
+      <SearchButton className={ITEM}>
+        <Search aria-hidden strokeWidth={1.5} className="size-5" />
+      </SearchButton>
+      <Link href={OFFERS_HREF} aria-label="Offers" className={ITEM}>
+        <Tag aria-hidden strokeWidth={1.5} className="size-5" />
+      </Link>
+      <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} onClick={() => setOpen(true)} className={ITEM}>
+        <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
+        {count > 0 ? (
+          <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
+            {count}
+          </span>
+        ) : null}
+      </button>
+    </motion.nav>
+  );
+}
