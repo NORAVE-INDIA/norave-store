@@ -64,6 +64,8 @@ export const siteSchema = z.object({
     .default({ state: "open", title: "", body: "" })
     // Anything but the two closed states is open, so an old site with no state never hides the store.
     .transform((m) => ({ ...m, state: m.state === "coming_soon" || m.state === "maintenance" ? m.state : "open" })),
+  // The store design switch (Phase 19a, read by proxy.ts too). Anything else, an old site included, is today's store.
+  design: z.enum(["current", "team", "everyone"]).catch("current"),
   // Old store addresses and where they now lead (used by proxy.ts). A bad row is dropped, never the whole store.
   redirects: z
     .array(z.unknown())

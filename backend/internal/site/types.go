@@ -23,6 +23,7 @@ type Site struct {
 	Fonts        Fonts         `json:"fonts"`
 	Theme        Theme         `json:"theme"`
 	Mode         Mode          `json:"mode"`
+	Design       string        `json:"design"`
 	Redirects    []Redirect    `json:"redirects"`
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
@@ -98,6 +99,14 @@ type Mode struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 }
+
+// The store design switch (Phase 19a): which screens shoppers see. DesignTeam shows the new store only on devices
+// marked as team (the website's proxy checks the mark); DesignEveryone shows it to all.
+const (
+	DesignCurrent  = "current"
+	DesignTeam     = "team"
+	DesignEveryone = "everyone"
+)
 
 // Redirect sends an old store address on to a new one. From is lower case with no trailing slash, as Mission
 // Control saves it.

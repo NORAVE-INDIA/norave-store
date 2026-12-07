@@ -233,6 +233,22 @@ func TestDecodeTheme(t *testing.T) {
 	}
 }
 
+func TestDecodeDesign(t *testing.T) {
+	for in, want := range map[string]string{
+		`"design":"team",`:     DesignTeam,
+		`"design":"everyone",`: DesignEveryone,
+		`"design":"current",`:  DesignCurrent,
+		`"design":"v3",`:       DesignCurrent, // a value this store does not know never shows shoppers something new
+		`"design":"",`:         DesignCurrent,
+		``:                     DesignCurrent, // a site published before the switch
+	} {
+		s, err := Decode([]byte(`{` + in + `"brand":{"name":"NORAVE","tagline":""}}`))
+		if err != nil || s.Design != want {
+			t.Errorf("%s decoded as %q %v, want %q", in, s.Design, err, want)
+		}
+	}
+}
+
 func TestDecodeModeAndRedirects(t *testing.T) {
 	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"mode":{"state":"maintenance","title":"Back soon","body":""},"redirects":[{"from":"/products/old","to":"/products/new"}]}`))
 	if err != nil || s.Mode.State != "maintenance" || len(s.Redirects) != 1 || s.Redirects[0].To != "/products/new" {

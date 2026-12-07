@@ -56,3 +56,11 @@ describe("siteSchema notify words", () => {
     expect(r.notify.done).toBe("You are on the list. We will tell you when it opens.");
   });
 });
+
+describe("siteSchema store design (Phase 19a)", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("keeps the three positions and reads anything else, or nothing, as today's store", () => {
+    for (const design of ["current", "team", "everyone"]) expect(siteSchema.parse({ ...base, home, design }).design).toBe(design);
+    for (const design of [undefined, "", "v3", 1]) expect(siteSchema.parse({ ...base, home, design }).design).toBe("current");
+  });
+});

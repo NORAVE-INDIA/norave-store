@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { COOKIE, TEAM_LABEL, TEAM_SIG } from "@/lib/analytics/ids";
 import { cleanCode, keepCode } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders } from "@/lib/origin-lock";
@@ -10,11 +11,13 @@ import { storeUrl } from "@/lib/store-url";
 /** Where a missing page is sent. No route has this name, so Next answers its real 404 page with a 404 status. */
 const MISSING_PATH = "/page-not-found";
 
-/** Asks the store API, on behalf of the shopper whose headers are given (none for the shared redirect list). */
-async function askApi(path: string, shopper: Record<string, string> = {}): Promise<ApiAnswer | null> {
+/** Asks the store API, on behalf of the shopper whose headers are given (none for the shared site copy). A body makes it a POST. */
+async function askApi(path: string, shopper: Record<string, string> = {}, body?: object): Promise<ApiAnswer | null> {
   try {
     const res = await fetch(new URL(path, env.API_URL_INTERNAL), {
-      headers: { Accept: "application/json", ...originHeaders(env.ORIGIN_SECRET), ...shopper },
+      method: body ? "POST" : "GET",
+      headers: { Accept: "application/json", ...(body && { "Content-Type": "application/json" }), ...originHeaders(env.ORIGIN_SECRET), ...shopper },
+      body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(3000),
       cache: "no-store",
     });
@@ -24,20 +27,61 @@ async function askApi(path: string, shopper: Record<string, string> = {}): Promi
   }
 }
 
-/** The published redirects, kept for half a minute so pages are not slowed by a lookup each time. */
-let redirectCache: { at: number; list: Redirect[] } | null = null;
-const REDIRECT_TTL_MS = 30_000;
+/** The store design switch in Mission Control (Phase 19a): today's screens, the new ones for team devices, or for everyone. */
+type Design = "current" | "team" | "everyone";
 
-async function redirects(): Promise<Redirect[]> {
-  if (redirectCache && Date.now() - redirectCache.at < REDIRECT_TTL_MS) return redirectCache.list;
+/** What every page needs from the published site, kept for half a minute so pages are not slowed by a lookup each time. */
+type Published = { redirects: Redirect[]; design: Design };
+let siteCache: { at: number; site: Published } | null = null;
+const SITE_TTL_MS = 30_000;
+
+async function published(): Promise<Published> {
+  if (siteCache && Date.now() - siteCache.at < SITE_TTL_MS) return siteCache.site;
   const res = await askApi("/v1/site");
-  const raw = res?.status === 200 && res.body && typeof res.body === "object" ? (res.body as { redirects?: unknown }).redirects : null;
-  // An outage keeps the last list for another half minute instead of making every page wait on the API again.
-  const list = Array.isArray(raw)
-    ? raw.filter((r): r is Redirect => typeof r?.from === "string" && typeof r?.to === "string" && safeTarget(r.to))
-    : (redirectCache?.list ?? []);
-  redirectCache = { at: Date.now(), list };
-  return list;
+  const body = res?.status === 200 && res.body && typeof res.body === "object" ? (res.body as { redirects?: unknown; design?: unknown }) : null;
+  // An outage keeps the last answer for another half minute instead of making every page wait on the API again.
+  const site: Published = body
+    ? {
+        redirects: Array.isArray(body.redirects)
+          ? body.redirects.filter((r): r is Redirect => typeof r?.from === "string" && typeof r?.to === "string" && safeTarget(r.to))
+          : [],
+        // Anything else, an old site with no switch included, is today's store.
+        design: body.design === "team" || body.design === "everyone" ? body.design : "current",
+      }
+    : (siteCache?.site ?? { redirects: [], design: "current" });
+  siteCache = { at: Date.now(), site };
+  return site;
+}
+
+/** Team marks the API has answered for (true: good, false: refused), remembered for 5 minutes. */
+const teamMarks = new Map<string, { at: number; ok: boolean }>();
+const TEAM_TTL_MS = 5 * 60_000;
+const TEAM_MARKS_MAX = 500;
+
+/** True when this browser carries Mission Control's team mark (its Do not count link) and the API says it is good. */
+async function isTeamDevice(request: NextRequest, shopper: Record<string, string>): Promise<boolean> {
+  const value = request.cookies.get(COOKIE.team)?.value ?? "";
+  const [label = "", sig = "", ...rest] = value.split(".");
+  if (rest.length > 0 || !TEAM_LABEL.test(label) || !TEAM_SIG.test(sig)) return false;
+  const known = teamMarks.get(value);
+  if (known && Date.now() - known.at < TEAM_TTL_MS) return known.ok;
+  const res = await askApi("/v1/team-devices/check", shopper, { label, sig });
+  // Only a clear yes or no is remembered; an API that could not answer is asked again on the next page.
+  if (res?.status !== 204 && res?.status !== 403) return false;
+  // shortcut: emptied when full, fine for a few team devices and some made up marks; a timed list if it ever churns.
+  if (teamMarks.size >= TEAM_MARKS_MAX) teamMarks.clear();
+  teamMarks.set(value, { at: Date.now(), ok: res.status === 204 });
+  return res.status === 204;
+}
+
+/** The new store's own screens live under /v2 and answer only through the switch, never at their own address. */
+const V2 = "/v2";
+function isV2Address(pathname: string): boolean {
+  try {
+    return /^\/v2(\/|$)/i.test(decodeURIComponent(pathname).replace(/\/+/g, "/"));
+  } catch {
+    return false; // a broken escape is no page of ours; Next answers it
+  }
 }
 
 /** True when the browser is loading a link ahead of a tap (Next's own prefetch, or the browser's). */
@@ -80,6 +124,10 @@ const SIGN_IN_PATHS = /^\/auth\//;
  *
  * Missing pages: a product that does not exist, or a contact page with nothing
  * published, answers a real 404 instead of a 200 (see lib/seo/missing-page.ts).
+ *
+ * Store design (Phase 19a): when Mission Control's switch shows the new store, to everyone or to team devices, a
+ * page is served from app/(v2)/v2 under its own address. /v2 itself is page not found, so search engines and
+ * shoppers never reach the new screens early.
  */
 export async function proxy(request: NextRequest) {
   if (!originAllowed(request.headers.get(ORIGIN_HEADER), process.env.ORIGIN_SECRET, process.env.APP_ENV)) {
@@ -101,6 +149,7 @@ export async function proxy(request: NextRequest) {
     res.headers.set("x-robots-tag", "noindex, nofollow");
     return res;
   }
+  if (isV2Address(request.nextUrl.pathname)) return NextResponse.rewrite(new URL(MISSING_PATH, request.url));
   const read = request.method === "GET" || request.method === "HEAD";
   // A link with a redeem code (Phase 7): the code is kept for the bag and checkout, and the shopper lands on the same
   // address without it, so links with codes are never indexed or passed on in a referrer. A code that cannot be one
@@ -119,7 +168,7 @@ export async function proxy(request: NextRequest) {
     return res;
   }
   if (read && !OWN_PATHS.test(request.nextUrl.pathname)) {
-    const to = findRedirect(request.nextUrl.pathname, await redirects());
+    const to = findRedirect(request.nextUrl.pathname, (await published()).redirects);
     if (to) {
       const target = storeUrl(to, request);
       // Campaign and tracking details travel on to a page on this store.
@@ -132,6 +181,15 @@ export async function proxy(request: NextRequest) {
   const shopper = isPrefetch(request.headers) ? {} : shopperHeaders(request.headers);
   if (read && (await isMissingPage(request.nextUrl.pathname, (path) => askApi(path, shopper)))) {
     return NextResponse.rewrite(new URL(MISSING_PATH, request.url));
+  }
+  const path = request.nextUrl.pathname;
+  if (read && !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path)) {
+    const { design } = await published();
+    if (design === "everyone" || (design === "team" && (await isTeamDevice(request, shopper)))) {
+      const target = request.nextUrl.clone();
+      target.pathname = path === "/" ? V2 : V2 + path;
+      return NextResponse.rewrite(target);
+    }
   }
   return NextResponse.next();
 }
