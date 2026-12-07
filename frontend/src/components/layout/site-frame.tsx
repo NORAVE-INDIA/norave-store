@@ -68,8 +68,6 @@ export function SiteFrame({
       <FooterForPage checkout={<CheckoutFooter note={site.footer.note} />}>
         <SiteFooter site={site} />
       </FooterForPage>
-      {/* Room under the footer on a phone, so the dock never covers its last line. */}
-      {v2 ? <div aria-hidden className="h-24 md:hidden" /> : null}
       <BagDrawer signInOn={signInOn} />
       {v2 ? <Dock /> : null}
       {counted ? (

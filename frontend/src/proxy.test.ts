@@ -209,6 +209,11 @@ describe("proxy and the store design switch (Phase 19a)", () => {
     vi.resetModules();
     vi.stubEnv("STORE_DESIGN", "anything");
     expect(rewrite(await visit("/shop"))).toBeNull();
+    // A staging or live server runs as production: the setting is ignored even when it is there by mistake.
+    vi.resetModules();
+    vi.stubEnv("STORE_DESIGN", "everyone");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(rewrite(await visit("/shop"))).toBeNull();
   });
 
   it("files, the API routes, sign in and the preview never move", async () => {

@@ -51,7 +51,10 @@ export function Dock() {
   if (path.startsWith("/checkout")) return null;
   const home = path === "/";
   return (
-    <motion.nav
+    <>
+      {/* Room under the footer on a phone, so the dock never covers its last line. */}
+      <div aria-hidden className="h-24 md:hidden" />
+      <motion.nav
       aria-label="Store"
       initial={false}
       animate={typing ? { y: reduce ? 0 : 96, opacity: 0 } : { y: 0, opacity: 1 }}
@@ -79,6 +82,7 @@ export function Dock() {
           </span>
         ) : null}
       </button>
-    </motion.nav>
+      </motion.nav>
+    </>
   );
 }

@@ -36,6 +36,14 @@ let siteCache: { at: number; site: Published } | null = null;
 const SITE_TTL_MS = 30_000;
 
 async function published(): Promise<Published> {
+  const site = await keptSite();
+  // On this computer only (next dev): STORE_DESIGN in .env.local shows the new store before Mission Control's switch.
+  // Laid over a copy, so the kept answer stays what the API said.
+  const local = process.env.NODE_ENV === "development" ? process.env.STORE_DESIGN : undefined;
+  return local === "current" || local === "team" || local === "everyone" ? { ...site, design: local } : site;
+}
+
+async function keptSite(): Promise<Published> {
   if (siteCache && Date.now() - siteCache.at < SITE_TTL_MS) return siteCache.site;
   const res = await askApi("/v1/site");
   const body = res?.status === 200 && res.body && typeof res.body === "object" ? (res.body as { redirects?: unknown; design?: unknown }) : null;
@@ -49,9 +57,6 @@ async function published(): Promise<Published> {
         design: body.design === "team" || body.design === "everyone" ? body.design : "current",
       }
     : (siteCache?.site ?? { redirects: [], design: "current" });
-  // On this computer only (next dev): STORE_DESIGN in .env.local shows the new store before Mission Control's switch.
-  const local = process.env.NODE_ENV === "development" ? process.env.STORE_DESIGN : undefined;
-  if (local === "current" || local === "team" || local === "everyone") site.design = local;
   siteCache = { at: Date.now(), site };
   return site;
 }

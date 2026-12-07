@@ -1,6 +1,5 @@
 import { ArrowRight, Clock, X } from "lucide-react";
 import Link from "next/link";
-import { memo } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
@@ -38,8 +37,8 @@ function Chips({ collections, onOpen }: { collections: CollectionLink[]; onOpen:
 }
 
 /** One piece: its photo, name and price, the MRP struck through when it is on sale. */
-const Row = memo(function Row({ card, onOpen }: { card: Card; onOpen: () => void }) {
-  const sale = card.mrp_paise !== null && card.mrp_paise > card.price_paise;
+function Row({ card, onOpen }: { card: Card; onOpen: () => void }) {
+  const mrp = card.mrp_paise !== null && card.mrp_paise > card.price_paise ? card.mrp_paise : null;
   return (
     <li>
       <Link href={`/products/${card.slug}`} onClick={onOpen} className="group flex items-center gap-3.5 p-2.5 pr-4 outline-none transition-colors duration-200 hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
@@ -50,7 +49,13 @@ const Row = memo(function Row({ card, onOpen }: { card: Card; onOpen: () => void
           <span className="truncate font-display text-lg leading-snug text-foreground">{card.name}</span>
           <span className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
             <span className="text-foreground">{formatPrice(card.price_paise)}</span>
-            {sale && card.mrp_paise ? <s className="text-muted-foreground">{formatPrice(card.mrp_paise)}</s> : null}
+            {mrp ? (
+              <s className="text-muted-foreground">
+                {/* Struck text is not read out as struck, so a screen reader hears which price was before. */}
+                <span className="sr-only">MRP </span>
+                {formatPrice(mrp)}
+              </s>
+            ) : null}
             {stockToShow(card.sell_state, card.stock) === "sold_out" ? <span className="text-muted-foreground">Sold out</span> : null}
           </span>
         </span>
@@ -58,7 +63,7 @@ const Row = memo(function Row({ card, onOpen }: { card: Card; onOpen: () => void
       </Link>
     </li>
   );
-});
+}
 
 type ResultsProps = { search: SearchState; query: string; onOpen: () => void; onSeeAll: () => void };
 
