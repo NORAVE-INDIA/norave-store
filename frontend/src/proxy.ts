@@ -49,6 +49,9 @@ async function published(): Promise<Published> {
         design: body.design === "team" || body.design === "everyone" ? body.design : "current",
       }
     : (siteCache?.site ?? { redirects: [], design: "current" });
+  // On this computer only (next dev): STORE_DESIGN in .env.local shows the new store before Mission Control's switch.
+  const local = process.env.NODE_ENV === "development" ? process.env.STORE_DESIGN : undefined;
+  if (local === "current" || local === "team" || local === "everyone") site.design = local;
   siteCache = { at: Date.now(), site };
   return site;
 }

@@ -199,6 +199,18 @@ describe("proxy and the store design switch (Phase 19a)", () => {
     expect(rewrite(await visit("/v2shop"))).toBe("https://store.example/v2/v2shop");
   });
 
+  it("on this computer, STORE_DESIGN shows the new store before Mission Control's switch; never on staging or live", async () => {
+    api("current");
+    vi.stubEnv("STORE_DESIGN", "everyone");
+    expect(rewrite(await visit("/shop"))).toBeNull(); // NODE_ENV is "test" here, as on any server that is not next dev
+    vi.resetModules();
+    vi.stubEnv("NODE_ENV", "development");
+    expect(rewrite(await visit("/shop"))).toBe("https://store.example/v2/shop");
+    vi.resetModules();
+    vi.stubEnv("STORE_DESIGN", "anything");
+    expect(rewrite(await visit("/shop"))).toBeNull();
+  });
+
   it("files, the API routes, sign in and the preview never move", async () => {
     api("everyone");
     for (const path of ["/api/bag", "/media/a.jpg", "/robots.txt", "/feeds/google.xml", "/auth/google", "/preview?t=x"]) {
