@@ -82,6 +82,7 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
     >
       {step === "email" ? (
         <form
+          method="post"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -129,6 +130,7 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
         </form>
       ) : step === "password" ? (
         <form
+          method="post"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();

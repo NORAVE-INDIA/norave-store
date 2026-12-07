@@ -99,6 +99,7 @@ export function PasswordForm({ label, onDone, onConfirmFirst, onSkip }: Props) {
 
   return (
     <form
+      method="post"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
