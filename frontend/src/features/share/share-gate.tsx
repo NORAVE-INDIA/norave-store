@@ -64,6 +64,7 @@ export function ShareGate({ shareKey, gate }: { shareKey: string; gate: boolean 
 
   return (
     <form
+      method="post"
       noValidate
       onSubmit={async (e) => {
         e.preventDefault();

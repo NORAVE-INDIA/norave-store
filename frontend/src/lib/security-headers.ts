@@ -36,6 +36,9 @@ export function securityHeaders(production: boolean, apiURL?: string): { key: st
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    // Another site this one opens (or that opens it) cannot reach into it; popups it opens itself, such as Razorpay's
+    // payment window, still work (ZAP, 7 Dec 2026).
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ];
   if (production) headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000" });
   return headers;
