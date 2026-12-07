@@ -105,14 +105,14 @@
   const here = location.pathname.split("/").pop().replace(/(-shop)?\.html$/, "");
   // v3: designs 1 to 12 open as their shop twin (lib/v.js). The file of design i in version v:
   const rv = document.documentElement.dataset.rv || "1", TWINS = 12, at = PAGES.findIndex(([f]) => f === here);
-  const file = (i, v) => `${PAGES[i][0]}${v === "3" && i < TWINS ? "-shop" : ""}.html`;
+  const file = (i, v) => `${PAGES[i][0]}${v >= "3" && i < TWINS ? "-shop" : ""}.html`;
   const setTheme = (t) => {
     document.documentElement.dataset.theme = t;
     const b = document.querySelector("[data-theme-toggle]");
     if (b) b.innerHTML = t === "dark" ? icon.sun : icon.moon;
   };
   // The versions this design has: v3 where it changes something (the shop twins of 1 to 12, and the simple shops from 21). On 13 to 20 v3 looks like v2, so v2 stays lit.
-  const VERS = [["1", "this design's own fonts"], ["2", "the store's fonts"], ...((at > -1 && at < TWINS) || at >= 20 ? [["3", "a shop built for a large catalogue"]] : [])];
+  const VERS = [["1", "this design's own fonts"], ["2", "the store's fonts"], ...((at > -1 && at < TWINS) || at >= 20 ? [["3", "a shop built for a large catalogue"]] : []), ["4", "with the turning 3D hat"]];
   const lit = VERS.some(([v]) => v === rv) ? rv : "2";
   document.body.insertAdjacentHTML("beforeend", `<nav class="opts" aria-label="Design options">
     <a href="index.html" title="All options">◆</a>${PAGES.map(([f, name], i) => `${[11, 20, 24, 29].includes(i) ? "<i></i>" : ""}<a href="${file(i, rv)}" title="${name}" ${f === here ? 'aria-current="page"' : ""}>${i + 1}<span>${name}</span></a>`).join("")}
@@ -142,7 +142,7 @@
         cleanups.splice(0).forEach((fn) => fn());
         root.innerHTML = "";
         document.body.dataset.view = p ? "product" : "home";
-        p ? views.product(root, p) : views.home(root);
+        p ? views.product(root, p) : (views.home(root), window.V4?.(root));   // v4 sets the 3D hat into the home page (lib/v4.js)
         N.lenis ? N.lenis.scrollTo(p ? 0 : homeY, { immediate: true, force: true }) : scrollTo(0, p ? 0 : homeY);
         wasHome = !p;
       };

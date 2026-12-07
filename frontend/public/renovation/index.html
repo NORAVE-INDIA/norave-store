@@ -57,9 +57,11 @@ header p { max-width: 62ch; color: #555; }
     <button data-set-v="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg><span><b>v1</b> Each design in its own fonts</span></button>
     <button data-set-v="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 12 5l7 14"/><path d="M8 13h8"/></svg><span><b>v2</b> Every design in the store's fonts</span></button>
     <button data-set-v="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span><b>v3</b> Built as shops for a large catalogue</span></button>
+    <button data-set-v="4" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c4 3 14 3 18 0"/><path d="M7.5 15.8C7.5 10 9 7 12 9c3-2 4.5 1 4.5 6.8"/></svg><span><b>v4</b> With the turning 3D hat</span></button>
   </div>
-  <p class="v3note" hidden>In v3, designs 1 to 12 are rebuilt as shops with search, categories, sorting and the saving in red. From 21 on, the shops show more pieces to a row on a wide screen, and a long list opens in steps with a Show more button. Designs 13 to 20 stay as in v2.</p>
-  <label class="fill" hidden><input type="checkbox" data-fill> Preview a full shop: repeat the pieces to 120 in the v3 shops</label>
+  <p class="v3note" data-note="3" hidden>In v3, designs 1 to 12 are rebuilt as shops with search, categories, sorting and the saving in red. From 21 on, the shops show more pieces to a row on a wide screen, and a long list opens in steps with a Show more button. Designs 13 to 20 stay as in v2.</p>
+  <p class="v3note" data-note="4" hidden>v4 is v3 with the store's turning 3D hat set into every design, placed for a phone and for a computer. On a computer it leans towards the pointer.</p>
+  <label class="fill" hidden><input type="checkbox" data-fill> Preview a full shop: repeat the pieces to 120 in the shops</label>
 </header>
 <main class="grid">
   <p class="sep">Fashion house directions</p>
@@ -101,8 +103,8 @@ header p { max-width: 62ch; color: #555; }
   <a class="opt" href="30-salon.html"><div class="shot"><img src="thumbs/30.jpg" alt="Salon home page" loading="lazy"></div><h2><span>30</span>Salon</h2><p>Design 13, Vitrine, as a simple shop. The same framed photos, museum labels and moving light, with search, categories and the saving on every label.</p></a>
 </main>
 <script>
-// The v1 / v2 / v3 choice: kept on this device, carried into every design, and the small pictures follow it.
-// v3 is v2 built for a large shop: designs 1 to 12 open as their shop twins, and the simple shops from 21 change their rows.
+// The v1 to v4 choice: kept on this device, carried into every design, and the small pictures follow it.
+// v3 is v2 built for a large shop: designs 1 to 12 open as their shop twins, and the simple shops from 21 change their rows. v4 is v3 with the 3D hat.
 const SHOP = { 1: "A calm paper shop. Search and categories in the header, a clear grid of framed photographs, and the saving in red under every price.",
   2: "A dark cinema that sells. Tall frames choose the category, the offers pass as a strip of film, and every poster has its price and button.",
   3: "A ruled catalogue in black and white. Numbered cells, the price set large, the saving in red and one button at the foot of every cell.",
@@ -119,12 +121,13 @@ const SHOP = { 1: "A calm paper shop. Search and categories in the header, a cle
 const opts = [...document.querySelectorAll("a.opt")].map((a, i) => ({ a, n: i + 1, img: a.querySelector("img"), p: a.querySelector("p"), href: a.getAttribute("href"), text: a.querySelector("p").textContent }));
 const show = (v) => {
   document.querySelectorAll("[data-set-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.setV === v));
-  document.querySelectorAll(".v3note, .fill").forEach((el) => (el.hidden = v !== "3"));
+  document.querySelectorAll(".v3note").forEach((el) => (el.hidden = el.dataset.note !== v));
+  document.querySelector(".fill").hidden = v < "3";
   opts.forEach(({ a, n, img, p, href, text }) => {
-    const v3 = v === "3" && (n <= 12 || n >= 21), to = (v3 ? "thumbs/v3/" : v === "1" ? "thumbs/" : "thumbs/v2/") + n + ".jpg";
+    const v3 = v >= "3" && (n <= 12 || n >= 21), to = (v === "4" ? "thumbs/v4/" : v3 ? "thumbs/v3/" : v === "1" ? "thumbs/" : "thumbs/v2/") + n + ".jpg";
     if (img.getAttribute("src") !== to) img.src = to;
     a.href = (v3 && n <= 12 ? href.replace(".html", "-shop.html") : href) + "?v=" + v;
-    p.textContent = (v === "3" && SHOP[n]) || text;
+    p.textContent = (v >= "3" && SHOP[n]) || text;
   });
 };
 document.querySelector(".ver").addEventListener("click", (e) => { const b = e.target.closest("[data-set-v]"); if (b) { window.setV(b.dataset.setV); show(b.dataset.setV); } });
