@@ -1,0 +1,30 @@
+/* v4: the turning 3D hat (lib/hat.js) in each design. The box is the hat's stage: the hat fills its width.
+   Where it stands in a design is set in lib/v4.js; how large, and how it sits there, is set here. */
+.hat3d { position: relative; width: clamp(240px, 25vw, 420px); aspect-ratio: 3/2; margin: 0 0 clamp(6px, 1vw, 16px) -3%; pointer-events: none; opacity: 0; transition: opacity 600ms ease; }
+.hat3d.hat-on, .hat3d.hat-ink { opacity: 1; }
+.hat3d canvas { display: block; width: 100%; height: 100%; }
+.hat3d.hat-ink img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 57%; }   /* the drawing is tall with the hat in its middle: this fills the box with the hat */
+.hat3d.hat-inv img { filter: invert(1); }
+.hat3d.mid { margin-inline: auto; }
+@media (max-width: 860px) { .hat3d { width: min(60vw, 230px); } }
+
+/* Runway: in the empty corner above the house note, clear of the name that crosses the photo. */
+:root[data-p="104"] .hat3d { position: absolute; z-index: 1; right: var(--pad); top: clamp(14px, 2vw, 30px); width: clamp(180px, 17vw, 300px); margin: 0; }
+/* Reel: a strip above the pieces, the hat in its middle. */
+:root[data-p="105"] .hat3d.hat-ink img { object-fit: contain; }
+:root[data-p="105"] .hat3d { width: auto; aspect-ratio: auto; height: clamp(150px, 15vw, 230px); margin: 0 0 18px; border-radius: var(--r); background: var(--card); box-shadow: 0 1px 0 var(--line); }
+/* Lens: it rides on the headline, so both rise together under the bar. */
+:root[data-p="14"] .hat3d { position: absolute; left: 0; bottom: 100%; width: clamp(140px, min(16vw, 30svh), 240px); margin: 0 0 4px -2%; }
+/* Bento: the free corner of the headline tile. */
+:root[data-p="16"] .hat3d { position: absolute; top: clamp(10px, 1.2vw, 20px); right: clamp(10px, 1.4vw, 24px); width: clamp(150px, 19vw, 300px); margin: 0; }
+/* Marine: beside the greeting, like the house signing its hello. */
+:root[data-p="26"] .hat3d { float: left; width: clamp(116px, 12vw, 170px); margin: -6px 12px 6px -8px; }
+:root[data-p="26"] .hello { display: flow-root; padding-top: clamp(18px, 2.6vw, 38px); }
+:root[data-p="26"] .lead { clear: both; }
+@media (max-width: 860px) {
+  :root[data-p="104"] .hat3d { position: relative; right: auto; top: auto; grid-row: 3; width: min(60vw, 230px); margin-left: -3%; }
+  :root[data-p="104"] .show .house { grid-row: 4; }
+  :root[data-p="26"] .hello { padding-top: 0; }
+  /* Maison on a phone: the photo's face fills the top, so the hat stands beside the button on the dark foot. */
+  :root[data-p="23"] .hat3d { position: absolute; right: var(--pad); bottom: 18px; width: min(38vw, 150px); margin: 0; }
+}
