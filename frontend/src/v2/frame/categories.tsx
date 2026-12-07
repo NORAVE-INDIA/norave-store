@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import type { SiteLink } from "@/lib/api/site";
 import { cn } from "@/lib/utils";
 
+import { LABEL } from "../look";
+
 /** True when the shopper is on this link's page or one under it. */
 export function isHere(path: string, href: string): boolean {
   if (!href.startsWith("/")) return false;
@@ -34,8 +36,8 @@ export function Categories({ nav }: { nav: SiteLink[] }) {
                 aria-current={here ? "page" : undefined}
                 {...(external ? { target: "_blank", rel: "noopener noreferrer", "aria-label": `${item.label} (opens in a new tab)` } : {})}
                 className={cn(
-                  // Design 5's label: semibold, small, spaced capitals in the body font.
-                  "group relative inline-flex min-h-11 items-center text-[0.66rem] font-semibold tracking-[0.16em] uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  LABEL,
+                  "group relative inline-flex min-h-11 items-center outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   here ? "text-foreground" : "text-muted-foreground transition-colors duration-200 hover:text-foreground",
                 )}
               >

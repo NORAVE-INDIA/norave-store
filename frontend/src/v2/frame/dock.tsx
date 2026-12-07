@@ -7,10 +7,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useBag, useBagUi } from "@/features/bag/bag-provider";
-import { SearchButton } from "@/features/search/search-panel";
 import { cn } from "@/lib/utils";
 
 import { duration, ease } from "../motion";
+import { SearchSheet } from "../search/search-sheet";
 
 /** Where Offers leads: the shop with only pieces below their MRP (the filter itself arrives in step 19e). */
 export const OFFERS_HREF = "/shop?offers=1";
@@ -65,9 +65,9 @@ export function Dock() {
       <Link href="/" aria-label="Home" aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
         <House aria-hidden strokeWidth={1.5} className="size-5" />
       </Link>
-      <SearchButton className={ITEM}>
+      <SearchSheet className={ITEM}>
         <Search aria-hidden strokeWidth={1.5} className="size-5" />
-      </SearchButton>
+      </SearchSheet>
       <Link href={OFFERS_HREF} aria-label="Offers" className={ITEM}>
         <Tag aria-hidden strokeWidth={1.5} className="size-5" />
       </Link>

@@ -1,18 +1,14 @@
+import { Search } from "lucide-react";
+
 import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
 import { AccountButton } from "@/features/account/account-button";
 import { BagButton } from "@/features/bag/bag-drawer";
-import { SearchButton } from "@/features/search/search-panel";
 import type { Site } from "@/lib/api/site";
 
+import { ROUND } from "../look";
+import { SearchSheet } from "../search/search-sheet";
 import { Categories } from "./categories";
-
-/**
- * Design 5's round button, for every button in the frame: a 46px circle in the card colour, a little see through
- * with a soft blur, a hairline edge, and a small press.
- */
-export const ROUND =
-  "relative grid size-11.5 min-w-0 place-items-center rounded-full border border-border bg-card/80 p-0 text-foreground backdrop-blur-md transition-transform duration-120 ease-snap active:scale-[0.97]";
 
 /**
  * The new store's header (Phase 19c, design 5 with design 23's computer layout). Phone: the theme switch, the lockup
@@ -27,7 +23,9 @@ export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: bo
           <div className="md:hidden">
             <ThemeSwitch side="bottom" align="start" className={ROUND} />
           </div>
-          <SearchButton className={`${ROUND} hidden md:grid`} />
+          <SearchSheet className={`${ROUND} hidden md:grid`}>
+            <Search aria-hidden strokeWidth={1.5} className="size-5" />
+          </SearchSheet>
         </div>
         <Wordmark name={site.brand.name} size="sm" className="md:hidden" />
         <Wordmark name={site.brand.name} tagline={site.brand.tagline} size="md" className="hidden md:flex" />
