@@ -60,8 +60,9 @@ type Config struct {
 	// (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET). Everywhere else the keys come from Mission Control's Integrations.
 	GoogleDevClientID     string
 	GoogleDevClientSecret string
-	// DevMailAddr is the stand-in mail catcher (cmd/devmail) that sign in codes go to, read only in development
-	// (DEV_MAIL_ADDR, a host:port on this computer). Everywhere else codes go by Resend or Gmail, from Integrations.
+	// DevMailAddr is the stand-in mail catcher (cmd/devmail) that every email goes to, read only in development
+	// (DEV_MAIL_ADDR, a host:port on this computer), ahead of any saved keys. Everywhere else email goes by Resend or
+	// Gmail, from Integrations.
 	DevMailAddr string
 	// MarketingSend says who campaign emails may go to (MARKETING_SEND): "team" (the default) sends only to the
 	// MarketingTeam addresses (MARKETING_TEAM, separated by commas or semicolons), so staging and local runs, which share the

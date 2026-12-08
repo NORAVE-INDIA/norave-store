@@ -364,6 +364,28 @@ func TestCodeStartRefusals(t *testing.T) {
 	}
 }
 
+type mapKeys map[string]string
+
+func (m mapKeys) Get(_ context.Context, name string) (string, error) {
+	if v, ok := m[name]; ok {
+		return v, nil
+	}
+	return "", errors.New("not set")
+}
+
+// On this computer the stand-in catcher wins over keys saved in the development Vault, so a walk never mails anyone.
+func TestMailerStandInWinsOverSavedKeys(t *testing.T) {
+	ctx := context.Background()
+	s := &Service{Secrets: mapKeys{SecretGmailAddress: "shop@example.com", SecretGmailPassword: "app-pass"}}
+	if m, err := s.mailer(ctx); err != nil || m != (Gmail{Address: "shop@example.com", AppPassword: "app-pass"}) {
+		t.Fatalf("no stand-in: %#v, %v", m, err)
+	}
+	s.DevMailAddr = "127.0.0.1:8191"
+	if m, err := s.mailer(ctx); err != nil || m.(SMTP).Addr != "127.0.0.1:8191" {
+		t.Fatalf("stand-in set: %#v, %v", m, err)
+	}
+}
+
 func TestCodeBlocked(t *testing.T) {
 	r, cm := newMailRig(t)
 	ctx := context.Background()
@@ -530,7 +552,8 @@ func TestCodeMailWords(t *testing.T) {
 }
 
 func TestSendThroughSMTPToTheStandInInbox(t *testing.T) {
-	inbox := &fakemail.Inbox{}
+	told := make(chan string, 1)
+	inbox := &fakemail.Inbox{OnMail: func(m fakemail.Message) { told <- m.Subject }}
 	l, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -549,6 +572,15 @@ func TestSendThroughSMTPToTheStandInInbox(t *testing.T) {
 	got := inbox.Messages()
 	if len(got) != 1 || got[0].To != "shopper@example.com" || got[0].Subject != "Your NORAVÉ code: 482913" || !strings.Contains(got[0].Text, "482913") {
 		t.Fatalf("inbox = %+v", got)
+	}
+	// The stand-in's terminal line is told about each email it keeps.
+	select {
+	case s := <-told:
+		if s != "Your NORAVÉ code: 482913" {
+			t.Fatalf("told %q", s)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("OnMail was never called")
 	}
 }
 

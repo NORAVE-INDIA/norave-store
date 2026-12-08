@@ -83,11 +83,16 @@ type Mailer interface {
 
 const mailTimeout = 10 * time.Second
 
-// mailer is how the store sends email now: the test mailer, Gmail, Resend, or the stand-in mail catcher on this
-// computer (development only). ErrMailOff when none.
+// mailer is how the store sends email now: the test mailer, the stand-in mail catcher on this computer (development
+// only), Gmail, or Resend. ErrMailOff when none.
 func (s *Service) mailer(ctx context.Context) (Mailer, error) {
 	if s.Mailer != nil {
 		return s.Mailer, nil
+	}
+	// Set only on a local development run, and it wins there: the development Vault may hold the real Gmail or Resend
+	// keys, and a walk on this computer must never mail a real inbox.
+	if s.DevMailAddr != "" {
+		return SMTP{Addr: s.DevMailAddr, From: "NORAVÉ <codes@norave.localhost>"}, nil
 	}
 	if s.Secrets != nil {
 		addr, errAddr := s.Secrets.Get(ctx, SecretGmailAddress)
@@ -100,9 +105,6 @@ func (s *Service) mailer(ctx context.Context) (Mailer, error) {
 		if errKey == nil && errFrom == nil && key != "" && from != "" {
 			return Resend{APIKey: key, From: from, HTTP: s.HTTP}, nil
 		}
-	}
-	if s.DevMailAddr != "" {
-		return SMTP{Addr: s.DevMailAddr, From: "NORAVÉ <codes@norave.localhost>"}, nil
 	}
 	return nil, ErrMailOff
 }
