@@ -70,6 +70,28 @@ func TestCampaignLetter(t *testing.T) {
 	}
 }
 
+// No name: the words read cleanly without it, never with a stray space or comma.
+func TestWithoutName(t *testing.T) {
+	cases := map[string]string{
+		"Hello {first_name}, the batch is open.":         "Hello, the batch is open.",
+		"A new batch, {first_name}":                      "A new batch,",
+		"Thank you {first_name}.":                        "Thank you.",
+		"{first_name}, it is here.":                      "it is here.",
+		"# Hello {first_name}\n\n{first_name}: the hat.": "# Hello\n\nthe hat.",
+		"No name here.":                                  "No name here.",
+	}
+	for in, want := range cases {
+		if got := withoutName(in); got != want {
+			t.Errorf("withoutName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	l := CampaignLetter(CampaignLetterIn{To: "a@example.com", Subject: "Hello {first_name}", Body: "Hello {first_name}, the batch is open.",
+		StoreURL: "https://norave.in", Unsubscribe: "https://norave.in/unsubscribe/t"})
+	if l.Subject != "Hello" || !strings.Contains(l.HTML, "Hello, the batch is open.") || strings.Contains(l.Text, " ,") {
+		t.Fatalf("subject %q\n%s", l.Subject, l.Text)
+	}
+}
+
 func TestHouseDefaults(t *testing.T) {
 	if brand, _ := House(nil); brand != "NORAVÉ" {
 		t.Fatalf("brand %q", brand)

@@ -264,8 +264,9 @@ func afterSend(err error, now time.Time) (status, reason string, later time.Time
 	case errors.Is(err, account.ErrMailRefused):
 		return "failed", "refused", time.Time{}, ""
 	}
-	// No clear answer (a lost connection, a timeout): it may have arrived, so it never goes again.
-	return "unknown", "no_answer", time.Time{}, ""
+	// No clear answer (a lost connection, a timeout): it may have arrived, so it never goes again. The run stops
+	// too, so a broken connection costs one email, not the day's share.
+	return "unknown", "no_answer", now.Add(30 * time.Minute), "no_answer"
 }
 
 // Run sends what is due until the time budget runs out, the daily share is used or nothing is left.

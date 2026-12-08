@@ -102,8 +102,8 @@ func TestAfterSend(t *testing.T) {
 		{fmt.Errorf("%w: answered 502", account.ErrMailDown), "queued", "", "sender_down", now.Add(30 * time.Minute)},
 		{fmt.Errorf("%w: answered 422", account.ErrMailRefused), "failed", "refused", "", time.Time{}},
 		// No clear answer: it may have arrived, so it is never sent again.
-		{fmt.Errorf("%w: resend: %w", account.ErrMailFailed, context.DeadlineExceeded), "unknown", "no_answer", "", time.Time{}},
-		{errors.New("smtp: connection reset"), "unknown", "no_answer", "", time.Time{}},
+		{fmt.Errorf("%w: resend: %w", account.ErrMailFailed, context.DeadlineExceeded), "unknown", "no_answer", "no_answer", now.Add(30 * time.Minute)},
+		{errors.New("smtp: connection reset"), "unknown", "no_answer", "no_answer", now.Add(30 * time.Minute)},
 	}
 	for _, c := range cases {
 		status, reason, later, stop := afterSend(c.err, now)

@@ -20,7 +20,19 @@ type CampaignLetterIn struct {
 	Why                    string // why the person gets it, the line beside Unsubscribe
 }
 
-var hrefRe = regexp.MustCompile(`href="([^"]*)"`)
+var (
+	hrefRe = regexp.MustCompile(`href="([^"]*)"`)
+	// The name detail for a person with no name: at the start of a line with the comma after it, or anywhere with
+	// the spaces before it.
+	nameAtStart = regexp.MustCompile(`(?m)^\{first_name\}[,:;]?[ \t]*`)
+	nameInLine  = regexp.MustCompile(`[ \t]*\{first_name\}`)
+)
+
+// withoutName takes {first_name} out for a person with no name, so "Hello {first_name}, the batch is open" reads
+// "Hello, the batch is open" and never "Hello , the batch is open".
+func withoutName(s string) string {
+	return nameInLine.ReplaceAllString(nameAtStart.ReplaceAllString(s, ""), "")
+}
 
 // tagLink makes a store link whole and adds the campaign's tags, so the visit shows as this campaign's in
 // Visitors and Funnel. A link to another https site or a mailto stays as it is; anything else (//host, /\host,
@@ -70,7 +82,11 @@ func firstName(full string) string {
 // words can name {first_name}; any other {name} stays as typed (Mission Control refuses it before it is sent).
 func CampaignLetter(in CampaignLetterIn) Letter {
 	w := emailWords{Subject: in.Subject, Body: in.Body}
-	words, ok := w.fill(map[string]string{"first_name": firstName(in.FullName)})
+	first := firstName(in.FullName)
+	if first == "" {
+		w = emailWords{Subject: withoutName(in.Subject), Body: withoutName(in.Body)}
+	}
+	words, ok := w.fill(map[string]string{"first_name": first})
 	if !ok {
 		// A detail this email does not have: shown as typed rather than dropping the email.
 		words, _ = emailWords{Subject: in.Subject, Body: mdEscape(in.Body)}.fill(map[string]string{})

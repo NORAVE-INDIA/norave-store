@@ -83,6 +83,8 @@ func TestResendUnsubscribeAndRefusals(t *testing.T) {
 		{429, `{"statusCode":429,"name":"monthly_quota_exceeded"}`, ErrMailQuota},
 		{500, `{}`, ErrMailDown},
 		{503, ``, ErrMailDown},
+		{401, `{"name":"missing_api_key"}`, ErrMailDown},
+		{403, `{"name":"invalid_from_address"}`, ErrMailDown},
 		{422, `{"name":"validation_error"}`, ErrMailRefused},
 	} {
 		trip.status, trip.reply = c.status, c.reply

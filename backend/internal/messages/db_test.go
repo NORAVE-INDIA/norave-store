@@ -304,3 +304,46 @@ func TestCampaignBatchesUnsubscribe(t *testing.T) {
 		t.Fatalf("after unsubscribe: contact %v, recorded noes %d", contact, noes)
 	}
 }
+
+// When the sender says no: the claimed email goes back in the queue and everything due waits with it; with no clear
+// answer one email is marked unknown (keeping its link) and the rest wait.
+func TestCampaignSenderSaysNo(t *testing.T) {
+	r := newMsgRig(t)
+	ctx := context.Background()
+	a, b := r.person(t, "a", true, false), r.person(t, "b", true, false)
+	e := r.email(t, a, b)
+	r.svc.Send = func(context.Context, account.Mail) error { return account.ErrMailQuota }
+	res, err := r.svc.Run(ctx, 20*time.Second)
+	if err != nil || res.Held != "day_used_up" || res.Sent != 0 || res.More {
+		t.Fatalf("quota run: %+v %v", res, err)
+	}
+	morning := nextMorning(r.svc.now())
+	for _, p := range []string{a, b} {
+		var status string
+		var notBefore time.Time
+		var hash []byte
+		if err := r.pool.QueryRow(ctx, `SELECT status, not_before, unsub_hash FROM commerce.message_sends WHERE email_id = $1 AND customer_id = $2`,
+			e, p).Scan(&status, &notBefore, &hash); err != nil {
+			t.Fatal(err)
+		}
+		if status != "queued" || !notBefore.Equal(morning) || hash != nil {
+			t.Fatalf("%s: %s until %v, hash kept %v", p, status, notBefore.In(ist), hash != nil)
+		}
+	}
+
+	if _, err := r.pool.Exec(ctx, `UPDATE commerce.message_sends SET not_before = now() WHERE email_id = $1`, e); err != nil {
+		t.Fatal(err)
+	}
+	r.svc.Send = func(context.Context, account.Mail) error { return errors.New("connection reset") }
+	if res, err = r.svc.Run(ctx, 20*time.Second); err != nil || res.Held != "no_answer" {
+		t.Fatalf("no answer run: %+v %v", res, err)
+	}
+	var unknown, waiting, links int
+	if err := r.pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE status = 'unknown'), count(*) FILTER (WHERE status = 'queued'),
+		count(unsub_hash) FROM commerce.message_sends WHERE email_id = $1`, e).Scan(&unknown, &waiting, &links); err != nil {
+		t.Fatal(err)
+	}
+	if unknown != 1 || waiting != 1 || links != 1 {
+		t.Fatalf("unknown %d, waiting %d, links kept %d", unknown, waiting, links)
+	}
+}

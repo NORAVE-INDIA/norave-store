@@ -163,3 +163,25 @@ func TestGoogleSignInGuards(t *testing.T) {
 		t.Fatalf("a local development run = %+v, %v", c, err)
 	}
 }
+
+// Campaign emails reach shoppers only on production; everywhere else only the team's addresses (Phase 15).
+func TestLoadMarketingSend(t *testing.T) {
+	c, err := Load(env(map[string]string{"MARKETING_TEAM": " Owner@Example.com; b@example.com,c@example.com "}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.MarketingSend != MarketingTeam || strings.Join(c.MarketingTeam, " ") != "owner@example.com b@example.com c@example.com" {
+		t.Fatalf("send %q team %q", c.MarketingSend, c.MarketingTeam)
+	}
+	staging := map[string]string{"APP_ENV": "staging", "PUBLIC_BASE_URL": "https://staging.example", "DATABASE_URL": "postgres://x/y",
+		"ORIGIN_SECRET": strings.Repeat("a", 40), "INTERNAL_HMAC_KEYS": "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)),
+		"MARKETING_SEND": "everyone"}
+	if _, err := Load(env(staging)); err == nil || !strings.Contains(err.Error(), "production only") {
+		t.Fatalf("everyone on staging: %v", err)
+	}
+	for _, bad := range []map[string]string{{"MARKETING_SEND": "all"}, {"MARKETING_TEAM": "not-an-address"}} {
+		if _, err := Load(env(bad)); err == nil || !strings.Contains(err.Error(), "MARKETING_") {
+			t.Fatalf("%v: %v", bad, err)
+		}
+	}
+}

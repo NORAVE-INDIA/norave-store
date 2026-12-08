@@ -64,7 +64,7 @@ type Config struct {
 	// (DEV_MAIL_ADDR, a host:port on this computer). Everywhere else codes go by Resend or Gmail, from Integrations.
 	DevMailAddr string
 	// MarketingSend says who campaign emails may go to (MARKETING_SEND): "team" (the default) sends only to the
-	// MarketingTeam addresses (MARKETING_TEAM, comma separated), so staging and local runs, which share the
+	// MarketingTeam addresses (MARKETING_TEAM, separated by commas or semicolons), so staging and local runs, which share the
 	// development database, never mail a shopper; "everyone" is allowed on production only.
 	MarketingSend string
 	MarketingTeam []string
@@ -215,7 +215,8 @@ func Load(getenv func(string) string) (Config, error) {
 	default:
 		errs = append(errs, fmt.Errorf("MARKETING_SEND must be team or everyone"))
 	}
-	for _, a := range strings.Split(getenv("MARKETING_TEAM"), ",") {
+	// Commas or semicolons: Cloud Run's settings line splits on commas, so the deploy uses semicolons.
+	for _, a := range strings.FieldsFunc(getenv("MARKETING_TEAM"), func(r rune) bool { return r == ',' || r == ';' }) {
 		if a = strings.ToLower(strings.TrimSpace(a)); a != "" {
 			if !strings.Contains(a, "@") {
 				errs = append(errs, fmt.Errorf("MARKETING_TEAM must be email addresses separated by commas"))
