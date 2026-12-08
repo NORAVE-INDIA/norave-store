@@ -70,6 +70,9 @@ type Frame struct {
 	DockBag           string `json:"dock_bag"`
 	SearchLabel       string `json:"search_label"`
 	SearchPlaceholder string `json:"search_placeholder"`
+	Promise1          string `json:"promise_1"`
+	Promise2          string `json:"promise_2"`
+	Promise3          string `json:"promise_3"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines

@@ -10,6 +10,10 @@ export const FRAME_WORDS = {
   dock_bag: "Bag",
   search_label: "Search",
   search_placeholder: "Search the store",
+  // The promise row under the home page's opening (19d), each a decided policy (DECISIONS.md, 18 Nov 2026).
+  promise_1: "Free delivery on every order",
+  promise_2: "One free size exchange",
+  promise_3: "Full refund until it leaves us",
 } as const;
 
 export type FrameWords = Record<keyof typeof FRAME_WORDS, string>;

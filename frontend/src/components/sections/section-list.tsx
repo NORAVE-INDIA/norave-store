@@ -24,7 +24,7 @@ import { TilesSection } from "./tiles-section";
 import { TrendingSection } from "./trending-section";
 
 /** Cards for the featured products, from the live list when they are in it, else one by one. */
-async function featuredCards(sections: Section[], products: ProductCard[]): Promise<Map<string, ProductCard>> {
+export async function featuredCards(sections: Section[], products: ProductCard[]): Promise<Map<string, ProductCard>> {
   const known = new Map(products.map((p) => [p.slug, p]));
   const missing = [...new Set(sections.flatMap((s) => (s.type === "featured" && !known.has(s.product_slug) ? [s.product_slug] : [])))];
   const found = await Promise.all(missing.map((slug) => loadProduct(slug)));
@@ -39,8 +39,12 @@ async function featuredCards(sections: Section[], products: ProductCard[]): Prom
  * section shows them. The page keeps to one 3D hat and one trending rail, the first of each, so two heavy scenes
  * never compete (each also waits until the page has painted). People next to each other show as one grid.
  */
-/** `page` is the address word of the page ("home"), empty in a draft preview. */
-export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS }: { sections: Section[]; page: string; notify?: NotifyWords }) {
+/**
+ * `page` is the address word of the page ("home"), empty in a draft preview. `from` and `to` draw only the sections in
+ * that range of the whole list (the new store draws its opening itself), so headings, the one hat and the shop grid
+ * still follow the whole page.
+ */
+export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, from = 0, to = Infinity }: { sections: Section[]; page: string; notify?: NotifyWords; from?: number; to?: number }) {
   const needs = sectionNeeds(sections);
   const [products, trending, looks, collections] = await Promise.all([
     needs.products ? loadProducts() : Promise.resolve([]),
@@ -56,6 +60,7 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS }: 
   return (
     <>
       {groupPeople(sections).map((block) => {
+        if (block.index < from || block.index >= to) return null;
         if (block.kind === "people") return <TeamSection key={`${block.people[0].id}-${block.index}`} people={block.people} />;
         const { section: s, index: i } = block;
         const key = `${s.id}-${i}`;
