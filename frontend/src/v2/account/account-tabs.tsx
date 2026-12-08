@@ -64,7 +64,7 @@ export function AccountTabs({ tabs }: { tabs: AccountTab[] }) {
         ))}
       </Tabs.List>
       {tabs.map((t) => (
-        <Tabs.Panel key={t.value} value={t.value} keepMounted className="outline-none data-[hidden]:hidden">
+        <Tabs.Panel key={t.value} value={t.value} keepMounted className="outline-none focus-visible:ring-2 focus-visible:ring-ring data-[hidden]:hidden">
           {t.content}
         </Tabs.Panel>
       ))}

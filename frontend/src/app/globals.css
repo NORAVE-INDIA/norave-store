@@ -111,6 +111,13 @@
   }
 }
 
+/* Tailwind 4's outline-none also blanks the style that focus-visible:outline-2 reads, so those keyboard rings never
+   drew. In the new store the focused element gets a solid style back; one with no outline width still shows none.
+   Unlayered, so it wins over the utilities. */
+:where(:root:has([data-store="v2"])) :focus-visible {
+  --tw-outline-style: solid;
+}
+
 /* While a font picked in Mission Control loads (lib/fonts.ts fontWaitScript): the page stays hidden, and after a
    moment the font wait skeleton (site-shell.tsx) shows on its own. */
 html.fonts-pending body {
