@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { RetryButton } from "@/components/layout/retry-button";
-import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
+import { OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { hasSessionCookie, readCheckout } from "@/lib/account-server";
 import { summarySchema } from "@/lib/api/checkout";
 import { loadSite } from "@/lib/api/site";
@@ -31,7 +31,13 @@ function Stop({ title, line, action }: { title: string; line: string; action: Re
  */
 export function CheckoutRoute({ stepped = false }: { stepped?: boolean }) {
   return (
-    <section className="container-page flex-1 py-16 md:py-24">
+    <section className="container-page flex-1 py-16 md:py-24 v2:pt-6 v2:md:pt-10">
+      {/* The new store's checkout is enclosed (no dock, no shop links), so the way back to the bag sits in sight. */}
+      {stepped ? (
+        <Link href="/bag" className={`${TEXT_BUTTON} mb-4`}>
+          Back to your bag
+        </Link>
+      ) : null}
       <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Checkout</h1>
       <div className="mt-10 md:mt-14">
         <Suspense
