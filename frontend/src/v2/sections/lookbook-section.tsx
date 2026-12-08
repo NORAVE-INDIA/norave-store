@@ -1,6 +1,5 @@
-import { Lookbook, type LookbookDress } from "@/features/products/lookbook";
-import type { Look } from "@/lib/api/looks";
-import type { SectionOf } from "@/lib/api/sections";
+import { LookbookSection as Today } from "@/components/sections/lookbook-section";
+import type { LookbookDress } from "@/features/products/lookbook";
 import { cn } from "@/lib/utils";
 
 import { LABEL, ROUND, V2_INK } from "../look";
@@ -15,8 +14,7 @@ export const V2_LOOKBOOK: LookbookDress = {
   pin: "rounded-inner",
 };
 
-/** The runway of every look in the new store (Phase 19d2), each with pins for the pieces worn. Nothing when there are none. */
-export function LookbookSection({ section, looks }: { section: SectionOf<"lookbook">; looks: Look[] }) {
-  if (looks.length === 0) return null;
-  return <Lookbook looks={looks} name={section.heading || "NORAVÉ"} heading={section.heading} dress={V2_LOOKBOOK} />;
+/** The runway of every look in the new store (Phase 19d2): today's section in the new dress. */
+export function LookbookSection(props: Parameters<typeof Today>[0]) {
+  return <Today {...props} dress={V2_LOOKBOOK} />;
 }
