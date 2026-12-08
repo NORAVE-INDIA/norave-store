@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { lineWords, plainLine, safeHref } from "@/lib/markdown";
+import { lineWords, linkEmails, plainLine, safeHref } from "@/lib/markdown";
 
 import { Markdown, MarkdownLine } from "./markdown";
 
@@ -12,6 +12,15 @@ describe("Markdown", () => {
     expect(screen.getByText("daily").tagName).toBe("EM");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cowboy hats", "Leather belts", "One", "Two"]);
     expect(container.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("makes a typed email address a link, once, and leaves linked ones alone", () => {
+    const note = "Write to us at norave.india@gmail.com. © 2026 NORAVÉ";
+    render(<Markdown text={linkEmails(note)} />);
+    expect(screen.getByRole("link", { name: "norave.india@gmail.com" })).toHaveAttribute("href", "mailto:norave.india@gmail.com");
+    expect(linkEmails("[us](mailto:a@b.co) and <c@d.co>")).toBe("[us](mailto:a@b.co) and <c@d.co>");
+    expect(linkEmails("a@b.co")).toBe("<a@b.co>");
+    expect(linkEmails("no address here")).toBe("no address here");
   });
 
   it("links store pages in place, opens outside pages in a new tab, and writes email links", () => {

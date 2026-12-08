@@ -4,6 +4,7 @@ import Link from "next/link";
 import { InstagramMark, isInstagram } from "@/components/brand/instagram-mark";
 import { Markdown } from "@/components/shared/markdown";
 import type { Site } from "@/lib/api/site";
+import { linkEmails } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 
 import { LABEL } from "../look";
@@ -19,7 +20,7 @@ export function V2Footer({ site }: { site: Site }) {
       <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
         <div className="flex flex-col items-start gap-6">
           {/* The note carries the email and the copyright, so it reads as a quiet line, not a headline (owner, 8 Dec 2026). */}
-          <Markdown text={footer.note.replace(/© /g, "© ")} className="max-w-[40ch] text-sm leading-relaxed text-pretty text-muted-foreground" />
+          <Markdown text={linkEmails(footer.note).replace(/© /g, "© ")} className="max-w-[40ch] text-sm leading-relaxed text-pretty text-muted-foreground" />
           {footer.social.length > 0 ? (
             <ul className="flex list-none flex-wrap gap-2">
               {footer.social.map((s) => (
