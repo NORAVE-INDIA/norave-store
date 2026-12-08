@@ -2,7 +2,7 @@
 
 import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { ProductImage } from "@/components/shared/product-image";
 import type { CollectionCard } from "@/lib/api/collections";
@@ -22,13 +22,15 @@ const INSIDE = "grid size-full place-items-center overflow-hidden rounded-full b
  */
 export function CategoryRings({ collections }: { collections: Pick<CollectionCard, "slug" | "name" | "cover">[] }) {
   const path = usePathname() ?? "/";
+  // On Offers (the dock's /shop?offers=1) no ring is the shopper's page, not even All.
+  const offers = useSearchParams()?.has("offers") ?? false;
   if (collections.length === 0 || !onBrowsingPage(path)) return null;
   const items = [{ href: "/shop", name: "All", cover: null }, ...collections.map((c) => ({ href: `/collections/${c.slug}`, name: c.name, cover: c.cover }))];
   return (
     <nav aria-label="Collections" className="md:hidden">
       <ul className="flex list-none gap-4 overflow-x-auto px-(--gutter) pt-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((item) => {
-          const here = isHere(path, item.href);
+          const here = !offers && isHere(path, item.href);
           return (
             <li key={item.href} className="flex-none">
               <Link

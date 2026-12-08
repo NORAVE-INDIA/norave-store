@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { CategoryRings, onBrowsingPage } from "./rings";
 
 let path = "/";
-vi.mock("next/navigation", () => ({ usePathname: () => path }));
+let query = "";
+vi.mock("next/navigation", () => ({ usePathname: () => path, useSearchParams: () => new URLSearchParams(query) }));
 
 const COVER = { alt: "Hats on a bench", width: 800, height: 1000, sources: [{ width: 800, src: "https://cdn.example/hats.webp" }] };
 const HATS = { slug: "hats", name: "Cowboy hats", cover: COVER };
@@ -39,6 +40,14 @@ describe("CategoryRings", () => {
     ]);
     expect(screen.getByRole("link", { name: "Cowboy hats" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "All" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks no ring on Offers, which is not any one collection", () => {
+    path = "/shop";
+    query = "offers=1";
+    render(<CategoryRings collections={[HATS]} />);
+    expect(screen.getByRole("link", { name: "All" })).not.toHaveAttribute("aria-current");
+    query = "";
   });
 
   it("shows nothing when there are no collections, or away from the browsing pages", () => {

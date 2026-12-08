@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { Suspense } from "react";
 
 import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
@@ -18,8 +19,7 @@ import { CategoryRings } from "./rings";
  * and theme switch right. The category words sit underneath on both, and on a phone the collection rings below,
  * outside the sticky bar so they scroll away.
  */
-export async function V2Header({ site, signInOn = false }: { site: Site; signInOn?: boolean }) {
-  const collections = await loadCollections();
+export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: boolean }) {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
@@ -44,7 +44,16 @@ export async function V2Header({ site, signInOn = false }: { site: Site; signInO
         </div>
         <Categories nav={site.nav} />
       </header>
-      <CategoryRings collections={collections.state === "ready" ? collections.collections : []} />
+      {/* Its own wait, so no page holds its header for a list only the browsing pages show. */}
+      <Suspense fallback={null}>
+        <Rings />
+      </Suspense>
     </>
   );
+}
+
+/** The collection rings with Mission Control's live collections (none while the list cannot be read). */
+async function Rings() {
+  const result = await loadCollections();
+  return <CategoryRings collections={result.state === "ready" ? result.collections : []} />;
 }
