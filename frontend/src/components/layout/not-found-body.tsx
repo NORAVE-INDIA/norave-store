@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { TippedHat } from "@/components/brand/tipped-hat";
+import { V2_OUTLINE } from "@/components/shared/solid-button";
 
 /** The page not found message: the hat knocked over, one line, and the way home. It sits inside the store frame's main area. */
 export function NotFoundBody() {
@@ -12,7 +13,7 @@ export function NotFoundBody() {
       </h1>
       <Link
         href="/"
-        className="tracking-label mt-10 inline-flex min-h-12 items-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98]"
+        className={`tracking-label mt-10 inline-flex min-h-12 items-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] ${V2_OUTLINE}`}
       >
         Back to the home page
       </Link>

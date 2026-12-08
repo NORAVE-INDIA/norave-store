@@ -8,6 +8,7 @@ import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { greyCSS } from "@/lib/greys";
 import { Dock } from "@/v2/frame/dock";
+import { V2Footer } from "@/v2/frame/footer";
 import { V2Header } from "@/v2/frame/header";
 import { v2CSS } from "@/v2/palette";
 
@@ -66,7 +67,7 @@ export function SiteFrame({
         {children}
       </main>
       <FooterForPage checkout={<CheckoutFooter note={site.footer.note} />}>
-        <SiteFooter site={site} />
+        {v2 ? <V2Footer site={site} /> : <SiteFooter site={site} />}
       </FooterForPage>
       <BagDrawer signInOn={signInOn} />
       {v2 ? <Dock /> : null}

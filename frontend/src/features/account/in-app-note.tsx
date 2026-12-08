@@ -42,7 +42,7 @@ export function InAppNote({ app, android }: { app: string | null; android: boole
   };
 
   return (
-    <div className="flex w-full flex-col gap-4 border border-border p-6 text-left">
+    <div className="flex w-full flex-col gap-4 border border-border p-6 text-left v2:rounded-card v2:border-0 v2:bg-card">
       <p className="font-display text-xl text-ink">{ACCOUNT_WORDS.inAppTitle}</p>
       <p className="text-sm text-pretty text-muted-foreground">
         <MarkdownLine text={ACCOUNT_WORDS.inAppLine.replace("{app}", app ?? "this app")} />

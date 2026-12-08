@@ -3,12 +3,13 @@
 import Link from "next/link";
 
 import { Ornament } from "@/components/shared/ornament";
+import { V2_LABEL, V2_PILL } from "@/components/shared/solid-button";
 
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   const digest = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
   return (
     <section className="container-page flex flex-1 flex-col items-center justify-center py-24 text-center">
-      <p className="tracking-label mb-6 text-[0.7rem] uppercase text-muted-foreground">Something went wrong</p>
+      <p className={`tracking-label mb-6 text-[0.7rem] uppercase text-muted-foreground ${V2_LABEL}`}>Something went wrong</p>
       <h1 className="max-w-xl font-display text-[clamp(2rem,6vw,3.5rem)] leading-tight text-balance text-ink">
         This page did not load.
       </h1>
@@ -18,11 +19,11 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         <button
           type="button"
           onClick={() => retry()}
-          className="tracking-label inline-flex min-h-12 items-center border border-foreground bg-foreground px-8 text-xs uppercase text-background transition-opacity duration-(--duration-base) hover:opacity-85"
+          className={`tracking-label inline-flex min-h-12 items-center border border-foreground bg-foreground px-8 text-xs uppercase text-background transition-[opacity,scale] duration-(--duration-base) hover:opacity-85 ${V2_PILL}`}
         >
           Try again
         </button>
-        <Link href="/" className="tracking-label inline-flex min-h-12 items-center px-6 text-xs uppercase text-foreground underline-offset-4 hover:underline">
+        <Link href="/" className={`tracking-label inline-flex min-h-12 items-center px-6 text-xs uppercase text-foreground underline-offset-4 hover:underline ${V2_PILL}`}>
           Home page
         </Link>
       </div>

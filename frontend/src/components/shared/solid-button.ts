@@ -6,16 +6,18 @@
 /** Design 5's label, for a label written with tracking-label. */
 export const V2_LABEL = "v2:text-[0.66rem] v2:font-semibold v2:tracking-[0.16em]";
 
+/** Design 5's pill, for a button written with its own classes (Try again, Back to the home page). */
+export const V2_PILL = "v2:rounded-full v2:text-sm v2:font-medium v2:tracking-normal v2:normal-case v2:active:scale-[0.97]";
+export const V2_OUTLINE = `${V2_PILL} v2:border-border-strong`;
+
 /**
  * The store's one solid action button: full width, ink on paper, small spaced capitals. Notify me and Add to bag
  * both use it, so the two actions a piece can have always look the same.
  */
-export const SOLID_BUTTON =
-  "tracking-label inline-flex h-12 w-full items-center justify-center bg-foreground px-6 text-[0.7rem] uppercase text-background transition-[opacity,scale] duration-(--duration-base) hover:opacity-90 active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring v2:h-13 v2:rounded-full v2:text-sm v2:font-medium v2:tracking-normal v2:normal-case v2:active:scale-[0.97]";
+export const SOLID_BUTTON = `tracking-label inline-flex h-12 w-full items-center justify-center bg-foreground px-6 text-[0.7rem] uppercase text-background transition-[opacity,scale] duration-(--duration-base) hover:opacity-90 active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring v2:h-13 ${V2_PILL}`;
 
 /** The outlined partner of the solid button, for the second action beside it (Copy link, Sign out). */
-export const OUTLINE_BUTTON =
-  "tracking-label inline-flex min-h-12 w-full items-center justify-center gap-2 border border-foreground px-6 text-[0.7rem] uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring v2:rounded-full v2:border-border-strong v2:text-sm v2:font-medium v2:tracking-normal v2:normal-case v2:active:scale-[0.97]";
+export const OUTLINE_BUTTON = `tracking-label inline-flex min-h-12 w-full items-center justify-center gap-2 border border-foreground px-6 text-[0.7rem] uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${V2_OUTLINE}`;
 
 /** A quiet underlined text button, for small actions in a line (Sign out of one device, Cancel). */
 export const TEXT_BUTTON =
