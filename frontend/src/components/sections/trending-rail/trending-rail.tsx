@@ -120,12 +120,13 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
     let t = 0;
     const turn = () => {
       const s = state.current;
-      if (s.slideIn && !s.arrived) t = window.setTimeout(turn, 300);
+      // A 3D view that failed never lands its pieces, so then it stops waiting.
+      if (s.slideIn && !s.arrived && show3D) t = window.setTimeout(turn, 300);
       else choose(active === null ? 0 : (active + 1) % count);
     };
     t = window.setTimeout(turn, active === null ? 1100 : AUTOPLAY_MS);
     return () => window.clearTimeout(t);
-  }, [playing, still, inView, open, count, active, choose]);
+  }, [playing, still, inView, open, count, active, choose, show3D]);
 
   /** The point under the pointer on the rod, in scene units. */
   const sceneX = (clientX: number) => {
