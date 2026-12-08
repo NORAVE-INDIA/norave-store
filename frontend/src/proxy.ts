@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders, V2_MARK_HEADER, v2Mark } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
 import { findRedirect, safeTarget, type Redirect } from "@/lib/seo/redirects";
+import { type Design, localDesign } from "@/lib/store-design";
 import { storeUrl } from "@/lib/store-url";
 
 /** Where a missing page is sent. No route has this name, so Next answers its real 404 page with a 404 status. */
@@ -27,9 +28,6 @@ async function askApi(path: string, shopper: Record<string, string> = {}, body?:
   }
 }
 
-/** The store design switch in Mission Control (Phase 19a): today's screens, the new ones for team devices, or for everyone. */
-type Design = "current" | "team" | "everyone";
-
 /** What every page needs from the published site, kept for half a minute so pages are not slowed by a lookup each time. */
 type Published = { redirects: Redirect[]; design: Design };
 let siteCache: { at: number; site: Published } | null = null;
@@ -37,10 +35,8 @@ const SITE_TTL_MS = 30_000;
 
 async function published(): Promise<Published> {
   const site = await keptSite();
-  // On this computer only (next dev): STORE_DESIGN in .env.local shows the new store before Mission Control's switch.
   // Laid over a copy, so the kept answer stays what the API said.
-  const local = process.env.NODE_ENV === "development" ? process.env.STORE_DESIGN : undefined;
-  return local === "current" || local === "team" || local === "everyone" ? { ...site, design: local } : site;
+  return { ...site, design: localDesign(site.design) };
 }
 
 async function keptSite(): Promise<Published> {

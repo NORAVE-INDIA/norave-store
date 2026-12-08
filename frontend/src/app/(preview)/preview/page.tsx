@@ -7,6 +7,8 @@ import { SectionList } from "@/components/sections/section-list";
 import { loadPreview } from "@/lib/api/preview";
 import { loadProducts } from "@/lib/api/products-load";
 import { legacyHomeSections } from "@/lib/sections/legacy";
+import { localDesign } from "@/lib/store-design";
+import { V2Home } from "@/v2/home/v2-home";
 
 // Never in search results, never shown as a link preview, whatever the token says.
 export const metadata: Metadata = {
@@ -16,10 +18,15 @@ export const metadata: Metadata = {
   twitter: null,
 };
 
+// This page waits on purpose: the link is checked with the API on each visit and nothing is kept, so it never opens as
+// an instant shell (Next asks pages like this to say so).
+export const instant = false;
+
 /**
  * The draft of the store, for someone holding a link from Mission Control (/preview?t=...). The link is read on
  * each visit and checked by the API, nothing here is cached. The draft's own site is shown even when the store is
- * closed to shoppers. Shows the draft's home page, as it would look once published.
+ * closed to shoppers. Shows the draft's home page, as it would look once published: in the new store's look when the
+ * draft's design switch shows it to the team or to everyone (only the team holds preview links).
  */
 export default async function PreviewPage({ searchParams }: PageProps<"/preview">) {
   const { t } = await searchParams;
@@ -39,12 +46,13 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
     const [first] = await loadProducts();
     sections = legacyHomeSections(site.home, first?.image ? first.slug : undefined, site.brand.name);
   }
+  const v2 = localDesign(site.design) !== "current";
   return (
     <>
       <PreviewBar back={back} />
       {/* A draft preview is never counted as a visit. */}
-      <SiteFrame site={site} counted={false}>
-        <SectionList sections={sections} page="" notify={site.notify} />
+      <SiteFrame site={site} counted={false} v2={v2}>
+        {v2 ? <V2Home site={site} sections={sections} page="" /> : <SectionList sections={sections} page="" notify={site.notify} />}
       </SiteFrame>
     </>
   );
