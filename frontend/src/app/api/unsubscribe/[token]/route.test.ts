@@ -16,12 +16,16 @@ beforeEach(() => {
 });
 
 describe("POST /api/unsubscribe/[token]", () => {
-  it.each([
-    ["a form from another site", TOKEN, { "sec-fetch-site": "cross-site" }],
-    ["a token of the wrong shape", "short", own],
-  ])("refuses %s and asks the API nothing", async (_n, token, headers) => {
-    expect((await post(token, headers)).status).toBe(403);
+  it("refuses a token of the wrong shape and asks the API nothing", async () => {
+    expect((await post("short")).status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // The page sends no referrer, so an older Safari posts the form with Origin "null" and no Sec-Fetch-Site. The
+  // token alone is the key, as it is for a mail app's one click unsubscribe.
+  it("unsubscribes from a browser that does not say where the form came from", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    expect((await post(TOKEN, { origin: "null" })).headers.get("location")).toBe(`http://localhost:3100/unsubscribe/${TOKEN}`);
   });
 
   it("unsubscribes and lands back on the page", async () => {
