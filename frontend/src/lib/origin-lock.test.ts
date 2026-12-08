@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ORIGIN_HEADER, originAllowed, originHeaders } from "./origin-lock";
+import { isV2Marked, ORIGIN_HEADER, originAllowed, originHeaders, v2Mark } from "./origin-lock";
 
 const secret = "s".repeat(40);
 
@@ -23,5 +23,17 @@ describe("originHeaders", () => {
   it("adds the header only when a secret is set", () => {
     expect(originHeaders(undefined)).toEqual({});
     expect(originHeaders(secret)).toEqual({ [ORIGIN_HEADER]: secret });
+  });
+});
+
+describe("the new store mark (Phase 19c)", () => {
+  it("only the proxy's mark passes where there is a secret, so a shopper cannot send one to see the new store early", () => {
+    expect(isV2Marked(v2Mark("s3cret"), "s3cret")).toBe(true);
+    for (const got of [null, "", "1", "local", "s3cre", "s3cret "]) expect(isV2Marked(got, "s3cret"), String(got)).toBe(false);
+  });
+
+  it("on this computer, with no secret, the local mark passes and nothing is missing", () => {
+    expect(isV2Marked(v2Mark(undefined), undefined)).toBe(true);
+    expect(isV2Marked(null, undefined)).toBe(false);
   });
 });

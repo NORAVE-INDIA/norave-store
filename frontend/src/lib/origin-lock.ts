@@ -16,6 +16,15 @@ export function originAllowed(got: string | null, secret: string | undefined, ap
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/**
+ * The proxy's word to the page behind it that this visitor sees the new store (Phase 19c), read where the page cannot
+ * tell by its address (page not found). Its value is the origin secret, so a shopper cannot send it to see the new
+ * store early; on this computer, with no secret, any value is local anyway.
+ */
+export const V2_MARK_HEADER = "x-norave-v2";
+export const v2Mark = (secret: string | undefined) => secret || "local";
+export const isV2Marked = (got: string | null, secret: string | undefined) => originAllowed(got, v2Mark(secret), undefined);
+
 /** The shopper's address, set by our Cloudflare Worker on every request it passes on. */
 export const CLIENT_IP_HEADER = "x-norave-client-ip";
 

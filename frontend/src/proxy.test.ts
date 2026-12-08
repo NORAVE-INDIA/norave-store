@@ -159,6 +159,27 @@ describe("proxy and the store design switch (Phase 19a)", () => {
     expect(teamChecks()).toHaveLength(0);
   });
 
+  it("a missing page is the real 404 page, marked for the new store's frame only for a visitor who sees it", async () => {
+    const mark = (res: Response) => res.headers.get("x-middleware-request-x-norave-v2");
+    const gone = (design: string) =>
+      fetchMock.mockImplementation(async (url: URL | string) => {
+        const path = new URL(String(url)).pathname;
+        if (path === "/v1/site") return new Response(JSON.stringify({ redirects: [], design }), { status: 200 });
+        return new Response("{}", { status: path === "/v1/products/gone" ? 404 : 200 });
+      });
+    gone("everyone");
+    const missing = await visit("/products/gone");
+    expect(rewrite(missing)).toBe("https://store.example/page-not-found");
+    expect(mark(missing)).toBe("s3cret");
+    // An address with no page goes to the new screens marked, so it ends at the same 404 page in the new frame.
+    expect(mark(await visit("/shop"))).toBe("s3cret");
+    vi.resetModules();
+    gone("current");
+    const today = await visit("/products/gone");
+    expect(rewrite(today)).toBe("https://store.example/page-not-found");
+    expect(mark(today)).toBeNull();
+  });
+
   it("team: a device with a good mark sees the new screens, checked once and then remembered", async () => {
     api("team");
     expect(rewrite(await visit("/shop", TEAM))).toBe("https://store.example/v2/shop");

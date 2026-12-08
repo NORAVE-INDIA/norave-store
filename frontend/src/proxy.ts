@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE, TEAM_LABEL, TEAM_SIG } from "@/lib/analytics/ids";
 import { cleanCode, keepCode } from "@/lib/api/code";
 import { env } from "@/lib/env";
-import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders } from "@/lib/origin-lock";
+import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders, V2_MARK_HEADER, v2Mark } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
 import { findRedirect, safeTarget, type Redirect } from "@/lib/seo/redirects";
 import { storeUrl } from "@/lib/store-url";
@@ -65,6 +65,20 @@ async function keptSite(): Promise<Published> {
 const teamMarks = new Map<string, { at: number; ok: boolean }>();
 const TEAM_TTL_MS = 5 * 60_000;
 const TEAM_MARKS_MAX = 500;
+
+/** Whether this visitor sees the new store: Mission Control's switch is on for everyone, or for team devices and this is one. */
+async function showsV2(request: NextRequest, shopper: Record<string, string>): Promise<boolean> {
+  const { design } = await published();
+  return design === "everyone" || (design === "team" && (await isTeamDevice(request, shopper)));
+}
+
+/** Serves this address from another path, marked for the new store when `v2` (app/not-found.tsx reads the mark). */
+function serve(request: NextRequest, url: URL, v2: boolean): NextResponse {
+  if (!v2) return NextResponse.rewrite(url);
+  const headers = new Headers(request.headers);
+  headers.set(V2_MARK_HEADER, v2Mark(env.ORIGIN_SECRET));
+  return NextResponse.rewrite(url, { request: { headers } });
+}
 
 /** True when this browser carries Mission Control's team mark (its Do not count link) and the API says it is good. */
 async function isTeamDevice(request: NextRequest, shopper: Record<string, string>): Promise<boolean> {
@@ -187,17 +201,15 @@ export async function proxy(request: NextRequest) {
   // A page the shopper opens counts against their own allowance; a link the browser loads ahead of a tap counts
   // against the website server's, so a quick browse through a grid never uses up the shopper's.
   const shopper = isPrefetch(request.headers) ? {} : shopperHeaders(request.headers);
-  if (read && (await isMissingPage(request.nextUrl.pathname, (path) => askApi(path, shopper)))) {
-    return NextResponse.rewrite(new URL(MISSING_PATH, request.url));
-  }
   const path = request.nextUrl.pathname;
-  if (read && !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path)) {
-    const { design } = await published();
-    if (design === "everyone" || (design === "team" && (await isTeamDevice(request, shopper)))) {
-      const target = request.nextUrl.clone();
-      target.pathname = path === "/" ? V2 : V2 + path;
-      return NextResponse.rewrite(target);
-    }
+  const v2 = read && !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && (await showsV2(request, shopper));
+  // A missing page answers the real 404 page, in the new store's frame for a visitor who sees the new store.
+  if (read && (await isMissingPage(path, (p) => askApi(p, shopper)))) return serve(request, new URL(MISSING_PATH, request.url), v2);
+  if (v2) {
+    const target = request.nextUrl.clone();
+    target.pathname = path === "/" ? V2 : V2 + path;
+    // Marked too: an address the new store has no page for ends at the same 404 page.
+    return serve(request, target, true);
   }
   return NextResponse.next();
 }
