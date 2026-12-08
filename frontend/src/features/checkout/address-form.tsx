@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { PxSelect } from "@/components/shared/px-select";
 import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON, V2_SELECT } from "@/components/shared/solid-button";
@@ -160,6 +160,14 @@ export function AddressForm({
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);
   const stateId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const showFirst = useRef(false);
+  // After the store marks fields, the first one takes the focus, so a phone scrolls to it and a screen reader reads it.
+  useEffect(() => {
+    if (!showFirst.current) return;
+    showFirst.current = false;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
   const set = (name: TextName, v: string) => {
     setValues((s) => ({ ...s, [name]: v }));
     setErrors((e) => (e[name] ? { ...e, [name]: "" } : e));
@@ -213,12 +221,14 @@ export function AddressForm({
       return;
     }
     if (res.code === "SIGNED_OUT") return goSignInAgain(next);
+    showFirst.current = Boolean(res.fields);
     setErrors(res.fields ?? {});
     setProblem(res.fields ? "Please check the fields marked above." : res.message);
   };
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
