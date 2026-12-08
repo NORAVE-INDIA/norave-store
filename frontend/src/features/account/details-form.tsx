@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
 import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
@@ -26,7 +26,9 @@ const NAME_MAX = 80;
 
 /**
  * The name on the account and the batch emails choice. Only what changed is sent; a welcome with nothing changed just
- * goes on. The box is never ticked for the shopper: emails about new batches only go to people who tick it.
+ * goes on. The box is never ticked for the shopper: emails about new batches only go to people who tick it. On the
+ * account page the name reads as text with an Edit button, and only Edit opens the field (owner, 8 Dec 2026: an open
+ * field with a Save that did nothing looked broken).
  */
 export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Props) {
   const router = useRouter();
@@ -37,10 +39,26 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
   const [done, setDone] = useState(false);
+  const welcome = mode.kind === "welcome";
+  const [editing, setEditing] = useState(welcome);
   const nameId = useId();
   const nameErrorId = useId();
-  const welcome = mode.kind === "welcome";
+  const editRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(editing);
   const here = welcome ? "/account/welcome" : "/account";
+
+  // Closing the field puts the focus back on Edit, so a keyboard user carries on where they were.
+  useEffect(() => {
+    if (wasEditing.current && !editing) editRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+
+  const cancel = () => {
+    setName(saved.name);
+    setNameError("");
+    setError("");
+    setEditing(false);
+  };
 
   const goOn = () => {
     if (mode.kind === "welcome") router.replace(mode.next);
@@ -60,7 +78,7 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
     if (batch !== saved.batch) Object.assign(change, { batch_emails: batch, place: "welcome", words: `${BOX_LABEL}. ${BOX_HINT}` });
     if (!change.name && change.batch_emails === undefined) {
       if (welcome) goOn();
-      else setDone(true);
+      else cancel();
       return;
     }
     setPending(true);
@@ -76,10 +94,37 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
     setSaved({ name: clean, batch });
     setName(clean);
     if (welcome) return goOn();
+    setEditing(false);
     setDone(true);
     // The header and other server parts read the account again.
     router.refresh();
   };
+
+  if (!editing) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className={FIELD_LABEL}>Your name</p>
+        <div className="flex min-h-12 items-center justify-between gap-4">
+          <p className={saved.name ? "min-w-0 break-words text-base text-foreground" : "text-base text-muted-foreground"}>{saved.name || "No name yet"}</p>
+          <button
+            ref={editRef}
+            type="button"
+            onClick={() => {
+              setDone(false);
+              setEditing(true);
+            }}
+            aria-label={saved.name ? "Edit your name" : "Add your name"}
+            className={`${TEXT_BUTTON} shrink-0`}
+          >
+            {saved.name ? "Edit" : "Add"}
+          </button>
+        </div>
+        <p role="status" className="min-h-5 text-sm text-muted-foreground">
+          {done ? "Saved." : ""}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <form
@@ -101,6 +146,11 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
           autoComplete="name"
           value={name}
           maxLength={NAME_MAX}
+          // The field opens on Edit, so it takes the focus then; the welcome page leaves it to the shopper.
+          autoFocus={!welcome}
+          onKeyDown={(e) => {
+            if (!welcome && e.key === "Escape" && !pending) cancel();
+          }}
           onChange={(e) => {
             setName(e.target.value);
             setNameError("");
@@ -137,9 +187,11 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
         <button type="submit" disabled={pending} aria-busy={pending} className={SOLID_BUTTON}>
           {pending ? "Saving" : welcome ? "Continue" : "Save"}
         </button>
-        <p role="status" className="min-h-5 text-sm text-muted-foreground">
-          {done ? "Saved." : ""}
-        </p>
+        {welcome ? null : (
+          <button type="button" onClick={cancel} disabled={pending} className={`${TEXT_BUTTON} self-center`}>
+            Cancel
+          </button>
+        )}
         {welcome && error ? (
           <button type="button" onClick={goOn} className={TEXT_BUTTON}>
             Skip for now
