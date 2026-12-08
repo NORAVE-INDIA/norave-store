@@ -17,7 +17,7 @@ type Plan = Summary["plan"];
 /** One piece's photo: the product's first photo, or the house mark while it has none. */
 function PiecePhoto({ line, small = false }: { line: PlanLine; small?: boolean }) {
   return (
-    <span className={`relative block shrink-0 overflow-hidden bg-surface-strong ${small ? "h-10 w-8" : "h-[105px] w-[84px]"}`}>
+    <span className={`relative block shrink-0 overflow-hidden bg-surface-strong ${small ? "h-10 w-8" : "h-[105px] w-[84px] v2:rounded-inner"}`}>
       {line.image ? (
         // The name beside it already says what the piece is, so the photo is not read out a second time.
         <ProductImage image={{ ...line.image, alt: "" }} sizes={small ? "32px" : "84px"} className="size-full object-cover" />
@@ -46,7 +46,7 @@ export function PlanCode({ plan, onCode, className }: { plan: Plan; onCode: () =
  */
 export function OrderCard({ plan, closing, headingId, onCode }: { plan: Plan; closing: string; headingId: string; onCode?: () => void }) {
   return (
-    <div className="flex flex-col bg-surface px-5 py-7 sm:px-8 sm:py-9">
+    <div className="flex flex-col bg-surface px-5 py-7 sm:px-8 sm:py-9 v2:rounded-card">
       <h2 id={headingId} className="tracking-label flex items-center gap-3 text-xs uppercase text-muted-foreground">
         <span aria-hidden className="h-px w-7 bg-ink" />
         Your order
