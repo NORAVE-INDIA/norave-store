@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { z } from "zod";
 
@@ -77,6 +78,8 @@ async function readOrders() {
   const res = await callAccount("GET", "/v1/orders");
   if (res.status === 401) redirect("/auth/ended?next=%2Faccount%2Forders");
   const parsed = res.ok ? z.object({ orders: z.array(orderLineSchema) }).safeParse(res.body) : null;
+  // The moment is this request's, never one fixed while the page was prerendered.
+  await connection();
   return { parsed, now: Date.now() };
 }
 

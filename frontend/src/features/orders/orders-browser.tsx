@@ -105,8 +105,8 @@ export function OrdersBrowser({ orders, now }: { orders: OrderLine[]; now: numbe
 
       {journeys.length > 0 ? (
         <section aria-label="On their way" className="mt-8 flex flex-col gap-4">
-          {journeys.map((o) => (
-            <JourneyCard key={o.number} order={o} now={now} />
+          {journeys.map((o, i) => (
+            <JourneyCard key={o.number} order={o} now={now} lead={i === 0} />
           ))}
         </section>
       ) : null}

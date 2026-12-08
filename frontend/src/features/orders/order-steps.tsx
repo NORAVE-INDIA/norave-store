@@ -43,8 +43,10 @@ export function OrderSteps({ step, times = [], className }: { step: number; time
 }
 
 /** A piece's photo in the store's 4:5 frame, or its first letter on the quiet surface when it has none. */
-export function PiecePhoto({ image, name, sizes, faded, className }: {
+export function PiecePhoto({ image, name, sizes, faded, priority, className }: {
   image: ProductImageData | null;
+  /** The main photo of the screen, loaded at once (the first order on Your orders). */
+  priority?: boolean;
   name: string;
   sizes: string;
   faded?: boolean;
@@ -53,7 +55,7 @@ export function PiecePhoto({ image, name, sizes, faded, className }: {
   return (
     <div className={cn("relative aspect-[4/5] shrink-0 overflow-hidden rounded-sm bg-muted v2:rounded-inner", className)}>
       {image ? (
-        <ProductImage image={image} sizes={sizes} className={cn("size-full object-cover", faded && "opacity-50 grayscale")} />
+        <ProductImage image={image} sizes={sizes} priority={priority} className={cn("size-full object-cover", faded && "opacity-50 grayscale")} />
       ) : (
         <span aria-hidden className="absolute inset-0 grid place-items-center font-luxe text-2xl text-muted-foreground">
           {name.charAt(0)}

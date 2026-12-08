@@ -12,14 +12,14 @@ import { journeyHeadline, piecesText, stepTimes } from "./order-words";
  * An order on its journey (S10a1-2): from paying until a day after it is delivered, it leads Your orders as a large
  * panel with its first photo, where it is in plain words, the four steps and a way to follow it.
  */
-export function JourneyCard({ order: o, now }: { order: OrderLine; now: number }) {
+export function JourneyCard({ order: o, now, lead = false }: { order: OrderLine; now: number; lead?: boolean }) {
   const step = orderStep(o.status, o.refund);
   const first = o.items[0];
   const shipped = o.status === "shipped";
   return (
     <article className="grid gap-6 bg-muted p-5 v2:rounded-card v2:bg-card sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8 sm:p-8 md:grid-cols-[12rem_minmax(0,1fr)]">
       <Link href={`/orders/${o.number}`} tabIndex={-1} aria-hidden className="w-32 sm:w-full">
-        <PiecePhoto image={first?.image ?? null} name={first?.name ?? o.number} sizes="(min-width: 768px) 192px, (min-width: 640px) 160px, 128px" />
+        <PiecePhoto image={first?.image ?? null} name={first?.name ?? o.number} priority={lead} sizes="(min-width: 768px) 192px, (min-width: 640px) 160px, 128px" />
       </Link>
       <div className="flex min-w-0 flex-col">
         <p className={STATE_LABEL}>
