@@ -19,10 +19,10 @@ const STEPS = ["mt-0", "mt-[22%]", "mt-[10%]"] as const;
  * shown in black and white (owner, 16 Nov 2026).
  */
 /** The new store's own corners for the portraits and type for the roles; each replaces today's whole, never merged. */
-export type TeamLook = { corners: string; role: string };
-const TODAY: TeamLook = { corners: "rounded-sm", role: "tracking-label text-[0.7rem] uppercase" };
+export type TeamDress = { corners: string; role: string };
+const TODAY: TeamDress = { corners: "rounded-sm", role: "tracking-label text-[0.7rem] uppercase" };
 
-export function TeamShowcase({ people, look = TODAY }: { people: Person[]; look?: TeamLook }) {
+export function TeamShowcase({ people, dress = TODAY }: { people: Person[]; dress?: TeamDress }) {
   const [active, setActive] = useState<string | null>(null);
   const cols = Math.min(3, people.length);
   const columns = Array.from({ length: cols }, (_, c) => people.filter((_, i) => i % cols === c));
@@ -35,14 +35,14 @@ export function TeamShowcase({ people, look = TODAY }: { people: Person[]; look?
         {columns.map((column, c) => (
           <div key={c} className={cn("grid content-start gap-2 md:gap-3", STEPS[c])}>
             {column.map((p) => (
-              <Portrait key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} corners={look.corners} />
+              <Portrait key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} corners={dress.corners} />
             ))}
           </div>
         ))}
       </div>
       <ul className="grid w-full flex-1 list-none gap-8 sm:grid-cols-2 md:grid-cols-1 md:gap-9">
         {people.map((p) => (
-          <NameRow key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} role={look.role} />
+          <NameRow key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} role={dress.role} />
         ))}
       </ul>
     </div>

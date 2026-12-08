@@ -1,12 +1,12 @@
-import { render as plain, screen, within } from "@testing-library/react";
+import { fireEvent, render as plain, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { BagProvider } from "@/features/bag/bag-provider";
 import type { CollectionCard } from "@/lib/api/collections";
+import type { Look } from "@/lib/api/looks";
 import type { ProductCard } from "@/lib/api/products";
 import type { SectionOf } from "@/lib/api/sections";
 
-import type { Look } from "@/lib/api/products";
 import type { Person } from "@/lib/sections/people";
 import { fixtureImage } from "@/test/fixtures";
 
@@ -169,9 +169,18 @@ describe("the new store's lookbook", () => {
     expect(screen.getByRole("heading", { level: 2, name: "The lookbook" })).toHaveClass("tracking-[0.16em]");
     expect(screen.getByRole("heading", { level: 3, name: "In this look" })).toHaveClass("text-[0.66rem]");
     expect(screen.getByRole("button", { name: "Next look" })).toHaveClass("rounded-full");
-    expect(screen.getByRole("group", { name: "The lookbook lookbook" }).firstElementChild).toHaveClass("rounded-card");
+    expect(screen.getByRole("group", { name: "The lookbook" }).firstElementChild).toHaveClass("rounded-card");
     const pieces = within(screen.getByRole("list", { name: "Pieces in look 1" }));
     expect(pieces.getByRole("link").firstElementChild).toHaveClass("rounded-inner");
+    expect(pieces.getByText("West Belt")).toHaveClass("tracking-[0.16em]");
+    expect(screen.getByRole("link", { name: "Shop the look" })).toHaveClass("tracking-[0.16em]");
+  });
+
+  it("opens a pin's card with the rounded corners", () => {
+    render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "" }} looks={looks} />);
+    const pin = screen.getByRole("link", { name: "West Belt, ₹1,499" });
+    fireEvent.pointerEnter(pin, { pointerType: "mouse" });
+    expect(within(pin).getByText("West Belt").parentElement).toHaveClass("rounded-inner");
   });
 
   it("shows nothing when there are no looks", () => {

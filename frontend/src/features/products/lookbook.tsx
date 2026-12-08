@@ -20,10 +20,10 @@ const PIECE_SIZES = "(min-width: 1024px) 12vw, 40vw";
 const SWIPE = 48;
 
 /** The runway's dress: the new store passes its own frame, labels, corners and buttons; the behaviour stays one. */
-export type LookbookLook = {
-  /** The section around the runway. */
+export type LookbookDress = {
+  /** The section around the runway. The new store also makes ink its foreground here (V2_INK), for the pins and the look number. */
   frame: string;
-  /** The small headings: the section's and "In this look" (a size here replaces today's). */
+  /** The small spaced words: the headings, the piece names and "Shop the look" (a size here replaces today's). */
   label: string;
   /** Added to the stage the models stand on (its corners). */
   stage: string;
@@ -34,7 +34,7 @@ export type LookbookLook = {
   /** Added to the small card a pin opens (its corners). */
   pin: string;
 };
-const TODAY: LookbookLook = {
+const TODAY: LookbookDress = {
   frame: "container-page border-t border-border py-12 lg:py-20",
   label: "tracking-label font-normal uppercase",
   stage: "",
@@ -64,7 +64,7 @@ type PieceProps = {
   onMark: (on: boolean) => void;
 };
 
-function Piece({ piece, marked, onMark, corners }: PieceProps & { corners: string }) {
+function Piece({ piece, marked, onMark, corners, label }: PieceProps & { corners: string; label: string }) {
   return (
     <li className="w-36 shrink-0 snap-start lg:w-full">
       <Link
@@ -79,7 +79,7 @@ function Piece({ piece, marked, onMark, corners }: PieceProps & { corners: strin
         <div className={cn("aspect-[4/5] overflow-hidden bg-surface outline-offset-2 transition-[outline-color] duration-(--duration-base)", corners, marked ? "outline outline-1 outline-foreground" : "outline-transparent")}>
           {piece.image ? <ProductImage image={{ ...piece.image, alt: "" }} sizes={PIECE_SIZES} className="size-full object-cover transition-transform duration-(--duration-slow) ease-(--ease-soft) group-hover:scale-[1.03] motion-reduce:transition-none" /> : null}
         </div>
-        <p className={cn("tracking-label mt-2 text-[0.65rem] uppercase text-foreground underline-offset-4", marked && "underline")}>{piece.name}</p>
+        <p className={cn("text-[0.65rem]", label, "mt-2 text-foreground underline-offset-4", marked && "underline")}>{piece.name}</p>
         <p className="text-sm text-muted-foreground">
           {formatPrice(piece.price_paise)}
           {piece.mrp_paise !== null && piece.mrp_paise > piece.price_paise ? <s className="ml-2 text-xs">{formatPrice(piece.mrp_paise)}</s> : null}
@@ -95,7 +95,7 @@ function Piece({ piece, marked, onMark, corners }: PieceProps & { corners: strin
  * active look sit beside it with their prices; pointing at a piece opens its pin on the model and pointing at a
  * pin marks the piece. Nothing shows when there are no looks.
  */
-export function Lookbook({ looks, name, heading, look: dress = TODAY }: { looks: Look[]; name: string; heading?: string; look?: LookbookLook }) {
+export function Lookbook({ looks, name, heading, dress = TODAY }: { looks: Look[]; name: string; heading?: string; dress?: LookbookDress }) {
   const [active, setActive] = useState(0);
   // The one pin card that is open, if any.
   const [pin, setPin] = useState<string | null>(null);
@@ -148,7 +148,7 @@ export function Lookbook({ looks, name, heading, look: dress = TODAY }: { looks:
           {heading || "Lookbook"}
         </h2>
         <div className="mt-6 grid gap-8 lg:grid-cols-[2fr_1fr] lg:gap-16">
-          <div role="group" aria-roledescription="carousel" aria-label={`${name} lookbook`} tabIndex={0} onKeyDown={onKeyDown} className="relative outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <div role="group" aria-roledescription="carousel" aria-label={heading || `${name} lookbook`} tabIndex={0} onKeyDown={onKeyDown} className="relative outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
             <m.div
               className={cn("relative aspect-[3/4] touch-pan-y overflow-hidden bg-surface sm:aspect-[4/3]", dress.stage)}
               drag={still ? false : "x"}
@@ -216,7 +216,7 @@ export function Lookbook({ looks, name, heading, look: dress = TODAY }: { looks:
                 </p>
                 {current.title ? <p className="mt-2 text-sm text-muted-foreground">{current.title}</p> : null}
                 {current.pieces.length > 0 ? (
-                  <Link href={`/products/${current.pieces[0].slug}`} className="tracking-label mt-2 inline-flex min-h-11 items-center text-[0.65rem] uppercase text-foreground underline underline-offset-8 transition-colors hover:text-muted-foreground">
+                  <Link href={`/products/${current.pieces[0].slug}`} className={cn("text-[0.65rem]", dress.label, "mt-2 inline-flex min-h-11 items-center text-foreground underline underline-offset-8 transition-colors hover:text-muted-foreground")}>
                     Shop the look
                   </Link>
                 ) : null}
@@ -237,7 +237,7 @@ export function Lookbook({ looks, name, heading, look: dress = TODAY }: { looks:
               <ul aria-label={`Pieces in look ${active + 1}`} className="-mx-(--gutter) mt-4 flex snap-x list-none gap-4 overflow-x-auto px-(--gutter) lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
                 {current.pieces.map((p, n) => {
                   const key = `${p.slug}-${n}`;
-                  return <Piece key={key} piece={p} corners={dress.piece} marked={pin === key} onMark={(on) => setPin((was) => (on ? key : was === key ? null : was))} />;
+                  return <Piece key={key} piece={p} corners={dress.piece} label={dress.label} marked={pin === key} onMark={(on) => setPin((was) => (on ? key : was === key ? null : was))} />;
                 })}
               </ul>
             </div>

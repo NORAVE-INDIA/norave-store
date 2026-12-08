@@ -10,5 +10,11 @@ export const ROUND =
 export const PILL =
   "inline-flex min-h-12 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background outline-none transition-transform duration-120 ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
+/**
+ * Ink as the new store's foreground, for a shared component drawn in ink (team, lookbook) so its names, marks and
+ * pins match the page. Put it on the component's frame.
+ */
+export const V2_INK = "[--ink:var(--foreground)]";
+
 /** The label: semibold, small, spaced capitals in the body font. */
 export const LABEL = "text-[0.66rem] font-semibold tracking-[0.16em] uppercase";
