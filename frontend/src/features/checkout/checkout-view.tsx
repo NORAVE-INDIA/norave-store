@@ -388,12 +388,15 @@ export function CheckoutView({
           >
             {showPay ? (
               <>
-                <p className="flex items-baseline justify-between text-base text-foreground">
-                  <span>Total</span>
-                  <span className="font-display text-4xl tabular-nums">
-                    {formatPrice(plan.total_paise)}
-                  </span>
-                </p>
+                {/* The new store shows the total once: on the Pay button, in the order card and, on a phone, in the bar. */}
+                {stepped ? null : (
+                  <p className="flex items-baseline justify-between text-base text-foreground">
+                    <span>Total</span>
+                    <span className="font-display text-4xl tabular-nums">
+                      {formatPrice(plan.total_paise)}
+                    </span>
+                  </p>
+                )}
                 {waitLeft > 0 ? (
                   <p
                     role="status"
