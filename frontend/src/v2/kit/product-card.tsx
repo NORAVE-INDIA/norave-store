@@ -44,7 +44,11 @@ function ProductCardView({ card, priority }: { card: Card; priority?: boolean })
             <ProductImage
               image={{ ...card.hover_image, alt: "" }}
               sizes={CARD_SIZES}
-              className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 ease-out group-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:group-hover:opacity-100"
+              // A sold-out piece stays dimmed on its second photo too.
+              className={cn(
+                "absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 ease-out motion-reduce:transition-none",
+                stock === "sold_out" ? "group-focus-visible:opacity-60 [@media(hover:hover)]:group-hover:opacity-60" : "group-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
+              )}
             />
           ) : null}
           {label ? <span className={cn(LABEL, "absolute bottom-2.5 left-2.5 rounded-full bg-card/85 px-2.5 py-1 text-foreground backdrop-blur-md")}>{label}</span> : null}

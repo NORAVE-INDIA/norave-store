@@ -8,7 +8,7 @@ import { ProductCard } from "../kit/product-card";
 import { SectionHead } from "./section-head";
 
 /** The new store's grid: two across on a phone, three from a tablet, four on a wide screen. */
-export const V2_GRID = "grid list-none grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-12 xl:grid-cols-4";
+const V2_GRID = "grid list-none grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-12 xl:grid-cols-4";
 
 /**
  * The shop on a page in the new store (Phase 19d2), with the heading row and its way to every piece above the grid.
@@ -26,8 +26,8 @@ export function ProductsSection({ section, products, fullPage = false }: { secti
     <section aria-labelledby={headingId} className="container-page py-12 md:py-20">
       <SectionHead id={headingId} heading={section.heading?.trim() || "Shop"} more={leftOut ? { label, href: "/shop" } : null} />
       <ul className={V2_GRID}>
-        {shown.map((card, i) => (
-          <ProductCard key={card.slug} card={card} priority={i < 2} />
+        {shown.map((card) => (
+          <ProductCard key={card.slug} card={card} />
         ))}
       </ul>
     </section>

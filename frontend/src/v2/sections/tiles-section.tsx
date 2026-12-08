@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ProductImage } from "@/components/shared/product-image";
+import { CARD_SIZES } from "@/features/products/product-card";
 import type { CollectionCard } from "@/lib/api/collections";
 import type { SectionOf } from "@/lib/api/sections";
 import { cn } from "@/lib/utils";
@@ -11,8 +12,6 @@ import { SectionHead } from "./section-head";
 /** One column per category on a wide screen, up to four, two across on a phone; one or two sit narrower and centred. */
 const WIDTH: Record<number, string> = { 1: "max-w-md", 2: "max-w-4xl" };
 const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 3: "md:grid-cols-3", 4: "md:grid-cols-4" };
-
-const SIZES = "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
 
 /**
  * A rounded photo card for each category that has a cover, in the owner's order, its name light over a soft shade at
@@ -38,7 +37,7 @@ export function TilesSection({ section, collections }: { section: SectionOf<"til
                 {c.cover ? (
                   <ProductImage
                     image={{ ...c.cover, alt: c.cover.alt || c.name }}
-                    sizes={SIZES}
+                    sizes={CARD_SIZES}
                     className="absolute inset-0 -z-10 size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-[1.04]"
                   />
                 ) : null}

@@ -53,6 +53,28 @@ describe("the new store's products section", () => {
     expect(link).toHaveTextContent("29%");
   });
 
+  it("keeps the link when a full page loaded, even if every piece loaded is shown", () => {
+    render(<ProductsSection section={products()} products={cards(3)} fullPage />);
+    expect(screen.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/shop");
+  });
+
+  it("draws the numbered list when Mission Control chose it", () => {
+    render(<ProductsSection section={products({ layout: "list", heading: "The list" })} products={cards(2)} />);
+    expect(screen.getByRole("heading", { level: 2, name: "The list" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+  });
+
+  it("dims a sold-out piece on both its photos and says so on the photo", () => {
+    const photo = { alt: "", width: 800, height: 1000, sources: [{ width: 800, src: "https://media.example.test/p.webp" }] };
+    render(<ProductsSection section={products()} products={[card(1, { image: photo, hover_image: photo, sell_state: "ready", stock: "sold_out" })]} />);
+    const link = screen.getByRole("link", { name: /^Piece 1/ });
+    expect(link).toHaveTextContent("Sold out");
+    const [main, second] = link.querySelectorAll("img");
+    expect(main).toHaveClass("opacity-60");
+    expect(second.className).toContain("group-hover:opacity-60");
+    expect(second.className).not.toContain("group-hover:opacity-100");
+  });
+
   it("shows nothing when there are no live pieces", () => {
     const { container } = render(<ProductsSection section={products()} products={[]} />);
     expect(container).toBeEmptyDOMElement();
