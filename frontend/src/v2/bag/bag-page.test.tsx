@@ -1,10 +1,13 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BagButton, BagDrawer } from "@/features/bag/bag-drawer";
 import { BagProvider } from "@/features/bag/bag-provider";
-import { type BagLine, totals } from "@/lib/api/bag";
+import { type BagLine, EMPTY_BAG, totals } from "@/lib/api/bag";
 import { FRAME_WORDS } from "@/lib/frame-words";
 
 import { V2BagPage } from "./bag-page";
@@ -46,6 +49,29 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the v2 bag page", () => {
+  it("takes over the server's page without a mismatch when the bag is already known in the browser", async () => {
+    // The server never reads the bag; in the browser the header's bag button may have read it before this page hydrates.
+    const page = (client: QueryClient) => (
+      <BagProvider>
+        <QueryClientProvider client={client}>
+          <V2BagPage frame={FRAME_WORDS} signInOn={false} />
+        </QueryClientProvider>
+      </BagProvider>
+    );
+    const box = document.createElement("div");
+    box.innerHTML = renderToString(page(new QueryClient()));
+    document.body.append(box);
+    const known = new QueryClient();
+    known.setQueryData(["bag"], EMPTY_BAG);
+    const mismatch = vi.fn();
+    await act(async () => {
+      hydrateRoot(box, page(known), { onRecoverableError: mismatch });
+    });
+    expect(mismatch).not.toHaveBeenCalled();
+    expect(within(box).getByText("Your bag is empty.")).toBeInTheDocument();
+    box.remove();
+  });
+
   it("shows each piece with its size and the struck MRP, the count, the sums, Checkout and the promises", async () => {
     document.cookie = "nv_bh=1";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(totals([line()]))));

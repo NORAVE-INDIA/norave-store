@@ -2,7 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
@@ -22,13 +22,20 @@ const FRESH_FOR = 5_000;
 
 const TITLE = "font-luxe font-light text-[clamp(2rem,5vw,3.25rem)] leading-[1.02] text-foreground";
 
+const noChange = () => () => {};
+
 /**
  * The whole bag on its own page (Phase 19g1), in the new store only: the pieces, then a rounded card with the code,
  * the sums, Checkout and the promises; beside them on a computer, under them on a phone with Checkout held above the
  * dock. The same bag the sheet shows, read and changed the same way.
  */
 export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: boolean }) {
-  const { data, isPending } = useBag(FRESH_FOR);
+  const read = useBag(FRESH_FOR);
+  // The bag is never read on the server, and the header's bag button may have read it before this page takes over in
+  // the browser; until then the page draws what the server drew (the loading shape), so the two always match.
+  const here = useSyncExternalStore(noChange, () => true, () => false);
+  const data = here ? read.data : undefined;
+  const isPending = !here || read.isPending;
   const { problem, open } = useBagUi();
   const signedIn = useSignedIn();
   const lines = data?.lines ?? [];
