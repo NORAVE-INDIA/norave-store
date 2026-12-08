@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
+import { FIELD_LABEL, OUTLINE_BUTTON, STATE_LABEL } from "@/components/shared/solid-button";
 import { type OrderLine, orderState } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
@@ -25,19 +25,19 @@ export function LedgerOrder({ order: o }: { order: OrderLine }) {
     ["Pieces", String(o.pieces)],
   ];
   return (
-    <article className="border-t border-border py-8">
+    <article className="border-t border-border py-8 v2:mt-4 v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6">
       <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-12">
         {facts.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1">
-            <dt className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{label}</dt>
+            <dt className={FIELD_LABEL}>{label}</dt>
             <dd className="text-sm text-foreground">{value}</dd>
           </div>
         ))}
       </dl>
       <p className="mt-5 flex items-center gap-2.5">
-        <span aria-hidden className={cn("size-2 rounded-full", gone ? "border border-muted-foreground" : "bg-foreground")} />
-        <span className="tracking-label text-[0.7rem] uppercase text-foreground">{orderState(o.status, o.refund, o.cancel_requested_at !== null)}</span>
-        {o.test ? <span className="tracking-label text-[0.7rem] uppercase text-muted-foreground">· Test order</span> : null}
+        <span aria-hidden className={cn("size-2 rounded-full", gone ? "border border-muted-foreground" : "bg-foreground v2:bg-highlight-fill")} />
+        <span className={STATE_LABEL}>{orderState(o.status, o.refund, o.cancel_requested_at !== null)}</span>
+        {o.test ? <span className={FIELD_LABEL}>· Test order</span> : null}
       </p>
       <p className={cn("mt-1 text-sm", gone ? "text-muted-foreground" : "text-foreground")}>{ledgerLine(o)}</p>
       <div className="mt-5 grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:gap-10">

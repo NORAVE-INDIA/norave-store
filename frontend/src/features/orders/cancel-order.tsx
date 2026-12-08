@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BOX, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BOX, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { CANCEL_REASON_WORDS, CANCEL_REASONS, type CancelReason, MAX_REASON_WORDS } from "@/lib/api/checkout";
 import { formatPrice } from "@/lib/format/price";
@@ -68,7 +68,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
         </button>
       </p>
       <Sheet open={open} onOpenChange={(o) => !busy && setOpen(o)}>
-        <SheetContent side="bottom" className="gap-6 px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md sm:border-x">
+        <SheetContent side="bottom" className={BOTTOM_SHEET}>
           <div className="flex flex-col gap-2">
             <SheetTitle className="font-luxe text-3xl font-light text-ink">Cancel this order?</SheetTitle>
             <SheetDescription className="text-sm text-pretty text-muted-foreground">
@@ -77,7 +77,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
             </SheetDescription>
           </div>
           <fieldset className="flex flex-col gap-1" disabled={busy}>
-            <legend className="tracking-label mb-2 text-[0.7rem] uppercase text-muted-foreground">Why are you cancelling? (optional)</legend>
+            <legend className={cn(FIELD_LABEL, "mb-2")}>Why are you cancelling? (optional)</legend>
             {([...CANCEL_REASONS, "other", ""] as Choice[]).map((r) => (
               <label key={r || "none"} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
                 <input type="radio" name={group} value={r} checked={reason === r} onChange={() => setReason(r)} className="size-4 accent-foreground" />

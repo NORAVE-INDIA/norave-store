@@ -39,4 +39,11 @@ const FIELD_LOOK =
 export const FIELD = `h-12 ${FIELD_LOOK} v2:rounded-full`;
 /** The field's partner for a few lines of writing: a pill would cut into the text, so its corners stay soft. */
 export const TEXT_BOX = `h-auto py-3 ${FIELD_LOOK} v2:rounded-inner`;
+/**
+ * A sheet rising from the bottom (cancel, help, a test payment). In the new store it is rounded on top like the bag,
+ * without side borders, and keeps the sheet's fine top rim, which parts it from the dimmed page.
+ */
+export const BOTTOM_SHEET = "gap-6 px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md sm:border-x v2:rounded-t-card v2:sm:border-x-0 v2:bg-card";
+/** A spaced label in ink, for an order's state (On its way · NRV-1001). */
+export const STATE_LABEL = `tracking-label text-[0.7rem] uppercase text-foreground ${V2_LABEL}`;
 export const FIELD_LABEL = `tracking-label text-[0.7rem] uppercase text-muted-foreground ${V2_LABEL}`;

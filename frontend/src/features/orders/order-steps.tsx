@@ -23,9 +23,10 @@ export function OrderSteps({ step, times = [], className }: { step: number; time
               className={cn(
                 "absolute top-0 left-0 size-2.5 rounded-full border",
                 done && "border-foreground bg-foreground",
+                now && "border-foreground bg-background ring-4 ring-foreground/10",
                 // In the new store the step it is on is a filled dot in the house highlight with a soft halo, as the category
-                // rings mark where you are; hollow would read as still to come on a delivered order.
-                now && "border-foreground bg-background ring-4 ring-foreground/10 v2:border-highlight-fill v2:bg-highlight-fill v2:ring-highlight-fill/15",
+                // rings mark where you are. Delivered is the journey's end, so it settles in ink like the steps before it.
+                now && (i === ORDER_STEPS.length - 1 ? "v2:bg-foreground v2:ring-0" : "v2:border-highlight-fill v2:bg-highlight-fill v2:ring-highlight-fill/15"),
                 !done && !now && "border-border-strong bg-background",
               )}
             />

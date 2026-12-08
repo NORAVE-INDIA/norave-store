@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, SOLID_BUTTON, TEXT_BOX } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, SOLID_BUTTON, TEXT_BOX } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { MAX_TICKET_WORDS, type OrderPage, TICKET_TOPIC_WORDS, TICKET_TOPICS, type TicketTopic, orderPageSchema } from "@/lib/api/checkout";
 import { formatInstant, formatInstantDay } from "@/lib/format/date";
@@ -80,7 +80,7 @@ function TicketBlock({ number, ticket: t }: { number: string; ticket: Ticket }) 
     router.refresh();
   };
   return (
-    <article className="flex flex-col gap-4 border border-border p-4 sm:p-5">
+    <article className="flex flex-col gap-4 border border-border p-4 sm:p-5 v2:rounded-inner">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-sm text-foreground">
           <span className="tabular-nums">{t.number}</span> · {TICKET_TOPIC_WORDS[t.topic as TicketTopic] ?? t.topic}
@@ -175,7 +175,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
         </p>
       ) : null}
       <Sheet open={open} onOpenChange={(o) => !busy && setOpen(o)}>
-        <SheetContent side="bottom" className="max-h-[92dvh] gap-6 overflow-y-auto px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md sm:border-x">
+        <SheetContent side="bottom" className={cn(BOTTOM_SHEET, "max-h-[92dvh] overflow-y-auto")}>
           <div className="flex flex-col gap-2">
             <SheetTitle className="font-luxe text-3xl font-light text-ink">Help with this order</SheetTitle>
             <SheetDescription className="text-sm text-pretty text-muted-foreground">
@@ -183,7 +183,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
             </SheetDescription>
           </div>
           <fieldset className="flex flex-col gap-1" disabled={busy}>
-            <legend className="tracking-label mb-2 text-[0.7rem] uppercase text-muted-foreground">What happened?</legend>
+            <legend className={cn(FIELD_LABEL, "mb-2")}>What happened?</legend>
             {TICKET_TOPICS.map((t) => (
               <label key={t} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
                 <input type="radio" name={group} value={t} checked={topic === t} onChange={() => setTopic(t)} className="size-4 accent-foreground" />

@@ -47,8 +47,8 @@ function OrdersSkeleton() {
           <Skeleton key={w} className={cn("h-3 rounded-sm", w)} />
         ))}
       </div>
-      <div className="mt-8 grid gap-6 bg-muted p-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:p-8 md:grid-cols-[12rem_minmax(0,1fr)]">
-        <Skeleton className="aspect-[4/5] w-32 rounded-sm sm:w-full" />
+      <div className="mt-8 grid gap-6 bg-muted p-5 v2:rounded-card v2:bg-card sm:grid-cols-[10rem_minmax(0,1fr)] sm:p-8 md:grid-cols-[12rem_minmax(0,1fr)]">
+        <Skeleton className="aspect-[4/5] w-32 rounded-sm sm:w-full v2:rounded-inner" />
         <div className="flex flex-col gap-3">
           <Skeleton className="h-3 w-40 rounded-sm" />
           <Skeleton className="h-9 w-72 max-w-full rounded-sm" />
@@ -57,10 +57,10 @@ function OrdersSkeleton() {
         </div>
       </div>
       {[0, 1].map((i) => (
-        <div key={i} className="mt-8 flex flex-col gap-4 border-t border-border pt-8">
+        <div key={i} className="mt-8 flex flex-col gap-4 border-t border-border pt-8 v2:mt-4 v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6">
           <Skeleton className={cn("h-3 rounded-sm", skeletonWidth(i * 2))} />
           <div className="flex gap-4">
-            <Skeleton className="aspect-[4/5] w-20 rounded-sm" />
+            <Skeleton className="aspect-[4/5] w-20 rounded-sm v2:rounded-inner" />
             <div className="flex flex-1 flex-col gap-2 pt-1">
               <Skeleton className={cn("h-5 rounded-sm", skeletonWidth(i * 2 + 1))} />
               <Skeleton className="h-4 w-24 rounded-sm" />

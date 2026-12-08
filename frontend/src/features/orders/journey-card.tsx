@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { OUTLINE_BUTTON, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { OUTLINE_BUTTON, SOLID_BUTTON, STATE_LABEL } from "@/components/shared/solid-button";
 import { type OrderLine, orderStep, orderState } from "@/lib/api/checkout";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,12 @@ export function JourneyCard({ order: o, now }: { order: OrderLine; now: number }
   const first = o.items[0];
   const shipped = o.status === "shipped";
   return (
-    <article className="grid gap-6 bg-muted p-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8 sm:p-8 md:grid-cols-[12rem_minmax(0,1fr)]">
+    <article className="grid gap-6 bg-muted p-5 v2:rounded-card v2:bg-card sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8 sm:p-8 md:grid-cols-[12rem_minmax(0,1fr)]">
       <Link href={`/orders/${o.number}`} tabIndex={-1} aria-hidden className="w-32 sm:w-full">
         <PiecePhoto image={first?.image ?? null} name={first?.name ?? o.number} sizes="(min-width: 768px) 192px, (min-width: 640px) 160px, 128px" />
       </Link>
       <div className="flex min-w-0 flex-col">
-        <p className="tracking-label text-[0.7rem] uppercase text-foreground">
+        <p className={STATE_LABEL}>
           {orderState(o.status, o.refund, o.cancel_requested_at !== null)} · {o.number}
         </p>
         <h2 className="mt-2 font-luxe text-3xl text-balance text-ink md:text-4xl">{journeyHeadline(o, now)}</h2>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
-import { FIELD, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { FIELD, FIELD_LABEL, TEXT_BUTTON, V2_LABEL } from "@/components/shared/solid-button";
 import { type OrderLine, onJourney, orderTab } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +59,7 @@ export function OrdersBrowser({ orders, now }: { orders: OrderLine[]; now: numbe
               aria-current={t.key === tab ? "page" : undefined}
               className={cn(
                 "tracking-label inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b text-[0.7rem] uppercase transition-colors duration-(--duration-base)",
+                V2_LABEL,
                 t.key === tab ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
@@ -112,7 +113,7 @@ export function OrdersBrowser({ orders, now }: { orders: OrderLine[]; now: numbe
 
       {rest.length > 0 ? (
         <section aria-label={journeys.length > 0 ? "Earlier orders" : "Your orders"} className="mt-10">
-          {journeys.length > 0 ? <p className="tracking-label mb-2 text-[0.7rem] uppercase text-muted-foreground">Earlier</p> : null}
+          {journeys.length > 0 ? <p className={cn(FIELD_LABEL, "mb-2 v2:mb-0")}>Earlier</p> : null}
           {rest.map((o) => (
             <LedgerOrder key={o.number} order={o} />
           ))}
