@@ -96,10 +96,11 @@ export function RailDetail({ item, index, total, side, onClose, returnFocus }: P
         showCloseButton={false}
         className="gap-0 overflow-y-auto p-0 data-[side=bottom]:max-h-[92svh] data-[side=right]:w-[min(30rem,92vw)] data-[side=right]:max-w-none v2:border-0 v2:bg-card v2:data-[side=bottom]:rounded-t-card v2:data-[side=right]:rounded-l-card"
       >
-        {/* Its own close button with a solid ground, so it reads over any photo. */}
+        {/* Its own close button with a solid ground, so it reads over any photo. The new store's longer sheet keeps it in
+            the top corner while it scrolls, so the way out is always in sight; the negative margin lays the photo under it. */}
         <SheetClose
           render={<button type="button" />}
-          className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center border border-border bg-background/90 text-foreground backdrop-blur-sm v2:rounded-full v2:bg-card/80 v2:backdrop-blur-md v2:transition-transform v2:duration-120 v2:ease-snap v2:active:scale-[0.97]"
+          className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center border border-border bg-background/90 text-foreground backdrop-blur-sm v2:sticky v2:mt-3 v2:mr-3 v2:-mb-14 v2:shrink-0 v2:self-end v2:rounded-full v2:bg-card/80 v2:backdrop-blur-md v2:transition-transform v2:duration-120 v2:ease-snap v2:active:scale-[0.97]"
         >
           <X aria-hidden className="size-4" />
           <span className="sr-only">Close</span>
