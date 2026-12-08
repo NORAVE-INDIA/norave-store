@@ -451,8 +451,10 @@ export function CheckoutView({
             </span>
           </p>
           {showPay ? payButton : continueButton}
-          {editing !== null && addresses.length > 0 ? (
-            <p className="mt-2 text-center text-sm text-muted-foreground">Save or cancel the address first.</p>
+          {editing !== null && (addresses.length > 0 || stepped) ? (
+            <p className="mt-2 text-center text-sm text-muted-foreground">
+              {addresses.length > 0 ? "Save or cancel the address first." : "Fill in the address, then tap Deliver here."}
+            </p>
           ) : null}
         </div>
 

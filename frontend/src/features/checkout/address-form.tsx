@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 
 import { PxSelect } from "@/components/shared/px-select";
-import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON, V2_SELECT } from "@/components/shared/solid-button";
 import { goSignInAgain, sendAccount } from "@/features/account/send";
 import { type Address, type AddressList, addressListSchema, type State } from "@/lib/api/checkout";
 
@@ -60,8 +60,8 @@ function MobileField({ value, set, error }: MobileProps) {
       <label htmlFor={id} className={FIELD_LABEL}>
         Mobile number
       </label>
-      <div className={`flex items-stretch border border-border-strong focus-within:border-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${note ? "border-destructive" : ""}`}>
-        <span aria-hidden className="flex select-none items-center border-r border-border px-4 text-base text-muted-foreground tabular-nums">
+      <div className={`flex items-stretch overflow-hidden border border-border-strong focus-within:border-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring v2:rounded-full v2:border-border v2:bg-card ${note ? "border-destructive v2:border-destructive" : ""}`}>
+        <span aria-hidden className="flex select-none items-center border-r border-border px-4 text-base text-muted-foreground tabular-nums v2:pl-5">
           +91
         </span>
         <input
@@ -246,7 +246,7 @@ export function AddressForm({
           invalid={Boolean(errors.state_code)}
           describedBy={stateId}
           label="State"
-          className="h-12 w-full"
+          className={`h-12 w-full ${V2_SELECT}`}
         />
         {errors.state_code ? <p className="text-sm text-destructive">{errors.state_code}</p> : null}
       </div>

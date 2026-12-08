@@ -37,6 +37,8 @@ const FIELD_LOOK =
 
 /** A text field and its spaced label, the same in every store form. */
 export const FIELD = `h-12 ${FIELD_LOOK} v2:rounded-full`;
+/** A Pixel Select trigger dressed as the field beside it on v2 (the sort bar dresses its own). */
+export const V2_SELECT = "v2:rounded-full v2:border-border v2:bg-card v2:pl-5";
 /** The field's partner for a few lines of writing: a pill would cut into the text, so its corners stay soft. */
 export const TEXT_BOX = `h-auto py-3 ${FIELD_LOOK} v2:rounded-inner`;
 /**
