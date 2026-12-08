@@ -23,7 +23,8 @@ const DETAILS = 3;
  * `fallback` (the rail's own price, sizes and link) shows instead. The bag opening after Add to bag closes the sheet.
  */
 export function QuickPiece({ slug, onClose, fallback }: { slug: string; onClose: () => void; fallback: React.ReactNode }) {
-  const { data, isPending, isError } = useQuery(quickQuery(slug));
+  // No retries: the rail's own price and sizes are a fine stand in, so the shopper never waits through them.
+  const { data, isPending, isError } = useQuery({ ...quickQuery(slug), retry: false });
   const { open: bagOpen } = useBagUi();
 
   useEffect(() => {

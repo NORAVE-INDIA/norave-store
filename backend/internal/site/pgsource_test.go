@@ -342,8 +342,8 @@ func TestDecodeNotify(t *testing.T) {
 }
 
 func TestDecodeFrame(t *testing.T) {
-	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"frame":{"dock_bag":"Basket","search_placeholder":"Find a piece","search_label":"Find","promise_2":"Two exchanges"}}`))
-	if err != nil || s.Frame != (Frame{DockBag: "Basket", SearchPlaceholder: "Find a piece", SearchLabel: "Find", Promise2: "Two exchanges"}) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"frame":{"dock_bag":"Basket","search_placeholder":"Find a piece","search_label":"Find","promise_2":"Two exchanges","delivery_3":"Tracked all the way","delivery_read":"In full"}}`))
+	if err != nil || s.Frame != (Frame{DockBag: "Basket", SearchPlaceholder: "Find a piece", SearchLabel: "Find", Promise2: "Two exchanges", Delivery3: "Tracked all the way", DeliveryRead: "In full"}) {
 		t.Errorf("frame = %+v, err %v", s.Frame, err)
 	}
 	// Published before the words existed: empty strings, so the website uses its own words.

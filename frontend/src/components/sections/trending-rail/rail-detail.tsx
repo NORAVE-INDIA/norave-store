@@ -3,6 +3,7 @@
 import { ArrowUpRight, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
+import { useRef } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
 import { V2_LABEL, V2_PILL } from "@/components/shared/solid-button";
@@ -43,34 +44,40 @@ export function RailDetail({ item, index, total, side, onClose, returnFocus }: P
   const moving = item !== null && inV2Store();
   const photo = moving ? (reduce ? STILL : PHOTO) : undefined;
   const line = moving ? (reduce ? STILL : LINE) : undefined;
+  // Set when the bag opening closes the sheet: the bag holds the focus then, so it is not handed back to the rail.
+  const toBag = useRef(false);
+  const afterClose = () => {
+    if (!toBag.current) return returnFocus.current ?? true;
+    toBag.current = false;
+    return false;
+  };
+  const priceLine = item ? (
+    <>
+      <span>{formatPrice(item.price_paise)}</span>
+      {item.mrp_paise !== null && saving ? (
+        <>
+          <s className="text-muted-foreground">{formatPrice(item.mrp_paise)}</s>
+          <span className="text-sm text-muted-foreground">{saving}</span>
+        </>
+      ) : null}
+    </>
+  ) : null;
+  // The rail's own price, sizes and link: today's whole sheet, and the new store's stand in when the piece cannot load.
+  // Plain blocks: the new store already moves them in as one line.
   const basic = item ? (
     <>
-      <motion.div variants={line}>
-        <SheetDescription render={<div />} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base text-foreground">
-          <span>{formatPrice(item.price_paise)}</span>
-          {item.mrp_paise !== null && saving ? (
-            <>
-              <s className="text-muted-foreground">{formatPrice(item.mrp_paise)}</s>
-              <span className="text-sm text-muted-foreground">{saving}</span>
-            </>
-          ) : null}
-        </SheetDescription>
-      </motion.div>
-      {label ? (
-        <motion.p variants={line} className={`tracking-label text-[0.65rem] uppercase text-muted-foreground ${V2_LABEL}`}>
-          {label}
-        </motion.p>
-      ) : null}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base text-foreground">{priceLine}</div>
+      {label ? <p className={`tracking-label text-[0.65rem] uppercase text-muted-foreground ${V2_LABEL}`}>{label}</p> : null}
       {item.sizes.length > 0 ? (
-        <motion.ul variants={line} aria-label="Sizes" className="flex list-none flex-wrap gap-2">
+        <ul aria-label="Sizes" className="flex list-none flex-wrap gap-2">
           {item.sizes.map((s) => (
             <li key={s} className="border border-border px-3 py-1.5 text-sm text-foreground v2:rounded-full v2:px-4">
               {s}
             </li>
           ))}
-        </motion.ul>
+        </ul>
       ) : null}
-      <motion.div variants={line} className="mt-2 flex">
+      <div className="mt-2 flex">
         <Link
           href={`/products/${item.slug}`}
           className={`group inline-flex h-12 flex-1 items-center justify-center gap-2 bg-foreground px-6 text-sm tracking-wide text-background transition-opacity duration-(--duration-base) hover:opacity-90 v2:transition-transform v2:duration-120 v2:ease-snap ${V2_PILL}`}
@@ -78,14 +85,14 @@ export function RailDetail({ item, index, total, side, onClose, returnFocus }: P
           View product
           <ArrowUpRight aria-hidden className="size-4 transition-transform duration-(--duration-base) ease-(--ease-soft) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </Link>
-      </motion.div>
+      </div>
     </>
   ) : null;
   return (
     <Sheet open={item !== null} onOpenChange={(open) => (open ? null : onClose())}>
       <SheetContent
         side={side}
-        finalFocus={returnFocus}
+        finalFocus={afterClose}
         showCloseButton={false}
         className="gap-0 overflow-y-auto p-0 data-[side=bottom]:max-h-[92svh] data-[side=right]:w-[min(30rem,92vw)] data-[side=right]:max-w-none v2:border-0 v2:bg-card v2:data-[side=bottom]:rounded-t-card v2:data-[side=right]:rounded-l-card"
       >
@@ -113,9 +120,18 @@ export function RailDetail({ item, index, total, side, onClose, returnFocus }: P
               <motion.div variants={line}>
                 <SheetTitle className="font-display text-3xl leading-tight text-balance text-ink">{item.name}</SheetTitle>
               </motion.div>
+              {/* The sheet's spoken description is its price line, shown in the purchase block (new store) or the line below. */}
+              <SheetDescription className="sr-only">{priceLine}</SheetDescription>
               {moving ? (
                 <motion.div variants={line}>
-                  <QuickPiece slug={item.slug} onClose={onClose} fallback={<div className="flex flex-col gap-4">{basic}</div>} />
+                  <QuickPiece
+                    slug={item.slug}
+                    onClose={() => {
+                      toBag.current = true;
+                      onClose();
+                    }}
+                    fallback={<div className="flex flex-col gap-4">{basic}</div>}
+                  />
                 </motion.div>
               ) : (
                 basic

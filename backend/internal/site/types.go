@@ -63,7 +63,9 @@ type Notify struct {
 
 // Frame is the words of the new store's frame (Phase 19c), read only by the new store: the spoken names of the
 // dock's Home, Offers and bag buttons, the search button's spoken name (dock and header) and the search bar's
-// placeholder. Empty strings when Mission Control has not published them, and the website then uses its own words.
+// placeholder, the home page's three promise lines (19d) and the product page's Delivery and returns lines and the
+// label before its links (19f2). Empty strings when Mission Control has not published them, and the website then
+// uses its own words.
 type Frame struct {
 	DockHome          string `json:"dock_home"`
 	DockOffers        string `json:"dock_offers"`
@@ -73,6 +75,11 @@ type Frame struct {
 	Promise1          string `json:"promise_1"`
 	Promise2          string `json:"promise_2"`
 	Promise3          string `json:"promise_3"`
+	Delivery1         string `json:"delivery_1"`
+	Delivery2         string `json:"delivery_2"`
+	Delivery3         string `json:"delivery_3"`
+	Delivery4         string `json:"delivery_4"`
+	DeliveryRead      string `json:"delivery_read"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
