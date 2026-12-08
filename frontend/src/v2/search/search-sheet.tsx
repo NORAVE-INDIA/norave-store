@@ -9,6 +9,7 @@ import { SEARCH_MAX } from "@/lib/api/collection-query";
 import { cn } from "@/lib/utils";
 
 import { ROUND } from "../look";
+import { useSheetHistory } from "../sheet-history";
 import { Recent, Results } from "./results";
 
 // Leaving is quicker than arriving: the bar drops in on the drawer curve and lifts away faster.
@@ -25,7 +26,7 @@ type PanelProps = {
 
 /** The open search: the bar at the top, the results under it. */
 function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
-  const { search, term, ready, recent, seeAll, opened, forget } = useSearchPanel(text, onClose);
+  const { search, term, ready, recent, seeAll, opened, forget } = useSearchPanel(text, onClose, { replace: true });
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--gutter) pt-2 pb-8 md:mx-auto md:w-full md:max-w-2xl">
@@ -85,10 +86,10 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
  */
 export function SearchSheet({ label, placeholder, className, children }: { label: string; placeholder: string; className?: string; children: React.ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
+  const { open, onOpenChange, leave } = useSheetHistory();
   const [text, setText] = useState("");
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger aria-label={label} className={className}>
         {children}
       </Dialog.Trigger>
@@ -102,7 +103,7 @@ export function SearchSheet({ label, placeholder, className, children }: { label
           className="group fixed inset-x-0 top-0 z-50 h-dvh outline-none transition-opacity duration-300 data-[ending-style]:duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
         >
           <Dialog.Title className="sr-only">{placeholder}</Dialog.Title>
-          <Panel input={input} placeholder={placeholder} text={text} onText={setText} onClose={() => setOpen(false)} />
+          <Panel input={input} placeholder={placeholder} text={text} onText={setText} onClose={leave} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

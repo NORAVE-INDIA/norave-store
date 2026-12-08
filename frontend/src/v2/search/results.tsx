@@ -15,6 +15,11 @@ import { LABEL } from "../look";
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const LIST = "list-none divide-y divide-border overflow-hidden rounded-card bg-card";
 const NOTE = "px-1 text-muted-foreground";
+// A click that opens a new tab (Cmd, Ctrl, Shift or Alt held) leaves the sheet open, so its Back step stays in use.
+const ifPlain = (onOpen: () => void) => (e: React.MouseEvent) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  onOpen();
+};
 
 /** The matching collections as round chips. */
 function Chips({ collections, onOpen }: { collections: CollectionLink[]; onOpen: () => void }) {
@@ -25,7 +30,8 @@ function Chips({ collections, onOpen }: { collections: CollectionLink[]; onOpen:
         <li key={c.slug}>
           <Link
             href={`/collections/${c.slug}`}
-            onClick={onOpen}
+            replace
+            onClick={ifPlain(onOpen)}
             className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm text-foreground transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97]"
           >
             {c.name}
@@ -41,7 +47,7 @@ function Row({ card, onOpen }: { card: Card; onOpen: () => void }) {
   const mrp = card.mrp_paise !== null && card.mrp_paise > card.price_paise ? card.mrp_paise : null;
   return (
     <li>
-      <Link href={`/products/${card.slug}`} onClick={onOpen} className="group flex items-center gap-3.5 p-2.5 pr-4 outline-none transition-colors duration-200 hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
+      <Link href={`/products/${card.slug}`} replace onClick={ifPlain(onOpen)} className="group flex items-center gap-3.5 p-2.5 pr-4 outline-none transition-colors duration-200 hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
         <span className="relative block aspect-[4/5] w-14 shrink-0 overflow-hidden rounded-inner bg-surface">
           {card.image ? <ProductImage image={{ ...card.image, alt: "" }} sizes="56px" className="size-full object-cover" /> : null}
         </span>
@@ -151,7 +157,8 @@ export function Recent({ items, onPick, onForget }: RecentProps) {
               type="button"
               aria-label={`Remove ${term} from recent searches`}
               onClick={() => onForget(term)}
-              className="mr-1.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-200 hover:text-foreground"
+              // Focus fills the round button inside the row, so the list's rounded corner never cuts a ring.
+              className="mr-1.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors duration-200 hover:text-foreground focus-visible:bg-foreground/[0.14] focus-visible:text-foreground"
             >
               <X aria-hidden className="size-4" strokeWidth={1.5} />
             </button>

@@ -12,8 +12,9 @@ import { useSearch } from "./use-search";
 /**
  * What every search panel does with the words typed, today's and the new store's alike: results as the shopper types,
  * the recent searches on this device, See all on the search page, and a result opened (kept for next time and counted).
+ * replace is for a panel that took its own Back step (the new store's sheet): See all then takes that step's place.
  */
-export function useSearchPanel(text: string, onClose: () => void) {
+export function useSearchPanel(text: string, onClose: () => void, { replace = false }: { replace?: boolean } = {}) {
   const router = useRouter();
   const [recent, setRecent] = useState<string[]>(readRecent);
   const search = useSearch(text);
@@ -27,7 +28,9 @@ export function useSearchPanel(text: string, onClose: () => void) {
     if (!ready) return;
     remember();
     onClose();
-    router.push(`/search?q=${encodeURIComponent(term)}`);
+    const to = `/search?q=${encodeURIComponent(term)}`;
+    if (replace) router.replace(to);
+    else router.push(to);
   };
   // A result was opened: the search is kept for next time and counted (See all is counted by the search page).
   const opened = () => {
