@@ -68,7 +68,8 @@ export const siteSchema = z.object({
   // The checkout words: the line under the title, the three reassurances beside Pay (lines in Markdown) and the
   // closing line. Any missing or empty one is the store's own words.
   checkout: wordsOr<CheckoutWords>(CHECKOUT_WORDS),
-  // The new store frame's words (Phase 19c): the dock's spoken names and the search button and bar.
+  // The new store frame's words (Phase 19c): the dock's spoken names, the search button and bar, and the home page's
+  // three promises (19d).
   frame: wordsOr<FrameWords>(FRAME_WORDS, FRAME_WORD_MAX),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
