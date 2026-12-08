@@ -53,7 +53,7 @@ The store renders content, it never contains content. Every product, price, imag
 ## Frontend rules
 
 - **Fully responsive, always.** Phone first. Every page and component works at 360, 390, 768, 1024, 1280 and 1536 px with no horizontal scroll, touch targets at least 44 px, images sized per breakpoint. Built in from the start, never "fixed later".
-- **Themes:** only light and dark, from CSS variables in `styles/tokens.css`. Never hex or Tailwind palette colours in components, never `style={{}}` for colour or layout. Both themes checked for every change.
+- **Themes:** only light and dark, from CSS variables in `styles/tokens.css`. Never hex or Tailwind palette colours in components, never `style={{}}` for colour or layout. Both themes checked for every change. One exception (owner, 8 Dec 2026): a value only Mission Control knows, such as a photo's focus point (`style={{ objectPosition: focus }}`), goes in `style`, because no class can hold it; say so in a one line comment beside it.
 - **Look:** black and white, quietly luxurious, generous space, serif uppercase wordmark with wide tracking. Components pulled from shadcn, Bklit, motion.dev or animejs.com are restyled to tokens; nothing ships with a library's default look.
 - **Motion:** Motion (`motion/react`) with shared tokens in one file (durations, easings). Slow, soft, rare. Respect `prefers-reduced-motion`. No `motion.div` per item in lists of 10 or more (use CSS). `will-change` only while animating.
 - **Loading:** every loading state is a skeleton that mirrors the real layout with varied widths `W = [55, 70, 48, 65, 58, 72]`, exported beside the view. Never a spinner or blank space.
