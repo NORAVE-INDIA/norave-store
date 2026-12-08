@@ -31,8 +31,47 @@ type Handler struct {
 	Keys    internalcall.Keys
 }
 
-// InternalRoutes registers POST /messages/run under /internal/v1: one send run, answering what it did.
-func InternalRoutes(r chi.Router, h *Handler) { r.Post("/messages/run", h.run) }
+// InternalRoutes registers Mission Control's calls under /internal/v1: POST /messages/run (one send run, answering
+// what it did), POST /messages/email (a campaign email and its people to keep and queue, or to call back) and
+// POST /messages/preview (an email being written, as the store would send it).
+func InternalRoutes(r chi.Router, h *Handler) {
+	r.Post("/messages/run", h.run)
+	r.Post("/messages/email", h.email)
+	r.Post("/messages/preview", h.preview)
+}
+
+// email keeps a campaign email Mission Control sends, with its people (up to 20,000 ids fit in the 1 MB body).
+// Safe to repeat: Mission Control calls again when an answer was lost.
+func (h *Handler) email(w http.ResponseWriter, r *http.Request) {
+	if !h.Keys.Signed(w, r, httpapi.MaxBodyBytes, time.Now()) {
+		return
+	}
+	var e Email
+	if !httpapi.Decode(w, r, &e) {
+		return
+	}
+	queued, err := h.Service.Accept(r.Context(), e)
+	switch {
+	case errors.Is(err, ErrBadEmail):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "VALIDATION", "The campaign email is not usable.", nil)
+	case err != nil:
+		httpapi.Internal(w, r, err)
+	default:
+		httpapi.JSON(w, http.StatusOK, map[string]int64{"queued": queued})
+	}
+}
+
+// preview answers the email as the store would send it. Nothing is kept or sent.
+func (h *Handler) preview(w http.ResponseWriter, r *http.Request) {
+	if !h.Keys.Signed(w, r, 64<<10, time.Now()) {
+		return
+	}
+	var in PreviewIn
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	httpapi.JSON(w, http.StatusOK, h.Service.Preview(r.Context(), in))
+}
 
 // Routes registers the unsubscribe link under /v1: GET says what it is for, POST (the page's button, or a mail
 // app's one click under RFC 8058) turns it off.

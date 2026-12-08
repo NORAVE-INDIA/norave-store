@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -128,13 +129,24 @@ type Email struct {
 	CallOff bool `json:"call_off"`
 }
 
-// ErrBadEmail is a campaign email that cannot be kept (a missing id, subject, send time or list).
+// channels are what an email may be for (commerce.campaign_emails.channel), and codePattern a campaign code.
+var (
+	channels    = map[string]bool{"offers": true, "new_batches": true, "list": true}
+	codePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)
+)
+
+// ErrBadEmail is a campaign email that cannot be kept (a missing id, subject, send time or list, an unknown channel
+// or a bad code).
 var ErrBadEmail = errors.New("the campaign email is not usable")
 
 // Accept keeps the email and queues its people, in one step. Safe to repeat: a person is queued once per email.
 func (s *Service) Accept(ctx context.Context, e Email) (queued int64, err error) {
 	id, ok := uuidOf(e.ID)
 	if !ok {
+		return 0, ErrBadEmail
+	}
+	campaign, ok := uuidOf(e.CampaignID)
+	if !e.CallOff && (!ok || e.SendAfter.IsZero() || strings.TrimSpace(e.Subject) == "" || !channels[e.Channel] || !codePattern.MatchString(e.Code)) {
 		return 0, ErrBadEmail
 	}
 	tx, err := s.Pool.Begin(ctx)
@@ -148,10 +160,6 @@ func (s *Service) Accept(ctx context.Context, e Email) (queued int64, err error)
 			return 0, fmt.Errorf("call off: %w", err)
 		}
 		return 0, tx.Commit(ctx)
-	}
-	campaign, ok := uuidOf(e.CampaignID)
-	if !ok || e.SendAfter.IsZero() || strings.TrimSpace(e.Subject) == "" {
-		return 0, ErrBadEmail
 	}
 	p := dbq.PutCampaignEmailParams{ID: id, CampaignID: campaign, Channel: e.Channel, Subject: e.Subject, Body: e.Body,
 		ButtonLabel: e.ButtonLabel, ButtonPath: e.ButtonPath, Code: e.Code, SendAfter: ts(e.SendAfter)}
@@ -399,4 +407,33 @@ func (s *Service) house(ctx context.Context, q *dbq.Queries) (string, string) {
 		slog.WarnContext(ctx, "Campaign email could not read the brand name, using the default", "error", err)
 	}
 	return checkout.House(site)
+}
+
+// PreviewIn is a campaign email being written in Mission Control, to show it as the person will get it.
+type PreviewIn struct {
+	Channel     string `json:"channel"`
+	Subject     string `json:"subject" validate:"max=150"`
+	Body        string `json:"body" validate:"max=5000"`
+	ButtonLabel string `json:"button_label" validate:"max=40"`
+	ButtonPath  string `json:"button_path" validate:"max=300"`
+	Code        string `json:"code" validate:"max=60"`
+	// FullName fills {first_name}: a sample name in a preview, the member's own in a test.
+	FullName string `json:"full_name" validate:"max=120"`
+}
+
+// Preview is the finished email: the store's own letter, so Mission Control shows exactly what shoppers get.
+type Preview struct {
+	Subject string `json:"subject"`
+	HTML    string `json:"html"`
+	Text    string `json:"text"`
+}
+
+// Preview writes the email as the store would send it, with an unsubscribe link that leads nowhere real.
+func (s *Service) Preview(ctx context.Context, in PreviewIn) Preview {
+	brand, tagline := s.house(ctx, dbq.New(s.Pool))
+	base := strings.TrimRight(s.StoreURL, "/")
+	l := checkout.CampaignLetter(checkout.CampaignLetterIn{FullName: in.FullName, Subject: in.Subject, Body: in.Body,
+		ButtonLabel: in.ButtonLabel, ButtonURL: in.ButtonPath, Code: in.Code, StoreURL: base, Brand: brand,
+		Tagline: tagline, Unsubscribe: base + "/unsubscribe/preview", Why: why(in.Channel, brand)})
+	return Preview{Subject: l.Subject, HTML: l.HTML, Text: l.Text}
 }

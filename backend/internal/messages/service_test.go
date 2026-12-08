@@ -147,6 +147,8 @@ func TestHandlerRefusals(t *testing.T) {
 		{http.MethodGet, "/unsubscribe/short", http.StatusNotFound},
 		{http.MethodPost, "/unsubscribe/" + strings.Repeat("a", 42) + "!", http.StatusNotFound},
 		{http.MethodPost, "/messages/run", http.StatusUnauthorized},
+		{http.MethodPost, "/messages/email", http.StatusUnauthorized},
+		{http.MethodPost, "/messages/preview", http.StatusUnauthorized},
 	} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(c.method, c.path, strings.NewReader("{}")))
@@ -177,5 +179,47 @@ func TestOnlyTheUnsubscribeIsLimitedPerLink(t *testing.T) {
 	}
 	if codes[unsubPerMin-1] != http.StatusNotFound || codes[unsubPerMin] != http.StatusTooManyRequests {
 		t.Fatalf("taps: %v, want %d answered then 429", codes, unsubPerMin)
+	}
+}
+
+// signed is a call Mission Control signed with the test key.
+func signed(t *testing.T, keys internalcall.Keys, path, body string) *http.Request {
+	t.Helper()
+	ts := fmt.Sprint(time.Now().Unix())
+	nonce := strings.Repeat("n", 32)
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set(internalcall.HeaderKeyID, "k1")
+	r.Header.Set(internalcall.HeaderTimestamp, ts)
+	r.Header.Set(internalcall.HeaderNonce, nonce)
+	r.Header.Set(internalcall.HeaderEventID, "018f0000-0000-7000-8000-000000000001")
+	r.Header.Set(internalcall.HeaderSignature, internalcall.Sign(keys["k1"], internalcall.Canonical(http.MethodPost, path, "k1", ts, nonce, []byte(body))))
+	return r
+}
+
+// A campaign email Mission Control signed is still refused, before any database work, when it is not usable: an
+// unknown channel, a bad code, no subject or time, or a field it does not know.
+func TestSignedEmailIsChecked(t *testing.T) {
+	keys := internalcall.Keys{"k1": make([]byte, 32)}
+	r := chi.NewRouter()
+	InternalRoutes(r, &Handler{Service: &Service{}, Keys: keys})
+	const id, campaign = "018f0000-0000-7000-8000-0000000000aa", "018f0000-0000-7000-8000-0000000000bb"
+	good := `"id":"` + id + `","campaign_id":"` + campaign + `","subject":"The new belts","body":"Hello","send_after":"2026-12-08T10:00:00Z"`
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"unknown channel", `{` + good + `,"channel":"everyone","code":"winter"}`, http.StatusUnprocessableEntity},
+		{"bad code", `{` + good + `,"channel":"offers","code":"Winter Sale"}`, http.StatusUnprocessableEntity},
+		{"no subject", `{"id":"` + id + `","campaign_id":"` + campaign + `","channel":"offers","code":"winter","subject":" ","body":"x","send_after":"2026-12-08T10:00:00Z"}`, http.StatusUnprocessableEntity},
+		{"no time", `{"id":"` + id + `","campaign_id":"` + campaign + `","channel":"offers","code":"winter","subject":"Hi","body":"x"}`, http.StatusUnprocessableEntity},
+		{"bad id", `{"id":"nope","call_off":true}`, http.StatusUnprocessableEntity},
+		{"unknown field", `{` + good + `,"channel":"offers","code":"winter","to":"x@y.z"}`, http.StatusBadRequest},
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, signed(t, keys, "/messages/email", c.body))
+		if w.Code != c.want {
+			t.Errorf("%s: %d %s, want %d", c.name, w.Code, w.Body.String(), c.want)
+		}
 	}
 }
