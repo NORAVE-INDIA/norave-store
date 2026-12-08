@@ -16,6 +16,8 @@ func describe(p *painter, r slog.Record, f *fields) (icon, body string, detail [
 		addr := f.take("addr")
 		env := f.take("env")
 		return "🚀", p.bold(f.take("name")+" is ready") + " on " + p.cyan(addr) + "  ·  " + env, nil
+	case "mail caught":
+		return "📧", "Email to " + p.bold(f.take("to")) + "  ·  " + f.take("subject"), []string{"Read it at " + f.take("page")}
 	case "server stopping":
 		return "🛑", "Shutting down, finishing open requests first", nil
 	case "server stopped":

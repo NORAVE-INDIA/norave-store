@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
 )
 
 func TestJSONHasServiceRequestIDAndNoSecrets(t *testing.T) {
@@ -48,5 +50,19 @@ func TestClientIPPrefersCloudflareHeader(t *testing.T) {
 	r.Header.Set(EdgeClientIPHeader, "3.3.3.3")
 	if got := ClientIP(r); got != "3.3.3.3" {
 		t.Errorf("edge: got %s", got)
+	}
+}
+
+func TestAccessLineHidesAPathToken(t *testing.T) {
+	buf := jsonSetup(t)
+	r := chi.NewRouter()
+	r.Use(Middleware)
+	r.Get("/v1/unsubscribe/{token}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	token := "Abc123_-Abc123_-Abc123_-Abc123_-Abc123_-Abc"
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/unsubscribe/"+token, nil))
+
+	lines := buf.lines(t)
+	if len(lines) != 1 || lines[0]["path"] != "/v1/unsubscribe/{token}" {
+		t.Fatalf("access line shows the token or the wrong path: %v", lines)
 	}
 }

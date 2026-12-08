@@ -60,10 +60,22 @@ type Config struct {
 	// (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET). Everywhere else the keys come from Mission Control's Integrations.
 	GoogleDevClientID     string
 	GoogleDevClientSecret string
-	// DevMailAddr is the stand-in mail catcher (cmd/devmail) that sign in codes go to, read only in development
-	// (DEV_MAIL_ADDR, a host:port on this computer). Everywhere else codes go by Resend or Gmail, from Integrations.
+	// DevMailAddr is the stand-in mail catcher (cmd/devmail) that every email goes to, read only in development
+	// (DEV_MAIL_ADDR, a host:port on this computer), ahead of any saved keys. Everywhere else email goes by Resend or
+	// Gmail, from Integrations.
 	DevMailAddr string
+	// MarketingSend says who campaign emails may go to (MARKETING_SEND): "team" (the default) sends only to the
+	// MarketingTeam addresses (MARKETING_TEAM, separated by commas or semicolons), so staging and local runs, which share the
+	// development database, never mail a shopper; "everyone" is allowed on production only.
+	MarketingSend string
+	MarketingTeam []string
 }
+
+// The campaign email send modes.
+const (
+	MarketingTeam     = "team"
+	MarketingEveryone = "everyone"
+)
 
 // GoogleAccounts is Google's own sign in address, the only one allowed outside development.
 const GoogleAccounts = "https://accounts.google.com"
@@ -191,6 +203,27 @@ func Load(getenv func(string) string) (Config, error) {
 			if !strings.HasPrefix(o, "https://") {
 				errs = append(errs, fmt.Errorf("CORS origin %q must use https outside development", o))
 			}
+		}
+	}
+	switch c.MarketingSend = strings.ToLower(strings.TrimSpace(getenv("MARKETING_SEND"))); c.MarketingSend {
+	case "":
+		c.MarketingSend = MarketingTeam
+	case MarketingTeam:
+	case MarketingEveryone:
+		if c.Env != EnvProduction {
+			errs = append(errs, fmt.Errorf("MARKETING_SEND=everyone is for production only: other runs share the development database"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("MARKETING_SEND must be team or everyone"))
+	}
+	// Commas or semicolons: Cloud Run's settings line splits on commas, so the deploy uses semicolons.
+	for _, a := range strings.FieldsFunc(getenv("MARKETING_TEAM"), func(r rune) bool { return r == ',' || r == ';' }) {
+		if a = strings.ToLower(strings.TrimSpace(a)); a != "" {
+			if !strings.Contains(a, "@") {
+				errs = append(errs, fmt.Errorf("MARKETING_TEAM must be email addresses separated by commas"))
+				break
+			}
+			c.MarketingTeam = append(c.MarketingTeam, a)
 		}
 	}
 	if c.DatabaseURL != "" {
