@@ -11,10 +11,11 @@ import { sectionPlaces } from "@/lib/sections/places";
 import { V2_DRAW } from "@/v2/sections/draw";
 
 /**
- * A page built in Mission Control, for today's store and the new one. The new store (`v2`) draws its own sections and
- * leaves the trending rail out: its rail is on the home page only (owner, 8 Dec 2026).
+ * A page built in Mission Control, for today's store and the new one. The new store (`look` "v2") draws its own
+ * sections and leaves the trending rail out: its rail is on the home page only (owner, 8 Dec 2026).
  */
-export async function contentPage(slug: string, v2: boolean) {
+export async function contentPage(slug: string, look: "today" | "v2") {
+  const v2 = look === "v2";
   const [result, site] = await Promise.all([loadPage(slug), loadSite()]);
   // A hidden or unknown page is a real 404 with the header and footer (the proxy answers the status first).
   if (result.state === "missing") notFound();

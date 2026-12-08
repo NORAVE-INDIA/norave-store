@@ -22,6 +22,6 @@ export async function generateMetadata({ params }: PageProps<"/pages/[slug]">): 
 }
 
 export default async function ContentPage({ params }: PageProps<"/pages/[slug]">) {
-  return contentPage((await params).slug, false);
+  return contentPage((await params).slug, "today");
 }
 

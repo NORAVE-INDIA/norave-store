@@ -13,6 +13,7 @@ const notFound = vi.fn(() => {
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 
 import { contentPage } from "@/features/pages/content-page";
+import { V2_DRAW } from "@/v2/sections/draw";
 
 import ContentPage, { generateMetadata } from "./page";
 
@@ -98,11 +99,15 @@ describe("content page", () => {
     ]);
     expect(list.props.sections).toBe(page.sections);
   });
-  it("keeps a trending rail in today's store and leaves it out in the new one", async () => {
+  it("keeps today's look and the trending rail in today's store; the new one draws its own sections without the rail", async () => {
     const rail = { id: "r", type: "trending" };
     loadPage.mockResolvedValue({ state: "ready", page: { ...page, sections: [...page.sections, rail] } });
-    const sectionsOf = (out: unknown) => (out as { props: { children: { props: { sections: unknown[] } }[] } }).props.children[2].props.sections;
-    expect(sectionsOf(await contentPage("our-story", false))).toContainEqual(rail);
-    expect(sectionsOf(await contentPage("our-story", true))).toEqual(page.sections);
+    const listOf = (out: unknown) => (out as { props: { children: { props: { sections: unknown[]; draw?: unknown } }[] } }).props.children[2].props;
+    const today = listOf(await contentPage("our-story", "today"));
+    expect(today.sections).toContainEqual(rail);
+    expect(today.draw).toBeUndefined();
+    const v2 = listOf(await contentPage("our-story", "v2"));
+    expect(v2.sections).toEqual(page.sections);
+    expect(v2.draw).toBe(V2_DRAW);
   });
 });

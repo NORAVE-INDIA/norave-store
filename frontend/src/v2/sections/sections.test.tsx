@@ -20,6 +20,15 @@ describe("the new store's word sections", () => {
     expect(screen.queryByTestId("hat")).toBeNull();
   });
 
+  it("sets the page's opening headline large and a later one a step smaller, both keeping their tight leading", () => {
+    render(<HeroSection section={HERO} level="h1" />);
+    render(<TextSection section={TEXT} />);
+    const big = screen.getByRole("heading", { level: 1 });
+    const small = screen.getByRole("heading", { level: 2 });
+    expect(big).toHaveClass("text-[clamp(2.25rem,5vw,4.5rem)]", "leading-[0.98]");
+    expect(small).toHaveClass("text-[clamp(1.9rem,3.6vw,3rem)]", "leading-[0.98]");
+  });
+
   it("shows the hat beside a hero only when the page gives it the hat", () => {
     render(<HeroSection section={{ ...HERO, hat: true }} level="h2" hat />);
     expect(screen.getByTestId("hat")).toBeInTheDocument();
