@@ -8,7 +8,6 @@ import { FRAME_WORDS } from "@/lib/frame-words";
 import { lineWords } from "@/lib/markdown";
 
 import { lastWordItalic } from "./aurora-opening";
-import { GlassPromises } from "./promise-row";
 import { RailCue } from "./rail-cue";
 import { V2Home } from "./v2-home";
 
@@ -27,7 +26,7 @@ class DrivenObserver {
   disconnect() {}
 }
 const report = (part: Element | null, inView: boolean, top = 0) => act(() => watched.get(part!)?.(inView, top));
-const railSection = () => screen.getByRole("heading", { name: "On the rail this week" }).closest("section");
+const railHeading = () => screen.getByRole("heading", { name: "On the rail this week" });
 const openingWords = () => screen.getByText("The House of Western Couture");
 
 /** The page as the arrow finds it: the opening's words, then the rail's section with its heading from Mission Control. */
@@ -65,11 +64,11 @@ describe("the arrow down to the rail", () => {
 
   it("leaves once the rail is in view or scrolled past, and comes back above it", async () => {
     render(<Page />);
-    report(railSection(), true, 300);
+    report(railHeading(), true, 300);
     await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
-    report(railSection(), false, -900);
+    report(railHeading(), false, -900);
     expect(screen.queryByRole("link")).toBeNull();
-    report(railSection(), false, 1200);
+    report(railHeading(), false, 1200);
     expect(await screen.findByRole("link", { name: "On the rail this week" })).toBeInTheDocument();
   });
 
@@ -105,24 +104,15 @@ describe("the opening's headline", () => {
   });
 });
 
-describe("the home page's glass promises", () => {
-  it("shows Mission Control's three lines, each on a glass card", () => {
-    render(<GlassPromises words={FRAME_WORDS} />);
-    const cards = screen.getAllByRole("listitem");
-    expect(cards.map((c) => c.textContent)).toEqual([FRAME_WORDS.promise_1, FRAME_WORDS.promise_2, FRAME_WORDS.promise_3]);
-    for (const c of cards) expect(c).toHaveAttribute("data-glass");
-  });
-});
-
 describe("the home page's opening", () => {
   const SITE = { frame: FRAME_WORDS, notify: {} } as unknown as Site;
   const hero = (hat: boolean): Section => ({ type: "hero", id: "h", eyebrow: "Estd 2026", headline: "The House of Western Couture", body: "", cta: null, hat });
 
-  it("draws the Aurora opening for a hero on its own, the hat first when Mission Control asks for it, then the glass promises", async () => {
+  it("draws the Aurora opening for a hero on its own, the hat first when Mission Control asks for it, and no promise row", async () => {
     const { unmount } = render(await V2Home({ site: SITE, sections: [hero(true)], page: "" }));
     expect(screen.getByRole("heading", { level: 1, name: "The House of Western Couture" })).toBeInTheDocument();
     expect(screen.getByTestId("hat")).toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByRole("list", { name: "Our promises" })).toBeNull();
     unmount();
     render(await V2Home({ site: SITE, sections: [hero(false)], page: "" }));
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();

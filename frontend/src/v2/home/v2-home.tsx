@@ -9,10 +9,8 @@ import { shownFeatured } from "@/lib/sections/needs";
 import { V2_DRAW } from "@/v2/sections/draw";
 
 import { AuroraOpening, AuroraWords } from "./aurora-opening";
-import { GlassLight } from "./glass-light";
 import { openingOf, railAfterOpening, type Reel } from "./opening";
 import { OPENING_GRID } from "./opening-skeleton";
-import { GlassPromises } from "./promise-row";
 import { type StoryPiece, StoryReel } from "./story-reel";
 
 /** The reel's pieces in Mission Control's order, each once, leaving out any without a photo. */
@@ -29,9 +27,9 @@ async function storyPieces(reel: Reel): Promise<StoryPiece[]> {
 }
 
 /**
- * The new store's home page body (Phase 19d): the opening (the story reel, or a hero or photo on its own), the promise
- * row, the trending rail right after them, then the rest in Mission Control's order. The opening and the promises
- * take design 18's glass (owner, 8 Dec 2026) on the page's own colour, the hat free on the words' right. The hat opening's arrow
+ * The new store's home page body (Phase 19d): the opening (the story reel, or a hero or photo on its own), the trending
+ * rail right after it, then the rest in Mission Control's order. The opening takes design 18's look (owner, 8 Dec 2026)
+ * on the page's own colour, the hat free on the words' right; the promise row is not on the home page (owner, 8 Dec 2026). The hat opening's arrow
  * glides down to the rail. Drawn by the home page and by
  * the draft preview when the draft's design switch shows the new store. `page` as SectionList takes it (empty in a preview).
  */
@@ -44,7 +42,6 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
 
   return (
     <>
-      <GlassLight />
       {reel && pieces.length > 0 ? (
         <div className={OPENING_GRID}>
           {reel.hero ? <AuroraWords eyebrow={reel.hero.eyebrow} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
@@ -60,7 +57,6 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
       ) : (
         <SectionList {...list} to={size} />
       )}
-      <GlassPromises words={site.frame} />
       <SectionList {...list} from={size} />
     </>
   );

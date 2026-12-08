@@ -47,16 +47,16 @@ export const PALETTE: { light: Colours; dark: Colours } = {
 };
 
 /**
- * The home page's glass (design 18, owner 8 Dec 2026): the frosted glass its cards are made of, the glass's edge and
- * the brighter line along its top, and the soft light that follows the pointer across a card. The page keeps its own colour behind it.
+ * The home page's glass (design 18, owner 8 Dec 2026): the frosted glass of the opening's small pill and its faint
+ * edge. The page keeps its own colour behind it.
  */
 export const AURORA = {
-  light: { glass: "rgb(255 255 255 / 0.62)", glassLine: "rgb(0 0 0 / 0.09)", glassTop: "rgb(255 255 255 / 0.7)", spot: "rgb(255 255 255 / 0.9)" },
-  dark: { glass: "rgb(255 255 255 / 0.045)", glassLine: "rgb(255 255 255 / 0.1)", glassTop: "rgb(255 255 255 / 0.12)", spot: "rgb(255 255 255 / 0.16)" },
+  light: { glass: "rgb(255 255 255 / 0.62)", glassLine: "rgb(0 0 0 / 0.09)" },
+  dark: { glass: "rgb(255 255 255 / 0.045)", glassLine: "rgb(255 255 255 / 0.1)" },
 };
 
 const auroraVars = (a: (typeof AURORA)["light"]) =>
-  `--glass:${a.glass};--glass-line:${a.glassLine};--glass-top:${a.glassTop};--spot:${a.spot}`;
+  `--glass:${a.glass};--glass-line:${a.glassLine}`;
 
 /** Mission Control's highlight choice under Theme: the house red, or the ink itself. */
 export type Accent = "red" | "ink";

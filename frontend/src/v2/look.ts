@@ -18,11 +18,3 @@ export const V2_INK = "[--ink:var(--foreground)]";
 
 /** The label: semibold, small, spaced capitals in the body font. */
 export const LABEL = "text-[0.66rem] font-semibold tracking-[0.16em] uppercase";
-
-/**
- * The home page's Aurora glass (design 18): a frosted card with a faint edge, and on a mouse a soft light that follows
- * the pointer across it (GlassLight sets --mx and --my on anything marked data-glass). CSS only, so a row of cards costs
- * nothing per card. The light sits under the card's words (isolate with a negative layer), so it never fades them.
- */
-export const GLASS =
-  "relative isolate overflow-hidden rounded-card bg-(--glass) shadow-[inset_0_0_0_1px_var(--glass-line),inset_0_1px_0_var(--glass-top)] backdrop-blur-[20px] before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-[radial-gradient(440px_circle_at_var(--mx,50%)_var(--my,0%),var(--spot),transparent_46%)] before:opacity-0 before:mix-blend-soft-light before:transition-opacity before:duration-500 [@media(hover:hover)]:hover:before:opacity-100";

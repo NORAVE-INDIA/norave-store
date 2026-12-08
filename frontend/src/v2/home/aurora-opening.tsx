@@ -9,7 +9,7 @@ import { lineWords, type Word } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 
 import { LABEL, PILL } from "../look";
-import { EdgeLight } from "./glass-light";
+import { EdgeLight } from "./edge-light";
 import { AURORA_GRID, AURORA_WITH_HAT, HAT_BOX } from "./opening-skeleton";
 import { RailCue } from "./rail-cue";
 

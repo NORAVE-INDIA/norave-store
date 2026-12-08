@@ -86,41 +86,43 @@ export function RailCue() {
   const [ahead, setAhead] = useState(true);
   const [clear, setClear] = useState(true);
 
-  // Shown only while the rail is still below the screen: gone once it is in view or scrolled past.
+  // Two watches, both measured against the arrow's spot at the foot of the screen (above the dock on a phone):
+  // - the rail's heading: the arrow shows while it is still below that spot (under the dock it is not yet seen), and
+  //   leaves once it rises above it or has been scrolled past;
+  // - the opening's words: on a short screen they reach the spot, and the arrow waits until they have moved up past it.
   useEffect(() => {
-    const rail = heading?.closest("section");
-    if (!rail) return;
-    const watch = new IntersectionObserver((seen) => {
-      const e = seen.at(-1)!;
-      setAhead(!e.isIntersecting && e.boundingClientRect.top > 0);
-    });
-    watch.observe(rail);
-    return () => watch.disconnect();
-  }, [heading]);
-
-  // On a short screen the opening's own words reach the arrow's spot; it waits until they have moved up past it.
-  useEffect(() => {
+    if (!heading) return;
     const words = document.querySelector("[data-opening-words]");
-    if (!words) return;
-    let watch: IntersectionObserver | undefined;
+    let watches: IntersectionObserver[] = [];
     let seenAs = "";
     const look = () => {
-      // The arrow's spot: the foot of the screen up to its top edge (above the dock on a phone), with room for a notch.
+      // The arrow's spot: the foot of the screen up to its top edge, with room for a notch.
       const spot = matchMedia("(min-width: 48rem)").matches ? BAND.wide : BAND.phone;
       // A phone's address bar fires resize while scrolling without changing the screen or the spot that matter here.
       if (`${window.innerHeight}:${spot}` === seenAs) return;
       seenAs = `${window.innerHeight}:${spot}`;
-      watch?.disconnect();
-      watch = new IntersectionObserver((seen) => setClear(!seen.at(-1)!.isIntersecting), { rootMargin: `${spot - window.innerHeight}px 0px 0px 0px` });
-      watch.observe(words);
+      watches.forEach((w) => w.disconnect());
+      const above = new IntersectionObserver(
+        (seen) => {
+          const e = seen.at(-1)!;
+          setAhead(!e.isIntersecting && e.boundingClientRect.top > 0);
+        },
+        { rootMargin: `0px 0px ${-spot}px 0px` },
+      );
+      above.observe(heading);
+      watches = [above];
+      if (!words) return;
+      const inSpot = new IntersectionObserver((seen) => setClear(!seen.at(-1)!.isIntersecting), { rootMargin: `${spot - window.innerHeight}px 0px 0px 0px` });
+      inSpot.observe(words);
+      watches.push(inSpot);
     };
     look();
     window.addEventListener("resize", look);
     return () => {
       window.removeEventListener("resize", look);
-      watch?.disconnect();
+      watches.forEach((w) => w.disconnect());
     };
-  }, []);
+  }, [heading]);
 
   if (!heading || !label) return null;
 
