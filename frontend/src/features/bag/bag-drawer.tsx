@@ -4,7 +4,7 @@ import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LinePrice, SavingFigure, SavingRows } from "@/components/shared/line-price";
 import { SOLID_BUTTON, TEXT_BUTTON, V2_LABEL } from "@/components/shared/solid-button";
@@ -52,10 +52,14 @@ export function BagButton({ className }: { className?: string }) {
 export function BagDrawer({ signInOn = false, v2 = false }: { signInOn?: boolean; v2?: boolean }) {
   const { open, setOpen, returnFocusRef } = useBagUi();
   const wide = useWide();
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent
+        ref={popup}
         finalFocus={returnFocusRef}
+        // v2: the cursor starts on Close, so a keyboard opening never rings the first photo.
+        initialFocus={v2 ? () => popup.current?.querySelector<HTMLElement>('[data-slot="sheet-close"]') ?? true : undefined}
         side={wide ? "right" : "bottom"}
         // In the new store: a card in the card colour, its inner edge rounded (Phase 19c).
         className={cn("gap-0 p-0 v2:border-0 v2:bg-card", wide ? "w-full sm:max-w-md v2:rounded-l-card" : "max-h-[85dvh] v2:rounded-t-card")}

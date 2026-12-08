@@ -91,6 +91,8 @@ describe("the v2 bag page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Bag, 2 pieces" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("link", { name: "Checkout" })).toBeInTheDocument();
+    // The cursor starts on Close, never ringing the first photo.
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: "Close" })).toHaveFocus());
     expect(within(sheet).queryByRole("link", { name: "View bag" })).toBeNull();
   });
 
