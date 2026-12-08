@@ -19,10 +19,10 @@ import { ROUND } from "../look";
 import { QuickPurchase } from "../product/purchase";
 import { useSheetHistory } from "../sheet-history";
 
-type Quick = { product: Product; notify: NotifyWords };
+export type Quick = { product: Product; notify: NotifyWords };
 
 /** The piece as the quick sheet needs it, from the store's own route (already checked there), kept 30 seconds. */
-const quickQuery = (slug: string) => ({
+export const quickQuery = (slug: string) => ({
   queryKey: ["quick", slug],
   staleTime: 30_000,
   queryFn: async (): Promise<Quick> => {
