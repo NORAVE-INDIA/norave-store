@@ -11,9 +11,10 @@ export const SORT_OPTIONS: readonly { value: Sort; label: string }[] = [
 ];
 
 /** What a shopper picked on a collection page. It lives in the page address and nowhere else. */
-export type CollectionQuery = { sort: Sort; sizes: string[]; colours: string[]; available: boolean };
+/** `offers`: only pieces on sale, their price below the MRP (the dock's Offers, Phase 19e). */
+export type CollectionQuery = { sort: Sort; sizes: string[]; colours: string[]; available: boolean; offers: boolean };
 
-export const DEFAULT_QUERY: CollectionQuery = { sort: "featured", sizes: [], colours: [], available: false };
+export const DEFAULT_QUERY: CollectionQuery = { sort: "featured", sizes: [], colours: [], available: false, offers: false };
 
 /** Cards per page: the first page and each one loaded while scrolling. */
 export const PAGE_SIZE = 24;
@@ -34,12 +35,13 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 /** The shopper's picks from the page address. Anything odd is dropped, so a hand edited address never breaks the page. */
 export function readQuery(params: Params): CollectionQuery {
   const sort = first(params.sort) ?? "";
-  const available = first(params.available);
+  const on = (v: string | string[] | undefined) => ["1", "true"].includes(first(v) ?? "");
   return {
     sort: (SORTS as readonly string[]).includes(sort) ? (sort as Sort) : "featured",
     sizes: many(params.size),
     colours: many(params.colour),
-    available: available === "1" || available === "true",
+    available: on(params.available),
+    offers: on(params.offers),
   };
 }
 
@@ -51,12 +53,12 @@ export function paramsOf(search: URLSearchParams): Params {
 }
 
 export function hasFilters(q: CollectionQuery): boolean {
-  return q.sizes.length > 0 || q.colours.length > 0 || q.available;
+  return q.sizes.length > 0 || q.colours.length > 0 || q.available || q.offers;
 }
 
 /** How many filters are on, for the Filter button on phones. */
 export function filterCount(q: CollectionQuery): number {
-  return q.sizes.length + q.colours.length + (q.available ? 1 : 0);
+  return q.sizes.length + q.colours.length + (q.available ? 1 : 0) + (q.offers ? 1 : 0);
 }
 
 /** The picks as a query string in one fixed order (defaults left out), for the page address and the store API. */
@@ -66,6 +68,7 @@ export function queryString(q: CollectionQuery, extra: { cursor?: string; limit?
   for (const size of q.sizes) s.append("size", size);
   for (const colour of q.colours) s.append("colour", colour);
   if (q.available) s.set("available", "1");
+  if (q.offers) s.set("offers", "1");
   if (extra.cursor) s.set("cursor", extra.cursor);
   if (extra.limit) s.set("limit", String(extra.limit));
   return s.toString();

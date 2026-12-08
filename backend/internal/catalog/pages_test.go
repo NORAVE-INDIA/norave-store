@@ -120,10 +120,14 @@ func (richStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.Cata
 	v := func(pid pgtype.UUID, size, colour string, price int64, avail int32) dbq.CatalogPublicVariantsV2 {
 		return dbq.CatalogPublicVariantsV2{ID: uid(99), ProductID: pid, Sku: sp("S"), Size: sp(size), Colour: sp(colour), PricePaise: &price, Available: &avail, LowStockThreshold: ip(1)}
 	}
+	// Charlie is on sale (MRP above its price); Alpha's MRP equals its price, which is no offer.
+	alpha, charlie := v(uid(12), "36", "black", 20000, 0), v(uid(13), "30", "tan", 20000, 5)
+	same, higher := int64(20000), int64(25000)
+	alpha.MrpPaise, charlie.MrpPaise = &same, &higher
 	return []dbq.CatalogPublicVariantsV2{
 		v(uid(11), "32", "black", 30000, 5), v(uid(11), "34", "tan", 30000, 0),
-		v(uid(12), "36", "black", 20000, 0),
-		v(uid(13), "30", "tan", 20000, 5),
+		alpha,
+		charlie,
 		v(uid(14), "34", "black", 40000, 5), v(uid(14), "34", "", 45000, 5),
 	}, nil
 }
@@ -209,6 +213,10 @@ func TestCollectionFiltersAndSorts(t *testing.T) {
 		{"available=1", []string{"delta", "charlie", "bravo"}},
 		{"size=40", []string{}},
 		{"colour=black&sort=price_desc", []string{"bravo", "delta", "alpha"}},
+		{"offers=1", []string{"charlie"}},
+		{"offers=true&sort=price_desc", []string{"charlie"}},
+		{"offers=1&colour=black", []string{}},
+		{"offers=0", []string{"delta", "alpha", "charlie", "bravo"}},
 	}
 	for _, tc := range tests {
 		p := collectionOf(t, h, tc.query)
@@ -270,7 +278,7 @@ func TestCollectionBadInput(t *testing.T) {
 	many := strings.Repeat("&size=a", 13)
 	queries := map[string]string{
 		"sort=newest": "BAD_QUERY", "size=": "BAD_QUERY", "colour=" + strings.Repeat("x", 41): "BAD_QUERY",
-		many[1:]: "BAD_QUERY", "available=2": "BAD_QUERY", "limit=0": "BAD_QUERY", "limit=49": "BAD_QUERY", "limit=x": "BAD_QUERY",
+		many[1:]: "BAD_QUERY", "available=2": "BAD_QUERY", "offers=2": "BAD_QUERY", "limit=0": "BAD_QUERY", "limit=49": "BAD_QUERY", "limit=x": "BAD_QUERY",
 		"cursor=!!!": "BAD_CURSOR", // not made by us
 		"cursor=e30": "BAD_CURSOR", // valid base64, no content
 		"sort=price_desc&cursor=" + first.NextCursor: "BAD_CURSOR", // made for another sort
