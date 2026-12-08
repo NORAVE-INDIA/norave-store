@@ -71,6 +71,7 @@ func TestPrettyLifecycleAndJobLines(t *testing.T) {
 	slog.WarnContext(ctx, "database unreachable", "error", "connection refused")
 	slog.InfoContext(ctx, "server stopping")
 	slog.InfoContext(ctx, "server stopped", "duration_ms", 1200)
+	slog.InfoContext(ctx, "mail caught", "to", "a@example.com", "subject", "Your NORAVÉ code: 123456", "page", "http://127.0.0.1:8192")
 	Job("expire_reservations", func(context.Context) {})
 	slog.WarnContext(ctx, "outbound request", "service", "api.razorpay.com", "method", "POST",
 		"path", "/v1/orders", "status", 500, "duration_ms", 80)
@@ -84,6 +85,7 @@ func TestPrettyLifecycleAndJobLines(t *testing.T) {
 		"🔌 Database not reachable yet: connection refused",
 		"🛑 Shutting down, finishing open requests first",
 		"👋 Stopped cleanly after 1.2s",
+		"📧 Email to a@example.com  ·  Your NORAVÉ code: 123456", "└ Read it at http://127.0.0.1:8192",
 		"Job expire_reservations done in",
 		"🌐 Razorpay  ·  POST /v1/orders → 500 Internal Server Error",
 		"Database query failed: relation missing", "└ SQL: SELECT 1",

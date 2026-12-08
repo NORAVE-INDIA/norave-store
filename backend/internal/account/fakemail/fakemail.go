@@ -31,12 +31,20 @@ type Message struct {
 
 // Inbox keeps the newest messages.
 type Inbox struct {
-	mu   sync.Mutex
-	msgs []Message
-	Max  int // how many to keep; 50 when zero
+	mu     sync.Mutex
+	msgs   []Message
+	Max    int           // how many to keep; 50 when zero
+	OnMail func(Message) // called after each email is kept, outside the lock; nil for none
 }
 
 func (b *Inbox) add(m Message) {
+	b.keep(m)
+	if b.OnMail != nil {
+		b.OnMail(m)
+	}
+}
+
+func (b *Inbox) keep(m Message) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	limit := b.Max
