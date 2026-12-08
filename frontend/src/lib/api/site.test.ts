@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
-import { FRAME_WORDS } from "@/lib/frame-words";
+import { FRAME_WORD_MAX, FRAME_WORDS } from "@/lib/frame-words";
 
 import { siteSchema } from "./site";
 
@@ -42,11 +42,12 @@ describe("siteSchema checkout words", () => {
 describe("siteSchema frame words", () => {
   const home = { eyebrow: "", headline: "", body: "", cta: null };
   it("uses the store's words when none are published, keeps the ones that are and never a stray key", () => {
-    for (const frame of [undefined, null, {}, { dock_bag: " ", promise1: null }]) {
+    for (const frame of [undefined, null, {}, { dock_bag: " ", search_label: null }]) {
       expect(siteSchema.parse({ ...base, home, frame }).frame).toEqual(FRAME_WORDS);
     }
     const r = siteSchema.parse({ ...base, home, frame: { dock_bag: " Basket ", search_placeholder: 7, other: "x" } });
     expect(r.frame).toEqual({ ...FRAME_WORDS, dock_bag: "Basket" });
+    expect(siteSchema.parse({ ...base, home, frame: { search_placeholder: "a".repeat(90) } }).frame.search_placeholder).toHaveLength(FRAME_WORD_MAX);
   });
 });
 

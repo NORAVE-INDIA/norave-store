@@ -2,13 +2,13 @@ import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
 import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
-import { FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
+import { FRAME_WORD_MAX, FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
 
 import { ApiError, apiGet } from "./client";
 
-/** A group of words from Mission Control: each missing, empty or odd one is the store's own default. */
-const wordsOr = <T extends Record<string, string>>(defaults: T) =>
+/** A group of words from Mission Control: each missing, empty or odd one is the store's own default; max cuts a long one. */
+const wordsOr = <T extends Record<string, string>>(defaults: T, max = Infinity) =>
   z
     .record(z.string(), z.unknown())
     .nullish()
@@ -16,7 +16,7 @@ const wordsOr = <T extends Record<string, string>>(defaults: T) =>
       Object.fromEntries(
         Object.entries(defaults).map(([k, d]) => {
           const v = c?.[k];
-          return [k, (typeof v === "string" ? v.trim() : "") || d];
+          return [k, (typeof v === "string" ? v.trim().slice(0, max).trim() : "") || d];
         }),
       ) as T,
     );
@@ -68,8 +68,8 @@ export const siteSchema = z.object({
   // The checkout words: the line under the title, the three reassurances beside Pay (lines in Markdown) and the
   // closing line. Any missing or empty one is the store's own words.
   checkout: wordsOr<CheckoutWords>(CHECKOUT_WORDS),
-  // The new store frame's words (Phase 19c): the dock's spoken names, the search placeholder, the promise row.
-  frame: wordsOr<FrameWords>(FRAME_WORDS),
+  // The new store frame's words (Phase 19c): the dock's spoken names and the search button and bar.
+  frame: wordsOr<FrameWords>(FRAME_WORDS, FRAME_WORD_MAX),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

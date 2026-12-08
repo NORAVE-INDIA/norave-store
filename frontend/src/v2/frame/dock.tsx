@@ -70,7 +70,7 @@ export function Dock({ words }: { words: FrameWords }) {
         <Link href="/" aria-label={words.dock_home} aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
           <House aria-hidden strokeWidth={1.5} className="size-5" />
         </Link>
-        <SearchSheet label={words.dock_search} placeholder={words.search_placeholder} className={ITEM}>
+        <SearchSheet label={words.search_label} placeholder={words.search_placeholder} className={ITEM}>
           <Search aria-hidden strokeWidth={1.5} className="size-5" />
         </SearchSheet>
         <Link href={OFFERS_HREF} aria-label={words.dock_offers} className={ITEM}>

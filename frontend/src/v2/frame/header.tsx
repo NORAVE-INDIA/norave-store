@@ -28,7 +28,7 @@ export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: bo
             <div className="md:hidden">
               <ThemeSwitch side="bottom" align="start" className={ROUND} />
             </div>
-            <SearchSheet label={site.frame.dock_search} placeholder={site.frame.search_placeholder} className={`${ROUND} hidden md:grid`}>
+            <SearchSheet label={site.frame.search_label} placeholder={site.frame.search_placeholder} className={`${ROUND} hidden md:grid`}>
               <Search aria-hidden strokeWidth={1.5} className="size-5" />
             </SearchSheet>
           </div>
