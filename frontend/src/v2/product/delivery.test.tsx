@@ -52,10 +52,11 @@ describe("when the piece arrives", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("six digits");
     expect(fetch).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText("Pin code"), "01{Enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent("could not find this pin code");
+    // The alert is already on screen with the last words, so wait for the new words, not for an alert.
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("could not find this pin code"));
     pinRoute(503);
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Please try again");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Please try again"));
     await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Check your pin code" })).toBeInTheDocument();
   });
