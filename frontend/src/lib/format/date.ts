@@ -8,6 +8,17 @@ export function formatDay(day: string): string {
   return month ? `${Number(m[3])} ${month} ${m[1]}` : day;
 }
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** A day sent as YYYY-MM-DD, short with its weekday: Wed 25 Nov. Anything else comes back as it was. */
+export function formatShortDay(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const month = m && MONTHS[Number(m[2]) - 1];
+  if (!m || !month) return day;
+  // The day itself, read in UTC so no time zone moves it.
+  return `${WEEKDAYS[new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()]} ${Number(m[3])} ${month}`;
+}
+
 const DAY_IST = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 /** A moment sent as an ISO time, as its day in IST: 17 Nov 2026. Anything that is not a time comes back empty. */

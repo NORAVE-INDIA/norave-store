@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LoadFailed } from "@/components/layout/load-failed";
 import { JsonLd } from "@/components/shared/json-ld";
 import { loadCollection } from "@/lib/api/collections-load";
+import { loadArrival } from "@/lib/api/delivery-load";
 import { loadPageList } from "@/lib/api/pages-load";
 import type { ProductCard } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
@@ -38,7 +39,12 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   if (result.state === "unavailable") return <LoadFailed title="This product could not load." />;
   const { product } = result;
   const home = product.collections[0];
-  const [site, pages, more] = await Promise.all([loadSite(), loadPageList(), dress?.More && home ? morePieces(home.slug, product.slug) : []]);
+  const [site, pages, more, arrival] = await Promise.all([
+    loadSite(),
+    loadPageList(),
+    dress?.More && home ? morePieces(home.slug, product.slug) : [],
+    dress?.Delivery ? loadArrival() : null,
+  ]);
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
   const ready = site.state === "ready" ? site.site : null;
   const trail = [
@@ -61,6 +67,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         frame={ready?.frame}
         pages={pages}
         more={more}
+        arrival={arrival}
         dress={dress}
       />
     </>

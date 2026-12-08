@@ -2,6 +2,7 @@ import type { ProductDress } from "@/features/products/product-detail";
 
 import { PromiseList } from "../home/promise-row";
 import { V2_LOOKBOOK } from "../sections/lookbook-section";
+import { DeliveryDates } from "./delivery";
 import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
 import { MoreFrom } from "./more";
@@ -9,7 +10,7 @@ import { V2ProductPurchase } from "./purchase";
 
 /**
  * The product page in the new store (Phase 19f1): rounded photos with the heart and Share on them, the name in the
- * display face, the kit price, the promises under the purchase; then (19f2) the looks it is worn in and more from its
+ * display face, the kit price, when it arrives (19f3) and the promises under the purchase; then (19f2) the looks it is worn in and more from its
  * collection. The footer under it gives the room to scroll the last piece above the dock and the button held there.
  */
 export const V2_PRODUCT: ProductDress = {
@@ -18,6 +19,7 @@ export const V2_PRODUCT: ProductDress = {
   ornament: false,
   Gallery: V2Gallery,
   Purchase: V2ProductPurchase,
+  Delivery: DeliveryDates,
   Promise: PromiseList,
   Extras: V2Extras,
   lookbook: V2_LOOKBOOK,
