@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef } from "react";
 
@@ -11,8 +12,11 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@
 import type { TrendingItem } from "@/lib/api/trending";
 import { stockLabel, stockToShow } from "@/features/products/stock-label";
 import { formatPrice, formatSaving } from "@/lib/format/price";
-import { QuickPiece } from "@/v2/kit/quick-piece";
+import { QuickPieceSkeleton } from "@/v2/kit/quick-piece-skeleton";
 import { duration, ease } from "@/v2/motion";
+
+// The piece's story and purchase block (with the Markdown they need) load when a piece is opened, never with the page.
+const QuickPiece = dynamic(() => import("@/v2/kit/quick-piece").then((m) => m.QuickPiece), { loading: () => <QuickPieceSkeleton /> });
 
 type Props = { item: TrendingItem | null; index: number; total: number; side: "right" | "bottom"; onClose: () => void;
   /** Where focus goes back to when the piece is put back: the rail. */

@@ -2,24 +2,24 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, Plus } from "lucide-react";
-import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { ProductImage } from "@/components/shared/product-image";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useBagActions, useBagUi } from "@/features/bag/bag-provider";
-import { NotifyBlock } from "@/features/notify/notify-block";
 import type { Product, ProductCard as Card } from "@/lib/api/products";
 import type { NotifyWords } from "@/lib/notify-defaults";
-import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
 import { ROUND } from "../look";
-import { QuickPurchase } from "../product/purchase";
 import { useSheetHistory } from "../sheet-history";
 
-type Quick = { product: Product; notify: NotifyWords };
+export type Quick = { product: Product; notify: NotifyWords };
+
+// The sheet (the purchase block and the Markdown it needs) loads only when a shopper reaches for a button: hovering or
+// focusing it starts the download, and a tap waits for it together with the piece, so the sheet never opens empty.
+const loadSheet = () => import("./quick-sheet");
+const QuickSheet = dynamic(() => loadSheet().then((m) => m.QuickSheet));
 
 /** The piece as the quick sheet needs it, from the store's own route (already checked there), kept 30 seconds. */
 export const quickQuery = (slug: string) => ({
@@ -63,12 +63,15 @@ export function QuickAdd({ card }: { card: Card }) {
     if (bagOpen && open) onOpenChange(false);
   }, [bagOpen, open, onOpenChange]);
 
-  const warm = () => void client.prefetchQuery(quickQuery(card.slug));
+  const warm = () => {
+    void client.prefetchQuery(quickQuery(card.slug));
+    void loadSheet().catch(() => {});
+  };
   const tap = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const got = await client.fetchQuery(quickQuery(card.slug));
+      const [got] = await Promise.all([client.fetchQuery(quickQuery(card.slug)), loadSheet()]);
       const only = onlySize(got.product);
       if (only) add.mutate({ variant: only, quantity: 1 });
       else {
@@ -100,39 +103,5 @@ export function QuickAdd({ card }: { card: Card }) {
       </button>
       {quick ? <QuickSheet quick={quick} open={open} onOpenChange={onOpenChange} onLeave={leave} /> : null}
     </>
-  );
-}
-
-type SheetProps = { quick: Quick; open: boolean; onOpenChange: (open: boolean) => void; onLeave: () => void };
-
-function QuickSheet({ quick, open, onOpenChange, onLeave }: SheetProps) {
-  const wide = useWide();
-  const { product, notify } = quick;
-  const photo = product.images[0];
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side={wide ? "right" : "bottom"}
-        className={cn("gap-0 overflow-y-auto border-0 bg-card p-0", wide ? "w-full rounded-l-card sm:max-w-md" : "max-h-[88dvh] rounded-t-card")}
-      >
-        <div className="flex items-center gap-4 border-b border-border px-5 pt-5 pb-4 pr-16">
-          {photo ? (
-            <div className="size-16 shrink-0 overflow-hidden rounded-inner bg-surface">
-              <ProductImage image={{ ...photo, alt: "" }} sizes="64px" className="size-full object-cover" />
-            </div>
-          ) : null}
-          <div className="grid min-w-0 gap-1">
-            <SheetTitle className="font-luxe text-xl leading-snug text-balance text-foreground">{product.name}</SheetTitle>
-            {/* Takes the sheet's step in the history, so Back from the page returns to the grid, not to the sheet. */}
-            <Link href={`/products/${product.slug}`} replace onClick={onLeave} className="-mx-1.5 inline-flex min-h-11 items-center self-start rounded-full px-1.5 text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-              See the whole piece
-            </Link>
-          </div>
-        </div>
-        <div className="px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <QuickPurchase product={product} notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />} />
-        </div>
-      </SheetContent>
-    </Sheet>
   );
 }

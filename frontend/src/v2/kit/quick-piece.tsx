@@ -6,12 +6,12 @@ import { useEffect } from "react";
 
 import { Markdown } from "@/components/shared/markdown";
 import { V2_LABEL } from "@/components/shared/solid-button";
-import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { useBagUi } from "@/features/bag/bag-provider";
 import { NotifyBlock } from "@/features/notify/notify-block";
 
 import { QuickPurchase } from "../product/purchase";
 import { quickQuery } from "./quick-add";
+import { QuickPieceSkeleton } from "./quick-piece-skeleton";
 
 /** At most this many of the piece's details, so the sheet stays a glance and the page keeps the rest. */
 const DETAILS = 3;
@@ -59,22 +59,3 @@ export function QuickPiece({ slug, onClose, fallback }: { slug: string; onClose:
   );
 }
 
-/** The loading view: two lines of words, a row of size chips and the button, as the loaded block lays them out. */
-export function QuickPieceSkeleton() {
-  return (
-    <div role="status" aria-label="Loading" className="flex flex-col gap-6">
-      <div className="grid gap-2">
-        {[0, 1].map((i) => (
-          <Skeleton key={i} className={`h-3.5 rounded-full ${skeletonWidth(i + 1)}`} />
-        ))}
-      </div>
-      <Skeleton className="h-6 w-24 rounded-full" />
-      <div className="flex gap-2">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-11 w-14 rounded-full" />
-        ))}
-      </div>
-      <Skeleton className="h-12 w-full rounded-full" />
-    </div>
-  );
-}

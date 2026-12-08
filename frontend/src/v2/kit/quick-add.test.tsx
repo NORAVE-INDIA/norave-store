@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { BagProvider } from "@/features/bag/bag-provider";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
@@ -24,6 +24,9 @@ function routes(product = fixtureProduct(), status = 200) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+// The sheet's own file loads on demand (a pointer or focus on the button starts it in the browser); here it is
+// loaded once up front, so the first open does not wait for the test runner to compile it.
+beforeAll(() => import("./quick-sheet"));
 
 describe("the card's one button", () => {
   it("names what it does by how the piece is sold, and is left out for a sold out piece", () => {
