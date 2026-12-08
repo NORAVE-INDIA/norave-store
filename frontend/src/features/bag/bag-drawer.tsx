@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { LinePrice, SavingFigure, SavingRows } from "@/components/shared/line-price";
-import { SOLID_BUTTON } from "@/components/shared/solid-button";
+import { SOLID_BUTTON, V2_LABEL } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { type Bag, type BagLine, EMPTY_BAG, isOut } from "@/lib/api/bag";
@@ -53,7 +53,12 @@ export function BagDrawer({ signInOn = false }: { signInOn?: boolean }) {
   const wide = useWide();
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent finalFocus={returnFocusRef} side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-md" : "max-h-[85dvh]")}>
+      <SheetContent
+        finalFocus={returnFocusRef}
+        side={wide ? "right" : "bottom"}
+        // In the new store: a card in the card colour, its inner edge rounded (Phase 19c).
+        className={cn("gap-0 p-0 v2:border-0 v2:bg-card", wide ? "w-full sm:max-w-md v2:rounded-l-card" : "max-h-[85dvh] v2:rounded-t-card")}
+      >
         <BagPanel signInOn={signInOn} />
       </SheetContent>
     </Sheet>
@@ -108,7 +113,7 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
   );
 }
 
-const TOTAL_LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
+const TOTAL_LABEL = `tracking-label text-[0.7rem] uppercase text-muted-foreground ${V2_LABEL}`;
 
 /**
  * The bag's sums: the code box, then the subtotal; with a code, its saving and the total after it, so the figures add
@@ -253,7 +258,7 @@ function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
   const details = [l.size, l.colour].filter(Boolean).join(", ");
   return (
     <li className={cn("flex gap-4 py-5", gone && "opacity-60")}>
-      <Link href={`/products/${l.slug}`} className="relative aspect-[4/5] w-20 flex-none overflow-hidden rounded-sm bg-muted">
+      <Link href={`/products/${l.slug}`} className="relative aspect-[4/5] w-20 flex-none overflow-hidden rounded-sm bg-muted v2:rounded-inner">
         {src ? <Image src={src} alt={l.image?.alt ?? l.name} fill unoptimized sizes="80px" className="object-cover" /> : null}
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -274,7 +279,7 @@ function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
           {gone ? (
             <span />
           ) : (
-            <div className="flex items-center rounded-sm border border-border">
+            <div className="flex items-center rounded-sm border border-border v2:rounded-full">
               <button
                 type="button"
                 aria-label={`One less ${l.name}`}
@@ -301,7 +306,7 @@ function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
           <button
             type="button"
             onClick={() => remove.mutate({ line: l.id })}
-            className="tracking-label inline-flex min-h-11 items-center text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            className={`tracking-label inline-flex min-h-11 items-center text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 hover:text-foreground ${V2_LABEL}`}
           >
             Remove
           </button>

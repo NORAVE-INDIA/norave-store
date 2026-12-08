@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { FIELD, OUTLINE_BUTTON, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { FIELD_LABEL, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BOX } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { MAX_TICKET_WORDS, type OrderPage, TICKET_TOPIC_WORDS, TICKET_TOPICS, type TicketTopic, orderPageSchema } from "@/lib/api/checkout";
 import { formatInstant, formatInstantDay } from "@/lib/format/date";
@@ -40,7 +40,7 @@ async function send(number: string, payload: { topic?: TicketTopic; ticket?: str
 function Words({ id, value, onChange, disabled, label, rows = 4 }: { id: string; value: string; onChange: (v: string) => void; disabled: boolean; label: string; rows?: number }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+      <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
       <textarea
@@ -51,7 +51,7 @@ function Words({ id, value, onChange, disabled, label, rows = 4 }: { id: string;
         rows={rows}
         disabled={disabled}
         aria-describedby={`${id}-count`}
-        className={cn(FIELD, "h-auto resize-y py-3")}
+        className={cn(TEXT_BOX, "resize-y")}
       />
       <p id={`${id}-count`} className="self-end text-xs text-muted-foreground tabular-nums">
         {value.length} of {MAX_TICKET_WORDS}

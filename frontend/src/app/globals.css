@@ -6,6 +6,10 @@
 /* "dark:" utilities follow the NORAVE theme attribute, not a class. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* "v2:" utilities apply only while the new store's frame is on the page (Phase 19c), so a shared part such as the
+   bag or a button wears design 5's look there, and today's look everywhere else. */
+@custom-variant v2 (&:where(:root:has([data-store="v2"]) *));
+
 /* Map the tokens to Tailwind and to the names shadcn components expect. */
 @theme inline {
   --color-background: var(--background);

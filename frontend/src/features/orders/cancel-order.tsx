@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { FIELD, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BOX, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { CANCEL_REASON_WORDS, CANCEL_REASONS, type CancelReason, MAX_REASON_WORDS } from "@/lib/api/checkout";
 import { formatPrice } from "@/lib/format/price";
@@ -98,7 +98,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
                   autoFocus
                   placeholder="Tell us in your own words"
                   aria-describedby={`${wordsId}-count`}
-                  className={cn(FIELD, "h-auto resize-none py-3")}
+                  className={cn(TEXT_BOX, "resize-none")}
                 />
                 <p id={`${wordsId}-count`} className="self-end text-xs text-muted-foreground tabular-nums">
                   {words.length} of {MAX_REASON_WORDS}
