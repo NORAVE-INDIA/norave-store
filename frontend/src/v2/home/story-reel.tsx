@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";
 import { LABEL, ROUND } from "../look";
+import { CARD_HEIGHT } from "./opening-skeleton";
 
 /** One piece in the reel, ready to draw. */
 export type StoryPiece = {
@@ -131,7 +132,7 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
         onPointerLeave={hold(false)}
         onPointerCancel={hold(false)}
         // Words and marks on the photo are always light (on-photo), in both themes.
-        className="on-photo relative isolate h-[max(26rem,calc(100svh-17rem))] md:h-[min(calc(100svh-12rem),44rem)] touch-pan-y overflow-hidden rounded-card bg-surface shadow-lift select-none"
+        className={cn(CARD_HEIGHT, "on-photo relative isolate touch-pan-y overflow-hidden rounded-card bg-surface shadow-lift select-none")}
       >
         {count > 1 ? <div aria-hidden className="photo-scrim pointer-events-none absolute inset-x-0 top-0 z-20 h-24 rotate-180" /> : null}
         {count > 1 ? (

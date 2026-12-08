@@ -14,6 +14,7 @@ import { shownFeatured } from "@/lib/sections/needs";
 import { homeJsonLd } from "@/lib/seo/json-ld";
 import { openingOf, railAfterOpening, type Reel } from "@/v2/home/opening";
 import { PromiseRow } from "@/v2/home/promise-row";
+import { OPENING_GRID } from "@/v2/home/opening-skeleton";
 import { type StoryPiece, StoryReel } from "@/v2/home/story-reel";
 import { V2_DRAW } from "@/v2/sections/draw";
 import { SectionWords } from "@/v2/sections/section-words";
@@ -57,7 +58,7 @@ export default async function HomePage() {
     <>
       <JsonLd data={homeJsonLd(site, env.NEXT_PUBLIC_SITE_URL)} />
       {reel && pieces.length > 0 ? (
-        <div className="container-page grid gap-6 pt-3 md:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] md:items-center md:gap-14 md:pt-8">
+        <div className={OPENING_GRID}>
           {reel.hero ? <SectionWords eyebrow={reel.hero.eyebrow} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} level="h1" big /> : null}
           <StoryReel
             pieces={pieces}
