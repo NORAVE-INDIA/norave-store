@@ -49,8 +49,9 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
   const step = orderStep(order.status, order.refund);
   const payment = paidBy(order.payment_method);
   return (
-    <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16">
-      <div className="flex flex-col gap-10">
+    // New store on a phone: the main column melts into the grid so the summary sits right after the pieces, before help.
+    <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16 v2:max-md:gap-10">
+      <div className="flex flex-col gap-10 v2:max-md:contents">
         <div className="flex flex-col gap-2 border-t border-border pt-6 v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8">
           <p className={PART_LABEL}>{orderState(order.status, order.refund, requested)}</p>
           {next ? <p className="text-base text-pretty text-foreground">{next}</p> : null}
@@ -112,15 +113,19 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
             <BuyAgain lines={order.lines} />
           </div>
         ) : null}
-        {owner ? <OrderHelp order={order} helpEmail={helpEmail} /> : null}
+        {owner ? (
+          <div className="v2:max-md:order-2">
+            <OrderHelp order={order} helpEmail={helpEmail} />
+          </div>
+        ) : null}
         {owner && order.can_cancel ? (
-          <div className="border-t border-border pt-6">
+          <div className="border-t border-border pt-6 v2:max-md:order-2">
             <CancelOrder number={order.number} totalPaise={order.total_paise} />
           </div>
         ) : null}
       </div>
       {/* One rounded card in the new store, its first part without the rule above it. */}
-      <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start v2:gap-6 v2:rounded-card v2:bg-card v2:p-6">
+      <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start v2:gap-6 v2:rounded-card v2:bg-card v2:p-6 v2:max-md:order-1">
         <div className="flex flex-col gap-2 border-t border-border pt-6 text-sm v2:border-t-0 v2:pt-0">
           {v2 ? (
             <>
