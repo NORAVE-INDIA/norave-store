@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { BOTTOM_SHEET, FIELD_LABEL, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BOX, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -10,6 +10,10 @@ import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 const TRY_AGAIN = "That did not go through. Please try again in a moment.";
+
+/** The order page's status card: where the focus lands once cancel or keep goes through, as the button that was pressed is gone. */
+export const ORDER_STATE = "order-state";
+const focusState = () => document.getElementById(ORDER_STATE);
 
 /** Sends Cancel or Keep for one of the shopper's own orders; the plain words of a refusal come back as the error. */
 type Choice = CancelReason | "other" | "";
@@ -45,6 +49,13 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
   const group = useId();
   const wordsId = useId();
   const needsWords = reason === "other" && words.trim() === "";
+  const sent = useRef(false);
+  // Once sent, the card takes the focus itself: handed to the sheet, it would move on to the card's first button.
+  const afterClose = () => {
+    if (!sent.current) return true;
+    focusState()?.focus();
+    return false;
+  };
 
   const ask = async () => {
     setBusy(true);
@@ -55,6 +66,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
       setError(problem);
       return;
     }
+    sent.current = true;
     setOpen(false);
     router.refresh();
   };
@@ -68,7 +80,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
         </button>
       </p>
       <Sheet open={open} onOpenChange={(o) => !busy && setOpen(o)}>
-        <SheetContent side="bottom" className={BOTTOM_SHEET}>
+        <SheetContent side="bottom" className={BOTTOM_SHEET} finalFocus={afterClose}>
           <div className="flex flex-col gap-2">
             <SheetTitle className="font-luxe text-3xl font-light text-ink">Cancel this order?</SheetTitle>
             <SheetDescription className="text-sm text-pretty text-muted-foreground">
@@ -139,6 +151,7 @@ export function KeepOrder({ number }: { number: string }) {
       setError(problem);
       return;
     }
+    focusState()?.focus();
     router.refresh();
   };
   return (

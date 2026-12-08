@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LinePrice } from "@/components/shared/line-price";
 import { NOTE, OUTLINE_BUTTON, PART_LABEL, V2_LABEL } from "@/components/shared/solid-button";
 import { BuyAgain } from "@/features/orders/buy-again";
-import { CancelOrder, KeepOrder } from "@/features/orders/cancel-order";
+import { CancelOrder, KeepOrder, ORDER_STATE } from "@/features/orders/cancel-order";
 import { OrderHelp } from "@/features/orders/order-help";
 import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
 import { paidBy, stepTimes } from "@/features/orders/order-words";
@@ -52,7 +52,7 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
     // New store on a phone: the main column melts into the grid so the summary sits right after the pieces, before help.
     <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16 v2:max-md:gap-10">
       <div className="flex flex-col gap-10 v2:max-md:contents">
-        <div className="flex flex-col gap-2 border-t border-border pt-6 v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8">
+        <div id={ORDER_STATE} tabIndex={-1} className="flex flex-col gap-2 border-t border-border pt-6 outline-none v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8">
           <p className={PART_LABEL}>{orderState(order.status, order.refund, requested)}</p>
           {next ? <p className="text-base text-pretty text-foreground">{next}</p> : null}
           {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
