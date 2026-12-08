@@ -12,6 +12,8 @@ const notFound = vi.fn(() => {
 });
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 
+import { contentPage } from "@/features/pages/content-page";
+
 import ContentPage, { generateMetadata } from "./page";
 
 const props = (slug: string) => ({ params: Promise.resolve({ slug }) }) as never;
@@ -95,5 +97,12 @@ describe("content page", () => {
       expect.objectContaining({ name: "Our story", item: "https://shop.example/pages/our-story" }),
     ]);
     expect(list.props.sections).toBe(page.sections);
+  });
+  it("keeps a trending rail in today's store and leaves it out in the new one", async () => {
+    const rail = { id: "r", type: "trending" };
+    loadPage.mockResolvedValue({ state: "ready", page: { ...page, sections: [...page.sections, rail] } });
+    const sectionsOf = (out: unknown) => (out as { props: { children: { props: { sections: unknown[] } }[] } }).props.children[2].props.sections;
+    expect(sectionsOf(await contentPage("our-story", true))).toContainEqual(rail);
+    expect(sectionsOf(await contentPage("our-story", false))).toEqual(page.sections);
   });
 });
