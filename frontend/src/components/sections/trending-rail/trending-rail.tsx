@@ -62,11 +62,6 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
     state.current.still = still;
   }, [still]);
 
-  // Set before the 3D scene loads (it loads only near the rail), so the pieces wait out of sight from its first frame.
-  useEffect(() => {
-    state.current.slideIn = dress.slideIn ?? false;
-  }, [dress.slideIn]);
-
   const choose = useCallback((i: number | null) => {
     const s = state.current;
     if (i === s.active) return;
@@ -97,7 +92,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
     [choose, stop],
   );
 
-  // The first time the rail comes into view: the new store's pieces slide in along the rod, today's get a soft brush.
+  // A soft brush along the rail the first time it comes into view.
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -106,27 +101,19 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
       setInView(e.isIntersecting);
       if (e.isIntersecting && !brushed && !state.current.still) {
         brushed = true;
-        if (state.current.slideIn) state.current.letGo = true;
-        else for (let i = 0; i < count; i++) state.current.kicks[i] = (state.current.kicks[i] ?? 0) + 0.6 - i * 0.03;
+        for (let i = 0; i < count; i++) state.current.kicks[i] = (state.current.kicks[i] ?? 0) + 0.6 - i * 0.03;
       }
     }, { threshold: 0.35 });
     io.observe(el);
     return () => io.disconnect();
   }, [count]);
 
-  // The pieces take turns facing you until someone touches the rail; in the new store, only once every piece has landed.
+  // The pieces take turns facing you until someone touches the rail.
   useEffect(() => {
     if (!playing || still || !inView || open !== null || count < 2) return;
-    let t = 0;
-    const turn = () => {
-      const s = state.current;
-      // A 3D view that failed never lands its pieces, so then it stops waiting.
-      if (s.slideIn && !s.arrived && show3D) t = window.setTimeout(turn, 300);
-      else choose(active === null ? 0 : (active + 1) % count);
-    };
-    t = window.setTimeout(turn, active === null ? 1100 : AUTOPLAY_MS);
+    const t = window.setTimeout(() => choose(active === null ? 0 : (active + 1) % count), active === null ? 1100 : AUTOPLAY_MS);
     return () => window.clearTimeout(t);
-  }, [playing, still, inView, open, count, active, choose, show3D]);
+  }, [playing, still, inView, open, count, active, choose]);
 
   /** The point under the pointer on the rod, in scene units. */
   const sceneX = (clientX: number) => {
