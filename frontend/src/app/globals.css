@@ -116,3 +116,15 @@
 html.fonts-pending body {
   visibility: hidden;
 }
+
+/* The new store's card to page move (Phase 19f4c): the card's photo grows into the product page's photo, 280 ms on
+   the drawer curve (src/v2/motion.ts). Reduced motion keeps the soft crossfade and drops the move. */
+::view-transition-group(.morph) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.morph) {
+    animation: none;
+  }
+}

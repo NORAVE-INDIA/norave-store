@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState, ViewTransition } from "react";
 
 import { productSlugHere, track } from "@/lib/analytics/track";
 
@@ -8,6 +8,7 @@ import { FloatingStage } from "@/components/shared/floating-stage";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
+import { useLarge } from "@/lib/use-wide";
 
 const MAIN = "(min-width: 1024px) 50vw, 100vw";
 const THUMB = "96px";
@@ -20,11 +21,24 @@ type Props = {
   slide?: string;
   dots?: boolean;
   overlay?: React.ReactNode;
+  /** The new store's photo move: the name the first photo shares with the card it grew from. */
+  morph?: string;
 };
 
 /** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
-export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null }: Props) {
+export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph }: Props) {
   const [active, setActive] = useState(0);
+  // One photo only carries the name, the one on screen: the first swipe on a phone, the first stage on a computer.
+  // None until the page wakes, so the name is never moved from one photo to the other.
+  const large = useLarge();
+  const lead = (node: ReactNode, here: boolean) =>
+    morph ? (
+      <ViewTransition name={here ? morph : undefined} share="morph" default="none">
+        {node}
+      </ViewTransition>
+    ) : (
+      node
+    );
   // The photo in view on a phone, for the dots: set once per move, not per scroll frame.
   const [swiped, setSwiped] = useState(0);
   // Each photo the shopper moves to counts once per move: by swiping on phones, by thumbnail on desktop.
@@ -66,9 +80,12 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         >
           {withAlt.map((img, i) => (
             <li key={i} className={cn("shrink-0 snap-center", slide)}>
-              <div className={cn("aspect-[4/5] overflow-hidden", photo)}>
-                <ProductImage image={img} sizes={MAIN} eager={i === 0} className="size-full object-cover" />
-              </div>
+              {lead(
+                <div className={cn("aspect-[4/5] overflow-hidden", photo)}>
+                  <ProductImage image={img} sizes={MAIN} eager={i === 0} className="size-full object-cover" />
+                </div>,
+                i === 0 && large === false,
+              )}
             </li>
           ))}
         </ul>
@@ -83,7 +100,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         ) : null}
       </div>
       <div className="relative hidden lg:block">
-        <FloatingStage key={active} image={current} sizes={MAIN} priority={active === 0} />
+        {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === 0} />, active === 0 && large === true)}
         {over}
         {withAlt.length > 1 ? (
           <ul className="mt-3 flex list-none gap-3">
