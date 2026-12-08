@@ -70,7 +70,7 @@ export function SiteFrame({
       <FooterForPage checkout={<CheckoutFooter note={site.footer.note} />}>
         {v2 ? <V2Footer site={site} /> : <SiteFooter site={site} />}
       </FooterForPage>
-      <BagDrawer signInOn={signInOn} />
+      <BagDrawer signInOn={signInOn} v2={v2} />
       {v2 ? <Dock words={site.frame} /> : null}
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
