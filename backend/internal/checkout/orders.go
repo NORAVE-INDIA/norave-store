@@ -339,6 +339,9 @@ type OrderPage struct {
 	Delivery int64        `json:"delivery_paise"`
 	Lines    []OrderPiece `json:"lines"`
 	Address  *ShipTo      `json:"address,omitempty"`
+	// PayMethod is how the order was paid as the payment engine names it (upi, card, netbanking, wallet, emi,
+	// paylater, test); only its owner is told.
+	PayMethod string `json:"payment_method,omitempty"`
 	// Receipt and RefundVoucher are the GST vouchers for the money paid and paid back (13c-4), for the emails only.
 	Receipt       *Voucher `json:"-"`
 	RefundVoucher *Voucher `json:"-"`
@@ -438,7 +441,7 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets = nil, "", nil, nil, false, nil
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets, o.PayMethod = nil, "", nil, nil, false, nil, ""
 	return o, err
 }
 
@@ -450,7 +453,7 @@ func (b *Book) TrackByLink(ctx context.Context, number, key string) (OrderPage, 
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.OrderByLink(ctx, number, key)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets = nil, "", nil, nil, false, nil
+	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets, o.PayMethod = nil, "", nil, nil, false, nil, ""
 	return o, err
 }
 
@@ -617,7 +620,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
 			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
 			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise},
-		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise,
+		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, PayMethod: o.PayMethod,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
 	}
