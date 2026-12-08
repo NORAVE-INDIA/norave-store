@@ -85,8 +85,12 @@ describe("the new store's tabs under the purchase", () => {
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Details", "Delivery and returns", "Questions"]);
     expect(screen.getByText("Does it stretch?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Delivery and returns" }));
-    // The store's own pages, by their own titles, shipping first.
-    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/pages/shipping", "/pages/refunds"]);
+    // A few short lines, then the store's own pages in full, by their own titles, shipping first.
+    expect(screen.getByText("Pre-orders leave on the date shown")).toBeInTheDocument();
+    expect(screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Shipping and delivery", "/pages/shipping"],
+      ["Refund and cancellation", "/pages/refunds"],
+    ]);
   });
 
   it("leaves out a tab with nothing to say, and shows a lone one as a plain section", () => {

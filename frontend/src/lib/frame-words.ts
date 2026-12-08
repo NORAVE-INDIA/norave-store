@@ -15,6 +15,13 @@ export const FRAME_WORDS = {
   promise_1: "Free delivery on every order",
   promise_2: "One free size exchange",
   promise_3: "Full refund until it leaves us",
+  // The product page's Delivery and returns tab (19f2): four short lines from the shipping and refunds pages, then the
+  // label before the links to both pages in full.
+  delivery_1: "Ready pieces sent in 2 to 4 working days",
+  delivery_2: "Pre-orders leave on the date shown",
+  delivery_3: "Tracked from our hands to your door",
+  delivery_4: "Refunds return the way you paid",
+  delivery_read: "Read in full",
 } as const;
 
 export type FrameWords = Record<keyof typeof FRAME_WORDS, string>;

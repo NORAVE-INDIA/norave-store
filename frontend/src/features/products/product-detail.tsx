@@ -33,7 +33,7 @@ export type ProductDress = {
   /** Under the purchase: when the piece arrives and the shopper's pin code; when set, the page loads the days. */
   Delivery?: ComponentType<{ product: Product; arrival: Arrival | null }>;
   /** Below the description: the details and the questions (the new store makes them tabs with delivery and returns). */
-  Extras: ComponentType<{ product: Product; pages: PageSummary[] }>;
+  Extras: ComponentType<{ product: Product; pages: PageSummary[]; words?: FrameWords }>;
   /** The runway of the looks the piece is worn in. */
   lookbook?: LookbookDress;
   /** More pieces from the piece's first collection, under the looks; when set, the page loads them. */
@@ -131,7 +131,7 @@ function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, no
             ))}
           </section>
         ) : null}
-        <dress.Extras product={product} pages={pages} />
+        <dress.Extras product={product} pages={pages} words={frame} />
       </div>
     </article>
   );
