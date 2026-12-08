@@ -37,7 +37,7 @@ export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: bo
           <div className="flex items-center justify-end gap-2">
             <AccountButton signInOn={signInOn} className={ROUND} />
             <div className="hidden items-center gap-2 md:flex">
-              <BagButton className={ROUND} />
+              <BagButton className={ROUND} v2 />
               <ThemeSwitch side="bottom" align="end" className={ROUND} />
             </div>
           </div>

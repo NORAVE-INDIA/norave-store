@@ -59,6 +59,18 @@ describe("the bag", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  it("keeps the new store's bag button in place with no bag, and it opens the empty bag", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(
+      <BagProvider>
+        <BagButton v2 />
+        <BagDrawer v2 />
+      </BagProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Bag, 0 pieces" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("asks for a size first", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<Page variant={null} />);

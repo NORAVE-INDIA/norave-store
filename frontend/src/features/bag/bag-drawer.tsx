@@ -25,18 +25,25 @@ const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center te
 /**
  * The bag in the top bar: shown once the bag has something in it, with the number of pieces. It only opens the bag;
  * the drawer itself is drawn once for the page (BagDrawer), because the header draws its buttons twice (phone and
- * computer layouts, one hidden).
+ * computer layouts, one hidden). v2: always shown, like the phone dock's bag, so nothing in the header moves once the
+ * bag has loaded; its count wears the dock's red.
  */
-export function BagButton({ className }: { className?: string }) {
+export function BagButton({ className, v2 = false }: { className?: string; v2?: boolean }) {
   const { data } = useBag();
   const { setOpen } = useBagUi();
   const count = data?.count ?? 0;
-  if (count === 0 && (data?.lines.length ?? 0) === 0) return null;
+  if (!v2 && count === 0 && (data?.lines.length ?? 0) === 0) return null;
   return (
     <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={cn(ICON_BUTTON, className)} onClick={() => setOpen(true)}>
       <ShoppingBag aria-hidden className="size-5" strokeWidth={1.5} />
       {count > 0 ? (
-        <span aria-hidden className="absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full bg-ink px-1 text-[0.6rem] leading-4 text-background tabular-nums">
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full px-1 text-[0.6rem] leading-4 tabular-nums",
+            v2 ? "bg-highlight-fill text-on-highlight" : "bg-ink text-background",
+          )}
+        >
           {count}
         </span>
       ) : null}
