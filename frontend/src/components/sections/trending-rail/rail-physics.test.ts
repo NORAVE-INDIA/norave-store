@@ -73,6 +73,8 @@ describe("the new store's rail arrival", () => {
       expect(crowded).toBe(false);
       // Landed only after the last piece set off, so the turn taking never starts mid arrival.
       expect(landedAt).toBeGreaterThan(moved[N - 1]);
+      // The whole arrival is short: every piece home within two and a half seconds (owner, 8 Dec 2026).
+      expect(landedAt).toBeLessThanOrEqual(150);
       const home = targets(N, LAY, null, 0);
       s.x.forEach((x, i) => expect(x).toBeCloseTo(home[i], 2));
     }

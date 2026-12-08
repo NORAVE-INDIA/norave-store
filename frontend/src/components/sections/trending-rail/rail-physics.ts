@@ -16,20 +16,21 @@ const SWING_LIMIT = 0.21;
  * style twice in a row, each nudged a little so no two arrivals match.
  */
 const ARRIVALS = [
-  { k: 22, ratio: 1 },
-  { k: 60, ratio: 0.5 },
-  { k: 95, ratio: 0.8 },
-  { k: 34, ratio: 0.68 },
+  { k: 50, ratio: 1 },
+  { k: 110, ratio: 0.5 },
+  { k: 170, ratio: 0.8 },
+  { k: 75, ratio: 0.7 },
 ];
 /** The first piece travels furthest, so it always rides in quickly and opens the show (owner, 8 Dec 2026). */
-const FIRST = { k: 130, ratio: 0.78 };
+const FIRST = { k: 170, ratio: 0.78 };
 /**
  * The rhythm (owner, 8 Dec 2026): the first piece comes, the second follows it, the rail holds a beat, then the rest
- * come one by one. Seconds after the piece before, as [shortest, longest], picked fresh for each piece.
+ * come one by one, all landed in about two seconds. Seconds after the piece before, as [shortest, longest], picked
+ * fresh for each piece.
  */
-const SECOND = [0.3, 0.45];
-const BEAT = [0.9, 1.3];
-const ONE_BY_ONE = [0.22, 0.45];
+const SECOND = [0.18, 0.28];
+const BEAT = [0.45, 0.65];
+const ONE_BY_ONE = [0.1, 0.2];
 
 function between([lo, hi]: number[]): number {
   return lo + Math.random() * (hi - lo);
@@ -61,8 +62,8 @@ function arrivals(n: number, from: number): Arrival[] {
     const k = style.k * (0.85 + Math.random() * 0.3);
     const ratio = style.ratio * (0.85 + Math.random() * 0.3);
     const w = Math.sqrt(k);
-    // About six time constants: the piece is all but home when the rail's own spring takes over.
-    out.push({ at, k, damp: 2 * ratio * w, end: at + Math.min(2.5, 6 / (ratio * w)) });
+    // Five time constants: the piece is all but home when the rail's own spring takes over.
+    out.push({ at, k, damp: 2 * ratio * w, end: at + Math.min(1.2, 5 / (ratio * w)) });
   }
   return out;
 }
