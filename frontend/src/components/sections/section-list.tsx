@@ -45,8 +45,10 @@ export type SectionDraw = {
   products: Draw<typeof ProductsSection>;
   tiles: Draw<typeof TilesSection>;
   band: Draw<typeof BandSection>;
+  featured: Draw<typeof FeaturedSection>;
+  team: Draw<typeof TeamSection>;
 };
-const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextSection, products: ProductsSection, tiles: TilesSection, band: BandSection };
+const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextSection, products: ProductsSection, tiles: TilesSection, band: BandSection, featured: FeaturedSection, team: TeamSection };
 
 /**
  * The sections of a page, in the order Mission Control set. Products and the trending rail are loaded only when a
@@ -75,7 +77,7 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
     <>
       {groupPeople(sections).map((block) => {
         if (block.index < from || block.index >= to) return null;
-        if (block.kind === "people") return <TeamSection key={`${block.people[0].id}-${block.index}`} people={block.people} />;
+        if (block.kind === "people") return <draw.team key={`${block.people[0].id}-${block.index}`} people={block.people} />;
         const { section: s, index: i } = block;
         const key = `${s.id}-${i}`;
         switch (s.type) {
@@ -86,7 +88,7 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
           case "band":
             return <draw.band key={key} products={products} />;
           case "featured":
-            return <FeaturedSection key={key} id={s.id} card={featured.get(s.product_slug)} button={s.button_label} />;
+            return <draw.featured key={key} id={s.id} card={featured.get(s.product_slug)} button={s.button_label} />;
           case "products":
             return <draw.products key={key} section={s} products={shop} fullPage={products.length >= PRODUCTS_PAGE} />;
           case "trending":

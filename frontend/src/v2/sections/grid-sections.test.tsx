@@ -6,8 +6,12 @@ import type { CollectionCard } from "@/lib/api/collections";
 import type { ProductCard } from "@/lib/api/products";
 import type { SectionOf } from "@/lib/api/sections";
 
+import type { Person } from "@/lib/sections/people";
+
 import { BandSection } from "./band-section";
+import { FeaturedSection } from "./featured-section";
 import { ProductsSection } from "./products-section";
+import { TeamSection } from "./team-section";
 import { TilesSection } from "./tiles-section";
 
 /** Cards carry the heart, which reads saved pieces through the page's query cache, as in the page frame. */
@@ -105,5 +109,40 @@ describe("the new store's band", () => {
     expect(name).not.toHaveClass("font-luxe");
     rerender(<BandSection products={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+const photo = { alt: "", width: 800, height: 1000, sources: [{ width: 800, src: "https://media.example.test/p.webp" }] };
+
+describe("the new store's featured piece", () => {
+  it("opens the piece from one link holding its name, price and the button words from Mission Control", () => {
+    render(<FeaturedSection id="f" button="See the set" card={card(1, { image: photo, price_paise: 299900, mrp_paise: 399900 })} />);
+    const link = screen.getByRole("link", { name: /Piece 1/ });
+    expect(link).toHaveAttribute("href", "/products/piece-1");
+    expect(screen.getByRole("heading", { level: 2, name: "Piece 1" })).toBeInTheDocument();
+    expect(link).toHaveTextContent("₹2,999");
+    expect(link).toHaveTextContent("See the set");
+  });
+
+  it("uses the store's button words when Mission Control leaves them empty", () => {
+    render(<FeaturedSection id="f" button="" card={card(1, { image: photo })} />);
+    expect(screen.getByRole("link")).toHaveTextContent("View the piece");
+  });
+
+  it("shows nothing for a missing piece or one with no photo", () => {
+    const { container, rerender } = render(<FeaturedSection id="f" button="" card={undefined} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<FeaturedSection id="f" button="" card={card(1)} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("the new store's team", () => {
+  it("rounds the portraits with the house's inner corners", () => {
+    const person: Person = { type: "person", id: "a", heading: "Harman Dhindsa", eyebrow: "Partner", body: "", image: "https://media.example.test/h.webp", alt: "Harman", focus: "50% 50%" };
+    render(<TeamSection people={[person]} />);
+    const frame = screen.getByRole("img", { name: "Harman" }).parentElement;
+    expect(frame).toHaveClass("rounded-inner");
+    expect(frame).not.toHaveClass("rounded-sm");
   });
 });

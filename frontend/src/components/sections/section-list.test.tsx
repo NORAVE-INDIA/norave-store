@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Section } from "@/lib/api/sections";
 
-vi.mock("@/lib/api/products-load", () => ({ loadProducts: vi.fn(async () => []), loadProduct: vi.fn() }));
+vi.mock("@/lib/api/products-load", () => ({ loadProducts: vi.fn(async () => []), loadProduct: vi.fn(async () => ({ state: "missing" })) }));
 vi.mock("@/lib/api/trending", () => ({ loadTrending: vi.fn(async () => null) }));
 vi.mock("@/lib/api/looks", () => ({ getLooks: vi.fn(async () => []) }));
 vi.mock("@/lib/api/collections-load", () => ({ loadCollections: vi.fn(async () => ({ state: "ready", collections: [] })) }));
@@ -17,6 +17,8 @@ const SECTIONS: Section[] = [
   { type: "products", id: "s", heading: "Shop", layout: "grid", view_all: "" },
   { type: "tiles", id: "c", heading: "", view_all: "" },
   { type: "band", id: "b" },
+  { type: "featured", id: "f", product_slug: "belt", button_label: "" },
+  { type: "person", id: "m", heading: "Harman Dhindsa", eyebrow: "", body: "", image: "", alt: "", focus: "50% 50%" },
 ];
 
 type Drawn = { type: unknown; props: Record<string, unknown> };
@@ -24,14 +26,14 @@ const drawn = async (draw?: SectionDraw) => ((await SectionList({ sections: SECT
 
 describe("SectionList", () => {
   it("draws every section it is given a renderer for, with the hat and heading level", async () => {
-    const draw = { hero: vi.fn(), photo: vi.fn(), text: vi.fn(), products: vi.fn(), tiles: vi.fn(), band: vi.fn() } as unknown as SectionDraw;
-    const [hero, photo, text, products, tiles, band] = await drawn(draw);
+    const draw = { hero: vi.fn(), photo: vi.fn(), text: vi.fn(), products: vi.fn(), tiles: vi.fn(), band: vi.fn(), featured: vi.fn(), team: vi.fn() } as unknown as SectionDraw;
+    const [hero, photo, text, products, tiles, band, featured, team] = await drawn(draw);
     expect(hero.type).toBe(draw.hero);
     expect(hero.props).toMatchObject({ level: "h1", hat: true });
     expect(photo.type).toBe(draw.photo);
     expect(text.type).toBe(draw.text);
     expect(text.props).toMatchObject({ level: "h2" });
-    expect([products.type, tiles.type, band.type]).toEqual([draw.products, draw.tiles, draw.band]);
+    expect([products.type, tiles.type, band.type, featured.type, team.type]).toEqual([draw.products, draw.tiles, draw.band, draw.featured, draw.team]);
   });
 
   it("draws today's sections when given none", async () => {
