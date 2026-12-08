@@ -76,7 +76,15 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
     <>
       <p className="text-sm text-muted-foreground">
         Changed your mind before it leaves us?{" "}
-        <button type="button" onClick={() => setOpen(true)} className={cn(TEXT_BUTTON, "min-h-0 align-baseline")}>
+        {/* In the sentence it is one line tall; the new store gives a finger the full 44 px around it, unseen. */}
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className={cn(
+            TEXT_BUTTON,
+            "min-h-0 align-baseline v2:relative v2:after:absolute v2:after:-inset-3 v2:after:content-['']",
+          )}
+        >
           Cancel this order
         </button>
       </p>
