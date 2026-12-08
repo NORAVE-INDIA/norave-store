@@ -155,3 +155,27 @@ func TestHandlerRefusals(t *testing.T) {
 		}
 	}
 }
+
+// Opening the page never uses up a link's tries (mail scanners open links several times); the unsubscribe itself is
+// limited per link.
+func TestOnlyTheUnsubscribeIsLimitedPerLink(t *testing.T) {
+	r := chi.NewRouter()
+	Routes(r, &Handler{Service: &Service{}})
+	path := "/unsubscribe/" + strings.Repeat("b", 42) + "!"
+	for i := range 15 {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("open %d: %d, want 404", i+1, w.Code)
+		}
+	}
+	codes := make([]int, 0, unsubPerMin+1)
+	for range unsubPerMin + 1 {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, nil))
+		codes = append(codes, w.Code)
+	}
+	if codes[unsubPerMin-1] != http.StatusNotFound || codes[unsubPerMin] != http.StatusTooManyRequests {
+		t.Fatalf("taps: %v, want %d answered then 429", codes, unsubPerMin)
+	}
+}
