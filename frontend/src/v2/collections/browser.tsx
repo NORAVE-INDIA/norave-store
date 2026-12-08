@@ -27,7 +27,7 @@ export const V2_BROWSER: BrowserDress = {
   footBar: false,
   lineButton:
     "inline-flex min-h-12 items-center justify-center rounded-full border border-foreground px-7 text-sm font-medium text-foreground transition-[color,background-color,scale] duration-120 ease-snap hover:bg-foreground hover:text-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
-  empty: "font-display text-3xl leading-tight text-balance text-foreground md:text-4xl",
+  empty: "font-luxe text-3xl leading-tight text-balance text-foreground md:text-4xl",
   panel: {
     legend: cn(LABEL, "mb-4 text-muted-foreground"),
     chip: "min-h-11 min-w-11 rounded-full border px-4 text-sm",

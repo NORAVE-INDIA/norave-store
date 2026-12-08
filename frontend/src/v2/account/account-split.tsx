@@ -11,7 +11,7 @@ export function AccountSplit({ title, line, children, foot }: { title: string; l
   return (
     <section className="container-page grid flex-1 content-start gap-8 pt-6 pb-14 md:pt-12 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_auto] lg:content-center lg:gap-x-20 lg:gap-y-10 lg:py-24">
       <div className="flex max-w-xl flex-col gap-5 lg:self-end">
-        <h1 className="font-display text-[clamp(2.5rem,7vw,5rem)] leading-[0.98] tracking-[-0.02em] text-balance text-foreground">{title}</h1>
+        <h1 className="font-luxe font-light text-[clamp(2.5rem,7vw,5rem)] leading-[0.98] tracking-[-0.02em] text-balance text-foreground">{title}</h1>
         <p className="max-w-md text-base text-pretty text-muted-foreground md:text-lg">
           <MarkdownLine text={line} />
         </p>

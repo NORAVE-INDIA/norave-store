@@ -52,7 +52,7 @@ function Row({ card, onOpen }: { card: Card; onOpen: () => void }) {
           {card.image ? <ProductImage image={{ ...card.image, alt: "" }} sizes="56px" className="size-full object-cover" /> : null}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate font-display text-lg leading-snug text-foreground">{card.name}</span>
+          <span className="truncate font-luxe text-lg leading-snug text-foreground">{card.name}</span>
           <span className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
             <span className="text-foreground">{formatPrice(card.price_paise)}</span>
             {mrp ? (

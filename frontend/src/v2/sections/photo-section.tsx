@@ -28,7 +28,7 @@ export function PhotoSection({ section, priority = false }: { section: SectionOf
                   <MarkdownLine text={eyebrow} />
                 </p>
               ) : null}
-              {caption.trim() ? <Markdown text={caption} className="font-display text-[clamp(1.6rem,3.5vw,2.75rem)] leading-tight text-balance" /> : null}
+              {caption.trim() ? <Markdown text={caption} className="font-luxe font-light text-[clamp(1.6rem,3.5vw,2.75rem)] leading-tight text-balance" /> : null}
             </div>
           </>
         ) : null}

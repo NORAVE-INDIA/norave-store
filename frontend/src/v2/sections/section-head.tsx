@@ -13,7 +13,7 @@ import { LABEL } from "../look";
 export function SectionHead({ id, heading, more }: { id: string; heading: string; more?: { label: string; href: string } | null }) {
   return (
     <div className="mb-6 flex items-baseline justify-between gap-4 md:mb-10">
-      <HeadingRise as="h2" id={id} text={heading} className="text-[clamp(1.75rem,3.2vw,2.75rem)] font-display leading-none text-balance text-foreground" />
+      <HeadingRise as="h2" id={id} text={heading} className="text-[clamp(1.75rem,3.2vw,2.75rem)] font-luxe font-light leading-none text-balance text-foreground" />
       {more ? (
         <Link
           href={more.href}

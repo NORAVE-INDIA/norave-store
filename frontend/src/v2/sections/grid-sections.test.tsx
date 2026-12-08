@@ -126,11 +126,11 @@ describe("the new store's tiles", () => {
 });
 
 describe("the new store's band", () => {
-  it("shows the names in the display face, and nothing with no pieces", () => {
+  it("shows the names in the house headline face, as today's store does, and nothing with no pieces", () => {
     const { container, rerender } = render(<BandSection products={[card(1)]} />);
     const name = screen.getAllByText("Piece 1")[0].closest("li, p");
-    expect(name).toHaveClass("font-display");
-    expect(name).not.toHaveClass("font-luxe");
+    expect(name).toHaveClass("font-luxe");
+    expect(name).not.toHaveClass("font-display");
     rerender(<BandSection products={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
@@ -211,10 +211,10 @@ describe("the new store's lookbook", () => {
 });
 
 describe("the rail frame", () => {
-  it("sets the small line and heading left in the display face", () => {
+  it("sets the small line and heading left in the house headline face", () => {
     plain(<RailHead id="r" eyebrow="This week" heading="Trending now" dress={V2_RAIL} />);
     const heading = screen.getByRole("heading", { level: 2, name: "Trending now" });
-    expect(heading).toHaveClass("font-display");
+    expect(heading).toHaveClass("font-luxe");
     expect(heading.parentElement).not.toHaveClass("text-center");
     expect(screen.getByText("This week")).toHaveClass("tracking-[0.16em]");
   });

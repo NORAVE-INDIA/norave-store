@@ -62,7 +62,7 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
         photo={photo}
       >
         <div className="mt-3 grid gap-1 px-0.5">
-          <h3 className="font-display text-lg leading-snug text-pretty text-foreground sm:text-xl">{card.name}</h3>
+          <h3 className="font-luxe text-lg leading-snug text-pretty text-foreground sm:text-xl">{card.name}</h3>
           <Price paise={card.price_paise} mrp={card.mrp_paise} className="text-sm" />
         </div>
       </CardLink>

@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import { LABEL, PILL } from "../look";
 import { AccountTabs } from "./account-tabs";
 
-const TITLE = "font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.02] text-foreground";
+const TITLE = "font-luxe font-light text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.02] text-foreground";
 /** Each part of a tab as its own rounded card. */
 const ROOM = "v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8";
 /** How many earlier orders the Orders tab lists before All your orders. */
@@ -147,7 +147,7 @@ function OrdersRoom({ orders, now }: { orders: OrderLine[] | null; now: number }
     return (
       <div id="orders" className="flex flex-col items-start gap-5 rounded-card bg-card p-6 md:p-8">
         <p className={cn(LABEL, "text-muted-foreground")}>Your orders</p>
-        <p className="font-display text-2xl text-foreground">No orders yet.</p>
+        <p className="font-luxe text-2xl text-foreground">No orders yet.</p>
         <Link href="/" className={PILL}>
           Explore the store
         </Link>

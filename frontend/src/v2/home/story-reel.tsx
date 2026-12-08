@@ -44,7 +44,7 @@ function Slide({ piece, shown, first, index, count }: { piece: StoryPiece; shown
       <div aria-hidden className="photo-scrim absolute inset-x-0 bottom-0 h-3/5" />
       <div className="pointer-events-none absolute inset-x-5 bottom-5 z-20 grid justify-items-start gap-2">
         {piece.label ? <span className={LABEL}>{piece.label}</span> : null}
-        <h2 className="font-display text-[clamp(1.9rem,7vw,2.6rem)] leading-none text-balance">{piece.name}</h2>
+        <h2 className="font-luxe font-light text-[clamp(1.9rem,7vw,2.6rem)] leading-none text-balance">{piece.name}</h2>
         <Price paise={piece.price_paise} mrp={piece.mrp_paise} onPhoto className="text-[0.95rem]" />
         <Link
           href={`/products/${piece.slug}`}

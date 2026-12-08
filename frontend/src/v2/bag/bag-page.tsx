@@ -20,7 +20,7 @@ import { PinnedAction } from "../product/purchase";
 /** Read again when the page opens: a bag left open in another tab may have changed. */
 const FRESH_FOR = 5_000;
 
-const TITLE = "font-display text-[clamp(2rem,5vw,3.25rem)] leading-[1.02] text-foreground";
+const TITLE = "font-luxe font-light text-[clamp(2rem,5vw,3.25rem)] leading-[1.02] text-foreground";
 
 /**
  * The whole bag on its own page (Phase 19g1), in the new store only: the pieces, then a rounded card with the code,

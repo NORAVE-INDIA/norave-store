@@ -45,7 +45,7 @@ export function FeaturedSection({ card, id, button }: { card: ProductCard | unde
         </div>
         <div className="flex flex-col items-start gap-4 md:gap-5">
           {label ? <p className={cn(LABEL, "text-muted-foreground")}>{label}</p> : null}
-          <HeadingRise as="h2" id={headingId} text={card.name} className="text-[clamp(2.25rem,5vw,4.5rem)] font-display leading-[0.98] text-balance text-foreground" />
+          <HeadingRise as="h2" id={headingId} text={card.name} className="text-[clamp(2.25rem,5vw,4.5rem)] font-luxe font-light leading-[0.98] text-balance text-foreground" />
           <Price paise={card.price_paise} mrp={card.mrp_paise} className="text-lg" />
           <span className={cn(PILL, "mt-2")}>
             {button || FEATURED_BUTTON}

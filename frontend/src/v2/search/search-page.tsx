@@ -9,7 +9,7 @@ import { Chips } from "./results";
 import { SearchControls } from "./search-controls";
 
 const PAGE = "container-page flex flex-1 flex-col pt-6 pb-28 md:pt-10 lg:pb-24";
-const TITLE = "font-display text-[clamp(2.25rem,6vw,4.5rem)] leading-[0.98] text-balance text-foreground";
+const TITLE = "font-luxe font-light text-[clamp(2.25rem,6vw,4.5rem)] leading-[0.98] text-balance text-foreground";
 const GRID = "grid list-none grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-12 lg:grid-cols-4";
 const NOTE = "text-muted-foreground";
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
@@ -39,7 +39,7 @@ function Found({ result, offers, shown }: { result: NonNullable<SearchPageData["
   if (result.products.length === 0 && result.collections.length === 0) {
     return (
       <div className="mt-14 flex flex-col gap-3">
-        <p className="font-display text-3xl leading-tight text-balance text-foreground">
+        <p className="font-luxe text-3xl leading-tight text-balance text-foreground">
           {offers ? "Nothing on offer matches these words." : "Nothing matches these words."}
         </p>
         <p className={NOTE}>{offers ? "Turn Offers off to see every piece that matches." : "Try a shorter word, or the name of a collection."}</p>

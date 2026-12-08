@@ -36,7 +36,7 @@ function CollectionTileView({ collection: c, level: Name = "h2", priority, sizes
           </>
         ) : null}
         <div className="grid gap-1 p-4 md:p-5">
-          <Name className="font-display text-xl leading-tight text-balance sm:text-2xl">{c.name}</Name>
+          <Name className="font-luxe text-xl leading-tight text-balance sm:text-2xl">{c.name}</Name>
           <p className={cn(LABEL, "opacity-85 tabular-nums")}>{c.count === 0 ? "Coming soon" : `${c.count} ${c.count === 1 ? "piece" : "pieces"}`}</p>
         </div>
       </Link>

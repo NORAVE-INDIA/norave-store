@@ -11,7 +11,7 @@ import { LABEL } from "../look";
 export const V2_RAIL: RailDress = {
   head: "container-page mb-6 flex flex-col gap-2 md:mb-10",
   eyebrow: cn(LABEL, "text-muted-foreground"),
-  heading: "text-[clamp(1.75rem,3.2vw,2.75rem)] font-display leading-none text-balance text-foreground",
+  heading: "text-[clamp(1.75rem,3.2vw,2.75rem)] font-luxe font-light leading-none text-balance text-foreground",
   dot: "bg-highlight-fill",
 };
 

@@ -85,8 +85,8 @@ export function v2CSS(accent: Accent): string {
     `:root${V2},:root[data-theme="light"]${V2}{color-scheme:light;${light}}` +
     `:root[data-theme="dark"]${V2}{color-scheme:dark;${dark}}` +
     `@media (prefers-color-scheme: dark){:root:not([data-theme])${V2}{color-scheme:dark;${dark}}}` +
-    // Everything in the two theme fonts: the third, headline font (reading pages, pages not yet redrawn) takes the display one.
-    `:root${V2}{--radius-card-v2:22px;--radius-inner-v2:16px;--lift:0 18px 40px -20px rgb(0 0 0 / 0.45);--font-headline:var(--font-display)}` +
+    // Headlines keep today's store's headline font (owner, 8 Dec 2026), so the house reads the same in both stores.
+    `:root${V2}{--radius-card-v2:22px;--radius-inner-v2:16px;--lift:0 18px 40px -20px rgb(0 0 0 / 0.45)}` +
     `@media (min-width: 768px){:root${V2}{--radius-card-v2:28px}}`
   );
 }

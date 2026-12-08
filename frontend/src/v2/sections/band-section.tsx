@@ -11,7 +11,7 @@ export function BandSection({ products }: { products: ProductCard[] }) {
         <Ticker
           items={products.map((p) => p.name)}
           className="border-0 [mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)]"
-          itemClassName="font-display text-xl font-normal text-foreground sm:text-2xl"
+          itemClassName="font-luxe text-xl font-normal text-foreground sm:text-2xl"
         />
       </div>
     </div>

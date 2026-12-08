@@ -25,7 +25,7 @@ describe("the new store's word sections", () => {
     render(<TextSection section={TEXT} />);
     const big = screen.getByRole("heading", { level: 1 });
     const small = screen.getByRole("heading", { level: 2 });
-    expect(big).toHaveClass("text-[clamp(2.25rem,5vw,4.5rem)]", "leading-[0.98]");
+    expect(big).toHaveClass("text-[clamp(2.5rem,5.6vw,5.25rem)]", "leading-[0.98]");
     expect(small).toHaveClass("text-[clamp(1.9rem,3.6vw,3rem)]", "leading-[0.98]");
   });
 

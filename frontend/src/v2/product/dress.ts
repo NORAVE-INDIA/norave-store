@@ -15,7 +15,7 @@ import { V2ProductPurchase } from "./purchase";
  */
 export const V2_PRODUCT: ProductDress = {
   layout: "container-page grid gap-6 pt-4 pb-8 md:pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-14 lg:pt-10",
-  title: "font-display text-[clamp(2rem,5vw,3.25rem)] leading-[1.02] text-balance text-foreground",
+  title: "font-luxe font-light text-[clamp(2rem,5vw,3.25rem)] leading-[1.02] text-balance text-foreground",
   ornament: false,
   Gallery: V2Gallery,
   Purchase: V2ProductPurchase,
