@@ -45,7 +45,8 @@ var (
 	ErrMailBusy = fmt.Errorf("%w: resend asked to slow down", ErrMailFailed)
 	// ErrMailQuota: the day's or month's emails are used up (429 daily_quota_exceeded or monthly_quota_exceeded).
 	ErrMailQuota = fmt.Errorf("%w: resend's emails for the day are used up", ErrMailFailed)
-	// ErrMailDown: Resend had a problem of its own (5xx) and took nothing; try again later.
+	// ErrMailDown: Resend had a problem of its own (5xx), or the key or domain was refused (401, 403); it took
+	// nothing, so try again later.
 	ErrMailDown = fmt.Errorf("%w: resend is having trouble", ErrMailFailed)
 	// ErrMailRefused: Resend refused this email (any other 4xx, for example a bad address); trying again will not help.
 	ErrMailRefused = fmt.Errorf("%w: resend refused the email", ErrMailFailed)
@@ -170,7 +171,8 @@ func (r Resend) Send(ctx context.Context, m Mail) error {
 		return ErrMailQuota
 	case res.StatusCode == http.StatusTooManyRequests:
 		return ErrMailBusy
-	case res.StatusCode >= 500:
+	// 401 and 403 are the key or the sending domain, not this email: nothing goes until they are fixed.
+	case res.StatusCode >= 500, res.StatusCode == http.StatusUnauthorized, res.StatusCode == http.StatusForbidden:
 		return fmt.Errorf("%w: answered %d", ErrMailDown, res.StatusCode)
 	case res.StatusCode >= 300:
 		return fmt.Errorf("%w: answered %d", ErrMailRefused, res.StatusCode)

@@ -155,6 +155,9 @@ SET subject = EXCLUDED.subject, body = EXCLUDED.body, button_label = EXCLUDED.bu
     button_path = EXCLUDED.button_path, send_after = EXCLUDED.send_after
 WHERE NOT EXISTS (SELECT 1 FROM commerce.message_sends s WHERE s.email_id = EXCLUDED.id AND s.status <> 'queued')
   AND commerce.campaign_emails.called_off_at IS NULL
+  AND (commerce.campaign_emails.subject, commerce.campaign_emails.body, commerce.campaign_emails.button_label,
+       commerce.campaign_emails.button_path, commerce.campaign_emails.send_after)
+      IS DISTINCT FROM (EXCLUDED.subject, EXCLUDED.body, EXCLUDED.button_label, EXCLUDED.button_path, EXCLUDED.send_after)
 `
 
 type PutCampaignEmailParams struct {
