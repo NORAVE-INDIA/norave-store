@@ -93,9 +93,10 @@ function Piece({ piece, marked, onMark, corners, label }: PieceProps & { corners
  * The runway lookbook: the chosen look stands in the middle and the next one appears in its place on a swipe, the
  * arrows or the arrow keys, while the look just passed stays a little to the left, blurred. The pieces worn in the
  * active look sit beside it with their prices; pointing at a piece opens its pin on the model and pointing at a
- * pin marks the piece. Nothing shows when there are no looks.
+ * pin marks the piece. Nothing shows when there are no looks. `lead`: the runway opens the page, so the first look's
+ * photo is the largest thing on screen and loads at once.
  */
-export function Lookbook({ looks, name, heading, dress = TODAY }: { looks: Look[]; name: string; heading?: string; dress?: LookbookDress }) {
+export function Lookbook({ looks, name, heading, dress = TODAY, lead = false }: { looks: Look[]; name: string; heading?: string; dress?: LookbookDress; lead?: boolean }) {
   const [active, setActive] = useState(0);
   // The one pin card that is open, if any.
   const [pin, setPin] = useState<string | null>(null);
@@ -188,7 +189,7 @@ export function Lookbook({ looks, name, heading, dress = TODAY }: { looks: Look[
                         go(i);
                       }}
                     >
-                      <ProductImage image={{ ...look.image, alt: offset === 0 ? look.image.alt || `${name}, look ${i + 1}` : "" }} sizes={STAGE_SIZES} className="size-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.18)]" />
+                      <ProductImage image={{ ...look.image, alt: offset === 0 ? look.image.alt || `${name}, look ${i + 1}` : "" }} sizes={STAGE_SIZES} priority={lead && i === 0} className="size-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.18)]" />
                       {offset === 0 ? <span aria-hidden className="pointer-events-auto absolute inset-y-0 right-[30%] left-[30%]" /> : null}
                       {offset === 0
                         ? look.pieces.map((p, n) => {

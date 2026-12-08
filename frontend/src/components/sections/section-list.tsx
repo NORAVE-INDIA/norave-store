@@ -100,7 +100,7 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
           case "tiles":
             return <draw.tiles key={key} section={s} collections={collections} />;
           case "lookbook":
-            return <draw.lookbook key={key} section={s} looks={looks} />;
+            return <draw.lookbook key={key} section={s} looks={looks} lead={i === places.lookbook} />;
           case "signup":
             return <SignupSection key={key} section={s} page={page} notify={notify} />;
           case "document":

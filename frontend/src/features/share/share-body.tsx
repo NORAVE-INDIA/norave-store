@@ -90,7 +90,7 @@ async function ShareBody({ params, searchParams, collection: collectionDress, lo
     return (
       <>
         {looks.length > 0 ? (
-          <Lookbook looks={looks} name={site.state === "ready" ? site.site.brand.name : ""} dress={lookbook} />
+          <Lookbook looks={looks} name={site.state === "ready" ? site.site.brand.name : ""} dress={lookbook} lead />
         ) : (
           <Note title="The lookbook is being made">
             <p className="text-sm text-muted-foreground">New looks are on their way. Please look again soon.</p>
