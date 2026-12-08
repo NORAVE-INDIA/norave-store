@@ -128,6 +128,8 @@ const DEMO_HOME = "/renovation/index.html";
 const OWN_PATHS = /^\/(_next|api|media)\/|\.[a-z0-9]+$/i;
 /** Sign in's own pages, whose ?code= belongs to Google. */
 const SIGN_IN_PATHS = /^\/auth\//;
+/** Pages that stand outside both store frames, so they answer the same whichever store a visitor sees (an email's unsubscribe link). */
+const STANDALONE_PATHS = /^\/unsubscribe\//;
 
 /**
  * Origin lock: the website only answers requests that came through our
@@ -199,7 +201,7 @@ export async function proxy(request: NextRequest) {
   const shopper = isPrefetch(request.headers) ? {} : shopperHeaders(request.headers);
   const path = request.nextUrl.pathname;
   if (!read) return NextResponse.next();
-  const sees = async () => !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && (await showsV2(request, shopper));
+  const sees = async () => !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && !STANDALONE_PATHS.test(path) && (await showsV2(request, shopper));
   // A missing page answers the real 404 page, in the new store's frame for a visitor who sees the new store.
   if (await isMissingPage(path, (p) => askApi(p, shopper))) return serve(request, new URL(MISSING_PATH, request.url), await sees());
   if (await sees()) {

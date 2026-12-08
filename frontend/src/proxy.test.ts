@@ -237,9 +237,9 @@ describe("proxy and the store design switch (Phase 19a)", () => {
     expect(rewrite(await visit("/shop"))).toBeNull();
   });
 
-  it("files, the API routes, sign in and the preview never move", async () => {
+  it("files, the API routes, sign in, the preview and an email's unsubscribe link never move", async () => {
     api("everyone");
-    for (const path of ["/api/bag", "/media/a.jpg", "/robots.txt", "/feeds/google.xml", "/auth/google", "/preview?t=x"]) {
+    for (const path of ["/api/bag", "/media/a.jpg", "/robots.txt", "/feeds/google.xml", "/auth/google", "/preview?t=x", `/unsubscribe/${"a".repeat(43)}`]) {
       expect(rewrite(await visit(path)), path).toBeNull();
     }
   });
