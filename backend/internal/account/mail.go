@@ -38,9 +38,18 @@ var ErrMailOff = errors.New("email sending is not set up")
 // ErrMailFailed means the email could not be sent just now. The log says why; the shopper is asked to try again.
 var ErrMailFailed = errors.New("email could not be sent")
 
-// ErrMailBusy means Resend asked us to slow down or the day's emails are used up (it answered 429). Campaign
-// emails stop until later; it wraps ErrMailFailed, so every other caller treats it as a failed send.
-var ErrMailBusy = fmt.Errorf("%w: resend is busy or the day's emails are used up", ErrMailFailed)
+// How Resend said no, for campaign emails, which wait or stop by it. Each wraps ErrMailFailed, so every other caller
+// treats them as a failed send.
+var (
+	// ErrMailBusy: too many emails a second (429 rate_limit_exceeded); try again in a moment.
+	ErrMailBusy = fmt.Errorf("%w: resend asked to slow down", ErrMailFailed)
+	// ErrMailQuota: the day's or month's emails are used up (429 daily_quota_exceeded or monthly_quota_exceeded).
+	ErrMailQuota = fmt.Errorf("%w: resend's emails for the day are used up", ErrMailFailed)
+	// ErrMailDown: Resend had a problem of its own (5xx) and took nothing; try again later.
+	ErrMailDown = fmt.Errorf("%w: resend is having trouble", ErrMailFailed)
+	// ErrMailRefused: Resend refused this email (any other 4xx, for example a bad address); trying again will not help.
+	ErrMailRefused = fmt.Errorf("%w: resend refused the email", ErrMailFailed)
+)
 
 // Mail is one email to one person, with files attached when there are any (the invoice on the On its way email).
 type Mail struct {
@@ -155,12 +164,16 @@ func (r Resend) Send(ctx context.Context, m Mail) error {
 		return fmt.Errorf("%w: resend: %w", ErrMailFailed, err)
 	}
 	defer func() { _ = res.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4<<10))
-	if res.StatusCode == http.StatusTooManyRequests {
+	reply, _ := io.ReadAll(io.LimitReader(res.Body, 4<<10))
+	switch {
+	case res.StatusCode == http.StatusTooManyRequests && bytes.Contains(reply, []byte("quota_exceeded")):
+		return ErrMailQuota
+	case res.StatusCode == http.StatusTooManyRequests:
 		return ErrMailBusy
-	}
-	if res.StatusCode >= 300 {
-		return fmt.Errorf("%w: resend answered %d", ErrMailFailed, res.StatusCode)
+	case res.StatusCode >= 500:
+		return fmt.Errorf("%w: answered %d", ErrMailDown, res.StatusCode)
+	case res.StatusCode >= 300:
+		return fmt.Errorf("%w: answered %d", ErrMailRefused, res.StatusCode)
 	}
 	return nil
 }

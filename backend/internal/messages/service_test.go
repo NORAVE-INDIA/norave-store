@@ -1,6 +1,9 @@
 package messages
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
@@ -54,7 +58,6 @@ func TestQuietHoursAndMorning(t *testing.T) {
 }
 
 func TestVerdict(t *testing.T) {
-	team := &Service{Team: map[string]bool{"team@example.com": true}}
 	all := &Service{Everyone: true}
 	ok := dbq.SendFactsRow{Channel: "offers", Email: "Team@Example.com", OffersOk: true}
 	with := func(f func(*dbq.SendFactsRow)) dbq.SendFactsRow { r := ok; f(&r); return r }
@@ -64,8 +67,6 @@ func TestVerdict(t *testing.T) {
 		row  dbq.SendFactsRow
 		want string
 	}{
-		{"team address in a team run", team, ok, verdictSend},
-		{"shopper in a team run", team, with(func(r *dbq.SendFactsRow) { r.Email = "asha@example.com" }), "test_run"},
 		{"shopper in production", all, with(func(r *dbq.SendFactsRow) { r.Email = "asha@example.com" }), verdictSend},
 		{"called off", all, with(func(r *dbq.SendFactsRow) { r.CalledOff = true }), "called_off"},
 		{"anonymised", all, with(func(r *dbq.SendFactsRow) { r.Anonymised = true }), "cannot_email"},
@@ -83,6 +84,31 @@ func TestVerdict(t *testing.T) {
 	for _, c := range cases {
 		if got := c.s.verdict(c.row); got != c.want {
 			t.Errorf("%s: verdict %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestAfterSend(t *testing.T) {
+	now := at("2026-12-08 12:00")
+	cases := []struct {
+		err                  error
+		status, reason, stop string
+		later                time.Time
+	}{
+		{nil, "sent", "", "", time.Time{}},
+		{account.ErrMailOff, "queued", "", "not_set_up", now.Add(time.Hour)},
+		{account.ErrMailQuota, "queued", "", "day_used_up", at("2026-12-09 09:00")},
+		{account.ErrMailBusy, "queued", "", "slow_down", now.Add(time.Minute)},
+		{fmt.Errorf("%w: answered 502", account.ErrMailDown), "queued", "", "sender_down", now.Add(30 * time.Minute)},
+		{fmt.Errorf("%w: answered 422", account.ErrMailRefused), "failed", "refused", "", time.Time{}},
+		// No clear answer: it may have arrived, so it is never sent again.
+		{fmt.Errorf("%w: resend: %w", account.ErrMailFailed, context.DeadlineExceeded), "unknown", "no_answer", "", time.Time{}},
+		{errors.New("smtp: connection reset"), "unknown", "no_answer", "", time.Time{}},
+	}
+	for _, c := range cases {
+		status, reason, later, stop := afterSend(c.err, now)
+		if status != c.status || reason != c.reason || stop != c.stop || !later.Equal(c.later) {
+			t.Errorf("%v: %s/%s until %v stop %q", c.err, status, reason, later, stop)
 		}
 	}
 }

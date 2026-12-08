@@ -16,8 +16,10 @@ import (
 // runBudget keeps one run inside Mission Control's wait for an answer; its worker calls again while More is true.
 const runBudget = 3500 * time.Millisecond
 
-// unsubPerMin is the per address limit on the unsubscribe routes, so tokens cannot be guessed by trying many.
-const unsubPerMin = 20
+// unsubPerMin is the limit for one unsubscribe link. It is per link, not per network: mail apps send one click
+// unsubscribes from a few shared addresses, and a link cannot be guessed (32 random bytes). The store's general
+// limit per network still applies.
+const unsubPerMin = 10
 
 // tokenPattern is the shape of an unsubscribe token (32 random bytes, base64url).
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
@@ -34,8 +36,9 @@ func InternalRoutes(r chi.Router, h *Handler) { r.Post("/messages/run", h.run) }
 // Routes registers the unsubscribe link under /v1: GET says what it is for, POST (the page's button, or a mail
 // app's one click under RFC 8058) turns it off.
 func Routes(r chi.Router, h *Handler) {
-	r.With(httpapi.RateLimit(unsubPerMin)).Get("/unsubscribe/{token}", h.info)
-	r.With(httpapi.RateLimit(unsubPerMin)).Post("/unsubscribe/{token}", h.unsubscribe)
+	perLink := httpapi.RateLimitBy(unsubPerMin, func(r *http.Request) string { return r.URL.Path })
+	r.With(perLink).Get("/unsubscribe/{token}", h.info)
+	r.With(perLink).Post("/unsubscribe/{token}", h.unsubscribe)
 }
 
 func (h *Handler) run(w http.ResponseWriter, r *http.Request) {

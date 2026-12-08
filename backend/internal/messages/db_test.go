@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
@@ -61,9 +62,8 @@ func newMsgRig(t *testing.T) *msgRig {
 	noon := dayStart(real).Add(12 * time.Hour)
 	out := &sent{}
 	r := &msgRig{pool: pool, out: out, svc: &Service{Pool: pool, Send: out.send, StoreURL: "https://norave.in",
-		Team: map[string]bool{"test-msg-a@example.com": true, "test-msg-b@example.com": true, "test-msg-c@example.com": true,
-			"test-msg-e@example.com": true},
-		Now: func() time.Time { return noon.Add(time.Since(real)) }}}
+		Team: []string{"test-msg-a@example.com", "test-msg-b@example.com", "test-msg-c@example.com", "test-msg-e@example.com"},
+		Now:  func() time.Time { return noon.Add(time.Since(real)) }}}
 	r.wipe()
 	t.Cleanup(r.wipe)
 	var other int
@@ -125,7 +125,7 @@ func TestCampaignSendAndUnsubscribe(t *testing.T) {
 	a := r.person(t, "a", true, false)  // said yes, on the team list: gets it
 	b := r.person(t, "b", false, false) // said no
 	c := r.person(t, "c", true, true)   // anonymised
-	d := r.person(t, "d", true, false)  // said yes, but a shopper in a team run
+	d := r.person(t, "d", true, false)  // said yes, but a shopper in a team run: left waiting, untouched
 	e1 := r.email(t, a, b, c, d)
 
 	// A repeat of the same email queues nobody twice.
@@ -136,7 +136,7 @@ func TestCampaignSendAndUnsubscribe(t *testing.T) {
 	}
 
 	res, err := r.svc.Run(ctx, 20*time.Second)
-	if err != nil || res.Sent != 1 || res.Skipped != 3 || res.More {
+	if err != nil || res.Sent != 1 || res.Skipped != 2 || res.More {
 		t.Fatalf("run: %+v %v", res, err)
 	}
 	if len(r.out.mail) != 1 || r.out.mail[0].To != "test-msg-a@example.com" || r.out.mail[0].Subject != "Hello Test" {
@@ -148,7 +148,7 @@ func TestCampaignSendAndUnsubscribe(t *testing.T) {
 		!strings.Contains(m.HTML, "utm_campaign=test-msg") {
 		t.Fatalf("links: %q\n%s", m.Unsubscribe, m.HTML)
 	}
-	for p, want := range map[string]string{a: "sent/", b: "skipped/said_no", c: "skipped/cannot_email", d: "skipped/test_run"} {
+	for p, want := range map[string]string{a: "sent/", b: "skipped/said_no", c: "skipped/cannot_email", d: "queued/"} {
 		if s, why := r.status(t, e1, p); s+"/"+why != want {
 			t.Errorf("person %s: %s/%s, want %s", p, s, why, want)
 		}
@@ -175,6 +175,20 @@ func TestCampaignSendAndUnsubscribe(t *testing.T) {
 		t.Fatalf("share run: %+v %v", res, err)
 	}
 	r.svc.DailyShare = 0
+
+	// A new time for the email moves the people still waiting for it.
+	later := time.Now().Add(2 * time.Hour).Truncate(time.Second)
+	if _, err := r.svc.Accept(ctx, Email{ID: e3, CampaignID: r.uuid(t), Channel: "offers", Subject: "Hello {first_name}",
+		Body: "The winter batch is open.", Code: "test-msg", SendAfter: later}); err != nil {
+		t.Fatal(err)
+	}
+	var moved time.Time
+	if err := r.pool.QueryRow(ctx, `SELECT not_before FROM commerce.message_sends WHERE email_id = $1`, e3).Scan(&moved); err != nil {
+		t.Fatal(err)
+	}
+	if !moved.Equal(later) {
+		t.Fatalf("waiting row kept %v, want %v", moved, later)
+	}
 
 	// Called off: what was still waiting is skipped at once, and a run sends nothing of it.
 	if _, err := r.svc.Accept(ctx, Email{ID: e3, CallOff: true}); err != nil {
@@ -205,6 +219,26 @@ func TestCampaignSendAndUnsubscribe(t *testing.T) {
 	}
 	if offers || noes != 1 {
 		t.Fatalf("after unsubscribe: offers %v, recorded noes %d", offers, noes)
+	}
+	// Said yes again on the account page, then used the old link: it means no now, and is recorded again. (The
+	// store's own login may not change a choice by hand, so the schema owner's login stands in for the account page.)
+	owner, err := pgx.Connect(ctx, os.Getenv("MIGRATION_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect as the schema owner: %v", err)
+	}
+	defer func() { _ = owner.Close(ctx) }()
+	if _, err := owner.Exec(ctx, `UPDATE commerce.customers SET offers_ok = true WHERE id = $1`, a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.Unsubscribe(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.pool.QueryRow(ctx, `SELECT c.offers_ok, (SELECT count(*) FROM commerce.consents k WHERE k.customer_id = c.id
+		AND k.channel = 'offers' AND NOT k.yes AND k.place = 'email') FROM commerce.customers c WHERE c.id = $1`, a).Scan(&offers, &noes); err != nil {
+		t.Fatal(err)
+	}
+	if offers || noes != 2 {
+		t.Fatalf("old link after a new yes: offers %v, recorded noes %d", offers, noes)
 	}
 	if _, err := r.svc.UnsubscribeInfo(ctx, strings.Repeat("A", 43)); !errors.Is(err, ErrNoLink) {
 		t.Fatalf("unknown link: %v", err)

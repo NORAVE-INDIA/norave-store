@@ -126,12 +126,8 @@ func run() error {
 			return id, err
 		}
 		bags.Who, joiner.Who = who, who
-		team := map[string]bool{}
-		for _, a := range cfg.MarketingTeam {
-			team[a] = true
-		}
 		mailings = &messages.Service{Pool: pool, Send: accounts.SendMail, StoreURL: cfg.PublicBaseURL,
-			Everyone: cfg.MarketingSend == config.MarketingEveryone, Team: team}
+			Everyone: cfg.MarketingSend == config.MarketingEveryone, Team: cfg.MarketingTeam}
 		// The store's own test checkout lets a shopper mark an order paid without money, so it never runs on
 		// production: there, checkout needs Razorpay or it refuses.
 		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}, HashToken: account.HashToken,
