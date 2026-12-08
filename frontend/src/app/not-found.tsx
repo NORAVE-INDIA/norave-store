@@ -7,6 +7,7 @@ import { ShellSkeleton } from "@/components/layout/shell-skeleton";
 import { SiteShell } from "@/components/layout/site-shell";
 import { env } from "@/lib/env";
 import { isV2Marked, V2_MARK_HEADER } from "@/lib/origin-lock";
+import { TeamBar } from "@/v2/team-bar";
 
 export const metadata: Metadata = { title: "Page not found", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
