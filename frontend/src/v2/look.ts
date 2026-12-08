@@ -18,3 +18,11 @@ export const V2_INK = "[--ink:var(--foreground)]";
 
 /** The label: semibold, small, spaced capitals in the body font. */
 export const LABEL = "text-[0.66rem] font-semibold tracking-[0.16em] uppercase";
+
+/**
+ * Is this the new store's page? For a part drawn by the same code in both stores, read in the browser only. It asks
+ * the whole page, as the v2 variant in globals.css does, so a part outside the marked frame still answers the same.
+ */
+export function inV2Store(): boolean {
+  return typeof document !== "undefined" && document.querySelector('[data-store="v2"]') !== null;
+}

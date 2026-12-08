@@ -3,6 +3,8 @@
 import { useInView, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
+import { inV2Store } from "@/v2/look";
+
 /**
  * When an entrance has not played yet. Used by the headline rise and the photo wipe.
  *
@@ -17,14 +19,18 @@ export function useEnter<T extends HTMLElement>(immediate = false) {
   const reduced = useReducedMotion() ?? false;
   const [armed, setArmed] = useState(immediate);
   const [ready, setReady] = useState(false);
-  const still = reduced && ready;
+  // The new store has no entrances at all (STORE-V2-PLAN section 3), so there it takes the still path too.
+  const [v2, setV2] = useState(false);
+  const still = (reduced || v2) && ready;
   const seen = useInView(ref, { once: true, margin: "0px 0px -8% 0px" });
 
   useEffect(() => {
     // One frame after the page has taken over, so nothing flashes and nothing is set while the effect runs.
     const frame = requestAnimationFrame(() => {
       const el = ref.current;
-      if (el && !immediate && el.getBoundingClientRect().top > window.innerHeight * 0.95) setArmed(true);
+      const inV2 = inV2Store();
+      if (el && !immediate && !inV2 && el.getBoundingClientRect().top > window.innerHeight * 0.95) setArmed(true);
+      setV2(inV2);
       setReady(true);
     });
     return () => cancelAnimationFrame(frame);

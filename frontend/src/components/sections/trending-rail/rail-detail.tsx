@@ -13,6 +13,7 @@ import type { TrendingItem } from "@/lib/api/trending";
 import { stockLabel, stockToShow } from "@/features/products/stock-label";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 import { QuickPieceSkeleton } from "@/v2/kit/quick-piece-skeleton";
+import { inV2Store } from "@/v2/look";
 import { duration, ease } from "@/v2/motion";
 
 // The piece's story and purchase block (with the Markdown they need) load when a piece is opened, never with the page.
@@ -21,11 +22,6 @@ const QuickPiece = dynamic(() => import("@/v2/kit/quick-piece").then((m) => m.Qu
 type Props = { item: TrendingItem | null; index: number; total: number; side: "right" | "bottom"; onClose: () => void;
   /** Where focus goes back to when the piece is put back: the rail. */
   returnFocus: React.RefObject<HTMLElement | null> };
-
-/** Is this the new store's page? The rail is drawn by the same section in both stores, so the frame's mark says. */
-function inV2Store(): boolean {
-  return typeof document !== "undefined" && document.querySelector('[data-store="v2"]') !== null;
-}
 
 /** The new store's opening (19d): the photo settles from a slight zoom while the words rise in one after another. */
 const PHOTO = { hidden: { opacity: 0, scale: 1.04 }, shown: { opacity: 1, scale: 1, transition: { duration: 0.45, ease: ease.out } } };
