@@ -53,6 +53,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
   // Once sent, the card takes the focus itself: handed to the sheet, it would move on to the card's first button.
   const afterClose = () => {
     if (!sent.current) return true;
+    sent.current = false;
     focusState()?.focus();
     return false;
   };
