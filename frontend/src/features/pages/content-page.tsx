@@ -8,12 +8,13 @@ import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { sectionPlaces } from "@/lib/sections/places";
+import { V2_DRAW } from "@/v2/sections/draw";
 
 /**
- * A page built in Mission Control, for today's store and the new one. The new store passes `rail` false: its trending
- * rail is on the home page only (owner, 8 Dec 2026).
+ * A page built in Mission Control, for today's store and the new one. The new store (`v2`) draws its own sections and
+ * leaves the trending rail out: its rail is on the home page only (owner, 8 Dec 2026).
  */
-export async function contentPage(slug: string, rail: boolean) {
+export async function contentPage(slug: string, v2: boolean) {
   const [result, site] = await Promise.all([loadPage(slug), loadSite()]);
   // A hidden or unknown page is a real 404 with the header and footer (the proxy answers the status first).
   if (result.state === "missing") notFound();
@@ -27,12 +28,12 @@ export async function contentPage(slug: string, rail: boolean) {
     );
   }
   const { page } = result;
-  const sections = rail ? page.sections : page.sections.filter((s) => s.type !== "trending");
+  const sections = v2 ? page.sections.filter((s) => s.type !== "trending") : page.sections;
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: page.title, path: `/pages/${page.slug}` }], env.NEXT_PUBLIC_SITE_URL)} />
       {sectionPlaces(sections).title === -1 ? <h1 className="sr-only">{page.title}</h1> : null}
-      <SectionList sections={sections} page={page.slug} notify={site.state === "ready" ? site.site.notify : undefined} />
+      <SectionList sections={sections} page={page.slug} notify={site.state === "ready" ? site.site.notify : undefined} draw={v2 ? V2_DRAW : undefined} />
     </>
   );
 }

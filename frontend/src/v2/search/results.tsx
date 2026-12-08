@@ -10,7 +10,7 @@ import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
-import { LABEL } from "../look";
+import { LABEL, PILL } from "../look";
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const LIST = "list-none divide-y divide-border overflow-hidden rounded-card bg-card";
@@ -105,7 +105,7 @@ export function Results({ search, query, onOpen, onSeeAll }: ResultsProps) {
         <button
           type="button"
           onClick={onSeeAll}
-          className="inline-flex min-h-12 items-center gap-2 self-start rounded-full bg-foreground px-6 text-sm font-medium text-background transition-transform duration-120 ease-snap active:scale-[0.97]"
+          className={cn(PILL, "self-start")}
         >
           See all {pieces(result.total)}
           <ArrowRight aria-hidden strokeWidth={1.5} className="size-4" />

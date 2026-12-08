@@ -34,6 +34,10 @@ export async function featuredCards(sections: Section[], products: ProductCard[]
   return known;
 }
 
+/** The section renderers that differ between today's store and the new one; the new store passes its own (19d2). */
+export type SectionDraw = { hero: typeof HeroSection; photo: typeof PhotoSection; text: typeof TextSection };
+const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextSection };
+
 /**
  * The sections of a page, in the order Mission Control set. Products and the trending rail are loaded only when a
  * section shows them. The page keeps to one 3D hat and one trending rail, the first of each, so two heavy scenes
@@ -43,7 +47,7 @@ export async function featuredCards(sections: Section[], products: ProductCard[]
  * that range of the whole list (the new store draws its opening itself), so headings, the one hat and the shop grid
  * still follow the whole page. The loaders are cached, so two lists on one page fetch each thing once.
  */
-export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, from = 0, to = Infinity }: { sections: Section[]; page: string; notify?: NotifyWords; from?: number; to?: number }) {
+export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, from = 0, to = Infinity, draw = TODAY }: { sections: Section[]; page: string; notify?: NotifyWords; from?: number; to?: number; draw?: SectionDraw }) {
   if (from >= Math.min(to, sections.length)) return null;
   const needs = sectionNeeds(sections);
   const [products, trending, looks, collections] = await Promise.all([
@@ -66,9 +70,9 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
         const key = `${s.id}-${i}`;
         switch (s.type) {
           case "hero":
-            return <HeroSection key={key} section={s} level={level(i)} hat={i === places.hat} first={i === places.hero} />;
+            return <draw.hero key={key} section={s} level={level(i)} hat={i === places.hat} first={i === places.hero} />;
           case "photo":
-            return <PhotoSection key={key} section={s} priority={i === places.priorityPhoto} />;
+            return <draw.photo key={key} section={s} priority={i === places.priorityPhoto} />;
           case "band":
             return <BandSection key={key} products={products} />;
           case "featured":
@@ -78,7 +82,7 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
           case "trending":
             return i === places.rail ? <TrendingSection key={key} trending={trending} /> : null;
           case "text":
-            return <TextSection key={key} section={s} level={level(i)} />;
+            return <draw.text key={key} section={s} level={level(i)} />;
           case "tiles":
             return <TilesSection key={key} section={s} collections={collections} />;
           case "lookbook":

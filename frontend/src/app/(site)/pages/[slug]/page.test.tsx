@@ -102,7 +102,7 @@ describe("content page", () => {
     const rail = { id: "r", type: "trending" };
     loadPage.mockResolvedValue({ state: "ready", page: { ...page, sections: [...page.sections, rail] } });
     const sectionsOf = (out: unknown) => (out as { props: { children: { props: { sections: unknown[] } }[] } }).props.children[2].props.sections;
-    expect(sectionsOf(await contentPage("our-story", true))).toContainEqual(rail);
-    expect(sectionsOf(await contentPage("our-story", false))).toEqual(page.sections);
+    expect(sectionsOf(await contentPage("our-story", false))).toContainEqual(rail);
+    expect(sectionsOf(await contentPage("our-story", true))).toEqual(page.sections);
   });
 });
