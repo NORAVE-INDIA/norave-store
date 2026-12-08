@@ -32,13 +32,21 @@ const claimNextSend = `-- name: ClaimNextSend :one
 UPDATE commerce.message_sends s SET status = 'sending', claimed_at = now(), unsub_hash = $1
 WHERE s.id = (
     SELECT q.id FROM commerce.message_sends q
+    JOIN commerce.customers c ON c.id = q.customer_id
     WHERE q.status = 'queued' AND q.not_before <= now()
+      AND ($2::boolean OR lower(c.email::text) = ANY ($3::text[]))
     ORDER BY q.not_before, q.joined_at
     LIMIT 1
-    FOR UPDATE SKIP LOCKED
+    FOR UPDATE OF q SKIP LOCKED
 )
 RETURNING s.id, s.email_id, s.customer_id
 `
+
+type ClaimNextSendParams struct {
+	UnsubHash []byte   `json:"unsub_hash"`
+	Everyone  bool     `json:"everyone"`
+	Team      []string `json:"team"`
+}
 
 type ClaimNextSendRow struct {
 	ID         pgtype.UUID `json:"id"`
@@ -47,20 +55,22 @@ type ClaimNextSendRow struct {
 }
 
 // Takes the next email that is due and marks it sending, so no other run can take it: the earliest due, then the
-// earliest joiner. A row another run holds is passed over.
-func (q *Queries) ClaimNextSend(ctx context.Context, unsubHash []byte) (ClaimNextSendRow, error) {
-	row := q.db.QueryRow(ctx, claimNextSend, unsubHash)
+// earliest joiner. A row another run holds is passed over. A team run (everyone false) takes only the team's
+// addresses and leaves everyone else's waiting, untouched.
+func (q *Queries) ClaimNextSend(ctx context.Context, arg ClaimNextSendParams) (ClaimNextSendRow, error) {
+	row := q.db.QueryRow(ctx, claimNextSend, arg.UnsubHash, arg.Everyone, arg.Team)
 	var i ClaimNextSendRow
 	err := row.Scan(&i.ID, &i.EmailID, &i.CustomerID)
 	return i, err
 }
 
 const endStuckSends = `-- name: EndStuckSends :execrows
-UPDATE commerce.message_sends SET status = 'unknown', reason = 'stopped_mid_send', unsub_hash = NULL
+UPDATE commerce.message_sends SET status = 'unknown', reason = 'stopped_mid_send'
 WHERE status = 'sending' AND claimed_at < now() - interval '15 minutes'
 `
 
-// Emails claimed long ago and never finished (the server stopped mid send): marked unknown, never sent again.
+// Emails claimed long ago and never finished (the server stopped mid send): marked unknown, never sent again. They
+// may have arrived, so they keep their unsubscribe link.
 func (q *Queries) EndStuckSends(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, endStuckSends)
 	if err != nil {
@@ -74,7 +84,7 @@ UPDATE commerce.message_sends
 SET status = $1::text, reason = $2::text,
     sent_at = CASE WHEN $1::text = 'sent' THEN now() ELSE sent_at END,
     not_before = coalesce($3::timestamptz, not_before),
-    unsub_hash = CASE WHEN $1::text = 'sent' THEN unsub_hash ELSE NULL END,
+    unsub_hash = CASE WHEN $1::text IN ('sent', 'unknown') THEN unsub_hash ELSE NULL END,
     claimed_at = CASE WHEN $1::text = 'queued' THEN NULL ELSE claimed_at END
 WHERE id = $4 AND status = 'sending'
 `
@@ -87,7 +97,7 @@ type FinishSendParams struct {
 }
 
 // The outcome of a claimed email: sent, failed or skipped (with why), or back in the queue (status queued) for a
-// later time. Only a sent email keeps its unsubscribe token.
+// later time. Only an email that went, or may have, keeps its unsubscribe token.
 func (q *Queries) FinishSend(ctx context.Context, arg FinishSendParams) error {
 	_, err := q.db.Exec(ctx, finishSend,
 		arg.Status,
@@ -113,12 +123,21 @@ func (q *Queries) HoldDue(ctx context.Context, until pgtype.Timestamptz) (int64,
 }
 
 const moreDue = `-- name: MoreDue :one
-SELECT EXISTS (SELECT 1 FROM commerce.message_sends WHERE status = 'queued' AND not_before <= now())::boolean
+SELECT EXISTS (
+    SELECT 1 FROM commerce.message_sends q JOIN commerce.customers c ON c.id = q.customer_id
+    WHERE q.status = 'queued' AND q.not_before <= now()
+      AND ($1::boolean OR lower(c.email::text) = ANY ($2::text[]))
+)::boolean
 `
 
-// Whether an email is still due now.
-func (q *Queries) MoreDue(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, moreDue)
+type MoreDueParams struct {
+	Everyone bool     `json:"everyone"`
+	Team     []string `json:"team"`
+}
+
+// Whether an email this run may send is still due now (the same rule as ClaimNextSend).
+func (q *Queries) MoreDue(ctx context.Context, arg MoreDueParams) (bool, error) {
+	row := q.db.QueryRow(ctx, moreDue, arg.Everyone, arg.Team)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -208,6 +227,19 @@ func (q *Queries) QueueCampaignPeople(ctx context.Context, arg QueueCampaignPeop
 	return result.RowsAffected(), nil
 }
 
+const rescheduleQueued = `-- name: RescheduleQueued :exec
+UPDATE commerce.message_sends s SET not_before = e.send_after
+FROM commerce.campaign_emails e
+WHERE e.id = $1 AND s.email_id = e.id AND s.status = 'queued'
+`
+
+// An email whose time was changed: the people still waiting for it wait for the new time (every rule is checked
+// again when it comes).
+func (q *Queries) RescheduleQueued(ctx context.Context, emailID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, rescheduleQueued, emailID)
+	return err
+}
+
 const sendFacts = `-- name: SendFacts :one
 SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.subject, e.body, e.button_label,
        e.button_path, e.code, (e.called_off_at IS NOT NULL)::boolean AS called_off,
@@ -217,7 +249,8 @@ SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.sub
        EXISTS (SELECT 1 FROM commerce.list_joins j WHERE j.customer_id = c.id AND j.list_kind = e.list_kind
                AND j.list_id = e.list_id AND (c.contact_ok OR j.told_ok))::boolean AS list_ok,
        EXISTS (SELECT 1 FROM commerce.message_sends o WHERE o.customer_id = c.id AND o.id <> s.id
-               AND o.sent_at >= $1::timestamptz)::boolean AS sent_today
+               AND (o.sent_at >= $1::timestamptz
+                    OR (o.status = 'unknown' AND o.claimed_at >= $1::timestamptz)))::boolean AS sent_today
 FROM commerce.message_sends s
 JOIN commerce.campaign_emails e ON e.id = s.email_id
 JOIN commerce.customers c ON c.id = s.customer_id
@@ -275,10 +308,11 @@ func (q *Queries) SendFacts(ctx context.Context, arg SendFactsParams) (SendFacts
 }
 
 const sentSince = `-- name: SentSince :one
-SELECT count(*)::int FROM commerce.message_sends WHERE sent_at >= $1::timestamptz
+SELECT ((SELECT count(*) FROM commerce.message_sends WHERE sent_at >= $1::timestamptz)
+      + (SELECT count(*) FROM commerce.message_sends WHERE status = 'unknown' AND claimed_at >= $1::timestamptz))::int
 `
 
-// Marketing emails sent since a time (the start of the IST day), for the daily share.
+// Marketing emails sent since a time (the start of the IST day), for the daily share; an unclear one counts.
 func (q *Queries) SentSince(ctx context.Context, since pgtype.Timestamptz) (int32, error) {
 	row := q.db.QueryRow(ctx, sentSince, since)
 	var column_1 int32

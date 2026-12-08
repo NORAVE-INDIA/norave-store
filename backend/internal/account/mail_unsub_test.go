@@ -50,18 +50,19 @@ func TestBuildMessageWritesUnsubscribeHeaders(t *testing.T) {
 
 type statusTrip struct {
 	status int
+	reply  string
 	body   []byte
 }
 
 func (s *statusTrip) RoundTrip(r *http.Request) (*http.Response, error) {
 	s.body, _ = io.ReadAll(r.Body)
-	return &http.Response{StatusCode: s.status, Body: io.NopCloser(strings.NewReader(`{}`)), Header: http.Header{}}, nil
+	return &http.Response{StatusCode: s.status, Body: io.NopCloser(strings.NewReader(s.reply)), Header: http.Header{}}, nil
 }
 
-// Resend gets the headers in its own field, and its 429 (busy, or the day's emails used up) is ErrMailBusy, which
-// is still an ErrMailFailed for the callers that only know that.
-func TestResendUnsubscribeAndBusy(t *testing.T) {
-	trip := &statusTrip{status: 200}
+// Resend gets the headers in its own field, and each way it says no is told apart (campaign emails wait or stop by
+// it), while staying an ErrMailFailed for the callers that only know that.
+func TestResendUnsubscribeAndRefusals(t *testing.T) {
+	trip := &statusTrip{status: 200, reply: `{"id":"x"}`}
 	r := Resend{APIKey: "k", From: "NORAVÉ <news@example.com>", HTTP: &http.Client{Transport: trip}}
 	if err := r.Send(context.Background(), Mail{To: "b@example.com", Subject: "x", Unsubscribe: "https://norave.in/v1/unsubscribe/abc"}); err != nil {
 		t.Fatal(err)
@@ -72,13 +73,22 @@ func TestResendUnsubscribeAndBusy(t *testing.T) {
 	if err := json.Unmarshal(trip.body, &got); err != nil || got.Headers["List-Unsubscribe-Post"] != "List-Unsubscribe=One-Click" {
 		t.Fatalf("headers sent: %s (%v)", trip.body, err)
 	}
-	trip.status = http.StatusTooManyRequests
-	err := r.Send(context.Background(), Mail{To: "b@example.com", Subject: "x"})
-	if !errors.Is(err, ErrMailBusy) || !errors.Is(err, ErrMailFailed) {
-		t.Fatalf("429 gave %v", err)
-	}
-	trip.status = 500
-	if err := r.Send(context.Background(), Mail{To: "b@example.com", Subject: "x"}); errors.Is(err, ErrMailBusy) || !errors.Is(err, ErrMailFailed) {
-		t.Fatalf("500 gave %v", err)
+	for _, c := range []struct {
+		status int
+		reply  string
+		want   error
+	}{
+		{429, `{"statusCode":429,"name":"rate_limit_exceeded","message":"Too many requests"}`, ErrMailBusy},
+		{429, `{"statusCode":429,"name":"daily_quota_exceeded","message":"You have reached your daily email sending quota."}`, ErrMailQuota},
+		{429, `{"statusCode":429,"name":"monthly_quota_exceeded"}`, ErrMailQuota},
+		{500, `{}`, ErrMailDown},
+		{503, ``, ErrMailDown},
+		{422, `{"name":"validation_error"}`, ErrMailRefused},
+	} {
+		trip.status, trip.reply = c.status, c.reply
+		err := r.Send(context.Background(), Mail{To: "b@example.com", Subject: "x"})
+		if !errors.Is(err, c.want) || !errors.Is(err, ErrMailFailed) {
+			t.Errorf("%d %s gave %v, want %v", c.status, c.reply, err, c.want)
+		}
 	}
 }

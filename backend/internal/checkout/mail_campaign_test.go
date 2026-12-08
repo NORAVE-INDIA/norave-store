@@ -11,10 +11,14 @@ func TestTagLink(t *testing.T) {
 		{"/products/hat", "https://norave.in/products/hat?utm_campaign=winter&utm_medium=email&utm_source=email"},
 		{"https://norave.in/shop?size=8", "https://norave.in/shop?size=8&utm_campaign=winter&utm_medium=email&utm_source=email"},
 		{"https://NORAVE.in/", "https://NORAVE.in/?utm_campaign=winter&utm_medium=email&utm_source=email"},
-		// Other sites and odd links stay exactly as typed.
+		// Other https sites and mail links stay as typed.
 		{"https://instagram.com/norave.india", "https://instagram.com/norave.india"},
-		{"//evil.example/x", "//evil.example/x"},
 		{"mailto:norave.india@gmail.com", "mailto:norave.india@gmail.com"},
+		// Anything that could lead somewhere unsafe goes to the store's home instead.
+		{"//evil.example/x", "https://norave.in/?utm_campaign=winter&utm_medium=email&utm_source=email"},
+		{"/\\evil.example/x", "https://norave.in/?utm_campaign=winter&utm_medium=email&utm_source=email"},
+		{"http://evil.example/x", "https://norave.in/?utm_campaign=winter&utm_medium=email&utm_source=email"},
+		{"javascript:alert(1)", "https://norave.in/?utm_campaign=winter&utm_medium=email&utm_source=email"},
 	}
 	for _, c := range cases {
 		if got := tagLink(c.raw, store, "winter"); got != c.want {

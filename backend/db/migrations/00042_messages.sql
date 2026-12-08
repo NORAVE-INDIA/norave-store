@@ -22,7 +22,8 @@ CREATE TABLE commerce.campaign_emails (
     body          text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 5000),
     button_label  text NOT NULL DEFAULT '' CHECK (char_length(button_label) <= 40),
     -- A store path for the one button, like /products/the-ranger; empty means no button.
-    button_path   text NOT NULL DEFAULT '' CHECK (button_path = '' OR (left(button_path, 1) = '/' AND char_length(button_path) <= 300)),
+    -- One leading slash only: //host or /\host would lead to another site.
+    button_path   text NOT NULL DEFAULT '' CHECK (button_path = '' OR (button_path ~ '^/([^/\\]|$)' AND char_length(button_path) <= 300)),
     -- The campaign code its links carry (utm_campaign).
     code          text NOT NULL CHECK (code ~ '^[a-z0-9][a-z0-9-]{0,59}$'),
     send_after    timestamptz NOT NULL DEFAULT now(),
@@ -38,8 +39,9 @@ CREATE TABLE commerce.message_sends (
     customer_id uuid NOT NULL REFERENCES commerce.customers (id) ON DELETE CASCADE,
     -- When the person said yes to what this email is for: the queue sends the earliest joiners first.
     joined_at   timestamptz NOT NULL,
-    -- queued: waiting; sending: claimed, its email going now; sent; failed (the reason says why); skipped (the person
-    -- said no, or may not get it, by the time it was due); unknown (stopped mid send, never sent again).
+    -- queued: waiting; sending: claimed, its email going now; sent; failed (refused, the reason says why); skipped
+    -- (the person said no, or may not get it, by the time it was due); unknown (stopped mid send, or no clear answer
+    -- from the sender: it may have arrived, so it is never sent again, keeps its unsubscribe link and counts as sent).
     status      text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'skipped', 'unknown')),
     reason      text NOT NULL DEFAULT '' CHECK (char_length(reason) <= 40),
     queued_at   timestamptz NOT NULL DEFAULT now(),
@@ -57,8 +59,8 @@ CREATE INDEX message_sends_queue_idx ON commerce.message_sends (not_before, join
 -- One a day per person and the day's count.
 CREATE INDEX message_sends_customer_idx ON commerce.message_sends (customer_id, sent_at DESC) WHERE sent_at IS NOT NULL;
 CREATE INDEX message_sends_sent_idx ON commerce.message_sends (sent_at) WHERE sent_at IS NOT NULL;
--- Rows stopped mid send, found at the start of every run.
-CREATE INDEX message_sends_sending_idx ON commerce.message_sends (claimed_at) WHERE status = 'sending';
+-- Rows stopped mid send, found at the start of every run, and the unclear ones, which count as sent for the day.
+CREATE INDEX message_sends_sending_idx ON commerce.message_sends (claimed_at) WHERE status IN ('sending', 'unknown');
 
 -- An unsubscribe link is a new place a choice is made.
 ALTER TABLE commerce.consents DROP CONSTRAINT consents_place_check;
@@ -73,7 +75,7 @@ GRANT SELECT (id, email_id, customer_id, joined_at, status, reason, queued_at, n
 -- on (offers, every new batch as the account page does it, or that one Notify me list), records the no with the
 -- words shown, and marks the link used. A choice only ever changes through a function like this, which the store
 -- runs as the owner of shoppers' choices (as update_shopper does with a session). The channel, or NULL when no
--- email has that link. Using a link twice changes nothing more.
+-- email has that link. Using a link twice changes nothing more, unless the person said yes again in between.
 GRANT SELECT (id, email_id, customer_id, unsub_hash, unsub_at), UPDATE (unsub_at) ON commerce.message_sends TO order_owner;
 GRANT SELECT (id, channel, list_kind, list_id) ON commerce.campaign_emails TO order_owner;
 
@@ -92,11 +94,10 @@ DECLARE
     v_channel text;
     v_kind text;
     v_list uuid;
-    v_used boolean;
     v_was boolean := false;
 BEGIN
-    SELECT s.id, s.customer_id, e.channel, e.list_kind, e.list_id, s.unsub_at IS NOT NULL
-    INTO v_send, v_customer, v_channel, v_kind, v_list, v_used
+    SELECT s.id, s.customer_id, e.channel, e.list_kind, e.list_id
+    INTO v_send, v_customer, v_channel, v_kind, v_list
     FROM commerce.message_sends s
     JOIN commerce.campaign_emails e ON e.id = s.email_id
     WHERE s.unsub_hash = p_unsub_hash
@@ -104,9 +105,7 @@ BEGIN
     IF v_send IS NULL THEN
         RETURN NULL;
     END IF;
-    IF v_used THEN
-        RETURN v_channel;
-    END IF;
+    -- A link used before still turns the choice off when the person said yes again since: it means no now.
     IF v_channel = 'offers' THEN
         SELECT c.offers_ok INTO v_was FROM commerce.customers c WHERE c.id = v_customer FOR UPDATE;
         UPDATE commerce.customers c SET offers_ok = false, offers_ok_at = now() WHERE c.id = v_customer AND c.offers_ok;
@@ -127,7 +126,7 @@ BEGIN
         VALUES (v_customer, v_channel, false, 'email', p_words,
                 CASE WHEN v_channel = 'list' THEN v_kind END, CASE WHEN v_channel = 'list' THEN v_list END);
     END IF;
-    UPDATE commerce.message_sends s SET unsub_at = now() WHERE s.id = v_send;
+    UPDATE commerce.message_sends s SET unsub_at = coalesce(s.unsub_at, now()) WHERE s.id = v_send;
     RETURN v_channel;
 END;
 $$;

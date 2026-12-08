@@ -42,19 +42,23 @@ UPDATE commerce.message_sends s SET status = 'skipped', reason = 'called_off'
 FROM off WHERE s.email_id = off.id AND s.status = 'queued';
 
 -- name: SentSince :one
--- Marketing emails sent since a time (the start of the IST day), for the daily share.
-SELECT count(*)::int FROM commerce.message_sends WHERE sent_at >= sqlc.arg(since)::timestamptz;
+-- Marketing emails sent since a time (the start of the IST day), for the daily share; an unclear one counts.
+SELECT ((SELECT count(*) FROM commerce.message_sends WHERE sent_at >= sqlc.arg(since)::timestamptz)
+      + (SELECT count(*) FROM commerce.message_sends WHERE status = 'unknown' AND claimed_at >= sqlc.arg(since)::timestamptz))::int;
 
 -- name: ClaimNextSend :one
 -- Takes the next email that is due and marks it sending, so no other run can take it: the earliest due, then the
--- earliest joiner. A row another run holds is passed over.
+-- earliest joiner. A row another run holds is passed over. A team run (everyone false) takes only the team's
+-- addresses and leaves everyone else's waiting, untouched.
 UPDATE commerce.message_sends s SET status = 'sending', claimed_at = now(), unsub_hash = sqlc.arg(unsub_hash)
 WHERE s.id = (
     SELECT q.id FROM commerce.message_sends q
+    JOIN commerce.customers c ON c.id = q.customer_id
     WHERE q.status = 'queued' AND q.not_before <= now()
+      AND (sqlc.arg(everyone)::boolean OR lower(c.email::text) = ANY (sqlc.arg(team)::text[]))
     ORDER BY q.not_before, q.joined_at
     LIMIT 1
-    FOR UPDATE SKIP LOCKED
+    FOR UPDATE OF q SKIP LOCKED
 )
 RETURNING s.id, s.email_id, s.customer_id;
 
@@ -69,7 +73,8 @@ SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.sub
        EXISTS (SELECT 1 FROM commerce.list_joins j WHERE j.customer_id = c.id AND j.list_kind = e.list_kind
                AND j.list_id = e.list_id AND (c.contact_ok OR j.told_ok))::boolean AS list_ok,
        EXISTS (SELECT 1 FROM commerce.message_sends o WHERE o.customer_id = c.id AND o.id <> s.id
-               AND o.sent_at >= sqlc.arg(since)::timestamptz)::boolean AS sent_today
+               AND (o.sent_at >= sqlc.arg(since)::timestamptz
+                    OR (o.status = 'unknown' AND o.claimed_at >= sqlc.arg(since)::timestamptz)))::boolean AS sent_today
 FROM commerce.message_sends s
 JOIN commerce.campaign_emails e ON e.id = s.email_id
 JOIN commerce.customers c ON c.id = s.customer_id
@@ -77,12 +82,12 @@ WHERE s.id = sqlc.arg(send_id);
 
 -- name: FinishSend :exec
 -- The outcome of a claimed email: sent, failed or skipped (with why), or back in the queue (status queued) for a
--- later time. Only a sent email keeps its unsubscribe token.
+-- later time. Only an email that went, or may have, keeps its unsubscribe token.
 UPDATE commerce.message_sends
 SET status = sqlc.arg(status)::text, reason = sqlc.arg(reason)::text,
     sent_at = CASE WHEN sqlc.arg(status)::text = 'sent' THEN now() ELSE sent_at END,
     not_before = coalesce(sqlc.narg(not_before)::timestamptz, not_before),
-    unsub_hash = CASE WHEN sqlc.arg(status)::text = 'sent' THEN unsub_hash ELSE NULL END,
+    unsub_hash = CASE WHEN sqlc.arg(status)::text IN ('sent', 'unknown') THEN unsub_hash ELSE NULL END,
     claimed_at = CASE WHEN sqlc.arg(status)::text = 'queued' THEN NULL ELSE claimed_at END
 WHERE id = sqlc.arg(id) AND status = 'sending';
 
@@ -92,12 +97,17 @@ UPDATE commerce.message_sends SET not_before = sqlc.arg(until)::timestamptz
 WHERE status = 'queued' AND not_before <= now();
 
 -- name: MoreDue :one
--- Whether an email is still due now.
-SELECT EXISTS (SELECT 1 FROM commerce.message_sends WHERE status = 'queued' AND not_before <= now())::boolean;
+-- Whether an email this run may send is still due now (the same rule as ClaimNextSend).
+SELECT EXISTS (
+    SELECT 1 FROM commerce.message_sends q JOIN commerce.customers c ON c.id = q.customer_id
+    WHERE q.status = 'queued' AND q.not_before <= now()
+      AND (sqlc.arg(everyone)::boolean OR lower(c.email::text) = ANY (sqlc.arg(team)::text[]))
+)::boolean;
 
 -- name: EndStuckSends :execrows
--- Emails claimed long ago and never finished (the server stopped mid send): marked unknown, never sent again.
-UPDATE commerce.message_sends SET status = 'unknown', reason = 'stopped_mid_send', unsub_hash = NULL
+-- Emails claimed long ago and never finished (the server stopped mid send): marked unknown, never sent again. They
+-- may have arrived, so they keep their unsubscribe link.
+UPDATE commerce.message_sends SET status = 'unknown', reason = 'stopped_mid_send'
 WHERE status = 'sending' AND claimed_at < now() - interval '15 minutes';
 
 -- name: UnsubscribeFacts :one
@@ -110,3 +120,9 @@ WHERE s.unsub_hash = sqlc.arg(unsub_hash);
 -- name: UnsubscribeEmail :one
 -- Uses an unsubscribe link (commerce.unsubscribe_email): the channel, or "" when no email has that link.
 SELECT coalesce(commerce.unsubscribe_email(sqlc.arg(unsub_hash)::bytea, sqlc.arg(words)::text), '')::text AS channel;
+-- name: RescheduleQueued :exec
+-- An email whose time was changed: the people still waiting for it wait for the new time (every rule is checked
+-- again when it comes).
+UPDATE commerce.message_sends s SET not_before = e.send_after
+FROM commerce.campaign_emails e
+WHERE e.id = sqlc.arg(email_id) AND s.email_id = e.id AND s.status = 'queued';

@@ -23,21 +23,23 @@ type CampaignLetterIn struct {
 var hrefRe = regexp.MustCompile(`href="([^"]*)"`)
 
 // tagLink makes a store link whole and adds the campaign's tags, so the visit shows as this campaign's in
-// Visitors and Funnel. A link to any other site is left as it is.
+// Visitors and Funnel. A link to another https site or a mailto stays as it is; anything else (//host, /\host,
+// http, javascript) becomes the store's home, so an email can never lead somewhere unsafe.
 func tagLink(raw, storeURL, code string) string {
 	store, err := url.Parse(storeURL)
 	if err != nil || store.Host == "" {
 		return raw
 	}
 	u, err := url.Parse(raw)
-	if err != nil {
-		return raw
-	}
-	if u.Host == "" && strings.HasPrefix(u.Path, "/") && !strings.HasPrefix(raw, "//") {
+	switch {
+	case err == nil && strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") && !strings.HasPrefix(raw, "/\\"):
 		u = store.ResolveReference(u)
+	case err == nil && (u.Scheme == "https" && u.Host != "" || u.Scheme == "mailto"):
+	default:
+		u = store.ResolveReference(&url.URL{Path: "/"})
 	}
-	if !strings.EqualFold(u.Host, store.Host) {
-		return raw
+	if !strings.EqualFold(u.Host, store.Host) || u.Scheme == "mailto" {
+		return u.String()
 	}
 	q := u.Query()
 	q.Set("utm_source", "email")

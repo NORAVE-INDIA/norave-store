@@ -39,6 +39,8 @@ const (
 	DefaultDailyShare = 60
 	quietFrom         = 21 // 9 PM
 	quietTo           = 9  // 9 AM
+	// sendGap spaces the sends: Resend takes 2 a second, shared with sign in codes and order emails.
+	sendGap = 600 * time.Millisecond
 )
 
 var ist = time.FixedZone("IST", 5*60*60+30*60)
@@ -50,9 +52,10 @@ type Service struct {
 	Send func(ctx context.Context, m account.Mail) error
 	// StoreURL is the store's public address, for links and the unsubscribe address.
 	StoreURL string
-	// Everyone sends to every shopper who said yes (production); otherwise only to the Team addresses (lower case).
+	// Everyone sends to every shopper who said yes (production); otherwise only to the Team addresses (lower case),
+	// and everyone else's emails wait untouched.
 	Everyone bool
-	Team     map[string]bool
+	Team     []string
 	// DailyShare is the most campaign emails an IST day; 0 means DefaultDailyShare.
 	DailyShare int
 	// Now is the clock; nil means time.Now.
@@ -160,8 +163,15 @@ func (s *Service) Accept(ctx context.Context, e Email) (queued int64, err error)
 		kind := e.ListKind
 		p.ListKind, p.ListID = &kind, list
 	}
-	if _, err := q.PutCampaignEmail(ctx, p); err != nil {
+	changed, err := q.PutCampaignEmail(ctx, p)
+	if err != nil {
 		return 0, fmt.Errorf("keep email: %w", err)
+	}
+	if changed > 0 {
+		// A new time for the email moves the people already waiting for it.
+		if err := q.RescheduleQueued(ctx, id); err != nil {
+			return 0, fmt.Errorf("reschedule: %w", err)
+		}
 	}
 	people := make([]pgtype.UUID, 0, len(e.People))
 	for _, raw := range e.People {
@@ -184,7 +194,7 @@ type Result struct {
 	Sent    int    `json:"sent"`
 	Skipped int    `json:"skipped"`
 	More    bool   `json:"more"`
-	Held    string `json:"held,omitempty"` // quiet_hours, daily_share, not_set_up or busy when sending stopped for now
+	Held    string `json:"held,omitempty"` // why sending stopped for now: quiet_hours, daily_share, or what afterSend says
 }
 
 // newToken is an unsubscribe token and the hash kept of it.
@@ -210,6 +220,7 @@ const (
 )
 
 // verdict is what to do with one claimed email: send it, put it back for tomorrow, or skip it for the reason given.
+// (A team run never claims anyone else's email, so that is not checked here.)
 func (s *Service) verdict(f dbq.SendFactsRow) string {
 	email := strings.ToLower(strings.TrimSpace(f.Email))
 	switch {
@@ -219,8 +230,6 @@ func (s *Service) verdict(f dbq.SendFactsRow) string {
 		return "cannot_email"
 	case f.Channel == "offers" && !f.OffersOk, f.Channel == "new_batches" && !f.BatchesOk, f.Channel == "list" && !f.ListOk:
 		return "said_no"
-	case !s.Everyone && !s.Team[email]:
-		return "test_run"
 	case f.SentToday:
 		return verdictTomorrow
 	}
@@ -236,6 +245,27 @@ func why(channel, brand string) string {
 		return "You are getting this because you asked " + brand + " to tell you about this piece."
 	}
 	return "You are getting this because you asked " + brand + " for news and offers."
+}
+
+// afterSend is what a send's answer means: the row's status and reason, when it may go again (queued only), and
+// why the run stops for now ("" to carry on).
+func afterSend(err error, now time.Time) (status, reason string, later time.Time, stop string) {
+	switch {
+	case err == nil:
+		return "sent", "", time.Time{}, ""
+	case errors.Is(err, account.ErrMailOff):
+		return "queued", "", now.Add(time.Hour), "not_set_up"
+	case errors.Is(err, account.ErrMailQuota):
+		return "queued", "", nextMorning(now), "day_used_up"
+	case errors.Is(err, account.ErrMailBusy):
+		return "queued", "", now.Add(time.Minute), "slow_down"
+	case errors.Is(err, account.ErrMailDown):
+		return "queued", "", now.Add(30 * time.Minute), "sender_down"
+	case errors.Is(err, account.ErrMailRefused):
+		return "failed", "refused", time.Time{}, ""
+	}
+	// No clear answer (a lost connection, a timeout): it may have arrived, so it never goes again.
+	return "unknown", "no_answer", time.Time{}, ""
 }
 
 // Run sends what is due until the time budget runs out, the daily share is used or nothing is left.
@@ -256,13 +286,18 @@ func (s *Service) Run(ctx context.Context, budget time.Duration) (Result, error)
 	if quiet(start) {
 		return hold("quiet_hours", nextMorning(start))
 	}
-	sent, err := q.SentSince(ctx, ts(dayStart(start)))
-	if err != nil {
-		return r, fmt.Errorf("sent today: %w", err)
-	}
 	brand, tagline := s.house(ctx, q)
 	base := strings.TrimRight(s.StoreURL, "/")
-	for deadline := start.Add(budget); s.now().Before(deadline); {
+	deadline := start.Add(budget)
+	for s.now().Before(deadline) {
+		if r.Sent > 0 && (!s.now().Add(sendGap).Before(deadline) || !pause(ctx, sendGap)) {
+			break
+		}
+		// Counted again before every email, so two runs at once still keep to the share (each claim is its own row).
+		sent, err := q.SentSince(ctx, ts(dayStart(s.now())))
+		if err != nil {
+			return r, fmt.Errorf("sent today: %w", err)
+		}
 		if int(sent) >= s.share() {
 			return hold("daily_share", nextMorning(s.now()))
 		}
@@ -270,7 +305,7 @@ func (s *Service) Run(ctx context.Context, budget time.Duration) (Result, error)
 		if err != nil {
 			return r, err
 		}
-		claim, err := q.ClaimNextSend(ctx, hash)
+		claim, err := q.ClaimNextSend(ctx, dbq.ClaimNextSendParams{UnsubHash: hash, Everyone: s.Everyone, Team: s.Team})
 		if errors.Is(err, pgx.ErrNoRows) {
 			break
 		}
@@ -308,41 +343,50 @@ func (s *Service) Run(ctx context.Context, budget time.Duration) (Result, error)
 			Subject: facts.Subject, Body: facts.Body, ButtonLabel: facts.ButtonLabel, ButtonURL: facts.ButtonPath,
 			Code: facts.Code, StoreURL: base, Brand: brand, Tagline: tagline,
 			Unsubscribe: base + "/unsubscribe/" + token, Why: why(facts.Channel, brand)})
-		err = s.Send(ctx, account.Mail{To: l.To, Subject: l.Subject, Text: l.Text, HTML: l.HTML,
+		sendErr := s.Send(ctx, account.Mail{To: l.To, Subject: l.Subject, Text: l.Text, HTML: l.HTML,
 			Unsubscribe: base + "/v1/unsubscribe/" + token})
-		switch {
-		case err == nil:
-			sent++
-			r.Sent++
-			if err := finish("sent", "", time.Time{}); err != nil {
+		status, reason, later, stop := afterSend(sendErr, s.now())
+		if err := finish(status, reason, later); err != nil {
+			if status == "sent" {
 				// The email went; only its row could not say so. It stays "sending", turns unknown, never goes again.
 				slog.ErrorContext(ctx, "A campaign email went but its record could not be saved", "error", err)
+				r.Sent++
+				continue
 			}
-		case errors.Is(err, account.ErrMailOff), errors.Is(err, account.ErrMailBusy):
-			// Nothing can go now: this one waits with the rest and the run stops.
-			reason, later := "not_set_up", s.now().Add(time.Hour)
-			if errors.Is(err, account.ErrMailBusy) {
-				reason, later = "busy", nextMorning(s.now())
-			}
-			if ferr := finish("queued", "", later); ferr != nil {
-				return r, fmt.Errorf("put back: %w", ferr)
-			}
-			slog.WarnContext(ctx, "Campaign emails paused, the email sender cannot take more now", "reason", reason)
-			return hold(reason, later)
-		default:
-			slog.WarnContext(ctx, "A campaign email could not be sent", "error", err)
-			if err := finish("failed", "send_failed", time.Time{}); err != nil {
-				return r, fmt.Errorf("fail: %w", err)
-			}
+			return r, fmt.Errorf("finish %s: %w", status, err)
+		}
+		switch status {
+		case "sent":
+			r.Sent++
+		case "failed", "unknown":
+			slog.WarnContext(ctx, "A campaign email could not be sent", "outcome", status, "error", sendErr)
+		}
+		if stop != "" {
+			slog.WarnContext(ctx, "Campaign emails paused, the email sender cannot take more now", "reason", stop)
+			return hold(stop, later)
 		}
 	}
-	if r.More, err = q.MoreDue(ctx); err != nil {
+	more, err := q.MoreDue(ctx, dbq.MoreDueParams{Everyone: s.Everyone, Team: s.Team})
+	if err != nil {
 		return r, fmt.Errorf("more due: %w", err)
 	}
+	r.More = more
 	if r.Sent > 0 || r.Skipped > 0 {
 		slog.InfoContext(ctx, "Campaign emails sent", "sent", r.Sent, "skipped", r.Skipped, "more", r.More)
 	}
 	return r, nil
+}
+
+// pause waits d, or answers false when the request is cancelled first.
+func pause(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // house is the brand's name and line for the email's lockup and closing.
