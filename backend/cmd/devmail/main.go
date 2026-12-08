@@ -41,7 +41,10 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	inbox := &fakemail.Inbox{}
+	// Each email also shows in the npm run norave terminal; the code is in the subject, so it can be read right there.
+	inbox := &fakemail.Inbox{OnMail: func(m fakemail.Message) {
+		slog.Info("mail caught", "to", m.To, "subject", m.Subject, "page", "http://"+webAddr)
+	}}
 	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", smtpAddr)
 	if err != nil {
 		slog.Error("Stand-in inbox could not listen", "err", err)

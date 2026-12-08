@@ -1,6 +1,7 @@
 package internalcall
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -127,6 +128,26 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.InfoContext(r.Context(), "Store cache cleared", "event", ev.Event, "tags", ev.Tags, "entries_removed", purged)
 	httpapi.JSON(w, http.StatusOK, acceptedBody{Received: true, Duplicate: out == Duplicate, Purged: purged})
+}
+
+// Signed lets in only a call Mission Control signed to a route of its own (not /events, whose notices also carry a
+// nonce kept once), and puts the body back for the handler to read. It answers false after writing the refusal.
+func (k Keys) Signed(w http.ResponseWriter, r *http.Request, maxBody int64, now time.Time) bool {
+	if len(k) == 0 {
+		httpapi.Error(w, r, http.StatusServiceUnavailable, "INTERNAL_NOT_CONFIGURED", "Internal calls are not set up on this server.", nil)
+		return false
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		tooLarge(w, r)
+		return false
+	}
+	if _, reason := k.Check(r.Method, r.URL.Path, r.URL.RawQuery, r.Header, body, now); reason != ReasonOK {
+		refuse(w, r, reason)
+		return false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	return true
 }
 
 // refuse answers the one 401 for every cause. The real reason is only logged.
