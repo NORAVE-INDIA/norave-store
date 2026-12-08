@@ -33,6 +33,9 @@ export function nextLine(o: OrderPage): string {
   }
 }
 
+/** The calm note inside the status card: the card is already the note's colour, so the panel takes the page's instead. */
+const ON_CARD_NOTE = NOTE.replace("v2:bg-card", "v2:bg-background");
+
 /**
  * One order: its state and four steps, each line with its photo and promise (and its piece number for a pre-order),
  * the totals and, for its owner, the address, Buy again, help and, at the very foot, Cancel this order while it may
@@ -58,7 +61,7 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
           {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
           {order.test ? <p className={`mt-2 self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground v2:rounded-full v2:border-border-strong ${V2_LABEL}`}>Test order</p> : null}
           {requested ? (
-            <div role="status" className={`mt-2 flex flex-col gap-4 ${NOTE}`}>
+            <div role="status" className={`mt-2 flex flex-col gap-4 ${ON_CARD_NOTE}`}>
               <p className="text-base text-pretty text-foreground">
                 We have your request to cancel. We confirm it within a day, and your money goes back in full to the way you paid. Until then
                 it does not leave us.
