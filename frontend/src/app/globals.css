@@ -112,9 +112,9 @@
 }
 
 /* Tailwind 4's outline-none also blanks the style that focus-visible:outline-2 reads, so those keyboard rings never
-   drew. In the new store the focused element gets a solid style back; one with no outline width still shows none.
-   Unlayered, so it wins over the utilities. */
-:where(:root:has([data-store="v2"])) :focus-visible {
+   drew. The focused element gets a solid style back; one with no outline width still shows none. Unlayered, so it
+   wins over the utilities. */
+:focus-visible {
   --tw-outline-style: solid;
 }
 
