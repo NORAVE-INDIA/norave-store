@@ -11,6 +11,9 @@ import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
 import { V2ProductPurchase } from "./purchase";
 
+// The card's button opens its page through the router when the piece cannot load.
+vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {} }) }));
+
 const renderBag = (ui: React.ReactElement) => render(ui, { wrapper: BagProvider });
 
 /** An observer the test drives: report() says whether the watched button is on screen. */

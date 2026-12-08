@@ -65,7 +65,7 @@ function TodayPrice({ paise, mrp }: { paise: number; mrp: number | null }) {
   );
 }
 
-const Plain = ({ children }: { children: ReactNode }) => <>{children}</>;
+export const Plain = ({ children }: { children: ReactNode }) => <>{children}</>;
 
 /**
  * The purchase block's dress: the new store passes its own price, keeps the heart on the photo instead, and holds the
@@ -77,8 +77,10 @@ export type PurchaseDress = {
   heart: boolean;
   /** Wraps the button that adds to the bag; the new store's copy also pins it to the foot of a phone screen. */
   Pin: ComponentType<{ children: ReactNode }>;
+  /** The chosen size goes in the page address; off where the block is not the page's own (the new store's quick sheet). */
+  address: boolean;
 };
-export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, Pin: Plain };
+export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, Pin: Plain, address: true };
 
 /** The size and colour named in the page address. */
 export type ProductChoice = { size?: string; colour?: string };
@@ -126,7 +128,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
     const variant = product.variants.find((v) => v.id === id);
     if (!variant) return;
     // The address changes in place: no new step in the history and no page load.
-    window.history.replaceState(null, "", addressWith(window.location.href, variant));
+    if (dress.address) window.history.replaceState(null, "", addressWith(window.location.href, variant));
     track("size_pick", { slug: product.slug, size: variant.size, ...(variant.colour ? { colour: variant.colour } : {}) });
   };
 

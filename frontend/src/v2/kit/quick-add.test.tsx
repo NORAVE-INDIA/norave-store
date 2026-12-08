@@ -1,0 +1,63 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { BagProvider } from "@/features/bag/bag-provider";
+import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
+import { fixtureCard, fixtureProduct, fixtureVariant } from "@/test/fixtures";
+
+import { QuickAdd } from "./quick-add";
+
+const push = vi.fn();
+vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push }) }));
+
+const renderBag = (ui: React.ReactElement) => render(ui, { wrapper: BagProvider });
+
+/** The quick route answering this product, and the bag answering an empty bag. */
+function routes(product = fixtureProduct(), status = 200) {
+  const f = vi.fn(async (url: string) => {
+    if (url.startsWith("/api/products/")) return status === 200 ? Response.json({ product, notify: NOTIFY_DEFAULTS }) : new Response("{}", { status });
+    return Response.json({ lines: [], count: 0 });
+  });
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the card's one button", () => {
+  it("names what it does by how the piece is sold, and is left out for a sold out piece", () => {
+    const { rerender } = renderBag(<QuickAdd card={fixtureCard({ sell_state: "preorder" })} />);
+    expect(screen.getByRole("button", { name: "Reserve yours, Test Belt" })).toBeInTheDocument();
+    rerender(<QuickAdd card={fixtureCard({ sell_state: "notify" })} />);
+    expect(screen.getByRole("button", { name: "Notify me, Test Belt" })).toBeInTheDocument();
+    rerender(<QuickAdd card={fixtureCard({ stock: "sold_out" })} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("opens the page's purchase block in a sheet, and choosing a size leaves the page address alone", async () => {
+    routes();
+    const before = window.location.href;
+    renderBag(<QuickAdd card={fixtureCard()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add to bag, Test Belt" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("heading", { name: "Test Belt" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: "See the whole piece" })).toHaveAttribute("href", "/products/test-belt");
+    await userEvent.click(within(sheet).getByRole("radio", { name: /34/ }));
+    expect(window.location.href).toBe(before);
+  });
+
+  it("puts a ready piece with one size straight in the bag", async () => {
+    const f = routes(fixtureProduct({ variants: [fixtureVariant({ id: "only" })] }));
+    renderBag(<QuickAdd card={fixtureCard()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add to bag, Test Belt" }));
+    await waitFor(() => expect(f).toHaveBeenCalledWith("/api/bag", expect.objectContaining({ method: "POST", body: JSON.stringify({ variant: "only", quantity: 1 }) })));
+  });
+
+  it("opens the piece's page when it cannot load", async () => {
+    routes(fixtureProduct(), 503);
+    renderBag(<QuickAdd card={fixtureCard()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add to bag, Test Belt" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/products/test-belt"));
+  });
+});

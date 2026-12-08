@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { LABEL } from "../look";
 import { Price } from "./price";
+import { QuickAdd } from "./quick-add";
 
 /**
  * A piece in the new store's grids (Phase 19d2, used again by the shop in 19e): a rounded 4:5 photo that shows its
@@ -60,6 +61,10 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
         </div>
       </Link>
       <SaveHeart slug={card.slug} name={card.name} variant="card" className="absolute top-2 right-2 z-10 rounded-full bg-card/80 backdrop-blur-md" />
+      {/* Under the heart, beside the link and never inside it, so the stock word keeps the photo's foot. */}
+      <div className="absolute top-[3.625rem] right-2 z-10">
+        <QuickAdd card={card} />
+      </div>
     </li>
   );
 }

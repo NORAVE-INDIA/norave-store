@@ -1,5 +1,5 @@
 import { fireEvent, render as plain, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { RailHead, railDot, TODAY_RAIL } from "@/components/sections/trending-rail/rail-head";
 import { BagProvider } from "@/features/bag/bag-provider";
@@ -19,6 +19,9 @@ import { ProductsSection } from "./products-section";
 import { TeamSection } from "./team-section";
 import { TilesSection } from "./tiles-section";
 import { V2_RAIL } from "./trending-section";
+
+// The card's button opens its page through the router when the piece cannot load.
+vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {} }) }));
 
 /** Cards carry the heart, which reads saved pieces through the page's query cache, as in the page frame. */
 const render = (ui: React.ReactElement) => plain(ui, { wrapper: BagProvider });

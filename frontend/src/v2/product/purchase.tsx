@@ -3,7 +3,7 @@
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 
-import { type PurchaseDress, ProductPurchase } from "@/features/products/product-purchase";
+import { Plain, type PurchaseDress, ProductPurchase } from "@/features/products/product-purchase";
 
 import { Price } from "../kit/price";
 import { duration, ease } from "../motion";
@@ -56,9 +56,16 @@ export function PinnedAction({ children }: { children: ReactNode }) {
   );
 }
 
-const V2_PURCHASE: PurchaseDress = { Price: V2Price, heart: false, Pin: PinnedAction };
+const V2_PURCHASE: PurchaseDress = { Price: V2Price, heart: false, Pin: PinnedAction, address: true };
+// In the card's quick sheet (19f4): the button stays in the sheet, and the collection page's address is left alone.
+const QUICK_PURCHASE: PurchaseDress = { Price: V2Price, heart: false, Pin: Plain, address: false };
 
 /** The purchase block in the new store (Phase 19f1): the kit price, the heart on the photo, the button held in reach. */
 export function V2ProductPurchase(props: ComponentProps<typeof ProductPurchase>) {
   return <ProductPurchase {...props} dress={V2_PURCHASE} />;
+}
+
+/** The same purchase block in the card's quick sheet. */
+export function QuickPurchase(props: ComponentProps<typeof ProductPurchase>) {
+  return <ProductPurchase {...props} dress={QUICK_PURCHASE} />;
 }
