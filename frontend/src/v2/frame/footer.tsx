@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
+import { InstagramMark, isInstagram } from "@/components/brand/instagram-mark";
 import { Markdown } from "@/components/shared/markdown";
 import type { Site } from "@/lib/api/site";
 import { cn } from "@/lib/utils";
@@ -8,8 +9,8 @@ import { cn } from "@/lib/utils";
 import { LABEL } from "../look";
 
 /**
- * The new store's footer (Phase 19c, design 5), all from Mission Control: the closing note set large, the social
- * links as round chips and the link columns. No lockup at the foot (owner, 8 Dec 2026): the header already carries it.
+ * The new store's footer (Phase 19c, design 5), all from Mission Control: the closing note, the social links as round
+ * chips (Instagram with its glyph) and the link columns. No lockup at the foot (owner, 8 Dec 2026): the header already carries it.
  */
 export function V2Footer({ site }: { site: Site }) {
   const { footer } = site;
@@ -17,7 +18,8 @@ export function V2Footer({ site }: { site: Site }) {
     <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20">
       <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
         <div className="flex flex-col items-start gap-6">
-          <Markdown text={footer.note} className="max-w-[30ch] font-display text-xl leading-snug text-pretty text-foreground md:text-[1.35rem]" />
+          {/* The note carries the email and the copyright, so it reads as a quiet line, not a headline (owner, 8 Dec 2026). */}
+          <Markdown text={footer.note.replace(/© /g, "© ")} className="max-w-[40ch] text-sm leading-relaxed text-pretty text-muted-foreground" />
           {footer.social.length > 0 ? (
             <ul className="flex list-none flex-wrap gap-2">
               {footer.social.map((s) => (
@@ -29,6 +31,7 @@ export function V2Footer({ site }: { site: Site }) {
                     aria-label={`${s.label} (opens in a new tab)`}
                     className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm text-foreground transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97]"
                   >
+                    {isInstagram(s.href) ? <InstagramMark className="size-4" /> : null}
                     {s.label}
                     <ArrowUpRight aria-hidden strokeWidth={1.5} className="size-3.5 transition-transform duration-200 ease-snap group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </a>
