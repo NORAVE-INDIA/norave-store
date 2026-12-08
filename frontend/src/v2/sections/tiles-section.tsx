@@ -1,11 +1,10 @@
 import Link from "next/link";
 
-import { ProductImage } from "@/components/shared/product-image";
-import { CARD_SIZES } from "@/features/products/product-card";
 import type { CollectionCard } from "@/lib/api/collections";
 import type { SectionOf } from "@/lib/api/sections";
 import { cn } from "@/lib/utils";
 
+import { CollectionTile } from "../collections/collection-tile";
 import { LABEL } from "../look";
 import { SectionHead } from "./section-head";
 
@@ -29,25 +28,7 @@ export function TilesSection({ section, collections }: { section: SectionOf<"til
         {section.heading ? <SectionHead id={headingId} heading={section.heading} more={{ label: section.view_all || "Shop all", href: "/shop" }} /> : null}
         <ul className={cn("grid list-none grid-cols-2 gap-3 md:gap-5", COLUMNS[n])}>
           {shown.map((c) => (
-            <li key={c.slug}>
-              <Link
-                href={`/collections/${c.slug}`}
-                className="group on-photo relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-card bg-surface shadow-lift outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
-              >
-                {c.cover ? (
-                  <ProductImage
-                    image={{ ...c.cover, alt: c.cover.alt || c.name }}
-                    sizes={CARD_SIZES}
-                    className="absolute inset-0 -z-10 size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-[1.04]"
-                  />
-                ) : null}
-                <div aria-hidden className="photo-scrim absolute inset-0 -z-10" />
-                <div className="grid gap-1 p-4 md:p-5">
-                  <Name className="font-display text-xl leading-tight text-balance sm:text-2xl">{c.name}</Name>
-                  <p className={cn(LABEL, "opacity-85 tabular-nums")}>{c.count === 0 ? "Coming soon" : `${c.count} ${c.count === 1 ? "piece" : "pieces"}`}</p>
-                </div>
-              </Link>
-            </li>
+            <CollectionTile key={c.slug} collection={c} level={Name} />
           ))}
         </ul>
         {/* With no heading row the way to the shop sits under the tiles. */}

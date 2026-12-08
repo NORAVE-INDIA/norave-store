@@ -11,6 +11,7 @@ import type { SectionOf } from "@/lib/api/sections";
 import type { Person } from "@/lib/sections/people";
 import { fixtureImage } from "@/test/fixtures";
 
+import { CollectionTile } from "../collections/collection-tile";
 import { BandSection } from "./band-section";
 import { FeaturedSection } from "./featured-section";
 import { LookbookSection } from "./lookbook-section";
@@ -103,6 +104,21 @@ describe("the new store's tiles", () => {
     render(<TilesSection section={{ id: "t", type: "tiles", heading: "", view_all: "Every category" }} collections={[collection("hats", "Hats")]} />);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Hats"]);
     expect(screen.getByRole("link", { name: "Every category" })).toHaveAttribute("href", "/shop");
+  });
+
+  it("sets a category without a photo in the page's ink, not the light type meant for a photo", () => {
+    // Only the page of every collection shows one; the home's tiles leave it out.
+    render(
+      <ul>
+        <CollectionTile collection={{ ...collection("hats", "Hats"), cover: null }} />
+        <CollectionTile collection={collection("belts", "Belts")} />
+      </ul>,
+    );
+    const bare = screen.getByRole("link", { name: /Hats/ });
+    expect(bare).toHaveClass("text-foreground");
+    expect(bare).not.toHaveClass("on-photo");
+    expect(within(bare).queryByRole("img")).toBeNull();
+    expect(screen.getByRole("link", { name: /Belts/ })).toHaveClass("on-photo");
   });
 });
 

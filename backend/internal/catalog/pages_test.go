@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -42,7 +43,10 @@ func (fakeStore) GetCollectionBySlug(_ context.Context, slug *string) (dbq.GetCo
 		SeoTitle: sp("Western wear"), SeoDescription: sp("All of it.")}, nil
 }
 
-func (fakeStore) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
+func (fakeStore) ListCollectionProducts(_ context.Context, id pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
+	if id == uid(21) {
+		return nil, nil // "empty" holds no products
+	}
 	return []dbq.ListCollectionProductsRow{{ID: uid(2), Slug: sp("beta"), Name: sp("Beta")}, {ID: uid(1), Slug: sp("alpha"), Name: sp("Alpha")}}, nil
 }
 
@@ -189,6 +193,37 @@ func TestCollectionsList(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"cover":null`) {
 		t.Error("a missing cover must be null")
+	}
+}
+
+// coverless is one live collection with no cover of its own; its pieces are Beta then Alpha (fakeStore).
+type coverless struct{ fakeStore }
+
+func (coverless) ListCollections(context.Context) ([]dbq.ListCollectionsRow, error) {
+	return []dbq.ListCollectionsRow{{ID: uid(22), Slug: sp("boots"), Name: sp("Boots")}}, nil
+}
+
+func TestCollectionsListCoverFallsBackToFirstPiece(t *testing.T) {
+	var res CollectionsResponse
+	_ = json.Unmarshal(getFrom(t, routerFor(coverless{}, nil), "/v1/collections").Body.Bytes(), &res)
+	// The round category photos need a picture: the first piece in the owner's order (Beta) lends its photo.
+	if len(res.Collections) != 1 || res.Collections[0].Cover == nil || res.Collections[0].Cover.Sources[0].Src != "https://cdn.test/media/x/4x5/640.webp" {
+		t.Fatalf("collections: %+v", res.Collections)
+	}
+}
+
+type coverlessDown struct{ coverless }
+
+func (coverlessDown) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
+	return nil, errors.New("down")
+}
+
+func TestCollectionsListStandsWhenACoverCannotBeLent(t *testing.T) {
+	rec := getFrom(t, routerFor(coverlessDown{}, nil), "/v1/collections")
+	var res CollectionsResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &res)
+	if rec.Code != 200 || len(res.Collections) != 1 || res.Collections[0].Cover != nil {
+		t.Fatalf("status %d: %+v", rec.Code, res.Collections)
 	}
 }
 
