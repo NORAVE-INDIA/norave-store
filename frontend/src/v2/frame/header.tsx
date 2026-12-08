@@ -11,7 +11,7 @@ import type { Site } from "@/lib/api/site";
 import { ROUND } from "../look";
 import { SearchSheet } from "../search/search-sheet";
 import { Categories } from "./categories";
-import { CategoryRings } from "./rings";
+import { CategoryRings, CategoryRingsSkeleton } from "./rings";
 
 /**
  * The new store's header (Phase 19c, design 5 with design 23's computer layout). Phone: the theme switch, the lockup
@@ -45,7 +45,7 @@ export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: bo
         <Categories nav={site.nav} />
       </header>
       {/* Its own wait, so no page holds its header for a list only the browsing pages show. */}
-      <Suspense fallback={null}>
+      <Suspense fallback={<CategoryRingsSkeleton />}>
         <Rings />
       </Suspense>
     </>

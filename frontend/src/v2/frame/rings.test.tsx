@@ -1,11 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CategoryRings, onBrowsingPage } from "./rings";
 
 let path = "/";
 let query = "";
 vi.mock("next/navigation", () => ({ usePathname: () => path, useSearchParams: () => new URLSearchParams(query) }));
+
+beforeEach(() => {
+  path = "/";
+  query = "";
+});
 
 const COVER = { alt: "Hats on a bench", width: 800, height: 1000, sources: [{ width: 800, src: "https://cdn.example/hats.webp" }] };
 const HATS = { slug: "hats", name: "Cowboy hats", cover: COVER };
@@ -47,7 +52,6 @@ describe("CategoryRings", () => {
     query = "offers=1";
     render(<CategoryRings collections={[HATS]} />);
     expect(screen.getByRole("link", { name: "All" })).not.toHaveAttribute("aria-current");
-    query = "";
   });
 
   it("shows nothing when there are no collections, or away from the browsing pages", () => {

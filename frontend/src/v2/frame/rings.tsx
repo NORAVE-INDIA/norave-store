@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { ProductImage } from "@/components/shared/product-image";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { CollectionCard } from "@/lib/api/collections";
 import { cn } from "@/lib/utils";
 
@@ -54,5 +55,21 @@ export function CategoryRings({ collections }: { collections: Pick<CollectionCar
         })}
       </ul>
     </nav>
+  );
+}
+
+/** The rings' place while the list loads, on the same pages, so the page under them never jumps down. */
+export function CategoryRingsSkeleton() {
+  const path = usePathname() ?? "/";
+  if (!onBrowsingPage(path)) return null;
+  return (
+    <div aria-hidden className="flex gap-4 overflow-hidden px-(--gutter) pt-4 pb-1 md:hidden">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex w-16 flex-none flex-col items-center gap-2">
+          <Skeleton className="size-16 rounded-full" />
+          <Skeleton className="h-2.5 w-10 rounded-full" />
+        </div>
+      ))}
+    </div>
   );
 }

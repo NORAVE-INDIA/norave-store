@@ -13,7 +13,7 @@ const ROUND = "size-11.5 rounded-full";
  */
 export function V2ShellSkeleton({ intro = true, accent = "red" }: { intro?: boolean; accent?: Accent }) {
   return (
-    <div data-store="v2" aria-busy aria-label="Loading" className="flex min-h-dvh flex-col">
+    <div data-store="v2" role="status" aria-busy aria-label="Loading" className="flex min-h-dvh flex-col">
       <style>{v2CSS(accent)}</style>
       <div className="border-b border-border">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-(--gutter) pt-3.5 pb-2 md:pt-5 md:pb-3">
