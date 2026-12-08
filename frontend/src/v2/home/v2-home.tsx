@@ -7,8 +7,9 @@ import type { Site } from "@/lib/api/site";
 import { lineWords, plainLine } from "@/lib/markdown";
 import { shownFeatured } from "@/lib/sections/needs";
 import { V2_DRAW } from "@/v2/sections/draw";
-import { SectionWords } from "@/v2/sections/section-words";
 
+import { AuroraOpening, AuroraWords } from "./aurora-opening";
+import { GlassLight } from "./glass-light";
 import { openingOf, railAfterOpening, type Reel } from "./opening";
 import { OPENING_GRID } from "./opening-skeleton";
 import { PromiseRow } from "./promise-row";
@@ -29,7 +30,8 @@ async function storyPieces(reel: Reel): Promise<StoryPiece[]> {
 
 /**
  * The new store's home page body (Phase 19d): the opening (the story reel, or a hero or photo on its own), the promise
- * row, the trending rail right after them, then the rest in Mission Control's order. Drawn by the home page and by
+ * row, the trending rail right after them, then the rest in Mission Control's order. The opening and the promises
+ * take design 18's glass (owner, 8 Dec 2026) on the page's own colour, the hat free on the words' right. Drawn by the home page and by
  * the draft preview when the draft's design switch shows the new store. `page` as SectionList takes it (empty in a preview).
  */
 export async function V2Home({ site, sections, page }: { site: Site; sections: Section[]; page: string }) {
@@ -37,12 +39,14 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
   const ordered = railAfterOpening(sections, size);
   const pieces = reel ? await storyPieces(reel) : [];
   const list = { sections: ordered, page, notify: site.notify, draw: V2_DRAW };
+  const hero = !reel && size === 1 && ordered[0].type === "hero" ? ordered[0] : null;
 
   return (
     <>
+      <GlassLight />
       {reel && pieces.length > 0 ? (
         <div className={OPENING_GRID}>
-          {reel.hero ? <SectionWords eyebrow={reel.hero.eyebrow} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} level="h1" big /> : null}
+          {reel.hero ? <AuroraWords eyebrow={reel.hero.eyebrow} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
           <StoryReel
             pieces={pieces}
             label={reel.hero ? plainLine(lineWords(reel.hero.headline)) : pieces[0].name}
@@ -50,10 +54,12 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
             className={reel.hero ? "order-first md:order-none" : "md:col-span-2 md:mx-auto md:w-full md:max-w-md"}
           />
         </div>
+      ) : hero ? (
+        <AuroraOpening section={hero} />
       ) : (
         <SectionList {...list} to={size} />
       )}
-      <PromiseRow words={site.frame} />
+      <PromiseRow words={site.frame} glass />
       <SectionList {...list} from={size} />
     </>
   );
