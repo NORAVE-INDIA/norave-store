@@ -6,6 +6,9 @@
 /** Design 5's label, for a label written with tracking-label. */
 export const V2_LABEL = "v2:text-[0.66rem] v2:font-semibold v2:tracking-[0.16em]";
 
+/** A page's title in the new store's headline face (light), as every new page sets its title (font-luxe is plain CSS, so the token directly). */
+export const V2_TITLE = "v2:font-(family-name:--font-headline) v2:font-light v2:tracking-[-0.01em]";
+
 /** The small spaced label over a part of a page (Order NRV-1001, Where it is, Delivering to), in design 5's label in the new store. */
 export const PART_LABEL = `tracking-label text-xs uppercase text-muted-foreground ${V2_LABEL}`;
 

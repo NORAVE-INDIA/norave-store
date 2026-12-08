@@ -1,14 +1,14 @@
 import Link from "next/link";
 
 import { TippedHat } from "@/components/brand/tipped-hat";
-import { V2_OUTLINE } from "@/components/shared/solid-button";
+import { V2_OUTLINE, V2_TITLE } from "@/components/shared/solid-button";
 
 /** The page not found message: the hat knocked over, one line, and the way home. It sits inside the store frame's main area. */
 export function NotFoundBody() {
   return (
     <section className="container-page flex flex-1 flex-col items-center justify-center py-20 text-center md:py-28">
       <TippedHat />
-      <h1 className="mt-14 max-w-xl font-display text-[clamp(2rem,6vw,3.5rem)] leading-tight text-balance text-ink">
+      <h1 className={`mt-14 max-w-xl font-display text-[clamp(2rem,6vw,3.5rem)] leading-tight text-balance text-ink ${V2_TITLE}`}>
         This page is not here.
       </h1>
       <Link

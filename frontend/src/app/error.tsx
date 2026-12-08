@@ -3,14 +3,14 @@
 import Link from "next/link";
 
 import { Ornament } from "@/components/shared/ornament";
-import { V2_LABEL, V2_PILL } from "@/components/shared/solid-button";
+import { V2_LABEL, V2_PILL, V2_TITLE } from "@/components/shared/solid-button";
 
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   const digest = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
   return (
     <section className="container-page flex flex-1 flex-col items-center justify-center py-24 text-center">
       <p className={`tracking-label mb-6 text-[0.7rem] uppercase text-muted-foreground ${V2_LABEL}`}>Something went wrong</p>
-      <h1 className="max-w-xl font-display text-[clamp(2rem,6vw,3.5rem)] leading-tight text-balance text-ink">
+      <h1 className={`max-w-xl font-display text-[clamp(2rem,6vw,3.5rem)] leading-tight text-balance text-ink ${V2_TITLE}`}>
         This page did not load.
       </h1>
       <Ornament className="my-8" />
@@ -27,7 +27,8 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
           Home page
         </Link>
       </div>
-      {digest ? <p className="mt-8 font-mono text-[0.7rem] text-muted-foreground">Reference {digest}</p> : null}
+      {/* The new store keeps to its brand fonts, so the reference is in the body face there. */}
+      {digest ? <p className="mt-8 font-mono text-[0.7rem] text-muted-foreground v2:font-sans v2:tabular-nums">Reference {digest}</p> : null}
     </section>
   );
 }
