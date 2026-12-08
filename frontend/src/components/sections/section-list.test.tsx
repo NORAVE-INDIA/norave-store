@@ -14,20 +14,24 @@ const SECTIONS: Section[] = [
   { type: "hero", id: "h", eyebrow: "", headline: "The House", body: "", cta: null, hat: true },
   { type: "photo", id: "p", image: "https://cdn.example/a.webp", alt: "", focus: "50% 50%", caption: "", eyebrow: "" },
   { type: "text", id: "t", eyebrow: "", heading: "Our story", body: "", cta: null, align: "left" },
+  { type: "products", id: "s", heading: "Shop", layout: "grid", view_all: "" },
+  { type: "tiles", id: "c", heading: "", view_all: "" },
+  { type: "band", id: "b" },
 ];
 
 type Drawn = { type: unknown; props: Record<string, unknown> };
 const drawn = async (draw?: SectionDraw) => ((await SectionList({ sections: SECTIONS, page: "home", draw })) as { props: { children: Drawn[] } }).props.children;
 
 describe("SectionList", () => {
-  it("draws the hero, photo and text with the renderers it is given, with the hat and heading level", async () => {
-    const draw = { hero: vi.fn(), photo: vi.fn(), text: vi.fn() } as unknown as SectionDraw;
-    const [hero, photo, text] = await drawn(draw);
+  it("draws every section it is given a renderer for, with the hat and heading level", async () => {
+    const draw = { hero: vi.fn(), photo: vi.fn(), text: vi.fn(), products: vi.fn(), tiles: vi.fn(), band: vi.fn() } as unknown as SectionDraw;
+    const [hero, photo, text, products, tiles, band] = await drawn(draw);
     expect(hero.type).toBe(draw.hero);
     expect(hero.props).toMatchObject({ level: "h1", hat: true });
     expect(photo.type).toBe(draw.photo);
     expect(text.type).toBe(draw.text);
     expect(text.props).toMatchObject({ level: "h2" });
+    expect([products.type, tiles.type, band.type]).toEqual([draw.products, draw.tiles, draw.band]);
   });
 
   it("draws today's sections when given none", async () => {

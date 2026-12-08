@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { PRODUCTS_PAGE, type ProductCard } from "@/lib/api/products";
 import { loadProduct, loadProducts } from "@/lib/api/products-load";
 import { getLooks } from "@/lib/api/looks";
@@ -35,8 +37,16 @@ export async function featuredCards(sections: Section[], products: ProductCard[]
 }
 
 /** The section renderers that differ between today's store and the new one; the new store passes its own (19d2). */
-export type SectionDraw = { hero: typeof HeroSection; photo: typeof PhotoSection; text: typeof TextSection };
-const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextSection };
+type Draw<T extends (props: never) => ReactNode> = (props: Parameters<T>[0]) => ReactNode;
+export type SectionDraw = {
+  hero: Draw<typeof HeroSection>;
+  photo: Draw<typeof PhotoSection>;
+  text: Draw<typeof TextSection>;
+  products: Draw<typeof ProductsSection>;
+  tiles: Draw<typeof TilesSection>;
+  band: Draw<typeof BandSection>;
+};
+const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextSection, products: ProductsSection, tiles: TilesSection, band: BandSection };
 
 /**
  * The sections of a page, in the order Mission Control set. Products and the trending rail are loaded only when a
@@ -74,17 +84,17 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
           case "photo":
             return <draw.photo key={key} section={s} priority={i === places.priorityPhoto} />;
           case "band":
-            return <BandSection key={key} products={products} />;
+            return <draw.band key={key} products={products} />;
           case "featured":
             return <FeaturedSection key={key} id={s.id} card={featured.get(s.product_slug)} button={s.button_label} />;
           case "products":
-            return <ProductsSection key={key} section={s} products={shop} fullPage={products.length >= PRODUCTS_PAGE} />;
+            return <draw.products key={key} section={s} products={shop} fullPage={products.length >= PRODUCTS_PAGE} />;
           case "trending":
             return i === places.rail ? <TrendingSection key={key} trending={trending} /> : null;
           case "text":
             return <draw.text key={key} section={s} level={level(i)} />;
           case "tiles":
-            return <TilesSection key={key} section={s} collections={collections} />;
+            return <draw.tiles key={key} section={s} collections={collections} />;
           case "lookbook":
             return <LookbookSection key={key} section={s} looks={looks} />;
           case "signup":

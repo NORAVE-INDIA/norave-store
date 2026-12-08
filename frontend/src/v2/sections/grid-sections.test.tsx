@@ -1,0 +1,87 @@
+import { render as plain, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { BagProvider } from "@/features/bag/bag-provider";
+import type { CollectionCard } from "@/lib/api/collections";
+import type { ProductCard } from "@/lib/api/products";
+import type { SectionOf } from "@/lib/api/sections";
+
+import { BandSection } from "./band-section";
+import { ProductsSection } from "./products-section";
+import { TilesSection } from "./tiles-section";
+
+/** Cards carry the heart, which reads saved pieces through the page's query cache, as in the page frame. */
+const render = (ui: React.ReactElement) => plain(ui, { wrapper: BagProvider });
+
+const card = (i: number, over: Partial<ProductCard> = {}): ProductCard => ({
+  slug: `piece-${i}`,
+  name: `Piece ${i}`,
+  price_paise: 149900,
+  mrp_paise: null,
+  image: null,
+  hover_image: null,
+  stock: "in_stock",
+  sell_state: "notify",
+  ...over,
+});
+const cards = (n: number) => Array.from({ length: n }, (_, i) => card(i + 1));
+const products = (over: Partial<SectionOf<"products">> = {}): SectionOf<"products"> => ({ id: "s", type: "products", heading: "", layout: "grid", view_all: "", ...over });
+const cover = { alt: "", width: 800, height: 1000, sources: [{ width: 800, src: "https://media.example.test/c.webp" }] };
+const collection = (slug: string, name: string, count = 3): CollectionCard => ({ slug, name, description: "", cover, count });
+
+describe("the new store's products section", () => {
+  it("puts the heading and the way to every piece in one row above the grid", () => {
+    render(<ProductsSection section={products({ count: 2, view_all: "Every piece" })} products={cards(4)} />);
+    const heading = screen.getByRole("heading", { level: 2, name: "Shop" });
+    const link = screen.getByRole("link", { name: "Every piece" });
+    expect(link).toHaveAttribute("href", "/shop");
+    expect(heading.parentElement).toBe(link.parentElement);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Piece 1", "Piece 2"]);
+  });
+
+  it("leaves the link out when every piece is already shown", () => {
+    render(<ProductsSection section={products({ heading: "New in" })} products={cards(3)} />);
+    expect(screen.getByRole("heading", { level: 2, name: "New in" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View all" })).toBeNull();
+  });
+
+  it("shows the price with the saving on the card, linked to the piece", () => {
+    render(<ProductsSection section={products()} products={[card(1, { price_paise: 71000, mrp_paise: 100000 })]} />);
+    const link = screen.getByRole("link", { name: /^Piece 1/ });
+    expect(link).toHaveAttribute("href", "/products/piece-1");
+    expect(link).toHaveTextContent("₹710");
+    expect(link).toHaveTextContent("29%");
+  });
+
+  it("shows nothing when there are no live pieces", () => {
+    const { container } = render(<ProductsSection section={products()} products={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("the new store's tiles", () => {
+  it("draws each category as a photo card under a heading row, with its count", () => {
+    render(<TilesSection section={{ id: "t", type: "tiles", heading: "Shop by category", view_all: "" }} collections={[collection("hats", "Hats"), collection("belts", "Belts", 0)]} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Shop by category" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Hats/ })).toHaveAttribute("href", "/collections/hats");
+    expect(screen.getByRole("link", { name: /Belts/ })).toHaveTextContent("Coming soon");
+    expect(screen.getAllByRole("link", { name: "Shop all" })).toHaveLength(1);
+  });
+
+  it("keeps the way to the shop under the tiles when there is no heading row", () => {
+    render(<TilesSection section={{ id: "t", type: "tiles", heading: "", view_all: "Every category" }} collections={[collection("hats", "Hats")]} />);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Hats"]);
+    expect(screen.getByRole("link", { name: "Every category" })).toHaveAttribute("href", "/shop");
+  });
+});
+
+describe("the new store's band", () => {
+  it("shows the names in the display face, and nothing with no pieces", () => {
+    const { container, rerender } = render(<BandSection products={[card(1)]} />);
+    const name = screen.getAllByText("Piece 1")[0].closest("li, p");
+    expect(name).toHaveClass("font-display");
+    expect(name).not.toHaveClass("font-luxe");
+    rerender(<BandSection products={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
