@@ -1,4 +1,4 @@
-import { render as plain, screen } from "@testing-library/react";
+import { render as plain, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { BagProvider } from "@/features/bag/bag-provider";
@@ -6,10 +6,13 @@ import type { CollectionCard } from "@/lib/api/collections";
 import type { ProductCard } from "@/lib/api/products";
 import type { SectionOf } from "@/lib/api/sections";
 
+import type { Look } from "@/lib/api/products";
 import type { Person } from "@/lib/sections/people";
+import { fixtureImage } from "@/test/fixtures";
 
 import { BandSection } from "./band-section";
 import { FeaturedSection } from "./featured-section";
+import { LookbookSection } from "./lookbook-section";
 import { ProductsSection } from "./products-section";
 import { TeamSection } from "./team-section";
 import { TilesSection } from "./tiles-section";
@@ -155,5 +158,24 @@ describe("the new store's team", () => {
     expect(frame).toHaveClass("rounded-inner");
     expect(frame).not.toHaveClass("rounded-sm");
     expect(screen.getByText("Partner").closest("p")).toHaveClass("tracking-[0.16em]");
+  });
+});
+
+describe("the new store's lookbook", () => {
+  const looks: Look[] = [{ id: "l1", title: "", image: fixtureImage({ alt: "Model in the hat" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: null, image: fixtureImage(), x: 0.5, y: 0.5 }] }];
+
+  it("dresses the runway with the rounded stage and pieces, spaced labels and round buttons, keeping its behaviour", () => {
+    render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "The lookbook" }} looks={looks} />);
+    expect(screen.getByRole("heading", { level: 2, name: "The lookbook" })).toHaveClass("tracking-[0.16em]");
+    expect(screen.getByRole("heading", { level: 3, name: "In this look" })).toHaveClass("text-[0.66rem]");
+    expect(screen.getByRole("button", { name: "Next look" })).toHaveClass("rounded-full");
+    expect(screen.getByRole("group", { name: "The lookbook lookbook" }).firstElementChild).toHaveClass("rounded-card");
+    const pieces = within(screen.getByRole("list", { name: "Pieces in look 1" }));
+    expect(pieces.getByRole("link").firstElementChild).toHaveClass("rounded-inner");
+  });
+
+  it("shows nothing when there are no looks", () => {
+    const { container } = render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "" }} looks={[]} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

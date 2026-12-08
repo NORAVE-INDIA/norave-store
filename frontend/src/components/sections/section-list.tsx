@@ -47,8 +47,9 @@ export type SectionDraw = {
   band: Draw<typeof BandSection>;
   featured: Draw<typeof FeaturedSection>;
   team: Draw<typeof TeamSection>;
+  lookbook: Draw<typeof LookbookSection>;
 };
-const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextSection, products: ProductsSection, tiles: TilesSection, band: BandSection, featured: FeaturedSection, team: TeamSection };
+const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextSection, products: ProductsSection, tiles: TilesSection, band: BandSection, featured: FeaturedSection, team: TeamSection, lookbook: LookbookSection };
 
 /**
  * The sections of a page, in the order Mission Control set. Products and the trending rail are loaded only when a
@@ -98,7 +99,7 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
           case "tiles":
             return <draw.tiles key={key} section={s} collections={collections} />;
           case "lookbook":
-            return <LookbookSection key={key} section={s} looks={looks} />;
+            return <draw.lookbook key={key} section={s} looks={looks} />;
           case "signup":
             return <SignupSection key={key} section={s} page={page} notify={notify} />;
           case "document":
