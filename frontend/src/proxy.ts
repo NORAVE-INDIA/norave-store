@@ -202,10 +202,11 @@ export async function proxy(request: NextRequest) {
   // against the website server's, so a quick browse through a grid never uses up the shopper's.
   const shopper = isPrefetch(request.headers) ? {} : shopperHeaders(request.headers);
   const path = request.nextUrl.pathname;
-  const v2 = read && !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && (await showsV2(request, shopper));
+  if (!read) return NextResponse.next();
+  const sees = async () => !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && (await showsV2(request, shopper));
   // A missing page answers the real 404 page, in the new store's frame for a visitor who sees the new store.
-  if (read && (await isMissingPage(path, (p) => askApi(p, shopper)))) return serve(request, new URL(MISSING_PATH, request.url), v2);
-  if (v2) {
+  if (await isMissingPage(path, (p) => askApi(p, shopper))) return serve(request, new URL(MISSING_PATH, request.url), await sees());
+  if (await sees()) {
     const target = request.nextUrl.clone();
     target.pathname = path === "/" ? V2 : V2 + path;
     // Marked too: an address the new store has no page for ends at the same 404 page.

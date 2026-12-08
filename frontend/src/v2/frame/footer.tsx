@@ -59,7 +59,7 @@ export function V2Footer({ site }: { site: Site }) {
       </div>
       {/* The name is already in the header for screen readers; here it is the page's closing mark. */}
       <div aria-hidden className="mt-16 flex justify-center md:mt-24">
-        <Wordmark name={brand.name} size="xl" href={null} />
+        <Wordmark name={brand.name} tagline={brand.tagline} size="xl" href={null} />
       </div>
     </footer>
   );
