@@ -1,0 +1,111 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { sendAccount } from "@/features/account/send";
+import type { Summary } from "@/lib/api/checkout";
+import { CHECKOUT_WORDS } from "@/lib/checkout-words";
+
+import { CheckoutView } from "./checkout-view";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/features/account/send", () => ({ goSignInAgain: vi.fn(), goTo: vi.fn(), sendAccount: vi.fn() }));
+vi.mock("./order-card", () => ({ OrderBar: () => null, OrderCard: () => null }));
+
+const summary: Summary = {
+  plan: { lines: [], left_out: 0, subtotal_paise: 349900, discount_paise: 0, total_paise: 349900, code: "", code_tried: "", code_problem: "" },
+  addresses: [
+    {
+      id: "a1",
+      full_name: "Asha Rao",
+      phone: "9876543210",
+      line1: "12 Hill Road",
+      line2: "",
+      landmark: "",
+      city: "Pune",
+      state_code: "MH",
+      pincode: "411001",
+      note: "",
+      gstin: "",
+      is_default: true,
+    },
+  ],
+  email: "asha@example.invalid",
+  states: [{ code: "MH", name: "Maharashtra" }],
+  test: false,
+};
+
+const current = () => screen.getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step")?.textContent;
+
+afterEach(() => history.replaceState(null, "", "/checkout"));
+
+describe("CheckoutView one step at a time (the new store)", () => {
+  it("opens on Address, then Continue opens Pay with the address folded, and Change or Back returns", async () => {
+    history.replaceState(null, "", "/checkout");
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+
+    expect(current()).toContain("Address");
+    expect(screen.getByRole("radio", { name: /Asha Rao/ })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /^Pay / })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]);
+    expect(current()).toContain("Pay");
+    expect(window.location.hash).toBe("#pay");
+    expect(screen.getAllByRole("button", { name: "Pay ₹3,499" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByText("Asha Rao")).toBeInTheDocument();
+    expect(document.activeElement?.id).toBe("step-3");
+
+    // Change goes back through the browser, so Back and Change agree.
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change the address" })));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Asha Rao/ })).toBeInTheDocument());
+    expect(current()).toContain("Address");
+    expect(document.activeElement?.id).toBe("step-2");
+
+    // Forward to Pay while a new address is being written keeps the form open, so the shopper is never stuck.
+    fireEvent.click(screen.getByRole("button", { name: "Add a new address" }));
+    act(() => {
+      history.pushState(null, "", "#pay");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(current()).toContain("Address");
+    expect(screen.queryByRole("button", { name: /^Pay / })).toBeNull();
+  });
+
+  it("keeps Pay open when Back is pressed while a payment is under way", async () => {
+    // The payment never answers, so it stays under way.
+    vi.mocked(sendAccount).mockReturnValue(new Promise(() => {}));
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]);
+    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Pay ₹3,499" })[0]));
+    expect(screen.getByRole("button", { name: "Change the address" })).toBeDisabled();
+    act(() => {
+      history.replaceState(null, "", "/checkout");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(current()).toContain("Pay");
+    expect(window.location.hash).toBe("#pay");
+  });
+
+  it("starts at Address again after a reload on Pay", () => {
+    history.replaceState(null, "", "/checkout#pay");
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    expect(current()).toContain("Address");
+    expect(window.location.hash).toBe("");
+  });
+
+  it("asks for an address before Pay when there is none to choose", () => {
+    render(<CheckoutView summary={{ ...summary, addresses: [] }} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    // The new address form is open, so Continue waits for it.
+    for (const b of screen.getAllByRole("button", { name: "Continue" })) expect(b).toBeDisabled();
+  });
+});
+
+describe("CheckoutView as today", () => {
+  it("shows every step at once, Pay beside the address", () => {
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} />);
+    expect(screen.getByRole("radio", { name: /Asha Rao/ })).toBeChecked();
+    expect(screen.getAllByRole("button", { name: "Pay ₹3,499" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.getByText("We send the order and its updates to this email.")).toBeInTheDocument();
+  });
+});

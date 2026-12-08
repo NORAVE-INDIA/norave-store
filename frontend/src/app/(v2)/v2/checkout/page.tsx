@@ -1,2 +1,8 @@
-// Today's page until its Phase 19 step rebuilds it (STORE-V2-COVERAGE.md).
-export { default, metadata } from "@/app/(site)/checkout/page";
+import { CheckoutRoute } from "@/features/checkout/checkout-route";
+
+export { metadata } from "@/app/(site)/checkout/page";
+
+/** The new store's checkout: one step open at a time, Address then Pay (owner, 8 Dec 2026). */
+export default function CheckoutPageV2() {
+  return <CheckoutRoute stepped />;
+}
