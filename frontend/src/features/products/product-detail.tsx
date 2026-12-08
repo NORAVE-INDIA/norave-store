@@ -1,8 +1,11 @@
+import type { ComponentProps, ComponentType } from "react";
+
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { NotifyBlock } from "@/features/notify/notify-block";
-import type { Product } from "@/lib/api/products";
+import type { Product, ProductImage } from "@/lib/api/products";
+import type { FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +17,26 @@ import { type ProductChoice, ProductPurchase } from "./product-purchase";
 
 const LAYOUT = "container-page grid gap-8 py-8 lg:grid-cols-2 lg:gap-16 lg:py-12";
 
+/**
+ * The product page's dress: the new store passes its own layout, name, photos and purchase block (client components
+ * from its own client files) and the promise row under the purchase. What the page holds stays one.
+ */
+export type ProductDress = {
+  layout: string;
+  title: string;
+  ornament: boolean;
+  Gallery: ComponentType<{ images: ProductImage[]; name: string; slug: string }>;
+  Purchase: ComponentType<ComponentProps<typeof ProductPurchase>>;
+  Promise?: ComponentType<{ words: FrameWords }>;
+};
+export const TODAY_PRODUCT: ProductDress = {
+  layout: LAYOUT,
+  title: "font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.02] font-light text-balance text-ink",
+  ornament: true,
+  Gallery: ProductGallery,
+  Purchase: ProductPurchase,
+};
+
 type Props = {
   product: Product;
   /** The size and colour named in the page address, if any. */
@@ -24,37 +47,50 @@ type Props = {
   preorderGuide?: boolean;
   /** The Notify me words from Mission Control; the store's own plain words when none are given. */
   notify?: NotifyWords;
+  /** The new store's frame words, for the promise row. */
+  frame?: FrameWords;
+  dress?: ProductDress;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS }: Props) {
+export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, dress = TODAY_PRODUCT }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   return (
     <>
-      <ProductBody product={product} paragraphs={paragraphs} choice={choice} sizeGuide={sizeGuide} preorderGuide={preorderGuide} notify={notify} />
+      <ProductBody
+        product={product}
+        paragraphs={paragraphs}
+        choice={choice}
+        sizeGuide={sizeGuide}
+        preorderGuide={preorderGuide}
+        notify={notify}
+        frame={frame}
+        dress={dress}
+      />
       <Lookbook looks={product.lookbook} name={product.name} />
     </>
   );
 }
 
-function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
   return (
-    <article className={LAYOUT}>
-      <ProductGallery images={product.images} name={product.name} />
+    <article className={dress.layout}>
+      <dress.Gallery images={product.images} name={product.name} slug={product.slug} />
       <div className="flex flex-col gap-8 lg:sticky lg:top-24 lg:self-start">
         <Breadcrumb trail={trail} />
-        <h1 className="font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.02] font-light text-balance text-ink">{product.name}</h1>
-        <Ornament className="justify-start" />
-        <ProductPurchase
+        <h1 className={dress.title}>{product.name}</h1>
+        {dress.ornament ? <Ornament className="justify-start" /> : null}
+        <dress.Purchase
           product={product}
           choice={choice}
           sizeGuide={sizeGuide}
           preorderGuide={preorderGuide}
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
         />
+        {dress.Promise && frame ? <dress.Promise words={frame} /> : null}
         {paragraphs.length > 0 ? (
           <section aria-labelledby="description-heading" className="flex max-w-prose flex-col gap-4 text-base leading-relaxed text-pretty text-muted-foreground">
             <h2 id="description-heading" className="sr-only">Description</h2>
@@ -70,18 +106,18 @@ function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, no
   );
 }
 
-/** Loading placeholder with the shape of the product page. */
-export function ProductDetailSkeleton() {
+/** Loading placeholder with the shape of the product page, in either store's layout (the new one rounds its shapes). */
+export function ProductDetailSkeleton({ layout = LAYOUT }: { layout?: string }) {
   return (
-    <div aria-busy aria-label="Loading product" className={LAYOUT}>
-      <Skeleton className="aspect-[4/5] w-full" />
+    <div aria-busy aria-label="Loading product" className={layout}>
+      <Skeleton className="aspect-[4/5] w-full v2:rounded-card" />
       <div className="flex flex-col gap-6">
         <Skeleton className="h-3 w-40" />
         <Skeleton className={cn("h-12", skeletonWidth(1))} />
         <Skeleton className={cn("h-6", skeletonWidth(2))} />
         <div className="flex gap-2.5">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="size-11" />
+            <Skeleton key={i} className="size-11 v2:w-14 v2:rounded-full" />
           ))}
         </div>
         <Skeleton className={cn("h-4", skeletonWidth(3))} />

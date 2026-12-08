@@ -1,2 +1,12 @@
-// Today's loading screen until its Phase 19 step rebuilds it (STORE-V2-COVERAGE.md).
-export { default } from "@/app/(site)/products/[slug]/loading";
+import { LoadingScreen } from "@/components/layout/loading-screen";
+import { ProductDetailSkeleton } from "@/features/products/product-detail";
+import { V2_PRODUCT } from "@/v2/product/dress";
+
+/** A piece in the new store while it loads: the same placeholder in the new layout, its shapes rounded. */
+export default function Loading() {
+  return (
+    <LoadingScreen>
+      <ProductDetailSkeleton layout={V2_PRODUCT.layout} />
+    </LoadingScreen>
+  );
+}

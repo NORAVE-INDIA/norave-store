@@ -12,15 +12,28 @@ import { cn } from "@/lib/utils";
 const MAIN = "(min-width: 1024px) 50vw, 100vw";
 const THUMB = "96px";
 
+type Props = {
+  images: Img[];
+  name: string;
+  /** The new store's look: a class for every photo's frame, full width swipes with dots, and buttons over the photo. */
+  photo?: string;
+  slide?: string;
+  dots?: boolean;
+  overlay?: React.ReactNode;
+};
+
 /** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
-export function ProductGallery({ images, name }: { images: Img[]; name: string }) {
+export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null }: Props) {
   const [active, setActive] = useState(0);
+  // The photo in view on a phone, for the dots: set once per move, not per scroll frame.
+  const [swiped, setSwiped] = useState(0);
   // Each photo the shopper moves to counts once per move: by swiping on phones, by thumbnail on desktop.
   const shown = useRef(0);
   const frame = useRef(0);
   const saw = (i: number) => {
     if (i === shown.current) return;
     shown.current = i;
+    setSwiped(i);
     track("photo_swipe", { slug: productSlugHere(), index: i });
   };
   const onSwipe = (e: React.UIEvent<HTMLUListElement>) => {
@@ -33,27 +46,45 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
       saw(Math.round(list.scrollLeft / Math.max(1, step)));
     });
   };
+  // The buttons over the photo (the new store's heart and Share), at its top corner.
+  const over = overlay ? <div className="absolute top-3 right-3 z-10 flex gap-2">{overlay}</div> : null;
   const withAlt = images.map((img, i) => ({ ...img, alt: img.alt || `${name}, photo ${i + 1}` }));
-  if (withAlt.length === 0) return <div className="aspect-[4/5] w-full bg-surface" />;
+  if (withAlt.length === 0) return <div className={cn("relative aspect-[4/5] w-full", photo)}>{over}</div>;
   const current = withAlt[Math.min(active, withAlt.length - 1)];
 
   return (
     <div>
-      <ul
-        aria-label={`${name} photos`}
-        onScroll={onSwipe}
-        className="-mx-(--gutter) flex snap-x snap-mandatory list-none gap-2 overflow-x-auto px-(--gutter) lg:hidden"
-      >
-        {withAlt.map((img, i) => (
-          <li key={i} className="w-[88%] shrink-0 snap-center">
-            <div className="aspect-[4/5] overflow-hidden bg-surface">
-              <ProductImage image={img} sizes={MAIN} eager={i === 0} className="size-full object-cover" />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="hidden lg:block">
+      <div className="relative lg:hidden">
+        <ul
+          aria-label={`${name} photos`}
+          onScroll={onSwipe}
+          className={cn(
+            "-mx-(--gutter) flex snap-x snap-mandatory list-none gap-2 overflow-x-auto px-(--gutter)",
+            // With dots to show the place, the scroll bar is only a line under the photo.
+            dots && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          )}
+        >
+          {withAlt.map((img, i) => (
+            <li key={i} className={cn("shrink-0 snap-center", slide)}>
+              <div className={cn("aspect-[4/5] overflow-hidden", photo)}>
+                <ProductImage image={img} sizes={MAIN} eager={i === 0} className="size-full object-cover" />
+              </div>
+            </li>
+          ))}
+        </ul>
+        {over}
+        {/* Which photo is in view: shown, not read aloud, as each photo already says its number. */}
+        {dots && withAlt.length > 1 ? (
+          <div aria-hidden className="mt-3 flex justify-center gap-1.5">
+            {withAlt.map((_, i) => (
+              <span key={i} className={cn("h-1.5 rounded-full transition-[width,background-color] duration-(--duration-base) motion-reduce:transition-none", i === swiped ? "w-5 bg-foreground" : "w-1.5 bg-border-strong")} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="relative hidden lg:block">
         <FloatingStage key={active} image={current} sizes={MAIN} priority={active === 0} />
+        {over}
         {withAlt.length > 1 ? (
           <ul className="mt-3 flex list-none gap-3">
             {withAlt.map((img, i) => (
@@ -67,7 +98,7 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
                     saw(i);
                   }}
                   className={cn(
-                    "block size-24 overflow-hidden border bg-surface transition-opacity duration-(--duration-base) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
+                    "block size-24 overflow-hidden border bg-surface transition-opacity duration-(--duration-base) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none v2:rounded-inner",
                     i === active ? "border-foreground" : "border-transparent opacity-70 hover:opacity-100",
                   )}
                 >
