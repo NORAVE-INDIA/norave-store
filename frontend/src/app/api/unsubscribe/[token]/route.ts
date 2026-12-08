@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { env } from "@/lib/env";
 import { originHeaders, shopperHeaders } from "@/lib/origin-lock";
-import { isSameSite } from "@/lib/request-guards";
 import { UNSUB_TOKEN } from "@/lib/unsubscribe";
 
 /**
@@ -12,8 +11,9 @@ import { UNSUB_TOKEN } from "@/lib/unsubscribe";
  */
 export async function POST(request: Request, { params }: RouteContext<"/api/unsubscribe/[token]">) {
   const { token } = await params;
-  // Only the page's own form posts here. A mail app's one click unsubscribe goes straight to the API (/v1).
-  if (!isSameSite(request.headers) || !UNSUB_TOKEN.test(token)) return new NextResponse(null, { status: 403 });
+  // No same site check: the page sends no referrer, so an older Safari posts with Origin "null". The token alone is
+  // the key here, as it is for a mail app's one click unsubscribe straight to the API (/v1).
+  if (!UNSUB_TOKEN.test(token)) return new NextResponse(null, { status: 403 });
   const page = new URL(`/unsubscribe/${token}`, request.url);
   let ok = false;
   try {
