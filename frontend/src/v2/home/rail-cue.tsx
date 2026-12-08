@@ -9,9 +9,12 @@ import { duration, ease } from "../motion";
 /** The rail's heading, whichever rail Mission Control shows (the trending rail or the clothing rail). */
 const RAIL_HEADING = "#trending-heading, #clothing-rail-heading";
 
-/** The page never changes the rail's heading after it is drawn, so there is nothing to listen to. */
+/**
+ * The rail is drawn in the same render as the arrow and never changes after, so there is nothing to listen to.
+ * shortcut: looked up once; if a rail ever streams in later, watch the page for it.
+ */
 const still = () => () => {};
-const railName = () => document.querySelector(RAIL_HEADING)?.textContent?.trim() ?? "";
+const railHeading = () => document.querySelector<HTMLElement>(RAIL_HEADING);
 
 /**
  * How far up from the foot of the screen the arrow reaches, in pixels: its bottom offset (above the dock on a phone,
@@ -22,11 +25,14 @@ const BAND = { phone: 160, wide: 96 };
 /** A long glide for a long way, never slow: about a second for a screen and a half. */
 const glideSeconds = (distance: number) => Math.min(1.1, Math.max(0.6, Math.abs(distance) / 1600));
 
+/** The glide under way, so a second tap takes over from it instead of running beside it. */
+let stopGlide: (() => void) | undefined;
+
 /** Glide the page so the rail stands right under the header; a wheel, a touch or a key takes over mid way. */
-function glideToRail(reduce: boolean, byKey: boolean) {
-  const heading = document.querySelector<HTMLElement>(RAIL_HEADING);
-  const rail = heading?.closest("section");
-  if (!heading || !rail) return;
+function glideToRail(heading: HTMLElement, reduce: boolean, byKey: boolean) {
+  const rail = heading.closest("section");
+  if (!rail) return;
+  stopGlide?.();
   const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
   const to = rail.getBoundingClientRect().top + window.scrollY - header;
   // Only a keyboard shopper needs the focus to follow; after a tap it would only draw a ring.
@@ -41,7 +47,6 @@ function glideToRail(reduce: boolean, byKey: boolean) {
     return;
   }
   const hands = ["wheel", "touchstart", "keydown"] as const;
-  const letGo = () => hands.forEach((e) => window.removeEventListener(e, takeOver));
   const glide = animate(window.scrollY, to, {
     duration: glideSeconds(to - window.scrollY),
     ease: ease.inOut,
@@ -51,10 +56,15 @@ function glideToRail(reduce: boolean, byKey: boolean) {
       arrive();
     },
   });
+  function letGo() {
+    hands.forEach((e) => window.removeEventListener(e, takeOver));
+    if (stopGlide === takeOver) stopGlide = undefined;
+  }
   function takeOver() {
     glide.stop();
     letGo();
   }
+  stopGlide = takeOver;
   hands.forEach((e) => window.addEventListener(e, takeOver, { passive: true }));
 }
 
@@ -62,38 +72,46 @@ function glideToRail(reduce: boolean, byKey: boolean) {
  * The round arrow down to the trending rail on the home page (owner, 8 Dec 2026). It stays put at the foot of the
  * screen, centred (above the dock on a phone), while the shopper reads the opening and scrolls, and leaves once the rail
  * comes into view; it comes back when they return above it. It never sits on the opening's own words: on a short screen
- * it waits until they have moved up past its spot. A tap glides the page to the rail; from the keyboard the
- * focus follows to the rail's heading. Its spoken name is the rail's own heading from Mission Control, so it needs no
- * words of its own, and it shows only when a rail is on the page. It is made of the dock's own surface, so the words
- * pass cleanly under it as they do under the dock. The arrow drifts gently to invite the tap. Still for
- * a shopper who asks for less motion, and the page then jumps instead of gliding.
+ * it waits until they have moved up past its spot. A tap glides the page to the rail; from the keyboard the focus
+ * follows to the rail's heading. It is a link to the rail named by the rail's own heading from Mission Control, so it
+ * needs no words of its own and reads as a way to that place, and it shows only when a rail is on the page. It is made
+ * of the dock's own surface, so the words pass cleanly under it as they do under the dock. The arrow drifts gently to
+ * invite the tap. Still for a shopper who asks for less motion, and the page then jumps instead of gliding.
  */
 export function RailCue() {
-  // The server draws nothing here, then the browser reads the rail's heading off the page.
-  const label = useSyncExternalStore(still, railName, () => "");
+  // The server draws nothing here, then the browser finds the rail's heading on the page.
+  const heading = useSyncExternalStore(still, railHeading, () => null);
+  const label = heading?.textContent?.trim() ?? "";
   const reduce = useReducedMotion() ?? false;
   const [ahead, setAhead] = useState(true);
   const [clear, setClear] = useState(true);
 
   // Shown only while the rail is still below the screen: gone once it is in view or scrolled past.
   useEffect(() => {
-    const rail = document.querySelector(RAIL_HEADING)?.closest("section");
+    const rail = heading?.closest("section");
     if (!rail) return;
-    const watch = new IntersectionObserver(([e]) => setAhead(!e.isIntersecting && e.boundingClientRect.top > 0));
+    const watch = new IntersectionObserver((seen) => {
+      const e = seen.at(-1)!;
+      setAhead(!e.isIntersecting && e.boundingClientRect.top > 0);
+    });
     watch.observe(rail);
     return () => watch.disconnect();
-  }, []);
+  }, [heading]);
 
   // On a short screen the opening's own words reach the arrow's spot; it waits until they have moved up past it.
   useEffect(() => {
     const words = document.querySelector("[data-opening-words]");
     if (!words) return;
     let watch: IntersectionObserver | undefined;
+    let seenAs = "";
     const look = () => {
-      watch?.disconnect();
       // The arrow's spot: the foot of the screen up to its top edge (above the dock on a phone), with room for a notch.
       const spot = matchMedia("(min-width: 48rem)").matches ? BAND.wide : BAND.phone;
-      watch = new IntersectionObserver(([e]) => setClear(!e.isIntersecting), { rootMargin: `${spot - window.innerHeight}px 0px 0px 0px` });
+      // A phone's address bar fires resize while scrolling without changing the screen or the spot that matter here.
+      if (`${window.innerHeight}:${spot}` === seenAs) return;
+      seenAs = `${window.innerHeight}:${spot}`;
+      watch?.disconnect();
+      watch = new IntersectionObserver((seen) => setClear(!seen.at(-1)!.isIntersecting), { rootMargin: `${spot - window.innerHeight}px 0px 0px 0px` });
       watch.observe(words);
     };
     look();
@@ -104,16 +122,19 @@ export function RailCue() {
     };
   }, []);
 
-  if (!label) return null;
+  if (!heading || !label) return null;
 
   return (
     <LazyMotion features={domAnimation}>
       <AnimatePresence>
         {ahead && clear ? (
-          <m.button
+          <m.a
             key="cue"
-            type="button"
-            onClick={(e) => glideToRail(reduce, e.detail === 0)}
+            href={`#${heading.id}`}
+            onClick={(e) => {
+              e.preventDefault();
+              glideToRail(heading, reduce, e.detail === 0);
+            }}
             aria-label={label}
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0, transition: { duration: duration.sheetIn, ease: ease.out } }}
@@ -123,7 +144,7 @@ export function RailCue() {
             <m.span aria-hidden className="grid place-items-center" animate={reduce ? undefined : { y: [0, 5, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}>
               <ArrowDown strokeWidth={1.5} className="size-5" />
             </m.span>
-          </m.button>
+          </m.a>
         ) : null}
       </AnimatePresence>
     </LazyMotion>

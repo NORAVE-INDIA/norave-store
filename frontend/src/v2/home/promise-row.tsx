@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { GLASS } from "../look";
 
 const ICONS = [Truck, RefreshCw, ShieldCheck] as const;
+const promises = (words: FrameWords) => [words.promise_1, words.promise_2, words.promise_3];
 
 const ROW = "container-page flex list-none flex-col gap-2.5 py-5 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-10 md:py-7";
 
@@ -18,12 +19,10 @@ export function PromiseList({ words }: { words: FrameWords }) {
  * The promise row under the new store's opening (Phase 19d, design 23): delivery, the size exchange and the refund
  * before dispatch, in Mission Control's words, each with its mark in the highlight colour.
  */
-export function PromiseRow({ words, className = ROW, glass = false }: { words: FrameWords; className?: string; glass?: boolean }) {
-  const lines = [words.promise_1, words.promise_2, words.promise_3];
-  if (glass) return <GlassPromises lines={lines} />;
+export function PromiseRow({ words, className = ROW }: { words: FrameWords; className?: string }) {
   return (
     <ul aria-label="Our promises" className={className}>
-      {lines.map((line, i) => {
+      {promises(words).map((line, i) => {
         const Icon = ICONS[i];
         return (
           <li key={i} className="inline-flex items-center gap-2.5">
@@ -37,10 +36,10 @@ export function PromiseRow({ words, className = ROW, glass = false }: { words: F
 }
 
 /** The home page's Aurora promises (design 18): three glass cards, each mark in a ring above its line set large. */
-function GlassPromises({ lines }: { lines: string[] }) {
+export function GlassPromises({ words }: { words: FrameWords }) {
   return (
     <ul aria-label="Our promises" className="container-page grid list-none gap-3 py-10 md:grid-cols-3 md:gap-5 md:py-16">
-      {lines.map((line, i) => {
+      {promises(words).map((line, i) => {
         const Icon = ICONS[i];
         return (
           <li key={i} data-glass className={cn(GLASS, "flex flex-col gap-8 p-6 md:gap-10 md:p-7")}>

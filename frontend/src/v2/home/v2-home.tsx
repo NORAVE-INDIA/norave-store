@@ -12,7 +12,7 @@ import { AuroraOpening, AuroraWords } from "./aurora-opening";
 import { GlassLight } from "./glass-light";
 import { openingOf, railAfterOpening, type Reel } from "./opening";
 import { OPENING_GRID } from "./opening-skeleton";
-import { PromiseRow } from "./promise-row";
+import { GlassPromises } from "./promise-row";
 import { type StoryPiece, StoryReel } from "./story-reel";
 
 /** The reel's pieces in Mission Control's order, each once, leaving out any without a photo. */
@@ -31,7 +31,8 @@ async function storyPieces(reel: Reel): Promise<StoryPiece[]> {
 /**
  * The new store's home page body (Phase 19d): the opening (the story reel, or a hero or photo on its own), the promise
  * row, the trending rail right after them, then the rest in Mission Control's order. The opening and the promises
- * take design 18's glass (owner, 8 Dec 2026) on the page's own colour, the hat free on the words' right. Drawn by the home page and by
+ * take design 18's glass (owner, 8 Dec 2026) on the page's own colour, the hat free on the words' right. The hat opening's arrow
+ * glides down to the rail. Drawn by the home page and by
  * the draft preview when the draft's design switch shows the new store. `page` as SectionList takes it (empty in a preview).
  */
 export async function V2Home({ site, sections, page }: { site: Site; sections: Section[]; page: string }) {
@@ -59,7 +60,7 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
       ) : (
         <SectionList {...list} to={size} />
       )}
-      <PromiseRow words={site.frame} glass />
+      <GlassPromises words={site.frame} />
       <SectionList {...list} from={size} />
     </>
   );
