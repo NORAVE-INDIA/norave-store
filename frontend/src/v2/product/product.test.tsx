@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BagProvider } from "@/features/bag/bag-provider";
-import { fixtureImage, fixtureProduct } from "@/test/fixtures";
+import { ProductDetail } from "@/features/products/product-detail";
+import { fixtureCard, fixtureImage, fixtureProduct } from "@/test/fixtures";
 
+import { V2_PRODUCT } from "./dress";
 import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
 import { V2ProductPurchase } from "./purchase";
@@ -88,5 +90,26 @@ describe("the new store's tabs under the purchase", () => {
     render(<V2Extras product={fixtureProduct({ details: [{ label: "Material", value: "Full grain leather" }], questions: [] })} pages={[]} />);
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByRole("heading", { name: "Details" })).toBeInTheDocument();
+  });
+});
+
+describe("more from the piece's collection", () => {
+  const inBoots = fixtureProduct({ collections: [{ slug: "boots", name: "Boots" }] });
+  const more = [fixtureCard({ slug: "other-boot", name: "Other Boot" })];
+
+  it("shows the other pieces under the heading, with the way to the whole collection", () => {
+    renderBag(<ProductDetail product={inBoots} more={more} dress={V2_PRODUCT} />);
+    expect(screen.getByRole("heading", { level: 2, name: "More from Boots" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/collections/boots");
+    const hrefs = screen.getAllByRole("link", { name: /Other Boot/ }).map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("/products/other-boot");
+  });
+
+  it("shows nothing when the collection has no other piece, and never in today's store", () => {
+    const { unmount } = renderBag(<ProductDetail product={inBoots} dress={V2_PRODUCT} />);
+    expect(screen.queryByRole("heading", { name: /More from/ })).toBeNull();
+    unmount();
+    renderBag(<ProductDetail product={inBoots} more={more} />);
+    expect(screen.queryByRole("heading", { name: /More from/ })).toBeNull();
   });
 });

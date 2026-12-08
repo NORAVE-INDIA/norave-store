@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 
 import { LoadFailed } from "@/components/layout/load-failed";
 import { JsonLd } from "@/components/shared/json-ld";
+import { loadCollection } from "@/lib/api/collections-load";
 import { loadPageList } from "@/lib/api/pages-load";
+import type { ProductCard } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
@@ -12,6 +14,15 @@ import { type ProductDress, ProductDetail } from "./product-detail";
 
 /** A size or colour named once in the page address, else nothing. */
 const named = (v: string | string[] | undefined) => (typeof v === "string" && v.length <= 40 ? v : undefined);
+
+/** How many other pieces of its collection a product page shows. */
+const MORE = 4;
+
+/** Up to four other pieces of the collection, from its first page as the collection shows it; none when it cannot load. */
+async function morePieces(collection: string, slug: string): Promise<ProductCard[]> {
+  const result = await loadCollection(collection, "");
+  return result.state === "ready" ? result.page.products.filter((p) => p.slug !== slug).slice(0, MORE) : [];
+}
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -26,10 +37,10 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   if (result.state === "missing") notFound();
   if (result.state === "unavailable") return <LoadFailed title="This product could not load." />;
   const { product } = result;
-  const [site, pages] = await Promise.all([loadSite(), loadPageList()]);
+  const home = product.collections[0];
+  const [site, pages, more] = await Promise.all([loadSite(), loadPageList(), dress?.More && home ? morePieces(home.slug, product.slug) : []]);
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
   const ready = site.state === "ready" ? site.site : null;
-  const home = product.collections[0];
   const trail = [
     { name: "Home", path: "/" },
     ...(home ? [{ name: home.name, path: `/collections/${home.slug}` }] : []),
@@ -49,6 +60,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         notify={ready?.notify}
         frame={ready?.frame}
         pages={pages}
+        more={more}
         dress={dress}
       />
     </>

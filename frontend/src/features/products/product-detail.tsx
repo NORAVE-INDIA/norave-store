@@ -4,13 +4,13 @@ import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { NotifyBlock } from "@/features/notify/notify-block";
-import type { Product, ProductImage } from "@/lib/api/products";
+import type { CollectionLink, Product, ProductCard, ProductImage } from "@/lib/api/products";
 import type { PageSummary } from "@/lib/api/sections";
 import type { FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
 import { cn } from "@/lib/utils";
 
-import { Lookbook } from "./lookbook";
+import { Lookbook, type LookbookDress } from "./lookbook";
 import { ProductGallery } from "./product-gallery";
 import { ProductLegal } from "./product-legal";
 import { ProductQuestions } from "./product-questions";
@@ -31,6 +31,10 @@ export type ProductDress = {
   Promise?: ComponentType<{ words: FrameWords }>;
   /** Below the description: the details and the questions (the new store makes them tabs with delivery and returns). */
   Extras: ComponentType<{ product: Product; pages: PageSummary[] }>;
+  /** The runway of the looks the piece is worn in. */
+  lookbook?: LookbookDress;
+  /** More pieces from the piece's first collection, under the looks; when set, the page loads them. */
+  More?: ComponentType<{ collection: CollectionLink; cards: ProductCard[] }>;
 };
 export const TODAY_PRODUCT: ProductDress = {
   layout: LAYOUT,
@@ -65,12 +69,15 @@ type Props = {
   frame?: FrameWords;
   /** The published reading pages, for the links to delivery and returns. */
   pages?: PageSummary[];
+  /** Other pieces of the first collection, for the dress's More. */
+  more?: ProductCard[];
   dress?: ProductDress;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], dress = TODAY_PRODUCT }: Props) {
+export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], dress = TODAY_PRODUCT }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
+  const home = product.collections[0];
   return (
     <>
       <ProductBody
@@ -84,7 +91,8 @@ export function ProductDetail({ product, choice, sizeGuide = false, preorderGuid
         pages={pages}
         dress={dress}
       />
-      <Lookbook looks={product.lookbook} name={product.name} />
+      <Lookbook looks={product.lookbook} name={product.name} dress={dress.lookbook} />
+      {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} /> : null}
     </>
   );
 }
