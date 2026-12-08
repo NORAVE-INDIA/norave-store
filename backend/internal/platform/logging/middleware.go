@@ -148,9 +148,6 @@ func logAccess(ctx context.Context, r *http.Request, rw *responseRecorder, in *i
 	}
 	s := in.snapshot()
 	path := truncate(r.URL.Path, maxPathLen)
-	if strings.Contains(s.route, "{token}") {
-		path = s.route // a secret in the address (an unsubscribe link) never reaches the logs
-	}
 	attrs := []any{
 		"method", r.Method, "path", path, "route", s.route, "status", status,
 		"duration_ms", d.Milliseconds(), "bytes", rw.bytes, "ip", maskIP(ClientIP(r)),

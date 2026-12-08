@@ -4,7 +4,6 @@ import { z } from "zod";
 import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
 import { FRAME_WORD_MAX, FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
-import { UNSUBSCRIBE_WORDS, type UnsubscribeWords } from "@/lib/unsubscribe";
 
 import { ApiError, apiGet } from "./client";
 
@@ -72,8 +71,6 @@ export const siteSchema = z.object({
   // The new store frame's words (Phase 19c): the dock's spoken names, the search button and bar, and the home page's
   // three promises (19d).
   frame: wordsOr<FrameWords>(FRAME_WORDS, FRAME_WORD_MAX),
-  // The unsubscribe page's words (Phase 15). Any missing or empty one is the store's own words.
-  unsubscribe: wordsOr<UnsubscribeWords>(UNSUBSCRIBE_WORDS),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })
