@@ -85,7 +85,7 @@ function TicketBlock({ number, ticket: t }: { number: string; ticket: Ticket }) 
         <p className="text-sm text-foreground">
           <span className="tabular-nums">{t.number}</span> · {TICKET_TOPIC_WORDS[t.topic as TicketTopic] ?? t.topic}
         </p>
-        <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{ticketState(t)}</p>
+        <p className={FIELD_LABEL}>{ticketState(t)}</p>
       </header>
       <ol className="flex list-none flex-col gap-4" aria-label={`Messages on ${t.number}`}>
         {t.messages.map((m, i) => (
