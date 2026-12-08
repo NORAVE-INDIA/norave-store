@@ -140,6 +140,9 @@ export function Lookbook({ looks, name, heading, dress = TODAY, lead = false }: 
 
   if (count === 0) return null;
   const current = looks[active];
+  // Room kept for a title or a Shop the look line whenever any look has one, so no look is shorter than another.
+  const titled = looks.some((l) => l.title);
+  const shoppable = looks.some((l) => l.pieces.length > 0);
   const number = String(active + 1).padStart(2, "0");
 
   return (
@@ -202,8 +205,10 @@ export function Lookbook({ looks, name, heading, dress = TODAY, lead = false }: 
                 );
               })}
             </m.div>
-            <div className="mt-5 flex items-end justify-between gap-4">
-              <div>
+            {/* The arrows sit on the first line and the lines under the number keep their room on every look, so moving
+                between looks never shifts the arrows or the pieces below (owner, 8 Dec 2026). */}
+            <div className="mt-5 flex items-start justify-between gap-4">
+              <div className="min-w-0">
                 <p className="flex items-baseline gap-3 font-luxe text-3xl leading-none text-ink sm:text-4xl" aria-live="polite">
                   <span className="sr-only">Look {active + 1} of {count}</span>
                   <span aria-hidden>Look</span>
@@ -215,14 +220,18 @@ export function Lookbook({ looks, name, heading, dress = TODAY, lead = false }: 
                     </AnimatePresence>
                   </span>
                 </p>
-                {current.title ? <p className="mt-2 text-sm text-muted-foreground">{current.title}</p> : null}
-                {current.pieces.length > 0 ? (
-                  <Link href={`/products/${current.pieces[0].slug}`} className={cn("text-[0.65rem]", dress.label, "mt-2 inline-flex min-h-11 items-center text-foreground underline underline-offset-8 transition-colors hover:text-muted-foreground")}>
-                    Shop the look
-                  </Link>
+                {titled ? <p className="mt-2 min-h-5 truncate text-sm text-muted-foreground">{current.title}</p> : null}
+                {shoppable ? (
+                  <div className="mt-2 min-h-11">
+                    {current.pieces.length > 0 ? (
+                      <Link href={`/products/${current.pieces[0].slug}`} className={cn("text-[0.65rem]", dress.label, "inline-flex min-h-11 items-center text-foreground underline underline-offset-8 transition-colors hover:text-muted-foreground")}>
+                        Shop the look
+                      </Link>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 gap-2">
                 <button type="button" aria-label="Previous look" disabled={active === 0} onClick={() => go(active - 1)} className={dress.arrow}>
                   <span aria-hidden>&larr;</span>
                 </button>

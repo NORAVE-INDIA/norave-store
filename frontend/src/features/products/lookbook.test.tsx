@@ -31,6 +31,17 @@ describe("Lookbook", () => {
     expect(screen.getByRole("link", { name: "Shop the look" })).toHaveAttribute("href", "/products/west-belt");
   });
 
+  it("keeps the same lines under the number on every look, so the arrows never move", () => {
+    const mixed = [looks[0], { ...looks[1], title: "Dusk" }];
+    render(<Lookbook looks={mixed} name="Test Hat" />);
+    // The lines under "Look 01": the number, the title room and the Shop the look room, whatever this look has.
+    const lines = () => [...screen.getByText(/^Look \d of 2$/).closest("p")!.parentElement!.children].map((c) => c.tagName).join(" ");
+    const first = lines();
+    fireEvent.click(screen.getByRole("button", { name: "Next look" }));
+    expect(screen.getByText("Dusk")).toBeInTheDocument();
+    expect(lines()).toBe(first);
+  });
+
   it("moves with the arrow keys, Home and End", () => {
     render(<Lookbook looks={looks} name="Test Hat" />);
     const stage = screen.getByRole("group", { name: "Test Hat lookbook" });
