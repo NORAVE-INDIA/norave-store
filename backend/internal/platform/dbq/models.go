@@ -289,6 +289,22 @@ type CommerceBagLine struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type CommerceCampaignEmail struct {
+	ID          pgtype.UUID        `json:"id"`
+	CampaignID  pgtype.UUID        `json:"campaign_id"`
+	Channel     string             `json:"channel"`
+	ListKind    *string            `json:"list_kind"`
+	ListID      pgtype.UUID        `json:"list_id"`
+	Subject     string             `json:"subject"`
+	Body        string             `json:"body"`
+	ButtonLabel string             `json:"button_label"`
+	ButtonPath  string             `json:"button_path"`
+	Code        string             `json:"code"`
+	SendAfter   pgtype.Timestamptz `json:"send_after"`
+	CalledOffAt pgtype.Timestamptz `json:"called_off_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type CommerceCancelRequest struct {
 	ID          pgtype.UUID        `json:"id"`
 	OrderID     pgtype.UUID        `json:"order_id"`
@@ -415,6 +431,21 @@ type CommerceListJoin struct {
 	JoinedAt   pgtype.Timestamptz `json:"joined_at"`
 	ToldAt     pgtype.Timestamptz `json:"told_at"`
 	ToldOk     bool               `json:"told_ok"`
+}
+
+type CommerceMessageSend struct {
+	ID         pgtype.UUID        `json:"id"`
+	EmailID    pgtype.UUID        `json:"email_id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	JoinedAt   pgtype.Timestamptz `json:"joined_at"`
+	Status     string             `json:"status"`
+	Reason     string             `json:"reason"`
+	QueuedAt   pgtype.Timestamptz `json:"queued_at"`
+	NotBefore  pgtype.Timestamptz `json:"not_before"`
+	ClaimedAt  pgtype.Timestamptz `json:"claimed_at"`
+	SentAt     pgtype.Timestamptz `json:"sent_at"`
+	UnsubHash  []byte             `json:"unsub_hash"`
+	UnsubAt    pgtype.Timestamptz `json:"unsub_at"`
 }
 
 type CommerceOrder struct {

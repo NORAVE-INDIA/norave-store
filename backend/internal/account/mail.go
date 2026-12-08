@@ -38,10 +38,26 @@ var ErrMailOff = errors.New("email sending is not set up")
 // ErrMailFailed means the email could not be sent just now. The log says why; the shopper is asked to try again.
 var ErrMailFailed = errors.New("email could not be sent")
 
+// ErrMailBusy means Resend asked us to slow down or the day's emails are used up (it answered 429). Campaign
+// emails stop until later; it wraps ErrMailFailed, so every other caller treats it as a failed send.
+var ErrMailBusy = fmt.Errorf("%w: resend is busy or the day's emails are used up", ErrMailFailed)
+
 // Mail is one email to one person, with files attached when there are any (the invoice on the On its way email).
 type Mail struct {
 	To, Subject, Text, HTML string
 	Files                   []File
+	// Unsubscribe is the one click unsubscribe address of a marketing email (https), sent as the List-Unsubscribe
+	// and List-Unsubscribe-Post headers (RFC 8058). Empty for every other email.
+	Unsubscribe string
+}
+
+// unsubscribeHeaders are the two headers of a marketing email, or nil. An address that is not plain https, or
+// that holds a character a header cannot carry, sends no headers (the link in the email still works).
+func unsubscribeHeaders(link string) map[string]string {
+	if !strings.HasPrefix(link, "https://") || strings.ContainsAny(link, "\r\n<> \"") {
+		return nil
+	}
+	return map[string]string{"List-Unsubscribe": "<" + link + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
 }
 
 // File is one attached file.
@@ -108,6 +124,9 @@ const ResendURL = "https://api.resend.com/emails"
 // Send posts the email to Resend.
 func (r Resend) Send(ctx context.Context, m Mail) error {
 	msg := map[string]any{"from": r.From, "to": []string{m.To}, "subject": m.Subject, "text": m.Text, "html": m.HTML}
+	if h := unsubscribeHeaders(m.Unsubscribe); h != nil {
+		msg["headers"] = h
+	}
 	if len(m.Files) > 0 {
 		files := make([]map[string]string, 0, len(m.Files))
 		for _, f := range m.Files {
@@ -137,6 +156,9 @@ func (r Resend) Send(ctx context.Context, m Mail) error {
 	}
 	defer func() { _ = res.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4<<10))
+	if res.StatusCode == http.StatusTooManyRequests {
+		return ErrMailBusy
+	}
 	if res.StatusCode >= 300 {
 		return fmt.Errorf("%w: resend answered %d", ErrMailFailed, res.StatusCode)
 	}
@@ -248,6 +270,9 @@ func buildMessage(from string, m Mail) ([]byte, error) {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
 		from, m.To, mime.QEncoding.Encode("utf-8", m.Subject), time.Now().Format(time.RFC1123Z))
+	if h := unsubscribeHeaders(m.Unsubscribe); h != nil {
+		fmt.Fprintf(&buf, "List-Unsubscribe: %s\r\nList-Unsubscribe-Post: %s\r\n", h["List-Unsubscribe"], h["List-Unsubscribe-Post"])
+	}
 	if len(m.Files) > 0 {
 		fmt.Fprintf(&buf, "Content-Type: multipart/mixed; boundary=%q\r\n\r\n--%s\r\n", outer, outer)
 	}
