@@ -1,6 +1,7 @@
 import { fireEvent, render as plain, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { RailHead, railDot, TODAY_RAIL } from "@/components/sections/trending-rail/rail-head";
 import { BagProvider } from "@/features/bag/bag-provider";
 import type { CollectionCard } from "@/lib/api/collections";
 import type { Look } from "@/lib/api/looks";
@@ -16,6 +17,7 @@ import { LookbookSection } from "./lookbook-section";
 import { ProductsSection } from "./products-section";
 import { TeamSection } from "./team-section";
 import { TilesSection } from "./tiles-section";
+import { V2_RAIL } from "./trending-section";
 
 /** Cards carry the heart, which reads saved pieces through the page's query cache, as in the page frame. */
 const render = (ui: React.ReactElement) => plain(ui, { wrapper: BagProvider });
@@ -186,5 +188,26 @@ describe("the new store's lookbook", () => {
   it("shows nothing when there are no looks", () => {
     const { container } = render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "" }} looks={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("the rail frame", () => {
+  it("sets the small line and heading left in the display face", () => {
+    plain(<RailHead id="r" eyebrow="This week" heading="Trending now" dress={V2_RAIL} />);
+    const heading = screen.getByRole("heading", { level: 2, name: "Trending now" });
+    expect(heading).toHaveClass("font-display");
+    expect(heading.parentElement).not.toHaveClass("text-center");
+    expect(screen.getByText("This week")).toHaveClass("tracking-[0.16em]");
+  });
+
+  it("marks the piece in the middle in the highlight, and today's in ink", () => {
+    expect(railDot(true, V2_RAIL)).toContain("bg-highlight-fill");
+    expect(railDot(true, TODAY_RAIL)).toContain("bg-foreground");
+    expect(railDot(false, V2_RAIL)).toContain("bg-foreground/25");
+  });
+
+  it("leaves out the small line when Mission Control has none", () => {
+    const { container } = plain(<RailHead id="r" eyebrow="" heading="Trending now" dress={V2_RAIL} />);
+    expect(container.querySelectorAll("p")).toHaveLength(0);
   });
 });

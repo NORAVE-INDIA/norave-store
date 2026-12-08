@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { HeadingRise } from "@/components/shared/heading-rise";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
@@ -13,6 +12,7 @@ import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "../trending-rail/rail-detail";
+import { RailHead, railDot, type RailDress, TODAY_RAIL } from "../trending-rail/rail-head";
 import type { SceneLive } from "./clothing-scene";
 import { aim, ASPECT, clamp, footprint, hit, measure, newSim, push, settle, SIDE_WIDTH, step, VB_H, type Layout } from "./clothing-physics";
 
@@ -34,7 +34,7 @@ const idle = (): Pointer => ({ id: -1, index: -1, x: 0, y: 0, moved: false, kind
  * along and it springs back; click it to lift it off and see it closer. On a phone the rail is a strip to swipe,
  * a first tap faces a piece and a second opens it. Keyboard: arrows to move, Enter to open, Escape to put back.
  */
-export function ClothingRail({ rail }: { rail: Trending }) {
+export function ClothingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dress?: RailDress }) {
   const items = rail.items;
   const count = items.length;
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -285,10 +285,7 @@ export function ClothingRail({ rail }: { rail: Trending }) {
 
   return (
     <section aria-labelledby="clothing-rail-heading" className="py-16 md:py-24">
-      <div className="container-page mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
-        {rail.eyebrow ? <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{rail.eyebrow}</p> : null}
-        <HeadingRise as="h2" id="clothing-rail-heading" text={rail.heading} className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink" />
-      </div>
+      <RailHead id="clothing-rail-heading" eyebrow={rail.eyebrow} heading={rail.heading} dress={dress} />
       <div
         ref={stage}
         role="group"
@@ -338,7 +335,7 @@ export function ClothingRail({ rail }: { rail: Trending }) {
         <div className="mt-1 flex justify-center gap-1" role="group" aria-label="Pieces">
           {items.map((it, i) => (
             <button key={it.slug} type="button" tabIndex={-1} aria-label={it.name} aria-current={middle === i} onClick={() => { stop(); choose(i); }} className="flex size-11 items-center justify-center">
-              <span className={cn("h-1.5 rounded-full transition-[width,background-color] duration-(--duration-base)", middle === i ? "w-6 bg-foreground" : "w-1.5 bg-foreground/25")} />
+              <span className={railDot(middle === i, dress)} />
             </button>
           ))}
         </div>
