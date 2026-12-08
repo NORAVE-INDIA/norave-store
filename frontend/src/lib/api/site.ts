@@ -3,7 +3,6 @@ import { z } from "zod";
 
 import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
-import { UNSUBSCRIBE_WORDS, type UnsubscribeWords } from "@/lib/unsubscribe";
 
 import { ApiError, apiGet } from "./client";
 
@@ -58,14 +57,6 @@ export const siteSchema = z.object({
     .transform((c): CheckoutWords => {
       const pick = (k: keyof CheckoutWords) => (typeof c?.[k] === "string" ? (c[k] as string).trim() : "") || CHECKOUT_WORDS[k];
       return Object.fromEntries((Object.keys(CHECKOUT_WORDS) as (keyof CheckoutWords)[]).map((k) => [k, pick(k)])) as CheckoutWords;
-    }),
-  // The unsubscribe page's words (Phase 15). Any missing or empty one is the store's own words.
-  unsubscribe: z
-    .record(z.string(), z.unknown())
-    .nullish()
-    .transform((c): UnsubscribeWords => {
-      const pick = (k: keyof UnsubscribeWords) => (typeof c?.[k] === "string" ? (c[k] as string).trim() : "") || UNSUBSCRIBE_WORDS[k];
-      return Object.fromEntries((Object.keys(UNSUBSCRIBE_WORDS) as (keyof UnsubscribeWords)[]).map((k) => [k, pick(k)])) as UnsubscribeWords;
     }),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
