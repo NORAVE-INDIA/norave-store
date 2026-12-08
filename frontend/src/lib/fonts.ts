@@ -18,8 +18,17 @@ import {
 const gelasio = Gelasio({
   variable: "--font-gelasio",
   subsets: ["latin", "latin-ext"],
-  style: ["normal", "italic"],
+  style: ["normal"],
   display: "swap",
+});
+// Gelasio's italic (the reading pages' lede) joins the same "Gelasio" family but is not preloaded: no shop page draws
+// it, so it downloads only where a page does. Its variable is set on <html> only so its faces are always declared.
+const gelasioItalic = Gelasio({
+  variable: "--font-gelasio-italic",
+  subsets: ["latin", "latin-ext"],
+  style: ["italic"],
+  display: "swap",
+  preload: false,
 });
 const inter = Inter({
   variable: "--font-inter",
@@ -69,6 +78,7 @@ const sourceSans = Source_Sans_3({
 /** Every font's CSS variable, set once on <html>. */
 export const fontVariables = [
   gelasio,
+  gelasioItalic,
   inter,
   cormorant,
   playfair,
