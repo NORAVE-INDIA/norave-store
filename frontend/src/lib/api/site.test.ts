@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
+import { FRAME_WORDS } from "@/lib/frame-words";
 
 import { siteSchema } from "./site";
 
@@ -35,6 +36,17 @@ describe("siteSchema checkout words", () => {
     expect(r.checkout.note2_title).toBe("Free shipping");
     expect(r.checkout.lede).toBe(CHECKOUT_WORDS.lede);
     expect(siteSchema.parse({ ...base, home, checkout: { pay_line: "Cards and UPI." } }).checkout.pay_line).toBe("Cards and UPI.");
+  });
+});
+
+describe("siteSchema frame words", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("uses the store's words when none are published, keeps the ones that are and never a stray key", () => {
+    for (const frame of [undefined, null, {}, { dock_bag: " ", promise1: null }]) {
+      expect(siteSchema.parse({ ...base, home, frame }).frame).toEqual(FRAME_WORDS);
+    }
+    const r = siteSchema.parse({ ...base, home, frame: { dock_bag: " Basket ", search_placeholder: 7, other: "x" } });
+    expect(r.frame).toEqual({ ...FRAME_WORDS, dock_bag: "Basket" });
   });
 });
 

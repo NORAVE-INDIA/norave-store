@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useBag, useBagUi } from "@/features/bag/bag-provider";
+import type { FrameWords } from "@/lib/frame-words";
 import { cn } from "@/lib/utils";
 
 import { duration, ease } from "../motion";
@@ -40,8 +41,9 @@ function useTyping(): boolean {
 /**
  * The floating dock on phones (owner, 8 Dec 2026): Home, Search, Offers and the bag, always in reach of the thumb.
  * It steps down out of the way while the shopper types, and is gone on checkout, which has its own way forward.
+ * Its spoken names and the search words are Mission Control's frame words.
  */
-export function Dock() {
+export function Dock({ words }: { words: FrameWords }) {
   const path = usePathname() ?? "/";
   const typing = useTyping();
   const reduce = useReducedMotion();
@@ -65,16 +67,16 @@ export function Dock() {
           typing && "pointer-events-none",
         )}
       >
-        <Link href="/" aria-label="Home" aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
+        <Link href="/" aria-label={words.dock_home} aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
           <House aria-hidden strokeWidth={1.5} className="size-5" />
         </Link>
-        <SearchSheet className={ITEM}>
+        <SearchSheet label={words.dock_search} placeholder={words.search_placeholder} className={ITEM}>
           <Search aria-hidden strokeWidth={1.5} className="size-5" />
         </SearchSheet>
-        <Link href={OFFERS_HREF} aria-label="Offers" className={ITEM}>
+        <Link href={OFFERS_HREF} aria-label={words.dock_offers} className={ITEM}>
           <Tag aria-hidden strokeWidth={1.5} className="size-5" />
         </Link>
-        <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} onClick={() => setOpen(true)} className={ITEM}>
+        <button type="button" aria-label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`} onClick={() => setOpen(true)} className={ITEM}>
           <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
           {count > 0 ? (
             <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">

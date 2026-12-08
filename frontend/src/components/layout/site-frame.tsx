@@ -71,7 +71,7 @@ export function SiteFrame({
         {v2 ? <V2Footer site={site} /> : <SiteFooter site={site} />}
       </FooterForPage>
       <BagDrawer signInOn={signInOn} />
-      {v2 ? <Dock /> : null}
+      {v2 ? <Dock words={site.frame} /> : null}
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
         // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in

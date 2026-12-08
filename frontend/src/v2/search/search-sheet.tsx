@@ -15,10 +15,16 @@ import { Recent, Results } from "./results";
 const RISE =
   "transition-transform duration-300 ease-drawer group-data-[ending-style]:duration-200 group-data-[starting-style]:-translate-y-4 group-data-[starting-style]:scale-[0.96] group-data-[ending-style]:-translate-y-4";
 
-type PanelProps = { input: RefObject<HTMLInputElement | null>; text: string; onText: (text: string) => void; onClose: () => void };
+type PanelProps = {
+  input: RefObject<HTMLInputElement | null>;
+  placeholder: string;
+  text: string;
+  onText: (text: string) => void;
+  onClose: () => void;
+};
 
 /** The open search: the bar at the top, the results under it. */
-function Panel({ input, text, onText, onClose }: PanelProps) {
+function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
   const { search, term, ready, recent, seeAll, opened, forget } = useSearchPanel(text, onClose);
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -40,8 +46,8 @@ function Panel({ input, text, onText, onClose }: PanelProps) {
             type="search"
             value={text}
             onChange={(e) => onText(e.target.value)}
-            aria-label="Search the store"
-            placeholder="Search the store"
+            aria-label={placeholder}
+            placeholder={placeholder}
             enterKeyHint="search"
             maxLength={SEARCH_MAX}
             autoComplete="off"
@@ -74,15 +80,16 @@ function Panel({ input, text, onText, onClose }: PanelProps) {
 /**
  * The new store's search (Phase 19c): a tap on search, in the dock or the header, drops a round search bar in at the
  * top like the phone's own apps, with the results under it. The words typed are kept for the next
- * time it opens. className and children are the button's own look, so the dock and the header each draw theirs.
+ * time it opens. className and children are the button's own look, so the dock and the header each draw theirs; label
+ * (its spoken name) and placeholder are Mission Control's frame words.
  */
-export function SearchSheet({ className, children }: { className?: string; children: React.ReactNode }) {
+export function SearchSheet({ label, placeholder, className, children }: { label: string; placeholder: string; className?: string; children: React.ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger aria-label="Search" className={className}>
+      <Dialog.Trigger aria-label={label} className={className}>
         {children}
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -94,8 +101,8 @@ export function SearchSheet({ className, children }: { className?: string; child
           // base-ui waits for this fade before it closes, so the bar's own drop has time to finish.
           className="group fixed inset-x-0 top-0 z-50 h-dvh outline-none transition-opacity duration-300 data-[ending-style]:duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
         >
-          <Dialog.Title className="sr-only">Search the store</Dialog.Title>
-          <Panel input={input} text={text} onText={setText} onClose={() => setOpen(false)} />
+          <Dialog.Title className="sr-only">{placeholder}</Dialog.Title>
+          <Panel input={input} placeholder={placeholder} text={text} onText={setText} onClose={() => setOpen(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
