@@ -11,6 +11,8 @@ export type RailDress = {
   heading: string;
   /** The dot under the rail for the piece in the middle. */
   dot: string;
+  /** The pieces slide in along the rod from the right the first time the rail comes into view (the new store). */
+  slideIn?: boolean;
 };
 export const TODAY_RAIL: RailDress = {
   head: "container-page mb-6 flex flex-col items-center gap-3 text-center md:mb-8",
