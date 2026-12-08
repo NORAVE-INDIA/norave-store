@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { FIELD_LABEL, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BOX } from "@/components/shared/solid-button";
+import { FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, SOLID_BUTTON, TEXT_BOX } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { MAX_TICKET_WORDS, type OrderPage, TICKET_TOPIC_WORDS, TICKET_TOPICS, type TicketTopic, orderPageSchema } from "@/lib/api/checkout";
 import { formatInstant, formatInstantDay } from "@/lib/format/date";
@@ -89,7 +89,7 @@ function TicketBlock({ number, ticket: t }: { number: string; ticket: Ticket }) 
       </header>
       <ol className="flex list-none flex-col gap-4" aria-label={`Messages on ${t.number}`}>
         {t.messages.map((m, i) => (
-          <li key={`${m.at}-${i}`} className={cn("flex flex-col gap-1", m.author === "team" && "border-l-2 border-foreground pl-3")}>
+          <li key={`${m.at}-${i}`} className={cn("flex flex-col gap-1", m.author === "team" && "border-l-2 border-foreground pl-3 v2:rounded-inner v2:border-l-0 v2:bg-card v2:px-4 v2:py-3")}>
             <p className="text-xs text-muted-foreground">
               {m.author === "team" ? "Our reply" : "You"}, {formatInstant(m.at)}
             </p>
@@ -155,8 +155,8 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
 
   return (
     <div id="help" className="flex scroll-mt-28 flex-col gap-4 border-t border-border pt-6">
-      <p className="tracking-label text-xs uppercase text-muted-foreground">Help with this order</p>
-      <p role="status" aria-live="polite" className={sent ? "border-l-2 border-foreground py-1 pl-4 text-base text-foreground" : "sr-only"}>
+      <p className={PART_LABEL}>Help with this order</p>
+      <p role="status" aria-live="polite" className={sent ? `${NOTE} text-base text-foreground` : "sr-only"}>
         {sent}
       </p>
       {order.tickets.map((t) => (

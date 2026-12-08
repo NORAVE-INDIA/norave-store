@@ -6,6 +6,15 @@
 /** Design 5's label, for a label written with tracking-label. */
 export const V2_LABEL = "v2:text-[0.66rem] v2:font-semibold v2:tracking-[0.16em]";
 
+/** The small spaced label over a part of a page (Order NRV-1001, Where it is, Delivering to), in design 5's label in the new store. */
+export const PART_LABEL = `tracking-label text-xs uppercase text-muted-foreground ${V2_LABEL}`;
+
+/**
+ * A calm note set apart from the page (a cancel request, a delay, a payment that did not go through): a short ink rule
+ * at its side today, a soft panel in the new store, where a thick side rule reads as a warning stripe.
+ */
+export const NOTE = "border-l-2 border-foreground py-1 pl-4 v2:rounded-inner v2:border-l-0 v2:bg-card v2:px-4 v2:py-3";
+
 /** Design 5's pill, for a button written with its own classes (Try again, Back to the home page). */
 export const V2_PILL = "v2:rounded-full v2:text-sm v2:font-medium v2:tracking-normal v2:normal-case v2:active:scale-[0.97]";
 export const V2_OUTLINE = `${V2_PILL} v2:border-border-strong`;

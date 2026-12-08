@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { RetryButton } from "@/components/layout/retry-button";
-import { TEXT_BUTTON } from "@/components/shared/solid-button";
+import { PART_LABEL, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderLive } from "@/features/checkout/order-live";
 import { OrderView } from "@/features/checkout/order-view";
@@ -76,7 +76,7 @@ async function TrackedOrder({ params, searchParams }: Props) {
       {/* Live updates (Phase 1): the page moves by itself, joined with the link's own key. */}
       <OrderLive number={order.data.number} trackKey={key} />
       <div className="flex flex-col gap-3">
-        <p className="tracking-label text-xs uppercase text-muted-foreground">Order {order.data.number}</p>
+        <p className={PART_LABEL}>Order {order.data.number}</p>
         <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Your order</h1>
       </div>
       <div className="mt-10 md:mt-14">

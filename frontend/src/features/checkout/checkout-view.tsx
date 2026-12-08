@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
 import { Markdown } from "@/components/shared/markdown";
-import { SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { NOTE, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { goSignInAgain, goTo, sendAccount } from "@/features/account/send";
 import { MERGE_FULL_NOTE } from "@/features/bag/bag-provider";
 import {
@@ -79,7 +79,7 @@ function NotYou({ email, onStay, onLeave }: { email: string; onStay: () => void;
     <div
       role="group"
       aria-label="Sign out of this email"
-      className="flex flex-col gap-4 border-l-2 border-foreground py-1 pl-4"
+      className={`flex flex-col gap-4 ${NOTE}`}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !going) onStay();
       }}
@@ -314,7 +314,7 @@ export function CheckoutView({
           {mergeFull ? (
             <p
               role="status"
-              className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground"
+              className={`${NOTE} text-sm text-pretty text-foreground`}
             >
               {MERGE_FULL_NOTE}
             </p>
@@ -440,7 +440,7 @@ export function CheckoutView({
             {waitLeft > 0 ? (
               <p
                 role="status"
-                className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground"
+                className={`${NOTE} text-sm text-pretty text-foreground`}
               >
                 You have checkouts still open. You can pay again in{" "}
                 <span aria-live="off" className="tabular-nums">
@@ -452,7 +452,7 @@ export function CheckoutView({
             {problem ? (
               <p
                 role="alert"
-                className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground"
+                className={`${NOTE} text-sm text-pretty text-foreground`}
               >
                 {problem}
               </p>

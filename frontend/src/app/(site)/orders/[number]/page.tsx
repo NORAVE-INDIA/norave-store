@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { RetryButton } from "@/components/layout/retry-button";
-import { TEXT_BUTTON } from "@/components/shared/solid-button";
+import { NOTE, PART_LABEL, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderLive } from "@/features/checkout/order-live";
 import { OrderReceipt } from "@/features/checkout/order-receipt";
@@ -78,16 +78,16 @@ async function OrderBody({ params, searchParams }: Props) {
       {/* Live updates (S12g-2b): the page reads itself again the moment the order changes. */}
       <OrderLive number={o.number} />
       <div className="flex flex-col gap-3">
-        <p className="tracking-label text-xs uppercase text-muted-foreground">Order {o.number}</p>
+        <p className={PART_LABEL}>Order {o.number}</p>
         <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">{confirmed ? "Order confirmed" : "Your order"}</h1>
         {confirmed ? <p className="max-w-xl text-pretty text-muted-foreground">Thank you. We have sent the details to your email.</p> : null}
         {placed && o.refund ? (
-          <p role="status" className="max-w-xl border-l-2 border-foreground py-1 pl-4 text-pretty text-foreground">
-            The pieces were taken by someone else while you paid, so we could not fill this order. Your money is being sent back in full.
+          <p role="status" className={`max-w-xl text-pretty text-foreground ${NOTE}`}>
+            These pieces are no longer available, so this order could not be completed. Your payment is on its way back to you in full.
           </p>
         ) : null}
         {invoiceFailed ? (
-          <p role="status" className="max-w-xl border-l-2 border-foreground py-1 pl-4 text-pretty text-foreground">
+          <p role="status" className={`max-w-xl text-pretty text-foreground ${NOTE}`}>
             Your invoice could not be downloaded just now. Please try again in a moment.
           </p>
         ) : null}

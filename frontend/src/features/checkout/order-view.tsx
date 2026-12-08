@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { LinePrice } from "@/components/shared/line-price";
-import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
+import { NOTE, OUTLINE_BUTTON, PART_LABEL, V2_LABEL } from "@/components/shared/solid-button";
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder } from "@/features/orders/cancel-order";
 import { OrderHelp } from "@/features/orders/order-help";
@@ -49,12 +49,12 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
     <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16">
       <div className="flex flex-col gap-10">
         <div className="flex flex-col gap-2 border-t border-border pt-6">
-          <p className="tracking-label text-xs uppercase text-muted-foreground">{orderState(order.status, order.refund, requested)}</p>
+          <p className={PART_LABEL}>{orderState(order.status, order.refund, requested)}</p>
           {next ? <p className="text-base text-pretty text-foreground">{next}</p> : null}
           {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
-          {order.test ? <p className="mt-2 self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground">Test order</p> : null}
+          {order.test ? <p className={`mt-2 self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground v2:rounded-full v2:border-border-strong ${V2_LABEL}`}>Test order</p> : null}
           {requested ? (
-            <div role="status" className="mt-2 flex flex-col gap-4 border-l-2 border-foreground py-1 pl-4">
+            <div role="status" className={`mt-2 flex flex-col gap-4 ${NOTE}`}>
               <p className="text-base text-pretty text-foreground">
                 We have your request to cancel. We confirm it within a day, and your money goes back in full to the way you paid. Until then
                 it does not leave us.
@@ -96,7 +96,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
         </ul>
         {owner ? (
           <div id="buy-again" className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-6">
-            <p className="tracking-label text-xs uppercase text-muted-foreground">Buy again</p>
+            <p className={PART_LABEL}>Buy again</p>
             <BuyAgain lines={order.lines} />
           </div>
         ) : null}
@@ -107,8 +107,9 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
           </div>
         ) : null}
       </div>
-      <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start">
-        <div className="flex flex-col gap-2 border-t border-border pt-6 text-sm">
+      {/* One rounded card in the new store, its first part without the rule above it. */}
+      <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start v2:gap-6 v2:rounded-card v2:bg-card v2:p-6">
+        <div className="flex flex-col gap-2 border-t border-border pt-6 text-sm v2:border-t-0 v2:pt-0">
           <p className="flex justify-between text-muted-foreground">
             <span>Placed</span>
             <span>{formatInstantDay(order.placed_at)}</span>
@@ -134,7 +135,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
         </div>
         {order.invoice_number ? (
           <div className="flex flex-col gap-3 border-t border-border pt-6">
-            <p className="tracking-label text-xs uppercase text-muted-foreground">Tax invoice</p>
+            <p className={PART_LABEL}>Tax invoice</p>
             <p className="text-sm text-muted-foreground">
               Invoice <span className="text-foreground tabular-nums">{order.invoice_number}</span>, with the GST you paid.
             </p>
@@ -146,7 +147,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
         ) : null}
         {a ? (
           <div className="flex flex-col gap-2 border-t border-border pt-6">
-            <p className="tracking-label text-xs uppercase text-muted-foreground">Delivering to</p>
+            <p className={PART_LABEL}>Delivering to</p>
             <p className="flex flex-col text-sm leading-relaxed text-muted-foreground">
               <span className="text-base text-foreground">{a.name}</span>
               <span>{[a.line1, a.line2].filter(Boolean).join(", ")}</span>
