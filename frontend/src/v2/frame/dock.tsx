@@ -3,8 +3,8 @@
 import { House, Search, ShoppingBag, Tag } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
 import { useBag, useBagUi } from "@/features/bag/bag-provider";
 import type { FrameWords } from "@/lib/frame-words";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { duration, ease } from "../motion";
 import { SearchSheet } from "../search/search-sheet";
 
-/** Where Offers leads: the shop with only pieces below their MRP (the filter itself arrives in step 19e). */
+/** Where Offers leads: the shop with only pieces below their MRP. */
 export const OFFERS_HREF = "/shop?offers=1";
 
 const ITEM =
@@ -73,9 +73,9 @@ export function Dock({ words }: { words: FrameWords }) {
         <SearchSheet label={words.search_label} placeholder={words.search_placeholder} className={ITEM}>
           <Search aria-hidden strokeWidth={1.5} className="size-5" />
         </SearchSheet>
-        <Link href={OFFERS_HREF} aria-label={words.dock_offers} className={ITEM}>
-          <Tag aria-hidden strokeWidth={1.5} className="size-5" />
-        </Link>
+        <Suspense fallback={<OffersLink label={words.dock_offers} />}>
+          <OffersItem label={words.dock_offers} path={path} />
+        </Suspense>
         <button type="button" aria-label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`} onClick={() => setOpen(true)} className={ITEM}>
           <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
           {count > 0 ? (
@@ -87,4 +87,18 @@ export function Dock({ words }: { words: FrameWords }) {
       </motion.nav>
     </>
   );
+}
+
+function OffersLink({ label, on = false }: { label: string; on?: boolean }) {
+  return (
+    <Link href={OFFERS_HREF} aria-label={label} aria-current={on ? "page" : undefined} className={cn(ITEM, on && "bg-foreground text-background")}>
+      <Tag aria-hidden strokeWidth={1.5} className="size-5" />
+    </Link>
+  );
+}
+
+/** Offers lit on the page it leads to. The address's picks are read inside a Suspense, so the rest of the dock never waits. */
+function OffersItem({ label, path }: { label: string; path: string }) {
+  const offers = useSearchParams()?.get("offers") === "1";
+  return <OffersLink label={label} on={offers && path === "/shop"} />;
 }
