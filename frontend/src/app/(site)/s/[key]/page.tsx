@@ -53,7 +53,8 @@ export default function SharePageRoute(props: Props) {
           <div className="flex w-full max-w-sm flex-col items-center gap-6">
             <Skeleton className="h-9 w-64 max-w-full rounded-sm" />
             <Skeleton className="h-4 w-56 max-w-full rounded-sm" />
-            <Skeleton className="h-12 w-full rounded-sm" />
+            {/* The gate's email field: a pill in the new store's look. */}
+            <Skeleton className="h-12 w-full rounded-sm v2:rounded-full" />
           </div>
         </section>
       }
