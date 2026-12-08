@@ -19,7 +19,7 @@ import { ROUND } from "../look";
 import { QuickPurchase } from "../product/purchase";
 import { useSheetHistory } from "../sheet-history";
 
-export type Quick = { product: Product; notify: NotifyWords };
+type Quick = { product: Product; notify: NotifyWords };
 
 /** The piece as the quick sheet needs it, from the store's own route (already checked there), kept 30 seconds. */
 export const quickQuery = (slug: string) => ({
@@ -122,7 +122,7 @@ function QuickSheet({ quick, open, onOpenChange, onLeave }: SheetProps) {
             </div>
           ) : null}
           <div className="grid min-w-0 gap-1">
-            <SheetTitle className="font-display text-xl leading-snug text-balance text-foreground">{product.name}</SheetTitle>
+            <SheetTitle className="font-luxe text-xl leading-snug text-balance text-foreground">{product.name}</SheetTitle>
             {/* Takes the sheet's step in the history, so Back from the page returns to the grid, not to the sheet. */}
             <Link href={`/products/${product.slug}`} replace onClick={onLeave} className="-mx-1.5 inline-flex min-h-11 items-center self-start rounded-full px-1.5 text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               See the whole piece
