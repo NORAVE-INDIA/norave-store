@@ -124,6 +124,16 @@ describe("the new store's featured piece", () => {
     expect(link).toHaveTextContent("See the set");
   });
 
+  it("names the section by its heading, says the stock word and rests the second photo on the first", () => {
+    render(<FeaturedSection id="f" button="" card={card(1, { image: photo, hover_image: photo, sell_state: "ready", stock: "low" })} />);
+    const heading = screen.getByRole("heading", { level: 2, name: "Piece 1" });
+    expect(screen.getByRole("region", { name: "Piece 1" })).toHaveAttribute("aria-labelledby", heading.id);
+    expect(screen.getByText("Only a few left")).toBeInTheDocument();
+    // The first photo falls back to the piece's name; the second is decoration.
+    expect(screen.getByRole("img", { name: "Piece 1" })).toBeInTheDocument();
+    expect(screen.getByRole("link").querySelectorAll("img")).toHaveLength(2);
+  });
+
   it("uses the store's button words when Mission Control leaves them empty", () => {
     render(<FeaturedSection id="f" button="" card={card(1, { image: photo })} />);
     expect(screen.getByRole("link")).toHaveTextContent("View the piece");
@@ -138,11 +148,12 @@ describe("the new store's featured piece", () => {
 });
 
 describe("the new store's team", () => {
-  it("rounds the portraits with the house's inner corners", () => {
+  it("rounds the portraits and sets the roles in the house's label style", () => {
     const person: Person = { type: "person", id: "a", heading: "Harman Dhindsa", eyebrow: "Partner", body: "", image: "https://media.example.test/h.webp", alt: "Harman", focus: "50% 50%" };
     render(<TeamSection people={[person]} />);
     const frame = screen.getByRole("img", { name: "Harman" }).parentElement;
     expect(frame).toHaveClass("rounded-inner");
     expect(frame).not.toHaveClass("rounded-sm");
+    expect(screen.getByText("Partner").closest("p")).toHaveClass("tracking-[0.16em]");
   });
 });

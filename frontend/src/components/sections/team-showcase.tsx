@@ -18,7 +18,11 @@ const STEPS = ["mt-0", "mt-[22%]", "mt-[10%]"] as const;
  * quiets the others; moving away fades it back. The photos themselves are colour photos; only the resting state is
  * shown in black and white (owner, 16 Nov 2026).
  */
-export function TeamShowcase({ people, portraitClassName }: { people: Person[]; /** The portraits' corners, when the page sets its own (the new store rounds them). */ portraitClassName?: string }) {
+/** The new store's own corners for the portraits and type for the roles; each replaces today's whole, never merged. */
+export type TeamLook = { corners: string; role: string };
+const TODAY: TeamLook = { corners: "rounded-sm", role: "tracking-label text-[0.7rem] uppercase" };
+
+export function TeamShowcase({ people, look = TODAY }: { people: Person[]; look?: TeamLook }) {
   const [active, setActive] = useState<string | null>(null);
   const cols = Math.min(3, people.length);
   const columns = Array.from({ length: cols }, (_, c) => people.filter((_, i) => i % cols === c));
@@ -31,14 +35,14 @@ export function TeamShowcase({ people, portraitClassName }: { people: Person[]; 
         {columns.map((column, c) => (
           <div key={c} className={cn("grid content-start gap-2 md:gap-3", STEPS[c])}>
             {column.map((p) => (
-              <Portrait key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} className={portraitClassName} />
+              <Portrait key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} corners={look.corners} />
             ))}
           </div>
         ))}
       </div>
       <ul className="grid w-full flex-1 list-none gap-8 sm:grid-cols-2 md:grid-cols-1 md:gap-9">
         {people.map((p) => (
-          <NameRow key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} />
+          <NameRow key={p.id} person={p} on={active === p.id} dim={active !== null && active !== p.id} onPoint={point} role={look.role} />
         ))}
       </ul>
     </div>
@@ -47,15 +51,14 @@ export function TeamShowcase({ people, portraitClassName }: { people: Person[]; 
 
 type Row = { person: Person; on: boolean; dim: boolean; onPoint: (id: string) => void };
 
-function Portrait({ person, on, dim, onPoint, className }: Row & { className?: string }) {
+function Portrait({ person, on, dim, onPoint, corners }: Row & { corners: string }) {
   const { id, heading, image, alt, focus } = person;
   return (
     <div
       className={cn(
         "relative aspect-[15/16] overflow-hidden bg-muted transition-opacity duration-500 motion-reduce:transition-none",
         dim && "opacity-60",
-        // The corners: today's small ones unless the page sets its own (cn keeps both corner classes, so one or the other).
-        className ?? "rounded-sm",
+        corners,
       )}
       onMouseEnter={() => onPoint(id)}
       onClick={() => onPoint(id)}
@@ -82,7 +85,7 @@ function Portrait({ person, on, dim, onPoint, className }: Row & { className?: s
   );
 }
 
-function NameRow({ person, on, dim, onPoint }: Row) {
+function NameRow({ person, on, dim, onPoint, role }: Row & { role: string }) {
   const { id, heading, eyebrow, body } = person;
   return (
     <li
@@ -103,7 +106,7 @@ function NameRow({ person, on, dim, onPoint }: Row) {
         </span>
       </h3>
       {eyebrow ? (
-        <p className="tracking-label mt-2.5 ps-7 text-[0.7rem] uppercase text-muted-foreground">
+        <p className={cn(role, "mt-2.5 ps-7 text-muted-foreground")}>
           <MarkdownLine text={eyebrow} />
         </p>
       ) : null}

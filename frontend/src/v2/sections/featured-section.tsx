@@ -3,13 +3,16 @@ import Link from "next/link";
 
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { ProductImage } from "@/components/shared/product-image";
-import { FEATURED_BUTTON, FEATURED_SIZES } from "@/features/home/featured-product";
+import { FEATURED_BUTTON } from "@/features/home/featured-product";
 import { stockLabel, stockToShow } from "@/features/products/stock-label";
 import type { ProductCard } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";
 import { LABEL, PILL } from "../look";
+
+/** The photo is about half the page wide from 768px, where the split starts, and the whole width below. */
+const SIZES = "(min-width: 768px) 52vw, 100vw";
 
 /**
  * One piece shown large in the new store (Phase 19d2), Maison's split on a computer: the tall rounded photo on the
@@ -30,7 +33,7 @@ export function FeaturedSection({ card, id, button }: { card: ProductCard | unde
           <div className="aspect-[4/5] overflow-hidden rounded-card bg-surface shadow-lift">
             <ProductImage
               image={{ ...card.image, alt: card.image.alt || card.name }}
-              sizes={FEATURED_SIZES}
+              sizes={SIZES}
               className="size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-[1.03]"
             />
           </div>

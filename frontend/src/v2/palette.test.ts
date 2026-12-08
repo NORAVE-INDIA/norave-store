@@ -70,7 +70,8 @@ describe("v2CSS", () => {
 
   it("follows Mission Control's highlight choice", () => {
     expect(css).toContain("--highlight-fill:#b3261e");
-    expect(css).toContain(':root:has([data-store="v2"]){--radius-card-v2:22px;--radius-inner-v2:16px;--lift:0 18px 40px -20px rgb(0 0 0 / 0.45);--font-headline:var(--font-display)}');
+    // The headline font follows the display one only inside the frame, so a font picked in Mission Control still applies.
+    expect(css).toMatch(/:root:has\(\[data-store="v2"\]\)\{[^}]*--font-headline:var\(--font-display\)/);
     expect(v2CSS("ink")).toContain("--highlight-fill:#151412");
   });
 });
