@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Bell, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useBagActions, useBagUi } from "@/features/bag/bag-provider";
 import type { Product, ProductCard as Card } from "@/lib/api/products";
@@ -56,6 +56,8 @@ export function QuickAdd({ card }: { card: Card }) {
   const { open, onOpenChange, leave } = useSheetHistory();
   const [quick, setQuick] = useState<Quick | null>(null);
   const [busy, setBusy] = useState(false);
+  // Focus comes back here when the sheet closes: its step back in the history otherwise leaves it on another button.
+  const button = useRef<HTMLButtonElement>(null);
   const words = WORDS[card.sell_state];
 
   // The bag opening (after Add to bag in the sheet) takes the sheet's place.
@@ -91,6 +93,7 @@ export function QuickAdd({ card }: { card: Card }) {
   return (
     <>
       <button
+        ref={button}
         type="button"
         aria-label={`${words}, ${card.name}`}
         aria-busy={busy || add.isPending || undefined}
@@ -101,7 +104,7 @@ export function QuickAdd({ card }: { card: Card }) {
       >
         <Icon aria-hidden strokeWidth={1.75} className="size-4.5" />
       </button>
-      {quick ? <QuickSheet quick={quick} open={open} onOpenChange={onOpenChange} onLeave={leave} /> : null}
+      {quick ? <QuickSheet quick={quick} open={open} onOpenChange={onOpenChange} onLeave={leave} finalFocus={bagOpen ? false : button} /> : null}
     </>
   );
 }
