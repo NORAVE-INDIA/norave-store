@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 /** The whole percent off the MRP, rounded down so it never promises more than the saving, or null when there is none. */
 export function percentOff(paise: number, mrp: number | null): number | null {
   if (mrp === null || mrp <= paise) return null;
-  const off = Math.floor(((mrp - paise) / mrp) * 100);
+  // Whole numbers first: (29000 / 100000) * 100 is 28.999… in floating point and would read 28% off.
+  const off = Math.floor(((mrp - paise) * 100) / mrp);
   return off >= 1 ? off : null;
 }
 

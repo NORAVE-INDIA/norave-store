@@ -1,8 +1,9 @@
 /**
  * The new store frame's words shown when Mission Control has published none (Phase 19c, the same defaults Mission
  * Control shows faintly in its card). Only the new store reads them: the spoken names of the dock's Home, Offers and
- * bag buttons, the spoken name of the search button (dock and header) and the search bar's placeholder. Kept in a
- * plain file, not a client one, so the server can read them too.
+ * bag buttons, the spoken name of the search button (dock and header), the search bar's placeholder, and the three
+ * promise lines shown under the home page's opening (19d). Kept in a plain file, not a client one, so the server can
+ * read them too.
  */
 export const FRAME_WORDS = {
   dock_home: "Home",

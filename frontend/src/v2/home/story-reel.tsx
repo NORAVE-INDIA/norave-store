@@ -3,7 +3,7 @@
 import { animate, type AnimationPlaybackControls, useInView, useReducedMotion } from "motion/react";
 import { ArrowRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
-import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as ProductImageData } from "@/lib/api/products";
@@ -70,11 +70,14 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
+  const [keyed, setKeyed] = useState(false);
+  const refocus = useRef(false);
   const reduce = useReducedMotion() ?? false;
   const inView = useInView(root, { amount: 0.4 });
   const count = pieces.length;
   const moving = count > 1 && !reduce;
-  const stopped = !moving || paused || held || !inView;
+  // A keyboard user inside the reel stops it, so the link they are on never slips away (a tap does not).
+  const stopped = !moving || paused || held || keyed || !inView;
   const stoppedNow = useRef(stopped);
 
   const go = useCallback((k: number) => setAt((k + count) % count), [count]);
@@ -100,16 +103,28 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
     return () => a.stop();
   }, [at, go, moving]);
 
+  // The arrow keys from a story's link: its story is about to go inert, so the new story's link takes the focus.
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    root.current?.querySelector<HTMLElement>('[aria-roledescription="slide"]:not([inert]) a')?.focus();
+  }, [at]);
+
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "ArrowRight") go(at + 1);
     else if (e.key === "ArrowLeft") go(at - 1);
     else return;
     e.preventDefault();
+    refocus.current = e.target instanceof HTMLAnchorElement;
   };
   const hold = (on: boolean) => () => setHeld(on);
+  const onFocus = (e: FocusEvent) => setKeyed(e.target.matches(":focus-visible"));
+  const onBlur = (e: FocusEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setKeyed(false);
+  };
 
   return (
-    <section ref={root} aria-roledescription="carousel" aria-label={label} onKeyDown={onKey} className={cn("relative", className)}>
+    <section ref={root} aria-roledescription="carousel" aria-label={label} onKeyDown={onKey} onFocus={onFocus} onBlur={onBlur} className={cn("relative", className)}>
       <div
         onPointerDown={hold(true)}
         onPointerUp={hold(false)}
@@ -141,7 +156,8 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
         </div>
         {count > 1 ? (
           <>
-            {/* Under the words: the left third goes back, the rest goes on, like stories on a phone. */}
+            {/* Under the words: the left third goes back, the rest goes on, like stories on a phone. Their spoken names
+                are fixed control words, like the old store's "Open menu", not Mission Control copy. */}
             <button type="button" aria-label="Previous piece" onClick={() => go(at - 1)} className="absolute inset-y-0 left-0 z-10 w-1/3 outline-none focus-visible:bg-current/10" />
             <button type="button" aria-label="Next piece" onClick={() => go(at + 1)} className="absolute inset-y-0 right-0 z-10 w-2/3 outline-none focus-visible:bg-current/10" />
           </>

@@ -18,6 +18,11 @@ describe("the percent off", () => {
   it("rounds down, never promising more than the saving", () => {
     expect(percentOff(66700, 100000)).toBe(33);
   });
+
+  it("gives an exact saving in full, where floating point would lose a point", () => {
+    expect(percentOff(71000, 100000)).toBe(29);
+    expect(percentOff(42000, 100000)).toBe(58);
+  });
 });
 
 describe("the price", () => {

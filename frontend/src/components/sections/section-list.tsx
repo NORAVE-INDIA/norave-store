@@ -38,13 +38,13 @@ export async function featuredCards(sections: Section[], products: ProductCard[]
  * The sections of a page, in the order Mission Control set. Products and the trending rail are loaded only when a
  * section shows them. The page keeps to one 3D hat and one trending rail, the first of each, so two heavy scenes
  * never compete (each also waits until the page has painted). People next to each other show as one grid.
- */
-/**
+ *
  * `page` is the address word of the page ("home"), empty in a draft preview. `from` and `to` draw only the sections in
  * that range of the whole list (the new store draws its opening itself), so headings, the one hat and the shop grid
- * still follow the whole page.
+ * still follow the whole page. The loaders are cached, so two lists on one page fetch each thing once.
  */
 export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, from = 0, to = Infinity }: { sections: Section[]; page: string; notify?: NotifyWords; from?: number; to?: number }) {
+  if (from >= Math.min(to, sections.length)) return null;
   const needs = sectionNeeds(sections);
   const [products, trending, looks, collections] = await Promise.all([
     needs.products ? loadProducts() : Promise.resolve([]),
