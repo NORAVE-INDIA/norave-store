@@ -28,8 +28,11 @@ export default function NotFound() {
 async function Framed() {
   const v2 = isV2Marked((await headers()).get(V2_MARK_HEADER), env.ORIGIN_SECRET);
   return (
-    <SiteShell v2={v2}>
-      <NotFoundBody />
-    </SiteShell>
+    <>
+      {v2 ? <TeamBar /> : null}
+      <SiteShell v2={v2}>
+        <NotFoundBody />
+      </SiteShell>
+    </>
   );
 }
