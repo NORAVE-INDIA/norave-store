@@ -1,0 +1,73 @@
+package checkout
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestTagLink(t *testing.T) {
+	const store = "https://norave.in"
+	cases := []struct{ raw, want string }{
+		{"/products/hat", "https://norave.in/products/hat?utm_campaign=winter&utm_medium=email&utm_source=email"},
+		{"https://norave.in/shop?size=8", "https://norave.in/shop?size=8&utm_campaign=winter&utm_medium=email&utm_source=email"},
+		{"https://NORAVE.in/", "https://NORAVE.in/?utm_campaign=winter&utm_medium=email&utm_source=email"},
+		// Other sites and odd links stay exactly as typed.
+		{"https://instagram.com/norave.india", "https://instagram.com/norave.india"},
+		{"//evil.example/x", "//evil.example/x"},
+		{"mailto:norave.india@gmail.com", "mailto:norave.india@gmail.com"},
+	}
+	for _, c := range cases {
+		if got := tagLink(c.raw, store, "winter"); got != c.want {
+			t.Errorf("tagLink(%q) = %q, want %q", c.raw, got, c.want)
+		}
+	}
+	if got := tagLink("/x", "", "winter"); got != "/x" {
+		t.Errorf("no store address: %q", got)
+	}
+}
+
+func TestCampaignLetter(t *testing.T) {
+	in := CampaignLetterIn{To: "asha@example.com", FullName: "Asha Kaur", Subject: "A new batch, {first_name}",
+		Body:        "# The winter hat\n\nHello {first_name}. See [the hat](/products/hat) or [our page](https://instagram.com/norave.india).",
+		ButtonLabel: "See the hat", ButtonURL: "/products/hat", Code: "winter", StoreURL: "https://norave.in",
+		Brand: "NORAVÉ", Tagline: "Western couture", Unsubscribe: "https://norave.in/unsubscribe/tok",
+		Why: "You are getting this because you asked NORAVÉ for news and offers."}
+	l := CampaignLetter(in)
+	if l.To != in.To || l.Subject != "A new batch, Asha" {
+		t.Fatalf("to %q subject %q", l.To, l.Subject)
+	}
+	tagged := "https://norave.in/products/hat?utm_campaign=winter&amp;utm_medium=email&amp;utm_source=email"
+	for _, want := range []string{"Hello Asha.", `href="` + tagged + `"`, `href="https://instagram.com/norave.india"`,
+		"See the hat", `href="https://norave.in/unsubscribe/tok"`, "Unsubscribe", "NORAVÉ", "Western couture", "for news and offers"} {
+		if !strings.Contains(l.HTML, want) {
+			t.Errorf("HTML is missing %q", want)
+		}
+	}
+	for _, want := range []string{"The winter hat", "Hello Asha.", "See the hat: https://norave.in/products/hat?utm_campaign=winter",
+		"Unsubscribe: https://norave.in/unsubscribe/tok"} {
+		if !strings.Contains(l.Text, want) {
+			t.Errorf("text is missing %q:\n%s", want, l.Text)
+		}
+	}
+	if strings.Contains(l.HTML+l.Text, "{first_name}") {
+		t.Error("the detail was left in")
+	}
+
+	// No name: the words read without it; no button label: no button.
+	in.FullName, in.ButtonLabel = "", ""
+	l = CampaignLetter(in)
+	if strings.Contains(l.HTML, "See the hat</a>") || strings.Contains(l.Text, "See the hat:") {
+		t.Error("a button without a label was drawn")
+	}
+	// Something written into the words is shown as text, never as markup.
+	in.Body = "Hello <script>alert(1)</script>"
+	if l = CampaignLetter(in); strings.Contains(l.HTML, "<script>") {
+		t.Error("raw HTML in the words reached the email")
+	}
+}
+
+func TestHouseDefaults(t *testing.T) {
+	if brand, _ := House(nil); brand != "NORAVÉ" {
+		t.Fatalf("brand %q", brand)
+	}
+}

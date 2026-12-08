@@ -1,7 +1,6 @@
 package checkout
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -334,26 +333,11 @@ type refundAnswer struct {
 // signed lets in only a call Mission Control signed, and puts its body back for decoding. It answers false after
 // writing the refusal.
 func (h *Handler) signed(w http.ResponseWriter, r *http.Request) bool {
-	if len(h.Keys) == 0 {
-		httpapi.Error(w, r, http.StatusServiceUnavailable, "INTERNAL_NOT_CONFIGURED", "Internal calls are not set up on this server.", nil)
-		return false
-	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
-	if err != nil {
-		httpapi.Error(w, r, http.StatusRequestEntityTooLarge, "TOO_LARGE", "The request is too large.", nil)
-		return false
-	}
 	now := time.Now()
 	if h.Now != nil {
 		now = h.Now()
 	}
-	if _, reason := h.Keys.Check(r.Method, r.URL.Path, r.URL.RawQuery, r.Header, body, now); reason != internalcall.ReasonOK {
-		slog.WarnContext(r.Context(), "Internal call refused", "reason", string(reason))
-		httpapi.Error(w, r, http.StatusUnauthorized, "INVALID_SIGNATURE", "Not allowed.", nil)
-		return false
-	}
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	return true
+	return h.Keys.Signed(w, r, maxBody, now)
 }
 
 // keepBody is Mission Control's "The shopper kept the order": who, and what was agreed.

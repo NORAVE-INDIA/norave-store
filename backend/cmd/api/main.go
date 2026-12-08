@@ -26,6 +26,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/jobs"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/live"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/messages"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/pages"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/parcels"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/people"
@@ -81,6 +82,8 @@ func run() error {
 	var bagCodes bag.CodeStore
 	var accounts *account.Service
 	var shop *checkout.Service
+	// mailings sends campaign emails and answers their unsubscribe links (Phase 15); nil without a database.
+	var mailings *messages.Service
 	// Live updates (S12g): Mission Control's open screens are told of every order change, the sweeps' included.
 	liveNotes := live.New(cfg.LiveNotifyURL, cfg.LiveSecret)
 	// parcelNews saves Shiprocket's scans of each parcel (tracking step T2); nil without a database.
@@ -123,6 +126,12 @@ func run() error {
 			return id, err
 		}
 		bags.Who, joiner.Who = who, who
+		team := map[string]bool{}
+		for _, a := range cfg.MarketingTeam {
+			team[a] = true
+		}
+		mailings = &messages.Service{Pool: pool, Send: accounts.SendMail, StoreURL: cfg.PublicBaseURL,
+			Everyone: cfg.MarketingSend == config.MarketingEveryone, Team: team}
 		// The store's own test checkout lets a shopper mark an order paid without money, so it never runs on
 		// production: there, checkout needs Razorpay or it refuses.
 		shop = &checkout.Service{Store: checkout.PGStore{Pool: pool, MediaBase: cfg.MediaBaseURL}, HashToken: account.HashToken,
@@ -217,6 +226,9 @@ func run() error {
 		},
 		MountInternal: func(r chi.Router) {
 			internalcall.Routes(r, &internalcall.Handler{Keys: cfg.InternalKeys, Store: events, Cache: cache, Hourly: hourly, Order: orderMail})
+			if mailings != nil {
+				messages.InternalRoutes(r, &messages.Handler{Service: mailings, Keys: cfg.InternalKeys})
+			}
 			if shop != nil {
 				checkout.InternalRoutes(r, &checkout.Handler{Service: shop, Keys: cfg.InternalKeys, Book: &checkout.Book{Service: shop, Records: shop.Store.(checkout.Records)}})
 			}
@@ -229,6 +241,9 @@ func run() error {
 			pages.PreviewRoutes(r, cfg.InternalKeys, drafts, cfg.MediaBaseURL, time.Now)
 			if counter != nil {
 				visits.Routes(r, &visits.Handler{Service: counter})
+			}
+			if mailings != nil {
+				messages.Routes(r, &messages.Handler{Service: mailings})
 			}
 			if joiner != nil {
 				people.Routes(r, &people.Handler{Service: joiner})

@@ -1,0 +1,131 @@
+package messages
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/internalcall"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+)
+
+func at(clock string) time.Time {
+	t, err := time.ParseInLocation("2006-01-02 15:04", clock, ist)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+func TestQuietHoursAndMorning(t *testing.T) {
+	cases := []struct {
+		now   string
+		quiet bool
+		next  string
+	}{
+		{"2026-12-08 08:59", true, "2026-12-08 09:00"},
+		{"2026-12-08 09:00", false, "2026-12-09 09:00"},
+		{"2026-12-08 20:59", false, "2026-12-09 09:00"},
+		{"2026-12-08 21:00", true, "2026-12-09 09:00"},
+		{"2026-12-08 23:30", true, "2026-12-09 09:00"},
+		{"2026-12-31 22:00", true, "2027-01-01 09:00"},
+	}
+	for _, c := range cases {
+		now := at(c.now)
+		if got := quiet(now); got != c.quiet {
+			t.Errorf("%s: quiet = %v", c.now, got)
+		}
+		if got := nextMorning(now); !got.Equal(at(c.next)) {
+			t.Errorf("%s: next morning %v, want %s", c.now, got.In(ist), c.next)
+		}
+	}
+	// The IST day starts at midnight IST, which is 6:30 PM UTC the day before.
+	utc := time.Date(2026, 12, 8, 19, 0, 0, 0, time.UTC) // 12:30 AM IST on 9 Dec
+	if got := dayStart(utc); !got.Equal(at("2026-12-09 00:00")) {
+		t.Errorf("day start %v", got.In(ist))
+	}
+	if !quiet(utc) {
+		t.Error("12:30 AM IST should be quiet")
+	}
+}
+
+func TestVerdict(t *testing.T) {
+	team := &Service{Team: map[string]bool{"team@example.com": true}}
+	all := &Service{Everyone: true}
+	ok := dbq.SendFactsRow{Channel: "offers", Email: "Team@Example.com", OffersOk: true}
+	with := func(f func(*dbq.SendFactsRow)) dbq.SendFactsRow { r := ok; f(&r); return r }
+	cases := []struct {
+		name string
+		s    *Service
+		row  dbq.SendFactsRow
+		want string
+	}{
+		{"team address in a team run", team, ok, verdictSend},
+		{"shopper in a team run", team, with(func(r *dbq.SendFactsRow) { r.Email = "asha@example.com" }), "test_run"},
+		{"shopper in production", all, with(func(r *dbq.SendFactsRow) { r.Email = "asha@example.com" }), verdictSend},
+		{"called off", all, with(func(r *dbq.SendFactsRow) { r.CalledOff = true }), "called_off"},
+		{"anonymised", all, with(func(r *dbq.SendFactsRow) { r.Anonymised = true }), "cannot_email"},
+		{"no address", all, with(func(r *dbq.SendFactsRow) { r.Email = " " }), "cannot_email"},
+		{"QA address", all, with(func(r *dbq.SendFactsRow) { r.Email = "qa-owner@qa.INVALID" }), "cannot_email"},
+		{"offers no", all, with(func(r *dbq.SendFactsRow) { r.OffersOk = false }), "said_no"},
+		{"batches no", all, with(func(r *dbq.SendFactsRow) { r.Channel = "new_batches" }), "said_no"},
+		{"batches yes", all, with(func(r *dbq.SendFactsRow) { r.Channel, r.BatchesOk = "new_batches", true }), verdictSend},
+		{"left the list", all, with(func(r *dbq.SendFactsRow) { r.Channel = "list" }), "said_no"},
+		{"on the list", all, with(func(r *dbq.SendFactsRow) { r.Channel, r.ListOk = "list", true }), verdictSend},
+		{"had one today", all, with(func(r *dbq.SendFactsRow) { r.SentToday = true }), verdictTomorrow},
+		// A no wins over "had one today": it is skipped for good, not held for tomorrow.
+		{"no and had one", all, with(func(r *dbq.SendFactsRow) { r.SentToday, r.OffersOk = true, false }), "said_no"},
+	}
+	for _, c := range cases {
+		if got := c.s.verdict(c.row); got != c.want {
+			t.Errorf("%s: verdict %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestWhy(t *testing.T) {
+	for ch, want := range map[string]string{"offers": "news and offers", "new_batches": "new batch opens", "list": "this piece"} {
+		if got := why(ch, "NORAVÉ"); !strings.Contains(got, want) || !strings.Contains(got, "NORAVÉ") {
+			t.Errorf("%s: %q", ch, got)
+		}
+	}
+}
+
+func TestToken(t *testing.T) {
+	tok, hash, err := newToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tokenPattern.MatchString(tok) || len(hash) != 32 || string(hash) != string(HashToken(tok)) {
+		t.Fatalf("token %q hash %x", tok, hash)
+	}
+	if other, _, _ := newToken(); other == tok {
+		t.Fatal("two tokens were the same")
+	}
+}
+
+// A malformed link is answered before any database work, and a run needs Mission Control's signature.
+func TestHandlerRefusals(t *testing.T) {
+	h := &Handler{Service: &Service{}, Keys: internalcall.Keys{"k1": make([]byte, 32)}}
+	r := chi.NewRouter()
+	Routes(r, h)
+	InternalRoutes(r, h)
+	for _, c := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/unsubscribe/short", http.StatusNotFound},
+		{http.MethodPost, "/unsubscribe/" + strings.Repeat("a", 42) + "!", http.StatusNotFound},
+		{http.MethodPost, "/messages/run", http.StatusUnauthorized},
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(c.method, c.path, strings.NewReader("{}")))
+		if w.Code != c.want {
+			t.Errorf("%s %s: %d, want %d", c.method, c.path, w.Code, c.want)
+		}
+	}
+}
