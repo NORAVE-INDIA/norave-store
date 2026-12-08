@@ -77,10 +77,12 @@ export type PurchaseDress = {
   heart: boolean;
   /** Wraps the button that adds to the bag; the new store's copy also pins it to the foot of a phone screen. */
   Pin: ComponentType<{ children: ReactNode }>;
+  /** Wraps the Notify me join; the new store's copy also holds a way to it at the foot of a phone screen. */
+  Join: ComponentType<{ children: ReactNode }>;
   /** The chosen size goes in the page address; off where the block is not the page's own (the new store's quick sheet). */
   address: boolean;
 };
-export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, Pin: Plain, address: true };
+export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, Pin: Plain, Join: Plain, address: true };
 
 /** The size and colour named in the page address. */
 export type ProductChoice = { size?: string; colour?: string };
@@ -191,11 +193,11 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         </div>
       ) : state === "preorder" ? (
         <div className="flex flex-col gap-2">
-          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} Pin={dress.Pin} />
+          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={<dress.Join>{notifySlot}</dress.Join>} Pin={dress.Pin} />
           {preorderGuide ? <GuideLink href="/pages/pre-orders">How pre-orders work</GuideLink> : null}
         </div>
       ) : (
-        notifySlot
+        <dress.Join>{notifySlot}</dress.Join>
       )}
     </div>
   );

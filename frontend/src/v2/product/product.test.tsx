@@ -116,3 +116,31 @@ describe("more from the piece's collection", () => {
     expect(screen.queryByRole("heading", { name: /More from/ })).toBeNull();
   });
 });
+
+describe("Notify me held at the foot", () => {
+  const notifyPiece = fixtureProduct({ sell_state: "notify" });
+  const join = (
+    <form>
+      <input data-join-start aria-label="Mobile number or email" />
+    </form>
+  );
+
+  it("brings the form into view and puts the cursor in it", async () => {
+    const report = watchable();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderBag(<V2ProductPurchase product={notifyPiece} notifySlot={join} />);
+    expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
+    report(false);
+    await userEvent.click(screen.getByRole("button", { name: "Notify me" }));
+    expect(scroll).toHaveBeenCalled();
+    expect(screen.getByLabelText("Mobile number or email")).toHaveFocus();
+  });
+
+  it("stays away once there is nothing left to start", () => {
+    const report = watchable();
+    renderBag(<V2ProductPurchase product={notifyPiece} notifySlot={<p>You are on the list.</p>} />);
+    report(false);
+    expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
+  });
+});
