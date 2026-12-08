@@ -48,6 +48,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         preorderGuide={pages.some((p) => p.slug === "pre-orders")}
         notify={ready?.notify}
         frame={ready?.frame}
+        pages={pages}
         dress={dress}
       />
     </>

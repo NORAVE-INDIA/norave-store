@@ -1,6 +1,7 @@
 import type { ProductDress } from "@/features/products/product-detail";
 
 import { PromiseList } from "../home/promise-row";
+import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
 import { V2ProductPurchase } from "./purchase";
 
@@ -16,4 +17,5 @@ export const V2_PRODUCT: ProductDress = {
   Gallery: V2Gallery,
   Purchase: V2ProductPurchase,
   Promise: PromiseList,
+  Extras: V2Extras,
 };

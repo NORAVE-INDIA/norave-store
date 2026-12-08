@@ -5,6 +5,7 @@ import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { NotifyBlock } from "@/features/notify/notify-block";
 import type { Product, ProductImage } from "@/lib/api/products";
+import type { PageSummary } from "@/lib/api/sections";
 import type { FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,8 @@ export type ProductDress = {
   Gallery: ComponentType<{ images: ProductImage[]; name: string; slug: string }>;
   Purchase: ComponentType<ComponentProps<typeof ProductPurchase>>;
   Promise?: ComponentType<{ words: FrameWords }>;
+  /** Below the description: the details and the questions (the new store makes them tabs with delivery and returns). */
+  Extras: ComponentType<{ product: Product; pages: PageSummary[] }>;
 };
 export const TODAY_PRODUCT: ProductDress = {
   layout: LAYOUT,
@@ -35,7 +38,18 @@ export const TODAY_PRODUCT: ProductDress = {
   ornament: true,
   Gallery: ProductGallery,
   Purchase: ProductPurchase,
+  Extras: TodayExtras,
 };
+
+/** Today's details and questions, each a block of its own. */
+function TodayExtras({ product }: { product: Product }) {
+  return (
+    <>
+      <ProductLegal legal={product.legal ?? null} details={product.details} />
+      <ProductQuestions questions={product.questions} />
+    </>
+  );
+}
 
 type Props = {
   product: Product;
@@ -49,11 +63,13 @@ type Props = {
   notify?: NotifyWords;
   /** The new store's frame words, for the promise row. */
   frame?: FrameWords;
+  /** The published reading pages, for the links to delivery and returns. */
+  pages?: PageSummary[];
   dress?: ProductDress;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, dress = TODAY_PRODUCT }: Props) {
+export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], dress = TODAY_PRODUCT }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   return (
     <>
@@ -65,6 +81,7 @@ export function ProductDetail({ product, choice, sizeGuide = false, preorderGuid
         preorderGuide={preorderGuide}
         notify={notify}
         frame={frame}
+        pages={pages}
         dress={dress}
       />
       <Lookbook looks={product.lookbook} name={product.name} />
@@ -72,7 +89,7 @@ export function ProductDetail({ product, choice, sizeGuide = false, preorderGuid
   );
 }
 
-function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
@@ -99,8 +116,7 @@ function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, no
             ))}
           </section>
         ) : null}
-        <ProductLegal legal={product.legal ?? null} details={product.details} />
-        <ProductQuestions questions={product.questions} />
+        <dress.Extras product={product} pages={pages} />
       </div>
     </article>
   );

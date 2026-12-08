@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BagProvider } from "@/features/bag/bag-provider";
 import { fixtureImage, fixtureProduct } from "@/test/fixtures";
 
+import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
 import { V2ProductPurchase } from "./purchase";
 
@@ -66,5 +67,26 @@ describe("the new store's photos", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Share Test Belt" })[0]);
     expect(writeText).toHaveBeenCalledWith(window.location.href);
     expect(screen.getAllByRole("button", { name: "Link copied" }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the new store's tabs under the purchase", () => {
+  const page = (slug: string, title: string) => ({ id: slug, slug, title, seo: { title: "", description: "" } });
+  const pages = [page("refunds", "Refund and cancellation"), page("shipping", "Shipping and delivery"), page("about", "About")];
+
+  it("shows Details, Delivery and returns and Questions, every panel kept in the page for search engines", async () => {
+    const product = fixtureProduct({ details: [{ label: "Material", value: "Full grain leather" }], questions: [{ question: "Does it stretch?", answer: "A little." }] });
+    render(<V2Extras product={product} pages={pages} />);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Details", "Delivery and returns", "Questions"]);
+    expect(screen.getByText("Does it stretch?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Delivery and returns" }));
+    // The store's own pages, by their own titles, shipping first.
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/pages/shipping", "/pages/refunds"]);
+  });
+
+  it("leaves out a tab with nothing to say, and shows a lone one as a plain section", () => {
+    render(<V2Extras product={fixtureProduct({ details: [{ label: "Material", value: "Full grain leather" }], questions: [] })} pages={[]} />);
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Details" })).toBeInTheDocument();
   });
 });
