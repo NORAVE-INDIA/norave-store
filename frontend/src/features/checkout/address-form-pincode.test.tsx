@@ -54,4 +54,16 @@ describe("saving with fields to fix", () => {
     fireEvent.submit(screen.getByLabelText("City").closest("form")!);
     await waitFor(() => expect(screen.getByLabelText("Mobile number, 10 digits after +91")).toHaveFocus());
   });
+
+  it("drops the line about marked fields once none is marked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: { code: "INVALID", message: "Please check the address.", fields: { city: "Please add the city." } } }), { status: 422 })),
+    );
+    render(<AddressForm states={STATES} onSaved={() => {}} next="/checkout" />);
+    fireEvent.submit(screen.getByLabelText("City").closest("form")!);
+    expect(await screen.findByText("Please check the fields marked above.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Pune" } });
+    expect(screen.queryByText("Please check the fields marked above.")).toBeNull();
+  });
 });

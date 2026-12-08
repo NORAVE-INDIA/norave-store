@@ -28,7 +28,8 @@ export function Step({
 }) {
   return (
     <section aria-labelledby={`step-${n}`} className="grid gap-6 border-t border-border pt-8">
-      <div className="flex items-center justify-between gap-4">
+      {/* As tall as a button on v2, so the heading never moves when Change appears beside a folded step. */}
+      <div className="flex items-center justify-between gap-4 v2:min-h-11">
         <h2
           id={`step-${n}`}
           tabIndex={focusable ? -1 : undefined}

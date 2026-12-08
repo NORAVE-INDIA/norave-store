@@ -97,6 +97,14 @@ describe("CheckoutView one step at a time (the new store)", () => {
     render(<CheckoutView summary={{ ...summary, addresses: [] }} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
     // The new address form is open, so Continue waits for it.
     for (const b of screen.getAllByRole("button", { name: "Continue" })) expect(b).toBeDisabled();
+    expect(screen.getByText("Fill in the address, then tap Deliver here.")).toBeInTheDocument();
+  });
+
+  it("puts the focus on the chosen address when the address form closes", () => {
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    fireEvent.click(screen.getByRole("button", { name: "Add a new address" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("radio", { name: /Asha Rao/ })).toHaveFocus();
   });
 });
 

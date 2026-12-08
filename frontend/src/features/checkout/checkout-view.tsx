@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { Markdown } from "@/components/shared/markdown";
 import { NOTE, SOLID_BUTTON, TEXT_BUTTON, V2_LABEL } from "@/components/shared/solid-button";
@@ -75,6 +75,13 @@ export function CheckoutView({
   const onCode = () => reprice(() => router.refresh());
   // One key per address and total: a new choice after a closed window is a new order, never the old one.
   const key = useRef({ value: "", for: "" });
+  // When the address form closes, the focus goes to the chosen address, so it is never lost on the page.
+  const backToPicker = useRef(false);
+  useEffect(() => {
+    if (editing !== null || !backToPicker.current) return;
+    backToPicker.current = false;
+    document.querySelector<HTMLInputElement>('input[name="address"]:checked')?.focus();
+  }, [editing]);
   const { left: waitLeft, waitFor } = usePayAgain();
   const stateName = (code: string) =>
     summary.states.find((s) => s.code === code)?.name ?? "";
@@ -319,13 +326,19 @@ export function CheckoutView({
                 next="/checkout"
                 saveLabel="Deliver here"
                 onCancel={
-                  addresses.length > 0 ? () => setEditing(null) : undefined
+                  addresses.length > 0
+                    ? () => {
+                        backToPicker.current = true;
+                        setEditing(null);
+                      }
+                    : undefined
                 }
                 onSaved={(list) => {
                   setAddresses(list.addresses);
                   setChosen(list.saved ?? firstChoice(list.addresses));
                   // A changed address, even under the same id, is a new order.
                   key.current = { value: "", for: "" };
+                  backToPicker.current = true;
                   setEditing(null);
                   if (stepped) setProblem("");
                 }}

@@ -45,6 +45,9 @@ export function mobileNote(d: string): string {
   return "";
 }
 
+/** Said under the form while the store has marked fields; it goes once none is marked any more. */
+const FIELDS_PROBLEM = "Please check the fields marked above.";
+
 const MOBILE_HINT = "Kept private, and used only to bring your order to you.";
 
 type MobileProps = { value: string; set: (name: TextName, v: string) => void; error?: string };
@@ -209,6 +212,8 @@ export function AddressForm({
       ? "We could not find this pin code. Please type the city and choose the state."
       : "Fills in the city and state.";
 
+  const shownProblem = problem === FIELDS_PROBLEM && !Object.values(errors).some(Boolean) ? "" : problem;
+
   const save = async () => {
     setPending(true);
     setProblem("");
@@ -223,7 +228,7 @@ export function AddressForm({
     if (res.code === "SIGNED_OUT") return goSignInAgain(next);
     showFirst.current = Boolean(res.fields);
     setErrors(res.fields ?? {});
-    setProblem(res.fields ? "Please check the fields marked above." : res.message);
+    setProblem(res.fields ? FIELDS_PROBLEM : res.message);
   };
 
   return (
@@ -266,9 +271,9 @@ export function AddressForm({
         <input type="checkbox" checked={values.make_default} onChange={(e) => setValues((s) => ({ ...s, make_default: e.target.checked }))} className="size-5 accent-foreground" />
         Use this address first next time
       </label>
-      {problem ? (
+      {shownProblem ? (
         <p role="alert" className="text-sm text-destructive sm:col-span-2">
-          {problem}
+          {shownProblem}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:col-span-2">
