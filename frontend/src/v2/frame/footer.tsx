@@ -2,7 +2,6 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { Markdown } from "@/components/shared/markdown";
-import { Wordmark } from "@/components/shared/wordmark";
 import type { Site } from "@/lib/api/site";
 import { cn } from "@/lib/utils";
 
@@ -10,10 +9,10 @@ import { LABEL } from "../look";
 
 /**
  * The new store's footer (Phase 19c, design 5), all from Mission Control: the closing note set large, the social
- * links as round chips, the link columns, and the lockup across the foot of the page.
+ * links as round chips and the link columns. No lockup at the foot (owner, 8 Dec 2026): the header already carries it.
  */
 export function V2Footer({ site }: { site: Site }) {
-  const { footer, brand } = site;
+  const { footer } = site;
   return (
     <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20">
       <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
@@ -56,10 +55,6 @@ export function V2Footer({ site }: { site: Site }) {
             ))}
           </div>
         ) : null}
-      </div>
-      {/* The name is already in the header for screen readers; here it is the page's closing mark. */}
-      <div aria-hidden className="mt-16 flex justify-center md:mt-24">
-        <Wordmark name={brand.name} tagline={brand.tagline} size="xl" href={null} />
       </div>
     </footer>
   );
