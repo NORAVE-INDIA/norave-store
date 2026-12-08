@@ -1,2 +1,2 @@
-// Today's loading screen until its Phase 19 step rebuilds it (STORE-V2-COVERAGE.md).
-export { default } from "@/app/(site)/search/loading";
+// The search page's own shape while its results load.
+export { V2SearchSkeleton as default } from "@/v2/search/search-page";

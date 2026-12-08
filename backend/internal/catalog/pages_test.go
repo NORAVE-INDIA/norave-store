@@ -379,6 +379,31 @@ func TestSearchEndpoint(t *testing.T) {
 	}
 }
 
+// saleSearch finds Delta, Alpha and Charlie; only Charlie is on sale (richStore's prices).
+type saleSearch struct{ richStore }
+
+func (*saleSearch) SearchProducts(context.Context, dbq.SearchProductsParams) ([]dbq.SearchProductsRow, error) {
+	return []dbq.SearchProductsRow{{ID: uid(11), Slug: sp("delta"), Name: sp("Delta")}, {ID: uid(12), Slug: sp("alpha"), Name: sp("Alpha")}, {ID: uid(13), Slug: sp("charlie"), Name: sp("Charlie")}}, nil
+}
+
+func TestSearchOffers(t *testing.T) {
+	h := routerFor(&saleSearch{}, readcache.New(true, time.Now))
+	var all, offers SearchResponse
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=al&limit=1").Body.Bytes(), &all)
+	// Asked after the plain search with the same text and limit: the cache must keep the two apart.
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=al&limit=1&offers=1").Body.Bytes(), &offers)
+	if all.Total != 3 || len(all.Products) != 1 || all.Products[0].Slug != "delta" {
+		t.Errorf("all: %+v", all)
+	}
+	// The sale piece is the last match, past the limit of one, and is still found.
+	if offers.Total != 1 || len(offers.Products) != 1 || offers.Products[0].Slug != "charlie" {
+		t.Errorf("offers: %+v", offers)
+	}
+	if rec := getFrom(t, h, "/v1/search?q=al&offers=yes"); rec.Code != 400 || !strings.Contains(rec.Body.String(), `"offers"`) {
+		t.Errorf("offers=yes: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestSearchCacheKeepsEachSpelling(t *testing.T) {
 	h := routerFor(&richStore{}, readcache.New(true, time.Now))
 	var a, b SearchResponse

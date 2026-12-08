@@ -21,8 +21,8 @@ const ifPlain = (onOpen: () => void) => (e: React.MouseEvent) => {
   onOpen();
 };
 
-/** The matching collections as round chips. */
-function Chips({ collections, onOpen }: { collections: CollectionLink[]; onOpen: () => void }) {
+/** The matching collections as round chips. In the sheet, opening one closes it and takes the sheet's place in history. */
+export function Chips({ collections, onOpen }: { collections: CollectionLink[]; onOpen?: () => void }) {
   if (collections.length === 0) return null;
   return (
     <ul aria-label="Collections" className="flex list-none flex-wrap gap-2">
@@ -30,8 +30,8 @@ function Chips({ collections, onOpen }: { collections: CollectionLink[]; onOpen:
         <li key={c.slug}>
           <Link
             href={`/collections/${c.slug}`}
-            replace
-            onClick={ifPlain(onOpen)}
+            replace={Boolean(onOpen)}
+            onClick={onOpen ? ifPlain(onOpen) : undefined}
             className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm text-foreground transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97]"
           >
             {c.name}
