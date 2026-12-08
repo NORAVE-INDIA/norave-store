@@ -10,6 +10,7 @@ import { greyCSS } from "@/lib/greys";
 import { Dock } from "@/v2/frame/dock";
 import { V2Footer } from "@/v2/frame/footer";
 import { V2Header } from "@/v2/frame/header";
+import { V2ShellSkeleton } from "@/v2/frame/shell-skeleton";
 import { v2CSS } from "@/v2/palette";
 
 import { AnnouncementBar } from "./announcement-bar";
@@ -51,7 +52,7 @@ export function SiteFrame({
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}
       {wait ? (
         <div aria-hidden className="fixed inset-0 z-[70] hidden overflow-hidden bg-background [.fonts-wait_&]:visible [.fonts-wait_&]:block">
-          <ShellSkeleton intro={false} />
+          {v2 ? <V2ShellSkeleton intro={false} accent={site.theme.accent} /> : <ShellSkeleton intro={false} />}
         </div>
       ) : null}
       <a

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
-import { ShellSkeleton } from "@/components/layout/shell-skeleton";
 import { SiteShell } from "@/components/layout/site-shell";
+import { V2ShellSkeleton } from "@/v2/frame/shell-skeleton";
 import { TeamBar } from "@/v2/team-bar";
 
 /**
@@ -11,7 +11,7 @@ import { TeamBar } from "@/v2/team-bar";
  */
 export default function V2Layout({ children }: LayoutProps<"/v2">) {
   return (
-    <Suspense fallback={<ShellSkeleton />}>
+    <Suspense fallback={<V2ShellSkeleton />}>
       <TeamBar />
       <SiteShell v2>{children}</SiteShell>
     </Suspense>

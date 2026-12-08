@@ -55,33 +55,33 @@ export function Dock() {
       {/* Room under the footer on a phone, so the dock never covers its last line. */}
       <div aria-hidden className="h-24 md:hidden" />
       <motion.nav
-      aria-label="Store"
-      initial={false}
-      animate={typing ? { y: reduce ? 0 : 96, opacity: 0 } : { y: 0, opacity: 1 }}
-      transition={{ duration: typing ? duration.sheetOut : duration.toast, ease: ease.out }}
-      className={cn(
-        "fixed inset-x-0 bottom-[max(14px,env(safe-area-inset-bottom))] z-40 mx-auto flex w-max gap-1 rounded-full border border-border p-1.5 shadow-lift md:hidden",
-        "bg-card/75 backdrop-blur-xl backdrop-saturate-150",
-        typing && "pointer-events-none",
-      )}
-    >
-      <Link href="/" aria-label="Home" aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
-        <House aria-hidden strokeWidth={1.5} className="size-5" />
-      </Link>
-      <SearchSheet className={ITEM}>
-        <Search aria-hidden strokeWidth={1.5} className="size-5" />
-      </SearchSheet>
-      <Link href={OFFERS_HREF} aria-label="Offers" className={ITEM}>
-        <Tag aria-hidden strokeWidth={1.5} className="size-5" />
-      </Link>
-      <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} onClick={() => setOpen(true)} className={ITEM}>
-        <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
-        {count > 0 ? (
-          <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
-            {count}
-          </span>
-        ) : null}
-      </button>
+        aria-label="Store"
+        initial={false}
+        animate={typing ? { y: reduce ? 0 : 96, opacity: 0 } : { y: 0, opacity: 1 }}
+        transition={{ duration: typing ? duration.sheetOut : duration.toast, ease: ease.out }}
+        className={cn(
+          "fixed inset-x-0 bottom-[max(14px,env(safe-area-inset-bottom))] z-40 mx-auto flex w-max gap-1 rounded-full border border-border p-1.5 shadow-lift md:hidden",
+          "bg-card/75 backdrop-blur-xl backdrop-saturate-150",
+          typing && "pointer-events-none",
+        )}
+      >
+        <Link href="/" aria-label="Home" aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
+          <House aria-hidden strokeWidth={1.5} className="size-5" />
+        </Link>
+        <SearchSheet className={ITEM}>
+          <Search aria-hidden strokeWidth={1.5} className="size-5" />
+        </SearchSheet>
+        <Link href={OFFERS_HREF} aria-label="Offers" className={ITEM}>
+          <Tag aria-hidden strokeWidth={1.5} className="size-5" />
+        </Link>
+        <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} onClick={() => setOpen(true)} className={ITEM}>
+          <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
+          {count > 0 ? (
+            <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
+              {count}
+            </span>
+          ) : null}
+        </button>
       </motion.nav>
     </>
   );
