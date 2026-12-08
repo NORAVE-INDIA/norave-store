@@ -6,9 +6,9 @@ import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder } from "@/features/orders/cancel-order";
 import { OrderHelp } from "@/features/orders/order-help";
 import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
-import { stepTimes } from "@/features/orders/order-words";
+import { paidBy, stepTimes } from "@/features/orders/order-words";
 import { type OrderPage, orderStep, orderState, pieceNumber } from "@/lib/api/checkout";
-import { formatInstantDay } from "@/lib/format/date";
+import { formatInstant, formatInstantDay } from "@/lib/format/date";
 import { formatMinus, formatPrice } from "@/lib/format/price";
 
 import { ParcelProgress } from "./parcel-progress";
@@ -37,18 +37,21 @@ export function nextLine(o: OrderPage): string {
  * One order: its state and four steps, each line with its photo and promise (and its piece number for a pre-order),
  * the totals and, for its owner, the address, Buy again, help and, at the very foot, Cancel this order while it may
  * still be cancelled (S10a1-2). Track your order shows it without the address and without the owner's actions.
- * helpEmail is the house's contact email from Mission Control, for Help with this order.
+ * helpEmail is the house's contact email from Mission Control, for Help with this order. v2 is the new store (19h): the
+ * owner's Buy again and Get help right under the steps, and an order summary with the number, the time it was placed, how it
+ * was paid and the day it was delivered.
  */
-export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEmail?: string }) {
+export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderPage; helpEmail?: string; v2?: boolean }) {
   const requested = order.cancel_requested_at !== null && order.status === "paid";
   const next = requested ? "" : nextLine(order);
   const a = order.address;
   const owner = a !== undefined;
   const step = orderStep(order.status, order.refund);
+  const payment = paidBy(order.payment_method);
   return (
     <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16">
       <div className="flex flex-col gap-10">
-        <div className="flex flex-col gap-2 border-t border-border pt-6">
+        <div className="flex flex-col gap-2 border-t border-border pt-6 v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8">
           <p className={PART_LABEL}>{orderState(order.status, order.refund, requested)}</p>
           {next ? <p className="text-base text-pretty text-foreground">{next}</p> : null}
           {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
@@ -63,6 +66,15 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
             </div>
           ) : null}
           {step >= 0 ? <OrderSteps step={step} times={stepTimes(order)} className="mt-6" /> : null}
+          {v2 && owner ? (
+            // Buy again works right here; help is further down the page, so a plain in page link.
+            <div id="buy-again" className="mt-6 flex scroll-mt-28 flex-col gap-3 sm:flex-row sm:items-start">
+              <BuyAgain lines={order.lines} />
+              <a href="#help" className={`${OUTLINE_BUTTON} sm:w-auto`}>
+                Get help with this order
+              </a>
+            </div>
+          ) : null}
         </div>
         {order.parcel && (order.status === "shipped" || order.status === "delivered") ? (
           <ParcelProgress parcel={order.parcel} delivered={order.status === "delivered"} />
@@ -94,7 +106,7 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
             </li>
           ))}
         </ul>
-        {owner ? (
+        {owner && !v2 ? (
           <div id="buy-again" className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-6">
             <p className={PART_LABEL}>Buy again</p>
             <BuyAgain lines={order.lines} />
@@ -110,10 +122,31 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
       {/* One rounded card in the new store, its first part without the rule above it. */}
       <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start v2:gap-6 v2:rounded-card v2:bg-card v2:p-6">
         <div className="flex flex-col gap-2 border-t border-border pt-6 text-sm v2:border-t-0 v2:pt-0">
+          {v2 ? (
+            <>
+              <h2 className={`${PART_LABEL} mb-2`}>Order summary</h2>
+              <p className="flex justify-between gap-4 text-muted-foreground">
+                <span>Order</span>
+                <span className="text-foreground tabular-nums">{order.number}</span>
+              </p>
+            </>
+          ) : null}
           <p className="flex justify-between text-muted-foreground">
             <span>Placed</span>
-            <span>{formatInstantDay(order.placed_at)}</span>
+            <span>{v2 ? formatInstant(order.placed_at) : formatInstantDay(order.placed_at)}</span>
           </p>
+          {v2 && order.delivered_at && order.status === "delivered" ? (
+            <p className="flex justify-between gap-4 text-muted-foreground">
+              <span>Delivered</span>
+              <span className="text-right">{formatInstant(order.delivered_at)}</span>
+            </p>
+          ) : null}
+          {v2 && payment ? (
+            <p className="flex justify-between gap-4 text-muted-foreground">
+              <span>Paid by</span>
+              <span>{payment}</span>
+            </p>
+          ) : null}
           <p className="flex justify-between text-muted-foreground">
             <span>Subtotal</span>
             <span className="tabular-nums">{formatPrice(order.subtotal_paise)}</span>
@@ -128,8 +161,8 @@ export function OrderView({ order, helpEmail = "" }: { order: OrderPage; helpEma
             <span>Delivery</span>
             <span>{order.delivery_paise > 0 ? formatPrice(order.delivery_paise) : "Complimentary"}</span>
           </p>
-          <p className="flex justify-between text-base text-foreground">
-            <span>Paid</span>
+          <p className="flex justify-between text-base text-foreground v2:mt-2 v2:border-t v2:border-border v2:pt-3">
+            <span>{v2 ? "Total paid" : "Paid"}</span>
             <span className="tabular-nums">{formatPrice(order.total_paise)}</span>
           </p>
         </div>

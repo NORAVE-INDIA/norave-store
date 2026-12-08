@@ -5,7 +5,7 @@ import { onJourney, orderLineSchema, orderStep, orderTab } from "@/lib/api/check
 import { buyAgainNote } from "./buy-again";
 import { ticketState } from "./order-help";
 import { matches } from "./orders-browser";
-import { journeyHeadline, ledgerLine, piecesText } from "./order-words";
+import { journeyHeadline, ledgerLine, paidBy, piecesText } from "./order-words";
 
 const NOW = Date.parse("2026-12-02T12:00:00Z");
 const order = (over: Record<string, unknown> = {}) =>
@@ -67,6 +67,13 @@ describe("the words", () => {
     expect(buyAgainNote(1, 2)).toBe("1 of 2 pieces were added. The rest are not on sale just now.");
     expect(buyAgainNote(0, 1)).toMatch(/could not be added/);
     expect(buyAgainNote(0, 2)).toMatch(/could not be added/);
+  });
+
+  it("names how an order was paid, and nothing for a way it does not know", () => {
+    expect(paidBy("upi")).toBe("UPI");
+    expect(paidBy("netbanking")).toBe("Netbanking");
+    expect(paidBy("crypto")).toBe("");
+    expect(paidBy("")).toBe("");
   });
 });
 

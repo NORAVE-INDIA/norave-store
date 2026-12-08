@@ -59,3 +59,18 @@ export function piecesText(o: OrderLine): string {
   const more = o.items.length - 1;
   return more > 0 ? `${first} and ${more} more` : first;
 }
+
+const PAID_BY: Record<string, string> = {
+  upi: "UPI",
+  card: "Card",
+  netbanking: "Netbanking",
+  wallet: "Wallet",
+  emi: "EMI",
+  paylater: "Pay later",
+  test: "Test payment",
+};
+
+/** How an order was paid, in the shopper's words, or empty when the engine named a way we do not know. */
+export function paidBy(method: string): string {
+  return PAID_BY[method] ?? "";
+}
