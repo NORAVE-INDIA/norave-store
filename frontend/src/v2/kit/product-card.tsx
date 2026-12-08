@@ -3,8 +3,9 @@ import { memo } from "react";
 
 import { Ornament } from "@/components/shared/ornament";
 import { ProductImage } from "@/components/shared/product-image";
+import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { SaveHeart } from "@/features/account/save-heart";
-import { CARD_SIZES } from "@/features/products/product-card";
+import { CARD_SIZES, RISE } from "@/features/products/product-card";
 import { stockLabel, stockToShow } from "@/features/products/stock-label";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
@@ -17,11 +18,11 @@ import { Price } from "./price";
  * second photo on hover, the stock word on the photo, then the name in the display face and the kit price. The heart
  * sits over the photo beside the link, never inside it. CSS only, as a grid can hold many cards.
  */
-function ProductCardView({ card, priority }: { card: Card; priority?: boolean }) {
+function ProductCardView({ card, priority, rising }: { card: Card; priority?: boolean; rising?: boolean }) {
   const stock = stockToShow(card.sell_state, card.stock);
   const label = stockLabel(stock);
   return (
-    <li className="relative">
+    <li className={cn("relative", rising && RISE)}>
       <Link href={`/products/${card.slug}`} className="group block rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background">
         <div className="relative aspect-[4/5] overflow-hidden rounded-card bg-surface">
           {card.image ? (
@@ -64,3 +65,16 @@ function ProductCardView({ card, priority }: { card: Card; priority?: boolean })
 }
 
 export const ProductCard = memo(ProductCardView);
+
+/** Loading placeholder with the shape of the new card: the rounded photo, then the name and price. */
+export function ProductCardSkeleton({ index = 0 }: { index?: number }) {
+  return (
+    <li aria-hidden>
+      <Skeleton className="aspect-[4/5] w-full rounded-card" />
+      <div className="mt-3 flex flex-col gap-2 px-0.5">
+        <Skeleton className={cn("h-5", skeletonWidth(index))} />
+        <Skeleton className={cn("h-3.5", skeletonWidth(index + 2))} />
+      </div>
+    </li>
+  );
+}

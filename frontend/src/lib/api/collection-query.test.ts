@@ -44,7 +44,7 @@ describe("filters", () => {
     expect(hasFilters({ ...DEFAULT_QUERY, sort: "price_asc" })).toBe(false);
     expect(filterCount({ ...DEFAULT_QUERY, sizes: ["M"], available: true })).toBe(2);
     expect(hasFilters({ ...DEFAULT_QUERY, offers: true })).toBe(true);
-    expect(filterCount({ ...DEFAULT_QUERY, offers: true, available: true })).toBe(2);
+    expect(filterCount({ ...DEFAULT_QUERY, offers: true, available: true })).toBe(1);
     expect(toggle(["M"], "M")).toEqual([]);
     expect(toggle(["M"], "L")).toEqual(["M", "L"]);
   });

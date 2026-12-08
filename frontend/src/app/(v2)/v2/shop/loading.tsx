@@ -1,2 +1,2 @@
-// Today's loading screen until its Phase 19 step rebuilds it (STORE-V2-COVERAGE.md).
-export { default } from "@/app/(site)/shop/loading";
+// The shop loads like a collection page, so it shows the same placeholder.
+export { default } from "../collections/[slug]/loading";

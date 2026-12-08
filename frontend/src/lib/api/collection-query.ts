@@ -56,9 +56,9 @@ export function hasFilters(q: CollectionQuery): boolean {
   return q.sizes.length > 0 || q.colours.length > 0 || q.available || q.offers;
 }
 
-/** How many filters are on, for the Filter button on phones. */
+/** How many filters in the filter panel are on, for its Filter button. Offers has its own chip, so it is not counted. */
 export function filterCount(q: CollectionQuery): number {
-  return q.sizes.length + q.colours.length + (q.available ? 1 : 0) + (q.offers ? 1 : 0);
+  return q.sizes.length + q.colours.length + (q.available ? 1 : 0);
 }
 
 /** The picks as a query string in one fixed order (defaults left out), for the page address and the store API. */
