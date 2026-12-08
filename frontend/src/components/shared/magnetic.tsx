@@ -2,6 +2,7 @@
 
 import { domAnimation, LazyMotion, m, useMotionValue, useReducedMotion, useSpring } from "motion/react";
 
+import { useAfterPaint } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 /** The most the button leans toward the pointer, in pixels. */
@@ -12,7 +13,9 @@ const PULL = 6;
  * Critically damped (no bounce). Nothing on touch screens, and still for people who ask for less motion.
  */
 export function Magnetic({ children, className }: { children: React.ReactNode; className?: string }) {
-  const still = useReducedMotion() ?? false;
+  // After the first paint, so the page always matches what the server sent.
+  const reduced = useReducedMotion() ?? false;
+  const still = useAfterPaint() && reduced;
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const sx = useSpring(x, { stiffness: 260, damping: 30, mass: 0.5 });
