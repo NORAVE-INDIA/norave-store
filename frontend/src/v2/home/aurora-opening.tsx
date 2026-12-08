@@ -26,7 +26,7 @@ type Words = { eyebrow: string; heading: string; body: string; cta: SectionCta |
  */
 export function AuroraWords({ eyebrow, heading, body, cta, className }: Words) {
   return (
-    <div className={cn("flex flex-col items-center gap-5 text-center md:items-start md:gap-6 md:text-left", className)}>
+    <div data-opening-words className={cn("flex flex-col items-center gap-5 text-center md:items-start md:gap-6 md:text-left", className)}>
       {eyebrow ? (
         <p className={cn(LABEL, "relative inline-flex items-center gap-2.5 rounded-full bg-(--glass) px-4 py-2 text-foreground shadow-[inset_0_0_0_1px_var(--glass-line)] backdrop-blur-xl")}>
           <span aria-hidden className="size-1.5 rotate-45 bg-current" />
@@ -63,7 +63,7 @@ export function AuroraWords({ eyebrow, heading, body, cta, className }: Words) {
 export function AuroraOpening({ section }: { section: SectionOf<"hero"> }) {
   const { eyebrow, headline, body, cta, hat } = section;
   return (
-    <section className={cn("container-page grid items-center gap-6 overflow-x-clip pt-6 pb-8 md:pt-10 md:pb-10", hat && "md:grid-cols-2 md:gap-10")}>
+    <section className={cn("container-page grid items-center gap-2 overflow-x-clip pt-2 pb-8 md:pt-10 md:pb-10", hat && "md:grid-cols-2 md:gap-10")}>
       <AuroraWords
         eyebrow={eyebrow}
         heading={headline}
@@ -71,7 +71,7 @@ export function AuroraOpening({ section }: { section: SectionOf<"hero"> }) {
         cta={cta}
         className={hat ? "order-2 md:order-1" : "md:mx-auto md:max-w-4xl md:items-center md:text-center"}
       />
-      {hat ? <HatHero className="order-1 mx-auto size-72 sm:size-96 md:order-2 md:size-[min(36rem,44vw)]" /> : null}
+      {hat ? <HatHero className="order-1 mx-auto size-56 sm:size-96 md:order-2 md:size-[min(36rem,44vw)]" /> : null}
       <RailCue />
     </section>
   );

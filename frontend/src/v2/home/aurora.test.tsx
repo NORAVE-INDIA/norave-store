@@ -9,21 +9,25 @@ import { lastWordItalic } from "./aurora-opening";
 import { PromiseRow } from "./promise-row";
 import { RailCue } from "./rail-cue";
 
-/** An observer the test drives: it reports whether the rail is in view and where its top is. */
-let report: ((inView: boolean, top: number) => void) | null = null;
+/** Observers the test drives: for a watched part of the page, whether it is in view and where its top is. */
+const watched = new Map<Element, (inView: boolean, top: number) => void>();
 class DrivenObserver {
-  constructor(private cb: IntersectionObserverCallback) {
-    report = (inView, top) => this.cb([{ isIntersecting: inView, boundingClientRect: { top } } as IntersectionObserverEntry], this as never);
+  constructor(private cb: IntersectionObserverCallback) {}
+  observe(el: Element) {
+    watched.set(el, (inView, top) => this.cb([{ isIntersecting: inView, boundingClientRect: { top } } as IntersectionObserverEntry], this as never));
   }
-  observe() {}
   disconnect() {}
 }
+const report = (part: Element | null, inView: boolean, top = 0) => act(() => watched.get(part!)?.(inView, top));
+const railSection = () => screen.getByRole("heading", { name: "On the rail this week" }).closest("section");
+const openingWords = () => screen.getByText("The House of Western Couture");
 
-/** The page as the arrow finds it: the rail's section with its heading from Mission Control. */
+/** The page as the arrow finds it: the opening's words, then the rail's section with its heading from Mission Control. */
 function Page({ rail = true }: { rail?: boolean }) {
   return (
     <>
       <RailCue />
+      <p data-opening-words>The House of Western Couture</p>
       {rail ? (
         <section>
           <h2 id="trending-heading">On the rail this week</h2>
@@ -39,7 +43,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  report = null;
+  watched.clear();
 });
 
 describe("the arrow down to the rail", () => {
@@ -53,11 +57,19 @@ describe("the arrow down to the rail", () => {
 
   it("leaves once the rail is in view or scrolled past, and comes back above it", async () => {
     render(<Page />);
-    act(() => report?.(true, 300));
+    report(railSection(), true, 300);
     await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
-    act(() => report?.(false, -900));
+    report(railSection(), false, -900);
     expect(screen.queryByRole("button")).toBeNull();
-    act(() => report?.(false, 1200));
+    report(railSection(), false, 1200);
+    expect(await screen.findByRole("button", { name: "On the rail this week" })).toBeInTheDocument();
+  });
+
+  it("waits while the opening's words sit in its spot on a short screen, and shows once they move up", async () => {
+    render(<Page />);
+    report(openingWords(), true);
+    await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
+    report(openingWords(), false);
     expect(await screen.findByRole("button", { name: "On the rail this week" })).toBeInTheDocument();
   });
 

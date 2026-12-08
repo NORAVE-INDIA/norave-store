@@ -13,6 +13,12 @@ const RAIL_HEADING = "#trending-heading, #clothing-rail-heading";
 const still = () => () => {};
 const railName = () => document.querySelector(RAIL_HEADING)?.textContent?.trim() ?? "";
 
+/**
+ * How far up from the foot of the screen the arrow reaches, in pixels: its bottom offset (above the dock on a phone,
+ * with a notch's room) plus its own height. Kept beside the arrow's classes below, change them together.
+ */
+const BAND = { phone: 160, wide: 96 };
+
 /** A long glide for a long way, never slow: about a second for a screen and a half. */
 const glideSeconds = (distance: number) => Math.min(1.1, Math.max(0.6, Math.abs(distance) / 1600));
 
@@ -55,9 +61,11 @@ function glideToRail(reduce: boolean, byKey: boolean) {
 /**
  * The round arrow down to the trending rail on the home page (owner, 8 Dec 2026). It stays put at the foot of the
  * screen, centred (above the dock on a phone), while the shopper reads the opening and scrolls, and leaves once the rail
- * comes into view; it comes back when they return above it. A tap glides the page to the rail; from the keyboard the
+ * comes into view; it comes back when they return above it. It never sits on the opening's own words: on a short screen
+ * it waits until they have moved up past its spot. A tap glides the page to the rail; from the keyboard the
  * focus follows to the rail's heading. Its spoken name is the rail's own heading from Mission Control, so it needs no
- * words of its own, and it shows only when a rail is on the page. The arrow drifts gently to invite the tap. Still for
+ * words of its own, and it shows only when a rail is on the page. It is made of the dock's own surface, so the words
+ * pass cleanly under it as they do under the dock. The arrow drifts gently to invite the tap. Still for
  * a shopper who asks for less motion, and the page then jumps instead of gliding.
  */
 export function RailCue() {
@@ -65,6 +73,7 @@ export function RailCue() {
   const label = useSyncExternalStore(still, railName, () => "");
   const reduce = useReducedMotion() ?? false;
   const [ahead, setAhead] = useState(true);
+  const [clear, setClear] = useState(true);
 
   // Shown only while the rail is still below the screen: gone once it is in view or scrolled past.
   useEffect(() => {
@@ -75,12 +84,32 @@ export function RailCue() {
     return () => watch.disconnect();
   }, []);
 
+  // On a short screen the opening's own words reach the arrow's spot; it waits until they have moved up past it.
+  useEffect(() => {
+    const words = document.querySelector("[data-opening-words]");
+    if (!words) return;
+    let watch: IntersectionObserver | undefined;
+    const look = () => {
+      watch?.disconnect();
+      // The arrow's spot: the foot of the screen up to its top edge (above the dock on a phone), with room for a notch.
+      const spot = matchMedia("(min-width: 48rem)").matches ? BAND.wide : BAND.phone;
+      watch = new IntersectionObserver(([e]) => setClear(!e.isIntersecting), { rootMargin: `${spot - window.innerHeight}px 0px 0px 0px` });
+      watch.observe(words);
+    };
+    look();
+    window.addEventListener("resize", look);
+    return () => {
+      window.removeEventListener("resize", look);
+      watch?.disconnect();
+    };
+  }, []);
+
   if (!label) return null;
 
   return (
     <LazyMotion features={domAnimation}>
       <AnimatePresence>
-        {ahead ? (
+        {ahead && clear ? (
           <m.button
             key="cue"
             type="button"
@@ -89,7 +118,7 @@ export function RailCue() {
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0, transition: { duration: duration.sheetIn, ease: ease.out } }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 12, transition: { duration: duration.sheetOut, ease: ease.out } }}
-            className="fixed inset-x-0 bottom-[calc(max(14px,env(safe-area-inset-bottom))+4.75rem)] z-30 mx-auto grid size-12 place-items-center rounded-full bg-(--glass) text-foreground shadow-[inset_0_0_0_1px_var(--glass-line)] backdrop-blur-xl outline-none transition-transform duration-120 ease-snap active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring md:bottom-8 [@media(hover:hover)]:hover:-translate-y-0.5"
+            className="fixed inset-x-0 bottom-[calc(max(14px,env(safe-area-inset-bottom))+4.75rem)] z-30 mx-auto grid size-12 place-items-center rounded-full border border-border bg-card/75 text-foreground shadow-lift backdrop-blur-xl backdrop-saturate-150 outline-none transition-transform duration-120 ease-snap active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring md:bottom-8 [@media(hover:hover)]:hover:-translate-y-0.5"
           >
             <m.span aria-hidden className="grid place-items-center" animate={reduce ? undefined : { y: [0, 5, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}>
               <ArrowDown strokeWidth={1.5} className="size-5" />
