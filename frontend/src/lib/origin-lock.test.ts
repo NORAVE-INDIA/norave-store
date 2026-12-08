@@ -13,6 +13,8 @@ describe("originAllowed", () => {
     ["missing header", null, secret, "staging", false],
     ["wrong header", "nope", secret, "staging", false],
     ["longer header", `${secret}x`, secret, "staging", false],
+    ["same length, last letter wrong", `${"s".repeat(39)}t`, secret, "staging", false],
+    ["same letters, one accented (more bytes)", `${"s".repeat(39)}é`, secret, "staging", false],
     ["right header", secret, secret, "production", true],
   ])("%s", (_name, got, s, env, want) => {
     expect(originAllowed(got, s, env)).toBe(want);
