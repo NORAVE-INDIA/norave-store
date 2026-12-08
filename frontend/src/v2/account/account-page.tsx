@@ -157,7 +157,7 @@ function OrdersRoom({ orders, now }: { orders: OrderLine[] | null; now: number }
   const lead = orders.find((o) => onJourney(o, now));
   const earlier = orders.filter((o) => o !== lead).slice(0, EARLIER);
   return (
-    <div id="orders" className="flex scroll-mt-28 flex-col gap-4">
+    <div id="orders" className="flex scroll-mt-32 flex-col gap-4">
       {lead ? <JourneyCard order={lead} now={now} lead /> : null}
       <nav aria-label="Order shortcuts" className="grid gap-3 sm:grid-cols-3">
         <Shortcut href="/account/orders" icon={Package} label="All your orders" note={orders.length === 1 ? "1 order" : `${orders.length} orders`} />

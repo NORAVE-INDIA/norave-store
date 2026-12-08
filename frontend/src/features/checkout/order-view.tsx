@@ -128,7 +128,7 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
         ) : null}
       </div>
       {/* One rounded card in the new store, its first part without the rule above it. */}
-      <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start v2:gap-6 v2:rounded-card v2:bg-card v2:p-6 v2:max-md:order-1">
+      <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start v2:gap-6 v2:md:top-32 v2:rounded-card v2:bg-card v2:p-6 v2:max-md:order-1">
         <div className="flex flex-col gap-2 border-t border-border pt-6 text-sm v2:border-t-0 v2:pt-0">
           {v2 ? (
             <>

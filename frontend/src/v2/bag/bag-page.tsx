@@ -67,7 +67,7 @@ export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: bo
               <BagRow key={l.id} line={l} still={lines.length >= 10} v2 />
             ))}
           </ul>
-          <aside aria-label="Order summary" className="rounded-card bg-card p-6 lg:sticky lg:top-28">
+          <aside aria-label="Order summary" className="rounded-card bg-card p-6 lg:sticky lg:top-32">
             <BagTotals bag={data ?? EMPTY_BAG} />
             <div className="mt-5">
               <PinnedAction>
