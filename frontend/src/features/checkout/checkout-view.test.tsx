@@ -38,9 +38,14 @@ const current = () => screen.getAllByRole("listitem").find((li) => li.getAttribu
 
 afterEach(() => history.replaceState(null, "", "/checkout"));
 
+// The browser scrolls the step that opens to the top; jsdom has no scrolling, so this records which element went.
+const scrolled = vi.fn();
+Element.prototype.scrollIntoView = scrolled;
+
 describe("CheckoutView one step at a time (the new store)", () => {
   it("opens on Address, then Continue opens Pay with the address folded, and Change or Back returns", async () => {
     history.replaceState(null, "", "/checkout");
+    scrolled.mockClear();
     render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
 
     expect(current()).toContain("Address");
@@ -54,12 +59,16 @@ describe("CheckoutView one step at a time (the new store)", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByText("Asha Rao")).toBeInTheDocument();
     expect(document.activeElement?.id).toBe("step-3");
+    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("id", "step-3");
 
     // Change goes back through the browser, so Back and Change agree.
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change the address" })));
     await waitFor(() => expect(screen.getByRole("radio", { name: /Asha Rao/ })).toBeInTheDocument());
     expect(current()).toContain("Address");
     expect(document.activeElement?.id).toBe("step-2");
+    // The address step comes to the top, never left under the bar at the foot (walk, 8 Dec 2026).
+    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("id", "step-2");
+    expect(scrolled).toHaveBeenLastCalledWith({ block: "start" });
 
     // Forward to Pay while a new address is being written keeps the form open, so the shopper is never stuck.
     fireEvent.click(screen.getByRole("button", { name: "Add a new address" }));

@@ -44,12 +44,23 @@ export function useCheckoutSteps({
       setStage(pushed.current ? "pay" : "address");
     };
     window.addEventListener("popstate", onBack);
-    return () => window.removeEventListener("popstate", onBack);
+    // Back and Change bring the opened step to the top themselves; the browser's own memory of the page's place would
+    // scroll it away again under the bar at the foot.
+    const restore = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => {
+      window.removeEventListener("popstate", onBack);
+      history.scrollRestoration = restore;
+    };
   }, [stepped]);
 
-  // The step that opens takes the focus, so a keyboard or a screen reader starts where the shopper now is.
+  // The step that opens comes to the top of the screen and takes the focus, so the eye, a keyboard and a screen reader
+  // all start where the shopper now is. Focus alone counts a step hidden under the bar at the foot as seen.
   useEffect(() => {
-    if (moved.current) document.getElementById(stage === "pay" ? "step-3" : "step-2")?.focus();
+    if (!moved.current) return;
+    const step = document.getElementById(stage === "pay" ? "step-3" : "step-2");
+    step?.scrollIntoView({ block: "start" });
+    step?.focus({ preventScroll: true });
   }, [stage]);
 
   const goOn = () => {

@@ -33,7 +33,7 @@ export function Step({
         <h2
           id={`step-${n}`}
           tabIndex={focusable ? -1 : undefined}
-          className={`tracking-label flex items-center gap-3 text-xs uppercase text-muted-foreground focus:outline-none ${V2_LABEL}`}
+          className={`tracking-label flex scroll-mt-32 items-center gap-3 text-xs uppercase text-muted-foreground focus:outline-none ${V2_LABEL}`}
         >
           <span aria-hidden className={`h-px w-7 bg-ink ${closed ? "v2:bg-border-strong" : ""}`} />
           <span className={`tabular-nums ${closed ? "" : "text-foreground"}`}>{String(n).padStart(2, "0")}</span>
