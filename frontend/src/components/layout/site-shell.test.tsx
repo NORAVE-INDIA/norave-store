@@ -29,4 +29,14 @@ describe("the store's full page messages", () => {
     expect(today).not.toContain('data-store="v2"');
     expect(today).not.toContain("<style>");
   });
+
+  it("show a closed store in the new store's look, round theme button included, in today's store too", async () => {
+    const mode = { state: "maintenance", title: "The house is being refined.", body: "Back soon." };
+    live.result = { state: "ready", site: { mode, brand: { name: "NORAVÉ" }, theme: { accent: "red" } } };
+    const html = await draw(false);
+    expect(html).toContain("Back shortly");
+    expect(html).toContain("refined.");
+    expect(html).toContain('data-store="v2"');
+    expect(html).toContain("rounded-full");
+  });
 });
