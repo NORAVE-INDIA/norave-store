@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { OrderLine } from "@/lib/api/checkout";
 
-import { CodesSection } from "./codes-section";
+import { CodesSection, KeptCodes } from "./codes-section";
 
 const order = (over: Partial<OrderLine>): OrderLine => ({
   number: "NRV-1001", status: "paid", total_paise: 135000, test: false, placed_at: "2026-12-05T06:30:00Z", pieces: 1, refund: "",
@@ -52,5 +52,12 @@ describe("Your codes", () => {
     expect(kept).toHaveTextContent("Kept for you · ₹500 off · on a bag of ₹2,500 or more · from 1 Jan 2027");
     expect(screen.getAllByRole("link", { name: "Shop with this code" })[0]).toHaveAttribute("href", "/shop?code=RIYA15");
     expect(screen.getByText(/No codes used yet/)).toBeInTheDocument();
+  });
+
+  it("leaves out the heading's words under its own Kept for you heading, on the Orders tab", () => {
+    render(<KeptCodes titled kept={[{ code: "RIYA15", percent: 15, min_order_paise: 0, ends_at: null }]} />);
+    const kept = screen.getByRole("list", { name: "Kept for you" });
+    expect(kept).toHaveTextContent("RIYA1515% off");
+    expect(kept).not.toHaveTextContent("Kept for you ·");
   });
 });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { OrderLine } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
+import { cn } from "@/lib/utils";
 
 /** The orders a code's use counts on, as the store counts them: paid and not cancelled, returned or refunded. */
 const COUNTED = new Set(["paid", "packed", "shipped", "delivered"]);
@@ -87,15 +88,18 @@ export function CodesSection({ orders, kept = [] }: { orders: OrderLine[]; kept?
   );
 }
 
-/** The codes kept for this shopper: the code, what it gives, and a link that puts it in the bag. */
-function KeptCodes({ kept }: { kept: KeptCode[] }) {
+/**
+ * The codes kept for this shopper: the code, what it gives, and a link that puts it in the bag. Under its own Kept for
+ * you heading (titled) it leaves out the words the heading already says and the space before Your codes' own list.
+ */
+export function KeptCodes({ kept, titled = false }: { kept: KeptCode[]; titled?: boolean }) {
   return (
-    <ul aria-label="Kept for you" className="mb-6 flex list-none flex-col divide-y divide-border border-y border-border">
+    <ul aria-label="Kept for you" className={cn("flex list-none flex-col divide-y divide-border border-y border-border", !titled && "mb-6")}>
       {kept.map((k) => (
         <li key={k.code} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
           <span className="flex min-w-0 flex-col gap-1">
             <span className="w-fit rounded-full border border-foreground px-2.5 py-0.5 text-sm font-medium tracking-wide text-foreground">{k.code}</span>
-            <span className="text-sm text-muted-foreground">Kept for you · {keptWords(k)}</span>
+            <span className="text-sm text-muted-foreground">{titled ? keptWords(k) : `Kept for you · ${keptWords(k)}`}</span>
           </span>
           <Link
             href={`/shop?code=${encodeURIComponent(k.code)}`}

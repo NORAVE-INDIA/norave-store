@@ -7,7 +7,7 @@ import { TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { AccountData } from "@/features/account/account-data";
 import { Avatar } from "@/features/account/avatar";
-import { CodesSection } from "@/features/account/codes-section";
+import { CodesSection, KeptCodes } from "@/features/account/codes-section";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
 import { DevicesList } from "@/features/account/devices-list";
@@ -53,7 +53,22 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
       <div className="mt-8 md:mt-10">
         <AccountTabs
           tabs={[
-            { value: "orders", label: "Orders", parts: ["orders"], content: <OrdersRoom orders={orders} now={now} /> },
+            {
+              value: "orders",
+              label: "Orders",
+              parts: ["orders"],
+              content: (
+                <div className="grid grid-cols-1 gap-4">
+                  {data.kept.length ? (
+                    // A code kept for them (9 Dec 2026) greets them on the tab they land on, as well as under Your codes.
+                    <LabelledBlock id="kept" title="Kept for you" className={ROOM}>
+                      <KeptCodes kept={data.kept} titled />
+                    </LabelledBlock>
+                  ) : null}
+                  <OrdersRoom orders={orders} now={now} />
+                </div>
+              ),
+            },
             {
               value: "details",
               label: "Details",
