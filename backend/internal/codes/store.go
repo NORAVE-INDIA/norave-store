@@ -54,7 +54,7 @@ func codeOf(id string, text, kind, appliesTo *string, value *int32, minOrder *in
 }
 
 func withTargets(ctx context.Context, q *dbq.Queries, c Code) (Code, error) {
-	if c.AppliesTo != "chosen" {
+	if c.AppliesTo != "chosen" && c.AppliesTo != "each" {
 		return c, nil
 	}
 	id, _ := visits.ParseUUID(c.ID) // read from the database a moment ago, so always well formed
@@ -63,6 +63,17 @@ func withTargets(ctx context.Context, q *dbq.Queries, c Code) (Code, error) {
 		return Code{}, fmt.Errorf("read what the code covers: %w", err)
 	}
 	for _, r := range rows {
+		if c.AppliesTo == "each" {
+			if c.Own == nil {
+				c.Own = map[string]Saving{}
+			}
+			key := r.ProductID
+			if r.VariantID != "" {
+				key = r.VariantID
+			}
+			c.Own[key] = Saving{Kind: r.Kind, Value: r.Value}
+			continue
+		}
 		if r.VariantID != "" {
 			c.Variants[r.VariantID] = true
 		} else {

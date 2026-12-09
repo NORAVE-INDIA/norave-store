@@ -153,6 +153,10 @@ func run() error {
 		}
 		shop.Changed = tellOrder
 		parcelNews = &parcels.Service{Pool: pool, Changed: tellOrder}
+		if cfg.DevShiprocketAddr != "" {
+			parcelNews.Base, parcelNews.StandIn = "http://"+cfg.DevShiprocketAddr, true
+			slog.Warn("Shiprocket points at a stand-in Shiprocket, for this computer only", "address", cfg.DevShiprocketAddr)
+		}
 		orderMail = func(ctx context.Context, event, orderID string) {
 			if kind := checkout.MailKindOf(event); kind != "" {
 				mails.Notify(ctx, orderID, kind)
@@ -252,7 +256,7 @@ func run() error {
 				account.ShareRoutes(r, &account.Handler{Service: accounts})
 			}
 			if shop != nil {
-				checkout.Routes(r, &checkout.Handler{Service: shop, Book: &checkout.Book{Service: shop, Records: shop.Store.(checkout.Records)}})
+				checkout.Routes(r, &checkout.Handler{Service: shop, Book: &checkout.Book{Service: shop, Records: shop.Store.(checkout.Records)}, CourierDays: courierDays(parcelNews)})
 			}
 			if products != nil {
 				catalog.Routes(r, products)
@@ -348,4 +352,25 @@ func ownHosts(publicBaseURL string) []string {
 		return nil
 	}
 	return []string{strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")}
+}
+
+// courierDays asks Shiprocket for the days to a pin code (5a4), with its own 6 seconds so a slow Shiprocket never
+// holds the product page. Not set up is quiet; anything else is logged, and the page keeps the general window.
+func courierDays(p *parcels.Service) func(ctx context.Context, pin string) (int, bool, bool) {
+	if p == nil {
+		return nil
+	}
+	return func(ctx context.Context, pin string) (int, bool, bool) {
+		// Under the website's own 8 second wait, so a slow Shiprocket still answers "no day" in time.
+		ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		r, err := p.CourierDays(ctx, pin)
+		if err != nil {
+			if !errors.Is(err, parcels.ErrNotSetUp) {
+				slog.WarnContext(ctx, "Shiprocket could not say the days to a pin code", "error", err)
+			}
+			return 0, false, false
+		}
+		return r.Days, r.Reaches, true
+	}
 }

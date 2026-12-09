@@ -108,12 +108,26 @@ type Service struct {
 	// Changed hears of every order whose parcel news was saved (live updates, S12g-2b); nil hears nothing.
 	Changed func(ctx context.Context, orderID string)
 
+	// StandIn is a local run pointed at the stand-in Shiprocket (DEV_SHIPROCKET_ADDR): any sign in works there, so no
+	// saved API user is needed.
+	StandIn bool
+
 	mu     sync.Mutex
 	client *Client
+	kept   reaches
 }
 
 // clientFor is the client for the saved API user, kept while the email and password stay the same.
 func (s *Service) clientFor(ctx context.Context) (*Client, error) {
+	if s.StandIn {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.client == nil {
+			s.client = NewClient("stand-in@example.invalid", "stand-in")
+			s.client.Base = s.Base
+		}
+		return s.client, nil
+	}
 	if s.Secrets == nil {
 		return nil, ErrNotSetUp
 	}
