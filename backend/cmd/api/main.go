@@ -361,7 +361,8 @@ func courierDays(p *parcels.Service) func(ctx context.Context, pin string) (int,
 		return nil
 	}
 	return func(ctx context.Context, pin string) (int, bool, bool) {
-		ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		// Under the website's own 8 second wait, so a slow Shiprocket still answers "no day" in time.
+		ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 		defer cancel()
 		r, err := p.CourierDays(ctx, pin)
 		if err != nil {
