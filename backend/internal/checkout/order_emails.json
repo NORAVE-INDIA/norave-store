@@ -70,5 +70,9 @@
   "return_pickup": {
     "subject": "Your pickup for order {order_number} is booked",
     "body": "Your pickup is booked.\n\n{courier} comes for request {return_number} {pickup_when}. Its tracking number is {pickup_tracking}.\n\nPlease keep the piece ready in its box, with its tags."
+  },
+  "return_settled": {
+    "subject": "Your request {return_number} for order {order_number} is settled",
+    "body": "Your request is settled.\n\n{outcome}\n\nYou can follow it on your order page."
   }
 }

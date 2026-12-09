@@ -46,6 +46,8 @@ type Records interface {
 	TeamReturn(ctx context.Context, orderID, number, action, actor, reason string) error
 	// TeamReturnPickup is Mission Control's booked return pickup (5b3); true the first time.
 	TeamReturnPickup(ctx context.Context, orderID, number string, p ReturnPickup) (bool, error)
+	// SettleReturn settles a request that is back and checked (5b5), or answers what was settled before.
+	SettleReturn(ctx context.Context, orderID, number, actor string, lines []SettleLine, reason string) (settleRecord, error)
 }
 
 // ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order
@@ -306,6 +308,9 @@ type OrderLine struct {
 	// add up and Your account can list the codes the shopper used (7e3).
 	Code     string `json:"code,omitempty"`
 	Discount int64  `json:"discount_paise"`
+	// ExchangeOf is the first order's number when this is an exchange order (5b5): nothing was paid for it, and it
+	// can be neither cancelled nor returned here.
+	ExchangeOf string `json:"exchange_of,omitempty"`
 }
 
 // ListPiece is one piece of an order on Your orders, with the piece's main photo today.
@@ -585,8 +590,9 @@ func (s PGStore) Orders(ctx context.Context, customerID string) ([]OrderLine, er
 		out = append(out, OrderLine{Number: r.Number, Status: r.Status, Total: r.TotalPaise, Test: r.IsTest,
 			PlacedAt: r.PlacedAt.Time, Pieces: int(r.Pieces), Refund: r.Refund, Tracking: r.Awb,
 			ShippedAt: timeOrNil(r.ShippedAt), DeliveredAt: timeOrNil(r.DeliveredAt), CancelledAt: timeOrNil(r.CancelledAt),
-			ExpectedBy: timeOrNil(r.ExpectedBy), Invoice: r.InvoiceNumber, CanCancel: canCancel(r.Status, r.Refund, r.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(r.CancelRequestedAt), Code: r.Code, Discount: r.DiscountPaise,
+			ExpectedBy: timeOrNil(r.ExpectedBy), Invoice: r.InvoiceNumber,
+			CanCancel:         canCancel(r.Status, r.Refund, r.CancelRequestedAt.Valid) && r.ExchangeOf == "",
+			CancelRequestedAt: timeOrNil(r.CancelRequestedAt), Code: r.Code, Discount: r.DiscountPaise, ExchangeOf: r.ExchangeOf,
 			Items: items[r.Number]})
 	}
 	return out, nil

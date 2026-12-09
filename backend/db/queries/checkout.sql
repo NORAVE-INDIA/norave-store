@@ -149,12 +149,12 @@ WHERE l.bag_id = g.id AND g.customer_id = sqlc.arg(customer_id)::uuid AND l.opti
 -- One live refund per payment: a second ask finds none made and reads the first.
 INSERT INTO commerce.refunds (order_id, payment_id, amount_paise, reason, actor)
 VALUES (sqlc.arg(order_id), sqlc.arg(payment_id), sqlc.arg(amount_paise), sqlc.arg(reason), sqlc.arg(actor))
-ON CONFLICT (payment_id) WHERE status IN ('pending', 'processed') DO NOTHING
+ON CONFLICT (payment_id) WHERE return_id IS NULL AND status IN ('pending', 'processed') DO NOTHING
 RETURNING id;
 
 -- name: LiveRefundForPayment :one
 SELECT id, status, provider_refund_id, amount_paise FROM commerce.refunds
-WHERE payment_id = sqlc.arg(payment_id) AND status IN ('pending', 'processed');
+WHERE payment_id = sqlc.arg(payment_id) AND return_id IS NULL AND status IN ('pending', 'processed');
 
 -- name: SetRefund :exec
 -- A refund Razorpay already confirmed (its webhook can arrive first) is never taken back to pending.
@@ -189,7 +189,7 @@ LIMIT 20;
 -- refunded on its own is never mistaken for it.
 SELECT p.id, p.engine, p.mode, p.provider_payment_id, p.amount_paise FROM commerce.payments p
 WHERE p.order_id = sqlc.arg(order_id) AND p.status = 'captured'
-ORDER BY EXISTS (SELECT 1 FROM commerce.refunds f WHERE f.payment_id = p.id AND f.status IN ('pending', 'processed')),
+ORDER BY EXISTS (SELECT 1 FROM commerce.refunds f WHERE f.payment_id = p.id AND f.return_id IS NULL AND f.status IN ('pending', 'processed')),
          p.captured_at
 LIMIT 1;
 

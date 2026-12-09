@@ -68,6 +68,8 @@ type Refund struct {
 	AmountPaise int64  `json:"amount"`
 	// Status is pending, processed or failed.
 	Status string `json:"status"`
+	// Receipt is the store's refund row id, sent with the refund.
+	Receipt string `json:"receipt"`
 }
 
 func (r *Razorpay) client() *http.Client {
@@ -186,6 +188,23 @@ func (r *Razorpay) RefundPayment(ctx context.Context, paymentID string, amountPa
 	err := r.call(ctx, http.MethodPost, "/payments/"+url.PathEscape(paymentID)+"/refund",
 		map[string]any{"amount": amountPaise, "receipt": receipt}, &out)
 	return out, err
+}
+
+// FindRefund looks among a payment's refunds for the one sent with this receipt (the store's refund row id), so a
+// refund sent again after a lost answer is found rather than made twice.
+func (r *Razorpay) FindRefund(ctx context.Context, paymentID, receipt string) (Refund, bool, error) {
+	var out struct {
+		Items []Refund `json:"items"`
+	}
+	if err := r.call(ctx, http.MethodGet, "/payments/"+url.PathEscape(paymentID)+"/refunds?count=100", nil, &out); err != nil {
+		return Refund{}, false, err
+	}
+	for _, f := range out.Items {
+		if f.Receipt == receipt && f.Status != "failed" {
+			return f, true, nil
+		}
+	}
+	return Refund{}, false, nil
 }
 
 // sign is the lowercase hex HMAC-SHA256 of message.

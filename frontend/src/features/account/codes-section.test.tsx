@@ -8,7 +8,7 @@ import { CodesSection, KeptCodes } from "./codes-section";
 const order = (over: Partial<OrderLine>): OrderLine => ({
   number: "NRV-1001", status: "paid", total_paise: 135000, test: false, placed_at: "2026-12-05T06:30:00Z", pieces: 1, refund: "",
   tracking_number: "", shipped_at: null, delivered_at: null, cancelled_at: null, expected_by: null, can_cancel: false,
-  cancel_requested_at: null, items: [], code: "", discount_paise: 0, ...over,
+  cancel_requested_at: null, items: [], code: "", discount_paise: 0, exchange_of: "", ...over,
 });
 
 // Phase 7, 7e3: Your codes lists the codes used, each with its order and saving; an undone order says its use does not count.
