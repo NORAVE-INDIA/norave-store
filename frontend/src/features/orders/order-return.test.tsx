@@ -65,6 +65,18 @@ describe("Return or exchange on the order page", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ lines: [{ variant_id: BOOT, quantity: 1, reason: "size", new_variant_id: LARGE }], photos: [] });
   });
 
+  it("shows the request when one is already in progress, from a first tap whose answer was lost", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: "RETURN_OPEN", message: "x" } }), { status: 409 })));
+    render(<OrderReturn order={order()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Return or exchange" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Ranch Boot/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "Another size" }));
+    await userEvent.click(screen.getByRole("radio", { name: "L" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Your request is with us."));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("asks for photos for a damaged piece and says when no other size is free", async () => {
     render(<OrderReturn order={order()} />);
     await userEvent.click(screen.getByRole("button", { name: "Return or exchange" }));

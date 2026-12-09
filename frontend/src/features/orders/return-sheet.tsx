@@ -93,8 +93,14 @@ export function ReturnSheet({ order, open, onOpenChange, onSent }: { order: Orde
         credentials: "same-origin",
       });
       const json = (await res.json().catch(() => null)) as unknown;
+      const error = (json as { error?: { code?: string; message?: string } } | null)?.error;
+      // Already in progress: a first tap that went through while its answer was lost, or another tab. It is theirs, so show it.
+      if (res.status === 409 && error?.code === "RETURN_OPEN") {
+        onSent(null);
+        return;
+      }
       if (!res.ok) {
-        setProblem((json as { error?: { message?: string } } | null)?.error?.message || "That did not go through. Please try again in a moment.");
+        setProblem(error?.message || "That did not go through. Please try again in a moment.");
         return;
       }
       setPicks({});
