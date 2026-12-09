@@ -15,12 +15,14 @@ import (
 // Styles for inline use. Serif asks for level figures, so a price or a code never rises and falls.
 const (
 	Serif = `font-family:'Cormorant Garamond',Gelasio,Georgia,'Times New Roman',serif;font-variant-numeric:lining-nums;`
-	Sans  = `font-family:Inter,-apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif;`
-	Ink   = `color:#151412;`
-	Soft  = `color:#4a463f;` // words read in the body, a step softer than the ink
-	Muted = `color:#6b665e;`
-	Label = Sans + `font-size:10px;line-height:1.4;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:#6b665e;`
-	Rule  = `border-top:1px solid #e4e0d8;`
+	// Wordmark is the logo's face: Gelasio, as the store's Wordmark (--font-wordmark), never the headline face.
+	Wordmark = `font-family:Gelasio,Georgia,'Times New Roman',serif;`
+	Sans     = `font-family:Inter,-apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif;`
+	Ink      = `color:#151412;`
+	Soft     = `color:#4a463f;` // words read in the body, a step softer than the ink
+	Muted    = `color:#6b665e;`
+	Label    = Sans + `font-size:10px;line-height:1.4;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:#6b665e;`
+	Rule     = `border-top:1px solid #e4e0d8;`
 	// InkRule is the strong line under a table's labels.
 	InkRule = `border-bottom:1px solid #151412;`
 	// Paper is the page around the sheet.
@@ -41,7 +43,7 @@ func Open(b *strings.Builder, subject, preview, brand, line string) {
 	b.WriteString(`<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-collapse:separate;border-spacing:0">`)
 	b.WriteString(`<tr><td align="center" style="padding:0 0 30px">`)
 	b.WriteString(`<p style="margin:0 0 12px;font-size:12px;line-height:1;` + Ink + `">&#9670;</p>`)
-	b.WriteString(`<p class="nv-mark" style="margin:0;padding-left:0.42em;` + Serif + `font-size:25px;line-height:1.2;font-weight:500;letter-spacing:0.42em;text-transform:uppercase;` + Ink + `">` + esc(brand) + `</p>`)
+	b.WriteString(`<p class="nv-mark" style="margin:0;padding-left:0.42em;` + Wordmark + `font-size:25px;line-height:1.2;font-weight:400;letter-spacing:0.42em;text-transform:uppercase;` + Ink + `">` + esc(brand) + `</p>`)
 	if line != "" {
 		b.WriteString(`<p style="margin:10px 0 0;padding-left:0.4em;` + Sans + `font-size:9px;line-height:1;letter-spacing:0.4em;text-transform:uppercase;` + Muted + `">` + esc(line) + `</p>`)
 	}
