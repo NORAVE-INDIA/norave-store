@@ -8,6 +8,7 @@ import { loadAccount } from "@/lib/api/account-load";
 import { type AddressList, type OrderLine, addressListSchema, orderLineSchema } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 
+import { type KeptCode, keptCodeSchema } from "./codes-section";
 import type { DeviceLine } from "./devices-list";
 import type { ListLine } from "./lists-section";
 
@@ -19,6 +20,8 @@ export type AccountData = {
   devices: DeviceLine[];
   lists: ListLine[] | null;
   orders: OrderLine[] | null;
+  /** Codes kept for this shopper alone; empty when there are none or they could not be read. */
+  kept: KeptCode[];
   book: AddressList | null;
   sizes: Sizes | null;
 };
@@ -29,11 +32,12 @@ export type AccountData = {
  */
 export async function loadAccountData(): Promise<AccountData | null> {
   if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Faccount");
-  const [account, ordersRes, addressesRes, sizesRes] = await Promise.all([
+  const [account, ordersRes, addressesRes, sizesRes, keptRes] = await Promise.all([
     loadAccount(),
     callAccount("GET", "/v1/orders"),
     callAccount("GET", "/v1/addresses"),
     callAccount("GET", "/v1/account/sizes"),
+    callAccount("GET", "/v1/account/codes"),
   ]);
   if (account.state === "signed_out") redirect("/auth/ended?next=%2Faccount");
   if (account.state === "unavailable") return null;
@@ -58,6 +62,7 @@ export async function loadAccountData(): Promise<AccountData | null> {
         joined: formatInstantDay(l.joined_at),
       })) ?? null,
     orders: orders?.success ? orders.data.orders : null,
+    kept: keptRes.ok ? (z.object({ codes: z.array(keptCodeSchema) }).safeParse(keptRes.body).data?.codes ?? []) : [],
     book: book?.success ? book.data : null,
     sizes: sizesRes.ok ? (sizesSchema.safeParse(sizesRes.body).data ?? null) : null,
   };

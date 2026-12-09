@@ -35,4 +35,22 @@ describe("Your codes", () => {
     expect(links[0]).toHaveTextContent("Saved ₹149");
     expect(links[1]).toHaveTextContent("The order was undone, so this use does not count");
   });
+
+  it("lists a code kept for the shopper first, with what it gives and a way to shop with it", () => {
+    render(
+      <CodesSection
+        orders={[order({})]}
+        kept={[
+          { code: "RIYA15", percent: 15, min_order_paise: 0, ends_at: "2026-12-31T18:29:00Z" },
+          { code: "THANKS500", off_paise: 50000, min_order_paise: 250000, starts_at: "2027-01-01T04:30:00Z", ends_at: null },
+        ]}
+      />,
+    );
+    const kept = screen.getByRole("list", { name: "Kept for you" });
+    expect(kept).toHaveTextContent("RIYA15");
+    expect(kept).toHaveTextContent("Kept for you · 15% off · until 31 Dec 2026");
+    expect(kept).toHaveTextContent("Kept for you · ₹500 off · on a bag of ₹2,500 or more · from 1 Jan 2027");
+    expect(screen.getAllByRole("link", { name: "Shop with this code" })[0]).toHaveAttribute("href", "/shop?code=RIYA15");
+    expect(screen.getByText(/No codes used yet/)).toBeInTheDocument();
+  });
 });

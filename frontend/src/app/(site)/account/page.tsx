@@ -71,7 +71,7 @@ async function AccountBody() {
       </section>
     );
   }
-  const { me, mark, since, devices, lists, sizes, orders, book } = data;
+  const { me, mark, since, devices, lists, sizes, orders, book, kept } = data;
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
@@ -130,7 +130,7 @@ async function AccountBody() {
         {orders ? (
           // Your codes (Phase 7e3): read from the orders above, so no other call is made.
           <LabelledBlock id="codes" title="Your codes">
-            <CodesSection orders={orders} />
+            <CodesSection orders={orders} kept={kept} />
           </LabelledBlock>
         ) : null}
         {book ? (

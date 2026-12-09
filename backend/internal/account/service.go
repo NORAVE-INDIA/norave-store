@@ -192,6 +192,8 @@ type Store interface {
 	SaveProduct(ctx context.Context, customerID string, productID pgtype.UUID) error
 	Unsave(ctx context.Context, customerID string, productID pgtype.UUID) error
 	LiveProductID(ctx context.Context, slug string) (pgtype.UUID, error)
+	// Codes kept for the shopper alone (Phase 7).
+	KeptCodes(ctx context.Context, customerID string) ([]dbq.CodesKeptForRow, error)
 }
 
 // KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.

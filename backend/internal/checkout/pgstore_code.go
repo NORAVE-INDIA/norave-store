@@ -43,6 +43,9 @@ func codeUses(ctx context.Context, q *dbq.Queries, c codes.Code, customerID, exc
 	if c.MaxUses != nil && int(n.Total) >= *c.MaxUses {
 		return CodeRefused{Words: codes.WordsUsedUp}
 	}
+	if c.ForCustomer != "" && c.ForCustomer != idOf(customerID) {
+		return CodeRefused{Words: codes.WordsNotYours}
+	}
 	if int(n.Mine) >= c.MaxPerPerson {
 		return CodeRefused{Words: codes.WordsYoursUsed}
 	}

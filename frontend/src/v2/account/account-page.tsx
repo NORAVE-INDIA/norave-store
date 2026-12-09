@@ -95,7 +95,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
                   {orders ? (
                     // Your codes (Phase 7e3): read from the orders, so no other call is made.
                     <LabelledBlock id="codes" title="Your codes" className={ROOM}>
-                      <CodesSection orders={orders} />
+                      <CodesSection orders={orders} kept={data.kept} />
                     </LabelledBlock>
                   ) : null}
                 </div>

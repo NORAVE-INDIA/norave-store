@@ -40,6 +40,7 @@ type memStore struct {
 	choices   map[string][]string
 	saved     map[string][]dbq.SavedPieceIDsRow // Saved pieces by person, newest first (saved_test.go)
 	live      map[string]pgtype.UUID            // live products by web address
+	kept      map[string][]dbq.CodesKeptForRow  // codes kept for one shopper, by person (codes_test.go)
 }
 
 func newMem() *memStore {
