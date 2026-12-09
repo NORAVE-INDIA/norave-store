@@ -15,7 +15,8 @@ export function ParcelProgress({ parcel, delivered }: { parcel: Parcel; delivere
   // A delay keeps the steps already reached: the bars show the newest real step, the note says what happened.
   const shown = step === "attention" ? (parcel.events.find((e) => PARCEL_STEPS.some((s) => s.key === e.step))?.step ?? "") : step;
   const reached = PARCEL_STEPS.findIndex((s) => s.key === shown);
-  const expected = !delivered && parcel.expected_by && step !== "attention" ? formatInstantDay(parcel.expected_by) : "";
+  // The courier's own delivered scan ends the wait too, before Mission Control's job marks the order delivered.
+  const expected = parcel.expected_by && step !== "delivered" && step !== "attention" ? formatInstantDay(parcel.expected_by) : "";
   return (
     <section aria-label="Where your parcel is" className="flex flex-col gap-6 border-t border-border pt-6">
       <p className={PART_LABEL}>Where it is</p>
