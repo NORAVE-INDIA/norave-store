@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -41,15 +42,16 @@ func likeEscape(s string) string {
 }
 
 // Search finds live products and collections whose name holds q (already normalised), from the cache when it can.
-func (s *Service) Search(ctx context.Context, q string, limit int) (SearchResponse, error) {
-	res, err := readcache.Load(ctx, s.cache, readcache.SearchKey(strings.ToLower(q), limit),
+// With offers, only the pieces on sale (an MRP above the price), and the total counts only those.
+func (s *Service) Search(ctx context.Context, q string, limit int, offers bool) (SearchResponse, error) {
+	res, err := readcache.Load(ctx, s.cache, readcache.SearchKey(strings.ToLower(q), limit, offers),
 		readcache.Fixed[SearchResponse](readcache.ProductListTag, readcache.CollectionsTag),
-		readcache.DefaultTTL, func(ctx context.Context) (SearchResponse, error) { return s.search(ctx, q, limit) })
+		readcache.DefaultTTL, func(ctx context.Context) (SearchResponse, error) { return s.search(ctx, q, limit, offers) })
 	res.Query = q // the cache is shared by every spelling of the same text
 	return res, err
 }
 
-func (s *Service) search(ctx context.Context, q string, limit int) (SearchResponse, error) {
+func (s *Service) search(ctx context.Context, q string, limit int, offers bool) (SearchResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	esc := likeEscape(q)
@@ -65,7 +67,9 @@ func (s *Service) search(ctx context.Context, q string, limit int) (SearchRespon
 	for _, c := range colls {
 		out.Collections = append(out.Collections, CollectionRef{Slug: str(c.Slug), Name: str(c.Name)})
 	}
-	if len(rows) > limit {
+	// A piece is on sale only once its card is built, so Offers builds every match's card before the limit.
+	// shortcut: one variant and image load for every match, fine for a catalogue of hundreds; past that, filter in SQL.
+	if len(rows) > limit && !offers {
 		rows = rows[:limit]
 	}
 	ids := make([]pgtype.UUID, len(rows))
@@ -80,6 +84,11 @@ func (s *Service) search(ctx context.Context, q string, limit int) (SearchRespon
 		if vs := variants[r.ID]; len(vs) > 0 {
 			out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID]))
 		}
+	}
+	if offers {
+		out.Products = slices.DeleteFunc(out.Products, func(c Card) bool { return c.MRPPaise == nil })
+		out.Total = len(out.Products)
+		out.Products = out.Products[:min(limit, len(out.Products))]
 	}
 	return out, nil
 }

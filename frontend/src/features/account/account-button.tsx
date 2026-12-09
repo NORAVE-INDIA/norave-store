@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { safeNext } from "@/lib/api/account";
+import { cn } from "@/lib/utils";
 
 import { Avatar } from "./avatar";
 import { useAccountMark, useSignedIn } from "./use-signed-in";
@@ -42,7 +43,7 @@ export function signInHref(pathname: string): string {
  * The account in the top bar: Your account when signed in, Sign in when sign in is open, nothing otherwise (Mission
  * Control has not saved Google's keys yet). Never a wall: shopping works the same without it.
  */
-export function AccountButton({ signInOn }: { signInOn: boolean }) {
+export function AccountButton({ signInOn, className }: { signInOn: boolean; className?: string }) {
   const mark = useAccountMark();
   const signedIn = mark !== "";
   // The mark this sign in had no photo for; a new sign in (a new mark) tries again.
@@ -51,7 +52,7 @@ export function AccountButton({ signInOn }: { signInOn: boolean }) {
   const pathname = usePathname() ?? "/";
   if (!signedIn && !signInOn) return null;
   return (
-    <Link href={signedIn ? "/account" : signInHref(pathname)} aria-label={signedIn ? "Your account" : "Sign in"} className={ICON_BUTTON}>
+    <Link href={signedIn ? "/account" : signInHref(pathname)} aria-label={signedIn ? "Your account" : "Sign in"} className={cn(ICON_BUTTON, className)}>
       {photo ? (
         <Avatar
           mark={mark}

@@ -13,17 +13,24 @@ export function ProductQuestions({ questions }: { questions: { question: string;
       <h2 id="questions-heading" className="tracking-label text-[0.7rem] uppercase text-foreground">
         Questions
       </h2>
-      <div className="divide-y divide-border border-b border-border">
-        {questions.map((q, i) => (
-          <details key={i} className="group">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-              {q.question}
-              <ChevronDown aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-base) ease-(--ease-soft) group-open:rotate-180" />
-            </summary>
-            <Markdown text={q.answer} className="pb-4 text-sm leading-relaxed text-pretty text-muted-foreground" />
-          </details>
-        ))}
-      </div>
+      <QuestionList questions={questions} />
     </section>
+  );
+}
+
+/** Each question opening to its answer, for the block above and for the new store's Questions tab. */
+export function QuestionList({ questions }: { questions: { question: string; answer: string }[] }) {
+  return (
+    <div className="divide-y divide-border border-b border-border">
+      {questions.map((q, i) => (
+        <details key={i} className="group">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            {q.question}
+            <ChevronDown aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-base) ease-(--ease-soft) group-open:rotate-180" />
+          </summary>
+          <Markdown text={q.answer} className="pb-4 text-sm leading-relaxed text-pretty text-muted-foreground" />
+        </details>
+      ))}
+    </div>
   );
 }

@@ -28,7 +28,7 @@ type Props = {
  * once, and the text stays whole for screen readers. Still for people who ask for less motion.
  */
 export function HeadingRise({ text, as: Tag = "h2", className, id, immediate = false, delay = 0 }: Props) {
-  const { ref, hidden } = useEnter<HTMLElement>(immediate);
+  const { ref, hidden, still } = useEnter<HTMLElement>(immediate);
   const words: Word[] = typeof text === "string" ? text.split(/\s+/).filter(Boolean).map((w) => [{ text: w, strong: false, em: false }]) : text;
 
   return (
@@ -40,7 +40,7 @@ export function HeadingRise({ text, as: Tag = "h2", className, id, immediate = f
               className="inline-block will-change-[transform,filter]"
               initial={false}
               animate={hidden ? { y: "0.45em", filter: "blur(8px)" } : { y: 0, filter: "blur(0px)" }}
-              transition={hidden ? { duration: 0 } : { duration: duration.reveal, ease, delay: delay + i * stagger.word }}
+              transition={hidden || still ? { duration: 0 } : { duration: duration.reveal, ease, delay: delay + i * stagger.word }}
             >
               <WordRuns word={word} />
             </m.span>

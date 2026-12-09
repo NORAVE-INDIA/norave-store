@@ -58,13 +58,28 @@ var ist = time.FixedZone("IST", 5*3600+30*60)
 // LeaveBy is the last day a Ready to ship piece bought at now may leave us: the window's last working day, counted
 // in IST from the next day. Working days are Monday to Saturday.
 // shortcut: public holidays are not skipped, add a holiday list in the delivery settings if a promise is missed.
-func (w DeliveryWindow) LeaveBy(now time.Time) time.Time {
+func (w DeliveryWindow) LeaveBy(now time.Time) time.Time { return workdaysAfter(now, w.Max) }
+
+// CourierDays is how many working days the courier takes once a piece leaves us (owner, 3 Dec 2026, as given to
+// Google Merchant Center: 2 to 4 days to leave plus 3 to 7 with the courier).
+// shortcut: fixed here until Mission Control's delivery settings hold it (STORE-V2-PLAN section 4), then read it
+// beside the window; a pin code's own courier days come with Shiprocket by API (5a).
+var CourierDays = DeliveryWindow{Min: 3, Max: 7}
+
+// Arrival is when a Ready to ship piece bought at now reaches the shopper: the soonest it can leave plus the
+// courier's quickest, to the last day it may leave plus the courier's slowest, counted like LeaveBy.
+func (w DeliveryWindow) Arrival(now time.Time) (from, by time.Time) {
+	return workdaysAfter(now, w.Min+CourierDays.Min), workdaysAfter(now, w.Max+CourierDays.Max)
+}
+
+// workdaysAfter is the day n working days (Monday to Saturday) after now's day in IST.
+func workdaysAfter(now time.Time, n int) time.Time {
 	t := now.In(ist)
 	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
-	for n := 0; n < w.Max; {
+	for i := 0; i < n; {
 		d = d.AddDate(0, 0, 1)
 		if d.Weekday() != time.Sunday {
-			n++
+			i++
 		}
 	}
 	return d

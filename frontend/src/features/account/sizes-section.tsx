@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 
 import { PxSelect } from "@/components/shared/px-select";
+import { V2_SELECT } from "@/components/shared/solid-button";
 import type { Sizes } from "@/lib/api/account";
 
 import { SIZE_KIND_LABELS, useMySizes } from "./use-my-sizes";
@@ -65,7 +66,7 @@ function SizeRow({ kind, value, choices, busy, onPick }: RowProps) {
       <label htmlFor={id} className="text-base text-foreground">
         {SIZE_KIND_LABELS[kind]}
       </label>
-      <PxSelect id={id} value={value} items={items} disabled={busy} onChange={onPick} className="min-h-11 w-40" />
+      <PxSelect id={id} value={value} items={items} disabled={busy} onChange={onPick} className={`min-h-11 w-40 ${V2_SELECT}`} />
     </li>
   );
 }

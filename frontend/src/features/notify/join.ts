@@ -28,7 +28,7 @@ const FAILED = "We could not save that just now. Please try again.";
 /**
  * Joins a list through the store's own /api/notify. An empty contact is one tap: the server uses the token this
  * browser already holds. `words` is what the form showed and `boxWords` what the batch box said; both are kept with
- * the shopper's yes. Never throws.
+ * the shopper's yes. `offersWords` is a signup's ticked offers box, "" when it was not ticked. Never throws.
  */
 export async function joinList(
   list: ListRef,
@@ -37,6 +37,7 @@ export async function joinList(
   batchEmails = false,
   words = "",
   boxWords = "",
+  offersWords = "",
 ): Promise<JoinOutcome> {
   // The visit the shopper is on is saved first, so the join can be written into it.
   await settle();
@@ -51,6 +52,8 @@ export async function joinList(
         [HONEYPOT]: website,
         words: words.slice(0, 1000),
         ...(batchEmails ? { batch_emails: true, box_words: boxWords.slice(0, 1000) } : {}),
+        // A ticked offers box on a signup (step 15g), with its words.
+        ...(offersWords ? { offers: true, offers_words: offersWords.slice(0, 1000) } : {}),
       }),
       credentials: "same-origin",
     });

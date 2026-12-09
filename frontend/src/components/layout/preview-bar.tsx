@@ -1,3 +1,5 @@
+import { V2_LABEL } from "@/components/shared/solid-button";
+
 /** The editor address the bar links back to, or null. Only a plain https address is ever offered. */
 export function editorLinks(back: string | null | undefined): { back: string; publish: string } | null {
   if (!back || !back.startsWith("https://") || /[\s\\]/.test(back)) return null;
@@ -12,8 +14,9 @@ export function editorLinks(back: string | null | undefined): { back: string; pu
   }
 }
 
-const LINK =
-  "tracking-label inline-flex min-h-11 items-center px-3 text-[0.65rem] uppercase underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:text-[0.7rem]";
+// Design 5's semibold label once the draft wears the new look (the v2 classes switch on with the new frame below).
+const WORDS = `tracking-label text-[0.65rem] uppercase sm:text-[0.7rem] ${V2_LABEL}`;
+const LINK = `${WORDS} inline-flex min-h-11 items-center px-3 underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none`;
 
 /**
  * The strip above a draft preview. It says plainly that the page is not public, and sends the owner back to the
@@ -24,7 +27,7 @@ export function PreviewBar({ back }: { back?: string | null }) {
   return (
     <div role="region" aria-label="Preview" className="bg-badge text-background">
       <div className="container-page flex min-h-11 flex-wrap items-center justify-center gap-x-4 py-1 text-center">
-        <p className="tracking-label text-[0.65rem] uppercase sm:text-[0.7rem]">Preview of your draft. Not public.</p>
+        <p className={WORDS}>Preview of your draft. Not public.</p>
         {links ? (
           <nav aria-label="Preview actions" className="flex items-center">
             <a href={links.publish} rel="noreferrer" className={LINK}>

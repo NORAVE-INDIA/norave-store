@@ -1,6 +1,6 @@
 "use client";
 
-import { OUTLINE_BUTTON, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, OUTLINE_BUTTON, SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { formatPrice } from "@/lib/format/price";
 
@@ -25,9 +25,9 @@ export function TestWindow({
 }) {
   return (
     <Sheet open={open} onOpenChange={(o) => !o && !pending && onClose()}>
-      <SheetContent side="bottom" className="gap-6 px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md sm:border-x">
+      <SheetContent side="bottom" className={BOTTOM_SHEET}>
         <div className="flex flex-col gap-2">
-          <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Test payment</p>
+          <p className={FIELD_LABEL}>Test payment</p>
           <SheetTitle className="font-luxe text-3xl font-light text-ink">Pay {formatPrice(amountPaise)}</SheetTitle>
           <SheetDescription className="text-sm text-pretty text-muted-foreground">
             Order {orderNumber}. This is a test, so no money moves. Choose what happens.

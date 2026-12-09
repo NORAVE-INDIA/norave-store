@@ -1,3 +1,4 @@
+import { NOTE, PART_LABEL } from "@/components/shared/solid-button";
 import { type OrderPage, PARCEL_STEPS, parcelStepLabel } from "@/lib/api/checkout";
 import { formatInstant, formatInstantDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
@@ -14,16 +15,17 @@ export function ParcelProgress({ parcel, delivered }: { parcel: Parcel; delivere
   // A delay keeps the steps already reached: the bars show the newest real step, the note says what happened.
   const shown = step === "attention" ? (parcel.events.find((e) => PARCEL_STEPS.some((s) => s.key === e.step))?.step ?? "") : step;
   const reached = PARCEL_STEPS.findIndex((s) => s.key === shown);
-  const expected = !delivered && parcel.expected_by && step !== "attention" ? formatInstantDay(parcel.expected_by) : "";
+  // The courier's own delivered scan ends the wait too, before Mission Control's job marks the order delivered.
+  const expected = parcel.expected_by && step !== "delivered" && step !== "attention" ? formatInstantDay(parcel.expected_by) : "";
   return (
     <section aria-label="Where your parcel is" className="flex flex-col gap-6 border-t border-border pt-6">
-      <p className="tracking-label text-xs uppercase text-muted-foreground">Where it is</p>
+      <p className={PART_LABEL}>Where it is</p>
       <ol className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
         {PARCEL_STEPS.map((s, i) => {
           const done = reached >= i;
           return (
             <li key={s.key} aria-current={i === reached ? "step" : undefined} className="flex flex-col gap-2">
-              <span aria-hidden className={cn("h-px w-full", done ? "bg-foreground" : "bg-border")} />
+              <span aria-hidden className={cn("h-px w-full v2:h-1 v2:rounded-full", done ? "bg-foreground" : "bg-border")} />
               <span className={cn("text-sm", i === reached ? "text-foreground" : done ? "text-foreground/80" : "text-muted-foreground")}>
                 {s.label}
                 {done ? <span className="sr-only">, done</span> : null}
@@ -33,7 +35,7 @@ export function ParcelProgress({ parcel, delivered }: { parcel: Parcel; delivere
         })}
       </ol>
       {step === "attention" ? (
-        <p className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground">
+        <p className={`${NOTE} text-sm text-pretty text-foreground`}>
           Your parcel has met a delay. We are looking into it with the courier and will write to you.
         </p>
       ) : null}

@@ -14,7 +14,8 @@ const LINK = "min-w-0 underline-offset-4 after:absolute after:inset-0 hover:unde
  */
 export function AnnouncementBar({ announcement }: { announcement: NonNullable<Site["announcement"]> }) {
   const text = (
-    <span className="tracking-label block text-[0.65rem] leading-relaxed text-balance uppercase sm:text-[0.7rem] [&_strong]:font-semibold">
+    // In the new store: design 5's label spacing, a touch heavier, bold parts still bolder.
+    <span className="tracking-label block text-[0.65rem] leading-relaxed text-balance uppercase sm:text-[0.7rem] [&_strong]:font-semibold v2:font-medium v2:tracking-[0.16em]">
       <MarkdownLine text={announcement.text} />
     </span>
   );

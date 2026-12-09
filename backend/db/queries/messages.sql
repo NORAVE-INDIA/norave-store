@@ -5,18 +5,21 @@
 -- Keeps an email as Mission Control sent it. A repeated notice changes nothing; a changed one updates the words
 -- and the time only while nothing of it has gone and it was not called back.
 INSERT INTO commerce.campaign_emails (id, campaign_id, channel, list_kind, list_id, subject, body, button_label,
-                                      button_path, code, send_after)
+                                      button_path, code, send_after, image_key, image_alt)
 VALUES (sqlc.arg(id), sqlc.arg(campaign_id), sqlc.arg(channel), sqlc.narg(list_kind), sqlc.narg(list_id),
         sqlc.arg(subject), sqlc.arg(body), sqlc.arg(button_label), sqlc.arg(button_path), sqlc.arg(code),
-        sqlc.arg(send_after))
+        sqlc.arg(send_after), sqlc.arg(image_key), sqlc.arg(image_alt))
 ON CONFLICT (id) DO UPDATE
 SET subject = EXCLUDED.subject, body = EXCLUDED.body, button_label = EXCLUDED.button_label,
-    button_path = EXCLUDED.button_path, send_after = EXCLUDED.send_after
+    button_path = EXCLUDED.button_path, send_after = EXCLUDED.send_after, image_key = EXCLUDED.image_key,
+    image_alt = EXCLUDED.image_alt
 WHERE NOT EXISTS (SELECT 1 FROM commerce.message_sends s WHERE s.email_id = EXCLUDED.id AND s.status <> 'queued')
   AND commerce.campaign_emails.called_off_at IS NULL
   AND (commerce.campaign_emails.subject, commerce.campaign_emails.body, commerce.campaign_emails.button_label,
-       commerce.campaign_emails.button_path, commerce.campaign_emails.send_after)
-      IS DISTINCT FROM (EXCLUDED.subject, EXCLUDED.body, EXCLUDED.button_label, EXCLUDED.button_path, EXCLUDED.send_after);
+       commerce.campaign_emails.button_path, commerce.campaign_emails.send_after, commerce.campaign_emails.image_key,
+       commerce.campaign_emails.image_alt)
+      IS DISTINCT FROM (EXCLUDED.subject, EXCLUDED.body, EXCLUDED.button_label, EXCLUDED.button_path, EXCLUDED.send_after,
+                        EXCLUDED.image_key, EXCLUDED.image_alt);
 
 -- name: QueueCampaignPeople :execrows
 -- Queues the people Mission Control chose for an email, each with the time they said yes to what it is for, so
@@ -69,7 +72,7 @@ RETURNING s.id, s.email_id, s.customer_id;
 -- What a claimed email needs: the words, and the person as they are now (their choice, whether they may get email,
 -- and whether they already got a marketing email today).
 SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.subject, e.body, e.button_label,
-       e.button_path, e.code, (e.called_off_at IS NOT NULL)::boolean AS called_off,
+       e.button_path, e.code, e.image_key, e.image_alt, (e.called_off_at IS NOT NULL)::boolean AS called_off,
        coalesce(c.email::text, '')::text AS email, coalesce(c.full_name, '')::text AS full_name,
        (c.anonymised_at IS NOT NULL)::boolean AS anonymised, c.offers_ok,
        (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS batches_ok,

@@ -56,7 +56,8 @@ function Photo({ url }: { url: string }) {
   return (
     <mesh position={[0, -0.13 - PHOTO_H / 2, BOARD_DEPTH / 2 + 0.008]}>
       <planeGeometry args={[PHOTO_W, PHOTO_H]} />
-      <meshStandardMaterial map={tex} roughness={1} metalness={0} envMapIntensity={0.15} toneMapped={false} />
+      {/* Unlit, so the photo shows exactly as uploaded: the lights had lifted it well past the file (owner, 8 Dec 2026). */}
+      <meshBasicMaterial map={tex} toneMapped={false} />
     </mesh>
   );
 }

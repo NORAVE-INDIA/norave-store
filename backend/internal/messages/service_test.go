@@ -223,3 +223,24 @@ func TestSignedEmailIsChecked(t *testing.T) {
 		}
 	}
 }
+
+// Step 15g: a campaign's picture is shown only from the store's own media host, and only a 16:9 variant's key.
+func TestCampaignPictureAddress(t *testing.T) {
+	s := &Service{MediaBase: "https://media.norave.in/"}
+	cases := map[string]string{
+		"media/0193a-b/v2-1f3a9c0e/16x9/960.webp": "https://media.norave.in/media/0193a-b/v2-1f3a9c0e/16x9/960.webp",
+		"":                             "",
+		"media/a/v1/orig/960.webp":     "",
+		"https://evil.example/x.webp":  "",
+		"media/a/v1/16x9/960.webp?x=1": "",
+		"media/../../v1/16x9/960.webp": "",
+	}
+	for key, want := range cases {
+		if got := s.image(key); got != want {
+			t.Errorf("image(%q) = %q, want %q", key, got, want)
+		}
+	}
+	if got := (&Service{}).image("media/a/v1/16x9/960.webp"); got != "" {
+		t.Errorf("no media host still showed %q", got)
+	}
+}

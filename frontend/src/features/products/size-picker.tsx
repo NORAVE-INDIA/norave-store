@@ -43,7 +43,9 @@ export function SizePicker({ variants, selectedId, onSelect, label = "Size", ign
             className={cn(
               "relative min-h-11 min-w-11 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              selected ? "border-foreground bg-foreground text-background" : "border-border-strong text-foreground hover:border-foreground",
+              // The new store: round chips on the card ground, the chosen one in ink.
+              "v2:min-w-14 v2:rounded-full v2:px-5 v2:transition-[color,background-color,border-color,scale] v2:active:scale-[0.97]",
+              selected ? "border-foreground bg-foreground text-background" : "border-border-strong text-foreground hover:border-foreground v2:border-border v2:bg-card",
               soldOut && "cursor-not-allowed text-muted-foreground line-through opacity-60 hover:border-border-strong",
             )}
           >

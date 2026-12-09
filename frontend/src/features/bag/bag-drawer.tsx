@@ -4,10 +4,10 @@ import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LinePrice, SavingFigure, SavingRows } from "@/components/shared/line-price";
-import { SOLID_BUTTON } from "@/components/shared/solid-button";
+import { SOLID_BUTTON, TEXT_BUTTON, V2_LABEL } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { type Bag, type BagLine, EMPTY_BAG, isOut } from "@/lib/api/bag";
@@ -25,18 +25,25 @@ const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center te
 /**
  * The bag in the top bar: shown once the bag has something in it, with the number of pieces. It only opens the bag;
  * the drawer itself is drawn once for the page (BagDrawer), because the header draws its buttons twice (phone and
- * computer layouts, one hidden).
+ * computer layouts, one hidden). v2: always shown, like the phone dock's bag, so nothing in the header moves once the
+ * bag has loaded; its count wears the dock's red.
  */
-export function BagButton() {
+export function BagButton({ className, v2 = false }: { className?: string; v2?: boolean }) {
   const { data } = useBag();
   const { setOpen } = useBagUi();
   const count = data?.count ?? 0;
-  if (count === 0 && (data?.lines.length ?? 0) === 0) return null;
+  if (!v2 && count === 0 && (data?.lines.length ?? 0) === 0) return null;
   return (
-    <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={ICON_BUTTON} onClick={() => setOpen(true)}>
+    <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={cn(ICON_BUTTON, className)} onClick={() => setOpen(true)}>
       <ShoppingBag aria-hidden className="size-5" strokeWidth={1.5} />
       {count > 0 ? (
-        <span aria-hidden className="absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full bg-ink px-1 text-[0.6rem] leading-4 text-background tabular-nums">
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full px-1 text-[0.6rem] leading-4 tabular-nums",
+            v2 ? "bg-highlight-fill text-on-highlight" : "bg-ink text-background",
+          )}
+        >
           {count}
         </span>
       ) : null}
@@ -46,15 +53,25 @@ export function BagButton() {
 
 /**
  * The bag drawer, once per page: from the right on a computer, up from the bottom on a phone. signInOn: sign in is
- * set up, so a guest can be told once that signing in keeps the bag on every device.
+ * set up, so a guest can be told once that signing in keeps the bag on every device. v2: the new store's look, with
+ * the count beside the title, the sizes written out, sale prices struck and a way to the full bag page (Phase 19g1).
  */
-export function BagDrawer({ signInOn = false }: { signInOn?: boolean }) {
+export function BagDrawer({ signInOn = false, v2 = false }: { signInOn?: boolean; v2?: boolean }) {
   const { open, setOpen, returnFocusRef } = useBagUi();
   const wide = useWide();
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent finalFocus={returnFocusRef} side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-md" : "max-h-[85dvh]")}>
-        <BagPanel signInOn={signInOn} />
+      <SheetContent
+        ref={popup}
+        finalFocus={returnFocusRef}
+        // v2: the cursor starts on Close, so a keyboard opening never rings the first photo.
+        initialFocus={v2 ? () => popup.current?.querySelector<HTMLElement>('[data-slot="sheet-close"]') ?? true : undefined}
+        side={wide ? "right" : "bottom"}
+        // In the new store: a card in the card colour, its inner edge rounded (Phase 19c).
+        className={cn("gap-0 p-0 v2:border-0 v2:bg-card", wide ? "w-full sm:max-w-md v2:rounded-l-card" : "max-h-[85dvh] v2:rounded-t-card")}
+      >
+        <BagPanel signInOn={signInOn} v2={v2} />
       </SheetContent>
     </Sheet>
   );
@@ -63,15 +80,29 @@ export function BagDrawer({ signInOn = false }: { signInOn?: boolean }) {
 /** How fresh the bag must be when it opens: just added is fine, anything older is read again. */
 const OPEN_FRESH_FOR = 5_000;
 
-function BagPanel({ signInOn }: { signInOn: boolean }) {
+/** "1 piece", "3 pieces". */
+export function piecesWord(count: number): string {
+  return count === 1 ? "1 piece" : `${count} pieces`;
+}
+
+/** Where the bag is kept, said under Checkout. */
+export function keptWords(signedIn: boolean): string {
+  return signedIn
+    ? "Your bag is kept with your account for 30 days, on every device you sign in on."
+    : "Checkout asks you to sign in, so your order and its updates reach you. Your bag is kept on this device for 30 days.";
+}
+
+function BagPanel({ signInOn, v2 }: { signInOn: boolean; v2: boolean }) {
   const { data, isPending } = useBag(OPEN_FRESH_FOR);
   const { problem, setOpen } = useBagUi();
   const signedIn = useSignedIn();
+  const onBagPage = usePathname() === "/bag";
   const lines = data?.lines ?? [];
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b border-border px-6 pt-6 pb-5">
+      <div className={cn("border-b border-border px-6 pt-6 pb-5", v2 && "flex items-baseline gap-3")}>
         <SheetTitle className="font-luxe text-3xl font-light text-ink">Your bag</SheetTitle>
+        {v2 && (data?.count ?? 0) > 0 ? <span className={cn(TOTAL_LABEL, "tabular-nums")}>{piecesWord(data?.count ?? 0)}</span> : null}
       </div>
       {problem ? (
         <p role="alert" className="border-b border-border px-6 py-3 text-sm text-foreground">
@@ -86,7 +117,7 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
       ) : (
         <ul className="min-h-0 flex-1 list-none divide-y divide-border overflow-y-auto px-6">
           {lines.map((l) => (
-            <BagRow key={l.id} line={l} still={lines.length >= 10} />
+            <BagRow key={l.id} line={l} still={lines.length >= 10} v2={v2} />
           ))}
         </ul>
       )}
@@ -96,11 +127,12 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
           <Link href="/checkout" onClick={() => setOpen(false)} className={`${SOLID_BUTTON} mt-5`}>
             Checkout
           </Link>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            {signedIn
-              ? "Your bag is kept with your account for 30 days, on every device you sign in on."
-              : "Checkout asks you to sign in, so your order and its updates reach you. Your bag is kept on this device for 30 days."}
-          </p>
+          {v2 && !onBagPage ? (
+            <Link href="/bag" onClick={() => setOpen(false)} className={cn(TEXT_BUTTON, "w-full justify-center")}>
+              View bag
+            </Link>
+          ) : null}
+          <p className={cn("text-sm leading-relaxed text-muted-foreground", v2 ? "mt-1" : "mt-3")}>{keptWords(signedIn)}</p>
           {signInOn && !signedIn ? <KeepEverywhere /> : null}
         </div>
       ) : null}
@@ -108,13 +140,13 @@ function BagPanel({ signInOn }: { signInOn: boolean }) {
   );
 }
 
-const TOTAL_LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
+const TOTAL_LABEL = `tracking-label text-[0.7rem] uppercase text-muted-foreground ${V2_LABEL}`;
 
 /**
  * The bag's sums: the code box, then the subtotal; with a code, its saving and the total after it, so the figures add
  * up as checkout will take them.
  */
-function BagTotals({ bag }: { bag: Bag }) {
+export function BagTotals({ bag }: { bag: Bag }) {
   const saving = bag.code ? bag.discount_paise : 0;
   const path = usePathname();
   const router = useRouter();
@@ -160,9 +192,9 @@ export function BagSkeleton() {
 
 /**
  * Said once after signing in joined this device's bag to the account's and some pieces did not fit (20 at most).
- * Read when the drawer opens and cleared at once, so it is shown for this opening only.
+ * Read when the drawer or the bag page opens and cleared at once, so it is shown there that once only.
  */
-function MergeNote() {
+export function MergeNote({ className = "border-b border-border px-6 py-3" }: { className?: string }) {
   const [show] = useState(() => {
     try {
       return window.localStorage.getItem(MERGE_FULL) === "1";
@@ -179,7 +211,7 @@ function MergeNote() {
   }, []);
   if (!show) return null;
   return (
-    <p role="status" className="border-b border-border px-6 py-3 text-sm text-foreground">
+    <p role="status" className={cn("text-sm text-foreground", className)}>
       {MERGE_FULL_NOTE}
     </p>
   );
@@ -199,9 +231,10 @@ function seenBefore(): boolean {
  * Said once, quietly, to a guest: signing in keeps the bag on every device. Once seen it never shows again on this
  * browser (never a wall, and never nagging).
  */
-function KeepEverywhere() {
+export function KeepEverywhere() {
   const path = usePathname();
-  // Read once when the drawer opens; the line stays for this opening even though it is marked seen at once.
+  // Read once when the drawer or the bag page opens; the line stays there even though it is marked seen at once. Seen
+  // on either counts, so it never shows twice.
   const [show] = useState(() => !seenBefore());
   useEffect(() => {
     try {
@@ -244,16 +277,21 @@ function thumbnail(l: BagLine): string | null {
   return (sources.find((s) => s.width >= 240) ?? sources[sources.length - 1])?.src ?? null;
 }
 
-/** One piece in the bag; still: a long bag shows a code's change on its lines at once (no motion on every line). */
-function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
+/**
+ * One piece in the bag; still: a long bag shows a code's change on its lines at once (no motion on every line). v2:
+ * "Size 34" written out, and a piece on sale shows its MRP struck under the price while no code and no change since it
+ * was added (its note) tells another price story on the line.
+ */
+export function BagRow({ line: l, still, v2 = false }: { line: BagLine; still: boolean; v2?: boolean }) {
   const { setQuantity, remove } = useBagActions();
   const gone = isOut(l);
   const note = noteWords(l);
   const src = thumbnail(l);
-  const details = [l.size, l.colour].filter(Boolean).join(", ");
+  const details = [v2 && l.size ? `Size ${l.size}` : l.size, l.colour].filter(Boolean).join(", ");
+  const mrp = v2 && !gone && !note && l.discount_paise === 0 && l.mrp_paise !== null && l.mrp_paise > l.price_paise ? l.mrp_paise * Math.max(1, l.quantity) : 0;
   return (
     <li className={cn("flex gap-4 py-5", gone && "opacity-60")}>
-      <Link href={`/products/${l.slug}`} className="relative aspect-[4/5] w-20 flex-none overflow-hidden rounded-sm bg-muted">
+      <Link href={`/products/${l.slug}`} className="relative aspect-[4/5] w-20 flex-none overflow-hidden rounded-sm bg-muted v2:rounded-inner">
         {src ? <Image src={src} alt={l.image?.alt ?? l.name} fill unoptimized sizes="80px" className="object-cover" /> : null}
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -261,7 +299,17 @@ function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
           <Link href={`/products/${l.slug}`} className="truncate font-luxe text-lg text-ink">
             {l.name}
           </Link>
-          {gone ? null : <LinePrice total={l.price_paise * Math.max(1, l.quantity)} saving={l.discount_paise} still={still} className="text-sm text-foreground" />}
+          {gone ? null : (
+            <span className="flex shrink-0 flex-col items-end">
+              <LinePrice total={l.price_paise * Math.max(1, l.quantity)} saving={l.discount_paise} still={still} className="text-sm text-foreground" />
+              {mrp ? (
+                <s className="text-xs text-muted-foreground tabular-nums">
+                  <span className="sr-only">MRP </span>
+                  {formatPrice(mrp)}
+                </s>
+              ) : null}
+            </span>
+          )}
         </div>
         {details ? <p className="text-sm text-muted-foreground">{details}</p> : null}
         {l.batch && !gone ? (
@@ -274,7 +322,7 @@ function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
           {gone ? (
             <span />
           ) : (
-            <div className="flex items-center rounded-sm border border-border">
+            <div className="flex items-center rounded-sm border border-border v2:rounded-full">
               <button
                 type="button"
                 aria-label={`One less ${l.name}`}
@@ -301,7 +349,7 @@ function BagRow({ line: l, still }: { line: BagLine; still: boolean }) {
           <button
             type="button"
             onClick={() => remove.mutate({ line: l.id })}
-            className="tracking-label inline-flex min-h-11 items-center text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            className={`tracking-label inline-flex min-h-11 items-center text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 hover:text-foreground ${V2_LABEL}`}
           >
             Remove
           </button>

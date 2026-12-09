@@ -12,6 +12,8 @@ export type SectionPlaces = {
   rail: number;
   /** A photo that is the very first section, so it is what shoppers see first and should load first. */
   priorityPhoto: number;
+  /** A lookbook that is the very first section: its first look is what shoppers see first, so it loads first. */
+  lookbook: number;
 };
 
 export function sectionPlaces(sections: Section[]): SectionPlaces {
@@ -22,5 +24,6 @@ export function sectionPlaces(sections: Section[]): SectionPlaces {
     hat: sections.findIndex((s) => s.type === "hero" && s.hat),
     rail: sections.findIndex((s) => s.type === "trending"),
     priorityPhoto: sections[0]?.type === "photo" ? 0 : -1,
+    lookbook: sections[0]?.type === "lookbook" ? 0 : -1,
   };
 }

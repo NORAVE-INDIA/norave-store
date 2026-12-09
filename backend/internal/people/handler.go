@@ -40,6 +40,9 @@ type body struct {
 	// The words the form showed, and those beside the batch box when ticked, kept in the choice record (Phase 6a).
 	Words    string `json:"words" validate:"max=1000"`
 	BoxWords string `json:"box_words" validate:"max=1000"`
+	// Offers: a signup form's offers box was ticked, with the words beside it (step 15g).
+	Offers      bool   `json:"offers"`
+	OffersWords string `json:"offers_words" validate:"max=1000"`
 }
 
 func (h *Handler) notify(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +53,7 @@ func (h *Handler) notify(w http.ResponseWriter, r *http.Request) {
 	}
 	req := Request{List: b.List, Contact: b.Contact, Token: b.Token, Visit: b.Visit, Visitor: b.Visitor, Consent: b.Consent,
 		Honeypot: b.Honeypot, Session: r.Header.Get(SessionHeader), BatchEmails: b.BatchEmails,
-		Words: b.Words, BoxWords: b.BoxWords}
+		Words: b.Words, BoxWords: b.BoxWords, Offers: b.Offers, OffersWords: b.OffersWords}
 	res, err := h.Service.Join(r.Context(), req)
 	switch {
 	case errors.Is(err, ErrBadContact):

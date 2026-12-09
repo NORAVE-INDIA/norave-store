@@ -91,6 +91,15 @@ describe("POST /api/notify, answers", () => {
     expect((f.mock.calls[0][1].headers as Record<string, string>)["x-norave-session"]).toBe(SESSION);
   });
 
+  it("passes a ticked offers box only for a signup", async () => {
+    const signup = api(200, { joined: true });
+    await POST(req({ list: { kind: "signup", slug: "home" }, contact: "a@x.co", offers: true, offers_words: "Also offers" }));
+    expect(sent(signup)).toMatchObject({ offers: true, offers_words: "Also offers" });
+    const product = api(200, { joined: true });
+    await POST(req({ list: LIST, contact: "a@x.co", offers: true, offers_words: "Also offers" }));
+    expect(sent(product)).toMatchObject({ offers: false });
+  });
+
   it("sends no session when signed out", async () => {
     const f = api(200, { joined: true });
     await POST(req({ list: LIST, contact: "9876543210" }));

@@ -71,7 +71,8 @@ export function MessageChoices({ batchEmails, offersEmails }: { batchEmails: boo
           {error}
         </p>
       ) : null}
-      <p role="status" className="-mt-3 min-h-5 text-sm text-muted-foreground">
+      {/* The switch moving is the answer on screen; a screen reader still hears it was kept. */}
+      <p role="status" className="sr-only">
         {status}
       </p>
     </div>

@@ -257,6 +257,9 @@ describe("edge copies of public pages (Phase 14b)", () => {
       assert.equal(pageKey(page(path)), null, path);
     }
     assert.equal(pageKey(page("/", { cookie: session })), null, "a signed in shopper");
+    // A team device may be shown the new store (Phase 19a), so it never gets or leaves the shoppers' copy.
+    assert.equal(pageKey(page("/shop", { cookie: "nv_c=all; nv_t=Simran%20phone.abcdefghijklmnopqrstuvwxyz" })), null, "a team device");
+    assert.ok(pageKey(page("/shop", { cookie: "nv_c=all; xnv_t=1" })), "a cookie that only ends in nv_t is not the mark");
     assert.equal(pageKey(page("/", { rsc: "1" })), null, "Next's in page data");
     assert.equal(pageKey(page("/", { "next-router-prefetch": "1" })), null, "a prefetch");
     assert.equal(pageKey(page("/", { "sec-purpose": "prefetch" })), null, "a browser prefetch");

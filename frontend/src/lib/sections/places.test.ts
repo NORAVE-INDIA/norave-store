@@ -8,6 +8,7 @@ const hero = (hat = false): Section => ({ id: "h", type: "hero", eyebrow: "", he
 const text: Section = { id: "t", type: "text", eyebrow: "", heading: "Words", body: "x", cta: null, align: "left" };
 const photo: Section = { id: "p", type: "photo", image: "/media/a.jpg", alt: "", focus: "50% 50%", eyebrow: "", caption: "" };
 const rail: Section = { id: "r", type: "trending" };
+const looks: Section = { id: "l", type: "lookbook", heading: "" };
 
 describe("sectionPlaces", () => {
   it("gives the page title to the first hero and the hat to the first hero with one", () => {
@@ -33,6 +34,11 @@ describe("sectionPlaces", () => {
     expect(sectionPlaces([photo, text]).priorityPhoto).toBe(0);
     expect(sectionPlaces([text, photo]).priorityPhoto).toBe(-1);
     expect(sectionPlaces([hero(), photo]).priorityPhoto).toBe(-1);
+  });
+
+  it("loads the first look first only where the lookbook opens the page", () => {
+    expect(sectionPlaces([looks, text]).lookbook).toBe(0);
+    expect(sectionPlaces([text, looks]).lookbook).toBe(-1);
   });
 
   it("keeps the first trending rail", () => {

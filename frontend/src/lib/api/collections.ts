@@ -88,7 +88,9 @@ export async function getCollection(slug: string, query: string, headers?: Recor
   }
 }
 
-/** Live products and collections whose names hold the words. Throws ApiError on failure. */
-export async function searchStore(q: string, limit: number, headers?: Record<string, string>): Promise<SearchResult> {
-  return apiGet(`/v1/search?${new URLSearchParams({ q, limit: String(limit) })}`, searchSchema, headers);
+/** Live products and collections whose names hold the words; with offers, only the pieces on sale. Throws ApiError on failure. */
+export async function searchStore(q: string, limit: number, { headers, offers = false }: { headers?: Record<string, string>; offers?: boolean } = {}): Promise<SearchResult> {
+  const params = new URLSearchParams({ q, limit: String(limit) });
+  if (offers) params.set("offers", "1");
+  return apiGet(`/v1/search?${params}`, searchSchema, headers);
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { PxSelect } from "@/components/shared/px-select";
-import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON, V2_SELECT } from "@/components/shared/solid-button";
 import { goSignInAgain, sendAccount } from "@/features/account/send";
 import { type Address, type AddressList, addressListSchema, type State } from "@/lib/api/checkout";
 
@@ -45,6 +45,9 @@ export function mobileNote(d: string): string {
   return "";
 }
 
+/** Said under the form while the store has marked fields; it goes once none is marked any more. */
+const FIELDS_PROBLEM = "Please check the fields marked above.";
+
 const MOBILE_HINT = "Kept private, and used only to bring your order to you.";
 
 type MobileProps = { value: string; set: (name: TextName, v: string) => void; error?: string };
@@ -60,8 +63,8 @@ function MobileField({ value, set, error }: MobileProps) {
       <label htmlFor={id} className={FIELD_LABEL}>
         Mobile number
       </label>
-      <div className={`flex items-stretch border border-border-strong focus-within:border-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${note ? "border-destructive" : ""}`}>
-        <span aria-hidden className="flex select-none items-center border-r border-border px-4 text-base text-muted-foreground tabular-nums">
+      <div className={`flex items-stretch overflow-hidden border border-border-strong focus-within:border-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring v2:rounded-full v2:border-border v2:bg-card ${note ? "border-destructive v2:border-destructive" : ""}`}>
+        <span aria-hidden className="flex select-none items-center border-r border-border px-4 text-base text-muted-foreground tabular-nums v2:pl-5">
           +91
         </span>
         <input
@@ -160,6 +163,14 @@ export function AddressForm({
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);
   const stateId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const showFirst = useRef(false);
+  // After the store marks fields, the first one takes the focus, so a phone scrolls to it and a screen reader reads it.
+  useEffect(() => {
+    if (!showFirst.current) return;
+    showFirst.current = false;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
   const set = (name: TextName, v: string) => {
     setValues((s) => ({ ...s, [name]: v }));
     setErrors((e) => (e[name] ? { ...e, [name]: "" } : e));
@@ -201,6 +212,8 @@ export function AddressForm({
       ? "We could not find this pin code. Please type the city and choose the state."
       : "Fills in the city and state.";
 
+  const shownProblem = problem === FIELDS_PROBLEM && !Object.values(errors).some(Boolean) ? "" : problem;
+
   const save = async () => {
     setPending(true);
     setProblem("");
@@ -213,12 +226,14 @@ export function AddressForm({
       return;
     }
     if (res.code === "SIGNED_OUT") return goSignInAgain(next);
+    showFirst.current = Boolean(res.fields);
     setErrors(res.fields ?? {});
-    setProblem(res.fields ? "Please check the fields marked above." : res.message);
+    setProblem(res.fields ? FIELDS_PROBLEM : res.message);
   };
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -246,7 +261,7 @@ export function AddressForm({
           invalid={Boolean(errors.state_code)}
           describedBy={stateId}
           label="State"
-          className="h-12 w-full"
+          className={`h-12 w-full ${V2_SELECT}`}
         />
         {errors.state_code ? <p className="text-sm text-destructive">{errors.state_code}</p> : null}
       </div>
@@ -256,9 +271,9 @@ export function AddressForm({
         <input type="checkbox" checked={values.make_default} onChange={(e) => setValues((s) => ({ ...s, make_default: e.target.checked }))} className="size-5 accent-foreground" />
         Use this address first next time
       </label>
-      {problem ? (
+      {shownProblem ? (
         <p role="alert" className="text-sm text-destructive sm:col-span-2">
-          {problem}
+          {shownProblem}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:col-span-2">

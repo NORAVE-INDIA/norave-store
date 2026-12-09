@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { HeadingRise } from "@/components/shared/heading-rise";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
 import { useCanDraw3D } from "@/lib/three/can-draw-3d";
@@ -15,6 +14,7 @@ import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "./rail-detail";
+import { RailHead, railDot, type RailDress, TODAY_RAIL } from "./rail-head";
 import { RailStill } from "./rail-still";
 import { nearest } from "./rail-layout";
 import { newRailState } from "./rail-physics";
@@ -36,7 +36,7 @@ const AUTOPLAY_MS = 2600;
  * swipe, a first tap faces a piece and a second opens it. Keyboard: Tab to the
  * rail, arrows to move, Enter to open, Escape to put it back.
  */
-export function TrendingRail({ rail }: { rail: Trending }) {
+export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dress?: RailDress }) {
   const items = rail.items;
   const count = items.length;
   const still = useReducedMotion() ?? false;
@@ -210,10 +210,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
 
   return (
     <section aria-labelledby="trending-heading" className="w-full overflow-x-clip py-16 md:py-24">
-      <div className="container-page mb-6 flex flex-col items-center gap-3 text-center md:mb-8">
-        {rail.eyebrow ? <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{rail.eyebrow}</p> : null}
-        <HeadingRise as="h2" id="trending-heading" text={rail.heading} className="font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink" />
-      </div>
+      <RailHead id="trending-heading" eyebrow={rail.eyebrow} heading={rail.heading} dress={dress} />
       {/* Without 3D in this browser the pieces stand in a plain row instead, and a 3D failure never takes the page
           down with it. */}
       {show3D ? (
@@ -249,7 +246,7 @@ export function TrendingRail({ rail }: { rail: Trending }) {
         <div className="mt-2 flex justify-center gap-1" role="group" aria-label="Pieces">
           {items.map((it, i) => (
             <button key={it.slug} type="button" tabIndex={-1} aria-label={it.name} aria-current={(active ?? centre) === i} onClick={() => { stop(); choose(i); }} className="flex size-11 items-center justify-center">
-              <span className={cn("h-1.5 rounded-full transition-[width,background-color] duration-(--duration-base)", (active ?? centre) === i ? "w-6 bg-foreground" : "w-1.5 bg-foreground/25")} />
+              <span className={railDot((active ?? centre) === i, dress)} />
             </button>
           ))}
         </div>

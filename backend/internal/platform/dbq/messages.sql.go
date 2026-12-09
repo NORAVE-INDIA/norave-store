@@ -146,18 +146,21 @@ func (q *Queries) MoreDue(ctx context.Context, arg MoreDueParams) (bool, error) 
 const putCampaignEmail = `-- name: PutCampaignEmail :execrows
 
 INSERT INTO commerce.campaign_emails (id, campaign_id, channel, list_kind, list_id, subject, body, button_label,
-                                      button_path, code, send_after)
+                                      button_path, code, send_after, image_key, image_alt)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10,
-        $11)
+        $11, $12, $13)
 ON CONFLICT (id) DO UPDATE
 SET subject = EXCLUDED.subject, body = EXCLUDED.body, button_label = EXCLUDED.button_label,
-    button_path = EXCLUDED.button_path, send_after = EXCLUDED.send_after
+    button_path = EXCLUDED.button_path, send_after = EXCLUDED.send_after, image_key = EXCLUDED.image_key,
+    image_alt = EXCLUDED.image_alt
 WHERE NOT EXISTS (SELECT 1 FROM commerce.message_sends s WHERE s.email_id = EXCLUDED.id AND s.status <> 'queued')
   AND commerce.campaign_emails.called_off_at IS NULL
   AND (commerce.campaign_emails.subject, commerce.campaign_emails.body, commerce.campaign_emails.button_label,
-       commerce.campaign_emails.button_path, commerce.campaign_emails.send_after)
-      IS DISTINCT FROM (EXCLUDED.subject, EXCLUDED.body, EXCLUDED.button_label, EXCLUDED.button_path, EXCLUDED.send_after)
+       commerce.campaign_emails.button_path, commerce.campaign_emails.send_after, commerce.campaign_emails.image_key,
+       commerce.campaign_emails.image_alt)
+      IS DISTINCT FROM (EXCLUDED.subject, EXCLUDED.body, EXCLUDED.button_label, EXCLUDED.button_path, EXCLUDED.send_after,
+                        EXCLUDED.image_key, EXCLUDED.image_alt)
 `
 
 type PutCampaignEmailParams struct {
@@ -172,6 +175,8 @@ type PutCampaignEmailParams struct {
 	ButtonPath  string             `json:"button_path"`
 	Code        string             `json:"code"`
 	SendAfter   pgtype.Timestamptz `json:"send_after"`
+	ImageKey    string             `json:"image_key"`
+	ImageAlt    string             `json:"image_alt"`
 }
 
 // Campaign emails (Phase 15, 15a): the copy of each email Mission Control sends, the queue of who gets it, and the
@@ -191,6 +196,8 @@ func (q *Queries) PutCampaignEmail(ctx context.Context, arg PutCampaignEmailPara
 		arg.ButtonPath,
 		arg.Code,
 		arg.SendAfter,
+		arg.ImageKey,
+		arg.ImageAlt,
 	)
 	if err != nil {
 		return 0, err
@@ -245,7 +252,7 @@ func (q *Queries) RescheduleQueued(ctx context.Context, emailID pgtype.UUID) err
 
 const sendFacts = `-- name: SendFacts :one
 SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.subject, e.body, e.button_label,
-       e.button_path, e.code, (e.called_off_at IS NOT NULL)::boolean AS called_off,
+       e.button_path, e.code, e.image_key, e.image_alt, (e.called_off_at IS NOT NULL)::boolean AS called_off,
        coalesce(c.email::text, '')::text AS email, coalesce(c.full_name, '')::text AS full_name,
        (c.anonymised_at IS NOT NULL)::boolean AS anonymised, c.offers_ok,
        (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS batches_ok,
@@ -274,6 +281,8 @@ type SendFactsRow struct {
 	ButtonLabel string      `json:"button_label"`
 	ButtonPath  string      `json:"button_path"`
 	Code        string      `json:"code"`
+	ImageKey    string      `json:"image_key"`
+	ImageAlt    string      `json:"image_alt"`
 	CalledOff   bool        `json:"called_off"`
 	Email       string      `json:"email"`
 	FullName    string      `json:"full_name"`
@@ -298,6 +307,8 @@ func (q *Queries) SendFacts(ctx context.Context, arg SendFactsParams) (SendFacts
 		&i.ButtonLabel,
 		&i.ButtonPath,
 		&i.Code,
+		&i.ImageKey,
+		&i.ImageAlt,
 		&i.CalledOff,
 		&i.Email,
 		&i.FullName,

@@ -17,7 +17,7 @@ type Plan = Summary["plan"];
 /** One piece's photo: the product's first photo, or the house mark while it has none. */
 function PiecePhoto({ line, small = false }: { line: PlanLine; small?: boolean }) {
   return (
-    <span className={`relative block shrink-0 overflow-hidden bg-surface-strong ${small ? "h-10 w-8" : "h-[105px] w-[84px]"}`}>
+    <span className={`relative block shrink-0 overflow-hidden bg-surface-strong ${small ? "h-10 w-8 v2:rounded-[0.375rem]" : "h-[105px] w-[84px] v2:rounded-inner"}`}>
       {line.image ? (
         // The name beside it already says what the piece is, so the photo is not read out a second time.
         <ProductImage image={{ ...line.image, alt: "" }} sizes={small ? "32px" : "84px"} className="size-full object-cover" />
@@ -46,7 +46,7 @@ export function PlanCode({ plan, onCode, className }: { plan: Plan; onCode: () =
  */
 export function OrderCard({ plan, closing, headingId, onCode }: { plan: Plan; closing: string; headingId: string; onCode?: () => void }) {
   return (
-    <div className="flex flex-col bg-surface px-5 py-7 sm:px-8 sm:py-9">
+    <div className="flex flex-col bg-surface px-5 py-7 sm:px-8 sm:py-9 v2:rounded-card">
       <h2 id={headingId} className="tracking-label flex items-center gap-3 text-xs uppercase text-muted-foreground">
         <span aria-hidden className="h-px w-7 bg-ink" />
         Your order
@@ -122,7 +122,7 @@ export function OrderBar({ plan, closing, onCode }: { plan: Plan; closing: strin
         aria-expanded={open}
         aria-controls="order-phone"
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-14 w-full items-center justify-between gap-4 border-y border-border bg-surface px-4 py-2.5 text-left text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-14 w-full items-center justify-between gap-4 border-y border-border bg-surface px-4 py-2.5 text-left text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring v2:rounded-card v2:border-y-0 v2:bg-card v2:px-5"
       >
         <span className="flex gap-1.5">
           {plan.lines.slice(0, 3).map((l, i) => (
@@ -136,9 +136,9 @@ export function OrderBar({ plan, closing, onCode }: { plan: Plan; closing: strin
           <span className="sr-only">{open ? "Hide your order" : "Show your order"}</span>
         </span>
       </button>
-      <PlanCode plan={plan} onCode={onCode} className="border-b border-border px-4 py-2" />
+      <PlanCode plan={plan} onCode={onCode} className="border-b border-border px-4 py-2 v2:border-b-0 v2:px-5" />
       {open ? (
-        <div id="order-phone">
+        <div id="order-phone" className="v2:mt-2">
           <OrderCard plan={plan} closing={closing} headingId="order-phone-title" />
         </div>
       ) : null}

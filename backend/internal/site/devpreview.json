@@ -1,5 +1,6 @@
 {
   "brand": { "name": "NORAVÉ", "tagline": "ESTD 2026" },
+  "design": "current",
   "announcement": { "text": "Development preview. Real content arrives from Mission Control." },
   "nav": [
     { "label": "Hats", "href": "/collections/hats" },
