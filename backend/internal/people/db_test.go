@@ -446,12 +446,12 @@ func TestDBSignupOffers(t *testing.T) {
 		t.Errorf("offers records = %d, want 1", n)
 	}
 	// The same person ticking again (their own token) is no new choice.
-	var token string
-	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.customers WHERE email = $1`, who).Scan(&token); err != nil {
+	var id string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.customers WHERE email = $1`, who).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	var again bool
-	if err := r.pool.QueryRow(ctx, `SELECT commerce.signup_offers($1::uuid, 'Again')`, token).Scan(&again); err != nil || again {
+	if err := r.pool.QueryRow(ctx, `SELECT commerce.signup_offers($1::uuid, 'Again')`, id).Scan(&again); err != nil || again {
 		t.Errorf("second yes = %v, %v", again, err)
 	}
 	// Someone who never signed up gets nothing from the function, and the store cannot write the column itself.

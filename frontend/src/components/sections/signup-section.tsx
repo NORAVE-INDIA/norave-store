@@ -25,7 +25,7 @@ export function SignupSection({ section, page, notify }: { section: SectionOf<"s
             done={notify.done}
             offers={section.offers ? section.offers_label || SIGNUP_DEFAULTS.offers : ""}
           >
-            <Markdown text={section.body || SIGNUP_DEFAULTS.line} />
+            <Markdown text={section.body || (section.offers ? SIGNUP_DEFAULTS.lineWithOffers : SIGNUP_DEFAULTS.line)} />
           </NotifyJoin>
         ) : (
           <div className="flex flex-col gap-3 text-sm leading-relaxed text-pretty text-muted-foreground">

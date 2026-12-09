@@ -49,6 +49,9 @@ describe("SignupSection", () => {
     render(<SignupSection section={{ ...base, offers: true, offers_label: "" }} page="home" notify={NOTIFY_DEFAULTS} />);
     const box = await screen.findByRole("checkbox", { name: new RegExp(SIGNUP_DEFAULTS.offers) });
     expect(box).not.toBeChecked();
+    // The store's own line no longer says "nothing else" beside a box that asks for more.
+    expect(screen.getByText(/about offers only if you tick the box/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing else/)).toBeNull();
     await userEvent.type(screen.getByLabelText("Mobile number or email"), "a@x.co");
     await userEvent.click(screen.getByRole("button", { name: SIGNUP_DEFAULTS.button }));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).not.toHaveProperty("offers");
