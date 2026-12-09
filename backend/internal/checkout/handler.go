@@ -302,6 +302,52 @@ func InternalRoutes(r chi.Router, h *Handler) {
 	r.Post("/orders/{id}/refund", h.refund)
 	r.Post("/orders/{id}/keep", h.keepForTeam)
 	r.Post("/tickets/{id}/{action}", h.teamTicket)
+	r.Post("/orders/{id}/returns/{number}/pickup", h.teamReturnPickup)
+	r.Post("/orders/{id}/returns/{number}/{action}", h.teamReturn)
+}
+
+// returnBody is Mission Control's approve or refuse: who, and for a refusal the words the shopper reads.
+type returnBody struct {
+	Actor  string `json:"actor" validate:"required"`
+	Reason string `json:"reason" validate:"max=2000"`
+}
+
+// teamReturn is Mission Control's answer on a return or exchange request (5b2).
+func (h *Handler) teamReturn(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in returnBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	err := h.Book.TeamReturn(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), chi.URLParam(r, "action"), in.Actor, in.Reason)
+	answer(w, r, map[string]bool{"done": true}, err)
+}
+
+// pickupBody is Mission Control's booked return pickup (5b3): who, the courier, its tracking number and the day.
+type pickupBody struct {
+	Actor    string `json:"actor" validate:"required"`
+	Courier  string `json:"courier" validate:"required,max=80"`
+	Tracking string `json:"tracking" validate:"required,max=40"`
+	PickupOn string `json:"pickup_on" validate:"omitempty,datetime=2006-01-02"`
+}
+
+// teamReturnPickup is Mission Control's pickup for an approved return or exchange (5b3).
+func (h *Handler) teamReturnPickup(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in pickupBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	p := ReturnPickup{Courier: in.Courier, Tracking: in.Tracking}
+	if d, err := time.Parse(time.DateOnly, in.PickupOn); err == nil {
+		p.On = &d
+	}
+	err := h.Book.TeamReturnPickup(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), in.Actor, p)
+	answer(w, r, map[string]bool{"done": true}, err)
 }
 
 // ticketBody is Mission Control's reply, note or close: who, and the words (the reply, the note or the outcome).
@@ -515,6 +561,10 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "SIZE_GONE", "The size you chose has just been taken. Please choose another.", nil)
 	case errors.Is(err, ErrCannotCallOff):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_CALL_OFF", "This request has moved on, so it can no longer be called off here. Choose Help with this order and we will sort it out.", nil)
+	case errors.Is(err, ErrReturnMoved):
+		httpapi.Error(w, r, http.StatusConflict, "RETURN_MOVED", "This request no longer waits for an answer. It may have been answered or called off a moment ago.", nil)
+	case errors.Is(err, ErrPickupMoved):
+		httpapi.Error(w, r, http.StatusConflict, "PICKUP_MOVED", "This request is not waiting for a pickup. It may have been called off, or booked with another tracking number.", nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
 	case err != nil:

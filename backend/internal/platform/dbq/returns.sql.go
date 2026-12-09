@@ -54,6 +54,27 @@ func (q *Queries) AddReturnPhoto(ctx context.Context, arg AddReturnPhotoParams) 
 	return err
 }
 
+const approveReturn = `-- name: ApproveReturn :one
+UPDATE commerce.return_requests
+SET state = 'approved', decided_by = $1::text, decided_at = now(), updated_at = now()
+WHERE order_id = $2::uuid AND number = $3::text AND state = 'asked'
+RETURNING id
+`
+
+type ApproveReturnParams struct {
+	Actor   string      `json:"actor"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control approves a waiting request (5b2): the pickup is booked next (5b3).
+func (q *Queries) ApproveReturn(ctx context.Context, arg ApproveReturnParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, approveReturn, arg.Actor, arg.OrderID, arg.Number)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const askReturn = `-- name: AskReturn :one
 INSERT INTO commerce.return_requests (order_id, exchange_order_id)
 VALUES ($1::uuid, CASE WHEN $2::boolean THEN uuidv7() END)
@@ -75,6 +96,44 @@ func (q *Queries) AskReturn(ctx context.Context, arg AskReturnParams) (AskReturn
 	row := q.db.QueryRow(ctx, askReturn, arg.OrderID, arg.Exchange)
 	var i AskReturnRow
 	err := row.Scan(&i.ID, &i.Number)
+	return i, err
+}
+
+const bookReturnPickup = `-- name: BookReturnPickup :one
+UPDATE commerce.return_requests
+SET state = 'pickup_booked', pickup_courier = $1::text, pickup_awb = coalesce(pickup_awb, $2::text),
+    pickup_on = coalesce($3::date, pickup_on), pickup_booked_at = coalesce(pickup_booked_at, now()), updated_at = now()
+WHERE order_id = $4::uuid AND number = $5::text
+  AND (state = 'approved' OR (state = 'pickup_booked' AND lower(pickup_awb) = lower($2::text)))
+RETURNING id, (pickup_booked_at = now())::boolean AS first
+`
+
+type BookReturnPickupParams struct {
+	Courier  string      `json:"courier"`
+	Awb      string      `json:"awb"`
+	PickupOn pgtype.Date `json:"pickup_on"`
+	OrderID  pgtype.UUID `json:"order_id"`
+	Number   string      `json:"number"`
+}
+
+type BookReturnPickupRow struct {
+	ID    pgtype.UUID `json:"id"`
+	First bool        `json:"first"`
+}
+
+// Mission Control booked the pickup of an approved request (5b3). Sent again with the same tracking number (a retry,
+// or a new pickup day after Ask for the pickup again) it only takes the newer day; first is true the first time, when
+// the shopper is emailed.
+func (q *Queries) BookReturnPickup(ctx context.Context, arg BookReturnPickupParams) (BookReturnPickupRow, error) {
+	row := q.db.QueryRow(ctx, bookReturnPickup,
+		arg.Courier,
+		arg.Awb,
+		arg.PickupOn,
+		arg.OrderID,
+		arg.Number,
+	)
+	var i BookReturnPickupRow
+	err := row.Scan(&i.ID, &i.First)
 	return i, err
 }
 
@@ -150,6 +209,38 @@ func (q *Queries) HoldReturnSizes(ctx context.Context, requestID pgtype.UUID) (i
 	return held, err
 }
 
+const markReturnArrived = `-- name: MarkReturnArrived :one
+UPDATE commerce.return_requests
+SET state = 'arrived', updated_at = now()
+WHERE order_id = $1::uuid AND number = $2::text
+  AND state IN ('approved', 'pickup_booked', 'on_its_way', 'arrived')
+RETURNING id
+`
+
+type MarkReturnArrivedParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control checked a piece of the request in (5b4), so it is with us whatever the courier says. Already
+// arrived stays arrived, so checking a second piece is fine.
+func (q *Queries) MarkReturnArrived(ctx context.Context, arg MarkReturnArrivedParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, markReturnArrived, arg.OrderID, arg.Number)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const markReturnPickupChecked = `-- name: MarkReturnPickupChecked :exec
+UPDATE commerce.return_requests SET pickup_checked_at = now() WHERE id = $1::uuid
+`
+
+// A return pickup Shiprocket does not know (booked by hand): checked, so it never holds the others up.
+func (q *Queries) MarkReturnPickupChecked(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, markReturnPickupChecked, id)
+	return err
+}
+
 const orderReturnLines = `-- name: OrderReturnLines :many
 SELECT rl.request_id, ol.product_name, ol.size, rl.quantity, rl.reason, rl.new_size
 FROM commerce.return_lines rl
@@ -196,7 +287,7 @@ func (q *Queries) OrderReturnLines(ctx context.Context, orderID pgtype.UUID) ([]
 }
 
 const orderReturns = `-- name: OrderReturns :many
-SELECT rr.id, rr.number, rr.state, rr.refuse_reason, rr.asked_at, rr.closed_at,
+SELECT rr.id, rr.number, rr.state, rr.refuse_reason, rr.asked_at, rr.closed_at, rr.pickup_courier, rr.pickup_awb, rr.pickup_on,
        (SELECT count(*) FROM commerce.return_photos p WHERE p.request_id = rr.id)::integer AS photos
 FROM commerce.return_requests rr
 WHERE rr.order_id = $1::uuid
@@ -204,13 +295,16 @@ ORDER BY rr.asked_at DESC
 `
 
 type OrderReturnsRow struct {
-	ID           pgtype.UUID        `json:"id"`
-	Number       string             `json:"number"`
-	State        string             `json:"state"`
-	RefuseReason string             `json:"refuse_reason"`
-	AskedAt      pgtype.Timestamptz `json:"asked_at"`
-	ClosedAt     pgtype.Timestamptz `json:"closed_at"`
-	Photos       int32              `json:"photos"`
+	ID            pgtype.UUID        `json:"id"`
+	Number        string             `json:"number"`
+	State         string             `json:"state"`
+	RefuseReason  string             `json:"refuse_reason"`
+	AskedAt       pgtype.Timestamptz `json:"asked_at"`
+	ClosedAt      pgtype.Timestamptz `json:"closed_at"`
+	PickupCourier string             `json:"pickup_courier"`
+	PickupAwb     *string            `json:"pickup_awb"`
+	PickupOn      pgtype.Date        `json:"pickup_on"`
+	Photos        int32              `json:"photos"`
 }
 
 // The requests of one order, the newest first, with how many photos came with each.
@@ -230,6 +324,9 @@ func (q *Queries) OrderReturns(ctx context.Context, orderID pgtype.UUID) ([]Orde
 			&i.RefuseReason,
 			&i.AskedAt,
 			&i.ClosedAt,
+			&i.PickupCourier,
+			&i.PickupAwb,
+			&i.PickupOn,
 			&i.Photos,
 		); err != nil {
 			return nil, err
@@ -240,6 +337,35 @@ func (q *Queries) OrderReturns(ctx context.Context, orderID pgtype.UUID) ([]Orde
 		return nil, err
 	}
 	return items, nil
+}
+
+const refuseReturn = `-- name: RefuseReturn :one
+UPDATE commerce.return_requests
+SET state = 'refused', refuse_reason = $1::text, decided_by = $2::text, decided_at = now(),
+    updated_at = now(), closed_at = now()
+WHERE order_id = $3::uuid AND number = $4::text AND state IN ('asked', 'approved')
+RETURNING id
+`
+
+type RefuseReturnParams struct {
+	Reason  string      `json:"reason"`
+	Actor   string      `json:"actor"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control refuses a request that waits or is approved with no pickup booked yet, with words the shopper
+// reads; the caller lets the held sizes go in the same transaction.
+func (q *Queries) RefuseReturn(ctx context.Context, arg RefuseReturnParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, refuseReturn,
+		arg.Reason,
+		arg.Actor,
+		arg.OrderID,
+		arg.Number,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const releaseReturnSizes = `-- name: ReleaseReturnSizes :one
@@ -253,6 +379,32 @@ func (q *Queries) ReleaseReturnSizes(ctx context.Context, requestID pgtype.UUID)
 	return released, err
 }
 
+const returnByPickupAWB = `-- name: ReturnByPickupAWB :one
+SELECT id, order_id, number, state FROM commerce.return_requests
+WHERE lower(pickup_awb) = lower($1::text) AND state IN ('pickup_booked', 'on_its_way', 'arrived')
+ORDER BY pickup_booked_at DESC LIMIT 1
+`
+
+type ReturnByPickupAWBRow struct {
+	ID      pgtype.UUID `json:"id"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+	State   string      `json:"state"`
+}
+
+// The return pickup a tracking number belongs to, while it is on its way to us.
+func (q *Queries) ReturnByPickupAWB(ctx context.Context, awb string) (ReturnByPickupAWBRow, error) {
+	row := q.db.QueryRow(ctx, returnByPickupAWB, awb)
+	var i ReturnByPickupAWBRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.Number,
+		&i.State,
+	)
+	return i, err
+}
+
 const returnForMail = `-- name: ReturnForMail :one
 SELECT number FROM commerce.return_requests WHERE order_id = $1::uuid ORDER BY asked_at DESC LIMIT 1
 `
@@ -263,6 +415,40 @@ func (q *Queries) ReturnForMail(ctx context.Context, orderID pgtype.UUID) (strin
 	var number string
 	err := row.Scan(&number)
 	return number, err
+}
+
+const returnPickupsToCheck = `-- name: ReturnPickupsToCheck :many
+SELECT id, pickup_awb::text AS awb FROM commerce.return_requests
+WHERE state IN ('pickup_booked', 'on_its_way') AND pickup_awb IS NOT NULL
+  AND coalesce(pickup_checked_at, pickup_booked_at) < $1::timestamptz
+ORDER BY coalesce(pickup_checked_at, pickup_booked_at)
+LIMIT 50
+`
+
+type ReturnPickupsToCheckRow struct {
+	ID  pgtype.UUID `json:"id"`
+	Awb string      `json:"awb"`
+}
+
+// Return pickups on their way with no news since sqlc.arg(before): the hourly safety net asks Shiprocket, 50 at most.
+func (q *Queries) ReturnPickupsToCheck(ctx context.Context, before pgtype.Timestamptz) ([]ReturnPickupsToCheckRow, error) {
+	rows, err := q.db.Query(ctx, returnPickupsToCheck, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReturnPickupsToCheckRow{}
+	for rows.Next() {
+		var i ReturnPickupsToCheckRow
+		if err := rows.Scan(&i.ID, &i.Awb); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const returnWindowOpen = `-- name: ReturnWindowOpen :one
@@ -323,4 +509,34 @@ func (q *Queries) ReturnableLines(ctx context.Context, orderID pgtype.UUID) ([]R
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveReturnTracking = `-- name: SaveReturnTracking :one
+UPDATE commerce.return_requests
+SET pickup_step = CASE WHEN $1::text <> '' AND (pickup_scan_at IS NULL OR $2::timestamptz IS NULL
+                                                            OR $2::timestamptz >= pickup_scan_at)
+                       THEN $1::text ELSE pickup_step END,
+    pickup_scan_at = greatest(pickup_scan_at, $2::timestamptz),
+    pickup_checked_at = now(),
+    state = CASE WHEN $1::text = 'delivered' AND state IN ('pickup_booked', 'on_its_way') THEN 'arrived'
+                 WHEN $1::text IN ('left_us', 'on_the_road', 'out_for_delivery') AND state = 'pickup_booked' THEN 'on_its_way'
+                 ELSE state END,
+    updated_at = now()
+WHERE id = $3::uuid
+RETURNING state
+`
+
+type SaveReturnTrackingParams struct {
+	Step   string             `json:"step"`
+	ScanAt pgtype.Timestamptz `json:"scan_at"`
+	ID     pgtype.UUID        `json:"id"`
+}
+
+// Shiprocket's news on a return pickup: its step moves only with a scan as new as the last one; picked up or on the
+// road moves the request to on_its_way, delivered to us to arrived. Other steps (a failed pickup) leave it be.
+func (q *Queries) SaveReturnTracking(ctx context.Context, arg SaveReturnTrackingParams) (string, error) {
+	row := q.db.QueryRow(ctx, saveReturnTracking, arg.Step, arg.ScanAt, arg.ID)
+	var state string
+	err := row.Scan(&state)
+	return state, err
 }
