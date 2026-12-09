@@ -32,7 +32,9 @@ export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: bo
               <Search aria-hidden strokeWidth={1.5} className="size-5" />
             </SearchSheet>
           </div>
-          <Wordmark name={site.brand.name} size="sm" className="md:hidden" />
+          {/* The brand's tagline under the lockup on a phone too, such as Estd 2026 (owner, 9 Dec 2026); a long one
+              (up to 40 letters) wraps, centred, instead of pushing on the round buttons. */}
+          <Wordmark name={site.brand.name} tagline={site.brand.tagline} size="sm" className="max-w-44 text-center md:hidden" />
           <Wordmark name={site.brand.name} tagline={site.brand.tagline} size="md" className="hidden md:flex" />
           <div className="flex items-center justify-end gap-2">
             <AccountButton signInOn={signInOn} className={ROUND} />
