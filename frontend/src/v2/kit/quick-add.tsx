@@ -58,6 +58,8 @@ export function QuickAdd({ card }: { card: Card }) {
   const [busy, setBusy] = useState(false);
   // Focus comes back here when the sheet closes: its step back in the history otherwise leaves it on another button.
   const button = useRef<HTMLButtonElement>(null);
+  // Set when the sheet's link to the full page closes it: that page takes over, so focus stays where it is.
+  const leaving = useRef(false);
   const words = WORDS[card.sell_state];
 
   // The bag opening (after Add to bag in the sheet) takes the sheet's place.
@@ -78,6 +80,7 @@ export function QuickAdd({ card }: { card: Card }) {
       if (only) add.mutate({ variant: only, quantity: 1 });
       else {
         setQuick(got);
+        leaving.current = false;
         onOpenChange(true);
       }
     } catch {
@@ -104,7 +107,18 @@ export function QuickAdd({ card }: { card: Card }) {
       >
         <Icon aria-hidden strokeWidth={1.75} className="size-4.5" />
       </button>
-      {quick ? <QuickSheet quick={quick} open={open} onOpenChange={onOpenChange} onLeave={leave} finalFocus={bagOpen ? false : button} /> : null}
+      {quick ? (
+        <QuickSheet
+          quick={quick}
+          open={open}
+          onOpenChange={onOpenChange}
+          onLeave={() => {
+            leaving.current = true;
+            leave();
+          }}
+          finalFocus={() => (bagOpen || leaving.current ? false : button.current)}
+        />
+      ) : null}
     </>
   );
 }

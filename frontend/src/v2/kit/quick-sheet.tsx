@@ -44,8 +44,15 @@ export function QuickSheet({ quick, open, onOpenChange, onLeave, finalFocus }: S
           ) : null}
           <div className="grid min-w-0 gap-1">
             <SheetTitle className="font-luxe text-xl leading-snug text-balance text-foreground">{product.name}</SheetTitle>
-            {/* Takes the sheet's step in the history, so Back from the page returns to the grid, not to the sheet. */}
-            <Link href={`/products/${product.slug}`} replace onClick={onLeave} className="-mx-1.5 inline-flex min-h-11 items-center self-start rounded-full px-1.5 text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            {/* Takes the sheet's step in the history, so Back from the page returns to the grid, not to the sheet. A
+                click that opens a new tab keeps this page as it is, so the sheet stays open. */}
+            <Link
+              href={`/products/${product.slug}`}
+              replace
+              onClick={(e) => {
+                if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) onLeave();
+              }}
+              className="-mx-1.5 inline-flex min-h-11 items-center self-start rounded-full px-1.5 text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               See the whole piece
             </Link>
           </div>

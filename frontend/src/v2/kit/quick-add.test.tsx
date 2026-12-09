@@ -50,6 +50,18 @@ describe("the card's one button", () => {
     expect(window.location.href).toBe(before);
   });
 
+  it("stays open when the piece's page is opened in a new tab", async () => {
+    routes();
+    renderBag(<QuickAdd card={fixtureCard()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add to bag, Test Belt" }));
+    const sheet = await screen.findByRole("dialog");
+    const user = userEvent.setup();
+    await user.keyboard("{Meta>}");
+    await user.click(within(sheet).getByRole("link", { name: "See the whole piece" }));
+    await user.keyboard("{/Meta}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("puts a ready piece with one size straight in the bag", async () => {
     const f = routes(fixtureProduct({ variants: [fixtureVariant({ id: "only" })] }));
     renderBag(<QuickAdd card={fixtureCard()} />);
