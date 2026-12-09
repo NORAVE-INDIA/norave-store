@@ -149,7 +149,8 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
                         id={`${id}-code`}
                         value={text}
                         onChange={(e) => {
-                          setText(e.target.value);
+                          // Codes never hold a space, so a typed or pasted one is dropped (owner, 9 Dec 2026).
+                          setText(e.target.value.replace(/\s+/g, ""));
                           if (error) setError("");
                         }}
                         autoFocus
