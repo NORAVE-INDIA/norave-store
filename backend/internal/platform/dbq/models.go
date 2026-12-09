@@ -632,6 +632,15 @@ type CommerceReturnRequest struct {
 	AskedAt         pgtype.Timestamptz `json:"asked_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	ClosedAt        pgtype.Timestamptz `json:"closed_at"`
+	DecidedBy       string             `json:"decided_by"`
+	DecidedAt       pgtype.Timestamptz `json:"decided_at"`
+	PickupCourier   string             `json:"pickup_courier"`
+	PickupAwb       *string            `json:"pickup_awb"`
+	PickupOn        pgtype.Date        `json:"pickup_on"`
+	PickupBookedAt  pgtype.Timestamptz `json:"pickup_booked_at"`
+	PickupStep      string             `json:"pickup_step"`
+	PickupScanAt    pgtype.Timestamptz `json:"pickup_scan_at"`
+	PickupCheckedAt pgtype.Timestamptz `json:"pickup_checked_at"`
 }
 
 type CommerceSavedPiece struct {

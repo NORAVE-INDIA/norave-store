@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { type OrderPage, RETURN_REASON_WORDS, type ReturnState } from "@/lib/api/checkout";
-import { formatInstantDay } from "@/lib/format/date";
+import { formatInstantDay, formatShortDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
 import { lastDay, ReturnSheet } from "./return-sheet";
@@ -24,6 +24,19 @@ export const RETURN_STATE_WORDS: Record<ReturnState, string> = {
   exchanged: "New size sent",
   called_off: "Called off",
 };
+
+/** The booked pickup in words (5b3): who comes and when, the tracking number while it travels, and that it reached us
+ * (5b4); "" before. */
+export function pickupWords(r: Pick<Request, "state" | "pickup_courier" | "pickup_tracking" | "pickup_on">): string {
+  if (r.state === "arrived") return "It reached us. We are checking it.";
+  if (!r.pickup_tracking) return "";
+  const courier = r.pickup_courier || "The courier";
+  if (r.state === "pickup_booked") {
+    const when = r.pickup_on ? `on ${formatShortDay(r.pickup_on)}` : "in the next few days";
+    return `${courier} collects it ${when}. Tracking number ${r.pickup_tracking}. Please keep the piece ready in its box, with its tags.`;
+  }
+  return r.state === "on_its_way" ? `With ${courier}, tracking number ${r.pickup_tracking}.` : "";
+}
 
 /** One request: its number and step, the pieces and why, the team's reason when refused, and Call off while it waits. */
 function RequestBlock({ number, request: r }: { number: string; request: Request }) {
@@ -76,6 +89,7 @@ function RequestBlock({ number, request: r }: { number: string; request: Request
       </ul>
       {r.state === "refused" && r.refuse_reason ? <p className="text-sm text-pretty text-foreground">{r.refuse_reason}</p> : null}
       {r.state === "asked" ? <p className="text-sm text-muted-foreground">We reply within 48 hours, by email and here.</p> : null}
+      {pickupWords(r) ? <p className="text-sm text-pretty text-foreground">{pickupWords(r)}</p> : null}
       {waiting ? (
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {problem ? (

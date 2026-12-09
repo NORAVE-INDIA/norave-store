@@ -186,6 +186,10 @@ export const orderPageSchema = orderLineSchema.extend({
         closed_at: z.string().nullable().default(null),
         photos: z.number().default(0),
         lines: z.array(z.object({ name: z.string(), size: z.string(), quantity: z.number(), reason: z.enum(RETURN_REASONS), new_size: z.string().default("") })),
+        // The pickup once Mission Control books it (5b3): the courier, its tracking number and the day it comes.
+        pickup_courier: z.string().default(""),
+        pickup_tracking: z.string().default(""),
+        pickup_on: z.string().nullable().default(null),
       }),
     )
     .nullish()
