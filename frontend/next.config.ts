@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
   // streams to because it runs JavaScript. When pages get cached at the edge, keep one copy per user agent.
   htmlLimitedBots:
     /Googlebot|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i,
+  // The widths the browser may ask for are the widths Mission Control makes (320 to 1920). Next's own list (384, 750,
+  // 828 and so on) made the loader round up a second time, so a thumbnail that needs 288 got the 640 file.
+  images: { imageSizes: [320], deviceSizes: [640, 960, 1280, 1920] },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

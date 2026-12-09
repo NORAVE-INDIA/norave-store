@@ -108,6 +108,143 @@ describe("proxy and the shopper's allowance", () => {
   });
 });
 
+describe("proxy and the store design switch (Phase 19a)", () => {
+  const TEAM = "nv_t=Simran%20phone.abcdefghijklmnopqrstuvwxyz012345";
+
+  /** The API's answers: the published site with this design, and the team check's answer. */
+  function api(design: string, team: number | "down" = 204) {
+    fetchMock.mockImplementation(async (url: URL | string) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/v1/site") return new Response(JSON.stringify({ redirects: [], design }), { status: 200 });
+      if (path === "/v1/team-devices/check") {
+        if (team === "down") throw new TypeError("fetch failed");
+        return new Response(null, { status: team });
+      }
+      return new Response("{}", { status: 200 });
+    });
+  }
+
+  async function visit(path: string, cookie = "") {
+    const { proxy } = await import("./proxy");
+    const headers = new Headers({ "x-norave-origin": "s3cret" });
+    if (cookie) headers.set("cookie", cookie);
+    return proxy(new NextRequest(new URL(path, "https://store.example"), { headers }));
+  }
+
+  const rewrite = (res: Response) => res.headers.get("x-middleware-rewrite");
+  const teamChecks = () => fetchMock.mock.calls.filter(([url]) => String(url).includes("/v1/team-devices/check"));
+
+  // Each test starts with an empty half minute site copy and an empty team list.
+  beforeEach(() => vi.resetModules());
+
+  it("current: everyone, team devices included, sees today's store and no team check is made", async () => {
+    api("current");
+    expect(rewrite(await visit("/shop", TEAM))).toBeNull();
+    expect(teamChecks()).toHaveLength(0);
+  });
+
+  it("an old site with no design, or one this store does not know, is today's store", async () => {
+    for (const design of ["", "v3"]) {
+      vi.resetModules();
+      api(design);
+      expect(rewrite(await visit("/shop", TEAM))).toBeNull();
+    }
+  });
+
+  it("everyone: every page moves to the new screens on the same address, its query kept", async () => {
+    api("everyone");
+    expect(rewrite(await visit("/shop?sort=price"))).toBe("https://store.example/v2/shop?sort=price");
+    expect(rewrite(await visit("/"))).toBe("https://store.example/v2");
+    expect(rewrite(await visit("/products/ranch-hat"))).toBe("https://store.example/v2/products/ranch-hat");
+    expect(teamChecks()).toHaveLength(0);
+  });
+
+  it("a missing page is the real 404 page, marked for the new store's frame only for a visitor who sees it", async () => {
+    const mark = (res: Response) => res.headers.get("x-middleware-request-x-norave-v2");
+    const gone = (design: string) =>
+      fetchMock.mockImplementation(async (url: URL | string) => {
+        const path = new URL(String(url)).pathname;
+        if (path === "/v1/site") return new Response(JSON.stringify({ redirects: [], design }), { status: 200 });
+        return new Response("{}", { status: path === "/v1/products/gone" ? 404 : 200 });
+      });
+    gone("everyone");
+    const missing = await visit("/products/gone");
+    expect(rewrite(missing)).toBe("https://store.example/page-not-found");
+    expect(mark(missing)).toBe("s3cret");
+    // An address with no page goes to the new screens marked, so it ends at the same 404 page in the new frame.
+    expect(mark(await visit("/shop"))).toBe("s3cret");
+    vi.resetModules();
+    gone("current");
+    const today = await visit("/products/gone");
+    expect(rewrite(today)).toBe("https://store.example/page-not-found");
+    expect(mark(today)).toBeNull();
+  });
+
+  it("team: a device with a good mark sees the new screens, checked once and then remembered", async () => {
+    api("team");
+    expect(rewrite(await visit("/shop", TEAM))).toBe("https://store.example/v2/shop");
+    expect(rewrite(await visit("/collections/hats", TEAM))).toBe("https://store.example/v2/collections/hats");
+    expect(teamChecks()).toHaveLength(1);
+    const [, init] = teamChecks()[0];
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ label: "Simran phone", sig: "abcdefghijklmnopqrstuvwxyz012345" });
+  });
+
+  it("team: a shopper with no mark sees today's store and costs no check", async () => {
+    api("team");
+    expect(rewrite(await visit("/shop"))).toBeNull();
+    expect(rewrite(await visit("/shop", "nv_t=not-a-mark"))).toBeNull();
+    expect(teamChecks()).toHaveLength(0);
+  });
+
+  it("team: a mark the API refuses, or a check that cannot be made, shows today's store", async () => {
+    api("team", 403);
+    expect(rewrite(await visit("/shop", TEAM))).toBeNull();
+    vi.resetModules();
+    api("team", "down");
+    expect(rewrite(await visit("/shop", TEAM))).toBeNull();
+  });
+
+  it("a check that could not be made is asked again on the next page, never remembered", async () => {
+    api("team", 503);
+    await visit("/shop", TEAM);
+    await visit("/shop", TEAM);
+    expect(teamChecks()).toHaveLength(2);
+  });
+
+  it("the new screens' own addresses are page not found for everyone, in any spelling", async () => {
+    api("everyone");
+    for (const path of ["/v2", "/v2/shop", "/V2/shop", "/%76%32/shop", "https://store.example//v2/shop"]) {
+      expect(rewrite(await visit(path, TEAM)), path).toBe("https://store.example/page-not-found");
+    }
+    expect(rewrite(await visit("/v2shop"))).toBe("https://store.example/v2/v2shop");
+  });
+
+  it("on this computer, STORE_DESIGN shows the new store before Mission Control's switch; never on staging or live", async () => {
+    api("current");
+    vi.stubEnv("STORE_DESIGN", "everyone");
+    expect(rewrite(await visit("/shop"))).toBeNull(); // NODE_ENV is "test" here, as on any server that is not next dev
+    vi.resetModules();
+    vi.stubEnv("NODE_ENV", "development");
+    expect(rewrite(await visit("/shop"))).toBe("https://store.example/v2/shop");
+    vi.resetModules();
+    vi.stubEnv("STORE_DESIGN", "anything");
+    expect(rewrite(await visit("/shop"))).toBeNull();
+    // A staging or live server runs as production: the setting is ignored even when it is there by mistake.
+    vi.resetModules();
+    vi.stubEnv("STORE_DESIGN", "everyone");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(rewrite(await visit("/shop"))).toBeNull();
+  });
+
+  it("files, the API routes, sign in and the preview never move", async () => {
+    api("everyone");
+    for (const path of ["/api/bag", "/media/a.jpg", "/robots.txt", "/feeds/google.xml", "/auth/google", "/preview?t=x"]) {
+      expect(rewrite(await visit(path)), path).toBeNull();
+    }
+  });
+});
+
 describe("proxy and links with a redeem code (Phase 7)", () => {
   it("keeps the code and lands on the same address without it, never kept in a cache or a referrer", async () => {
     const res = await run("/collections/hats?code=welcome10&utm_source=ig");

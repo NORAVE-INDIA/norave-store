@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { FIELD, OUTLINE_BUTTON, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, SOLID_BUTTON, TEXT_BOX } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { MAX_TICKET_WORDS, type OrderPage, TICKET_TOPIC_WORDS, TICKET_TOPICS, type TicketTopic, orderPageSchema } from "@/lib/api/checkout";
 import { formatInstant, formatInstantDay } from "@/lib/format/date";
@@ -40,7 +40,7 @@ async function send(number: string, payload: { topic?: TicketTopic; ticket?: str
 function Words({ id, value, onChange, disabled, label, rows = 4 }: { id: string; value: string; onChange: (v: string) => void; disabled: boolean; label: string; rows?: number }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+      <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
       <textarea
@@ -51,7 +51,7 @@ function Words({ id, value, onChange, disabled, label, rows = 4 }: { id: string;
         rows={rows}
         disabled={disabled}
         aria-describedby={`${id}-count`}
-        className={cn(FIELD, "h-auto resize-y py-3")}
+        className={cn(TEXT_BOX, "resize-y")}
       />
       <p id={`${id}-count`} className="self-end text-xs text-muted-foreground tabular-nums">
         {value.length} of {MAX_TICKET_WORDS}
@@ -80,16 +80,16 @@ function TicketBlock({ number, ticket: t }: { number: string; ticket: Ticket }) 
     router.refresh();
   };
   return (
-    <article className="flex flex-col gap-4 border border-border p-4 sm:p-5">
+    <article className="flex flex-col gap-4 border border-border p-4 sm:p-5 v2:rounded-inner">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-sm text-foreground">
           <span className="tabular-nums">{t.number}</span> · {TICKET_TOPIC_WORDS[t.topic as TicketTopic] ?? t.topic}
         </p>
-        <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{ticketState(t)}</p>
+        <p className={FIELD_LABEL}>{ticketState(t)}</p>
       </header>
       <ol className="flex list-none flex-col gap-4" aria-label={`Messages on ${t.number}`}>
         {t.messages.map((m, i) => (
-          <li key={`${m.at}-${i}`} className={cn("flex flex-col gap-1", m.author === "team" && "border-l-2 border-foreground pl-3")}>
+          <li key={`${m.at}-${i}`} className={cn("flex flex-col gap-1", m.author === "team" && "border-l-2 border-foreground pl-3 v2:rounded-inner v2:border-l-0 v2:bg-card v2:px-4 v2:py-3")}>
             <p className="text-xs text-muted-foreground">
               {m.author === "team" ? "Our reply" : "You"}, {formatInstant(m.at)}
             </p>
@@ -155,8 +155,8 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
 
   return (
     <div id="help" className="flex scroll-mt-28 flex-col gap-4 border-t border-border pt-6">
-      <p className="tracking-label text-xs uppercase text-muted-foreground">Help with this order</p>
-      <p role="status" aria-live="polite" className={sent ? "border-l-2 border-foreground py-1 pl-4 text-base text-foreground" : "sr-only"}>
+      <p className={PART_LABEL}>Help with this order</p>
+      <p role="status" aria-live="polite" className={sent ? `${NOTE} text-base text-foreground` : "sr-only"}>
         {sent}
       </p>
       {order.tickets.map((t) => (
@@ -175,7 +175,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
         </p>
       ) : null}
       <Sheet open={open} onOpenChange={(o) => !busy && setOpen(o)}>
-        <SheetContent side="bottom" className="max-h-[92dvh] gap-6 overflow-y-auto px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md sm:border-x">
+        <SheetContent side="bottom" className={cn(BOTTOM_SHEET, "max-h-[92dvh] overflow-y-auto")}>
           <div className="flex flex-col gap-2">
             <SheetTitle className="font-luxe text-3xl font-light text-ink">Help with this order</SheetTitle>
             <SheetDescription className="text-sm text-pretty text-muted-foreground">
@@ -183,7 +183,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
             </SheetDescription>
           </div>
           <fieldset className="flex flex-col gap-1" disabled={busy}>
-            <legend className="tracking-label mb-2 text-[0.7rem] uppercase text-muted-foreground">What happened?</legend>
+            <legend className={cn(FIELD_LABEL, "mb-2")}>What happened?</legend>
             {TICKET_TOPICS.map((t) => (
               <label key={t} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
                 <input type="radio" name={group} value={t} checked={topic === t} onChange={() => setTopic(t)} className="size-4 accent-foreground" />

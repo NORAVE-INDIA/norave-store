@@ -87,10 +87,47 @@ describe("welcome", () => {
 });
 
 describe("your details on the account page", () => {
+  const openName = () => userEvent.click(screen.getByRole("button", { name: "Edit your name" }));
+
+  it("shows the name as text with Edit, and closes without saving when nothing changed", async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    expect(screen.getByText("Simran")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await openName();
+    expect(screen.getByLabelText("Your name")).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Your name")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit your name" })).toHaveFocus();
+  });
+
+  it("puts the old name back on Cancel and on Esc", async () => {
+    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    await openName();
+    await userEvent.type(screen.getByLabelText("Your name"), " K");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Simran")).toBeInTheDocument();
+    await openName();
+    expect(screen.getByLabelText("Your name")).toHaveValue("Simran");
+    await userEvent.type(screen.getByLabelText("Your name"), " K{Escape}");
+    expect(screen.getByText("Simran")).toBeInTheDocument();
+  });
+
+  it("offers Add when the account has no name yet", async () => {
+    render(<DetailsForm name="" batchEmails mode={{ kind: "account" }} />);
+    expect(screen.getByText("No name yet")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add your name" }));
+    expect(screen.getByLabelText("Your name")).toHaveFocus();
+  });
+
   it("refuses an empty name before asking the store", async () => {
     const fetchMock = answer(200, {});
     vi.stubGlobal("fetch", fetchMock);
     render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    await openName();
     await userEvent.clear(screen.getByLabelText("Your name"));
     await userEvent.type(screen.getByLabelText("Your name"), "   ");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -99,14 +136,16 @@ describe("your details on the account page", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("saves the tidied name and says so", async () => {
+  it("saves the tidied name, closes the field and says so", async () => {
     const fetchMock = answer(200, {});
     vi.stubGlobal("fetch", fetchMock);
     render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    await openName();
     await userEvent.clear(screen.getByLabelText("Your name"));
     await userEvent.type(screen.getByLabelText("Your name"), "  Simran   Dhindsa ");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(screen.getByText("Simran Dhindsa")).toBeInTheDocument();
     expect(call(fetchMock).body).toEqual({ name: "Simran Dhindsa" });
     expect(refresh).toHaveBeenCalled();
   });
@@ -116,6 +155,7 @@ describe("your details on the account page", () => {
     render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "account" }} />);
     // On the account page the batch box lives in Message choices, not here.
     expect(screen.queryByRole("checkbox")).toBeNull();
+    await openName();
     await userEvent.type(screen.getByLabelText("Your name"), " K");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(goSignInAgain).toHaveBeenCalledWith("/account"));

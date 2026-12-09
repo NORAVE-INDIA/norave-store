@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -88,5 +89,16 @@ func TestLiveRoomByTrackKey(t *testing.T) {
 	}
 	if code, _ := ask("short", ""); code != 404 {
 		t.Errorf("a malformed key: %d", code)
+	}
+}
+
+// The product page's delivery dates come from the window, counted from the service's clock.
+func TestDeliveryDates(t *testing.T) {
+	svc := newService(newFake())
+	svc.Now = func() time.Time { v, _ := time.Parse(time.RFC3339, "2026-11-19T12:00:00+05:30"); return v }
+	w := httptest.NewRecorder()
+	router(&Handler{Service: svc}).ServeHTTP(w, httptest.NewRequest("GET", "/v1/delivery", nil))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"arrive_from":"2026-11-25"`) || !strings.Contains(w.Body.String(), `"arrive_by":"2026-12-02"`) {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
 }

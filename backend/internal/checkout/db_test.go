@@ -287,7 +287,8 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 		t.Fatalf("your orders %+v %v", list, err)
 	}
 	page, err := book.Order(ctx, tok, w.OrderNumber)
-	if err != nil || page.Address == nil || page.Address.City != "Test City" || page.Address.State != "Delhi" || len(page.Lines) != 2 || page.Total != 3*149900 {
+	if err != nil || page.Address == nil || page.Address.City != "Test City" || page.Address.State != "Delhi" || len(page.Lines) != 2 || page.Total != 3*149900 ||
+		page.PayMethod != "test" {
 		t.Fatalf("order page %+v %v", page, err)
 	}
 	pieces := 0
@@ -309,7 +310,7 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 		t.Fatal("a paid order that is not packed can be cancelled by its owner")
 	}
 	email := r.tag + "-a@account.invalid"
-	if tr, err := book.Track(ctx, TrackRequest{Number: strings.ToLower(w.OrderNumber), Email: strings.ToUpper(email)}); err != nil || tr.Address != nil || tr.Number != w.OrderNumber {
+	if tr, err := book.Track(ctx, TrackRequest{Number: strings.ToLower(w.OrderNumber), Email: strings.ToUpper(email)}); err != nil || tr.Address != nil || tr.PayMethod != "" || tr.Number != w.OrderNumber {
 		t.Fatalf("track %+v %v", tr, err)
 	}
 	if _, err := book.Track(ctx, TrackRequest{Number: w.OrderNumber, Email: "someone@else.invalid"}); !errors.Is(err, ErrNotFound) {

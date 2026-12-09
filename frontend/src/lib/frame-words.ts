@@ -1,0 +1,31 @@
+/**
+ * The new store frame's words shown when Mission Control has published none (Phase 19c, the same defaults Mission
+ * Control shows faintly in its card). Only the new store reads them: the spoken names of the dock's Home, Offers and
+ * bag buttons, the spoken name of the search button (dock and header), the search bar's placeholder, and the three
+ * promise lines shown under the home page's opening (19d). Kept in a plain file, not a client one, so the server can
+ * read them too.
+ */
+export const FRAME_WORDS = {
+  dock_home: "Home",
+  dock_offers: "Offers",
+  dock_bag: "Bag",
+  search_label: "Search",
+  search_placeholder: "Search the store",
+  // The promise row under the home page's opening (19d), each a decided policy (DECISIONS.md, 18 Nov 2026).
+  promise_1: "Free delivery on every order",
+  promise_2: "One free size exchange",
+  promise_3: "Full refund until it leaves us",
+  // The product page's Delivery and returns tab (19f2): four short lines from the shipping and refunds pages, then the
+  // label before the links to both pages in full. No day counts: the page shows the real dates above, from Mission
+  // Control's delivery settings.
+  delivery_1: "Packed by hand, sent with care",
+  delivery_2: "Pre-orders leave on the date shown",
+  delivery_3: "Tracked to your door, step by step",
+  delivery_4: "Refunds return the way you paid",
+  delivery_read: "Read in full",
+} as const;
+
+export type FrameWords = Record<keyof typeof FRAME_WORDS, string>;
+
+/** The longest frame word kept, so an odd published line never runs out of the round search bar. */
+export const FRAME_WORD_MAX = 40;

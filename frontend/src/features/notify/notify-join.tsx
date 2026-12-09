@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
-import { SOLID_BUTTON } from "@/components/shared/solid-button";
+import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { useSignedIn } from "@/features/account/use-signed-in";
 import { HONEYPOT, PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
@@ -14,8 +14,7 @@ import { duration, ease } from "@/lib/motion";
 import { joinList, type ListRef } from "./join";
 
 const BUTTON = SOLID_BUTTON;
-const LINK =
-  "inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const LINK = `${TEXT_BUTTON} self-start`;
 
 const BOX_LABEL = "Also email me when any new batch opens";
 const BOX_HINT = "Only about new batches. You can turn it off in your account at any time.";
@@ -46,7 +45,7 @@ export function NotifyJoinSkeleton() {
       <div className="flex h-[1.0625rem] items-center">
         <Skeleton className="h-3 w-44" />
       </div>
-      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-full v2:rounded-full" />
       <div className="flex flex-col">
         {[1, 3].map((i) => (
           <div key={i} className={`flex h-[1.4219rem] items-center ${i === 3 ? "lg:hidden" : ""}`}>
@@ -54,7 +53,8 @@ export function NotifyJoinSkeleton() {
           </div>
         ))}
       </div>
-      <Skeleton className="h-12 w-full" />
+      {/* The button is a little taller in the new store. */}
+      <Skeleton className="h-12 w-full v2:h-13 v2:rounded-full" />
     </div>
   );
 }
@@ -146,7 +146,8 @@ export function NotifyJoin({ list, button, done, children }: Props) {
             </div>
           ) : view === "tap" ? (
             <>
-              <button type="button" disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
+              {/* data-join-start: where the new store's bar at the foot of a phone screen brings the shopper. */}
+              <button type="button" data-join-start disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
                 {button}
               </button>
               {/* A signup is already a yes to every new batch, so it needs no box. */}
@@ -177,11 +178,12 @@ export function NotifyJoin({ list, button, done, children }: Props) {
               }}
               className="flex flex-col gap-3"
             >
-              <label htmlFor={fieldId} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+              <label htmlFor={fieldId} className={FIELD_LABEL}>
                 Mobile number or email
               </label>
               <input
                 id={fieldId}
+                data-join-start
                 name="contact"
                 type="text"
                 inputMode="email"
@@ -192,7 +194,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
                 maxLength={300}
-                className="h-12 w-full border border-border-strong bg-transparent px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={FIELD}
               />
               {/* A hidden field only a robot fills in. Out of sight, out of the tab order and out of reach of browsers and password managers, so a real shopper never fills it by accident. */}
               <div aria-hidden inert className="absolute -left-[9999px] h-0 w-0 overflow-hidden">

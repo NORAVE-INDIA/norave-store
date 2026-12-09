@@ -9,7 +9,8 @@
 type Steps = { brandGrey: string; surface: string; surfaceStrong: string; muted: string; border: string; borderStrong: string };
 type GreySet = { light: Steps; dark: Steps };
 
-const SETS: Record<string, GreySet> = {
+/** Exported only so the new store's contrast test (v2/palette.test.ts) checks its words on every set. */
+export const GREY_SETS: Readonly<Record<string, GreySet>> = {
   warm: {
     light: { brandGrey: "#7d776f", surface: "#f8f6f3", surfaceStrong: "#efebe5", muted: "#6b645b", border: "#e7e2db", borderStrong: "#d1cac0" },
     dark: { brandGrey: "#948c82", surface: "#161412", surfaceStrong: "#211e1b", muted: "#a9a196", border: "#29251f", borderStrong: "#3d3831" },
@@ -29,7 +30,7 @@ const tokens = (s: Steps) =>
  * match tokens.css one for one and come after it, so they win in each theme and with no saved choice.
  */
 export function greyCSS(key: string): string | null {
-  const set = Object.hasOwn(SETS, key) ? SETS[key] : undefined;
+  const set = Object.hasOwn(GREY_SETS, key) ? GREY_SETS[key] : undefined;
   if (!set) return null;
   return `:root,:root[data-theme="light"]{${tokens(set.light)}}:root[data-theme="dark"]{${tokens(set.dark)}}@media (prefers-color-scheme: dark){:root:not([data-theme]){${tokens(set.dark)}}}`;
 }

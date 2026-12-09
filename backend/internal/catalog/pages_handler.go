@@ -89,11 +89,15 @@ func pageRoutes(r chi.Router, svc *Service) {
 				limit = n
 			}
 		}
+		offers, ok := switchOn(r.URL.Query().Get("offers"))
+		if !ok {
+			bad["offers"] = "Use 1 or true."
+		}
 		if len(bad) > 0 {
 			badQuery(w, r, bad)
 			return
 		}
-		res, err := svc.Search(r.Context(), q, limit)
+		res, err := svc.Search(r.Context(), q, limit, offers)
 		if err != nil {
 			httpapi.Internal(w, r, err)
 			return

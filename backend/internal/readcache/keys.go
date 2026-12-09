@@ -48,5 +48,7 @@ func CollectionTags(slug, id string) []string {
 	return []string{"collection:" + slug, "collection:" + id}
 }
 
-// SearchKey is one search, by the lowercased text and the result size.
-func SearchKey(q string, limit int) string { return "search:" + strconv.Itoa(limit) + ":" + q }
+// SearchKey is one search, by the lowercased text, the result size and whether only pieces on sale are asked for.
+func SearchKey(q string, limit int, offers bool) string {
+	return "search:" + strconv.Itoa(limit) + ":" + strconv.FormatBool(offers) + ":" + q
+}

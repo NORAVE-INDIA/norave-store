@@ -86,3 +86,13 @@ func TestDeliveryWindow(t *testing.T) {
 		}
 	}
 }
+
+// A piece bought on a Thursday afternoon with the 2 to 4 day window arrives 5 to 11 working days on, Sundays skipped,
+// the same count Google Merchant Center was given.
+func TestArrival(t *testing.T) {
+	now, _ := time.Parse(time.RFC3339, "2026-11-19T12:00:00+05:30")
+	from, by := DeliveryWindow{2, 4}.Arrival(now)
+	if got := from.Format(time.DateOnly) + " " + by.Format(time.DateOnly); got != "2026-11-25 2026-12-02" {
+		t.Fatalf("arrival %s", got)
+	}
+}

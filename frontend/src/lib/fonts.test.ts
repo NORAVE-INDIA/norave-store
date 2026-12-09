@@ -65,6 +65,16 @@ describe("store fonts", () => {
     expect(loaded.find((o) => o.variable === "--font-inter")?.subsets).toContain("latin-ext");
   });
 
+  it("preloads Gelasio upright only; its italic is declared in the same family and downloads when a page draws it", () => {
+    const upright = loaded.find((o) => o.variable === "--font-gelasio") as { style?: string[]; preload?: boolean };
+    const italic = loaded.find((o) => o.variable === "--font-gelasio-italic") as { style?: string[]; preload?: boolean };
+    expect(upright.style).toEqual(["normal"]);
+    expect(upright.preload).not.toBe(false);
+    expect(italic.style).toEqual(["italic"]);
+    expect(italic.preload).toBe(false);
+    expect(fontVariables).toContain("--font-gelasio-italic");
+  });
+
   it("sets every bundled font's variable on the page", () => {
     for (const v of [
       "--font-gelasio",

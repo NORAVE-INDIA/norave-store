@@ -31,6 +31,14 @@ export function safeHref(url: string): string {
   return "";
 }
 
+/**
+ * Makes an email address typed as plain words into a link (Markdown's `<name@site.com>`), so "Write to us at
+ * norave.india@gmail.com" can be tapped. An address already inside a link or brackets is left as it is.
+ */
+export function linkEmails(md: string): string {
+  return md.replace(/(^|[\s(])([\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})(?=$|[\s).,;:!?])/gim, "$1<$2>");
+}
+
 /** One stretch of words with the same marks. */
 export type Run = { text: string; strong: boolean; em: boolean };
 /** A word, made of one or more runs (a word can be part bold). */

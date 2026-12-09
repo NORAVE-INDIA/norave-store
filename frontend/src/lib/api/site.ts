@@ -2,10 +2,25 @@ import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
 import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
+import { FRAME_WORD_MAX, FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
 import { UNSUBSCRIBE_WORDS, type UnsubscribeWords } from "@/lib/unsubscribe";
 
 import { ApiError, apiGet } from "./client";
+
+/** A group of words from Mission Control: each missing, empty or odd one is the store's own default; max cuts a long one. */
+const wordsOr = <T extends Record<string, string>>(defaults: T, max = Infinity) =>
+  z
+    .record(z.string(), z.unknown())
+    .nullish()
+    .transform((c) =>
+      Object.fromEntries(
+        Object.entries(defaults).map(([k, d]) => {
+          const v = c?.[k];
+          return [k, (typeof v === "string" ? v.trim().slice(0, max).trim() : "") || d];
+        }),
+      ) as T,
+    );
 
 /** Internal paths start with one slash; outside links must be https. */
 const href = z.string().refine((v) => (v.startsWith("/") && !v.startsWith("//")) || v.startsWith("https://"), {
@@ -35,7 +50,8 @@ export const siteSchema = z.object({
   // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
   fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
   // The greys picked in Mission Control, by key (lib/greys.ts). Empty or unknown means today's neutral greys.
-  theme: z.object({ greys: z.string() }).default({ greys: "" }),
+  // The greys, and the new store's highlight (Phase 19b): red unless Mission Control picks the ink.
+  theme: z.object({ greys: z.string(), accent: z.enum(["red", "ink"]).catch("red") }).default({ greys: "", accent: "red" }),
   // The first visit's notice words from Mission Control. Empty means the store's own plain words.
   notice: z
     .object({ text: z.string().default(""), allow: z.string().default(""), day: z.string().default("") })
@@ -52,27 +68,20 @@ export const siteSchema = z.object({
     })),
   // The checkout words: the line under the title, the three reassurances beside Pay (lines in Markdown) and the
   // closing line. Any missing or empty one is the store's own words.
-  checkout: z
-    .record(z.string(), z.unknown())
-    .nullish()
-    .transform((c): CheckoutWords => {
-      const pick = (k: keyof CheckoutWords) => (typeof c?.[k] === "string" ? (c[k] as string).trim() : "") || CHECKOUT_WORDS[k];
-      return Object.fromEntries((Object.keys(CHECKOUT_WORDS) as (keyof CheckoutWords)[]).map((k) => [k, pick(k)])) as CheckoutWords;
-    }),
+  checkout: wordsOr<CheckoutWords>(CHECKOUT_WORDS),
   // The unsubscribe page's words (Phase 15). Any missing or empty one is the store's own words.
-  unsubscribe: z
-    .record(z.string(), z.unknown())
-    .nullish()
-    .transform((c): UnsubscribeWords => {
-      const pick = (k: keyof UnsubscribeWords) => (typeof c?.[k] === "string" ? (c[k] as string).trim() : "") || UNSUBSCRIBE_WORDS[k];
-      return Object.fromEntries((Object.keys(UNSUBSCRIBE_WORDS) as (keyof UnsubscribeWords)[]).map((k) => [k, pick(k)])) as UnsubscribeWords;
-    }),
+  unsubscribe: wordsOr<UnsubscribeWords>(UNSUBSCRIBE_WORDS),
+  // The new store frame's words (Phase 19c): the dock's spoken names, the search button and bar, and the home page's
+  // three promises (19d).
+  frame: wordsOr<FrameWords>(FRAME_WORDS, FRAME_WORD_MAX),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })
     .default({ state: "open", title: "", body: "" })
     // Anything but the two closed states is open, so an old site with no state never hides the store.
     .transform((m) => ({ ...m, state: m.state === "coming_soon" || m.state === "maintenance" ? m.state : "open" })),
+  // The store design switch (Phase 19a, read by proxy.ts too). Anything else, an old site included, is today's store.
+  design: z.enum(["current", "team", "everyone"]).catch("current"),
   // Old store addresses and where they now lead (used by proxy.ts). A bad row is dropped, never the whole store.
   redirects: z
     .array(z.unknown())

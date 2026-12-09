@@ -45,7 +45,7 @@ func TestShopListsEveryLivePiece(t *testing.T) {
 
 func TestShopRefusesBadQueries(t *testing.T) {
 	h := routerFor(fakeStore{}, nil)
-	for _, q := range []string{"sort=cheapest", "limit=0", "cursor=not-a-cursor"} {
+	for _, q := range []string{"sort=cheapest", "limit=0", "cursor=not-a-cursor", "offers=yes"} {
 		if rec := getFrom(t, h, "/v1/shop?"+q); rec.Code != 400 {
 			t.Errorf("%q: status %d, want 400", q, rec.Code)
 		}
