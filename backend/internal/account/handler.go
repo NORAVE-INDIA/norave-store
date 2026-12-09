@@ -58,6 +58,7 @@ func Routes(r chi.Router, h *Handler) {
 			r.Get("/sizes", h.sizes)
 			r.Put("/sizes", h.saveSize)
 			r.Get("/saved", h.saved)
+			r.Get("/codes", h.codes)
 			r.Put("/saved/{slug}", h.savePiece(true))
 			r.Delete("/saved/{slug}", h.savePiece(false))
 			r.Post("/sign-out", h.signOut)
@@ -292,6 +293,16 @@ func (h *Handler) sizes(w http.ResponseWriter, r *http.Request) {
 	}
 	noStore(w)
 	httpapi.JSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) codes(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Service.KeptCodes(r.Context(), r.Header.Get(SessionHeader))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	noStore(w)
+	httpapi.JSON(w, http.StatusOK, map[string]any{"codes": out})
 }
 
 type sizeBody struct {

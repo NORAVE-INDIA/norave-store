@@ -64,7 +64,7 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "discount_codes_v1",
 		"id", "uuid", "code", "text", "kind", "text", "value", "integer", "applies_to", "text", "min_order_paise", "bigint",
 		"max_uses", "integer", "max_per_person", "integer", "starts_at", "timestamp with time zone",
-		"ends_at", "timestamp with time zone", "first_order_only", "boolean")
+		"ends_at", "timestamp with time zone", "first_order_only", "boolean", "for_customer_id", "uuid")
 	// Share links (Phase 17b): only a live link's key hash, never the key.
 	add("catalog_public", "share_links_v1",
 		"id", "uuid", "key_hash", "bytea", "kind", "text", "collection_id", "uuid", "gate", "boolean", "ends_at", "timestamp with time zone")

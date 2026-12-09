@@ -30,6 +30,32 @@ export function keepCode(jar: Jar, text: string) {
   jar.set(REDEEM_MARK, "1", { ...cookieBase(false), maxAge: CODE_S });
 }
 
+/**
+ * A link's code, readable for a few minutes, so the page can say once that it came with the shopper (9 Dec 2026). The
+ * page reads it and forgets it at once; the code itself stays in the HttpOnly cookie above.
+ */
+export const ARRIVED_COOKIE = "nv_arrived";
+
+/** Marks that a code just came with a link. */
+export function markArrival(jar: Jar, text: string) {
+  jar.set(ARRIVED_COOKIE, text, { ...cookieBase(false), maxAge: 300 });
+}
+
+/** The code a link just brought, "" when there is none. It stays until forgotten, so a read that is cut short (a page
+ * left at once, React running an effect twice) can read it again. */
+export function readArrival(): string {
+  if (typeof document === "undefined") return "";
+  const hit = document.cookie.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${ARRIVED_COOKIE}=`));
+  if (!hit) return "";
+  const text = decodeURIComponent(hit.slice(ARRIVED_COOKIE.length + 1));
+  return CODE_TEXT.test(text) ? text : "";
+}
+
+/** Forgets the mark once its line was shown, so it is said once. */
+export function forgetArrival() {
+  document.cookie = `${ARRIVED_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax`;
+}
+
 /** Forgets the kept code and its mark. */
 export function dropCode(jar: Jar) {
   jar.delete(REDEEM_COOKIE);
