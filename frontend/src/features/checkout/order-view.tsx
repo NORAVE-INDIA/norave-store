@@ -153,7 +153,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
           </p>
           {order.discount_paise > 0 ? (
             <p className="flex justify-between text-muted-foreground">
-              <span>{order.exchange_of ? "Paid by your returned piece" : order.code ? `Code ${order.code}` : "Saving"}</span>
+              <span>{order.exchange_of ? (order.pieces > 1 ? "Paid by your returned pieces" : "Paid by your returned piece") : order.code ? `Code ${order.code}` : "Saving"}</span>
               <span className="tabular-nums">{formatMinus(order.discount_paise)}</span>
             </p>
           ) : null}
