@@ -119,6 +119,16 @@ export const orderLineSchema = z.object({
 });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 
+/** Why a piece goes back (5b1): damaged, not the piece ordered, or another size. */
+export const RETURN_REASONS = ["damaged", "wrong", "size"] as const;
+export type ReturnReason = (typeof RETURN_REASONS)[number];
+export const RETURN_REASON_WORDS: Record<ReturnReason, string> = { damaged: "Damaged", wrong: "Not the piece I ordered", size: "Another size" };
+/** A request's steps; Mission Control moves it on from asked (5b2 to 5b5). */
+export const RETURN_STATES = ["asked", "approved", "refused", "pickup_booked", "on_its_way", "arrived", "refunded", "exchanged", "called_off"] as const;
+export type ReturnState = (typeof RETURN_STATES)[number];
+/** The most photos one request takes, as the store API allows. */
+export const MAX_RETURN_PHOTOS = 4;
+
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
   delivery_paise: z.number(),
@@ -142,6 +152,9 @@ export const orderPageSchema = orderLineSchema.extend({
       slug: z.string().default(""),
       buyable: z.boolean().default(false),
       image: imageSchema.nullable().catch(null).default(null),
+      // Return or exchange (5b1): the piece is in a request already; the sizes it can change to, while one may be asked.
+      in_return: z.boolean().default(false),
+      sizes: z.array(z.object({ variant_id: z.string(), size: z.string(), available: z.boolean() })).nullish().transform((s) => s ?? []),
     }),
   ),
   address: z
@@ -162,6 +175,24 @@ export const orderPageSchema = orderLineSchema.extend({
     )
     .nullish()
     .transform((t) => t ?? []),
+  // Return or exchange (5b1), only for its owner: the requests, whether one can be asked now and until when.
+  returns: z
+    .array(
+      z.object({
+        number: z.string(),
+        state: z.enum(RETURN_STATES),
+        refuse_reason: z.string().default(""),
+        asked_at: z.string(),
+        closed_at: z.string().nullable().default(null),
+        photos: z.number().default(0),
+        lines: z.array(z.object({ name: z.string(), size: z.string(), quantity: z.number(), reason: z.enum(RETURN_REASONS), new_size: z.string().default("") })),
+      }),
+    )
+    .nullish()
+    .transform((r) => r ?? []),
+  can_return: z.boolean().default(false),
+  return_until: z.string().nullish().transform((d) => d ?? null),
+  returns_closed: z.boolean().default(false),
   // Where the parcel is, once it has been scanned, in NORAVÉ's own steps (TRACKING-PAGE-PLAN.md).
   parcel: z
     .object({

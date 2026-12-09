@@ -102,7 +102,7 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
 
   return (
     <>
-      <ThermalPrinter lines={lines} model={brand} caption="ORDER RECEIPT" width={440} ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
+      <ThermalPrinter lines={lines} model={brand} caption="ORDER RECEIPT" width={440} reprint ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
       <p className="mt-2 text-center text-xs text-pretty text-muted-foreground">Press Tear to keep a copy of your receipt.</p>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
