@@ -16,7 +16,7 @@ import (
 // NORAVÉ's pickup address to a shopper's pin code. Reading couriers costs nothing in Shiprocket.
 
 // Reach is what Shiprocket says about a pin code: whether any courier takes a parcel there, and in how many days its
-// pick does.
+// pick does (0 when it gave no days).
 type Reach struct {
 	Reaches bool
 	Days    int
@@ -138,8 +138,9 @@ func (c *Client) courierDays(ctx context.Context, to string) (Reach, error) {
 			pick = co
 		}
 	}
+	// No days given reads 0: a courier goes there, but the store cannot promise a day.
 	days, _ := strconv.Atoi(digitsOf(pick.Days))
-	return Reach{Reaches: true, Days: min(max(days, 1), 15)}, nil
+	return Reach{Reaches: true, Days: min(max(days, 0), 15)}, nil
 }
 
 // digitsOf reads the leading whole number Shiprocket sends either as a number or as text ("4", 4, "3-4" is 3).

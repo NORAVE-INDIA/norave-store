@@ -123,7 +123,8 @@ type arrivalTo struct {
 }
 
 // deliveryTo answers the arrival day for a pin code: the last day the piece may leave plus the days of Shiprocket's
-// pick of courier, counted like the window. 204 when the store cannot say, so the page keeps the general window.
+// pick of courier, counted like the window. 204 when the store cannot say (or the courier gave no days), so the page
+// keeps the general window.
 func (h *Handler) deliveryTo(w http.ResponseWriter, r *http.Request) {
 	pin := chi.URLParam(r, "pin")
 	if !pinCode.MatchString(pin) {
@@ -135,7 +136,7 @@ func (h *Handler) deliveryTo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	days, reaches, ok := h.CourierDays(r.Context(), pin)
-	if !ok {
+	if !ok || (reaches && days < 1) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

@@ -354,7 +354,7 @@ func ownHosts(publicBaseURL string) []string {
 	return []string{strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")}
 }
 
-// courierDays asks Shiprocket for the days to a pin code (5a4), with its own 8 seconds so a slow Shiprocket never
+// courierDays asks Shiprocket for the days to a pin code (5a4), with its own 6 seconds so a slow Shiprocket never
 // holds the product page. Not set up is quiet; anything else is logged, and the page keeps the general window.
 func courierDays(p *parcels.Service) func(ctx context.Context, pin string) (int, bool, bool) {
 	if p == nil {

@@ -12,7 +12,7 @@ import (
 )
 
 // A fake Shiprocket for the arrival days (5a4): pin codes starting with 9 have no courier in a 200 answer, 8 in a 404
-// with Shiprocket's words, 7 fail; every other pin code has Shiprocket's pick at 3 days and a quicker courier at 1.
+// with Shiprocket's words, 7 fail, 6 have a courier with no days; every other pin code has Shiprocket's pick at 3 days and a quicker courier at 1.
 func fakeCouriers(t *testing.T) (*Service, func() int) {
 	t.Helper()
 	var mu sync.Mutex
@@ -42,6 +42,8 @@ func fakeCouriers(t *testing.T) (*Service, func() int) {
 			case strings.HasPrefix(to, "8"):
 				w.WriteHeader(http.StatusNotFound)
 				out = map[string]any{"message": "Delivery postcode not serviceable"}
+			case strings.HasPrefix(to, "6"):
+				out = map[string]any{"status": 200, "data": map[string]any{"available_courier_companies": []any{map[string]any{"courier_company_id": 12}}}}
 			case strings.HasPrefix(to, "7"):
 				w.WriteHeader(http.StatusInternalServerError)
 				out = map[string]any{}
@@ -72,6 +74,7 @@ func TestCourierDays(t *testing.T) {
 		{"110005", Reach{Reaches: true, Days: 3}}, // Shiprocket's pick, never the quicker courier
 		{"900001", Reach{}},                       // no courier, said in a 200 answer
 		{"800001", Reach{}},                       // no courier, said in a 404 with Shiprocket's words
+		{"600001", Reach{Reaches: true}},          // a courier, but no days to promise
 	} {
 		got, err := s.CourierDays(ctx, c.pin)
 		if err != nil || got != c.want {

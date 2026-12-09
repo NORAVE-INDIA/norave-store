@@ -104,6 +104,8 @@ func TestDeliveryToPin(t *testing.T) {
 			return 0, false, true
 		case '7':
 			return 0, false, false
+		case '6':
+			return 0, true, true
 		}
 		return 3, true, true
 	}
@@ -115,6 +117,7 @@ func TestDeliveryToPin(t *testing.T) {
 		{"/v1/delivery/110005", `{"reaches":true,"arrive_by":"2026-11-27"}`, 200, &Handler{Service: svc, CourierDays: days}},
 		{"/v1/delivery/900001", `{"reaches":false}`, 200, &Handler{Service: svc, CourierDays: days}},
 		{"/v1/delivery/700001", "", 204, &Handler{Service: svc, CourierDays: days}},
+		{"/v1/delivery/600001", "", 204, &Handler{Service: svc, CourierDays: days}},
 		{"/v1/delivery/110005", "", 204, &Handler{Service: svc}},
 		{"/v1/delivery/011005", "", 404, &Handler{Service: svc, CourierDays: days}},
 		{"/v1/delivery/12345", "", 404, &Handler{Service: svc, CourierDays: days}},
