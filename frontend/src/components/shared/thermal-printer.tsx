@@ -77,7 +77,8 @@ const FONT = "var(--font-body)";
 const FACES: Record<Face, { family: string; size: number; weight: number; tracking: string; italic?: boolean; upper?: boolean; muted?: boolean }> = {
   body: { family: FONT, size: 27, weight: 400, tracking: "0.01em" },
   wordmark: { family: "var(--font-wordmark)", size: 40, weight: 400, tracking: "var(--tracking-wordmark)", upper: true },
-  title: { family: "var(--font-display)", size: 33, weight: 400, tracking: "0.01em", italic: true },
+  // The new store sets --printer-title to its headline face (v2/palette.ts); today's store keeps the display face.
+  title: { family: "var(--printer-title, var(--font-display))", size: 33, weight: 400, tracking: "0.01em", italic: true },
   label: { family: FONT, size: 19, weight: 500, tracking: "var(--tracking-label)", upper: true, muted: true },
 };
 const mix = (a: string, pct: number, b: string) => `color-mix(in srgb, ${a} ${pct}%, ${b})`;
@@ -463,7 +464,8 @@ export function ThermalPrinter({
           fontStyle: f.italic ? "italic" : "normal",
           textTransform: f.upper ? "uppercase" : "none",
           fontVariantNumeric: "tabular-nums lining-nums",
-          fontSize: px(r.bold ? f.size + 2 : f.size),
+          // The headline face is small for its size, so the new store scales the title up (--printer-title-scale).
+          fontSize: r.face === "title" ? `calc(${px(f.size)} * var(--printer-title-scale, 1))` : px(r.bold ? f.size + 2 : f.size),
           lineHeight: 1,
           fontWeight: r.bold ? 600 : f.weight,
           letterSpacing: r.bold ? "0.08em" : f.tracking,
