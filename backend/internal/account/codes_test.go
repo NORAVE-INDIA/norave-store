@@ -34,11 +34,12 @@ func TestKeptCodes(t *testing.T) {
 		ses.CustomerID: {
 			{Code: "RIYA15", Kind: "percent", Value: 1500, EndsAt: pgtype.Timestamptz{Time: ends, Valid: true}},
 			{Code: "THANKS500", Kind: "flat", Value: 50000, MinOrderPaise: 250000},
+			{Code: "RIYAEACH", Kind: "flat", Value: 30000, Each: []byte(`[{"name":"Belt","kind":"percent","value":1000},{"name":"Hat","kind":"flat","value":30000}]`)},
 		},
 		"someone-else": {{Code: "AMAN20", Kind: "percent", Value: 2000}},
 	}
 	got, err := r.svc.KeptCodes(ctx, f.Token)
-	if err != nil || len(got) != 2 {
+	if err != nil || len(got) != 3 {
 		t.Fatalf("kept = %+v, %v", got, err)
 	}
 	if got[0].Percent != 15 || got[0].OffPaise != 0 || got[0].EndsAt == nil || !got[0].EndsAt.Equal(ends) {
@@ -46,6 +47,10 @@ func TestKeptCodes(t *testing.T) {
 	}
 	if got[1].OffPaise != 50000 || got[1].Percent != 0 || got[1].MinOrderPaise != 250000 || got[1].EndsAt != nil {
 		t.Errorf("flat code = %+v", got[1])
+	}
+	// A code with its own saving on each product names each one.
+	if e := got[2].Each; len(e) != 2 || e[0] != (KeptSaving{Name: "Belt", Percent: 10}) || e[1] != (KeptSaving{Name: "Hat", OffPaise: 30000}) {
+		t.Errorf("each = %+v", got[2].Each)
 	}
 	if _, err := r.svc.KeptCodes(ctx, "x"); !errors.Is(err, ErrSignedOut) {
 		t.Errorf("no session = %v", err)

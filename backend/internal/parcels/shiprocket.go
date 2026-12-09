@@ -55,6 +55,8 @@ type Client struct {
 	mu      sync.Mutex
 	token   string
 	expires time.Time
+	pickup  string // the primary pickup pin code, kept an hour (5a4)
+	pickAt  time.Time
 }
 
 // NewClient is a client for an API user, with 10 second calls.
@@ -107,9 +109,39 @@ func (c *Client) call(ctx context.Context, method, path, token string, body []by
 	case resp.StatusCode == http.StatusUnauthorized:
 		return errUnauthorized
 	case resp.StatusCode >= 300:
-		return fmt.Errorf("shiprocket answered %d", resp.StatusCode)
+		var said struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(raw, &said)
+		return &answerError{Status: resp.StatusCode, Message: said.Message}
 	}
 	return json.Unmarshal(raw, out)
+}
+
+// answerError is Shiprocket answering with an error status, with its own words when it gave any.
+type answerError struct {
+	Status  int
+	Message string
+}
+
+func (e *answerError) Error() string { return fmt.Sprintf("shiprocket answered %d", e.Status) }
+
+// authed calls Shiprocket signed in, signing in again once when it refuses the token.
+func (c *Client) authed(ctx context.Context, method, path string, body []byte, out any) error {
+	for try := 0; ; try++ {
+		token, err := c.login(ctx)
+		if err != nil {
+			return err
+		}
+		err = c.call(ctx, method, path, token, body, out)
+		if errors.Is(err, errUnauthorized) && try == 0 {
+			c.mu.Lock()
+			c.token = ""
+			c.mu.Unlock()
+			continue
+		}
+		return err
+	}
 }
 
 // Track asks about up to MaxAWBs parcels at once. A parcel Shiprocket does not know is left out of the answer.
@@ -124,22 +156,8 @@ func (c *Client) Track(ctx context.Context, awbs []string) ([]Tracking, error) {
 	var out map[string]struct {
 		TrackingData trackingData `json:"tracking_data"`
 	}
-	for try := 0; ; try++ {
-		token, err := c.login(ctx)
-		if err != nil {
-			return nil, err
-		}
-		err = c.call(ctx, http.MethodPost, "/courier/track/awbs", token, body, &out)
-		if errors.Is(err, errUnauthorized) && try == 0 {
-			c.mu.Lock()
-			c.token = ""
-			c.mu.Unlock()
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("shiprocket track: %w", err)
-		}
-		break
+	if err := c.authed(ctx, http.MethodPost, "/courier/track/awbs", body, &out); err != nil {
+		return nil, fmt.Errorf("shiprocket track: %w", err)
 	}
 	res := make([]Tracking, 0, len(out))
 	for awb, v := range out {

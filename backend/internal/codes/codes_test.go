@@ -135,3 +135,35 @@ func TestSavingsHoldOnRandomBags(t *testing.T) {
 		}
 	}
 }
+
+// The owner's example (9 Dec 2026): one code with its own saving on each product. Belt ₹1,200 at 10%, Hat ₹2,600 at
+// ₹300 off, Jacket ₹3,000 at 15%, Boots ₹6,000 at ₹1,000 off; two hats save ₹300 each; a wallet not on the code saves
+// nothing; a size's own saving wins over its product's; rupees off never take a piece below ₹1.
+func TestOwnSavingOnEachProduct(t *testing.T) {
+	c := Code{AppliesTo: "each", Own: map[string]Saving{
+		"belt": {"percent", 1000}, "hat": {"flat", 30000}, "jacket": {"percent", 1500}, "boots": {"flat", 100000}, "b10": {"percent", 2000},
+	}}
+	lines := []Piece{pc("belt", "b1", 120000, 1), pc("hat", "h1", 260000, 2), pc("jacket", "j1", 300000, 1), pc("boots", "b9", 600000, 1),
+		pc("wallet", "w1", 90000, 1), pc("boots", "b10", 600000, 1)}
+	per, total := Savings(c, lines)
+	want := []int64{12000, 60000, 45000, 100000, 0, 120000}
+	for i := range want {
+		if per[i] != want[i] {
+			t.Errorf("line %d saved %d, want %d", i, per[i], want[i])
+		}
+	}
+	if total != sum(want) {
+		t.Errorf("total %d, want %d", total, sum(want))
+	}
+	if c.Covers(pc("wallet", "w1", 90000, 1)) || !c.Covers(pc("hat", "h2", 260000, 1)) {
+		t.Error("covers the wrong pieces")
+	}
+	// ₹1,000 off a ₹500 piece leaves it at ₹1.
+	if per, _ := Savings(c, []Piece{pc("boots", "b9", 50000, 2)}); per[0] != 99800 {
+		t.Errorf("rupees off past the price saved %d", per[0])
+	}
+	// Nothing in the bag on the code: refused with the usual words.
+	if _, _, why := Apply(c, []Piece{pc("wallet", "w1", 90000, 1)}, time.Now(), rupees); why != WordsNotHere {
+		t.Errorf("a bag without its products: %q", why)
+	}
+}
