@@ -191,6 +191,16 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
               </label>
             ))}
           </fieldset>
+          {order.can_return && (topic === "damaged" || topic === "size") ? (
+            // Inside the 7 days a damaged piece or a size goes through Return or exchange, which books the pickup and holds the size.
+            <p className={cn(NOTE, "text-sm text-pretty text-foreground")}>
+              For this, choose{" "}
+              <a href="#return" onClick={() => setOpen(false)} className="underline decoration-current/40 underline-offset-4">
+                Return or exchange
+              </a>{" "}
+              on this page: we arrange the pickup, and a new size is held for you at once.
+            </p>
+          ) : null}
           <Words id={wordsId} value={body} onChange={setBody} disabled={busy} label="Your message" />
           {problem ? (
             <p role="alert" className="text-sm text-destructive">

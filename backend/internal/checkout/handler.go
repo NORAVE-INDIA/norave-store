@@ -88,6 +88,9 @@ func Routes(r chi.Router, h *Handler) {
 		// Help with this order (S10a1-3): a ticket and the shopper's answers on it.
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/tickets", h.openTicket)
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/tickets/{ticket}/messages", h.replyTicket)
+		// Return or exchange (5b1): a request with its photos (up to the general body limit), and calling it off.
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/returns", h.askReturn)
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/returns/{return}/call-off", h.callOffReturn)
 		// Track your order needs only a number and an email, so guessing is kept slow.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
 		// The link in the On its way email: the order's own random key opens its progress without signing in.
@@ -225,6 +228,22 @@ func (h *Handler) replyTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.Book.ReplyTicket(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "ticket"), in)
+	answer(w, r, out, err)
+}
+
+// askReturn makes a return or exchange request on one of the shopper's own delivered orders.
+func (h *Handler) askReturn(w http.ResponseWriter, r *http.Request) {
+	var in ReturnAsk
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.AskReturn(r.Context(), token(r), chi.URLParam(r, "number"), in)
+	answer(w, r, out, err)
+}
+
+// callOffReturn calls off the shopper's own request while no pickup is booked.
+func (h *Handler) callOffReturn(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.CallOffReturn(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "return"))
 	answer(w, r, out, err)
 }
 
@@ -484,6 +503,18 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "TICKET_CLOSED", "This conversation is closed. Choose Help with this order to ask again.", nil)
 	case errors.Is(err, ErrCannotCancel):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_CANCEL", "This order is packed already, so it can no longer be cancelled here. Choose Help with this order and we will sort it out.", nil)
+	case errors.Is(err, ErrReturnClosed):
+		httpapi.Error(w, r, http.StatusConflict, "RETURN_CLOSED", "Returns and exchanges for this order closed 7 days after it was delivered. Choose Help with this order and we will look at it with you.", nil)
+	case errors.Is(err, ErrReturnOpen):
+		httpapi.Error(w, r, http.StatusConflict, "RETURN_OPEN", "This order already has a return or exchange in progress. You can follow it on this page.", nil)
+	case errors.Is(err, ErrPhotosNeeded):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "PHOTOS_NEEDED", "Please add at least one photo of the piece, so our team can see it.", nil)
+	case errors.Is(err, ErrBadPhoto):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "BAD_PHOTO", "One of the photos could not be read. Please choose it again or take another.", nil)
+	case errors.Is(err, ErrSizeGone):
+		httpapi.Error(w, r, http.StatusConflict, "SIZE_GONE", "The size you chose has just been taken. Please choose another.", nil)
+	case errors.Is(err, ErrCannotCallOff):
+		httpapi.Error(w, r, http.StatusConflict, "CANNOT_CALL_OFF", "This request has moved on, so it can no longer be called off here. Choose Help with this order and we will sort it out.", nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
 	case err != nil:

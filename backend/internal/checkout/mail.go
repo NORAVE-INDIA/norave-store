@@ -156,6 +156,11 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 			return err
 		}
 	}
+	if kind == MailReturnAsked {
+		if o.ReturnNumber, err = m.Store.returnForMail(ctx, orderID); err != nil {
+			return err
+		}
+	}
 	w := publishedWords(site, kind)
 	if (kind == MailPaid && o.Receipt != nil) || (kind == MailCancelled && o.RefundVoucher != nil) {
 		w.Seller = m.seller(ctx, o.Number)
@@ -222,6 +227,8 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 		if t := o.TicketMail; t != nil {
 			vals["ticket_number"], vals["reply"], vals["outcome"] = t.Number, t.Reply, t.Outcome
 		}
+	case MailReturnAsked:
+		vals["return_number"] = o.ReturnNumber
 	}
 	return vals
 }

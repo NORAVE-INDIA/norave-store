@@ -1,0 +1,131 @@
+package checkout
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+)
+
+// TestDBReturnOrExchange (Phase 5b1): on a delivered order a shopper asks for another size, which is held at once;
+// a second request waits until the first is called off, which lets the size go; a size that is gone undoes the
+// request; damaged pieces keep their photo; after the 7 days nothing can be asked; and the store's own role can
+// never hold stock for weeks by itself. Off unless NORAVE_DB_TESTS=1.
+func TestDBReturnOrExchange(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	boot, _ := r.product(t, "ready", 2, 0)
+	belt, _ := r.product(t, "ready", 2, 0)
+	// The boot's other size: the same piece and colour, one in stock.
+	large := r.q(t, r.catalog, `INSERT INTO catalog.variants (product_id, sku, size, price_paise, stock_on_hand, status)
+		SELECT product_id, $2, 'L', 149900, 1, 'active' FROM catalog.variants WHERE id = $1::uuid RETURNING id::text`, boot, "TEST-"+strings.ToUpper(hexRand(4)))
+	s := r.service()
+	book := &Book{Service: s, Records: PGStore{Pool: r.pool}}
+	tok, addr := r.shopper(t, "ret", map[string]int{boot: 1, belt: 1})
+	sum, err := s.Start(ctx, tok, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: "test-key-" + hexRand(8), Total: sum.Plan.TotalPaise})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); err != nil || !d.Paid {
+		t.Fatalf("paid %+v %v", d, err)
+	}
+	available := func() int {
+		return r.num(t, `SELECT available FROM catalog_public.variants_v1 WHERE id = $1::uuid`, large)
+	}
+
+	// Not delivered yet: nothing to ask, and the page offers nothing.
+	ask := ReturnAsk{Lines: []ReturnAskLine{{VariantID: boot, Quantity: 1, Reason: "size", NewVariantID: large}}}
+	if _, err := book.AskReturn(ctx, tok, w.OrderNumber, ask); !errors.Is(err, ErrReturnClosed) {
+		t.Fatalf("before delivery: %v", err)
+	}
+	if _, err := r.storeMg.Exec(ctx, `UPDATE commerce.orders SET status = 'delivered', delivered_at = now() - interval '2 days' WHERE number = $1`, w.OrderNumber); err != nil {
+		t.Fatal(err)
+	}
+	page, err := book.Order(ctx, tok, w.OrderNumber)
+	if err != nil || !page.CanReturn || page.ReturnUntil == nil || page.ReturnsClosed {
+		t.Fatalf("delivered two days ago, a request can be made: %+v %v", page, err)
+	}
+	for _, l := range page.Lines {
+		if l.VariantID == boot && (len(l.Sizes) != 1 || l.Sizes[0].VariantID != large || l.Sizes[0].Size != "L" || !l.Sizes[0].Available) {
+			t.Fatalf("the boot offers size L: %+v", l.Sizes)
+		}
+	}
+
+	// Another size: held at once, the page follows the request.
+	page, err = book.AskReturn(ctx, tok, w.OrderNumber, ask)
+	if err != nil || len(page.Returns) != 1 || page.Returns[0].State != "asked" || page.CanReturn || page.Returns[0].Lines[0].NewSize != "L" {
+		t.Fatalf("ask: %+v %v", page.Returns, err)
+	}
+	first := page.Returns[0].Number
+	if n := available(); n != 0 {
+		t.Fatalf("size L is held, %d left", n)
+	}
+	if n := r.catalogNum(t, `SELECT count(*)::int FROM catalog.stock_reservations WHERE variant_id = $1::uuid AND status = 'active'
+	    AND session_key = 'exchange' AND expires_at > now() + interval '20 days'`, large); n != 1 {
+		t.Fatalf("one hold for three weeks, found %d", n)
+	}
+	// One request at a time.
+	photo := testPhoto(t, 400, 300)
+	damaged := ReturnAsk{Lines: []ReturnAskLine{{VariantID: belt, Quantity: 1, Reason: "damaged"}}, Photos: []string{photo}}
+	if _, err := book.AskReturn(ctx, tok, w.OrderNumber, damaged); !errors.Is(err, ErrReturnOpen) {
+		t.Fatalf("a second request while one is in progress: %v", err)
+	}
+
+	// Calling it off lets the size go; twice is refused in words.
+	if page, err = book.CallOffReturn(ctx, tok, w.OrderNumber, strings.ToLower(first)); err != nil || page.Returns[0].State != "called_off" || !page.CanReturn {
+		t.Fatalf("call off: %+v %v", page.Returns, err)
+	}
+	if n := available(); n != 1 {
+		t.Fatalf("size L is back on sale, %d", n)
+	}
+	if _, err := book.CallOffReturn(ctx, tok, w.OrderNumber, first); !errors.Is(err, ErrCannotCallOff) {
+		t.Fatalf("calling off twice: %v", err)
+	}
+
+	// A size that is gone undoes the whole request.
+	if _, err := r.catalog.Exec(ctx, `UPDATE catalog.variants SET stock_on_hand = 0 WHERE id = $1::uuid`, large); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := book.AskReturn(ctx, tok, w.OrderNumber, ask); !errors.Is(err, ErrSizeGone) {
+		t.Fatalf("a size that is gone: %v", err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.return_requests rr JOIN commerce.orders o ON o.id = rr.order_id WHERE o.number = $1`, w.OrderNumber); n != 1 {
+		t.Fatalf("nothing is left of the refused request, %d requests", n)
+	}
+
+	// A damaged piece with its photo.
+	if page, err = book.AskReturn(ctx, tok, w.OrderNumber, damaged); err != nil || page.Returns[0].Photos != 1 || page.Returns[0].Lines[0].Reason != "damaged" {
+		t.Fatalf("damaged: %+v %v", page.Returns, err)
+	}
+	// Track your order never shows it.
+	if tr, err := book.Track(ctx, TrackRequest{Number: w.OrderNumber, Email: r.tag + "-ret@account.invalid"}); err != nil || tr.Returns != nil || tr.CanReturn {
+		t.Fatalf("track shows returns: %+v %v", tr.Returns, err)
+	}
+	if _, err := book.CallOffReturn(ctx, tok, w.OrderNumber, page.Returns[0].Number); err != nil {
+		t.Fatal(err)
+	}
+
+	// The store's own role can never hold stock by itself, nor hold for a request that is not waiting.
+	if _, err := r.pool.Exec(ctx, `SELECT catalog.hold_for_exchange(uuidv7(), $1::uuid, 1, 21)`, belt); err == nil || !strings.Contains(err.Error(), "permission denied") {
+		t.Fatalf("the store held stock by itself: %v", err)
+	}
+	if _, err := r.pool.Exec(ctx, `SELECT commerce.hold_return_sizes(rr.id) FROM commerce.return_requests rr JOIN commerce.orders o ON o.id = rr.order_id
+	    WHERE o.number = $1 LIMIT 1`, w.OrderNumber); err == nil || !strings.Contains(err.Error(), "NOT_ALLOWED") {
+		t.Fatalf("a hold for a called off request: %v", err)
+	}
+
+	// After the seventh day IST, nothing more.
+	if _, err := r.storeMg.Exec(ctx, `UPDATE commerce.orders SET delivered_at = now() - interval '9 days' WHERE number = $1`, w.OrderNumber); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := book.AskReturn(ctx, tok, w.OrderNumber, damaged); !errors.Is(err, ErrReturnClosed) {
+		t.Fatalf("after the window: %v", err)
+	}
+	if page, err = book.Order(ctx, tok, w.OrderNumber); err != nil || page.CanReturn || !page.ReturnsClosed || len(page.Returns) != 2 {
+		t.Fatalf("after the window the page offers nothing and keeps the history: %+v %v", page, err)
+	}
+}
