@@ -82,6 +82,13 @@ func (s *Service) refund(ctx context.Context, orderID string, p Paid, reason, ac
 	if row.Status == "processed" || (!row.Created && row.Provider != "") {
 		return row, nil
 	}
+	return s.send(ctx, orderID, row, p)
+}
+
+// send asks the engine to give back a refund row's money (p.Amount, the refund's own amount). A row sent before (a
+// retry, or the sweep) is first looked for in Razorpay by its receipt, so a send whose answer was lost never gives
+// the money back twice.
+func (s *Service) send(ctx context.Context, orderID string, row RefundRow, p Paid) (RefundRow, error) {
 	if p.Engine == payments.EngineSimulator {
 		id, err := randomID("sim_rfnd_")
 		if err != nil {
@@ -94,6 +101,12 @@ func (s *Service) refund(ctx context.Context, orderID string, p Paid, reason, ac
 	if err != nil || rz == nil || rz.Mode() != p.Mode {
 		// The keys changed since the payment (test keys now, a live payment then): it waits for the right keys.
 		return row, ErrRefundNotReady
+	}
+	if !row.Created {
+		if got, ok, err := rz.FindRefund(ctx, p.ProviderPaymentID, row.ID); err == nil && ok {
+			row.Status, row.Provider = map[bool]string{true: "processed", false: "pending"}[got.Status == "processed"], got.ID
+			return row, s.Store.SetRefund(ctx, row.ID, row.Status, got.ID)
+		}
 	}
 	out, err := rz.RefundPayment(ctx, p.ProviderPaymentID, p.Amount, row.ID)
 	if errors.Is(err, payments.ErrRefused) {
@@ -133,7 +146,8 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 		if err != nil || !mine {
 			continue // another sweep is sending it
 		}
-		if _, err := s.refund(ctx, r.OrderID, r.Paid, r.Reason, r.Actor); err != nil {
+		// The row is there already (a whole order's, or a return's): only its sending is done again.
+		if _, err := s.send(ctx, r.OrderID, RefundRow{ID: r.ID, Status: "pending"}, r.Paid); err != nil {
 			slog.WarnContext(ctx, "A refund is still waiting to be sent", "order_id", r.OrderID, "error", err)
 		}
 	}

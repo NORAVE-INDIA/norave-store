@@ -156,7 +156,7 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 			return err
 		}
 	}
-	if kind == MailReturnAsked || kind == MailReturnRefused || kind == MailReturnPickup {
+	if kind == MailReturnAsked || kind == MailReturnRefused || kind == MailReturnPickup || kind == MailReturnSettled {
 		if o.ReturnNumber, err = m.Store.returnForMail(ctx, orderID); err != nil {
 			return err
 		}
@@ -240,6 +240,13 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 				if d, err := time.Parse(time.DateOnly, *r.PickupOn); err == nil {
 					vals["pickup_when"] = "on " + d.Format("Monday, 2 Jan")
 				}
+			}
+		}
+	case MailReturnSettled:
+		vals["return_number"], vals["outcome"] = o.ReturnNumber, ""
+		for _, r := range o.Returns {
+			if r.Number == o.ReturnNumber {
+				vals["outcome"] = settledText(r)
 			}
 		}
 	case MailReturnRefused:

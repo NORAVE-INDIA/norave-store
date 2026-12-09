@@ -94,6 +94,10 @@ type ReturnRequest struct {
 	PickupCourier  string  `json:"pickup_courier"`
 	PickupTracking string  `json:"pickup_tracking"`
 	PickupOn       *string `json:"pickup_on"` // "2026-12-11"
+	// Once settled (5b5): why a piece was sent back, the exchange order's number, and the refund's step.
+	SendBackReason string `json:"send_back_reason"`
+	ExchangeNumber string `json:"exchange_number"`
+	Refund         string `json:"refund"`
 }
 
 // ReturnPiece is one piece of a request as the shopper sees it.
@@ -103,6 +107,9 @@ type ReturnPiece struct {
 	Quantity int    `json:"quantity"`
 	Reason   string `json:"reason"`
 	NewSize  string `json:"new_size"`
+	// Outcome once settled (5b5): refund, new_size or send_back; "" before. RefundPaise is this piece's refund.
+	Outcome     string `json:"outcome"`
+	RefundPaise int64  `json:"refund_paise"`
 }
 
 // SizeChoice is another size of a piece the shopper may exchange for; only sizes free now can be chosen.
@@ -450,14 +457,15 @@ func (s PGStore) returns(ctx context.Context, orderID pgtype.UUID, page *OrderPa
 		for _, r := range rows {
 			req := ReturnRequest{Number: r.Number, State: r.State, RefuseReason: r.RefuseReason, AskedAt: r.AskedAt.Time,
 				ClosedAt: timeOrNil(r.ClosedAt), Photos: int(r.Photos), Lines: []ReturnPiece{}, PickupCourier: r.PickupCourier,
-				PickupTracking: deref(r.PickupAwb)}
+				PickupTracking: deref(r.PickupAwb), SendBackReason: r.SendBackReason, ExchangeNumber: r.ExchangeNumber, Refund: r.Refund}
 			if r.PickupOn.Valid {
 				d := r.PickupOn.Time.Format(time.DateOnly)
 				req.PickupOn = &d
 			}
 			for _, l := range lines {
 				if l.RequestID == r.ID {
-					req.Lines = append(req.Lines, ReturnPiece{Name: l.ProductName, Size: l.Size, Quantity: int(l.Quantity), Reason: l.Reason, NewSize: l.NewSize})
+					req.Lines = append(req.Lines, ReturnPiece{Name: l.ProductName, Size: l.Size, Quantity: int(l.Quantity), Reason: l.Reason, NewSize: l.NewSize,
+						Outcome: l.Outcome, RefundPaise: l.RefundPaise})
 				}
 			}
 			open = open || !r.ClosedAt.Valid
