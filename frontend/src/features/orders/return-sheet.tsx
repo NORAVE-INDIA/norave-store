@@ -121,7 +121,12 @@ export function ReturnSheet({ order, open, onOpenChange, onSent }: { order: Orde
           <SheetTitle className="font-luxe text-3xl font-light text-ink">Return or exchange</SheetTitle>
           <SheetDescription className="text-sm text-pretty text-muted-foreground">
             Choose the pieces from {order.number} and tell us why. A size exchange is for an unworn piece with its tags. We arrange the pickup at no cost to you
-            {order.return_until ? `, and you can ask until ${lastDay(order.return_until)}` : ""}.
+            {order.return_until ? (
+              <>
+                , and you can ask until <span className="whitespace-nowrap">{lastDay(order.return_until)}</span>
+              </>
+            ) : null}
+            .
           </SheetDescription>
         </div>
         <fieldset className="flex flex-col divide-y divide-border border-y border-border" disabled={busy}>

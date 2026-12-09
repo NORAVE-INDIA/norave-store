@@ -106,7 +106,7 @@ describe("Return or exchange on the order page", () => {
 
   it("says the window closed once the 7 days are over, and shows nothing on an order not delivered", () => {
     const { rerender, container } = render(<OrderReturn order={order({ can_return: false, returns_closed: true })} />);
-    expect(screen.getByText(/closed on 12 Dec 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/closed on/)).toHaveTextContent("closed on 12 Dec 2026");
     rerender(<OrderReturn order={order({ status: "shipped", can_return: false, return_until: null })} />);
     expect(container).toBeEmptyDOMElement();
   });

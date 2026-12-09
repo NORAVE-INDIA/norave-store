@@ -126,7 +126,12 @@ export function OrderReturn({ order }: { order: OrderPage }) {
         <>
           <p className="text-sm text-pretty text-muted-foreground">
             A damaged or wrong piece comes back to us, and an unworn piece with its tags can change size once
-            {order.return_until ? `, until ${lastDay(order.return_until)}` : ""}.
+            {order.return_until ? (
+              <>
+                , until <span className="whitespace-nowrap">{lastDay(order.return_until)}</span>
+              </>
+            ) : null}
+            .
           </p>
           <button type="button" onClick={() => setOpen(true)} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
             Return or exchange
@@ -137,7 +142,7 @@ export function OrderReturn({ order }: { order: OrderPage }) {
             onOpenChange={setOpen}
             onSent={(o) => {
               const n = o?.returns[0]?.number ?? "";
-              setSent(n ? `Request ${n} is with us. We reply within 48 hours, by email and here.` : "Your request is with us. We reply within 48 hours.");
+              setSent(n ? `Request ${n} is with us.` : "Your request is with us.");
               setOpen(false);
               router.refresh();
             }}
@@ -145,7 +150,8 @@ export function OrderReturn({ order }: { order: OrderPage }) {
         </>
       ) : order.returns_closed && order.return_until && order.returns.every((r) => r.closed_at !== null) ? (
         <p className="text-sm text-pretty text-muted-foreground">
-          Returns and exchanges for this order closed on {lastDay(order.return_until)}. For anything else, choose Help with this order.
+          Returns and exchanges for this order closed on <span className="whitespace-nowrap">{lastDay(order.return_until)}</span>. For anything
+          else, choose Help with this order.
         </p>
       ) : null}
     </div>
