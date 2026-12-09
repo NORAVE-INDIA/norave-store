@@ -27,13 +27,15 @@ type Props = {
   /** Only one card is open at a time; the lookbook holds which one and closes it on a tap outside or Escape. */
   open: boolean;
   onOpen: (open: boolean) => void;
+  /** Added to the small card (its corners), when the page dresses the pin its own way. */
+  card?: string;
 };
 
 /**
  * A pin on a look photo for one piece worn in it. Pointing at it or focusing it with the keyboard shows a small card
  * with the piece's name and price; it is a real link to the piece. On a phone the first tap shows the card.
  */
-export function LookPin({ piece, still, open, onOpen }: Props) {
+export function LookPin({ piece, still, open, onOpen, card }: Props) {
   const x = pinPlace(piece.x);
   const y = pinPlace(piece.y);
   const right = x > 0.5;
@@ -78,6 +80,7 @@ export function LookPin({ piece, still, open, onOpen }: Props) {
                 "pointer-events-none absolute flex w-max max-w-[min(14rem,34vw)] min-w-28 flex-col gap-0.5 bg-background px-3 py-2 text-left shadow-[0_8px_24px_rgba(0,0,0,0.16)]",
                 right ? "right-full mr-2" : "left-full ml-2",
                 below ? "top-0" : "bottom-0",
+                card,
               )}
             >
               <span className="text-sm leading-snug text-balance text-foreground">{piece.name}</span>

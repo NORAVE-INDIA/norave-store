@@ -347,3 +347,47 @@ func TestCampaignSenderSaysNo(t *testing.T) {
 		t.Fatalf("unknown %d, waiting %d, links kept %d", unknown, waiting, links)
 	}
 }
+
+// Step 15g: the campaign's picture travels with its email and shows from the store's media host; a key that is not a
+// 16:9 picture on that host is dropped and the email still goes, without one.
+func TestCampaignPicture(t *testing.T) {
+	r := newMsgRig(t)
+	ctx := context.Background()
+	r.svc.MediaBase = "https://media.example.com"
+	a := r.person(t, "a", true, false)
+	b := r.person(t, "b", true, false)
+	for person, key := range map[string]string{a: "media/abc/v1-0a/16x9/960.webp", b: "https://evil.example/x.webp"} {
+		if _, err := r.svc.Accept(ctx, Email{ID: r.uuid(t), CampaignID: r.uuid(t), Channel: "offers", Subject: "Pictured",
+			Body: "The belts are here.", Code: "test-msg", ImageKey: key, ImageAlt: "Two belts on oak",
+			SendAfter: time.Now().Add(-time.Minute), People: []string{person}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var keys []string
+	rows, err := r.pool.Query(ctx, `SELECT image_key FROM commerce.campaign_emails WHERE code = 'test-msg' ORDER BY image_key`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var k string
+		_ = rows.Scan(&k)
+		keys = append(keys, k)
+	}
+	if len(keys) != 2 || keys[0] != "" || keys[1] != "media/abc/v1-0a/16x9/960.webp" {
+		t.Fatalf("kept keys %q", keys)
+	}
+	if _, err := r.svc.Run(ctx, 20*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	pictured := 0
+	for _, m := range r.out.mail {
+		if strings.Contains(m.HTML, `<img src="https://media.example.com/media/abc/v1-0a/16x9/960.webp" alt="Two belts on oak"`) {
+			pictured++
+		} else if strings.Contains(m.HTML, "<img") {
+			t.Errorf("an email showed a picture it should not: %s", m.To)
+		}
+	}
+	if len(r.out.mail) != 2 || pictured != 1 {
+		t.Errorf("sent %d, with the picture %d", len(r.out.mail), pictured)
+	}
+}

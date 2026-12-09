@@ -3,3 +3,4 @@
 Notes on how the website works: pages, components, data and deploy steps. One file per topic.
 
 - [Lookbook](LOOKBOOK.md): the looks read, pins on the runway and the Products list layout.
+- [Codes](CODES.md): links with a code, the arrival line and Your codes.

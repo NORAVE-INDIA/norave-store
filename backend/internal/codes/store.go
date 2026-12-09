@@ -22,7 +22,7 @@ func deref(p *string) string {
 }
 
 func codeOf(id string, text, kind, appliesTo *string, value *int32, minOrder *int64, maxUses, perPerson *int32,
-	starts, ends pgtype.Timestamptz, firstOnly *bool) Code {
+	starts, ends pgtype.Timestamptz, firstOnly *bool, forCustomer pgtype.UUID) Code {
 	c := Code{ID: id, Text: deref(text), Kind: deref(kind), AppliesTo: deref(appliesTo), Products: map[string]bool{}, Variants: map[string]bool{}}
 	if value != nil {
 		c.Value = int64(*value)
@@ -47,6 +47,9 @@ func codeOf(id string, text, kind, appliesTo *string, value *int32, minOrder *in
 		c.EndsAt = &t
 	}
 	c.FirstOrderOnly = firstOnly != nil && *firstOnly
+	if forCustomer.Valid {
+		c.ForCustomer = visits.FormatUUID(forCustomer)
+	}
 	return c
 }
 
@@ -78,7 +81,7 @@ func Find(ctx context.Context, q *dbq.Queries, text string) (Code, bool, error) 
 	if err != nil {
 		return Code{}, false, fmt.Errorf("read code: %w", err)
 	}
-	c, err := withTargets(ctx, q, codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly))
+	c, err := withTargets(ctx, q, codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly, r.ForCustomerID))
 	return c, err == nil, err
 }
 
@@ -91,7 +94,7 @@ func ByID(ctx context.Context, q *dbq.Queries, id pgtype.UUID) (Code, bool, erro
 	if err != nil {
 		return Code{}, false, fmt.Errorf("read code: %w", err)
 	}
-	return codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly), true, nil
+	return codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly, r.ForCustomerID), true, nil
 }
 
 // DailyTries is how many wrong codes a network may try in a day before it waits until tomorrow.

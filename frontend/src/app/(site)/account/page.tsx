@@ -1,29 +1,24 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { z } from "zod";
 
 import { RetryButton } from "@/components/layout/retry-button";
 import { LabelledBlock } from "@/components/shared/labelled-block";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { loadAccountData } from "@/features/account/account-data";
 import { Avatar } from "@/features/account/avatar";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
-import { type DeviceLine, DevicesList } from "@/features/account/devices-list";
+import { DevicesList } from "@/features/account/devices-list";
 import { CodesSection } from "@/features/account/codes-section";
-import { type ListLine, ListsSection } from "@/features/account/lists-section";
+import { ListsSection } from "@/features/account/lists-section";
 import { MessageChoices } from "@/features/account/message-choices";
 import { PasswordSection } from "@/features/account/password-section";
 import { SavedSection } from "@/features/account/saved-section";
 import { SizesSection } from "@/features/account/sizes-section";
 import { AddressBook } from "@/features/checkout/address-book";
-import { callAccount, hasSessionCookie } from "@/lib/account-server";
-import { ACCOUNT_MARK, MARK, sizesSchema } from "@/lib/api/account";
-import { loadAccount } from "@/lib/api/account-load";
-import { addressListSchema, orderLineSchema, orderState } from "@/lib/api/checkout";
+import { orderState } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
@@ -66,15 +61,8 @@ function AccountSkeleton() {
 
 /** The account, read fresh on every visit. */
 async function AccountBody() {
-  if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Faccount");
-  const [account, ordersRes, addressesRes, sizesRes] = await Promise.all([
-    loadAccount(),
-    callAccount("GET", "/v1/orders"),
-    callAccount("GET", "/v1/addresses"),
-    callAccount("GET", "/v1/account/sizes"),
-  ]);
-  if (account.state === "signed_out") redirect("/auth/ended?next=%2Faccount");
-  if (account.state === "unavailable") {
+  const data = await loadAccountData();
+  if (!data) {
     return (
       <section className="container-page flex flex-1 flex-col items-center justify-center gap-6 py-24 text-center">
         <h1 className="font-luxe text-4xl text-ink">Your account could not load.</h1>
@@ -83,24 +71,7 @@ async function AccountBody() {
       </section>
     );
   }
-  const { me } = account;
-  const markValue = (await cookies()).get(ACCOUNT_MARK)?.value ?? "";
-  const mark = MARK.test(markValue) ? markValue : "";
-  // This device first, then the most recently used.
-  const devices: DeviceLine[] = [...account.devices]
-    .sort((a, b) => Number(b.current) - Number(a.current) || Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))
-    .map((d) => ({ id: d.id, name: d.name, since: formatInstantDay(d.signed_in_at), lastUsed: formatInstantDay(d.last_seen_at), current: d.current }));
-  const orders = ordersRes.ok ? z.object({ orders: z.array(orderLineSchema) }).safeParse(ordersRes.body) : null;
-  const book = addressesRes.ok ? addressListSchema.safeParse(addressesRes.body) : null;
-  const sizes = sizesRes.ok ? (sizesSchema.safeParse(sizesRes.body).data ?? null) : null;
-  const since = me.signed_up_at ? formatInstantDay(me.signed_up_at) : "";
-  const lists: ListLine[] | null =
-    account.lists?.map((l) => ({
-      id: l.id,
-      href: l.slug ? `/${l.kind === "collection" ? "collections" : "products"}/${l.slug}` : null,
-      name: l.name,
-      joined: formatInstantDay(l.joined_at),
-    })) ?? null;
+  const { me, mark, since, devices, lists, sizes, orders, book, kept } = data;
 
   return (
     <section className="container-page flex-1 py-16 md:py-24">
@@ -124,13 +95,13 @@ async function AccountBody() {
         <LabelledBlock id="messages" title="Message choices">
           <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} />
         </LabelledBlock>
-        {orders?.success ? (
+        {orders ? (
           <LabelledBlock id="orders" title="Your orders">
-            {orders.data.orders.length === 0 ? (
+            {orders.length === 0 ? (
               <p className="text-sm text-muted-foreground">No orders yet.</p>
             ) : (
               <ul className="flex list-none flex-col divide-y divide-border">
-                {orders.data.orders.slice(0, 3).map((o) => (
+                {orders.slice(0, 3).map((o) => (
                   <li key={o.number}>
                     <Link href={`/orders/${o.number}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4 transition-opacity duration-(--duration-base) hover:opacity-70">
                       <span className="flex flex-col gap-1">
@@ -149,22 +120,22 @@ async function AccountBody() {
                 ))}
               </ul>
             )}
-            {orders.data.orders.length > 0 ? (
+            {orders.length > 0 ? (
               <Link href="/account/orders" className={cn(TEXT_BUTTON, "mt-2")}>
-                {orders.data.orders.length > 3 ? `All your orders (${orders.data.orders.length})` : "All your orders"}
+                {orders.length > 3 ? `All your orders (${orders.length})` : "All your orders"}
               </Link>
             ) : null}
           </LabelledBlock>
         ) : null}
-        {orders?.success ? (
+        {orders ? (
           // Your codes (Phase 7e3): read from the orders above, so no other call is made.
           <LabelledBlock id="codes" title="Your codes">
-            <CodesSection orders={orders.data.orders} />
+            <CodesSection orders={orders} kept={kept} />
           </LabelledBlock>
         ) : null}
-        {book?.success ? (
+        {book ? (
           <LabelledBlock id="addresses" title="Addresses">
-            <AddressBook initial={book.data} />
+            <AddressBook initial={book} />
           </LabelledBlock>
         ) : null}
         <LabelledBlock id="saved" title="Saved pieces">

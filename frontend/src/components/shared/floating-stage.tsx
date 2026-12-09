@@ -85,7 +85,7 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
             onPointerUp={(e) => e.pointerType !== "mouse" && end()}
             onPointerCancel={end}
             className={cn(
-              "relative aspect-[4/5] overflow-hidden bg-surface shadow-[0_2px_4px_rgba(0,0,0,0.08),0_40px_60px_-24px_rgba(0,0,0,0.35)]",
+              "relative aspect-[4/5] overflow-hidden bg-surface v2:rounded-card shadow-[0_2px_4px_rgba(0,0,0,0.08),0_40px_60px_-24px_rgba(0,0,0,0.35)]",
               src && "touch-pan-y [@media(pointer:fine)]:cursor-zoom-in",
             )}
           >
@@ -110,7 +110,7 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
         </m.div>
         {/* The reflection: the same photo upside down, fading into the floor, and the soft floor shadow under it. */}
         <div aria-hidden className="pointer-events-none absolute inset-x-[6%] bottom-0 h-[14%] overflow-hidden opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent_85%)] dark:opacity-20">
-          <div className="aspect-[4/5] -scale-y-100 blur-[2px]">
+          <div className="aspect-[4/5] -scale-y-100 overflow-hidden blur-[2px] v2:rounded-card">
             <ProductImage image={{ ...image, alt: "" }} sizes={sizes} className="size-full object-cover" />
           </div>
         </div>

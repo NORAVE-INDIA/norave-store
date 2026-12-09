@@ -411,6 +411,23 @@ func (q *Queries) RemoveExpiredCustomerTokens(ctx context.Context, customerID pg
 	return err
 }
 
+const signupOffers = `-- name: SignupOffers :one
+SELECT commerce.signup_offers($1::uuid, $2::text)::boolean AS agreed
+`
+
+type SignupOffersParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Words      string      `json:"words"`
+}
+
+// A signup form's ticked offers box (commerce.signup_offers, step 15g): true when the yes is new.
+func (q *Queries) SignupOffers(ctx context.Context, arg SignupOffersParams) (bool, error) {
+	row := q.db.QueryRow(ctx, signupOffers, arg.CustomerID, arg.Words)
+	var agreed bool
+	err := row.Scan(&agreed)
+	return agreed, err
+}
+
 const visitKnown = `-- name: VisitKnown :one
 SELECT EXISTS (SELECT 1 FROM analytics.visits WHERE id = $1) AS known
 `

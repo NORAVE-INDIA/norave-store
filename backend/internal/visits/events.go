@@ -43,7 +43,7 @@ var allowed = map[string]map[string]propRule{
 	"shop_view":       {},
 	"load_more":       {"slug": slugProp, "shown": intProp(100000)},
 	"tile_open":       {"slug": slugProp},
-	"filter":          {"slug": slugProp, "size": textProp, "colour": textProp, "available": boolProp},
+	"filter":          {"slug": slugProp, "size": textProp, "colour": textProp, "available": boolProp, "offers": boolProp}, // offers: only pieces on sale (Phase 19e)
 	"sort":            {"slug": slugProp, "sort": textProp},
 	"search":          {"q": textProp, "results": intProp(100000)},
 	"size_pick":       {"slug": slugProp, "size": textProp, "colour": textProp},

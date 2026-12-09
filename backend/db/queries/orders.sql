@@ -54,7 +54,8 @@ SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_pai
        coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on, coalesce(rv.amount_paise, 0)::bigint AS receipt_paise,
        coalesce(fv.number, '')::text AS refund_voucher_number, fv.issued_on AS refund_voucher_on,
        coalesce(fv.amount_paise, 0)::bigint AS refund_voucher_paise,
-       (SELECT c.requested_at FROM commerce.cancel_requests c WHERE c.order_id = o.id AND c.state = 'open') AS cancel_requested_at
+       (SELECT c.requested_at FROM commerce.cancel_requests c WHERE c.order_id = o.id AND c.state = 'open') AS cancel_requested_at,
+       coalesce((SELECT p.method FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'captured' ORDER BY p.captured_at LIMIT 1), '')::text AS pay_method
 FROM commerce.orders o
 LEFT JOIN commerce.vouchers rv ON rv.order_id = o.id AND rv.kind = 'receipt'
 LEFT JOIN commerce.vouchers fv ON fv.order_id = o.id AND fv.kind = 'refund'

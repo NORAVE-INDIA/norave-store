@@ -60,6 +60,9 @@ type Request struct {
 	// Words is what the form showed (its line); BoxWords is the batch box's label and hint (Phase 6a).
 	Words    string `json:"words"`
 	BoxWords string `json:"box_words"`
+	// Offers: a signup form's offers box was ticked; OffersWords are the box's words (step 15g). Only a signup uses it.
+	Offers      bool   `json:"offers"`
+	OffersWords string `json:"offers_words"`
 }
 
 // noWords stands in the choice record when a page (an old copy still open in a browser) sent no words.
@@ -127,6 +130,8 @@ type Tx interface {
 	// they had already said yes to every new batch before this signup. The first bool is true when it
 	// was their first signup.
 	MarkSignup(ctx context.Context, personID, page string) (first, wasYes bool, err error)
+	// AgreeOffers keeps a signup's ticked offers box: the yes to offers and its record, in one step (step 15g).
+	AgreeOffers(ctx context.Context, personID, words string) error
 	// AddJoin returns true when the join is new. toldOK keeps a signed in shopper's yes to being told about this list.
 	AddJoin(ctx context.Context, personID, kind, listID, visitID string, toldOK bool) (bool, error)
 	AddToken(ctx context.Context, personID string, hash []byte, expires time.Time) error
@@ -299,6 +304,12 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 						return err
 					}
 				}
+				// The offers box, under the same rule: never for typed details someone else already gave.
+				if req.Offers {
+					if err := tx.AgreeOffers(ctx, person.ID, wordsOr(req.OffersWords)); err != nil {
+						return err
+					}
+				}
 			}
 		} else {
 			if fresh, err = tx.AddJoin(ctx, person.ID, req.List.Kind, list.ID, visit, account != ""); err != nil {
@@ -355,7 +366,7 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	slog.InfoContext(ctx, "Someone joined a list", "kind", req.List.Kind, "list", req.List.Slug, "already", out.Already, "one_tap", !hasTyped, "account", account != "")
+	slog.InfoContext(ctx, "Someone joined a list", "kind", req.List.Kind, "list", req.List.Slug, "already", out.Already, "one_tap", !hasTyped, "account", account != "", "offers", req.Offers && req.List.Kind == KindSignup)
 	return out, nil
 }
 

@@ -70,6 +70,13 @@ func Decode(payload []byte) (Site, error) {
 	if s.Redirects == nil {
 		s.Redirects = []Redirect{}
 	}
+	// Anything this store does not know, a site published before the switch included, is today's store.
+	if s.Design != DesignTeam && s.Design != DesignEveryone {
+		s.Design = DesignCurrent
+	}
+	if s.Theme.Accent != AccentInk {
+		s.Theme.Accent = AccentRed
+	}
 	if s.Footer.Columns == nil {
 		s.Footer.Columns = []FooterColumn{}
 	}

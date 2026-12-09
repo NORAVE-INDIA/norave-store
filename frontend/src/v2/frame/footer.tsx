@@ -1,0 +1,65 @@
+import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+
+import { InstagramMark, isInstagram } from "@/components/brand/instagram-mark";
+import { Markdown } from "@/components/shared/markdown";
+import type { Site } from "@/lib/api/site";
+import { linkEmails } from "@/lib/markdown";
+import { cn } from "@/lib/utils";
+
+import { LABEL } from "../look";
+
+/**
+ * The new store's footer (Phase 19c, design 5), all from Mission Control: the closing note, the social links as round
+ * chips (Instagram with its glyph) and the link columns. No lockup at the foot (owner, 8 Dec 2026): the header already carries it.
+ */
+export function V2Footer({ site }: { site: Site }) {
+  const { footer } = site;
+  return (
+    <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20">
+      <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
+        <div className="flex flex-col items-start gap-6">
+          {/* The note carries the email and the copyright, so it reads as a quiet line, not a headline (owner, 8 Dec 2026). */}
+          <Markdown text={linkEmails(footer.note).replace(/© /g, "© ")} className="max-w-[40ch] text-sm leading-relaxed text-pretty text-muted-foreground" />
+          {footer.social.length > 0 ? (
+            <ul className="flex list-none flex-wrap gap-2">
+              {footer.social.map((s) => (
+                <li key={s.href}>
+                  <a
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${s.label} (opens in a new tab)`}
+                    className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm text-foreground transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97]"
+                  >
+                    {isInstagram(s.href) ? <InstagramMark className="size-4" /> : null}
+                    {s.label}
+                    <ArrowUpRight aria-hidden strokeWidth={1.5} className="size-3.5 transition-transform duration-200 ease-snap group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+        {footer.columns.length > 0 ? (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
+            {footer.columns.map((col) => (
+              <nav key={col.title} aria-label={col.title}>
+                <p className={cn(LABEL, "mb-3 text-muted-foreground")}>{col.title}</p>
+                <ul className="list-none">
+                  {col.links.map((l, i) => (
+                    <li key={`${i}-${l.href}`}>
+                      <Link href={l.href} className="inline-flex min-h-11 items-center text-sm text-foreground underline-offset-4 hover:underline sm:min-h-9">
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </footer>
+  );
+}

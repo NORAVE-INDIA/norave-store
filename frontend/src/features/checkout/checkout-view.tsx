@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { Markdown } from "@/components/shared/markdown";
-import { SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { NOTE, SOLID_BUTTON, TEXT_BUTTON, V2_LABEL } from "@/components/shared/solid-button";
 import { goSignInAgain, goTo, sendAccount } from "@/features/account/send";
 import { MERGE_FULL_NOTE } from "@/features/bag/bag-provider";
 import {
@@ -16,11 +16,13 @@ import {
 import type { CheckoutWords } from "@/lib/checkout-words";
 import { formatPrice } from "@/lib/format/price";
 
-import { AddressForm, AddressText } from "./address-form";
+import { AddressForm } from "./address-form";
+import { AddressPicker, NotYou, Step } from "./checkout-parts";
 import { OrderBar, OrderCard } from "./order-card";
 import { openRazorpay } from "./pay-window";
 import { minutesAndSeconds, usePayAgain } from "./use-pay-again";
 import { TestWindow } from "./test-window";
+import { useCheckoutSteps } from "./use-checkout-steps";
 
 const NOTHING_CHARGED = "Nothing was charged, so you can try again.";
 
@@ -34,81 +36,6 @@ function firstChoice(list: Address[]): string {
   return (list.find((a) => a.is_default) ?? list[0])?.id ?? "";
 }
 
-/** A numbered step in the editorial setting of the reading pages: a short ink rule, the number and a spaced label. */
-function Step({
-  n,
-  title,
-  aside,
-  children,
-}: {
-  n: number;
-  title: string;
-  aside?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      aria-labelledby={`step-${n}`}
-      className="grid gap-6 border-t border-border pt-8"
-    >
-      <div className="flex items-center justify-between gap-4">
-        <h2
-          id={`step-${n}`}
-          className="tracking-label flex items-center gap-3 text-xs uppercase text-muted-foreground"
-        >
-          <span aria-hidden className="h-px w-7 bg-ink" />
-          <span className="tabular-nums text-foreground">
-            {String(n).padStart(2, "0")}
-          </span>
-          {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/**
- * Asked before signing out from the checkout, so a stray tap never drops the shopper's session. Esc or Keep this email
- * puts things back; signing out leads to sign in and straight back here.
- */
-function NotYou({ email, onStay, onLeave }: { email: string; onStay: () => void; onLeave: () => Promise<void> }) {
-  const [going, setGoing] = useState(false);
-  return (
-    <div
-      role="group"
-      aria-label="Sign out of this email"
-      className="flex flex-col gap-4 border-l-2 border-foreground py-1 pl-4"
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !going) onStay();
-      }}
-    >
-      <p className="text-sm text-pretty text-foreground">
-        Sign out of <span className="break-all">{email}</span> and continue with another email?
-      </p>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <button
-          type="button"
-          autoFocus
-          disabled={going}
-          aria-busy={going}
-          className={`${SOLID_BUTTON} sm:w-auto`}
-          onClick={async () => {
-            setGoing(true);
-            await onLeave();
-          }}
-        >
-          {going ? "Signing out" : "Sign out"}
-        </button>
-        <button type="button" disabled={going} className={TEXT_BUTTON} onClick={onStay}>
-          Keep this email
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Checkout in three steps beside the bag: who is ordering, where it goes, and Pay. The total and every price come
  * from the store; the page only carries the shopper's choice and the payment window's ids, and paid is decided on
@@ -119,11 +46,14 @@ export function CheckoutView({
   brand,
   words,
   mergeFull = false,
+  stepped = false,
 }: {
   summary: Summary;
   brand: string;
   words: CheckoutWords;
   mergeFull?: boolean;
+  /** The new store: one step open at a time (Address, then Pay), the browser Back going to the step before. */
+  stepped?: boolean;
 }) {
   const router = useRouter();
   const [addresses, setAddresses] = useState(summary.addresses);
@@ -145,6 +75,13 @@ export function CheckoutView({
   const onCode = () => reprice(() => router.refresh());
   // One key per address and total: a new choice after a closed window is a new order, never the old one.
   const key = useRef({ value: "", for: "" });
+  // When the address form closes, the focus goes to the chosen address, so it is never lost on the page.
+  const backToPicker = useRef(false);
+  useEffect(() => {
+    if (editing !== null || !backToPicker.current) return;
+    backToPicker.current = false;
+    document.querySelector<HTMLInputElement>('input[name="address"]:checked')?.focus();
+  }, [editing]);
   const { left: waitLeft, waitFor } = usePayAgain();
   const stateName = (code: string) =>
     summary.states.find((s) => s.code === code)?.name ?? "";
@@ -153,6 +90,11 @@ export function CheckoutView({
     editing && editing !== "new"
       ? addresses.find((a) => a.id === editing)
       : undefined;
+
+  // One step at a time (stepped only). Checkout needs a sign in, so You is always done and Address opens first.
+  const ready = chosen !== "" && editing === null;
+  const busy = pending || choosing || test !== null;
+  const { showAddress, showPay, stage, goOn, goBack } = useCheckoutSteps({ stepped, ready, busy, say: setProblem });
 
   const finished = (number: string) =>
     goTo(`/orders/${encodeURIComponent(number)}?placed=1`);
@@ -263,9 +205,10 @@ export function CheckoutView({
 
   const steps = [
     { title: "You", done: true },
-    { title: "Delivery", done: chosen !== "" && editing === null },
+    { title: stepped ? "Address" : "Delivery", done: stepped ? stage === "pay" : ready },
     { title: "Pay", done: false },
   ];
+  const chosenAddress = addresses.find((a) => a.id === chosen);
   const payButton = (
     <button
       type="button"
@@ -275,6 +218,11 @@ export function CheckoutView({
       className={SOLID_BUTTON}
     >
       {pending ? "Opening payment" : `Pay ${formatPrice(plan.total_paise)}`}
+    </button>
+  );
+  const continueButton = (
+    <button type="button" onClick={goOn} disabled={editing !== null} className={SOLID_BUTTON}>
+      Continue
     </button>
   );
 
@@ -288,38 +236,37 @@ export function CheckoutView({
               text={words.lede}
               className="max-w-md font-display text-lg leading-relaxed text-pretty italic text-muted-foreground"
             />
-            <ol className="tracking-label flex flex-wrap gap-x-7 gap-y-2 text-xs uppercase">
-              {steps.map((st, i) => (
-                <li
-                  key={st.title}
-                  aria-current={
-                    !st.done && (i === 0 || steps[i - 1].done)
-                      ? "step"
-                      : undefined
-                  }
-                  className={
-                    st.done || (i > 0 && steps[i - 1].done)
-                      ? "text-foreground"
-                      : "text-muted-foreground"
-                  }
-                >
-                  <span className="mr-2 tabular-nums">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  {st.title}
-                </li>
-              ))}
+            <ol className={`tracking-label flex flex-wrap gap-x-7 gap-y-2 text-xs uppercase v2:gap-x-2 ${V2_LABEL}`}>
+              {steps.map((st, i) => {
+                const now = !st.done && (i === 0 || steps[i - 1].done);
+                return (
+                  <li
+                    key={st.title}
+                    aria-current={now ? "step" : undefined}
+                    className={`${
+                      st.done || (i > 0 && steps[i - 1].done)
+                        ? "text-foreground"
+                        : "text-muted-foreground"
+                    } v2:rounded-full v2:border v2:px-3 v2:py-1.5 ${now ? "v2:border-foreground" : "v2:border-border"}`}
+                  >
+                    <span className="mr-2 tabular-nums">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    {st.title}
+                  </li>
+                );
+              })}
             </ol>
           </div>
           {mergeFull ? (
             <p
               role="status"
-              className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground"
+              className={`${NOTE} text-sm text-pretty text-foreground`}
             >
               {MERGE_FULL_NOTE}
             </p>
           ) : null}
-          <Step n={1} title="You">
+          <Step n={1} title="You" closed={stepped}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
               <p className="break-words text-base text-foreground">
                 {summary.email}
@@ -344,15 +291,34 @@ export function CheckoutView({
                   goTo("/sign-in?next=%2Fcheckout");
                 }}
               />
-            ) : (
+            ) : stepped ? null : (
               <p className="text-sm text-muted-foreground">
                 We send the order and its updates to this email.
               </p>
             )}
           </Step>
 
-          <Step n={2} title="Delivery">
-            {editing ? (
+          <Step
+            n={2}
+            title={stepped ? "Address" : "Delivery"}
+            closed={!showAddress}
+            focusable={stepped}
+            aside={
+              showAddress ? null : (
+                <button type="button" className={TEXT_BUTTON} aria-label="Change the address" disabled={busy} onClick={goBack}>
+                  Change
+                </button>
+              )
+            }
+          >
+            {!showAddress ? (
+              chosenAddress ? (
+                <p className="text-sm text-pretty text-muted-foreground">
+                  <span className="text-foreground">{chosenAddress.full_name}</span>,{" "}
+                  {chosenAddress.city} {chosenAddress.pincode}
+                </p>
+              ) : null
+            ) : editing ? (
               <AddressForm
                 key={editing}
                 states={summary.states}
@@ -360,133 +326,129 @@ export function CheckoutView({
                 next="/checkout"
                 saveLabel="Deliver here"
                 onCancel={
-                  addresses.length > 0 ? () => setEditing(null) : undefined
+                  addresses.length > 0
+                    ? () => {
+                        backToPicker.current = true;
+                        setEditing(null);
+                      }
+                    : undefined
                 }
                 onSaved={(list) => {
                   setAddresses(list.addresses);
                   setChosen(list.saved ?? firstChoice(list.addresses));
                   // A changed address, even under the same id, is a new order.
                   key.current = { value: "", for: "" };
+                  backToPicker.current = true;
                   setEditing(null);
+                  if (stepped) setProblem("");
                 }}
               />
             ) : (
-              <>
-                <fieldset className="flex flex-col gap-3">
-                  <legend className="sr-only">Deliver to</legend>
-                  {addresses.map((a) => (
-                    <label
-                      key={a.id}
-                      className="flex cursor-pointer items-start gap-4 border border-border p-4 transition-colors duration-(--duration-base) has-checked:border-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
-                    >
-                      <input
-                        type="radio"
-                        name="address"
-                        value={a.id}
-                        checked={chosen === a.id}
-                        onChange={() => setChosen(a.id)}
-                        className="mt-1 size-5 shrink-0 accent-foreground"
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col gap-2">
-                        <AddressText
-                          a={a}
-                          stateName={stateName(a.state_code)}
-                        />
-                        <button
-                          type="button"
-                          className={`${TEXT_BUTTON} self-start`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setEditing(a.id);
-                          }}
-                        >
-                          Change
-                        </button>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-                <button
-                  type="button"
-                  className={`${TEXT_BUTTON} justify-self-start`}
-                  onClick={() => setEditing("new")}
-                >
-                  Add a new address
-                </button>
-              </>
+              <AddressPicker
+                addresses={addresses}
+                chosen={chosen}
+                stateName={stateName}
+                onChoose={(id) => {
+                  setChosen(id);
+                  // The new store's problem line sits under the addresses, so a choice answers it.
+                  if (stepped) setProblem("");
+                }}
+                onEdit={setEditing}
+              />
             )}
-            <p className="text-sm text-muted-foreground">
-              Delivery is complimentary, to your door.
-            </p>
+            {showAddress ? (
+              <p className="text-sm text-muted-foreground">
+                Delivery is complimentary, to your door.
+              </p>
+            ) : null}
+            {stepped && showAddress ? (
+              <>
+                {problem ? (
+                  <p role="alert" className={`${NOTE} text-sm text-pretty text-foreground`}>
+                    {problem}
+                  </p>
+                ) : null}
+                <div className="hidden flex-col md:flex">{continueButton}</div>
+              </>
+            ) : null}
           </Step>
 
           <Step
             n={3}
             title="Pay"
+            closed={!showPay}
+            focusable={stepped}
             aside={
               summary.test ? (
-                <span className="shrink-0 whitespace-nowrap border border-foreground px-2.5 py-1 text-xs tracking-label uppercase text-foreground">
+                <span className={`shrink-0 whitespace-nowrap border border-foreground px-2.5 py-1 text-xs tracking-label uppercase text-foreground v2:rounded-full v2:border-border-strong ${V2_LABEL}`}>
                   Test payment
                 </span>
               ) : null
             }
           >
-            <p className="flex items-baseline justify-between text-base text-foreground">
-              <span>Total</span>
-              <span className="font-display text-4xl tabular-nums">
-                {formatPrice(plan.total_paise)}
-              </span>
-            </p>
-            {waitLeft > 0 ? (
-              <p
-                role="status"
-                className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground"
-              >
-                You have checkouts still open. You can pay again in{" "}
-                <span aria-live="off" className="tabular-nums">
-                  {minutesAndSeconds(waitLeft)}
-                </span>
-                .
-              </p>
-            ) : null}
-            {problem ? (
-              <p
-                role="alert"
-                className="border-l-2 border-foreground py-1 pl-4 text-sm text-pretty text-foreground"
-              >
-                {problem}
-              </p>
-            ) : null}
-            <div className="hidden flex-col gap-3 md:flex">
-              {payButton}
-              <p className="text-center text-sm text-muted-foreground">
-                {words.pay_line}
-              </p>
-            </div>
-            {editing !== null && addresses.length > 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Save or cancel the address first.
-              </p>
-            ) : null}
-            <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 xl:grid-cols-3">
-              {([1, 2, 3] as const).map((n) => (
-                <li
-                  key={n}
-                  className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground"
-                >
-                  <p className="mb-1 font-medium text-foreground">
-                    {words[`note${n}_title`]}
+            {showPay ? (
+              <>
+                {/* The new store shows the total once: on the Pay button, in the order card and, on a phone, in the bar. */}
+                {stepped ? null : (
+                  <p className="flex items-baseline justify-between text-base text-foreground">
+                    <span>Total</span>
+                    <span className="font-display text-4xl tabular-nums">
+                      {formatPrice(plan.total_paise)}
+                    </span>
                   </p>
-                  <Markdown text={words[`note${n}_line`]} />
-                </li>
-              ))}
-            </ul>
+                )}
+                {waitLeft > 0 ? (
+                  <p
+                    role="status"
+                    className={`${NOTE} text-sm text-pretty text-foreground`}
+                  >
+                    You have checkouts still open. You can pay again in{" "}
+                    <span aria-live="off" className="tabular-nums">
+                      {minutesAndSeconds(waitLeft)}
+                    </span>
+                    .
+                  </p>
+                ) : null}
+                {problem ? (
+                  <p
+                    role="alert"
+                    className={`${NOTE} text-sm text-pretty text-foreground`}
+                  >
+                    {problem}
+                  </p>
+                ) : null}
+                <div className="hidden flex-col gap-3 md:flex">
+                  {payButton}
+                  <p className="text-center text-sm text-muted-foreground">
+                    {words.pay_line}
+                  </p>
+                </div>
+                {editing !== null && addresses.length > 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Save or cancel the address first.
+                  </p>
+                ) : null}
+                <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 xl:grid-cols-3">
+                  {([1, 2, 3] as const).map((n) => (
+                    <li
+                      key={n}
+                      className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground"
+                    >
+                      <p className="mb-1 font-medium text-foreground">
+                        {words[`note${n}_title`]}
+                      </p>
+                      <Markdown text={words[`note${n}_line`]} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </Step>
         </div>
 
         <aside
           aria-labelledby="summary-title"
-          className="hidden md:sticky md:top-28 md:block md:self-start"
+          className="hidden md:sticky md:top-28 md:block md:self-start v2:md:top-32"
         >
           <OrderCard
             plan={plan}
@@ -496,7 +458,7 @@ export function CheckoutView({
           />
         </aside>
 
-        {/* On a phone Pay stays at the bottom of the screen, with the total beside it, so it is never far away. */}
+        {/* On a phone Pay (or Continue, a step before) stays at the bottom of the screen with the total, never far away. */}
         <div data-pay-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
           <p className="mb-2 flex items-baseline justify-between text-sm text-muted-foreground">
             <span>Total</span>
@@ -504,9 +466,11 @@ export function CheckoutView({
               {formatPrice(plan.total_paise)}
             </span>
           </p>
-          {payButton}
-          {editing !== null && addresses.length > 0 ? (
-            <p className="mt-2 text-center text-sm text-muted-foreground">Save or cancel the address first.</p>
+          {showPay ? payButton : continueButton}
+          {editing !== null && (addresses.length > 0 || stepped) ? (
+            <p className="mt-2 text-center text-sm text-muted-foreground">
+              {addresses.length > 0 ? "Save or cancel the address first." : "Fill in the address, then tap Deliver here."}
+            </p>
           ) : null}
         </div>
 

@@ -23,12 +23,14 @@ type Site struct {
 	Fonts        Fonts         `json:"fonts"`
 	Theme        Theme         `json:"theme"`
 	Mode         Mode          `json:"mode"`
+	Design       string        `json:"design"`
 	Redirects    []Redirect    `json:"redirects"`
 	Home         Home          `json:"home"`
 	SEO          SEO           `json:"seo"`
 	Notice       Notice        `json:"notice"`
 	Notify       Notify        `json:"notify"`
 	Checkout     Checkout      `json:"checkout"`
+	Frame        Frame         `json:"frame"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -57,6 +59,28 @@ type Notify struct {
 	Button string `json:"button"`
 	Line   string `json:"line"`
 	Done   string `json:"done"`
+}
+
+// Frame is the words of the new store's frame (Phase 19c), read only by the new store: the spoken names of the
+// dock's Home, Offers and bag buttons, the search button's spoken name (dock and header) and the search bar's
+// placeholder, the home page's three promise lines (19d) and the product page's Delivery and returns lines and the
+// label before its links (19f2). Empty strings when Mission Control has not published them, and the website then
+// uses its own words.
+type Frame struct {
+	DockHome          string `json:"dock_home"`
+	DockOffers        string `json:"dock_offers"`
+	DockBag           string `json:"dock_bag"`
+	SearchLabel       string `json:"search_label"`
+	SearchPlaceholder string `json:"search_placeholder"`
+	Promise1          string `json:"promise_1"`
+	Promise2          string `json:"promise_2"`
+	Promise3          string `json:"promise_3"`
+	Delivery1         string `json:"delivery_1"`
+	Delivery2         string `json:"delivery_2"`
+	Delivery3         string `json:"delivery_3"`
+	Delivery4         string `json:"delivery_4"`
+	DeliveryRead      string `json:"delivery_read"`
+	CodeArrived       string `json:"code_arrived"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
@@ -99,6 +123,14 @@ type Mode struct {
 	Body  string `json:"body"`
 }
 
+// The store design switch (Phase 19a): which screens shoppers see. DesignTeam shows the new store only on devices
+// marked as team (the website's proxy checks the mark); DesignEveryone shows it to all.
+const (
+	DesignCurrent  = "current"
+	DesignTeam     = "team"
+	DesignEveryone = "everyone"
+)
+
 // Redirect sends an old store address on to a new one. From is lower case with no trailing slash, as Mission
 // Control saves it.
 type Redirect struct {
@@ -117,7 +149,15 @@ type Fonts struct {
 // src/lib/greys.ts). Empty or unknown keys mean today's neutral greys.
 type Theme struct {
 	Greys string `json:"greys"`
+	// Accent is the new store's highlight (Phase 19b): AccentRed, or AccentInk for the ink itself.
+	Accent string `json:"accent"`
 }
+
+// The new store's highlight choices. Anything else, an old site included, is red (owner, 8 Dec 2026).
+const (
+	AccentRed = "red"
+	AccentInk = "ink"
+)
 
 // Grievance is the grievance officer: who handles complaints, their role and how to reach them.
 type Grievance struct {

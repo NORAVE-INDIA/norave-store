@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDay, formatInstantDay } from "./date";
+import { formatDay, formatInstantDay, formatShortDay } from "./date";
 
 describe("formatDay", () => {
   it("writes a day in words", () => {
@@ -23,5 +23,15 @@ describe("formatInstantDay", () => {
   it("is empty for anything that is not a time", () => {
     expect(formatInstantDay("")).toBe("");
     expect(formatInstantDay("soon")).toBe("");
+  });
+});
+
+describe("formatShortDay", () => {
+  it("writes the weekday, the day and the month", () => {
+    expect(formatShortDay("2026-11-25")).toBe("Wed 25 Nov");
+    expect(formatShortDay("2026-12-02")).toBe("Wed 2 Dec");
+  });
+  it("leaves anything else as it was", () => {
+    expect(formatShortDay("2026-13-02")).toBe("2026-13-02");
   });
 });

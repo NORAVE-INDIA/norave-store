@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -107,7 +108,44 @@ func (s *Service) collections(ctx context.Context) (CollectionsResponse, error) 
 			Cover: buildLookImage(s.mediaBase, str(r.CoverAlt), num(r.CoverWidth), num(r.CoverHeight), r.CoverVariants),
 		})
 	}
+	s.lendCovers(ctx, rows, out.Collections)
 	return out, nil
+}
+
+// lendCovers gives a collection with no cover of its own the photo of its first piece, in the owner's order, so the
+// round category photos and the collection tiles always have a picture (Phase 19e). Best effort: a failure leaves
+// the cover empty, as before, rather than taking the list down.
+// shortcut: one member query per collection without a cover, fine for a dozen collections; past that, one SQL query.
+func (s *Service) lendCovers(ctx context.Context, rows []dbq.ListCollectionsRow, out []CollectionSummary) {
+	first := map[int]pgtype.UUID{} // index in out, first piece
+	var ids []pgtype.UUID
+	for i, r := range rows {
+		if out[i].Cover != nil {
+			continue
+		}
+		members, err := s.store.ListCollectionProducts(ctx, r.ID)
+		if err != nil {
+			slog.WarnContext(ctx, "collection cover from its first piece could not load", "collection", str(r.Slug), "err", err)
+			return
+		}
+		if len(members) > 0 {
+			first[i] = members[0].ID
+			ids = append(ids, members[0].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	_, images, err := s.load(ctx, ids)
+	if err != nil {
+		slog.WarnContext(ctx, "collection covers from their first pieces could not load", "err", err)
+		return
+	}
+	for i, id := range first {
+		if imgs := images[id]; len(imgs) > 0 {
+			out[i].Cover = &imgs[0]
+		}
+	}
 }
 
 // Collection returns one page of a collection after the filters and the sort, from the cache when it can.

@@ -112,6 +112,7 @@ type CatalogPublicDiscountCodesV1 struct {
 	StartsAt       pgtype.Timestamptz `json:"starts_at"`
 	EndsAt         pgtype.Timestamptz `json:"ends_at"`
 	FirstOrderOnly *bool              `json:"first_order_only"`
+	ForCustomerID  pgtype.UUID        `json:"for_customer_id"`
 }
 
 type CatalogPublicLooksV1 struct {
@@ -303,6 +304,8 @@ type CommerceCampaignEmail struct {
 	SendAfter   pgtype.Timestamptz `json:"send_after"`
 	CalledOffAt pgtype.Timestamptz `json:"called_off_at"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ImageKey    string             `json:"image_key"`
+	ImageAlt    string             `json:"image_alt"`
 }
 
 type CommerceCancelRequest struct {

@@ -12,6 +12,9 @@ const notFound = vi.fn(() => {
 });
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 
+import { contentPage } from "@/features/pages/content-page";
+import { V2_DRAW } from "@/v2/sections/draw";
+
 import ContentPage, { generateMetadata } from "./page";
 
 const props = (slug: string) => ({ params: Promise.resolve({ slug }) }) as never;
@@ -95,5 +98,16 @@ describe("content page", () => {
       expect.objectContaining({ name: "Our story", item: "https://shop.example/pages/our-story" }),
     ]);
     expect(list.props.sections).toBe(page.sections);
+  });
+  it("keeps today's look and the trending rail in today's store; the new one draws its own sections without the rail", async () => {
+    const rail = { id: "r", type: "trending" };
+    loadPage.mockResolvedValue({ state: "ready", page: { ...page, sections: [...page.sections, rail] } });
+    const listOf = (out: unknown) => (out as { props: { children: { props: { sections: unknown[]; draw?: unknown } }[] } }).props.children[2].props;
+    const today = listOf(await contentPage("our-story", "today"));
+    expect(today.sections).toContainEqual(rail);
+    expect(today.draw).toBeUndefined();
+    const v2 = listOf(await contentPage("our-story", "v2"));
+    expect(v2.sections).toEqual(page.sections);
+    expect(v2.draw).toBe(V2_DRAW);
   });
 });

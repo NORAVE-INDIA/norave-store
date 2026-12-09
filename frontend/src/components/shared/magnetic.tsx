@@ -12,14 +12,14 @@ const PULL = 6;
  * Critically damped (no bounce). Nothing on touch screens, and still for people who ask for less motion.
  */
 export function Magnetic({ children, className }: { children: React.ReactNode; className?: string }) {
+  // Read only when the pointer moves, so the page always matches what the server sent.
   const still = useReducedMotion() ?? false;
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const sx = useSpring(x, { stiffness: 260, damping: 30, mass: 0.5 });
   const sy = useSpring(y, { stiffness: 260, damping: 30, mass: 0.5 });
-  if (still) return <span className={cn("inline-flex", className)}>{children}</span>;
   const lean = (e: React.PointerEvent<HTMLSpanElement>) => {
-    if (e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse" || still) return;
     const box = e.currentTarget.getBoundingClientRect();
     const dx = (e.clientX - (box.left + box.width / 2)) / (box.width / 2);
     const dy = (e.clientY - (box.top + box.height / 2)) / (box.height / 2);

@@ -59,6 +59,18 @@ describe("the bag", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  it("keeps the new store's bag button in place with no bag, and it opens the empty bag", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(
+      <BagProvider>
+        <BagButton v2 />
+        <BagDrawer v2 />
+      </BagProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Bag, 0 pieces" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("asks for a size first", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<Page variant={null} />);
@@ -254,7 +266,8 @@ describe("a redeem code in the bag", () => {
     await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Please type the code first.");
     expect(f).toHaveBeenCalledTimes(1);
-    await userEvent.type(screen.getByLabelText("Code"), "nope1234{Enter}");
+    // A space typed in the code never lands, so "nope 1234" is sent as one word.
+    await userEvent.type(screen.getByLabelText("Code"), "nope 1234{Enter}");
     expect(f).toHaveBeenLastCalledWith("/api/bag/code", expect.objectContaining({ method: "POST", body: JSON.stringify({ code: "nope1234" }) }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That code does not work.");
     expect(screen.getByLabelText("Code")).toHaveValue("nope1234");

@@ -33,6 +33,12 @@ describe("ParcelProgress", () => {
     expect(screen.queryByText(/Expected by/)).not.toBeInTheDocument();
   });
 
+  it("a parcel the courier delivered shows no expected day while the order waits to be marked delivered", () => {
+    render(<ParcelProgress parcel={{ ...parcel, step: "delivered" }} delivered={false} />);
+    expect(screen.getAllByRole("listitem")[3]).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByText(/Expected by/)).not.toBeInTheDocument();
+  });
+
   it("a delay says we are looking into it, without an expected day", () => {
     render(<ParcelProgress parcel={{ ...parcel, step: "attention" }} delivered={false} />);
     expect(screen.getByText(/met a delay/)).toBeInTheDocument();

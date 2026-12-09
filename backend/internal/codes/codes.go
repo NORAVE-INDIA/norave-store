@@ -29,6 +29,8 @@ type Code struct {
 	StartsAt       *time.Time
 	EndsAt         *time.Time
 	FirstOrderOnly bool
+	// ForCustomer is the one shopper the code is kept for (Mission Control, 9 Dec 2026); "" for everyone.
+	ForCustomer string
 }
 
 // Piece is a bag line as a code sees it: today's price for one, and how many.
@@ -140,6 +142,7 @@ const (
 	WordsUsedUp    = "This code has been used up."
 	WordsYoursUsed = "You have already used this code."
 	WordsFirstOnly = "This code is for a first order."
+	WordsNotYours  = "This code is kept for another account."
 )
 
 // MinimumWords is the refusal for a bag below the code's minimum, with the amount.

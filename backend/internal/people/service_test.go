@@ -29,6 +29,7 @@ type fakeStore struct {
 	yesBefore map[string]bool   // people who had said yes to every new batch before a signup
 	toldOK    []string          // joins kept with a signed in shopper's yes to that list
 	signups   map[string]string // person id -> page
+	offers    []string          // person id and words of each ticked offers box
 }
 
 func newFake() *fakeStore {
@@ -90,6 +91,10 @@ func (f *fakeStore) MarkSignup(_ context.Context, person, page string) (bool, bo
 	}
 	f.signups[person] = page
 	return true, f.yesBefore[person], nil
+}
+func (f *fakeStore) AgreeOffers(_ context.Context, person, words string) error {
+	f.offers = append(f.offers, person+":"+words)
+	return nil
 }
 func (f *fakeStore) AddPerson(_ context.Context, c Contact, _ string) (Person, bool, error) {
 	p := Person{ID: "u" + c.Value}
@@ -457,5 +462,35 @@ func TestSignupForEveryBatch(t *testing.T) {
 		if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, page}, Contact: "9000000009"}); !errors.Is(err, ErrListNotFound) {
 			t.Errorf("page %q = %v", page, err)
 		}
+	}
+}
+
+// Step 15g: a ticked offers box on a signup says yes to offers for the same people a signup counts, never for typed
+// details someone already gave, and never from a product's Notify me.
+func TestSignupOffersBox(t *testing.T) {
+	f := newFake()
+	svc := &Service{Store: f}
+	ctx := context.Background()
+	res, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Contact: "new@example.com", Offers: true, OffersWords: "Also send me offers"})
+	if err != nil || len(f.offers) != 1 || f.offers[0] != "unew@example.com:Also send me offers" {
+		t.Fatalf("new person: %v, offers %q", err, f.offers)
+	}
+	// Left unticked: no yes.
+	f.offers = nil
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Contact: "other@example.com"}); err != nil || len(f.offers) != 0 {
+		t.Errorf("unticked: %v, offers %q", err, f.offers)
+	}
+	// Someone typing a known email cannot say yes for its owner.
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Contact: "new@example.com", Offers: true}); err != nil || len(f.offers) != 0 {
+		t.Errorf("known typed contact: %v, offers %q", err, f.offers)
+	}
+	// This browser's own token may; a page that sent no words is recorded saying so.
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindSignup, "about"}, Token: res.Token, Offers: true}); err != nil || len(f.offers) != 1 || f.offers[0] != "unew@example.com:"+noWords {
+		t.Errorf("token: %v, offers %q", err, f.offers)
+	}
+	// A product's Notify me ignores the box.
+	f.offers = nil
+	if _, err := svc.Join(ctx, Request{List: ListRef{KindProduct, "open"}, Contact: "third@example.com", Offers: true}); err != nil || len(f.offers) != 0 {
+		t.Errorf("product join: %v, offers %q", err, f.offers)
 	}
 }

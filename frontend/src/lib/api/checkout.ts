@@ -122,6 +122,8 @@ export type OrderLine = z.infer<typeof orderLineSchema>;
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
   delivery_paise: z.number(),
+  // How it was paid, as the payment engine names it (upi, card, netbanking...); only its owner is told.
+  payment_method: z.string().default(""),
   lines: z.array(
     z.object({
       name: z.string(),

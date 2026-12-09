@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
+import { V2_OUTLINE } from "@/components/shared/solid-button";
 import { COOKIE } from "@/lib/analytics/ids";
 
 export const metadata: Metadata = { title: "This device", robots: { index: false, follow: false }, openGraph: null, twitter: null };
+
+// The answer depends on this visit's link and cookie, so it never opens as an instant shell (Next asks pages like this to say so).
+export const instant = false;
 
 /** What the page says: the link failed, this device is left out, or it was opened here with no link at all. */
 const WORDS = {
@@ -25,7 +29,7 @@ export default async function TeamDevicePage({ searchParams }: PageProps<"/team-
       <p className="max-w-md text-pretty text-muted-foreground">{words.line}</p>
       <Link
         href="/"
-        className="tracking-label mt-4 inline-flex min-h-12 items-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98]"
+        className={`tracking-label mt-4 inline-flex min-h-12 items-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] ${V2_OUTLINE}`}
       >
         Back to the home page
       </Link>

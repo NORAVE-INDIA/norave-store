@@ -1,7 +1,7 @@
 -- Redeem codes on the store (Phase 7, step 7b1). Codes are Mission Control's; their uses are this store's orders.
 
 -- name: CodeByText :one
-SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only
+SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only, for_customer_id
 FROM catalog_public.discount_codes_v1
 WHERE code = sqlc.arg(code)::text;
 
@@ -39,7 +39,7 @@ SELECT code_id, COALESCE(code, '')::text AS code, customer_id FROM commerce.orde
 
 -- name: CodeByID :one
 -- The code an order was made with, if it is still on: its limits are checked again when the order is paid.
-SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only
+SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only, for_customer_id
 FROM catalog_public.discount_codes_v1
 WHERE id = sqlc.arg(id)::uuid;
 
@@ -62,3 +62,20 @@ FROM catalog_public.products_v1 p
 JOIN catalog_public.variants_v2 v ON v.product_id = p.id
 WHERE p.slug = sqlc.arg(slug)::text
 LIMIT 60;
+
+-- name: CodesKeptFor :many
+-- Codes Mission Control keeps for this shopper alone, on, not ended and still theirs to use (the paid uses CodeUses
+-- counts, and first order only once they have ordered, as OrderedBefore), the soonest to end first; Your codes lists them.
+SELECT c.code::text AS code, c.kind::text AS kind, c.value::int AS value, c.min_order_paise::bigint AS min_order_paise,
+       c.starts_at, c.ends_at
+FROM catalog_public.discount_codes_v1 c
+CROSS JOIN LATERAL (
+  SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS total,
+         count(*) FILTER (WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS mine
+  FROM commerce.orders o WHERE o.code_id = c.id) u
+WHERE c.for_customer_id = sqlc.arg(customer_id)::uuid AND (c.ends_at IS NULL OR c.ends_at > now())
+  AND u.mine < c.max_per_person AND (c.max_uses IS NULL OR u.total < c.max_uses)
+  AND NOT (c.first_order_only AND EXISTS (SELECT 1 FROM commerce.orders o
+           WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.status NOT IN ('pending_payment', 'cancelled')))
+ORDER BY c.ends_at NULLS LAST, c.code
+LIMIT 20;

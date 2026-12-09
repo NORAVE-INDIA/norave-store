@@ -12,7 +12,7 @@ import (
 )
 
 const codeByID = `-- name: CodeByID :one
-SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only
+SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only, for_customer_id
 FROM catalog_public.discount_codes_v1
 WHERE id = $1::uuid
 `
@@ -29,6 +29,7 @@ type CodeByIDRow struct {
 	StartsAt       pgtype.Timestamptz `json:"starts_at"`
 	EndsAt         pgtype.Timestamptz `json:"ends_at"`
 	FirstOrderOnly *bool              `json:"first_order_only"`
+	ForCustomerID  pgtype.UUID        `json:"for_customer_id"`
 }
 
 // The code an order was made with, if it is still on: its limits are checked again when the order is paid.
@@ -47,13 +48,14 @@ func (q *Queries) CodeByID(ctx context.Context, id pgtype.UUID) (CodeByIDRow, er
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.FirstOrderOnly,
+		&i.ForCustomerID,
 	)
 	return i, err
 }
 
 const codeByText = `-- name: CodeByText :one
 
-SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only
+SELECT id::text AS id, code, kind, value, applies_to, min_order_paise, max_uses, max_per_person, starts_at, ends_at, first_order_only, for_customer_id
 FROM catalog_public.discount_codes_v1
 WHERE code = $1::text
 `
@@ -70,6 +72,7 @@ type CodeByTextRow struct {
 	StartsAt       pgtype.Timestamptz `json:"starts_at"`
 	EndsAt         pgtype.Timestamptz `json:"ends_at"`
 	FirstOrderOnly *bool              `json:"first_order_only"`
+	ForCustomerID  pgtype.UUID        `json:"for_customer_id"`
 }
 
 // Redeem codes on the store (Phase 7, step 7b1). Codes are Mission Control's; their uses are this store's orders.
@@ -88,6 +91,7 @@ func (q *Queries) CodeByText(ctx context.Context, code string) (CodeByTextRow, e
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.FirstOrderOnly,
+		&i.ForCustomerID,
 	)
 	return i, err
 }
@@ -160,6 +164,60 @@ func (q *Queries) CodeUses(ctx context.Context, arg CodeUsesParams) (CodeUsesRow
 	var i CodeUsesRow
 	err := row.Scan(&i.Total, &i.Mine)
 	return i, err
+}
+
+const codesKeptFor = `-- name: CodesKeptFor :many
+SELECT c.code::text AS code, c.kind::text AS kind, c.value::int AS value, c.min_order_paise::bigint AS min_order_paise,
+       c.starts_at, c.ends_at
+FROM catalog_public.discount_codes_v1 c
+CROSS JOIN LATERAL (
+  SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS total,
+         count(*) FILTER (WHERE o.customer_id = $1::uuid AND o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS mine
+  FROM commerce.orders o WHERE o.code_id = c.id) u
+WHERE c.for_customer_id = $1::uuid AND (c.ends_at IS NULL OR c.ends_at > now())
+  AND u.mine < c.max_per_person AND (c.max_uses IS NULL OR u.total < c.max_uses)
+  AND NOT (c.first_order_only AND EXISTS (SELECT 1 FROM commerce.orders o
+           WHERE o.customer_id = $1::uuid AND o.status NOT IN ('pending_payment', 'cancelled')))
+ORDER BY c.ends_at NULLS LAST, c.code
+LIMIT 20
+`
+
+type CodesKeptForRow struct {
+	Code          string             `json:"code"`
+	Kind          string             `json:"kind"`
+	Value         int32              `json:"value"`
+	MinOrderPaise int64              `json:"min_order_paise"`
+	StartsAt      pgtype.Timestamptz `json:"starts_at"`
+	EndsAt        pgtype.Timestamptz `json:"ends_at"`
+}
+
+// Codes Mission Control keeps for this shopper alone, on, not ended and still theirs to use (the paid uses CodeUses
+// counts, and first order only once they have ordered, as OrderedBefore), the soonest to end first; Your codes lists them.
+func (q *Queries) CodesKeptFor(ctx context.Context, customerID pgtype.UUID) ([]CodesKeptForRow, error) {
+	rows, err := q.db.Query(ctx, codesKeptFor, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CodesKeptForRow{}
+	for rows.Next() {
+		var i CodesKeptForRow
+		if err := rows.Scan(
+			&i.Code,
+			&i.Kind,
+			&i.Value,
+			&i.MinOrderPaise,
+			&i.StartsAt,
+			&i.EndsAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const giveBackCodeTry = `-- name: GiveBackCodeTry :exec

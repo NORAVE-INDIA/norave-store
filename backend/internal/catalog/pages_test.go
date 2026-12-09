@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -42,7 +43,10 @@ func (fakeStore) GetCollectionBySlug(_ context.Context, slug *string) (dbq.GetCo
 		SeoTitle: sp("Western wear"), SeoDescription: sp("All of it.")}, nil
 }
 
-func (fakeStore) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
+func (fakeStore) ListCollectionProducts(_ context.Context, id pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
+	if id == uid(21) {
+		return nil, nil // "empty" holds no products
+	}
 	return []dbq.ListCollectionProductsRow{{ID: uid(2), Slug: sp("beta"), Name: sp("Beta")}, {ID: uid(1), Slug: sp("alpha"), Name: sp("Alpha")}}, nil
 }
 
@@ -120,10 +124,14 @@ func (richStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.Cata
 	v := func(pid pgtype.UUID, size, colour string, price int64, avail int32) dbq.CatalogPublicVariantsV2 {
 		return dbq.CatalogPublicVariantsV2{ID: uid(99), ProductID: pid, Sku: sp("S"), Size: sp(size), Colour: sp(colour), PricePaise: &price, Available: &avail, LowStockThreshold: ip(1)}
 	}
+	// Charlie is on sale (MRP above its price); Alpha's MRP equals its price, which is no offer.
+	alpha, charlie := v(uid(12), "36", "black", 20000, 0), v(uid(13), "30", "tan", 20000, 5)
+	same, higher := int64(20000), int64(25000)
+	alpha.MrpPaise, charlie.MrpPaise = &same, &higher
 	return []dbq.CatalogPublicVariantsV2{
 		v(uid(11), "32", "black", 30000, 5), v(uid(11), "34", "tan", 30000, 0),
-		v(uid(12), "36", "black", 20000, 0),
-		v(uid(13), "30", "tan", 20000, 5),
+		alpha,
+		charlie,
 		v(uid(14), "34", "black", 40000, 5), v(uid(14), "34", "", 45000, 5),
 	}, nil
 }
@@ -188,6 +196,37 @@ func TestCollectionsList(t *testing.T) {
 	}
 }
 
+// coverless is one live collection with no cover of its own; its pieces are Beta then Alpha (fakeStore).
+type coverless struct{ fakeStore }
+
+func (coverless) ListCollections(context.Context) ([]dbq.ListCollectionsRow, error) {
+	return []dbq.ListCollectionsRow{{ID: uid(22), Slug: sp("boots"), Name: sp("Boots")}}, nil
+}
+
+func TestCollectionsListCoverFallsBackToFirstPiece(t *testing.T) {
+	var res CollectionsResponse
+	_ = json.Unmarshal(getFrom(t, routerFor(coverless{}, nil), "/v1/collections").Body.Bytes(), &res)
+	// The round category photos need a picture: the first piece in the owner's order (Beta) lends its photo.
+	if len(res.Collections) != 1 || res.Collections[0].Cover == nil || res.Collections[0].Cover.Sources[0].Src != "https://cdn.test/media/x/4x5/640.webp" {
+		t.Fatalf("collections: %+v", res.Collections)
+	}
+}
+
+type coverlessDown struct{ coverless }
+
+func (coverlessDown) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
+	return nil, errors.New("down")
+}
+
+func TestCollectionsListStandsWhenACoverCannotBeLent(t *testing.T) {
+	rec := getFrom(t, routerFor(coverlessDown{}, nil), "/v1/collections")
+	var res CollectionsResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &res)
+	if rec.Code != 200 || len(res.Collections) != 1 || res.Collections[0].Cover != nil {
+		t.Fatalf("status %d: %+v", rec.Code, res.Collections)
+	}
+}
+
 func TestCollectionFiltersAndSorts(t *testing.T) {
 	h := routerFor(&richStore{}, nil)
 	tests := []struct {
@@ -209,6 +248,10 @@ func TestCollectionFiltersAndSorts(t *testing.T) {
 		{"available=1", []string{"delta", "charlie", "bravo"}},
 		{"size=40", []string{}},
 		{"colour=black&sort=price_desc", []string{"bravo", "delta", "alpha"}},
+		{"offers=1", []string{"charlie"}},
+		{"offers=true&sort=price_desc", []string{"charlie"}},
+		{"offers=1&colour=black", []string{}},
+		{"offers=0", []string{"delta", "alpha", "charlie", "bravo"}},
 	}
 	for _, tc := range tests {
 		p := collectionOf(t, h, tc.query)
@@ -270,7 +313,7 @@ func TestCollectionBadInput(t *testing.T) {
 	many := strings.Repeat("&size=a", 13)
 	queries := map[string]string{
 		"sort=newest": "BAD_QUERY", "size=": "BAD_QUERY", "colour=" + strings.Repeat("x", 41): "BAD_QUERY",
-		many[1:]: "BAD_QUERY", "available=2": "BAD_QUERY", "limit=0": "BAD_QUERY", "limit=49": "BAD_QUERY", "limit=x": "BAD_QUERY",
+		many[1:]: "BAD_QUERY", "available=2": "BAD_QUERY", "offers=2": "BAD_QUERY", "limit=0": "BAD_QUERY", "limit=49": "BAD_QUERY", "limit=x": "BAD_QUERY",
 		"cursor=!!!": "BAD_CURSOR", // not made by us
 		"cursor=e30": "BAD_CURSOR", // valid base64, no content
 		"sort=price_desc&cursor=" + first.NextCursor: "BAD_CURSOR", // made for another sort
@@ -368,6 +411,31 @@ func TestSearchEndpoint(t *testing.T) {
 		if rec.Code != 400 || !strings.Contains(rec.Body.String(), `"BAD_QUERY"`) || !strings.Contains(rec.Body.String(), `"fields"`) {
 			t.Errorf("%s: status %d body %s", q, rec.Code, rec.Body)
 		}
+	}
+}
+
+// saleSearch finds Delta, Alpha and Charlie; only Charlie is on sale (richStore's prices).
+type saleSearch struct{ richStore }
+
+func (*saleSearch) SearchProducts(context.Context, dbq.SearchProductsParams) ([]dbq.SearchProductsRow, error) {
+	return []dbq.SearchProductsRow{{ID: uid(11), Slug: sp("delta"), Name: sp("Delta")}, {ID: uid(12), Slug: sp("alpha"), Name: sp("Alpha")}, {ID: uid(13), Slug: sp("charlie"), Name: sp("Charlie")}}, nil
+}
+
+func TestSearchOffers(t *testing.T) {
+	h := routerFor(&saleSearch{}, readcache.New(true, time.Now))
+	var all, offers SearchResponse
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=al&limit=1").Body.Bytes(), &all)
+	// Asked after the plain search with the same text and limit: the cache must keep the two apart.
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=al&limit=1&offers=1").Body.Bytes(), &offers)
+	if all.Total != 3 || len(all.Products) != 1 || all.Products[0].Slug != "delta" {
+		t.Errorf("all: %+v", all)
+	}
+	// The sale piece is the last match, past the limit of one, and is still found.
+	if offers.Total != 1 || len(offers.Products) != 1 || offers.Products[0].Slug != "charlie" {
+		t.Errorf("offers: %+v", offers)
+	}
+	if rec := getFrom(t, h, "/v1/search?q=al&offers=yes"); rec.Code != 400 || !strings.Contains(rec.Body.String(), `"offers"`) {
+		t.Errorf("offers=yes: %d %s", rec.Code, rec.Body)
 	}
 }
 

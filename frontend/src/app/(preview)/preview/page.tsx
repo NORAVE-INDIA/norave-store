@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 
 import { PreviewBar } from "@/components/layout/preview-bar";
 import { SiteFrame } from "@/components/layout/site-frame";
-import { StatusPage } from "@/components/layout/status-page";
+import { StatusLook, StatusPage } from "@/components/layout/status-page";
 import { SectionList } from "@/components/sections/section-list";
 import { loadPreview } from "@/lib/api/preview";
 import { loadProducts } from "@/lib/api/products-load";
+import { loadSite } from "@/lib/api/site";
 import { legacyHomeSections } from "@/lib/sections/legacy";
+import { localDesign } from "@/lib/store-design";
+import { V2Home } from "@/v2/home/v2-home";
 
 // Never in search results, never shown as a link preview, whatever the token says.
 export const metadata: Metadata = {
@@ -16,20 +19,36 @@ export const metadata: Metadata = {
   twitter: null,
 };
 
+// This page waits on purpose: the link is checked with the API on each visit and nothing is kept, so it never opens as
+// an instant shell (Next asks pages like this to say so).
+export const instant = false;
+
 /**
  * The draft of the store, for someone holding a link from Mission Control (/preview?t=...). The link is read on
  * each visit and checked by the API, nothing here is cached. The draft's own site is shown even when the store is
- * closed to shoppers. Shows the draft's home page, as it would look once published.
+ * closed to shoppers. Shows the draft's home page, as it would look once published: in the new store's look when the
+ * draft's design switch shows it to the team or to everyone (only the team holds preview links).
  */
 export default async function PreviewPage({ searchParams }: PageProps<"/preview">) {
   const { t } = await searchParams;
   const result = await loadPreview(typeof t === "string" ? t : null);
 
-  if (result.state === "ended") {
-    return <StatusPage title="This preview has ended." body="Open it again from Mission Control." />;
-  }
-  if (result.state === "unavailable") {
-    return <StatusPage title="The preview could not load." body="Please try again in a moment." />;
+  if (result.state !== "ready") {
+    // No draft to read, so the live store decides the look. The link is not proven, so the new look only once everyone
+    // sees it: a forwarded old link must not show the team's unreleased store.
+    const live = await loadSite();
+    const site = live.state === "ready" ? live.site : null;
+    const v2 = site ? localDesign(site.design) === "everyone" : false;
+    const [title, body] =
+      result.state === "ended"
+        ? ["This preview has ended.", "Open it again from Mission Control."]
+        : ["The preview could not load.", "Please try again in a moment."];
+    return (
+      <>
+        <StatusLook site={site} v2={v2} />
+        <StatusPage title={title} body={body} v2={v2} />
+      </>
+    );
   }
 
   const { site, home, back } = result;
@@ -39,12 +58,13 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
     const [first] = await loadProducts();
     sections = legacyHomeSections(site.home, first?.image ? first.slug : undefined, site.brand.name);
   }
+  const v2 = localDesign(site.design) !== "current";
   return (
     <>
       <PreviewBar back={back} />
       {/* A draft preview is never counted as a visit. */}
-      <SiteFrame site={site} counted={false}>
-        <SectionList sections={sections} page="" notify={site.notify} />
+      <SiteFrame site={site} counted={false} v2={v2}>
+        {v2 ? <V2Home site={site} sections={sections} page="" /> : <SectionList sections={sections} page="" notify={site.notify} />}
       </SiteFrame>
     </>
   );

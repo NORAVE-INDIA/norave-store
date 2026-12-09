@@ -60,6 +60,9 @@ export function pageKey(request) {
   if (/prefetch/i.test(h.get("sec-purpose") ?? h.get("purpose") ?? "")) return null;
   if (!(h.get("accept") ?? "").includes("text/html")) return null;
   if (sessionOf(h.get("cookie"))) return null;
+  // A team device (Mission Control's Do not count mark) may be shown the new store (Phase 19a), so it always reaches
+  // the website, which decides; it never gets or leaves the shoppers' copy.
+  if (/(?:^|;\s*)nv_t=/.test(h.get("cookie") ?? "")) return null;
   const url = new URL(request.url);
   if (!KEPT_PAGES.some((p) => p.test(url.pathname))) return null;
   for (const name of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);

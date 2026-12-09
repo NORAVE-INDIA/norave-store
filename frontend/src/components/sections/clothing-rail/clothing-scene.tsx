@@ -175,7 +175,8 @@ function BoardPhoto({ url, w, h, z }: { url: string; w: number; h: number; z: nu
   return (
     <mesh position={[0, -h / 2 - h * 0.055, z]}>
       <planeGeometry args={[w, h]} />
-      <meshStandardMaterial map={tex} roughness={1} metalness={0} envMapIntensity={0.15} toneMapped={false} />
+      {/* Unlit, so the photo shows exactly as uploaded: the lights had lifted it well past the file (owner, 8 Dec 2026). */}
+      <meshBasicMaterial map={tex} toneMapped={false} />
     </mesh>
   );
 }

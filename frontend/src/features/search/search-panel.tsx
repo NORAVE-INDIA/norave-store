@@ -1,17 +1,14 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { type RefObject, useRef, useState } from "react";
 
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { track } from "@/lib/analytics/track";
-import { cleanSearch, SEARCH_MAX, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
+import { SEARCH_MAX } from "@/lib/api/collection-query";
 import { cn } from "@/lib/utils";
 
-import { forgetSearch, readRecent, rememberSearch } from "./recent-searches";
 import { PanelResults, RecentList } from "./search-results";
-import { useSearch } from "./use-search";
+import { useSearchPanel } from "./use-search-panel";
 
 const ICON_BUTTON = "inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -45,27 +42,7 @@ type PanelProps = {
 };
 
 function SearchPanel({ input, text, onText, onClose }: PanelProps) {
-  const router = useRouter();
-  const [recent, setRecent] = useState<string[]>(readRecent);
-  const search = useSearch(text);
-  const term = cleanSearch(text);
-  const ready = searchLength(term) >= SEARCH_MIN;
-
-  const remember = () => {
-    if (ready) setRecent(rememberSearch(term));
-  };
-  const seeAll = () => {
-    if (!ready) return;
-    remember();
-    onClose();
-    router.push(`/search?q=${encodeURIComponent(term)}`);
-  };
-  // A result was opened: the search is kept for next time and counted (See all is counted by the search page).
-  const opened = () => {
-    remember();
-    if (ready) track("search", { q: term, results: search.result?.total ?? 0 });
-    onClose();
-  };
+  const { search, term, ready, recent, seeAll, opened, forget } = useSearchPanel(text, onClose);
 
   return (
     <>
@@ -100,7 +77,7 @@ function SearchPanel({ input, text, onText, onClose }: PanelProps) {
           {ready ? (
             <PanelResults search={search} query={term} onOpen={opened} onSeeAll={seeAll} />
           ) : (
-            <RecentList items={recent} onPick={onText} onForget={(t) => setRecent(forgetSearch(t))} />
+            <RecentList items={recent} onPick={onText} onForget={forget} />
           )}
         </div>
       </div>
