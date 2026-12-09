@@ -23,6 +23,9 @@ export const FRAME_WORDS = {
   delivery_3: "Tracked to your door, step by step",
   delivery_4: "Refunds return the way you paid",
   delivery_read: "Read in full",
+  // The line after the code when a shopper arrives with a link that carries one (7a, 9 Dec 2026): "WALK10 is with you,
+  // and comes off at checkout".
+  code_arrived: "is with you, and comes off at checkout",
 } as const;
 
 export type FrameWords = Record<keyof typeof FRAME_WORDS, string>;

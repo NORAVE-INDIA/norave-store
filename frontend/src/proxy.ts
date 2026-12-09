@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { COOKIE, TEAM_LABEL, TEAM_SIG } from "@/lib/analytics/ids";
-import { cleanCode, keepCode } from "@/lib/api/code";
+import { cleanCode, keepCode, markArrival } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders, V2_MARK_HEADER, v2Mark } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
@@ -180,7 +180,10 @@ export async function proxy(request: NextRequest) {
     // One leading slash only: "//elsewhere.com/?code=X" must land on this store, never on another site.
     const path = `/${target.pathname.replace(/^[/\\]+/, "")}`;
     const res = NextResponse.redirect(storeUrl(path + target.search, request), 307);
-    if (text) keepCode(res.cookies, text);
+    if (text) {
+      keepCode(res.cookies, text);
+      markArrival(res.cookies, text);
+    }
     res.headers.set("cache-control", "no-store");
     res.headers.set("referrer-policy", "no-referrer");
     return res;

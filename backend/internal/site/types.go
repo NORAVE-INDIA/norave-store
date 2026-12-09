@@ -80,6 +80,7 @@ type Frame struct {
 	Delivery3         string `json:"delivery_3"`
 	Delivery4         string `json:"delivery_4"`
 	DeliveryRead      string `json:"delivery_read"`
+	CodeArrived       string `json:"code_arrived"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines

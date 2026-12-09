@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
 // dropTestCode removes a test's code from Mission Control's table once the test is done, so the Discounts screen is
@@ -195,5 +196,55 @@ func TestDBKeptCodeDayCap(t *testing.T) {
 	}
 	if n != codes.DailyTries || r.num(t, `SELECT count(*) FROM commerce.code_tries WHERE network = $1`, burst) != codes.DailyTries {
 		t.Errorf("a burst of 40 read %d codes, want %d", n, codes.DailyTries)
+	}
+}
+
+// TestDBCodeKeptForOneShopper (Phase 7, 9 Dec 2026): a code Mission Control keeps for one shopper comes off at their
+// checkout and is refused for anyone else, in words, before Pay and at Pay. Off unless NORAVE_DB_TESTS=1.
+func TestDBCodeKeptForOneShopper(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	ready, _ := r.product(t, "ready", 5, 0)
+	s := r.service()
+	tokA, addrA := r.shopper(t, "a", map[string]int{ready: 1})
+	tokB, addrB := r.shopper(t, "b", map[string]int{ready: 1})
+	forA := r.q(t, r.storeMg, `SELECT id::text FROM commerce.customers WHERE email = $1`, r.tag+"-a@account.invalid")
+	text := "TEST-" + strings.ToUpper(hexRand(4))
+	codeID := r.q(t, r.catalog, `INSERT INTO catalog.discount_codes (code, kind, value, for_customer_id, created_by_name, updated_by_name)
+		VALUES ($1, 'percent', 1000, $2::uuid, 'Test', 'Test') RETURNING id::text`, text, forA)
+	t.Cleanup(func() {
+		dropTestCode(r, codeID)
+	})
+	if sum, err := s.Start(ctx, tokA, "", text); err != nil || sum.Plan.Code != text || sum.Plan.DiscountPaise != 14900 {
+		t.Fatalf("the shopper it is kept for: %+v %v", sum.Plan, err)
+	}
+	sum, err := s.Start(ctx, tokB, "", text)
+	if err != nil || sum.Plan.Code != "" || sum.Plan.CodeProblem != codes.WordsNotYours {
+		t.Fatalf("another shopper before Pay: %+v %v", sum.Plan, err)
+	}
+	_, err = s.Pay(ctx, tokB, PayRequest{AddressID: addrB, Key: "test-key-" + hexRand(8), Total: 135000, Code: text})
+	if words, refused := IsCodeRefused(err); !refused || words != codes.WordsNotYours {
+		t.Fatalf("another shopper at Pay: %v", err)
+	}
+	// Your codes lists it for its shopper until their one use is paid, then no more (it would only be refused).
+	kept := func() int {
+		rows, err := dbq.New(r.pool).CodesKeptFor(ctx, uid(forA))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rows)
+	}
+	if n := kept(); n != 1 {
+		t.Fatalf("kept for the shopper before use = %d", n)
+	}
+	w, err := s.Pay(ctx, tokA, PayRequest{AddressID: addrA, Key: "test-key-" + hexRand(8), Total: 135000, Code: text})
+	if err != nil {
+		t.Fatalf("the shopper pays with it: %v", err)
+	}
+	if d, err := s.Simulate(ctx, tokA, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); err != nil || !d.Paid {
+		t.Fatalf("paid %+v %v", d, err)
+	}
+	if n := kept(); n != 0 {
+		t.Errorf("a used up code still listed: %d", n)
 	}
 }

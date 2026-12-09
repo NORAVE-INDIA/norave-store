@@ -7,6 +7,7 @@ import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { greyCSS } from "@/lib/greys";
+import { ArrivalNote } from "@/v2/frame/arrival-note";
 import { Dock } from "@/v2/frame/dock";
 import { V2Footer } from "@/v2/frame/footer";
 import { V2Header } from "@/v2/frame/header";
@@ -72,6 +73,7 @@ export function SiteFrame({
       </FooterForPage>
       <BagDrawer signInOn={signInOn} v2={v2} />
       {v2 ? <Dock words={site.frame} /> : null}
+      {v2 ? <ArrivalNote said={site.frame.code_arrived} /> : null}
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
         // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in

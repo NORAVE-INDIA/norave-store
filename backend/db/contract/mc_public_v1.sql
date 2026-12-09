@@ -72,7 +72,8 @@ CREATE TABLE catalog_public.discount_codes_v1 (
   max_per_person integer,
   starts_at timestamp with time zone,
   ends_at timestamp with time zone,
-  first_order_only boolean
+  first_order_only boolean,
+  for_customer_id uuid
 );
 
 CREATE TABLE catalog_public.looks_v1 (
