@@ -93,6 +93,40 @@ func TestLiveRoomByTrackKey(t *testing.T) {
 }
 
 // The product page's delivery dates come from the window, counted from the service's clock.
+// The day for one pin code (5a4): the last day the piece may leave (2 to 4 days, Thursday) plus Shiprocket's pick of
+// courier's 3 days, Sunday skipped; no courier says so; when the store cannot ask, 204 keeps the general window.
+func TestDeliveryToPin(t *testing.T) {
+	svc := newService(newFake())
+	svc.Now = func() time.Time { v, _ := time.Parse(time.RFC3339, "2026-11-19T12:00:00+05:30"); return v }
+	days := func(_ context.Context, pin string) (int, bool, bool) {
+		switch pin[0] {
+		case '9':
+			return 0, false, true
+		case '7':
+			return 0, false, false
+		}
+		return 3, true, true
+	}
+	for _, c := range []struct {
+		path, want string
+		code       int
+		h          *Handler
+	}{
+		{"/v1/delivery/110005", `{"reaches":true,"arrive_by":"2026-11-27"}`, 200, &Handler{Service: svc, CourierDays: days}},
+		{"/v1/delivery/900001", `{"reaches":false}`, 200, &Handler{Service: svc, CourierDays: days}},
+		{"/v1/delivery/700001", "", 204, &Handler{Service: svc, CourierDays: days}},
+		{"/v1/delivery/110005", "", 204, &Handler{Service: svc}},
+		{"/v1/delivery/011005", "", 404, &Handler{Service: svc, CourierDays: days}},
+		{"/v1/delivery/12345", "", 404, &Handler{Service: svc, CourierDays: days}},
+	} {
+		w := httptest.NewRecorder()
+		router(c.h).ServeHTTP(w, httptest.NewRequest("GET", c.path, nil))
+		if w.Code != c.code || (c.want != "" && strings.TrimSpace(w.Body.String()) != c.want) {
+			t.Errorf("%s = %d %s", c.path, w.Code, w.Body.String())
+		}
+	}
+}
+
 func TestDeliveryDates(t *testing.T) {
 	svc := newService(newFake())
 	svc.Now = func() time.Time { v, _ := time.Parse(time.RFC3339, "2026-11-19T12:00:00+05:30"); return v }

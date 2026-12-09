@@ -64,6 +64,10 @@ type Config struct {
 	// (DEV_MAIL_ADDR, a host:port on this computer), ahead of any saved keys. Everywhere else email goes by Resend or
 	// Gmail, from Integrations.
 	DevMailAddr string
+	// DevShiprocketAddr is the stand-in Shiprocket (Mission Control's cmd/devshiprocket) the arrival days ask, read
+	// only in development (DEV_SHIPROCKET_ADDR, a host:port on this computer). Everywhere else it is Shiprocket itself,
+	// with the API user from Integrations.
+	DevShiprocketAddr string
 	// MarketingSend says who campaign emails may go to (MARKETING_SEND): "team" (the default) sends only to the
 	// MarketingTeam addresses (MARKETING_TEAM, separated by commas or semicolons), so staging and local runs, which share the
 	// development database, never mail a shopper; "everyone" is allowed on production only.
@@ -177,6 +181,13 @@ func Load(getenv func(string) string) (Config, error) {
 				errs = append(errs, fmt.Errorf("DEV_MAIL_ADDR must be a port on this computer, like 127.0.0.1:8191"))
 			} else {
 				c.DevMailAddr = a
+			}
+		}
+		if a := strings.TrimSpace(getenv("DEV_SHIPROCKET_ADDR")); a != "" {
+			if host, _, err := net.SplitHostPort(a); err != nil || (host != "127.0.0.1" && host != "localhost") {
+				errs = append(errs, fmt.Errorf("DEV_SHIPROCKET_ADDR must be a port on this computer, like 127.0.0.1:8193"))
+			} else {
+				c.DevShiprocketAddr = a
 			}
 		}
 		if u, err := url.Parse(c.GoogleIssuer); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {

@@ -8,6 +8,7 @@ import (
 	"math"
 	"mime"
 	"net/http"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -43,12 +44,18 @@ type Handler struct {
 	Now  func() time.Time
 	// Book serves saved addresses and the shopper's orders; nil leaves those routes out.
 	Book *Book
+	// CourierDays says how many days Shiprocket's pick of courier takes to a pin code and whether any courier reaches
+	// it (5a4); ok is false when the store cannot ask now. nil leaves the arrival by pin code out.
+	CourierDays func(ctx context.Context, pin string) (days int, reaches, ok bool)
 }
 
 // Routes registers the shopper routes under /v1.
 func Routes(r chi.Router, h *Handler) {
 	// When a Ready to ship piece bought now arrives, for the product page (Phase 19f3).
 	r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/delivery", h.delivery)
+	// The day a ready piece reaches one pin code, from Shiprocket's pick of courier (5a4). Each pin code may ask
+	// Shiprocket, so it is kept slower than the other reads.
+	r.With(httpapi.RateLimitNetwork(paysPerMinute)).Get("/delivery/{pin}", h.deliveryTo)
 	r.Route("/checkout", func(r chi.Router) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.start)
 		r.Group(func(r chi.Router) {
@@ -104,6 +111,45 @@ func (h *Handler) delivery(w http.ResponseWriter, r *http.Request) {
 	// The dates move at most once a day, so a few minutes of keeping is safe.
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	httpapi.JSON(w, http.StatusOK, deliveryAnswer{ArriveFrom: from.Format(time.DateOnly), ArriveBy: by.Format(time.DateOnly)})
+}
+
+// pinCode is a six digit pin code, never starting with 0.
+var pinCode = regexp.MustCompile(`^[1-9][0-9]{5}$`)
+
+// arrivalTo is the day a ready piece reaches one pin code, or that no courier reaches it.
+type arrivalTo struct {
+	Reaches  bool   `json:"reaches"`
+	ArriveBy string `json:"arrive_by,omitempty"`
+}
+
+// deliveryTo answers the arrival day for a pin code: the last day the piece may leave plus the days of Shiprocket's
+// pick of courier, counted like the window. 204 when the store cannot say, so the page keeps the general window.
+func (h *Handler) deliveryTo(w http.ResponseWriter, r *http.Request) {
+	pin := chi.URLParam(r, "pin")
+	if !pinCode.MatchString(pin) {
+		httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "Please enter the six digits of your pin code.", nil)
+		return
+	}
+	if h.CourierDays == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	days, reaches, ok := h.CourierDays(r.Context(), pin)
+	if !ok {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	if !reaches {
+		httpapi.JSON(w, http.StatusOK, arrivalTo{})
+		return
+	}
+	win, err := h.Service.Store.DeliveryWindow(r.Context())
+	if err != nil {
+		httpapi.Internal(w, r, err)
+		return
+	}
+	httpapi.JSON(w, http.StatusOK, arrivalTo{Reaches: true, ArriveBy: workdaysAfter(h.Service.now(), win.Max+days).Format(time.DateOnly)})
 }
 
 func (h *Handler) addresses(w http.ResponseWriter, r *http.Request) {
