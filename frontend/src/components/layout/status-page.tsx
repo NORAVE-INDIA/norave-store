@@ -1,7 +1,25 @@
 import { Ornament } from "@/components/shared/ornament";
 import { V2_LABEL, V2_TITLE } from "@/components/shared/solid-button";
 import { ThemeSwitch } from "@/components/shared/theme-switch";
+import type { Site } from "@/lib/api/site";
 import { ROUND } from "@/v2/look";
+import { v2CSS } from "@/v2/palette";
+
+import { siteStyleCSS } from "./site-frame";
+
+/**
+ * A full page message sits outside the store's frame, so it brings the site's fonts (when the site is known) and, in the
+ * new store, the new store's colours itself.
+ */
+export function StatusLook({ site, v2 }: { site: Site | null; v2: boolean }) {
+  const fonts = site ? siteStyleCSS(site) : null;
+  return (
+    <>
+      {fonts ? <style>{fonts}</style> : null}
+      {v2 ? <style>{v2CSS(site?.theme.accent ?? "red")}</style> : null}
+    </>
+  );
+}
 
 type StatusPageProps = {
   eyebrow?: string;

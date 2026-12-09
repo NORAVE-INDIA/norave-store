@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 
 import { PreviewBar } from "@/components/layout/preview-bar";
 import { SiteFrame } from "@/components/layout/site-frame";
-import { StatusLook } from "@/components/layout/site-shell";
-import { StatusPage } from "@/components/layout/status-page";
+import { StatusLook, StatusPage } from "@/components/layout/status-page";
 import { SectionList } from "@/components/sections/section-list";
 import { loadPreview } from "@/lib/api/preview";
 import { loadProducts } from "@/lib/api/products-load";
@@ -35,10 +34,11 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
   const result = await loadPreview(typeof t === "string" ? t : null);
 
   if (result.state !== "ready") {
-    // No draft to read, so the live store's switch decides which store's look the message wears.
+    // No draft to read, so the live store decides the look. The link is not proven, so the new look only once everyone
+    // sees it: a forwarded old link must not show the team's unreleased store.
     const live = await loadSite();
     const site = live.state === "ready" ? live.site : null;
-    const v2 = site ? localDesign(site.design) !== "current" : false;
+    const v2 = site ? localDesign(site.design) === "everyone" : false;
     const [title, body] =
       result.state === "ended"
         ? ["This preview has ended.", "Open it again from Mission Control."]

@@ -1,25 +1,10 @@
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { loadSignInOn } from "@/lib/api/account-load";
-import { loadSite, type Site } from "@/lib/api/site";
-import { v2CSS } from "@/v2/palette";
+import { loadSite } from "@/lib/api/site";
 
 import { RetryButton } from "./retry-button";
-import { SiteFrame, siteStyleCSS } from "./site-frame";
-import { StatusPage } from "./status-page";
-
-/**
- * A full page message sits outside the store's frame, so it brings the site's fonts (when the site is known) and, in the
- * new store, the new store's colours itself.
- */
-export function StatusLook({ site, v2 }: { site: Site | null; v2: boolean }) {
-  const fonts = site ? siteStyleCSS(site) : null;
-  return (
-    <>
-      {fonts ? <style>{fonts}</style> : null}
-      {v2 ? <style>{v2CSS(site?.theme.accent ?? "red")}</style> : null}
-    </>
-  );
-}
+import { SiteFrame } from "./site-frame";
+import { StatusLook, StatusPage } from "./status-page";
 
 /** Loads the site, shows the unpublished, unavailable and closed store messages, or else the page in its frame (v2: the new store's). */
 export async function SiteShell({ children, v2 = false }: { children: React.ReactNode; v2?: boolean }) {

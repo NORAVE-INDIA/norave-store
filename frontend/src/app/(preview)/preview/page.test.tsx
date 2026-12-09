@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Section } from "@/lib/api/sections";
 
@@ -12,8 +12,7 @@ vi.mock("@/lib/api/preview", () => ({
 vi.mock("@/lib/api/site", () => ({
   loadSite: vi.fn(async () => ({ state: "ready", site: { design: preview.live, theme: { accent: "red" } } })),
 }));
-vi.mock("@/components/layout/site-shell", () => ({ StatusLook: () => null }));
-vi.mock("@/components/layout/site-frame", () => ({ SiteFrame: () => null }));
+vi.mock("@/components/layout/site-frame", () => ({ SiteFrame: () => null, siteStyleCSS: () => null }));
 vi.mock("@/components/sections/section-list", () => ({ SectionList: () => null }));
 vi.mock("@/v2/home/v2-home", () => ({ V2Home: () => null }));
 
@@ -30,6 +29,8 @@ const frame = async () => {
 };
 
 describe("the draft preview", () => {
+  afterEach(() => Object.assign(preview, { design: "current", state: "ready", live: "current" }));
+
   it.each(["team", "everyone"])("draws the new store when the draft's switch is %s", async (design) => {
     preview.design = design;
     const f = await frame();
@@ -47,14 +48,14 @@ describe("the draft preview", () => {
 
   it.each([
     ["ended", "everyone", true],
-    ["unavailable", "team", true],
+    ["unavailable", "everyone", true],
+    // An old link proves nothing, so a store shown only to the team keeps it in today's look.
+    ["ended", "team", false],
     ["ended", "current", false],
-  ])("says the preview %s in the look of the live store's switch (%s)", async (state, live, v2) => {
+  ])("says the preview %s in the look the live store shows everyone (%s)", async (state, live, v2) => {
     Object.assign(preview, { state, live });
     const page = (await PreviewPage({ searchParams: Promise.resolve({ t: "x" }) } as never)) as El;
-    const status = (page.props.children as El[])[1];
-    expect(status.type).toBe(StatusPage);
-    expect(status.props.v2).toBe(v2);
-    Object.assign(preview, { state: "ready", live: "current" });
+    const status = (page.props.children as El[]).find((c) => c.type === StatusPage);
+    expect(status?.props.v2).toBe(v2);
   });
 });
