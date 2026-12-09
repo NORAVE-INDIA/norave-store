@@ -20,19 +20,23 @@ describe("HeadingRise", () => {
     // Far below the first screen, where today's store hides the words until they scroll into view.
     const below = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 5000, bottom: 5040, left: 0, right: 100, width: 100, height: 40, x: 0, y: 5000, toJSON: () => ({}) });
     const frame = () => act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
-    const today = render(<HeadingRise as="h2" text="Today" />);
-    await frame();
-    await waitFor(() => expect(today.container.querySelector("h2 span")?.getAttribute("style")).toContain("blur(8px)"));
-    today.unmount();
-    const v2 = render(
-      <div data-store="v2">
-        <HeadingRise as="h2" text="New" />
-      </div>,
-    );
-    await frame();
-    await frame();
-    expect(v2.container.querySelector("h2 span")?.getAttribute("style") ?? "").not.toContain("blur(8px)");
-    below.mockRestore();
+    try {
+      const today = render(<HeadingRise as="h2" text="Today" />);
+      await frame();
+      await waitFor(() => expect(today.container.querySelector("h2 span")?.getAttribute("style")).toContain("blur(8px)"));
+      today.unmount();
+      const v2 = render(
+        <div data-store="v2">
+          <HeadingRise as="h2" text="New" />
+        </div>,
+      );
+      await frame();
+      await frame();
+      expect(v2.container.querySelector("h2 span")?.getAttribute("style") ?? "").not.toContain("blur(8px)");
+    } finally {
+      // A failed check must not leave every later test thinking it sits far below the screen.
+      below.mockRestore();
+    }
   });
 
   it("keeps the whole heading readable as one heading", () => {
