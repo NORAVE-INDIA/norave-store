@@ -113,6 +113,8 @@ describe("the home page's opening", () => {
     expect(screen.getByRole("heading", { level: 1, name: "The House of Western Couture" })).toBeInTheDocument();
     expect(screen.getByTestId("hat")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Our promises" })).toBeNull();
+    // no small line in a pill above the headline (owner, 9 Dec 2026): it sits under the logo
+    expect(screen.queryByText("Estd 2026")).toBeNull();
     unmount();
     render(await V2Home({ site: SITE, sections: [hero(false)], page: "" }));
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();

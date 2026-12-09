@@ -46,18 +46,6 @@ export const PALETTE: { light: Colours; dark: Colours } = {
   },
 };
 
-/**
- * The home page's glass (design 18, owner 8 Dec 2026): the frosted glass of the opening's small pill and its faint
- * edge. The page keeps its own colour behind it.
- */
-export const AURORA = {
-  light: { glass: "rgb(255 255 255 / 0.62)", glassLine: "rgb(0 0 0 / 0.09)" },
-  dark: { glass: "rgb(255 255 255 / 0.045)", glassLine: "rgb(255 255 255 / 0.1)" },
-};
-
-const auroraVars = (a: (typeof AURORA)["light"]) =>
-  `--glass:${a.glass};--glass-line:${a.glassLine}`;
-
 /** Mission Control's highlight choice under Theme: the house red, or the ink itself. */
 export type Accent = "red" | "ink";
 
@@ -79,8 +67,8 @@ const V2 = ':has([data-store="v2"])';
  * tokens.css twin, so it wins wherever the frame is open and nowhere else.
  */
 export function v2CSS(accent: Accent): string {
-  const light = `${vars(coloursFor("light", accent))};${auroraVars(AURORA.light)}`;
-  const dark = `${vars(coloursFor("dark", accent))};${auroraVars(AURORA.dark)}`;
+  const light = vars(coloursFor("light", accent));
+  const dark = vars(coloursFor("dark", accent));
   return (
     `:root${V2},:root[data-theme="light"]${V2}{color-scheme:light;${light}}` +
     `:root[data-theme="dark"]${V2}{color-scheme:dark;${dark}}` +
