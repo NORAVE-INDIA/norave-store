@@ -156,7 +156,7 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 			return err
 		}
 	}
-	if kind == MailReturnAsked {
+	if kind == MailReturnAsked || kind == MailReturnRefused {
 		if o.ReturnNumber, err = m.Store.returnForMail(ctx, orderID); err != nil {
 			return err
 		}
@@ -229,6 +229,13 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 		}
 	case MailReturnAsked:
 		vals["return_number"] = o.ReturnNumber
+	case MailReturnRefused:
+		vals["return_number"], vals["reason"] = o.ReturnNumber, ""
+		for _, r := range o.Returns {
+			if r.Number == o.ReturnNumber {
+				vals["reason"] = r.RefuseReason
+			}
+		}
 	}
 	return vals
 }

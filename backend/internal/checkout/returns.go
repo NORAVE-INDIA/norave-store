@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -26,6 +27,12 @@ import (
 
 // MailReturnAsked is the email that confirms a request, sent like the order emails.
 const MailReturnAsked = "return_asked"
+
+// MailReturnRefused tells the shopper the team refused their request, in the team's words (5b2).
+const MailReturnRefused = "return_refused"
+
+// MaxRefuseReason is the most letters the team's reason for a refusal takes (the column's limit).
+const MaxRefuseReason = 500
 
 const (
 	// MaxReturnPhotos is how many photos one request takes.
@@ -49,6 +56,8 @@ var (
 	ErrSizeGone = errors.New("checkout: the size is gone")
 	// ErrCannotCallOff means the request has moved on (or was never there), so the shopper cannot call it off.
 	ErrCannotCallOff = errors.New("checkout: the request cannot be called off")
+	// ErrReturnMoved means the request no longer waits for the team's answer: answered, called off or not there.
+	ErrReturnMoved = errors.New("checkout: the request is not waiting for an answer")
 )
 
 var returnNumberRe = regexp.MustCompile(`^R-[0-9]{1,9}$`)
@@ -200,6 +209,36 @@ func (b *Book) CallOffReturn(ctx context.Context, token, number, ret string) (Or
 	return b.Records.Order(ctx, number, sh.CustomerID, "")
 }
 
+// TeamReturn is Mission Control's answer on a request (5b2): approve a waiting one, or refuse one that waits or is
+// approved with no pickup booked, in words the shopper reads. A refusal lets the held sizes go and emails the shopper;
+// either way the shopper's open order page follows at once.
+func (b *Book) TeamReturn(ctx context.Context, orderID, number, action, actor, reason string) error {
+	number, reason = strings.ToUpper(strings.TrimSpace(number)), strings.TrimSpace(reason)
+	if !uuidRe.MatchString(orderID) || !returnNumberRe.MatchString(number) || !actorRe.MatchString(actor) {
+		return ErrBadRequest
+	}
+	switch action {
+	case "approve":
+		reason = ""
+	case "refuse":
+		if reason == "" || utf8.RuneCountInString(reason) > MaxRefuseReason {
+			return ErrBadRequest
+		}
+	default:
+		return ErrBadRequest
+	}
+	if err := b.Records.TeamReturn(ctx, orderID, number, action, actor, reason); err != nil {
+		return err
+	}
+	slog.InfoContext(ctx, "The team answered a return or exchange", "return", number, "step", action)
+	if action == "refuse" {
+		b.notify(ctx, orderID, MailReturnRefused)
+	} else if b.Changed != nil {
+		b.Changed(ctx, orderID)
+	}
+	return nil
+}
+
 // AskReturn implements Records: inside the window, pieces not returned before, sizes of the same piece; the request,
 // its pieces, photos and size holds in one transaction, so a size that is gone undoes it all.
 func (s PGStore) AskReturn(ctx context.Context, orderID string, lines []returnLine, photos [][]byte) (string, error) {
@@ -298,6 +337,33 @@ func (s PGStore) CallOffReturn(ctx context.Context, orderID, number string) erro
 		}
 		if err != nil {
 			return fmt.Errorf("call off return: %w", err)
+		}
+		if _, err := q.ReleaseReturnSizes(ctx, id); err != nil {
+			return fmt.Errorf("release sizes: %w", err)
+		}
+		return nil
+	})
+}
+
+// TeamReturn implements Records: the answer, and on a refusal the held sizes let go, together.
+func (s PGStore) TeamReturn(ctx context.Context, orderID, number, action, actor, reason string) error {
+	return s.inTx(ctx, func(q *dbq.Queries) error {
+		if action == "approve" {
+			_, err := q.ApproveReturn(ctx, dbq.ApproveReturnParams{Actor: actor, OrderID: uid(orderID), Number: number})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrReturnMoved
+			}
+			if err != nil {
+				return fmt.Errorf("approve return: %w", err)
+			}
+			return nil
+		}
+		id, err := q.RefuseReturn(ctx, dbq.RefuseReturnParams{Reason: reason, Actor: actor, OrderID: uid(orderID), Number: number})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrReturnMoved
+		}
+		if err != nil {
+			return fmt.Errorf("refuse return: %w", err)
 		}
 		if _, err := q.ReleaseReturnSizes(ctx, id); err != nil {
 			return fmt.Errorf("release sizes: %w", err)

@@ -54,6 +54,8 @@ var allowed = map[string]map[string]propRule{
 	"rail_open":       {"slug": slugProp},
 	"link_out":        {"host": textProp},
 	"notice":          {"choice": {kind: kindChoice, choices: []string{"all", "day"}}},
+	// A return or exchange was asked on an order (5b2): which kind and how many pieces, never the order or the piece.
+	"return_asked": {"exchange": boolProp, "pieces": intProp(10)},
 }
 
 // RawEvent is one event as the website sends it.

@@ -42,6 +42,8 @@ type Records interface {
 	// AskReturn and CallOffReturn are Return or exchange (returns.go).
 	AskReturn(ctx context.Context, orderID string, lines []returnLine, photos [][]byte) (number string, err error)
 	CallOffReturn(ctx context.Context, orderID, number string) error
+	// TeamReturn is Mission Control's approve or refuse (5b2).
+	TeamReturn(ctx context.Context, orderID, number, action, actor, reason string) error
 }
 
 // ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order

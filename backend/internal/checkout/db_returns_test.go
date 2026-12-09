@@ -129,3 +129,70 @@ func TestDBReturnOrExchange(t *testing.T) {
 		t.Fatalf("after the window the page offers nothing and keeps the history: %+v %v", page, err)
 	}
 }
+
+// TestDBTeamAnswersReturn (5b2): Mission Control approves a waiting request once, then refuses it with words the
+// shopper reads on the order page, which lets the held size go back on sale; a request already answered is refused
+// in words. Off unless NORAVE_DB_TESTS=1.
+func TestDBTeamAnswersReturn(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	boot, _ := r.product(t, "ready", 2, 0)
+	large := r.q(t, r.catalog, `INSERT INTO catalog.variants (product_id, sku, size, price_paise, stock_on_hand, status)
+		SELECT product_id, $2, 'L', 149900, 1, 'active' FROM catalog.variants WHERE id = $1::uuid RETURNING id::text`, boot, "TEST-"+strings.ToUpper(hexRand(4)))
+	s := r.service()
+	book := &Book{Service: s, Records: PGStore{Pool: r.pool}}
+	tok, addr := r.shopper(t, "team", map[string]int{boot: 1})
+	sum, err := s.Start(ctx, tok, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: "test-key-" + hexRand(8), Total: sum.Plan.TotalPaise})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); err != nil || !d.Paid {
+		t.Fatalf("paid %+v %v", d, err)
+	}
+	if _, err := r.storeMg.Exec(ctx, `UPDATE commerce.orders SET status = 'delivered', delivered_at = now() - interval '1 day' WHERE number = $1`, w.OrderNumber); err != nil {
+		t.Fatal(err)
+	}
+	page, err := book.AskReturn(ctx, tok, w.OrderNumber, ReturnAsk{Lines: []ReturnAskLine{{VariantID: boot, Quantity: 1, Reason: "size", NewVariantID: large}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	orderID, number := r.q(t, r.storeMg, `SELECT id::text FROM commerce.orders WHERE number = $1`, w.OrderNumber), page.Returns[0].Number
+	const actor = "mc:00000000-0000-4000-8000-000000000000"
+	available := func() int {
+		return r.num(t, `SELECT available FROM catalog_public.variants_v1 WHERE id = $1::uuid`, large)
+	}
+
+	if err := book.TeamReturn(ctx, orderID, number, "approve", actor, ""); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if err := book.TeamReturn(ctx, orderID, number, "approve", actor, ""); !errors.Is(err, ErrReturnMoved) {
+		t.Fatalf("approving twice: %v", err)
+	}
+	if n := r.num(t, `SELECT count(*)::int FROM commerce.return_requests WHERE number = $1 AND state = 'approved' AND decided_by = $2 AND decided_at IS NOT NULL`, number, actor); n != 1 {
+		t.Fatal("the approval names who decided and when")
+	}
+	if n := available(); n != 0 {
+		t.Fatalf("an approved exchange keeps its size held, %d free", n)
+	}
+
+	reason := "The photos show the piece was worn."
+	if err := book.TeamReturn(ctx, orderID, number, "refuse", actor, reason); err != nil {
+		t.Fatalf("refuse: %v", err)
+	}
+	if page, err = book.Order(ctx, tok, w.OrderNumber); err != nil || page.Returns[0].State != "refused" || page.Returns[0].RefuseReason != reason || page.Returns[0].ClosedAt == nil {
+		t.Fatalf("the shopper reads the refusal: %+v %v", page.Returns, err)
+	}
+	if n := available(); n != 1 {
+		t.Fatalf("a refused exchange lets its size go, %d free", n)
+	}
+	if err := book.TeamReturn(ctx, orderID, number, "refuse", actor, reason); !errors.Is(err, ErrReturnMoved) {
+		t.Fatalf("refusing twice: %v", err)
+	}
+	if err := book.TeamReturn(ctx, orderID, "R-999999999", "approve", actor, ""); !errors.Is(err, ErrReturnMoved) {
+		t.Fatalf("a request that is not there: %v", err)
+	}
+}

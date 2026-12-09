@@ -70,3 +70,19 @@ SELECT number FROM commerce.return_requests WHERE order_id = sqlc.arg(order_id):
 SELECT EXISTS (SELECT 1 FROM commerce.orders o
                 WHERE o.id = sqlc.arg(order_id)::uuid AND o.status = 'delivered' AND o.delivered_at IS NOT NULL
                   AND now() < (((o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date + 8)::timestamp AT TIME ZONE 'Asia/Kolkata'))::boolean AS open;
+
+-- name: ApproveReturn :one
+-- Mission Control approves a waiting request (5b2): the pickup is booked next (5b3).
+UPDATE commerce.return_requests
+SET state = 'approved', decided_by = sqlc.arg(actor)::text, decided_at = now(), updated_at = now()
+WHERE order_id = sqlc.arg(order_id)::uuid AND number = sqlc.arg(number)::text AND state = 'asked'
+RETURNING id;
+
+-- name: RefuseReturn :one
+-- Mission Control refuses a request that waits or is approved with no pickup booked yet, with words the shopper
+-- reads; the caller lets the held sizes go in the same transaction.
+UPDATE commerce.return_requests
+SET state = 'refused', refuse_reason = sqlc.arg(reason)::text, decided_by = sqlc.arg(actor)::text, decided_at = now(),
+    updated_at = now(), closed_at = now()
+WHERE order_id = sqlc.arg(order_id)::uuid AND number = sqlc.arg(number)::text AND state IN ('asked', 'approved')
+RETURNING id;

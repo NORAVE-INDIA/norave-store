@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { BOTTOM_SHEET, FIELD_LABEL, NOTE, OUTLINE_BUTTON, SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { SizePicker } from "@/features/products/size-picker";
+import { track } from "@/lib/analytics/track";
 import { MAX_RETURN_PHOTOS, type OrderPage, RETURN_REASON_WORDS, RETURN_REASONS, type ReturnReason, orderPageSchema } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import type { ProductVariant } from "@/lib/api/products";
@@ -103,6 +104,8 @@ export function ReturnSheet({ order, open, onOpenChange, onSent }: { order: Orde
         setProblem(error?.message || "That did not go through. Please try again in a moment.");
         return;
       }
+      // Live in Mission Control names it "asked to return" or "asked to exchange" (5b2); no order or piece is sent.
+      track("return_asked", { exchange: request.lines.some((l) => l.reason === "size"), pieces: request.lines.length });
       setPicks({});
       setPhotos([]);
       const sent = orderPageSchema.safeParse(json);

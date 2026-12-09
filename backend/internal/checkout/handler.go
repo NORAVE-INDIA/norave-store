@@ -302,6 +302,26 @@ func InternalRoutes(r chi.Router, h *Handler) {
 	r.Post("/orders/{id}/refund", h.refund)
 	r.Post("/orders/{id}/keep", h.keepForTeam)
 	r.Post("/tickets/{id}/{action}", h.teamTicket)
+	r.Post("/orders/{id}/returns/{number}/{action}", h.teamReturn)
+}
+
+// returnBody is Mission Control's approve or refuse: who, and for a refusal the words the shopper reads.
+type returnBody struct {
+	Actor  string `json:"actor" validate:"required"`
+	Reason string `json:"reason" validate:"max=2000"`
+}
+
+// teamReturn is Mission Control's answer on a return or exchange request (5b2).
+func (h *Handler) teamReturn(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in returnBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	err := h.Book.TeamReturn(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), chi.URLParam(r, "action"), in.Actor, in.Reason)
+	answer(w, r, map[string]bool{"done": true}, err)
 }
 
 // ticketBody is Mission Control's reply, note or close: who, and the words (the reply, the note or the outcome).
@@ -515,6 +535,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "SIZE_GONE", "The size you chose has just been taken. Please choose another.", nil)
 	case errors.Is(err, ErrCannotCallOff):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_CALL_OFF", "This request has moved on, so it can no longer be called off here. Choose Help with this order and we will sort it out.", nil)
+	case errors.Is(err, ErrReturnMoved):
+		httpapi.Error(w, r, http.StatusConflict, "RETURN_MOVED", "This request no longer waits for an answer. It may have been answered or called off a moment ago.", nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
 	case err != nil:

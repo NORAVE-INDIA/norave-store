@@ -632,6 +632,8 @@ type CommerceReturnRequest struct {
 	AskedAt         pgtype.Timestamptz `json:"asked_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	ClosedAt        pgtype.Timestamptz `json:"closed_at"`
+	DecidedBy       string             `json:"decided_by"`
+	DecidedAt       pgtype.Timestamptz `json:"decided_at"`
 }
 
 type CommerceSavedPiece struct {

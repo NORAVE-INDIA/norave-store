@@ -54,6 +54,27 @@ func (q *Queries) AddReturnPhoto(ctx context.Context, arg AddReturnPhotoParams) 
 	return err
 }
 
+const approveReturn = `-- name: ApproveReturn :one
+UPDATE commerce.return_requests
+SET state = 'approved', decided_by = $1::text, decided_at = now(), updated_at = now()
+WHERE order_id = $2::uuid AND number = $3::text AND state = 'asked'
+RETURNING id
+`
+
+type ApproveReturnParams struct {
+	Actor   string      `json:"actor"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control approves a waiting request (5b2): the pickup is booked next (5b3).
+func (q *Queries) ApproveReturn(ctx context.Context, arg ApproveReturnParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, approveReturn, arg.Actor, arg.OrderID, arg.Number)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const askReturn = `-- name: AskReturn :one
 INSERT INTO commerce.return_requests (order_id, exchange_order_id)
 VALUES ($1::uuid, CASE WHEN $2::boolean THEN uuidv7() END)
@@ -240,6 +261,35 @@ func (q *Queries) OrderReturns(ctx context.Context, orderID pgtype.UUID) ([]Orde
 		return nil, err
 	}
 	return items, nil
+}
+
+const refuseReturn = `-- name: RefuseReturn :one
+UPDATE commerce.return_requests
+SET state = 'refused', refuse_reason = $1::text, decided_by = $2::text, decided_at = now(),
+    updated_at = now(), closed_at = now()
+WHERE order_id = $3::uuid AND number = $4::text AND state IN ('asked', 'approved')
+RETURNING id
+`
+
+type RefuseReturnParams struct {
+	Reason  string      `json:"reason"`
+	Actor   string      `json:"actor"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control refuses a request that waits or is approved with no pickup booked yet, with words the shopper
+// reads; the caller lets the held sizes go in the same transaction.
+func (q *Queries) RefuseReturn(ctx context.Context, arg RefuseReturnParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, refuseReturn,
+		arg.Reason,
+		arg.Actor,
+		arg.OrderID,
+		arg.Number,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const releaseReturnSizes = `-- name: ReleaseReturnSizes :one
