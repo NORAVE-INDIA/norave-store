@@ -18,8 +18,8 @@ const (
 	Sans  = `font-family:Inter,-apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif;`
 	Ink   = `color:#151412;`
 	Soft  = `color:#4a463f;` // words read in the body, a step softer than the ink
-	Muted = `color:#7a756c;`
-	Label = Sans + `font-size:10px;line-height:1.4;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:#7a756c;`
+	Muted = `color:#6b665e;`
+	Label = Sans + `font-size:10px;line-height:1.4;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:#6b665e;`
 	Rule  = `border-top:1px solid #e4e0d8;`
 	// InkRule is the strong line under a table's labels.
 	InkRule = `border-bottom:1px solid #151412;`
