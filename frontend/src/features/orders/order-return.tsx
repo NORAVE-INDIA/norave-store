@@ -121,7 +121,7 @@ function RequestBlock({ number, request: r }: { number: string; request: Request
       {refundWords(r) ? <p className="text-sm text-pretty text-foreground">{refundWords(r)}</p> : null}
       {r.exchange_number ? (
         <p className="text-sm text-pretty text-foreground">
-          Your new size goes out on order{" "}
+          {r.lines.some((l) => l.outcome === "new_size") ? "Your new size goes out on order" : "It comes back to you on order"}{" "}
           <Link href={`/orders/${r.exchange_number}`} className="tabular-nums underline underline-offset-4">
             {r.exchange_number}
           </Link>

@@ -62,7 +62,7 @@ describe("an exchange order (5b5)", () => {
   it("names the first order and says there is nothing to pay", () => {
     render(<OrderView order={full({ number: "NRV-1849", total_paise: 0, discount_paise: 149900, exchange_of: "NRV-1848", payment_method: "", invoice_number: undefined })} v2 />);
     expect(screen.getByRole("link", { name: "NRV-1848" })).toHaveAttribute("href", "/orders/NRV-1848");
-    expect(screen.getByText("Paid by your returned piece")).toBeInTheDocument();
+    expect(screen.getByText("Covered by your return")).toBeInTheDocument();
     expect(screen.getByText("To pay")).toBeInTheDocument();
     expect(screen.getByText("Nothing")).toBeInTheDocument();
     expect(screen.queryByText("Total paid")).toBeNull();
