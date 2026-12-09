@@ -60,7 +60,7 @@ func mcPublicColumns() []Column {
 		"address_line1", "text", "address_line2", "text", "city", "text", "pincode", "text", "signatory_name", "text",
 		"signatory_title", "text")
 	// Redeem codes (Phase 7): the active codes and what each covers.
-	add("catalog_public", "discount_code_targets_v1", "code_id", "uuid", "product_id", "uuid", "variant_id", "uuid")
+	add("catalog_public", "discount_code_targets_v1", "code_id", "uuid", "product_id", "uuid", "variant_id", "uuid", "kind", "text", "value", "integer")
 	add("catalog_public", "discount_codes_v1",
 		"id", "uuid", "code", "text", "kind", "text", "value", "integer", "applies_to", "text", "min_order_paise", "bigint",
 		"max_uses", "integer", "max_per_person", "integer", "starts_at", "timestamp with time zone",

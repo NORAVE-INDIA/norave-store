@@ -6,7 +6,9 @@ FROM catalog_public.discount_codes_v1
 WHERE code = sqlc.arg(code)::text;
 
 -- name: CodeTargets :many
-SELECT product_id::text AS product_id, COALESCE(variant_id::text, '')::text AS variant_id
+-- With each product's own saving on a code with one on each ('' and 0 on every other code).
+SELECT product_id::text AS product_id, COALESCE(variant_id::text, '')::text AS variant_id,
+       COALESCE(kind, '')::text AS kind, COALESCE(value, 0)::bigint AS value
 FROM catalog_public.discount_code_targets_v1
 WHERE code_id = sqlc.arg(code_id)::uuid;
 
@@ -66,8 +68,13 @@ LIMIT 60;
 -- name: CodesKeptFor :many
 -- Codes Mission Control keeps for this shopper alone, on, not ended and still theirs to use (the paid uses CodeUses
 -- counts, and first order only once they have ordered, as OrderedBefore), the soonest to end first; Your codes lists them.
+-- A code with its own saving on each product also lists each one, by name, with its kind and value.
 SELECT c.code::text AS code, c.kind::text AS kind, c.value::int AS value, c.min_order_paise::bigint AS min_order_paise,
-       c.starts_at, c.ends_at
+       c.starts_at, c.ends_at,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('name', p.name, 'kind', t.kind, 'value', t.value) ORDER BY lower(p.name))
+                 FROM catalog_public.discount_code_targets_v1 t
+                 JOIN catalog_public.products_v1 p ON p.id = t.product_id
+                 WHERE c.applies_to = 'each' AND t.code_id = c.id AND t.kind IS NOT NULL), '[]'::jsonb)::jsonb AS each
 FROM catalog_public.discount_codes_v1 c
 CROSS JOIN LATERAL (
   SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS total,

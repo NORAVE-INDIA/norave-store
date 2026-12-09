@@ -2,7 +2,7 @@
 // the store reads the active ones from catalog_public and applies them here, the same way for the bag, checkout and
 // Pay, so the three never disagree. Every saving is whole rupees and never brings a piece below ₹1. A percent code
 // saves on each piece it covers; a flat code comes off the order once, shared across the pieces it covers by their
-// value. Plan: norave-workspace/08-strategy/tech/PHASE-7-CODES-PLAN.md.
+// value. A code with its own saving on each product takes that product's percent, or its rupees off each piece. Plan: norave-workspace/08-strategy/tech/PHASE-7-CODES-PLAN.md.
 package codes
 
 import (
@@ -31,6 +31,23 @@ type Code struct {
 	FirstOrderOnly bool
 	// ForCustomer is the one shopper the code is kept for (Mission Control, 9 Dec 2026); "" for everyone.
 	ForCustomer string
+	// Own is each product's own saving on a code with one on each (AppliesTo "each"), by size id or product id.
+	Own map[string]Saving
+}
+
+// Saving is one product's own saving: Kind percent (Value in basis points) or flat (Value in paise off each piece).
+type Saving struct {
+	Kind  string
+	Value int64
+}
+
+// own is the saving a code with one on each product gives this piece: its size's, else its product's.
+func (c Code) own(p Piece) (Saving, bool) {
+	if s, ok := c.Own[p.VariantID]; ok && p.VariantID != "" {
+		return s, true
+	}
+	s, ok := c.Own[p.ProductID]
+	return s, ok
 }
 
 // Piece is a bag line as a code sees it: today's price for one, and how many.
@@ -58,6 +75,10 @@ func Clean(typed string) string {
 
 // Covers says whether the code takes something off this piece.
 func (c Code) Covers(p Piece) bool {
+	if c.AppliesTo == "each" {
+		_, ok := c.own(p)
+		return ok
+	}
 	return c.AppliesTo == "all" || c.Products[p.ProductID] || c.Variants[p.VariantID]
 }
 
@@ -80,6 +101,22 @@ func most(p Piece) int64 {
 func Savings(c Code, lines []Piece) ([]int64, int64) {
 	per := make([]int64, len(lines))
 	var total int64
+	if c.AppliesTo == "each" {
+		// Each piece its own: a percent off it, or rupees off each piece, rounded down to whole rupees and kept within it.
+		for i, p := range lines {
+			s, ok := c.own(p)
+			if !ok || p.Quantity < 1 {
+				continue
+			}
+			each := s.Value / Rupee * Rupee
+			if s.Kind == "percent" {
+				each = p.UnitPaise * s.Value / 10000 / Rupee * Rupee
+			}
+			per[i] = min(each*int64(p.Quantity), most(p))
+			total += per[i]
+		}
+		return per, total
+	}
 	switch c.Kind {
 	case "percent":
 		for i, p := range lines {

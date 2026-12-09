@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -20,6 +21,15 @@ type KeptCode struct {
 	MinOrderPaise int64      `json:"min_order_paise"`
 	StartsAt      *time.Time `json:"starts_at"` // only while the code has not started
 	EndsAt        *time.Time `json:"ends_at"`
+	// Each is a code's own saving on each product, by name; empty for a code with one saving.
+	Each []KeptSaving `json:"each,omitempty"`
+}
+
+// KeptSaving is one product's own saving: whole percent, or an amount off each piece.
+type KeptSaving struct {
+	Name     string `json:"name"`
+	Percent  int    `json:"percent,omitempty"`
+	OffPaise int64  `json:"off_paise,omitempty"`
 }
 
 // KeptCodes answers the codes kept for the signed in shopper.
@@ -39,6 +49,23 @@ func (s *Service) KeptCodes(ctx context.Context, token string) ([]KeptCode, erro
 			k.Percent = int(r.Value / 100) // basis points
 		} else {
 			k.OffPaise = int64(r.Value)
+		}
+		var each []struct {
+			Name  string `json:"name"`
+			Kind  string `json:"kind"`
+			Value int64  `json:"value"`
+		}
+		if err := json.Unmarshal(r.Each, &each); len(r.Each) > 0 && err != nil {
+			return nil, fmt.Errorf("read a kept code's savings: %w", err)
+		}
+		for _, e := range each {
+			ks := KeptSaving{Name: e.Name}
+			if e.Kind == "percent" {
+				ks.Percent = int(e.Value / 100)
+			} else {
+				ks.OffPaise = e.Value
+			}
+			k.Each = append(k.Each, ks)
 		}
 		if r.StartsAt.Valid && r.StartsAt.Time.After(time.Now()) {
 			t := r.StartsAt.Time.UTC()

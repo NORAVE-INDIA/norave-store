@@ -17,13 +17,19 @@ export const keptCodeSchema = z.object({
   min_order_paise: z.number().int(),
   starts_at: z.string().nullable().optional(),
   ends_at: z.string().nullable(),
+  /** A code with its own saving on each product: each one by name. */
+  each: z.array(z.object({ name: z.string(), percent: z.number().int().optional(), off_paise: z.number().int().optional() })).optional(),
 });
 export type KeptCode = z.infer<typeof keptCodeSchema>;
 
-/** What a kept code gives, in a line: "15% off · on a bag of ₹2,500 or more · until 31 Dec 2026". */
+/** What a kept code gives, in a line: "15% off · on a bag of ₹2,500 or more · until 31 Dec 2026", or each product's own saving. */
 function keptWords(k: KeptCode): string {
   return [
-    k.percent ? `${k.percent}% off` : `${formatPrice(k.off_paise ?? 0)} off`,
+    k.each?.length
+      ? k.each.map((e) => (e.percent ? `${e.percent}% off ${e.name}` : `${formatPrice(e.off_paise ?? 0)} off each ${e.name}`)).join(", ")
+      : k.percent
+        ? `${k.percent}% off`
+        : `${formatPrice(k.off_paise ?? 0)} off`,
     k.min_order_paise > 0 ? `on a bag of ${formatPrice(k.min_order_paise)} or more` : "",
     k.starts_at ? `from ${formatInstantDay(k.starts_at)}` : "",
     k.ends_at ? `until ${formatInstantDay(k.ends_at)}` : "",
