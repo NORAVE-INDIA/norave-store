@@ -96,7 +96,8 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
     // A signed in one tap is a yes to this piece only; every new batch only when the box is ticked.
     // What the shopper saw is kept with their yes: the line under the field, or the button they tapped.
     const words = (typed !== "" && lineRef.current?.textContent?.trim()) || button;
-    const offersWords = offers && offersOn ? `${offers}. ${SIGNUP_DEFAULTS.offersHint}` : "";
+    // Kept as shown: the box's words, and the line under them.
+    const offersWords = offers && offersOn ? `${offers}\n${SIGNUP_DEFAULTS.offersHint}` : "";
     const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails, words, `${BOX_LABEL}. ${BOX_HINT}`, offersWords);
     setPending(false);
     if (out.ok) {

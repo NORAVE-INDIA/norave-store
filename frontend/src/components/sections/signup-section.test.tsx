@@ -63,7 +63,7 @@ describe("SignupSection", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).toMatchObject({
       contact: "b@x.co",
       offers: true,
-      offers_words: `${SIGNUP_DEFAULTS.offers}. ${SIGNUP_DEFAULTS.offersHint}`,
+      offers_words: `${SIGNUP_DEFAULTS.offers}\n${SIGNUP_DEFAULTS.offersHint}`,
     });
   });
 });
