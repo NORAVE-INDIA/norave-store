@@ -11,7 +11,7 @@ import { loadSite } from "@/lib/api/site";
 
 import { OrderLive } from "./order-live";
 import { OrderReceipt } from "./order-receipt";
-import { OrderView } from "./order-view";
+import { OrderStatus, OrderView } from "./order-view";
 import { CheckoutSkeleton } from "./skeletons";
 
 export type OrderRouteProps = { params: Promise<{ number: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -98,20 +98,27 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
         ) : null}
       </div>
       {confirmed && brand ? (
-        <div className="mx-auto mt-8 w-full max-w-md md:mt-10">
-          <OrderReceipt order={o} brand={brand} tagline={tagline} />
-          <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
-            <Link href="/account/orders" className={TEXT_BUTTON}>
-              All your orders
-            </Link>
-            <Link href="/" className={TEXT_BUTTON}>
-              Keep shopping
-            </Link>
+        // Order confirmed on a wide screen: where the order is on the left, the receipt printer on the right, so both
+        // sides are used. On a phone the status comes first, then the receipt.
+        <div className="mt-8 grid items-start gap-10 md:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16">
+          <div className="lg:sticky lg:top-32">
+            <OrderStatus order={o} v2={v2} />
+          </div>
+          <div className="mx-auto w-full max-w-md">
+            <OrderReceipt order={o} brand={brand} tagline={tagline} />
+            <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
+              <Link href="/account/orders" className={TEXT_BUTTON}>
+                All your orders
+              </Link>
+              <Link href="/" className={TEXT_BUTTON}>
+                Keep shopping
+              </Link>
+            </div>
           </div>
         </div>
       ) : null}
       <div className="mt-10 md:mt-14">
-        <OrderView order={o} helpEmail={helpEmail} v2={v2} />
+        <OrderView order={o} helpEmail={helpEmail} v2={v2} withStatus={!(confirmed && brand)} />
       </div>
       {/* Order confirmed already has these under the receipt. */}
       {confirmed && brand ? null : (
