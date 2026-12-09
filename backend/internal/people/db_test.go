@@ -426,3 +426,46 @@ func TestDBSignupKeepsThePage(t *testing.T) {
 		t.Errorf("signed up again: contact_ok = %v, page = %v, %v", again, page, err)
 	}
 }
+
+// Step 15g: a ticked offers box says yes to offers with one record, once; the store's own login cannot set it directly.
+func TestDBSignupOffers(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	const who = "test-signup-offers@example.invalid"
+	if _, err := r.svc.Join(ctx, Request{List: ListRef{KindSignup, "home"}, Contact: who, Offers: true, OffersWords: "Also send me offers and news"}); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	var at *time.Time
+	if err := r.pool.QueryRow(ctx, `SELECT offers_ok, offers_ok_at FROM commerce.customers WHERE email = $1`, who).Scan(&ok, &at); err != nil || !ok || at == nil {
+		t.Fatalf("offers_ok = %v at %v, %v", ok, at, err)
+	}
+	records := `SELECT count(*) FROM commerce.consents k JOIN commerce.customers c ON c.id = k.customer_id
+		WHERE c.email = $1 AND k.channel = 'offers' AND k.yes AND k.place = 'signup' AND k.words = 'Also send me offers and news'`
+	if n := r.count(t, records, who); n != 1 {
+		t.Errorf("offers records = %d, want 1", n)
+	}
+	// The same person ticking again (their own token) is no new choice.
+	var token string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.customers WHERE email = $1`, who).Scan(&token); err != nil {
+		t.Fatal(err)
+	}
+	var again bool
+	if err := r.pool.QueryRow(ctx, `SELECT commerce.signup_offers($1::uuid, 'Again')`, token).Scan(&again); err != nil || again {
+		t.Errorf("second yes = %v, %v", again, err)
+	}
+	// Someone who never signed up gets nothing from the function, and the store cannot write the column itself.
+	if _, err := r.svc.Join(ctx, Request{List: product(r.a), Contact: "test-offers-list@example.invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	var listOnly string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.customers WHERE email = 'test-offers-list@example.invalid'`).Scan(&listOnly); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.pool.QueryRow(ctx, `SELECT commerce.signup_offers($1::uuid, 'x')`, listOnly).Scan(&again); err != nil || again {
+		t.Errorf("not signed up = %v, %v", again, err)
+	}
+	if _, err := r.pool.Exec(ctx, `UPDATE commerce.customers SET offers_ok = true WHERE id = $1::uuid`, listOnly); err == nil {
+		t.Errorf("the store's login changed offers_ok directly")
+	}
+}

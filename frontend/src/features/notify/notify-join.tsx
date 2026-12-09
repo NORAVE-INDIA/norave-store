@@ -10,6 +10,7 @@ import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { useSignedIn } from "@/features/account/use-signed-in";
 import { HONEYPOT, PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
 import { duration, ease } from "@/lib/motion";
+import { SIGNUP_DEFAULTS } from "@/lib/notify-defaults";
 
 import { joinList, type ListRef } from "./join";
 
@@ -24,6 +25,8 @@ type Props = {
   /** The button words and the thank you line, from Mission Control or the store's own. */
   button: string;
   done: string;
+  /** A signup's offers box: its words, or "" when Mission Control did not switch it on (step 15g). */
+  offers?: string;
   /** The line on how the details are used, already rendered from Markdown on the server. */
   children: React.ReactNode;
 };
@@ -64,7 +67,7 @@ export function NotifyJoinSkeleton() {
  * number or an email, the line on how it is used and the button. Every join answers the same words, so nobody can
  * learn who is on a list, and "Not you?" starts again with other details.
  */
-export function NotifyJoin({ list, button, done, children }: Props) {
+export function NotifyJoin({ list, button, done, offers = "", children }: Props) {
   const router = useRouter();
   const token = useSyncExternalStore(subscribe, readKnown, () => null);
   // Signed in, the account's own email is used: one tap, with nothing to type (S8b-3).
@@ -78,6 +81,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
   const [joined, setJoined] = useState<{ contact: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [batchEmails, setBatchEmails] = useState(false);
+  const [offersOn, setOffersOn] = useState(false);
   const still = useReducedMotion() ?? false;
   const fieldId = useId();
   const errorId = useId();
@@ -92,11 +96,14 @@ export function NotifyJoin({ list, button, done, children }: Props) {
     // A signed in one tap is a yes to this piece only; every new batch only when the box is ticked.
     // What the shopper saw is kept with their yes: the line under the field, or the button they tapped.
     const words = (typed !== "" && lineRef.current?.textContent?.trim()) || button;
-    const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails, words, `${BOX_LABEL}. ${BOX_HINT}`);
+    const offersWords = offers && offersOn ? `${offers}. ${SIGNUP_DEFAULTS.offersHint}` : "";
+    const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails, words, `${BOX_LABEL}. ${BOX_HINT}`, offersWords);
     setPending(false);
     if (out.ok) {
       setJoined({ contact: out.contact });
       setContact("");
+      // "Not you?" starts again for someone else, whose choice is their own.
+      setOffersOn(false);
       return;
     }
     if (out.reason === "closed") {
@@ -112,6 +119,8 @@ export function NotifyJoin({ list, button, done, children }: Props) {
   };
 
   const oneTap = known && !other;
+  // Never ticked for the shopper; above the button, so it is chosen before the tap.
+  const offersBox = offers ? <BatchEmailsBox checked={offersOn} onChange={setOffersOn} name="offers" label={offers} hint={SIGNUP_DEFAULTS.offersHint} /> : null;
   const view = joined ? "done" : oneTap ? "tap" : "form";
 
   const body = (
@@ -146,6 +155,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
             </div>
           ) : view === "tap" ? (
             <>
+              {offersBox}
               {/* data-join-start: where the new store's bar at the foot of a phone screen brings the shopper. */}
               <button type="button" data-join-start disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
                 {button}
@@ -219,6 +229,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
               <div ref={lineRef} className="text-sm leading-relaxed text-pretty text-muted-foreground">
                 {children}
               </div>
+              {offersBox}
               <button type="submit" disabled={pending} aria-busy={pending} className={BUTTON}>
                 {button}
               </button>

@@ -22,6 +22,9 @@ const bodySchema = z.object({
   /** The words the form showed and those beside the batch box, kept with the shopper's yes. */
   words: z.string().max(1000).default(""),
   box_words: z.string().max(1000).default(""),
+  /** A signup's offers box was ticked, with its words (step 15g); the store API uses it only for a signup. */
+  offers: z.boolean().default(false),
+  offers_words: z.string().max(1000).default(""),
 });
 
 /** The store API says only that the shopper joined, the masked form of what was typed (none for one tap) and a token. */
@@ -87,6 +90,8 @@ export async function POST(request: NextRequest) {
         batch_emails: parsed.batch_emails,
         words: parsed.words,
         box_words: parsed.batch_emails ? parsed.box_words : "",
+        offers: parsed.offers && parsed.list.kind === "signup",
+        offers_words: parsed.offers ? parsed.offers_words : "",
       }),
       signal: AbortSignal.timeout(8000),
       cache: "no-store",

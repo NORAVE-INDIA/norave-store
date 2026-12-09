@@ -292,3 +292,27 @@ func TestDecodeSignupAndFeaturedButton(t *testing.T) {
 		t.Errorf("featured: %+v %+v", s[1], s[2])
 	}
 }
+
+// Step 15g: a signup's offers box and its words pass through; words too long fall back to the store's, words for a
+// box that is off are dropped, and no other section takes them.
+func TestDecodeSignupOffers(t *testing.T) {
+	page := func(sec string) Section {
+		s := Decode([]byte(`{"home":{"sections":[`+sec+`]}}`), "").Home.Sections
+		if len(s) != 1 {
+			t.Fatalf("sections %+v", s)
+		}
+		return s[0]
+	}
+	if s := page(`{"id":"s_1","type":"signup","offers":true,"offers_label":" Also offers "}`); !s.Offers || s.OffersLabel != "Also offers" {
+		t.Errorf("on: %+v", s)
+	}
+	if s := page(`{"id":"s_1","type":"signup","offers":true,"offers_label":"` + strings.Repeat("a", maxOffersBox+1) + `"}`); !s.Offers || s.OffersLabel != "" {
+		t.Errorf("too long: %+v", s)
+	}
+	if s := page(`{"id":"s_1","type":"signup","offers_label":"Also offers"}`); s.Offers || s.OffersLabel != "" {
+		t.Errorf("off: %+v", s)
+	}
+	if s := page(`{"id":"s_1","type":"text","body":"Hi","offers":true,"offers_label":"x"}`); s.Offers || s.OffersLabel != "" {
+		t.Errorf("text section: %+v", s)
+	}
+}

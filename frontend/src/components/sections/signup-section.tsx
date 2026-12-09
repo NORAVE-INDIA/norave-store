@@ -19,7 +19,12 @@ export function SignupSection({ section, page, notify }: { section: SectionOf<"s
           <HeadingRise as="h2" id={headingId} text={section.heading} className="text-center font-luxe text-[clamp(1.75rem,3.6vw,3rem)] leading-tight font-light text-balance text-ink" />
         ) : null}
         {page ? (
-          <NotifyJoin list={{ kind: "signup", slug: page }} button={section.button_label || SIGNUP_DEFAULTS.button} done={notify.done}>
+          <NotifyJoin
+            list={{ kind: "signup", slug: page }}
+            button={section.button_label || SIGNUP_DEFAULTS.button}
+            done={notify.done}
+            offers={section.offers ? section.offers_label || SIGNUP_DEFAULTS.offers : ""}
+          >
             <Markdown text={section.body || SIGNUP_DEFAULTS.line} />
           </NotifyJoin>
         ) : (

@@ -140,3 +140,7 @@ SELECT (sqlc.arg(slug)::text = 'home' OR EXISTS (
     SELECT 1 FROM content_public.site_v1 s, jsonb_array_elements(COALESCE(s.payload->'pages'->'list', '[]'::jsonb)) p
     WHERE p->>'slug' = sqlc.arg(slug)::text AND COALESCE(p->>'hidden', 'false') <> 'true'
 ))::boolean AS found;
+
+-- name: SignupOffers :one
+-- A signup form's ticked offers box (commerce.signup_offers, step 15g): true when the yes is new.
+SELECT commerce.signup_offers(sqlc.arg(customer_id)::uuid, sqlc.arg(words)::text)::boolean AS agreed;

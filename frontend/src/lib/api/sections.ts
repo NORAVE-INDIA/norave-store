@@ -59,7 +59,16 @@ export const sectionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("lookbook"), id, heading: text }),
   z.object({ type: z.literal("tiles"), id, heading: text, view_all: z.string().trim().max(30).catch("").default("") }),
   // Notify me for every new batch: empty words fall back to the store's Notify me words.
-  z.object({ type: z.literal("signup"), id, heading: text, body: text, button_label: z.string().trim().max(30).catch("").default("") }),
+  z.object({
+    type: z.literal("signup"),
+    id,
+    heading: text,
+    body: text,
+    button_label: z.string().trim().max(30).catch("").default(""),
+    // The offers box (step 15g): shown only when Mission Control switched it on; empty words are the store's own.
+    offers: z.boolean().catch(false).default(false),
+    offers_label: z.string().trim().max(120).catch("").default(""),
+  }),
   z.object({ type: z.literal("trending"), id }),
   // The photo's eyebrow is not sent by the API; only the old home (legacy.ts) uses it.
   z.object({ type: z.literal("photo"), id, image: mediaImage, alt: text, focus, caption: text, eyebrow: text }),

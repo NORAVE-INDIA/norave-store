@@ -53,6 +53,8 @@ type Service struct {
 	Send func(ctx context.Context, m account.Mail) error
 	// StoreURL is the store's public address, for links and the unsubscribe address.
 	StoreURL string
+	// MediaBase is the media host the campaign's picture is shown from (MEDIA_PUBLIC_BASE_URL); "" shows none.
+	MediaBase string
 	// Everyone sends to every shopper who said yes (production); otherwise only to the Team addresses (lower case),
 	// and everyone else's emails wait untouched.
 	Everyone bool
@@ -112,17 +114,20 @@ func uuidOf(s string) (pgtype.UUID, bool) {
 
 // Email is a campaign email as Mission Control publishes it (read by the store in step 15d), with its people.
 type Email struct {
-	ID          string    `json:"id"`
-	CampaignID  string    `json:"campaign_id"`
-	Channel     string    `json:"channel"`
-	ListKind    string    `json:"list_kind,omitempty"`
-	ListID      string    `json:"list_id,omitempty"`
-	Subject     string    `json:"subject"`
-	Body        string    `json:"body"`
-	ButtonLabel string    `json:"button_label"`
-	ButtonPath  string    `json:"button_path"`
-	Code        string    `json:"code"`
-	SendAfter   time.Time `json:"send_after"`
+	ID          string `json:"id"`
+	CampaignID  string `json:"campaign_id"`
+	Channel     string `json:"channel"`
+	ListKind    string `json:"list_kind,omitempty"`
+	ListID      string `json:"list_id,omitempty"`
+	Subject     string `json:"subject"`
+	Body        string `json:"body"`
+	ButtonLabel string `json:"button_label"`
+	ButtonPath  string `json:"button_path"`
+	Code        string `json:"code"`
+	// ImageKey is the campaign's 16:9 picture on the media host (step 15g), "" for none; ImageAlt describes it.
+	ImageKey  string    `json:"image_key"`
+	ImageAlt  string    `json:"image_alt"`
+	SendAfter time.Time `json:"send_after"`
 	// People are the customers Mission Control chose.
 	People []string `json:"people"`
 	// CallOff calls the email back: nothing more of it goes.
@@ -133,6 +138,8 @@ type Email struct {
 var (
 	channels    = map[string]bool{"offers": true, "new_batches": true, "list": true}
 	codePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)
+	// imagePattern is a 16:9 picture's key on the media host, as commerce.campaign_emails allows it.
+	imagePattern = regexp.MustCompile(`^media/[a-z0-9-]{1,40}/[a-z0-9-]{1,40}/16x9/[0-9]{2,4}\.webp$`)
 )
 
 // ErrBadEmail is a campaign email that cannot be kept (a missing id, subject, send time or list, an unknown channel
@@ -163,6 +170,12 @@ func (s *Service) Accept(ctx context.Context, e Email) (queued int64, err error)
 	}
 	p := dbq.PutCampaignEmailParams{ID: id, CampaignID: campaign, Channel: e.Channel, Subject: e.Subject, Body: e.Body,
 		ButtonLabel: e.ButtonLabel, ButtonPath: e.ButtonPath, Code: e.Code, SendAfter: ts(e.SendAfter)}
+	if imagePattern.MatchString(e.ImageKey) {
+		p.ImageKey, p.ImageAlt = e.ImageKey, strings.TrimSpace(e.ImageAlt)
+		if len([]rune(p.ImageAlt)) > 300 {
+			p.ImageAlt = string([]rune(p.ImageAlt)[:300])
+		}
+	}
 	if e.Channel == "list" {
 		list, ok := uuidOf(e.ListID)
 		if !ok || e.ListKind == "" {
@@ -350,7 +363,7 @@ func (s *Service) Run(ctx context.Context, budget time.Duration) (Result, error)
 		}
 		l := checkout.CampaignLetter(checkout.CampaignLetterIn{To: facts.Email, FullName: facts.FullName,
 			Subject: facts.Subject, Body: facts.Body, ButtonLabel: facts.ButtonLabel, ButtonURL: facts.ButtonPath,
-			Code: facts.Code, StoreURL: base, Brand: brand, Tagline: tagline,
+			Code: facts.Code, StoreURL: base, Brand: brand, Tagline: tagline, Image: s.image(facts.ImageKey), ImageAlt: facts.ImageAlt,
 			Unsubscribe: base + "/unsubscribe/" + token, Why: why(facts.Channel, brand)})
 		sendErr := s.Send(ctx, account.Mail{To: l.To, Subject: l.Subject, Text: l.Text, HTML: l.HTML,
 			Unsubscribe: base + "/v1/unsubscribe/" + token})
@@ -409,6 +422,16 @@ func (s *Service) house(ctx context.Context, q *dbq.Queries) (string, string) {
 	return checkout.House(site)
 }
 
+// image is the address of a campaign's picture on the store's own media host, or "" when there is none (or no host).
+// shortcut: the 16:9 variants are WebP, which Outlook for Windows does not show (the alt text shows instead); add a
+// JPEG variant to the media library if shoppers on it matter.
+func (s *Service) image(key string) string {
+	if s.MediaBase == "" || !imagePattern.MatchString(key) {
+		return ""
+	}
+	return strings.TrimRight(s.MediaBase, "/") + "/" + key
+}
+
 // PreviewIn is a campaign email being written in Mission Control, to show it as the person will get it.
 type PreviewIn struct {
 	Channel     string `json:"channel"`
@@ -417,6 +440,8 @@ type PreviewIn struct {
 	ButtonLabel string `json:"button_label" validate:"max=40"`
 	ButtonPath  string `json:"button_path" validate:"max=300"`
 	Code        string `json:"code" validate:"max=60"`
+	ImageKey    string `json:"image_key" validate:"max=200"`
+	ImageAlt    string `json:"image_alt" validate:"max=300"`
 	// FullName fills {first_name}: a sample name in a preview, the member's own in a test.
 	FullName string `json:"full_name" validate:"max=120"`
 }
@@ -434,6 +459,6 @@ func (s *Service) Preview(ctx context.Context, in PreviewIn) Preview {
 	base := strings.TrimRight(s.StoreURL, "/")
 	l := checkout.CampaignLetter(checkout.CampaignLetterIn{FullName: in.FullName, Subject: in.Subject, Body: in.Body,
 		ButtonLabel: in.ButtonLabel, ButtonURL: in.ButtonPath, Code: in.Code, StoreURL: base, Brand: brand,
-		Tagline: tagline, Unsubscribe: base + "/unsubscribe/preview", Why: why(in.Channel, brand)})
+		Tagline: tagline, Image: s.image(in.ImageKey), ImageAlt: in.ImageAlt, Unsubscribe: base + "/unsubscribe/preview", Why: why(in.Channel, brand)})
 	return Preview{Subject: l.Subject, HTML: l.HTML, Text: l.Text}
 }
