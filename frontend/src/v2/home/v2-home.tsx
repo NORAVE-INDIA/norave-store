@@ -44,7 +44,7 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
     <>
       {reel && pieces.length > 0 ? (
         <div className={OPENING_GRID}>
-          {reel.hero ? <AuroraWords eyebrow={reel.hero.eyebrow} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
+          {reel.hero ? <AuroraWords heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
           <StoryReel
             pieces={pieces}
             label={reel.hero ? plainLine(lineWords(reel.hero.headline)) : pieces[0].name}

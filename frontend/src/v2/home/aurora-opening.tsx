@@ -3,13 +3,12 @@ import Link from "next/link";
 
 import { HatHero } from "@/components/brand/hat-hero";
 import { HeadingRise } from "@/components/shared/heading-rise";
-import { Markdown, MarkdownLine } from "@/components/shared/markdown";
+import { Markdown } from "@/components/shared/markdown";
 import type { SectionCta, SectionOf } from "@/lib/api/sections";
 import { lineWords, type Word } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 
-import { LABEL, PILL } from "../look";
-import { EdgeLight } from "./edge-light";
+import { PILL } from "../look";
 import { AURORA_GRID, AURORA_WITH_HAT, HAT_BOX } from "./opening-skeleton";
 import { RailCue } from "./rail-cue";
 
@@ -19,22 +18,16 @@ export function lastWordItalic(words: Word[]): Word[] {
   return [...words.slice(0, -1), words[words.length - 1].map((r) => ({ ...r, em: true }))];
 }
 
-type Words = { eyebrow: string; heading: string; body: string; cta: SectionCta | null; className?: string };
+type Words = { heading: string; body: string; cta: SectionCta | null; className?: string };
 
 /**
- * The home page's opening words in the Aurora look (design 18): the small line in a glass pill with the house diamond
- * and a light running round its edge, the headline in the house headline face with its last word in italic, the body, and the ink pill with a soft glow of the house red. Centred on a phone, left beside the hat.
+ * The home page's opening words in the Aurora look (design 18): the headline in the house headline face with its last
+ * word in italic, the body, and the ink pill with a soft glow of the house red. Centred on a phone, left beside the hat.
+ * No small line in a pill above them (owner, 9 Dec 2026): the brand's line, such as Estd 2026, sits under the logo.
  */
-export function AuroraWords({ eyebrow, heading, body, cta, className }: Words) {
+export function AuroraWords({ heading, body, cta, className }: Words) {
   return (
     <div data-opening-words className={cn("flex flex-col items-center gap-5 text-center md:items-start md:gap-6 md:text-left", className)}>
-      {eyebrow ? (
-        <p className={cn(LABEL, "relative inline-flex items-center gap-2.5 rounded-full bg-(--glass) px-4 py-2 text-foreground shadow-[inset_0_0_0_1px_var(--glass-line)] backdrop-blur-xl")}>
-          <span aria-hidden className="size-1.5 rotate-45 bg-current" />
-          <MarkdownLine text={eyebrow} />
-          <EdgeLight />
-        </p>
-      ) : null}
       {heading ? (
         <HeadingRise
           as="h1"
@@ -63,11 +56,10 @@ export function AuroraWords({ eyebrow, heading, body, cta, className }: Words) {
  * The hat draws wider than its box, so the section clips it sideways, as today's store does.
  */
 export function AuroraOpening({ section }: { section: SectionOf<"hero"> }) {
-  const { eyebrow, headline, body, cta, hat } = section;
+  const { headline, body, cta, hat } = section;
   return (
     <section className={cn(AURORA_GRID, hat && AURORA_WITH_HAT)}>
       <AuroraWords
-        eyebrow={eyebrow}
         heading={headline}
         body={body}
         cta={cta}
