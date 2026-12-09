@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 
 import { PreviewBar } from "@/components/layout/preview-bar";
 import { SiteFrame } from "@/components/layout/site-frame";
+import { StatusLook } from "@/components/layout/site-shell";
 import { StatusPage } from "@/components/layout/status-page";
 import { SectionList } from "@/components/sections/section-list";
 import { loadPreview } from "@/lib/api/preview";
 import { loadProducts } from "@/lib/api/products-load";
+import { loadSite } from "@/lib/api/site";
 import { legacyHomeSections } from "@/lib/sections/legacy";
 import { localDesign } from "@/lib/store-design";
 import { V2Home } from "@/v2/home/v2-home";
@@ -32,11 +34,21 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
   const { t } = await searchParams;
   const result = await loadPreview(typeof t === "string" ? t : null);
 
-  if (result.state === "ended") {
-    return <StatusPage title="This preview has ended." body="Open it again from Mission Control." />;
-  }
-  if (result.state === "unavailable") {
-    return <StatusPage title="The preview could not load." body="Please try again in a moment." />;
+  if (result.state !== "ready") {
+    // No draft to read, so the live store's switch decides which store's look the message wears.
+    const live = await loadSite();
+    const site = live.state === "ready" ? live.site : null;
+    const v2 = site ? localDesign(site.design) !== "current" : false;
+    const [title, body] =
+      result.state === "ended"
+        ? ["This preview has ended.", "Open it again from Mission Control."]
+        : ["The preview could not load.", "Please try again in a moment."];
+    return (
+      <>
+        <StatusLook site={site} v2={v2} />
+        <StatusPage title={title} body={body} v2={v2} />
+      </>
+    );
   }
 
   const { site, home, back } = result;
