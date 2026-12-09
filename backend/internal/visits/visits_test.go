@@ -114,7 +114,7 @@ func TestCleanEvents(t *testing.T) {
 		{Name: "page_leave", Path: "/p", At: "2026-11-15T05:00:00Z", Props: map[string]any{"ms": 4000.0, "depth": 101.0}},
 		{Name: "page_leave", Path: "/p", At: "2026-11-15T07:40:00Z", Props: map[string]any{"ms": 12.5, "depth": 100.0}},
 		{Name: "page_leave", Path: "/p", At: "2026-11-15T07:34:00Z", Props: map[string]any{"ms": 3600001.0}},
-		{Name: "filter", Path: "/c", Props: map[string]any{"slug": "hats", "size": long, "colour": 5.0, "available": true}},
+		{Name: "filter", Path: "/c", Props: map[string]any{"slug": "hats", "size": long, "colour": 5.0, "available": true, "offers": true}},
 		{Name: "search", Path: "/s", Props: map[string]any{"q": long, "results": 3.0}},
 		{Name: "notice", Path: "/", Props: map[string]any{"choice": "all"}},
 		{Name: "notice", Path: "/", Props: map[string]any{"choice": "none"}},
@@ -134,7 +134,7 @@ func TestCleanEvents(t *testing.T) {
 		{"page_leave", "/p", `{"ms":4000}`, now},                                   // too old: now. depth 101 dropped
 		{"page_leave", "/p", `{"depth":100}`, now},                                 // too far ahead: now. ms 12.5 not an int
 		{"page_leave", "/p", `{}`, time.Date(2026, 11, 15, 7, 34, 0, 0, time.UTC)}, // five minutes ahead is allowed, ms too big
-		{"filter", "/c", `{"available":true,"size":"` + strings.Repeat("x", 60) + `","slug":"hats"}`, now},
+		{"filter", "/c", `{"available":true,"offers":true,"size":"` + strings.Repeat("x", 60) + `","slug":"hats"}`, now},
 		{"search", "/s", `{"q":"` + strings.Repeat("x", 60) + `","results":3}`, now},
 		{"notice", "/", `{"choice":"all"}`, now},
 		{"notice", "/", `{}`, now},

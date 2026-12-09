@@ -47,6 +47,8 @@ type Handler struct {
 
 // Routes registers the shopper routes under /v1.
 func Routes(r chi.Router, h *Handler) {
+	// When a Ready to ship piece bought now arrives, for the product page (Phase 19f3).
+	r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/delivery", h.delivery)
 	r.Route("/checkout", func(r chi.Router) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.start)
 		r.Group(func(r chi.Router) {
@@ -84,6 +86,24 @@ func Routes(r chi.Router, h *Handler) {
 		// The link in the On its way email: the order's own random key opens its progress without signing in.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Get("/track/{number}", h.trackByLink)
 	})
+}
+
+// deliveryAnswer is when a Ready to ship piece bought now reaches the shopper, as IST dates.
+type deliveryAnswer struct {
+	ArriveFrom string `json:"arrive_from"`
+	ArriveBy   string `json:"arrive_by"`
+}
+
+func (h *Handler) delivery(w http.ResponseWriter, r *http.Request) {
+	win, err := h.Service.Store.DeliveryWindow(r.Context())
+	if err != nil {
+		httpapi.Internal(w, r, err)
+		return
+	}
+	from, by := win.Arrival(h.Service.now())
+	// The dates move at most once a day, so a few minutes of keeping is safe.
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	httpapi.JSON(w, http.StatusOK, deliveryAnswer{ArriveFrom: from.Format(time.DateOnly), ArriveBy: by.Format(time.DateOnly)})
 }
 
 func (h *Handler) addresses(w http.ResponseWriter, r *http.Request) {

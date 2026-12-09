@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
-import { JsonLd } from "@/components/shared/json-ld";
-import { LoadFailed } from "@/components/layout/load-failed";
-import { ProductDetail } from "@/features/products/product-detail";
-import { loadPageList } from "@/lib/api/pages-load";
+import { ProductPageBody } from "@/features/products/product-page-body";
 import { loadProduct } from "@/lib/api/products-load";
-import { env } from "@/lib/env";
 import { loadSite } from "@/lib/api/site";
-import { breadcrumbJsonLd, productJsonLd, questionsJsonLd } from "@/lib/seo/json-ld";
 import { productSearch, shareImages, socialMetadata } from "@/lib/seo/meta";
 
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
@@ -33,37 +27,6 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
   };
 }
 
-/** A size or colour named once in the page address, else nothing. */
-const named = (v: string | string[] | undefined) => (typeof v === "string" && v.length <= 40 ? v : undefined);
-
-export default async function ProductPage({ params, searchParams }: PageProps<"/products/[slug]">) {
-  const [{ slug }, picks] = await Promise.all([params, searchParams]);
-  const result = await loadProduct(slug);
-  if (result.state === "missing") notFound();
-  if (result.state === "unavailable") return <LoadFailed title="This product could not load." />;
-  const { product } = result;
-  const [site, pages] = await Promise.all([loadSite(), loadPageList()]);
-  const siteUrl = env.NEXT_PUBLIC_SITE_URL;
-  const brand = site.state === "ready" ? site.site.brand.name : "";
-  const home = product.collections[0];
-  const trail = [
-    { name: "Home", path: "/" },
-    ...(home ? [{ name: home.name, path: `/collections/${home.slug}` }] : []),
-    { name: product.name, path: `/products/${product.slug}` },
-  ];
-  const faq = questionsJsonLd(product, siteUrl);
-  return (
-    <>
-      <JsonLd data={productJsonLd(product, { brand, siteUrl })} />
-      <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
-      {faq ? <JsonLd data={faq} /> : null}
-      <ProductDetail
-        product={product}
-        choice={{ size: named(picks.size), colour: named(picks.colour) }}
-        sizeGuide={pages.some((p) => p.slug === "size-guide")}
-        preorderGuide={pages.some((p) => p.slug === "pre-orders")}
-        notify={site.state === "ready" ? site.site.notify : undefined}
-      />
-    </>
-  );
+export default function ProductPage({ params, searchParams }: PageProps<"/products/[slug]">) {
+  return <ProductPageBody params={params} searchParams={searchParams} />;
 }

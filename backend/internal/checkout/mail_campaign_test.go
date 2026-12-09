@@ -97,3 +97,22 @@ func TestHouseDefaults(t *testing.T) {
 		t.Fatalf("brand %q", brand)
 	}
 }
+
+// Step 15g: the campaign's picture sits above the words, opens the button's page, and is left out when there is none.
+func TestCampaignLetterPicture(t *testing.T) {
+	in := CampaignLetterIn{To: "a@example.com", Subject: "Batch 02", Body: "The belts are here.", ButtonLabel: "See them",
+		ButtonURL: "/products/belt", Code: "spring", StoreURL: "https://norave.in", Unsubscribe: "https://norave.in/unsubscribe/x",
+		Image: "https://media.norave.in/media/a/v1/16x9/960.webp", ImageAlt: `A belt "on" oak`}
+	h := CampaignLetter(in).HTML
+	img := strings.Index(h, `<img src="https://media.norave.in/media/a/v1/16x9/960.webp" alt="A belt &#34;on&#34; oak"`)
+	if img < 0 || img > strings.Index(h, "The belts are here.") {
+		t.Fatalf("picture missing or below the words:\n%s", h)
+	}
+	if !strings.Contains(h[:img], `<a href="https://norave.in/products/belt?utm_campaign=spring`) {
+		t.Errorf("the picture does not open the button's page")
+	}
+	in.Image = ""
+	if strings.Contains(CampaignLetter(in).HTML, "<img") {
+		t.Errorf("a letter with no picture shows one")
+	}
+}

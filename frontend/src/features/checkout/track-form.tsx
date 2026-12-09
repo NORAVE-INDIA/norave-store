@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 
-import { FIELD, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { FIELD, FIELD_LABEL, PART_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
 import { sendAccount } from "@/features/account/send";
 import { type OrderPage, orderPageSchema } from "@/lib/api/checkout";
 
@@ -70,7 +70,7 @@ export function TrackForm() {
       </form>
       {order ? (
         <div className="flex flex-col gap-6" aria-live="polite">
-          <p className="tracking-label text-xs uppercase text-muted-foreground">Order {order.number}</p>
+          <p className={PART_LABEL}>Order {order.number}</p>
           <OrderView order={order} />
         </div>
       ) : null}

@@ -2,37 +2,20 @@ import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
 
+import { loadSearch, SEARCH_RESULTS, searchWords } from "@/features/search/load-search";
 import { SearchPageResults } from "@/features/search/search-results";
-import { cleanSearch, SEARCH_MAX, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
-import { type SearchResult, searchStore } from "@/lib/api/collections";
+import { SEARCH_MAX } from "@/lib/api/collection-query";
 
 type Props = PageProps<"/search">;
 
-/** The page shows this many pieces at most; more words narrow it down. */
-const RESULTS = 24;
-
-async function queryOf(searchParams: Props["searchParams"]): Promise<string> {
-  const q = (await searchParams).q;
-  return cleanSearch(Array.isArray(q) ? (q[0] ?? "") : (q ?? ""));
-}
-
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const q = await queryOf(searchParams);
+  const q = await searchWords(searchParams);
   // Search results are never listed by search engines.
   return { title: q ? `Search: ${q}` : "Search", robots: { index: false, follow: true }, openGraph: null, twitter: null };
 }
 
 export default async function SearchPage({ searchParams }: Props) {
-  const q = await queryOf(searchParams);
-  let result: SearchResult | null = null;
-  let failed = false;
-  if (searchLength(q) >= SEARCH_MIN) {
-    try {
-      result = await searchStore(q, RESULTS);
-    } catch {
-      failed = true;
-    }
-  }
+  const { q, result, failed } = await loadSearch(searchParams, false);
   return (
     <section className="container-page flex flex-1 flex-col py-12 md:py-16">
       <h1 className="font-luxe text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02] font-light text-balance text-ink">{q ? `Results for “${q}”` : "Search"}</h1>
@@ -58,7 +41,7 @@ export default async function SearchPage({ searchParams }: Props) {
           Search could not load. Please try again in a moment.
         </p>
       ) : null}
-      {result ? <SearchPageResults result={result} shown={RESULTS} /> : null}
+      {result ? <SearchPageResults result={result} shown={SEARCH_RESULTS} /> : null}
     </section>
   );
 }

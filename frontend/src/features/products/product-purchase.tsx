@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 
 import { SaveError, SaveHeart } from "@/features/account/save-heart";
 import { useMySizes } from "@/features/account/use-my-sizes";
@@ -49,6 +49,41 @@ function CodePriceLine({ paise, from, code, minimum }: { paise: number; from: bo
   );
 }
 
+/** Today's price line: the price, and with a sale the MRP struck and the saving in words. */
+function TodayPrice({ paise, mrp }: { paise: number; mrp: number | null }) {
+  const saving = formatSaving(paise, mrp);
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
+      <span>{formatPrice(paise)}</span>
+      {mrp !== null && saving ? (
+        <>
+          <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
+          <span className="text-sm text-muted-foreground">{saving}</span>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+export const Plain = ({ children }: { children: ReactNode }) => <>{children}</>;
+
+/**
+ * The purchase block's dress: the new store passes its own price, keeps the heart on the photo instead, and holds the
+ * button at the foot of a phone screen. Client components only, so the new store hands this over from its own client
+ * file (as the collection browser does).
+ */
+export type PurchaseDress = {
+  Price: ComponentType<{ paise: number; mrp: number | null }>;
+  heart: boolean;
+  /** Wraps the button that adds to the bag; the new store's copy also pins it to the foot of a phone screen. */
+  Pin: ComponentType<{ children: ReactNode }>;
+  /** Wraps the Notify me join; the new store's copy also holds a way to it at the foot of a phone screen. */
+  Join: ComponentType<{ children: ReactNode }>;
+  /** The chosen size goes in the page address; off where the block is not the page's own (the new store's quick sheet). */
+  address: boolean;
+};
+export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, Pin: Plain, Join: Plain, address: true };
+
 /** The size and colour named in the page address. */
 export type ProductChoice = { size?: string; colour?: string };
 
@@ -60,6 +95,7 @@ type Props = {
   preorderGuide?: boolean;
   /** The Notify me join, drawn on the server. Shown only while the product is in Notify me. */
   notifySlot?: React.ReactNode;
+  dress?: PurchaseDress;
 };
 
 /**
@@ -68,14 +104,13 @@ type Props = {
  * Pre-order its batch and Reserve yours while the batch takes reservations (and the join for the next batch when it
  * does not), Ready to ship the stock line and Add to bag.
  */
-export function ProductPurchase({ product, choice, sizeGuide = false, preorderGuide = false, notifySlot = null }: Props) {
+export function ProductPurchase({ product, choice, sizeGuide = false, preorderGuide = false, notifySlot = null, dress = TODAY_PURCHASE }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => startVariant(product.variants, choice?.size, choice?.colour) ?? (product.sell_state === "ready" ? null : (product.variants[0]?.id ?? null)),
   );
   const selected = product.variants.find((v) => v.id === selectedId) ?? null;
   const price = selected?.price_paise ?? product.price_paise;
   const mrp = selected ? selected.mrp_paise : product.mrp_paise;
-  const saving = formatSaving(price, mrp);
   // The shopper's redeem code on this piece (Phase 7): its price for the chosen size, or the lowest it gives.
   const withCode = useCodePrices(product.slug);
   const codePrice = selected ? withCode.prices[selected.id] : lowest(Object.values(withCode.prices));
@@ -95,23 +130,15 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
     const variant = product.variants.find((v) => v.id === id);
     if (!variant) return;
     // The address changes in place: no new step in the history and no page load.
-    window.history.replaceState(null, "", addressWith(window.location.href, variant));
+    if (dress.address) window.history.replaceState(null, "", addressWith(window.location.href, variant));
     track("size_pick", { slug: product.slug, size: variant.size, ...(variant.colour ? { colour: variant.colour } : {}) });
   };
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-start justify-between gap-4">
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
-          <span>{formatPrice(price)}</span>
-          {mrp !== null && saving ? (
-            <>
-              <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
-              <span className="text-sm text-muted-foreground">{saving}</span>
-            </>
-          ) : null}
-        </p>
-        <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" />
+        <dress.Price paise={price} mrp={mrp} />
+        {dress.heart ? <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" /> : null}
       </div>
       {codePrice !== undefined && withCode.code ? (
         <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} />
@@ -155,15 +182,22 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
           <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
             {line}
           </p>
-          <AddToBag variantId={selected?.id ?? null} soldOut={(selected?.stock ?? product.stock) === "sold_out"} />
+          {/* A sold out button is not worth holding in reach. */}
+          {stock === "sold_out" ? (
+            <AddToBag variantId={selected?.id ?? null} soldOut />
+          ) : (
+            <dress.Pin>
+              <AddToBag variantId={selected?.id ?? null} soldOut={false} />
+            </dress.Pin>
+          )}
         </div>
       ) : state === "preorder" ? (
         <div className="flex flex-col gap-2">
-          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} />
+          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={<dress.Join>{notifySlot}</dress.Join>} Pin={dress.Pin} />
           {preorderGuide ? <GuideLink href="/pages/pre-orders">How pre-orders work</GuideLink> : null}
         </div>
       ) : (
-        notifySlot
+        <dress.Join>{notifySlot}</dress.Join>
       )}
     </div>
   );
@@ -174,6 +208,7 @@ type PreOrderProps = {
   initial: Batch | null;
   variantId: string | null;
   notifySlot: React.ReactNode;
+  Pin: PurchaseDress["Pin"];
 };
 
 /**
@@ -181,13 +216,15 @@ type PreOrderProps = {
  * bag; its number is given when the payment is confirmed). When the batch is full, closed or not open yet, the
  * reason in words and the Notify me join, to hear when the next batch opens.
  */
-function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
+function PreOrder({ slug, initial, variantId, notifySlot, Pin }: PreOrderProps) {
   const batch = useLiveBatch(slug, initial);
   if (batch?.state === "taking") {
     return (
       <div className="flex flex-col gap-6">
         <BatchBlock batch={batch} />
-        <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+        <Pin>
+          <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+        </Pin>
       </div>
     );
   }

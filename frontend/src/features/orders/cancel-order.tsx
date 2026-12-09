@@ -1,15 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
-import { FIELD, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BOX, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { CANCEL_REASON_WORDS, CANCEL_REASONS, type CancelReason, MAX_REASON_WORDS } from "@/lib/api/checkout";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 const TRY_AGAIN = "That did not go through. Please try again in a moment.";
+
+/** The order page's status card: where the focus lands once cancel or keep goes through, as the button that was pressed is gone. */
+export const ORDER_STATE = "order-state";
+const focusState = () => document.getElementById(ORDER_STATE);
 
 /** Sends Cancel or Keep for one of the shopper's own orders; the plain words of a refusal come back as the error. */
 type Choice = CancelReason | "other" | "";
@@ -45,6 +49,14 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
   const group = useId();
   const wordsId = useId();
   const needsWords = reason === "other" && words.trim() === "";
+  const sent = useRef(false);
+  // Once sent, the card takes the focus itself: handed to the sheet, it would move on to the card's first button.
+  const afterClose = () => {
+    if (!sent.current) return true;
+    sent.current = false;
+    focusState()?.focus();
+    return false;
+  };
 
   const ask = async () => {
     setBusy(true);
@@ -55,6 +67,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
       setError(problem);
       return;
     }
+    sent.current = true;
     setOpen(false);
     router.refresh();
   };
@@ -63,12 +76,20 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
     <>
       <p className="text-sm text-muted-foreground">
         Changed your mind before it leaves us?{" "}
-        <button type="button" onClick={() => setOpen(true)} className={cn(TEXT_BUTTON, "min-h-0 align-baseline")}>
+        {/* In the sentence it is one line tall; the new store gives a finger the full 44 px around it, unseen. */}
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className={cn(
+            TEXT_BUTTON,
+            "min-h-0 align-baseline v2:relative v2:after:absolute v2:after:-inset-3 v2:after:content-['']",
+          )}
+        >
           Cancel this order
         </button>
       </p>
       <Sheet open={open} onOpenChange={(o) => !busy && setOpen(o)}>
-        <SheetContent side="bottom" className="gap-6 px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md sm:border-x">
+        <SheetContent side="bottom" className={BOTTOM_SHEET} finalFocus={afterClose}>
           <div className="flex flex-col gap-2">
             <SheetTitle className="font-luxe text-3xl font-light text-ink">Cancel this order?</SheetTitle>
             <SheetDescription className="text-sm text-pretty text-muted-foreground">
@@ -77,7 +98,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
             </SheetDescription>
           </div>
           <fieldset className="flex flex-col gap-1" disabled={busy}>
-            <legend className="tracking-label mb-2 text-[0.7rem] uppercase text-muted-foreground">Why are you cancelling? (optional)</legend>
+            <legend className={cn(FIELD_LABEL, "mb-2")}>Why are you cancelling? (optional)</legend>
             {([...CANCEL_REASONS, "other", ""] as Choice[]).map((r) => (
               <label key={r || "none"} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
                 <input type="radio" name={group} value={r} checked={reason === r} onChange={() => setReason(r)} className="size-4 accent-foreground" />
@@ -98,7 +119,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
                   autoFocus
                   placeholder="Tell us in your own words"
                   aria-describedby={`${wordsId}-count`}
-                  className={cn(FIELD, "h-auto resize-none py-3")}
+                  className={cn(TEXT_BOX, "resize-none")}
                 />
                 <p id={`${wordsId}-count`} className="self-end text-xs text-muted-foreground tabular-nums">
                   {words.length} of {MAX_REASON_WORDS}
@@ -139,6 +160,7 @@ export function KeepOrder({ number }: { number: string }) {
       setError(problem);
       return;
     }
+    focusState()?.focus();
     router.refresh();
   };
   return (

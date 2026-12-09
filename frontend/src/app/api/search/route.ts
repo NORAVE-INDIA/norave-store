@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ query: q, products: [], collections: [], total: 0 }, { headers: NO_STORE });
   }
   try {
-    return NextResponse.json(await searchStore(q, PANEL_LIMIT, shopperHeaders(request.headers)), { headers: NO_STORE });
+    return NextResponse.json(await searchStore(q, PANEL_LIMIT, { headers: shopperHeaders(request.headers) }), { headers: NO_STORE });
   } catch (e) {
     const status = e instanceof ApiError && e.status >= 400 && e.status < 600 ? e.status : 503;
     const code = e instanceof ApiError ? e.code : "UNREACHABLE";

@@ -18,6 +18,8 @@ type CampaignLetterIn struct {
 	Brand, Tagline         string
 	Unsubscribe            string // the page the visible unsubscribe link opens
 	Why                    string // why the person gets it, the line beside Unsubscribe
+	// Image is the campaign's 16:9 picture on the store's media host, or "" for none; ImageAlt describes it.
+	Image, ImageAlt string
 }
 
 var (
@@ -101,6 +103,14 @@ func CampaignLetter(in CampaignLetterIn) Letter {
 
 	var b strings.Builder
 	writeMailOpen(&b, words.Subject, nonEmpty(words.Title, words.Subject)[0], brand)
+	if in.Image != "" {
+		// The card's width inside its padding; a phone shrinks it. A tap opens the button's page, as the button does.
+		img := `<img src="` + esc(in.Image) + `" alt="` + esc(in.ImageAlt) + `" width="488" style="display:block;width:100%;max-width:488px;height:auto;border:0">`
+		if button != "" {
+			img = `<a href="` + esc(button) + `" style="text-decoration:none">` + img + `</a>`
+		}
+		b.WriteString(`<div style="margin:0 0 40px">` + img + `</div>`)
+	}
 	if words.TitleHTML != "" {
 		b.WriteString(`<div class="nv-title" role="heading" aria-level="1" style="margin:0 0 18px;text-align:center;` + mailSerif + `font-size:32px;line-height:1.2;font-weight:400;` + mailInk + `">` + tagLinks(words.TitleHTML, in.StoreURL, in.Code) + `</div>`)
 	}

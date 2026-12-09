@@ -223,13 +223,33 @@ func TestDecodeFonts(t *testing.T) {
 }
 
 func TestDecodeTheme(t *testing.T) {
-	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"theme":{"greys":"warm"}}`))
-	if err != nil || s.Theme != (Theme{Greys: "warm"}) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"theme":{"greys":"warm","accent":"ink"}}`))
+	if err != nil || s.Theme != (Theme{Greys: "warm", Accent: AccentInk}) {
 		t.Errorf("decoded %+v %v", s.Theme, err)
 	}
 	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
-	if err != nil || old.Theme != (Theme{}) {
-		t.Errorf("a site published before greys should read as empty: %+v %v", old.Theme, err)
+	if err != nil || old.Theme != (Theme{Accent: AccentRed}) {
+		t.Errorf("a site published before greys and the accent should read as empty greys and the red accent: %+v %v", old.Theme, err)
+	}
+	odd, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"theme":{"greys":"","accent":"gold"}}`))
+	if err != nil || odd.Theme.Accent != AccentRed {
+		t.Errorf("an accent this store does not know should read as red: %+v %v", odd.Theme, err)
+	}
+}
+
+func TestDecodeDesign(t *testing.T) {
+	for in, want := range map[string]string{
+		`"design":"team",`:     DesignTeam,
+		`"design":"everyone",`: DesignEveryone,
+		`"design":"current",`:  DesignCurrent,
+		`"design":"v3",`:       DesignCurrent, // a value this store does not know never shows shoppers something new
+		`"design":"",`:         DesignCurrent,
+		``:                     DesignCurrent, // a site published before the switch
+	} {
+		s, err := Decode([]byte(`{` + in + `"brand":{"name":"NORAVE","tagline":""}}`))
+		if err != nil || s.Design != want {
+			t.Errorf("%s decoded as %q %v, want %q", in, s.Design, err, want)
+		}
 	}
 }
 
@@ -318,5 +338,17 @@ func TestDecodeNotify(t *testing.T) {
 	out, _ := json.Marshal(s.Notify)
 	if err != nil || string(out) != `{"button":"","line":"","done":""}` {
 		t.Errorf("missing notify = %s, err %v", out, err)
+	}
+}
+
+func TestDecodeFrame(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"frame":{"dock_bag":"Basket","search_placeholder":"Find a piece","search_label":"Find","promise_2":"Two exchanges","delivery_3":"Tracked all the way","delivery_read":"In full"}}`))
+	if err != nil || s.Frame != (Frame{DockBag: "Basket", SearchPlaceholder: "Find a piece", SearchLabel: "Find", Promise2: "Two exchanges", Delivery3: "Tracked all the way", DeliveryRead: "In full"}) {
+		t.Errorf("frame = %+v, err %v", s.Frame, err)
+	}
+	// Published before the words existed: empty strings, so the website uses its own words.
+	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || s.Frame != (Frame{}) {
+		t.Errorf("missing frame = %+v, err %v", s.Frame, err)
 	}
 }

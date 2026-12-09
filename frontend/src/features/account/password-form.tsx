@@ -42,7 +42,7 @@ export function PasswordField({
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
-        className={`${FIELD} pr-12`}
+        className={`${FIELD} pr-12 v2:pr-12`}
       />
       <button
         type="button"

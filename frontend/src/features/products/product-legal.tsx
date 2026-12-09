@@ -37,38 +37,50 @@ export function legalRows(legal: LegalFacts): LegalRow[] {
   return rows;
 }
 
+/** The details written in Mission Control (material, care, sizes) first, then the legal facts. */
+export function detailRows(legal: LegalFacts | null, details: { label: string; value: string }[] = []): LegalRow[] {
+  return [...details.map((d) => ({ term: d.label, lines: [{ text: d.value }] })), ...(legal ? legalRows(legal) : [])];
+}
+
+/** The rows as terms and values, a phone or an email as a link. */
+export function DetailList({ rows }: { rows: LegalRow[] }) {
+  return (
+    <dl className="flex flex-col gap-4 text-sm">
+      {rows.map((row) => (
+        <div key={row.term} className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+          <dt className="text-muted-foreground">{row.term}</dt>
+          <dd className="flex flex-col gap-0.5 text-foreground">
+            {row.lines.map((line) =>
+              line.href ? (
+                <a key={line.text} href={line.href} className="self-start underline-offset-4 hover:underline">
+                  {line.text}
+                </a>
+              ) : (
+                <span key={line.text} className="whitespace-pre-line">
+                  {line.text}
+                </span>
+              ),
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /**
  * The product's details, quiet and complete, below its description: the facts written in Mission Control (material,
  * care, sizes) first, then the legal facts. Nothing shows when none are set.
  */
 export function ProductLegal({ legal, details = [] }: { legal: LegalFacts | null; details?: { label: string; value: string }[] }) {
-  const rows: LegalRow[] = [...details.map((d) => ({ term: d.label, lines: [{ text: d.value }] })), ...(legal ? legalRows(legal) : [])];
+  const rows = detailRows(legal, details);
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="details-heading" className="flex max-w-prose flex-col gap-5 border-t border-border pt-8">
       <h2 id="details-heading" className="tracking-label text-[0.7rem] uppercase text-foreground">
         Product details
       </h2>
-      <dl className="flex flex-col gap-4 text-sm">
-        {rows.map((row) => (
-          <div key={row.term} className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
-            <dt className="text-muted-foreground">{row.term}</dt>
-            <dd className="flex flex-col gap-0.5 text-foreground">
-              {row.lines.map((line) =>
-                line.href ? (
-                  <a key={line.text} href={line.href} className="self-start underline-offset-4 hover:underline">
-                    {line.text}
-                  </a>
-                ) : (
-                  <span key={line.text} className="whitespace-pre-line">
-                    {line.text}
-                  </span>
-                ),
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <DetailList rows={rows} />
     </section>
   );
 }

@@ -4,19 +4,21 @@ import { cleanSearch, collectionsLabel, DEFAULT_QUERY, filterCount, hasFilters, 
 
 describe("readQuery", () => {
   it("reads the picks from the page address", () => {
-    expect(readQuery({ sort: "price_asc", size: ["M", "L"], colour: "Black", available: "1" })).toEqual({
+    expect(readQuery({ sort: "price_asc", size: ["M", "L"], colour: "Black", available: "1", offers: "true" })).toEqual({
       sort: "price_asc",
       sizes: ["M", "L"],
       colours: ["Black"],
       available: true,
+      offers: true,
     });
   });
   it("drops anything odd, so a hand edited address never breaks the page", () => {
-    expect(readQuery({ sort: "cheapest", size: ["", " ", "x".repeat(41), "M", "M"], available: "yes" })).toEqual({
+    expect(readQuery({ sort: "cheapest", size: ["", " ", "x".repeat(41), "M", "M"], available: "yes", offers: "2" })).toEqual({
       sort: "featured",
       sizes: ["M"],
       colours: [],
       available: false,
+      offers: false,
     });
   });
   it("keeps at most twelve sizes", () => {
@@ -29,9 +31,9 @@ describe("queryString", () => {
     expect(queryString(DEFAULT_QUERY)).toBe("");
   });
   it("writes the picks in one order and reads back the same", () => {
-    const q = { sort: "price_desc" as const, sizes: ["S", "M"], colours: ["Tan brown"], available: true };
+    const q = { sort: "price_desc" as const, sizes: ["S", "M"], colours: ["Tan brown"], available: true, offers: true };
     const s = queryString(q, { cursor: "abc", limit: 24 });
-    expect(s).toBe("sort=price_desc&size=S&size=M&colour=Tan+brown&available=1&cursor=abc&limit=24");
+    expect(s).toBe("sort=price_desc&size=S&size=M&colour=Tan+brown&available=1&offers=1&cursor=abc&limit=24");
     expect(readQuery(paramsOf(new URLSearchParams(s)))).toEqual(q);
   });
 });
@@ -41,6 +43,8 @@ describe("filters", () => {
     expect(hasFilters(DEFAULT_QUERY)).toBe(false);
     expect(hasFilters({ ...DEFAULT_QUERY, sort: "price_asc" })).toBe(false);
     expect(filterCount({ ...DEFAULT_QUERY, sizes: ["M"], available: true })).toBe(2);
+    expect(hasFilters({ ...DEFAULT_QUERY, offers: true })).toBe(true);
+    expect(filterCount({ ...DEFAULT_QUERY, offers: true, available: true })).toBe(1);
     expect(toggle(["M"], "M")).toEqual([]);
     expect(toggle(["M"], "L")).toEqual(["M", "L"]);
   });

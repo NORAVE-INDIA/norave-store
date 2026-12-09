@@ -16,6 +16,8 @@ import (
 const (
 	maxShowCount = 24
 	maxViewAll   = 30 // also a button's words: the same limit as Mission Control's button labels
+	// maxOffersBox is the words beside a signup's offers box, the same limit as Mission Control's.
+	maxOffersBox = 120
 )
 
 // CTA is a button on a section.
@@ -48,6 +50,10 @@ type Section struct {
 	ViewAll string `json:"view_all,omitempty"`
 	// ButtonLabel is the words of a featured or signup section's button; empty leaves the store's own.
 	ButtonLabel string `json:"button_label,omitempty"`
+	// Offers asks for offers too on a signup section, with a box never ticked for the shopper (step 15g);
+	// OffersLabel is the box's words, empty for the store's own.
+	Offers      bool   `json:"offers,omitempty"`
+	OffersLabel string `json:"offers_label,omitempty"`
 	// Updated is the day a document section was last changed, YYYY-MM-DD (S11a).
 	Updated string `json:"updated,omitempty"`
 }
@@ -199,6 +205,11 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 		// Notify me for every new batch. Empty words fall back to the store's Notify me words.
 		out.Heading, out.Body = s.Heading, s.Body
 		out.ButtonLabel = buttonWords(s.ButtonLabel)
+		if out.Offers = s.Offers; out.Offers {
+			if v := strings.TrimSpace(s.OffersLabel); utf8.RuneCountInString(v) <= maxOffersBox {
+				out.OffersLabel = v
+			}
+		}
 	case "photo":
 		if !mediaImage(s.Image, mediaBase) {
 			return out, false

@@ -27,8 +27,10 @@ type CollectionQuery struct {
 	Sizes     []string
 	Colours   []string
 	Available bool
-	Cursor    string
-	Limit     int
+	// Offers keeps only pieces on sale: the card shows an MRP above the price.
+	Offers bool
+	Cursor string
+	Limit  int
 }
 
 // ParseCollectionQuery checks the query text. The map holds one message per bad field, empty when all is well.
@@ -49,12 +51,11 @@ func ParseCollectionQuery(v url.Values) (CollectionQuery, map[string]string) {
 	if q.Colours, ok = filterValues(v["colour"]); !ok {
 		bad["colour"] = "Use up to 12 colours, each 1 to 40 characters."
 	}
-	switch a := v.Get("available"); a {
-	case "", "0", "false":
-	case "1", "true":
-		q.Available = true
-	default:
+	if q.Available, ok = switchOn(v.Get("available")); !ok {
 		bad["available"] = "Use 1 or true."
+	}
+	if q.Offers, ok = switchOn(v.Get("offers")); !ok {
+		bad["offers"] = "Use 1 or true."
 	}
 	if l := v.Get("limit"); l != "" {
 		n, err := strconv.Atoi(l)
@@ -65,6 +66,17 @@ func ParseCollectionQuery(v url.Values) (CollectionQuery, map[string]string) {
 		}
 	}
 	return q, bad
+}
+
+// switchOn reads an on or off filter: empty, 0 or false is off, 1 or true is on, anything else is not valid.
+func switchOn(s string) (on, ok bool) {
+	switch s {
+	case "", "0", "false":
+		return false, true
+	case "1", "true":
+		return true, true
+	}
+	return false, false
 }
 
 func filterValues(in []string) ([]string, bool) {
@@ -82,8 +94,12 @@ func filterValues(in []string) ([]string, bool) {
 	return out, true
 }
 
-// matches reports whether one variant of the product fits the size set, the colour set and the stock switch.
+// matches reports whether the product fits the offers switch and one of its variants fits the size set, the colour
+// set and the stock switch.
 func (it item) matches(q CollectionQuery) bool {
+	if q.Offers && it.card.MRPPaise == nil {
+		return false
+	}
 	for _, f := range it.facts {
 		if (len(q.Sizes) == 0 || containsFold(q.Sizes, f.size)) &&
 			(len(q.Colours) == 0 || containsFold(q.Colours, f.colour)) &&

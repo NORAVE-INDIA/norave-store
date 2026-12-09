@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
+import { FRAME_WORD_MAX, FRAME_WORDS } from "@/lib/frame-words";
 
 import { siteSchema } from "./site";
 
@@ -38,6 +39,18 @@ describe("siteSchema checkout words", () => {
   });
 });
 
+describe("siteSchema frame words", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("uses the store's words when none are published, keeps the ones that are and never a stray key", () => {
+    for (const frame of [undefined, null, {}, { dock_bag: " ", search_label: null }]) {
+      expect(siteSchema.parse({ ...base, home, frame }).frame).toEqual(FRAME_WORDS);
+    }
+    const r = siteSchema.parse({ ...base, home, frame: { dock_bag: " Basket ", search_placeholder: 7, other: "x" } });
+    expect(r.frame).toEqual({ ...FRAME_WORDS, dock_bag: "Basket" });
+    expect(siteSchema.parse({ ...base, home, frame: { search_placeholder: "a".repeat(90) } }).frame.search_placeholder).toHaveLength(FRAME_WORD_MAX);
+  });
+});
+
 describe("siteSchema notify words", () => {
   const home = { eyebrow: "", headline: "", body: "", cta: null };
   it("uses the store's words when none are published", () => {
@@ -54,5 +67,23 @@ describe("siteSchema notify words", () => {
     const r = siteSchema.parse({ ...base, home, notify: { button: "Join the list" } });
     expect(r.notify.button).toBe("Join the list");
     expect(r.notify.done).toBe("You are on the list. We will tell you when it opens.");
+  });
+});
+
+describe("siteSchema store design (Phase 19a)", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("keeps the three positions and reads anything else, or nothing, as today's store", () => {
+    for (const design of ["current", "team", "everyone"]) expect(siteSchema.parse({ ...base, home, design }).design).toBe(design);
+    for (const design of [undefined, "", "v3", 1]) expect(siteSchema.parse({ ...base, home, design }).design).toBe("current");
+  });
+});
+
+describe("siteSchema highlight (Phase 19b)", () => {
+  const home = { eyebrow: "", headline: "", body: "", cta: null };
+  it("reads red unless Mission Control picked the ink", () => {
+    expect(siteSchema.parse({ ...base, home }).theme.accent).toBe("red");
+    expect(siteSchema.parse({ ...base, home, theme: { greys: "warm" } }).theme.accent).toBe("red");
+    expect(siteSchema.parse({ ...base, home, theme: { greys: "", accent: "ink" } }).theme.accent).toBe("ink");
+    expect(siteSchema.parse({ ...base, home, theme: { greys: "", accent: "gold" } }).theme.accent).toBe("red");
   });
 });

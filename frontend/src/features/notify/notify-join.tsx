@@ -5,17 +5,17 @@ import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
-import { SOLID_BUTTON } from "@/components/shared/solid-button";
+import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { useSignedIn } from "@/features/account/use-signed-in";
 import { HONEYPOT, PEOPLE_COOKIE } from "@/lib/analytics/ids-people";
 import { duration, ease } from "@/lib/motion";
+import { SIGNUP_DEFAULTS } from "@/lib/notify-defaults";
 
 import { joinList, type ListRef } from "./join";
 
 const BUTTON = SOLID_BUTTON;
-const LINK =
-  "inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const LINK = `${TEXT_BUTTON} self-start`;
 
 const BOX_LABEL = "Also email me when any new batch opens";
 const BOX_HINT = "Only about new batches. You can turn it off in your account at any time.";
@@ -25,6 +25,8 @@ type Props = {
   /** The button words and the thank you line, from Mission Control or the store's own. */
   button: string;
   done: string;
+  /** A signup's offers box: its words, or "" when Mission Control did not switch it on (step 15g). */
+  offers?: string;
   /** The line on how the details are used, already rendered from Markdown on the server. */
   children: React.ReactNode;
 };
@@ -46,7 +48,7 @@ export function NotifyJoinSkeleton() {
       <div className="flex h-[1.0625rem] items-center">
         <Skeleton className="h-3 w-44" />
       </div>
-      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-full v2:rounded-full" />
       <div className="flex flex-col">
         {[1, 3].map((i) => (
           <div key={i} className={`flex h-[1.4219rem] items-center ${i === 3 ? "lg:hidden" : ""}`}>
@@ -54,7 +56,8 @@ export function NotifyJoinSkeleton() {
           </div>
         ))}
       </div>
-      <Skeleton className="h-12 w-full" />
+      {/* The button is a little taller in the new store. */}
+      <Skeleton className="h-12 w-full v2:h-13 v2:rounded-full" />
     </div>
   );
 }
@@ -64,7 +67,7 @@ export function NotifyJoinSkeleton() {
  * number or an email, the line on how it is used and the button. Every join answers the same words, so nobody can
  * learn who is on a list, and "Not you?" starts again with other details.
  */
-export function NotifyJoin({ list, button, done, children }: Props) {
+export function NotifyJoin({ list, button, done, offers = "", children }: Props) {
   const router = useRouter();
   const token = useSyncExternalStore(subscribe, readKnown, () => null);
   // Signed in, the account's own email is used: one tap, with nothing to type (S8b-3).
@@ -78,6 +81,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
   const [joined, setJoined] = useState<{ contact: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [batchEmails, setBatchEmails] = useState(false);
+  const [offersOn, setOffersOn] = useState(false);
   const still = useReducedMotion() ?? false;
   const fieldId = useId();
   const errorId = useId();
@@ -92,11 +96,15 @@ export function NotifyJoin({ list, button, done, children }: Props) {
     // A signed in one tap is a yes to this piece only; every new batch only when the box is ticked.
     // What the shopper saw is kept with their yes: the line under the field, or the button they tapped.
     const words = (typed !== "" && lineRef.current?.textContent?.trim()) || button;
-    const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails, words, `${BOX_LABEL}. ${BOX_HINT}`);
+    // Kept as shown: the box's words, and the line under them.
+    const offersWords = offers && offersOn ? `${offers}\n${SIGNUP_DEFAULTS.offersHint}` : "";
+    const out = await joinList(list, typed, website, typed === "" && signedIn && batchEmails, words, `${BOX_LABEL}. ${BOX_HINT}`, offersWords);
     setPending(false);
     if (out.ok) {
       setJoined({ contact: out.contact });
       setContact("");
+      // "Not you?" starts again for someone else, whose choice is their own.
+      setOffersOn(false);
       return;
     }
     if (out.reason === "closed") {
@@ -112,6 +120,8 @@ export function NotifyJoin({ list, button, done, children }: Props) {
   };
 
   const oneTap = known && !other;
+  // Never ticked for the shopper; above the button, so it is chosen before the tap.
+  const offersBox = offers ? <BatchEmailsBox checked={offersOn} onChange={setOffersOn} name="offers" label={offers} hint={SIGNUP_DEFAULTS.offersHint} /> : null;
   const view = joined ? "done" : oneTap ? "tap" : "form";
 
   const body = (
@@ -146,7 +156,9 @@ export function NotifyJoin({ list, button, done, children }: Props) {
             </div>
           ) : view === "tap" ? (
             <>
-              <button type="button" disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
+              {offersBox}
+              {/* data-join-start: where the new store's bar at the foot of a phone screen brings the shopper. */}
+              <button type="button" data-join-start disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
                 {button}
               </button>
               {/* A signup is already a yes to every new batch, so it needs no box. */}
@@ -177,11 +189,12 @@ export function NotifyJoin({ list, button, done, children }: Props) {
               }}
               className="flex flex-col gap-3"
             >
-              <label htmlFor={fieldId} className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
+              <label htmlFor={fieldId} className={FIELD_LABEL}>
                 Mobile number or email
               </label>
               <input
                 id={fieldId}
+                data-join-start
                 name="contact"
                 type="text"
                 inputMode="email"
@@ -192,7 +205,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
                 maxLength={300}
-                className="h-12 w-full border border-border-strong bg-transparent px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={FIELD}
               />
               {/* A hidden field only a robot fills in. Out of sight, out of the tab order and out of reach of browsers and password managers, so a real shopper never fills it by accident. */}
               <div aria-hidden inert className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -217,6 +230,7 @@ export function NotifyJoin({ list, button, done, children }: Props) {
               <div ref={lineRef} className="text-sm leading-relaxed text-pretty text-muted-foreground">
                 {children}
               </div>
+              {offersBox}
               <button type="submit" disabled={pending} aria-busy={pending} className={BUTTON}>
                 {button}
               </button>

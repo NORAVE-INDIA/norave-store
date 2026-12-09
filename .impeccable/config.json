@@ -366,6 +366,15 @@
         ],
         "createdAt": "2026-12-05T16:32:36.116Z",
         "reason": "user confirmed 5 Dec 2026: demo pages for the Phase 19 store renovation, not shipped"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/src/features/account/sign-in-body.tsx"
+        ],
+        "createdAt": "2026-12-08T12:13:42.738Z",
+        "reason": "Owner rule: today's store must not change; this is today's sign in notice moved verbatim, and the new store removes the side border with v2:border-l-0"
       }
     ]
   }
