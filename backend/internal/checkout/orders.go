@@ -39,6 +39,9 @@ type Records interface {
 	OrderIDByLink(ctx context.Context, number, key string) (string, error)
 	// Invoice is the tax invoice of one of the customer's own orders. ErrNoInvoice when there is none to give.
 	Invoice(ctx context.Context, number, customerID string) (InvoiceFile, error)
+	// AskReturn and CallOffReturn are Return or exchange (returns.go).
+	AskReturn(ctx context.Context, orderID string, lines []returnLine, photos [][]byte) (number string, err error)
+	CallOffReturn(ctx context.Context, orderID, number string) error
 }
 
 // ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order
@@ -330,6 +333,10 @@ type OrderPiece struct {
 	Slug      string         `json:"slug"`
 	Buyable   bool           `json:"buyable"`
 	Image     *catalog.Image `json:"image,omitempty"`
+	// InReturn says the piece is in a return or exchange already; Sizes are the sizes it can change to (5b1),
+	// both only while the owner may still ask.
+	InReturn bool         `json:"in_return"`
+	Sizes    []SizeChoice `json:"sizes,omitempty"`
 }
 
 // OrderPage is one order in full. The address is only filled for its owner, never for Track your order.
@@ -353,6 +360,12 @@ type OrderPage struct {
 	Tickets []Ticket `json:"tickets"`
 	// TicketMail is the ticket a ticket email is about; for the emails only.
 	TicketMail *ticketMail `json:"-"`
+	// Returns are Return or exchange (5b1), only for its owner: the requests, whether one can be made now and until when.
+	Returns     []ReturnRequest `json:"returns"`
+	CanReturn   bool            `json:"can_return"`
+	ReturnUntil *time.Time      `json:"return_until,omitempty"`
+	// ReturnNumber is the request a return email is about; for the emails only.
+	ReturnNumber string `json:"-"`
 }
 
 // Parcel is a parcel's progress as a shopper sees it: our step, the day the courier expects to deliver, and each
@@ -441,7 +454,7 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets, o.PayMethod = nil, "", nil, nil, false, nil, ""
+	o.hidePrivate()
 	return o, err
 }
 
@@ -453,7 +466,7 @@ func (b *Book) TrackByLink(ctx context.Context, number, key string) (OrderPage, 
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.OrderByLink(ctx, number, key)
-	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets, o.PayMethod = nil, "", nil, nil, false, nil, ""
+	o.hidePrivate()
 	return o, err
 }
 
@@ -600,63 +613,6 @@ func (s PGStore) OrderState(ctx context.Context, number, customerID string) (str
 		return "", "", fmt.Errorf("read order state: %w", err)
 	}
 	return idOf(r.ID), r.Status, nil
-}
-
-// Order implements Records.
-func (s PGStore) Order(ctx context.Context, number, customerID, email string) (OrderPage, error) {
-	o, err := s.q().OrderForShopper(ctx, dbq.OrderForShopperParams{Number: number, CustomerID: nuid(customerID), Email: ptr(email)})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return OrderPage{}, ErrNotFound
-	}
-	if err != nil {
-		return OrderPage{}, fmt.Errorf("read order: %w", err)
-	}
-	rows, err := s.q().OrderLinesForShopper(ctx, o.ID)
-	if err != nil {
-		return OrderPage{}, fmt.Errorf("read order lines: %w", err)
-	}
-	page := OrderPage{
-		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time,
-			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
-			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise},
-		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, PayMethod: o.PayMethod,
-		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
-			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
-	}
-	if o.ReceiptNumber != "" {
-		page.Receipt = &Voucher{Number: o.ReceiptNumber, On: o.ReceiptOn.Time, Amount: o.ReceiptPaise}
-	}
-	if o.RefundVoucherNumber != "" {
-		page.RefundVoucher = &Voucher{Number: o.RefundVoucherNumber, On: o.RefundVoucherOn.Time, Amount: o.RefundVoucherPaise}
-	}
-	for _, r := range rows {
-		l := OrderPiece{Name: r.ProductName, Size: r.Size, Colour: r.Colour, Quantity: int(r.Quantity),
-			Price: r.UnitPricePaise, Total: r.LineTotalPaise, Discount: r.DiscountPaise, Preorder: r.Preorder, BatchNo: int(r.BatchNumber),
-			Pieces: make([]int, 0, len(r.PieceNos)), Promise: DefaultWindow.Promise(), VariantID: idOf(r.VariantID), Slug: r.Slug,
-			Buyable: r.Buyable, Image: s.cardImage(r.ImageAlt, r.ImageWidth, r.ImageHeight, r.ImageVariants)}
-		for _, n := range r.PieceNos {
-			l.Pieces = append(l.Pieces, int(n))
-		}
-		if r.Preorder || r.DispatchBy.Valid {
-			l.Promise = linePromise(l.BatchNo, r.DispatchBy) // a Ready to ship line keeps the day promised when paid
-		}
-		if !stillToLeave(o.Status) {
-			l.Promise = "" // it left us (on its way, delivered, came back) or was cancelled: the promise is history
-		}
-		page.Lines = append(page.Lines, l)
-		page.Pieces += l.Quantity
-	}
-	if page.Parcel, err = s.parcel(ctx, o.ID); err != nil {
-		return OrderPage{}, err
-	}
-	if page.Parcel != nil {
-		page.ExpectedBy = page.Parcel.ExpectedBy
-	}
-	if page.Tickets, err = s.tickets(ctx, idOf(o.ID)); err != nil {
-		return OrderPage{}, err
-	}
-	return page, nil
 }
 
 // Invoice implements Records.
