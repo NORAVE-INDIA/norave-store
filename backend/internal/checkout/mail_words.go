@@ -145,11 +145,11 @@ func (w emailWords) fill(vals map[string]string) (filledWords, bool) {
 	})
 	body = strings.TrimSpace(body)
 	out := filledWords{Subject: one(subject)}
-	// The first block is the title only when it is a plain paragraph; a list or other block stays in the body.
+	// The first block is the title when it is a plain paragraph or a heading ("# The winter hat"); a list or other
+	// block stays in the body.
 	if first, rest, ok := strings.Cut(body, "\n\n"); ok {
-		h := emailHTML(first)
-		if inline, isP := strings.CutPrefix(h, `<p style="margin:0 0 12px">`); isP && strings.Count(h, "<p ") == 1 && strings.HasSuffix(inline, "</p>") {
-			out.TitleHTML = strings.TrimSuffix(inline, "</p>")
+		if inner, isTitle := titleOf(emailHTML(first)); isTitle {
+			out.TitleHTML = inner
 			out.Title = plainOf(out.TitleHTML)
 			body = rest
 		}
@@ -157,6 +157,21 @@ func (w emailWords) fill(vals map[string]string) (filledWords, bool) {
 	out.BodyHTML = emailHTML(body)
 	out.Body = plainOf(out.BodyHTML)
 	return out, true
+}
+
+// titleOf is the words inside a block that is one plain paragraph or one heading, the shapes a title may take.
+func titleOf(h string) (string, bool) {
+	blocks := 0
+	for _, end := range []string{"</p>", "</h1>", "</h2>", "</h3>", "</h4>", "</li>", "</blockquote>", "</pre>"} {
+		blocks += strings.Count(h, end)
+	}
+	for _, tag := range []string{"p", "h1", "h2", "h3"} {
+		end := "</" + tag + ">"
+		if blocks == 1 && strings.HasPrefix(h, "<"+tag+" ") && strings.HasSuffix(h, end) {
+			return h[strings.Index(h, ">")+1 : len(h)-len(end)], true
+		}
+	}
+	return "", false
 }
 
 // emailHTML renders Markdown and gives the tags the inline styles email programs need.
@@ -167,7 +182,11 @@ func emailHTML(src string) string {
 	}
 	return strings.NewReplacer(
 		"<p>", `<p style="margin:0 0 12px">`,
-		"<a href=", `<a style="color:#000000;text-decoration:underline" href=`,
+		"<a href=", `<a style="color:#151412;text-decoration:underline;text-underline-offset:3px" href=`,
+		// Headings in the house serif, never the mail app's own bold sans.
+		"<h1>", `<h1 style="margin:0 0 14px;`+mailSerif+`font-size:30px;line-height:1.2;font-weight:500;`+mailInk+`">`,
+		"<h2>", `<h2 style="margin:0 0 12px;`+mailSerif+`font-size:24px;line-height:1.25;font-weight:500;`+mailInk+`">`,
+		"<h3>", `<h3 style="margin:0 0 10px;`+mailSerif+`font-size:20px;line-height:1.3;font-weight:500;`+mailInk+`">`,
 		"<ul>", `<ul style="margin:0 0 12px;padding-left:20px;text-align:left">`,
 		"<ol>", `<ol style="margin:0 0 12px;padding-left:20px;text-align:left">`,
 	).Replace(strings.TrimSpace(b.String()))

@@ -14,6 +14,8 @@ import (
 	"net/mail"
 	"regexp"
 	"strings"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/mailframe"
 )
 
 // Refusals for sign in by email code and by password.
@@ -140,8 +142,7 @@ func (s *Service) CodeStart(ctx context.Context, rawEmail, next, network string)
 
 // codeMail is the email with the code: quiet, warm and brief, in the house's black and white. Every email reads the
 // same, account or not, so it never says whether one exists. The code is in the subject too, so a phone shows it in
-// the notification. Email cannot use the store's theme tokens, so its colours are the brand's own: ink #000000 and
-// subtext grey #7a7a7a.
+// the notification. It wears the new store's look (platform/mailframe), like every other email to a shopper.
 func codeMail(to, code string) Mail {
 	return codeMailWith(to, code, "Here is your code to continue.", "If you did not ask for this code, there is nothing you need to do. No one can sign in without it.")
 }
@@ -158,25 +159,24 @@ func codeMailWith(to, code, lede, safe string) Mail {
 		"With warm regards,\n" +
 		"NORAVÉ\n" +
 		"The House of Western Couture\n"
-	c := html.EscapeString(code)
-	const sans = `font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;`
-	body := `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
-		`<meta name="color-scheme" content="light"><title>` + html.EscapeString(subject) + `</title></head>` +
-		`<body style="margin:0;padding:0;background:#ffffff;color:#000000">` +
-		`<div style="max-width:480px;margin:0 auto;padding:48px 24px;font-family:Georgia,'Times New Roman',serif">` +
-		// The store's lockup: a small solid diamond above the wordmark. Text, not an image, so it shows even when the
-		// inbox holds back pictures. The left padding balances the tracking after the last letter.
-		`<p style="margin:0 0 10px;text-align:center;font-size:10px;line-height:1">&#9670;</p>` +
-		`<p style="margin:0 0 40px;padding-left:0.42em;text-align:center;font-size:15px;letter-spacing:0.42em">NORAVÉ</p>` +
-		`<div style="border-top:1px solid #000000;width:32px;margin:0 auto 40px"></div>` +
-		`<p style="margin:0 0 12px;font-size:22px;font-style:italic;text-align:center">Good to see you.</p>` +
-		`<p style="margin:0 0 28px;` + sans + `font-size:14px;line-height:1.7;color:#7a7a7a;text-align:center">` + html.EscapeString(lede) + `</p>` +
-		`<p style="margin:0 0 28px;` + sans + `font-size:34px;font-weight:300;letter-spacing:0.32em;font-variant-numeric:lining-nums tabular-nums;text-align:center">` + c + `</p>` +
-		`<p style="margin:0 0 12px;` + sans + `font-size:14px;line-height:1.7;color:#000000;text-align:center">Enter it on the page you came from. It is for you alone, works once, and stays valid for ten minutes.</p>` +
-		`<p style="margin:0 0 48px;` + sans + `font-size:13px;line-height:1.7;color:#7a7a7a;text-align:center">` + html.EscapeString(safe) + `</p>` +
-		`<div style="border-top:1px solid #e5e5e5;margin:0 0 24px"></div>` +
-		`<p style="margin:0;` + sans + `font-size:12px;line-height:1.7;color:#7a7a7a;text-align:center">With warm regards,<br>NORAVÉ, The House of Western Couture</p>` +
-		`</div></body></html>`
+	esc := html.EscapeString
+	var b strings.Builder
+	mailframe.Open(&b, subject, lede, "NORAVÉ", "")
+	b.WriteString(`<div class="nv-title" role="heading" aria-level="1" style="margin:0 0 14px;text-align:center;` + mailframe.Serif + `font-size:32px;line-height:1.2;font-style:italic;` + mailframe.Ink + `">Good to see you.</div>`)
+	b.WriteString(`<p style="margin:0 0 30px;text-align:center;` + mailframe.Sans + `font-size:15px;line-height:1.7;` + mailframe.Soft + `">` + esc(lede) + `</p>`)
+	// The code on a paper panel, in the sans with level figures and wide tracking, so it reads digit by digit. A mail
+	// app runs no scripts, so there can be no copy button: one tap selects the whole code where the app allows it, the
+	// code in the subject lets Gmail offer its own Copy code, and the store's code box (one-time-code) lets a phone
+	// fill it from this email.
+	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 30px"><tr>` +
+		`<td align="center" style="background:` + mailframe.Paper + `;border-radius:16px;padding:26px 12px">` +
+		`<span style="` + mailframe.Sans + `font-size:34px;line-height:1.1;font-weight:500;letter-spacing:0.32em;padding-left:0.32em;font-variant-numeric:lining-nums tabular-nums;-webkit-user-select:all;user-select:all;` + mailframe.Ink + `">` + esc(code) + `</span></td></tr></table>`)
+	b.WriteString(`<p style="margin:0 0 12px;text-align:center;` + mailframe.Sans + `font-size:14px;line-height:1.7;` + mailframe.Ink + `">Enter it on the page you came from. It is for you alone, works once, and stays valid for ten minutes.</p>`)
+	b.WriteString(`<p style="margin:0 0 40px;text-align:center;` + mailframe.Sans + `font-size:13px;line-height:1.7;` + mailframe.Muted + `">` + esc(safe) + `</p>`)
+	b.WriteString(`<div style="` + mailframe.Rule + `margin:0 0 28px;font-size:0;line-height:0">&nbsp;</div>`)
+	mailframe.Closing(&b, "With warm regards,", "NORAVÉ, The House of Western Couture")
+	b.WriteString(mailframe.Close)
+	body := b.String()
 	return Mail{To: to, Subject: subject, Text: text, HTML: body}
 }
 
