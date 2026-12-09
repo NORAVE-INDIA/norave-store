@@ -1,0 +1,159 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { type OrderPage, RETURN_REASON_WORDS, type ReturnState } from "@/lib/api/checkout";
+import { formatInstantDay } from "@/lib/format/date";
+import { cn } from "@/lib/utils";
+
+import { lastDay, ReturnSheet } from "./return-sheet";
+
+type Request = OrderPage["returns"][number];
+
+/** Where a request stands, in the shopper's words. */
+export const RETURN_STATE_WORDS: Record<ReturnState, string> = {
+  asked: "Waiting for our reply",
+  approved: "Approved, we arrange the pickup",
+  refused: "Not accepted",
+  pickup_booked: "Pickup booked",
+  on_its_way: "On its way back to us",
+  arrived: "With us",
+  refunded: "Refunded",
+  exchanged: "New size sent",
+  called_off: "Called off",
+};
+
+/** One request: its number and step, the pieces and why, the team's reason when refused, and Call off while it waits. */
+function RequestBlock({ number, request: r }: { number: string; request: Request }) {
+  const router = useRouter();
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const callOff = async () => {
+    setBusy(true);
+    setProblem("");
+    try {
+      const res = await fetch(`/api/orders/${number}/returns`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ call_off: r.number }),
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        setProblem(json?.error?.message || "That did not go through. Please try again in a moment.");
+        return;
+      }
+      setSure(false);
+      router.refresh();
+    } catch {
+      setProblem("That did not go through. Please try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const waiting = r.state === "asked" || r.state === "approved";
+  return (
+    <article className="flex flex-col gap-4 border border-border p-4 sm:p-5 v2:rounded-inner">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-sm text-foreground">
+          <span className="tabular-nums">{r.number}</span> · asked {formatInstantDay(r.asked_at)}
+        </p>
+        <p className={FIELD_LABEL}>{RETURN_STATE_WORDS[r.state]}</p>
+      </header>
+      <ul className="flex list-none flex-col gap-1.5 text-sm text-foreground">
+        {r.lines.map((l, i) => (
+          <li key={`${l.name}-${l.size}-${i}`}>
+            <span className="font-luxe text-base text-ink">{l.name}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              · {l.reason === "size" && l.new_size ? `Size ${l.size} for ${l.new_size}` : `${l.size ? `Size ${l.size}, ` : ""}${RETURN_REASON_WORDS[l.reason].toLowerCase()}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {r.state === "refused" && r.refuse_reason ? <p className="text-sm text-pretty text-foreground">{r.refuse_reason}</p> : null}
+      {r.state === "asked" ? <p className="text-sm text-muted-foreground">We reply within 48 hours, by email and here.</p> : null}
+      {waiting ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
+          {problem ? (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          ) : null}
+          {sure ? (
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <p className="text-sm text-pretty text-foreground sm:self-center">Call off this request? Any size held for you goes back on sale.</p>
+              <button type="button" onClick={callOff} disabled={busy} className={cn(OUTLINE_BUTTON, "sm:w-auto")}>
+                {busy ? "Calling off" : "Yes, call it off"}
+              </button>
+              <button type="button" onClick={() => setSure(false)} disabled={busy} className={cn(TEXT_BUTTON, "sm:self-center")}>
+                Keep it
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setSure(true)} className={cn(TEXT_BUTTON, "self-start")}>
+              Call off this request
+            </button>
+          )}
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+/**
+ * Return or exchange (5b1) on the owner's order page: the requests made and, while the 7 days after delivery last and
+ * nothing is in progress, the button that opens the request sheet. Shown only on a delivered order or one with requests.
+ */
+export function OrderReturn({ order }: { order: OrderPage }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState("");
+  if (order.returns.length === 0 && !order.return_until) return null;
+  return (
+    <div id="return" className="flex scroll-mt-28 flex-col gap-4 border-t border-border pt-6">
+      <p className={PART_LABEL}>Return or exchange</p>
+      <p role="status" aria-live="polite" className={sent ? `${NOTE} text-base text-foreground` : "sr-only"}>
+        {sent}
+      </p>
+      {order.returns.map((r) => (
+        <RequestBlock key={r.number} number={order.number} request={r} />
+      ))}
+      {order.can_return ? (
+        <>
+          <p className="text-sm text-pretty text-muted-foreground">
+            A damaged or wrong piece comes back to us, and an unworn piece with its tags can change size once
+            {order.return_until ? (
+              <>
+                , until <span className="whitespace-nowrap">{lastDay(order.return_until)}</span>
+              </>
+            ) : null}
+            .
+          </p>
+          <button type="button" onClick={() => setOpen(true)} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
+            Return or exchange
+          </button>
+          <ReturnSheet
+            order={order}
+            open={open}
+            onOpenChange={setOpen}
+            onSent={(o) => {
+              const n = o?.returns[0]?.number ?? "";
+              setSent(n ? `Request ${n} is with us.` : "Your request is with us.");
+              setOpen(false);
+              router.refresh();
+            }}
+          />
+        </>
+      ) : order.returns_closed && order.return_until && order.returns.every((r) => r.closed_at !== null) ? (
+        <p className="text-sm text-pretty text-muted-foreground">
+          Returns and exchanges for this order closed on <span className="whitespace-nowrap">{lastDay(order.return_until)}</span>. For anything
+          else, choose Help with this order.
+        </p>
+      ) : null}
+    </div>
+  );
+}

@@ -58,5 +58,9 @@
   "ticket_closed": {
     "subject": "Ticket {ticket_number} for order {order_number} is closed",
     "body": "Your ticket is closed.\n\n{outcome}\n\nIf you need anything more, choose Help with this order on your order page."
+  },
+  "return_asked": {
+    "subject": "We have your request for order {order_number}",
+    "body": "We have your request.\n\nYour request number is {return_number}. Our team looks at it within 48 hours and tells you the next step, by email and on your order page."
   }
 }

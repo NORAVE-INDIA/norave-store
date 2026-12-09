@@ -5,6 +5,7 @@ import { NOTE, OUTLINE_BUTTON, PART_LABEL, V2_LABEL } from "@/components/shared/
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder, ORDER_STATE } from "@/features/orders/cancel-order";
 import { OrderHelp } from "@/features/orders/order-help";
+import { OrderReturn } from "@/features/orders/order-return";
 import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
 import { paidBy, stepTimes } from "@/features/orders/order-words";
 import { type OrderPage, orderStep, orderState, pieceNumber } from "@/lib/api/checkout";
@@ -44,9 +45,7 @@ const ON_CARD_NOTE = NOTE.replace("v2:bg-card", "v2:bg-background");
  * owner's Buy again and Get help right under the steps, and an order summary with the number, the time it was placed, how it
  * was paid and the day it was delivered.
  */
-export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderPage; helpEmail?: string; v2?: boolean }) {
-  const requested = order.cancel_requested_at !== null && order.status === "paid";
-  const next = requested ? "" : nextLine(order);
+export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true }: { order: OrderPage; helpEmail?: string; v2?: boolean; withStatus?: boolean }) {
   const a = order.address;
   const owner = a !== undefined;
   const step = orderStep(order.status, order.refund);
@@ -55,31 +54,7 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
     // New store on a phone: the main column melts into the grid so the summary sits right after the pieces, before help.
     <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16 v2:max-md:gap-10">
       <div className="flex flex-col gap-10 v2:max-md:contents">
-        <div id={ORDER_STATE} tabIndex={-1} className="flex flex-col gap-2 border-t border-border pt-6 outline-none v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8">
-          <p className={PART_LABEL}>{orderState(order.status, order.refund, requested)}</p>
-          {next ? <p className="text-base text-pretty text-foreground">{next}</p> : null}
-          {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
-          {order.test ? <p className={`mt-2 self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground v2:rounded-full v2:border-border-strong ${V2_LABEL}`}>Test order</p> : null}
-          {requested ? (
-            <div role="status" className={`mt-2 flex flex-col gap-4 ${ON_CARD_NOTE}`}>
-              <p className="text-base text-pretty text-foreground">
-                We have your request to cancel. We confirm it within a day, and your money goes back in full to the way you paid. Until then
-                it does not leave us.
-              </p>
-              {owner ? <KeepOrder number={order.number} /> : null}
-            </div>
-          ) : null}
-          {step >= 0 ? <OrderSteps step={step} times={stepTimes(order)} className="mt-6" /> : null}
-          {v2 && owner ? (
-            // Buy again works right here; help is further down the page, so a plain in page link.
-            <div id="buy-again" className="mt-6 flex scroll-mt-28 flex-col gap-3 sm:flex-row sm:items-start">
-              <BuyAgain lines={order.lines} />
-              <a href="#help" className={`${OUTLINE_BUTTON} sm:w-auto`}>
-                Get help with this order
-              </a>
-            </div>
-          ) : null}
-        </div>
+        {withStatus ? <OrderStatus order={order} v2={v2} /> : null}
         {order.parcel && (order.status === "shipped" || order.status === "delivered") ? (
           <ParcelProgress parcel={order.parcel} delivered={order.status === "delivered"} />
         ) : null}
@@ -114,6 +89,11 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
           <div id="buy-again" className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-6">
             <p className={PART_LABEL}>Buy again</p>
             <BuyAgain lines={order.lines} />
+          </div>
+        ) : null}
+        {owner ? (
+          <div className="v2:max-md:order-2">
+            <OrderReturn order={order} />
           </div>
         ) : null}
         {owner ? (
@@ -200,6 +180,45 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
           </div>
         ) : null}
       </aside>
+    </div>
+  );
+}
+
+/**
+ * Where the order is: its state, what happens next, the four steps and, for its owner in the new store, Buy again and
+ * Get help. The order page shows it at the top of its main column; Order confirmed shows it beside the receipt (withStatus
+ * on OrderView turns it off there, so it is never shown twice).
+ */
+export function OrderStatus({ order, v2 = false }: { order: OrderPage; v2?: boolean }) {
+  const requested = order.cancel_requested_at !== null && order.status === "paid";
+  const next = requested ? "" : nextLine(order);
+  const owner = order.address !== undefined;
+  const step = orderStep(order.status, order.refund);
+  return (
+    <div id={ORDER_STATE} tabIndex={-1} className="flex flex-col gap-2 border-t border-border pt-6 outline-none v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8">
+      <p className={PART_LABEL}>{orderState(order.status, order.refund, requested)}</p>
+      {next ? <p className="text-base text-pretty text-foreground">{next}</p> : null}
+      {order.tracking_number ? <p className="text-sm text-muted-foreground">Tracking number {order.tracking_number}</p> : null}
+      {order.test ? <p className={`mt-2 self-start border border-foreground px-3 py-1 text-[0.7rem] tracking-label uppercase text-foreground v2:rounded-full v2:border-border-strong ${V2_LABEL}`}>Test order</p> : null}
+      {requested ? (
+        <div role="status" className={`mt-2 flex flex-col gap-4 ${ON_CARD_NOTE}`}>
+          <p className="text-base text-pretty text-foreground">
+            We have your request to cancel. We confirm it within a day, and your money goes back in full to the way you paid. Until then
+            it does not leave us.
+          </p>
+          {owner ? <KeepOrder number={order.number} /> : null}
+        </div>
+      ) : null}
+      {step >= 0 ? <OrderSteps step={step} times={stepTimes(order)} className="mt-6" /> : null}
+      {v2 && owner ? (
+        // Buy again works right here; help is further down the page, so a plain in page link.
+        <div id="buy-again" className="mt-6 flex scroll-mt-28 flex-col gap-3 sm:flex-row sm:items-start">
+          <BuyAgain lines={order.lines} />
+          <a href="#help" className={`${OUTLINE_BUTTON} sm:w-auto`}>
+            Get help with this order
+          </a>
+        </div>
+      ) : null}
     </div>
   );
 }
