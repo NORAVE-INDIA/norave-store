@@ -237,4 +237,20 @@ func TestDBTeamAnswersReturn(t *testing.T) {
 	if n := available(); n != 0 {
 		t.Fatalf("a booked exchange keeps its size held, %d free", n)
 	}
+
+	// 5b4: the team checks the first piece, so the request is with us; a second check of the same request is fine.
+	for i := 0; i < 2; i++ {
+		if err := book.TeamReturn(ctx, orderID, again, "arrived", actor, ""); err != nil {
+			t.Fatalf("arrived %d: %v", i, err)
+		}
+	}
+	if page, err = book.Order(ctx, tok, w.OrderNumber); err != nil || page.Returns[0].State != "arrived" {
+		t.Fatalf("the shopper reads it reached us: %+v %v", page.Returns, err)
+	}
+	if n := available(); n != 0 {
+		t.Fatalf("an arrived exchange keeps its size held, %d free", n)
+	}
+	if err := book.TeamReturn(ctx, orderID, number, "arrived", actor, ""); !errors.Is(err, ErrReturnMoved) {
+		t.Fatalf("a refused request cannot arrive: %v", err)
+	}
 }

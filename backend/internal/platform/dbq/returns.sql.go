@@ -209,6 +209,28 @@ func (q *Queries) HoldReturnSizes(ctx context.Context, requestID pgtype.UUID) (i
 	return held, err
 }
 
+const markReturnArrived = `-- name: MarkReturnArrived :one
+UPDATE commerce.return_requests
+SET state = 'arrived', updated_at = now()
+WHERE order_id = $1::uuid AND number = $2::text
+  AND state IN ('approved', 'pickup_booked', 'on_its_way', 'arrived')
+RETURNING id
+`
+
+type MarkReturnArrivedParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control checked a piece of the request in (5b4), so it is with us whatever the courier says. Already
+// arrived stays arrived, so checking a second piece is fine.
+func (q *Queries) MarkReturnArrived(ctx context.Context, arg MarkReturnArrivedParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, markReturnArrived, arg.OrderID, arg.Number)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const markReturnPickupChecked = `-- name: MarkReturnPickupChecked :exec
 UPDATE commerce.return_requests SET pickup_checked_at = now() WHERE id = $1::uuid
 `

@@ -115,6 +115,8 @@ describe("Return or exchange on the order page", () => {
     expect(screen.getByText(/collects it in the next few days/)).toBeInTheDocument();
     rerender(<OrderReturn order={order({ can_return: false, returns: [{ ...r, state: "on_its_way" }] })} />);
     expect(screen.getByText("With Delhivery, tracking number 1490811234567.")).toBeInTheDocument();
+    rerender(<OrderReturn order={order({ can_return: false, returns: [{ ...r, state: "arrived" }] })} />);
+    expect(screen.getByText("It reached us. We are checking it.")).toBeInTheDocument();
   });
 
   it("says the window closed once the 7 days are over, and shows nothing on an order not delivered", () => {

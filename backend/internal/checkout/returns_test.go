@@ -114,6 +114,8 @@ func TestTeamReturnChecksWhatMissionControlSent(t *testing.T) {
 		{"refuse at the limit", order, "R-1001", "refuse", actor, long[1:], true},
 		{"refuse without words", order, "R-1001", "refuse", actor, "   ", false},
 		{"refuse too long", order, "R-1001", "refuse", actor, long, false},
+		{"arrived", order, "R-1001", "arrived", actor, "", true},
+		{"arrived ignores words", order, "R-1001", "arrived", actor, "anything", true},
 		{"unknown step", order, "R-1001", "settle", actor, "", false},
 		{"bad order", "NRV-1001", "R-1001", "approve", actor, "", false},
 		{"bad number", order, "1001", "approve", actor, "", false},

@@ -227,7 +227,7 @@ func (b *Book) TeamReturn(ctx context.Context, orderID, number, action, actor, r
 		return ErrBadRequest
 	}
 	switch action {
-	case "approve":
+	case "approve", "arrived":
 		reason = ""
 	case "refuse":
 		if reason == "" || utf8.RuneCountInString(reason) > MaxRefuseReason {
@@ -388,13 +388,18 @@ func (s PGStore) CallOffReturn(ctx context.Context, orderID, number string) erro
 // TeamReturn implements Records: the answer, and on a refusal the held sizes let go, together.
 func (s PGStore) TeamReturn(ctx context.Context, orderID, number, action, actor, reason string) error {
 	return s.inTx(ctx, func(q *dbq.Queries) error {
-		if action == "approve" {
-			_, err := q.ApproveReturn(ctx, dbq.ApproveReturnParams{Actor: actor, OrderID: uid(orderID), Number: number})
+		if action == "approve" || action == "arrived" {
+			var err error
+			if action == "approve" {
+				_, err = q.ApproveReturn(ctx, dbq.ApproveReturnParams{Actor: actor, OrderID: uid(orderID), Number: number})
+			} else {
+				_, err = q.MarkReturnArrived(ctx, dbq.MarkReturnArrivedParams{OrderID: uid(orderID), Number: number})
+			}
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrReturnMoved
 			}
 			if err != nil {
-				return fmt.Errorf("approve return: %w", err)
+				return fmt.Errorf("%s return: %w", action, err)
 			}
 			return nil
 		}

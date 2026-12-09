@@ -87,6 +87,15 @@ SET state = 'refused', refuse_reason = sqlc.arg(reason)::text, decided_by = sqlc
 WHERE order_id = sqlc.arg(order_id)::uuid AND number = sqlc.arg(number)::text AND state IN ('asked', 'approved')
 RETURNING id;
 
+-- name: MarkReturnArrived :one
+-- Mission Control checked a piece of the request in (5b4), so it is with us whatever the courier says. Already
+-- arrived stays arrived, so checking a second piece is fine.
+UPDATE commerce.return_requests
+SET state = 'arrived', updated_at = now()
+WHERE order_id = sqlc.arg(order_id)::uuid AND number = sqlc.arg(number)::text
+  AND state IN ('approved', 'pickup_booked', 'on_its_way', 'arrived')
+RETURNING id;
+
 -- name: BookReturnPickup :one
 -- Mission Control booked the pickup of an approved request (5b3). Sent again with the same tracking number (a retry,
 -- or a new pickup day after Ask for the pickup again) it only takes the newer day; first is true the first time, when

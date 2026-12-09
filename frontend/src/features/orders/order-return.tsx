@@ -25,8 +25,10 @@ export const RETURN_STATE_WORDS: Record<ReturnState, string> = {
   called_off: "Called off",
 };
 
-/** The booked pickup in words (5b3): who comes and when, then the tracking number while it travels; "" before. */
+/** The booked pickup in words (5b3): who comes and when, the tracking number while it travels, and that it reached us
+ * (5b4); "" before. */
 export function pickupWords(r: Pick<Request, "state" | "pickup_courier" | "pickup_tracking" | "pickup_on">): string {
+  if (r.state === "arrived") return "It reached us. We are checking it.";
   if (!r.pickup_tracking) return "";
   const courier = r.pickup_courier || "The courier";
   if (r.state === "pickup_booked") {
