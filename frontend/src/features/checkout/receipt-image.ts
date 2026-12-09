@@ -45,10 +45,11 @@ export async function receiptFiles(lines: string[]): Promise<{ jpeg: Blob; pdf: 
   const paper = cssVar("--printer-paper") || "white";
   const ink = cssVar("--printer-ink") || "black";
   const body = cssVar("--font-body");
+  const titleScale = Number.parseFloat(cssVar("--printer-title-scale")) || 1;
   const fonts = {
     body: { family: body, size: 21, weight: 400, tracking: "0.01em", italic: false, upper: false },
     wordmark: { family: cssVar("--font-wordmark"), size: 32, weight: 400, tracking: cssVar("--tracking-wordmark"), italic: false, upper: true },
-    title: { family: cssVar("--font-display"), size: 26, weight: 400, tracking: "0", italic: true, upper: false },
+    title: { family: cssVar("--printer-title") || cssVar("--font-display"), size: 26, weight: 400, tracking: "0", italic: true, upper: false },
     label: { family: body, size: 14, weight: 500, tracking: cssVar("--tracking-label"), italic: false, upper: true },
   };
 
@@ -90,7 +91,7 @@ export async function receiptFiles(lines: string[]): Promise<{ jpeg: Blob; pdf: 
     }
     if (r.k === "blank") return;
     const f = fonts[r.face];
-    const size = r.bold ? f.size + 2 : f.size;
+    const size = r.face === "title" ? f.size * titleScale : r.bold ? f.size + 2 : f.size;
     ctx.font = `${f.italic ? "italic " : ""}${r.bold ? 600 : f.weight} ${size}px ${f.family}`;
     ctx.letterSpacing = `${r.bold ? 0.08 * size : emPx(f.tracking, size)}px`;
     ctx.fillStyle = ink;
