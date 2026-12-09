@@ -116,3 +116,14 @@ func TestCampaignLetterPicture(t *testing.T) {
 		t.Errorf("a letter with no picture shows one")
 	}
 }
+
+// A campaign that starts with a heading gets the serif title, not the mail app's own bold heading.
+func TestCampaignHeadingBecomesTheTitle(t *testing.T) {
+	l := CampaignLetter(CampaignLetterIn{To: "a@b.test", Subject: "s", Body: "# The winter hat\n\nA new batch opens.", Brand: "NORAVÉ", Unsubscribe: "https://norave.in/u"})
+	if !strings.Contains(l.HTML, `class="nv-title"`) || strings.Contains(l.HTML, "<h1") || !strings.Contains(l.HTML, ">The winter hat</div>") {
+		t.Fatalf("the heading must be the title:\n%s", l.HTML)
+	}
+	if !strings.HasPrefix(l.Text, "◆\nNORAVÉ\n\nThe winter hat\n\nA new batch opens.") {
+		t.Fatalf("plain text order wrong:\n%s", l.Text)
+	}
+}

@@ -98,6 +98,8 @@ type CatalogPublicDiscountCodeTargetsV1 struct {
 	CodeID    pgtype.UUID `json:"code_id"`
 	ProductID pgtype.UUID `json:"product_id"`
 	VariantID pgtype.UUID `json:"variant_id"`
+	Kind      *string     `json:"kind"`
+	Value     *int32      `json:"value"`
 }
 
 type CatalogPublicDiscountCodesV1 struct {

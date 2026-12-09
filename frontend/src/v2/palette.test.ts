@@ -71,7 +71,7 @@ describe("v2CSS", () => {
   it("follows Mission Control's highlight choice", () => {
     expect(css).toContain("--highlight-fill:#b3261e");
     // Headlines keep today's store's headline font: the frame never swaps it for the display one.
-    expect(css).not.toContain("--font-headline");
+    expect(css).not.toContain("--font-headline:");
     expect(v2CSS("ink")).toContain("--highlight-fill:#151412");
   });
 });

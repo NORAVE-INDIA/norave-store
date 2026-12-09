@@ -107,12 +107,12 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-(--duration-base) data-ending-style:opacity-0 data-starting-style:opacity-0" />
-          <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-5 border border-border bg-background p-6 transition duration-(--duration-base) ease-(--ease-soft) data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0">
+          <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-5 border border-border bg-background p-6 transition duration-(--duration-base) ease-(--ease-soft) v2:rounded-card v2:border-0 v2:bg-card v2:shadow-lift data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0">
             <div className="flex flex-col gap-1">
               <Dialog.Title className="font-luxe text-2xl text-ink">Your receipt</Dialog.Title>
               <Dialog.Description className="text-sm text-pretty text-muted-foreground">Order {order.number}, to keep or print.</Dialog.Description>
             </div>
-            <div className="min-h-40 overflow-y-auto border border-border bg-surface">
+            <div className="min-h-40 overflow-y-auto border border-border bg-surface v2:rounded-inner">
               {image ? (
                 // A blob made on this page, so next/image has nothing to optimise.
                 // eslint-disable-next-line @next/next/no-img-element
@@ -120,7 +120,7 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
               ) : failed ? (
                 <p className="p-6 text-sm text-muted-foreground">The receipt could not be drawn just now. Your order page keeps every detail.</p>
               ) : (
-                <Skeleton className="h-96 w-full rounded-none" />
+                <Skeleton className="h-96 w-full rounded-none v2:rounded-inner" />
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

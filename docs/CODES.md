@@ -17,3 +17,7 @@ On the new store, a shopper who arrives through a code link sees one quiet line 
 ## Your codes
 
 Signed in shoppers see the codes kept for them in their account (Orders, Kept for you; and Saved), with the start date when a code starts later. A used up or ended code drops off. Mission Control emails them when a code is first kept for them.
+
+## A saving on each product (9 Dec 2026)
+
+A code made with Code by product (`applies_to = 'each'`) gives every product on it its own saving: a percent off, or rupees off each piece. `codes.Savings` works it out per line in whole rupees, a size's own saving before its product's, never below ₹1 a piece; the bag, checkout, payment and the product page all use it. Your codes and the kept code email say it in words, like "10% off Belt, ₹300 off each Hat".

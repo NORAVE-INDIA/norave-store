@@ -58,7 +58,9 @@ CREATE TABLE catalog_public.collections_v1 (
 CREATE TABLE catalog_public.discount_code_targets_v1 (
   code_id uuid,
   product_id uuid,
-  variant_id uuid
+  variant_id uuid,
+  kind text,
+  value integer
 );
 
 CREATE TABLE catalog_public.discount_codes_v1 (

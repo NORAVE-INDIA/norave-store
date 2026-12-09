@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarCheck, MapPin } from "lucide-react";
 import { type FormEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -63,9 +64,20 @@ async function placeOf(pin: string): Promise<Place | "unknown" | null> {
   return { pin, city };
 }
 
+type ArrivalTo = { reaches: boolean; arrive_by?: string };
+
+/** The day for one pin code from Shiprocket's courier (5a4): null when the store cannot say, so the general days stay. */
+async function arrivalTo(pin: string): Promise<ArrivalTo | null> {
+  const r = await fetch(`/api/delivery/${pin}`);
+  if (r.status !== 200) return null;
+  const to = (await r.json()) as ArrivalTo;
+  return typeof to.reaches === "boolean" ? to : null;
+}
+
 /**
  * When the piece arrives, under the purchase on the new product page (Phase 19f3): the days from the store's
- * delivery window, and the shopper's pin code with its town once checked. Only for a piece ready to ship; a
+ * delivery window, and the shopper's pin code with its town once checked. With a pin code known, the day comes from
+ * the courier that reaches it (5a4). Only for a piece ready to ship; a
  * pre-order shows its batch instead, and nothing shows when the store cannot say.
  */
 export function DeliveryDates({ product, arrival }: { product: Product; arrival: Arrival | null }) {
@@ -77,6 +89,8 @@ function Dates({ arrival }: { arrival: Arrival }) {
   // The server has no storage, so the page first draws without a kept pin code.
   const kept = useSyncExternalStore(subscribe, readKept, () => null);
   const place = useMemo(() => placeIn(kept), [kept]);
+  const pin = place?.pin ?? "";
+  const { data: to } = useQuery({ queryKey: ["arrival-to", pin], queryFn: () => arrivalTo(pin), enabled: pin !== "", staleTime: 300_000, retry: false });
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
@@ -122,12 +136,20 @@ function Dates({ arrival }: { arrival: Arrival }) {
 
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <p className="flex items-start gap-2.5 text-foreground">
+      <p aria-live="polite" className="flex items-start gap-2.5 text-foreground">
         <CalendarCheck aria-hidden strokeWidth={1.5} className="mt-0.5 size-4 shrink-0 text-highlight" />
-        <span>
-          Arrives between <strong className="font-medium">{formatShortDay(arrival.arrive_from)}</strong> and{" "}
-          <strong className="font-medium">{formatShortDay(arrival.arrive_by)}</strong>
-        </span>
+        {to?.reaches && to.arrive_by ? (
+          <span>
+            Arrives by <strong className="font-medium">{formatShortDay(to.arrive_by)}</strong>
+          </span>
+        ) : to && !to.reaches ? (
+          <span>Our team arranges delivery to this pin code personally and will confirm the day with you.</span>
+        ) : (
+          <span>
+            Arrives between <strong className="font-medium">{formatShortDay(arrival.arrive_from)}</strong> and{" "}
+            <strong className="font-medium">{formatShortDay(arrival.arrive_by)}</strong>
+          </span>
+        )}
       </p>
       {editing ? (
         <form onSubmit={check} noValidate onKeyDown={(e) => e.key === "Escape" && close()} className="mt-2 flex flex-col gap-2">

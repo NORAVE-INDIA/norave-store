@@ -75,6 +75,10 @@ export function v2CSS(accent: Accent): string {
     `@media (prefers-color-scheme: dark){:root:not([data-theme])${V2}{color-scheme:dark;${dark}}}` +
     // Headlines keep today's store's headline font (owner, 8 Dec 2026), so the house reads the same in both stores.
     `:root${V2}{--radius-card-v2:22px;--radius-inner-v2:16px;--lift:0 18px 40px -20px rgb(0 0 0 / 0.45)}` +
+    // The receipt printer in the new store's materials: warm graphite to match Maison's ink, the slip on a card's
+    // white, its ink the page's ink, and its title in the headline face like the page's own title.
+    `:root${V2}{--printer-body:#3a3733;--printer-body-dark:#171512;--printer-steel:#57534c;--printer-shadow:#0c0b0a;` +
+    `--printer-paper:#ffffff;--printer-ink:#151412;--printer-label:#f0ebe1;--printer-muted:#b3ada3;--printer-title:var(--font-headline);--printer-title-scale:1.2}` +
     `@media (min-width: 768px){:root${V2}{--radius-card-v2:28px}}`
   );
 }
