@@ -40,15 +40,16 @@ export async function SiteShell({ children, v2 = false }: { children: React.Reac
 
   const { site } = result;
   if (site.mode.state === "coming_soon" || site.mode.state === "maintenance") {
-    // Closed from Mission Control: every address shows only the owner's message (the layout adds noindex).
+    // Closed from Mission Control: every address shows only the owner's message (the layout adds noindex), always in
+    // the new store's look, round theme button included, since nothing of today's store shows behind it (owner, 9 Dec 2026).
     return (
       <>
-        <StatusLook site={site} v2={v2} />
+        <StatusLook site={site} v2 />
         <StatusPage
           eyebrow={site.mode.state === "coming_soon" ? "Opening soon" : "Back shortly"}
           title={site.mode.title.trim() ? <MarkdownLine text={site.mode.title} /> : site.brand.name}
           body={site.mode.body.trim() ? <Markdown text={site.mode.body} /> : null}
-          v2={v2}
+          v2
         />
       </>
     );
