@@ -130,3 +130,69 @@ func TestTeamReturnChecksWhatMissionControlSent(t *testing.T) {
 		}
 	}
 }
+
+// pickupOnly is Records that only hears TeamReturnPickup and answers first as told.
+type pickupOnly struct {
+	Records
+	first bool
+	calls int
+	got   ReturnPickup
+}
+
+func (p *pickupOnly) TeamReturnPickup(_ context.Context, _, _ string, rp ReturnPickup) (bool, error) {
+	p.calls++
+	p.got = rp
+	return p.first, nil
+}
+
+// TestTeamReturnPickupChecksAndTells (5b3): only a well formed pickup reaches the database; the first booking emails
+// the shopper, a repeat only tells the order page.
+func TestTeamReturnPickupChecksAndTells(t *testing.T) {
+	const order, actor = "0193c2a4-1111-7000-8000-000000000001", "mc:0193c2a4-2222-7000-8000-000000000002"
+	ok := ReturnPickup{Courier: "Delhivery", Tracking: "1490811234567"}
+	for _, c := range []struct {
+		name, order, number, actor string
+		p                          ReturnPickup
+		want                       bool
+	}{
+		{"booked", order, "R-1001", actor, ok, true},
+		{"spaces trimmed", order, " r-1001 ", actor, ReturnPickup{Courier: " Delhivery ", Tracking: " 1490811234567 "}, true},
+		{"no courier", order, "R-1001", actor, ReturnPickup{Tracking: "1490811234567"}, false},
+		{"courier too long", order, "R-1001", actor, ReturnPickup{Courier: strings.Repeat("a", 81), Tracking: "1490811234567"}, false},
+		{"tracking too short", order, "R-1001", actor, ReturnPickup{Courier: "Delhivery", Tracking: "123"}, false},
+		{"tracking with a space", order, "R-1001", actor, ReturnPickup{Courier: "Delhivery", Tracking: "1490 811"}, false},
+		{"tracking with a slash", order, "R-1001", actor, ReturnPickup{Courier: "Delhivery", Tracking: "../1490811"}, false},
+		{"bad order", "NRV-1001", "R-1001", actor, ok, false},
+		{"bad number", order, "1001", actor, ok, false},
+		{"not a team member", order, "R-1001", "shopper", ok, false},
+	} {
+		rec := &pickupOnly{}
+		book := &Book{Service: &Service{}, Records: rec}
+		err := book.TeamReturnPickup(context.Background(), c.order, c.number, c.actor, c.p)
+		if c.want != (err == nil) || c.want != (rec.calls == 1) {
+			t.Errorf("%s: err %v, database asked %d times", c.name, err, rec.calls)
+		}
+		if !c.want && !errors.Is(err, ErrBadRequest) {
+			t.Errorf("%s: want ErrBadRequest, got %v", c.name, err)
+		}
+		if c.want && (rec.got.Courier != "Delhivery" || rec.got.Tracking != "1490811234567") {
+			t.Errorf("%s: saved %+v", c.name, rec.got)
+		}
+	}
+
+	for _, first := range []bool{true, false} {
+		var mailed, changed int
+		svc := &Service{Notify: func(_ context.Context, _, kind string) {
+			if kind == MailReturnPickup {
+				mailed++
+			}
+		}, Changed: func(context.Context, string) { changed++ }}
+		book := &Book{Service: svc, Records: &pickupOnly{first: first}}
+		if err := book.TeamReturnPickup(context.Background(), order, "R-1001", actor, ok); err != nil {
+			t.Fatal(err)
+		}
+		if first && (mailed != 1 || changed != 0) || !first && (mailed != 0 || changed != 1) {
+			t.Errorf("first %v: mailed %d, changed %d", first, mailed, changed)
+		}
+	}
+}

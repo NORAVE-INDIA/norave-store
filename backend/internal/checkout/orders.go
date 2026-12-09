@@ -44,6 +44,8 @@ type Records interface {
 	CallOffReturn(ctx context.Context, orderID, number string) error
 	// TeamReturn is Mission Control's approve or refuse (5b2).
 	TeamReturn(ctx context.Context, orderID, number, action, actor, reason string) error
+	// TeamReturnPickup is Mission Control's booked return pickup (5b3); true the first time.
+	TeamReturnPickup(ctx context.Context, orderID, number string, p ReturnPickup) (bool, error)
 }
 
 // ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order

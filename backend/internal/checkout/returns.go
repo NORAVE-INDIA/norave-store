@@ -31,6 +31,9 @@ const MailReturnAsked = "return_asked"
 // MailReturnRefused tells the shopper the team refused their request, in the team's words (5b2).
 const MailReturnRefused = "return_refused"
 
+// MailReturnPickup tells the shopper the courier, the pickup day and the tracking number of their return (5b3).
+const MailReturnPickup = "return_pickup"
+
 // MaxRefuseReason is the most letters the team's reason for a refusal takes (the column's limit).
 const MaxRefuseReason = 500
 
@@ -58,6 +61,8 @@ var (
 	ErrCannotCallOff = errors.New("checkout: the request cannot be called off")
 	// ErrReturnMoved means the request no longer waits for the team's answer: answered, called off or not there.
 	ErrReturnMoved = errors.New("checkout: the request is not waiting for an answer")
+	// ErrPickupMoved means the request is not approved and waiting for its pickup (or has another tracking number).
+	ErrPickupMoved = errors.New("checkout: the request is not waiting for a pickup")
 )
 
 var returnNumberRe = regexp.MustCompile(`^R-[0-9]{1,9}$`)
@@ -85,6 +90,10 @@ type ReturnRequest struct {
 	ClosedAt     *time.Time    `json:"closed_at"`
 	Photos       int           `json:"photos"`
 	Lines        []ReturnPiece `json:"lines"`
+	// The pickup once it is booked (5b3): the courier, its tracking number and the day it comes, when known.
+	PickupCourier  string  `json:"pickup_courier"`
+	PickupTracking string  `json:"pickup_tracking"`
+	PickupOn       *string `json:"pickup_on"` // "2026-12-11"
 }
 
 // ReturnPiece is one piece of a request as the shopper sees it.
@@ -239,6 +248,37 @@ func (b *Book) TeamReturn(ctx context.Context, orderID, number, action, actor, r
 	return nil
 }
 
+// ReturnPickup is a pickup Mission Control booked for an approved request (5b3): with Shiprocket, or by hand.
+type ReturnPickup struct {
+	Courier  string
+	Tracking string
+	On       *time.Time // the day the courier comes, nil when not known
+}
+
+var trackingRe = regexp.MustCompile(`^[A-Za-z0-9-]{4,40}$`)
+
+// TeamReturnPickup is Mission Control's booked pickup (5b3): the request moves to pickup booked and the shopper is
+// emailed the courier, the day and the tracking number. Sent again with the same tracking number it only takes a
+// newer day, and emails nobody.
+func (b *Book) TeamReturnPickup(ctx context.Context, orderID, number, actor string, p ReturnPickup) error {
+	number, p.Courier, p.Tracking = strings.ToUpper(strings.TrimSpace(number)), strings.TrimSpace(p.Courier), strings.TrimSpace(p.Tracking)
+	if !uuidRe.MatchString(orderID) || !returnNumberRe.MatchString(number) || !actorRe.MatchString(actor) ||
+		p.Courier == "" || utf8.RuneCountInString(p.Courier) > 80 || !trackingRe.MatchString(p.Tracking) {
+		return ErrBadRequest
+	}
+	first, err := b.Records.TeamReturnPickup(ctx, orderID, number, p)
+	if err != nil {
+		return err
+	}
+	slog.InfoContext(ctx, "A return pickup was booked", "return", number, "courier", p.Courier, "first", first)
+	if first {
+		b.notify(ctx, orderID, MailReturnPickup)
+	} else if b.Changed != nil {
+		b.Changed(ctx, orderID)
+	}
+	return nil
+}
+
 // AskReturn implements Records: inside the window, pieces not returned before, sizes of the same piece; the request,
 // its pieces, photos and size holds in one transaction, so a size that is gone undoes it all.
 func (s PGStore) AskReturn(ctx context.Context, orderID string, lines []returnLine, photos [][]byte) (string, error) {
@@ -372,6 +412,22 @@ func (s PGStore) TeamReturn(ctx context.Context, orderID, number, action, actor,
 	})
 }
 
+// TeamReturnPickup implements Records: answers whether this was the first time, when the shopper is emailed.
+func (s PGStore) TeamReturnPickup(ctx context.Context, orderID, number string, p ReturnPickup) (bool, error) {
+	var on pgtype.Date
+	if p.On != nil {
+		on = pgtype.Date{Time: *p.On, Valid: true}
+	}
+	row, err := s.q().BookReturnPickup(ctx, dbq.BookReturnPickupParams{Courier: p.Courier, Awb: p.Tracking, PickupOn: on, OrderID: uid(orderID), Number: number})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrPickupMoved
+	}
+	if err != nil {
+		return false, fmt.Errorf("book return pickup: %w", err)
+	}
+	return row.First, nil
+}
+
 // returns fills the order page's requests, and while the window is open and nothing is in progress, which pieces can
 // still be returned and the sizes each can change to.
 func (s PGStore) returns(ctx context.Context, orderID pgtype.UUID, page *OrderPage, now time.Time) error {
@@ -388,7 +444,12 @@ func (s PGStore) returns(ctx context.Context, orderID pgtype.UUID, page *OrderPa
 		}
 		for _, r := range rows {
 			req := ReturnRequest{Number: r.Number, State: r.State, RefuseReason: r.RefuseReason, AskedAt: r.AskedAt.Time,
-				ClosedAt: timeOrNil(r.ClosedAt), Photos: int(r.Photos), Lines: []ReturnPiece{}}
+				ClosedAt: timeOrNil(r.ClosedAt), Photos: int(r.Photos), Lines: []ReturnPiece{}, PickupCourier: r.PickupCourier,
+				PickupTracking: deref(r.PickupAwb)}
+			if r.PickupOn.Valid {
+				d := r.PickupOn.Time.Format(time.DateOnly)
+				req.PickupOn = &d
+			}
 			for _, l := range lines {
 				if l.RequestID == r.ID {
 					req.Lines = append(req.Lines, ReturnPiece{Name: l.ProductName, Size: l.Size, Quantity: int(l.Quantity), Reason: l.Reason, NewSize: l.NewSize})

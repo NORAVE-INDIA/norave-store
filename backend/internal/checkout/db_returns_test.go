@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestDBReturnOrExchange (Phase 5b1): on a delivered order a shopper asks for another size, which is held at once;
@@ -194,5 +195,46 @@ func TestDBTeamAnswersReturn(t *testing.T) {
 	}
 	if err := book.TeamReturn(ctx, orderID, "R-999999999", "approve", actor, ""); !errors.Is(err, ErrReturnMoved) {
 		t.Fatalf("a request that is not there: %v", err)
+	}
+
+	// 5b3: asked again, approved, then the pickup is booked; the first booking emails, a repeat only takes a day.
+	if page, err = book.AskReturn(ctx, tok, w.OrderNumber, ReturnAsk{Lines: []ReturnAskLine{{VariantID: boot, Quantity: 1, Reason: "size", NewVariantID: large}}}); err != nil {
+		t.Fatal(err)
+	}
+	again := page.Returns[0].Number
+	pickup := ReturnPickup{Courier: "Delhivery", Tracking: "TEST" + strings.ToUpper(hexRand(6))}
+	if err := book.TeamReturnPickup(ctx, orderID, again, actor, pickup); !errors.Is(err, ErrPickupMoved) {
+		t.Fatalf("a pickup before the approval: %v", err)
+	}
+	if err := book.TeamReturn(ctx, orderID, again, "approve", actor, ""); err != nil {
+		t.Fatal(err)
+	}
+	pg := PGStore{Pool: r.pool}
+	first, err := pg.TeamReturnPickup(ctx, orderID, again, pickup)
+	if err != nil || !first {
+		t.Fatalf("booked: first %v, %v", first, err)
+	}
+	day := time.Now().AddDate(0, 0, 2).Truncate(24 * time.Hour)
+	if first, err = pg.TeamReturnPickup(ctx, orderID, again, ReturnPickup{Courier: "Delhivery", Tracking: strings.ToLower(pickup.Tracking), On: &day}); err != nil || first {
+		t.Fatalf("the same pickup again: first %v, %v", first, err)
+	}
+	if err := book.TeamReturnPickup(ctx, orderID, again, actor, ReturnPickup{Courier: "Delhivery", Tracking: "TEST-OTHER1"}); !errors.Is(err, ErrPickupMoved) {
+		t.Fatalf("another tracking number: %v", err)
+	}
+	if page, err = book.Order(ctx, tok, w.OrderNumber); err != nil {
+		t.Fatal(err)
+	}
+	got := page.Returns[0]
+	if got.State != "pickup_booked" || got.PickupCourier != "Delhivery" || got.PickupTracking != pickup.Tracking || got.PickupOn == nil || *got.PickupOn != day.Format(time.DateOnly) {
+		t.Fatalf("the shopper reads the pickup: %+v", got)
+	}
+	if err := book.TeamReturn(ctx, orderID, again, "refuse", actor, reason); !errors.Is(err, ErrReturnMoved) {
+		t.Fatalf("refusing a booked pickup: %v", err)
+	}
+	if _, err := book.CallOffReturn(ctx, tok, w.OrderNumber, again); err == nil {
+		t.Fatal("a booked pickup cannot be called off by the shopper")
+	}
+	if n := available(); n != 0 {
+		t.Fatalf("a booked exchange keeps its size held, %d free", n)
 	}
 }

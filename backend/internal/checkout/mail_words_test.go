@@ -15,10 +15,25 @@ func TestOrderEmailWords(t *testing.T) {
 	o := OrderPage{OrderLine: OrderLine{Number: "NRV-1001", Tracking: "SR123456"}, Address: &ShipTo{Name: "Test *Shopper*", Line1: "12 <b>New</b> Road", City: "Noida", State: "Uttar Pradesh", Pincode: "201301"}}
 
 	t.Run("every kind has default words", func(t *testing.T) {
-		for _, k := range []string{MailPaid, MailUnfilled, MailCancelled, MailShipped, MailTracking, MailDelivered, MailAddress, MailNewDate} {
+		for _, k := range []string{MailPaid, MailUnfilled, MailCancelled, MailShipped, MailTracking, MailDelivered, MailAddress, MailNewDate, MailReturnAsked, MailReturnRefused, MailReturnPickup} {
 			if w := defaultWords[k]; w.Subject == "" || !strings.Contains(w.Body, "\n\n") {
 				t.Errorf("%s: %+v", k, w)
 			}
+		}
+	})
+
+	t.Run("the return pickup names the courier, the day and the tracking number", func(t *testing.T) {
+		day := "2026-12-11"
+		p := o
+		p.ReturnNumber = "R-1028"
+		p.Returns = []ReturnRequest{{Number: "R-1027"}, {Number: "R-1028", PickupCourier: "Delhivery", PickupTracking: "1490811234567", PickupOn: &day}}
+		l := orderLetter("a@b.test", p, MailReturnPickup, "")
+		if l.Subject != "Your pickup for order NRV-1001 is booked" || !strings.Contains(l.Text, "Delhivery comes for request R-1028 on Friday, 11 Dec. Its tracking number is 1490811234567.") {
+			t.Fatalf("pickup email:\n%s\n%s", l.Subject, l.Text)
+		}
+		p.Returns[1].PickupOn = nil
+		if l := orderLetter("a@b.test", p, MailReturnPickup, ""); !strings.Contains(l.Text, "R-1028 in the next few days.") {
+			t.Fatalf("no day known:\n%s", l.Text)
 		}
 	})
 

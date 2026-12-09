@@ -66,5 +66,9 @@
   "return_refused": {
     "subject": "About your request for order {order_number}",
     "body": "We have looked at your request {return_number}.\n\n{reason}\n\nYour order stays as it is. If you would like to talk it through, choose Help with this order on your order page."
+  },
+  "return_pickup": {
+    "subject": "Your pickup for order {order_number} is booked",
+    "body": "Your pickup is booked.\n\n{courier} comes for request {return_number} {pickup_when}. Its tracking number is {pickup_tracking}.\n\nPlease keep the piece ready in its box, with its tags."
   }
 }

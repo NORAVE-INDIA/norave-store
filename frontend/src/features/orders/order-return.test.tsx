@@ -104,6 +104,19 @@ describe("Return or exchange on the order page", () => {
     expect(screen.queryByRole("button", { name: "Call off this request" })).toBeNull();
   });
 
+  it("shows the booked pickup with its day and tracking number, with no call off, then the tracking while it travels", () => {
+    const r = { number: "R-1002", asked_at: "2026-12-06T10:00:00Z", lines: [{ name: "Ranch Boot", size: "M", quantity: 1, reason: "size", new_size: "L" }],
+      pickup_courier: "Delhivery", pickup_tracking: "1490811234567" };
+    const { rerender } = render(<OrderReturn order={order({ can_return: false, returns: [{ ...r, state: "pickup_booked", pickup_on: "2026-12-11" }] })} />);
+    expect(screen.getByText("Pickup booked")).toBeInTheDocument();
+    expect(screen.getByText(/Delhivery collects it on Fri 11 Dec\. Tracking number 1490811234567\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Call off this request" })).toBeNull();
+    rerender(<OrderReturn order={order({ can_return: false, returns: [{ ...r, state: "pickup_booked" }] })} />);
+    expect(screen.getByText(/collects it in the next few days/)).toBeInTheDocument();
+    rerender(<OrderReturn order={order({ can_return: false, returns: [{ ...r, state: "on_its_way" }] })} />);
+    expect(screen.getByText("With Delhivery, tracking number 1490811234567.")).toBeInTheDocument();
+  });
+
   it("says the window closed once the 7 days are over, and shows nothing on an order not delivered", () => {
     const { rerender, container } = render(<OrderReturn order={order({ can_return: false, returns_closed: true })} />);
     expect(screen.getByText(/closed on/)).toHaveTextContent("closed on 12 Dec 2026");
