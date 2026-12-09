@@ -21,6 +21,8 @@ export function V2ShellSkeleton({ intro = true, accent = "red" }: { intro?: bool
           <div className="flex flex-col items-center gap-1.5">
             <Skeleton className="size-1.5 rotate-45 md:size-2" />
             <Skeleton className="h-4 w-24 rounded-full md:h-5 md:w-36" />
+            {/* the brand's tagline under the lockup (Estd 2026, owner 9 Dec 2026) */}
+            <Skeleton className="h-2 w-14 rounded-full md:h-2.5 md:w-16" />
           </div>
           <div className="flex justify-end gap-2">
             <Skeleton className={ROUND} />
