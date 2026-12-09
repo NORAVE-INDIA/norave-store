@@ -14,6 +14,7 @@ import (
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/mailframe"
 )
 
 // Order emails (S9a-2): sent once, after the step that earns them, through the same sender as sign in codes. An email
@@ -226,9 +227,8 @@ func orderDetails(o OrderPage, kind string) map[string]string {
 }
 
 // letterFrom is the email for one order, set like the house's invoice: the lockup, a serif title, the order's facts
-// and pieces in a quiet table, the total, one action and a closing line. Email cannot use the store's theme tokens,
-// so its colours are the brand's own (ink #000000, with greys dark enough to read). Gelasio and Inter load where the
-// mail app allows web fonts (Apple Mail); elsewhere (Gmail, Outlook) Georgia and Helvetica stand in.
+// and pieces in a quiet table, the total, one action and a closing line, in the new store's look (platform/mailframe:
+// its colours and fonts, and where the house fonts load).
 // The words come from Mission Control (w); when they name a detail this email does not have, the default is used.
 func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL string, w emailWords) Letter {
 	vals := orderDetails(o, kind)
@@ -363,8 +363,8 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 
 	// The pieces, then the totals.
 	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">`)
-	b.WriteString(`<tr><td style="padding:0 0 12px;border-bottom:1px solid #000000;` + label + `">Item</td>` +
-		`<td align="right" style="padding:0 0 12px;border-bottom:1px solid #000000;` + label + `">Amount</td></tr>`)
+	b.WriteString(`<tr><td style="padding:0 0 12px;` + mailframe.InkRule + label + `">Item</td>` +
+		`<td align="right" style="padding:0 0 12px;` + mailframe.InkRule + label + `">Amount</td></tr>`)
 	for i, p := range pieces {
 		line := rule
 		if i == 0 {
@@ -393,11 +393,11 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	writeMailClosing(&b, brand, tagline)
 	// The GST voucher for the money (Rules 50 and 51), set as a quiet paper under the closing.
 	if voucher != nil {
-		b.WriteString(`<div style="border-top:1px solid #e6e3dd;margin:44px 0 28px;font-size:0;line-height:0">&nbsp;</div>`)
+		b.WriteString(`<div style="` + mailRule + `margin:44px 0 28px;font-size:0;line-height:0">&nbsp;</div>`)
 		b.WriteString(`<p style="margin:0 0 18px;padding-left:0.28em;text-align:center;` + label + `">` + esc(voucherTitle) + `</p>`)
 		b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">`)
 		for _, r := range voucher {
-			b.WriteString(`<tr><td valign="top" style="padding:7px 16px 7px 0;width:38%;` + sans + `font-size:12px;line-height:1.5;color:#6b6b6b">` + esc(r[0]) + `</td>` +
+			b.WriteString(`<tr><td valign="top" style="padding:7px 16px 7px 0;width:38%;` + sans + `font-size:12px;line-height:1.5;` + mailframe.Muted + `">` + esc(r[0]) + `</td>` +
 				`<td valign="top" style="padding:7px 0;` + sans + `font-size:12px;line-height:1.5;` + ink + `">` + esc(r[1]) + `</td></tr>`)
 		}
 		b.WriteString(`</table>`)

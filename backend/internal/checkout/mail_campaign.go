@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/mailframe"
 )
 
 // CampaignLetterIn is one campaign email to one person (Phase 15). The words are Markdown written in Mission
@@ -104,25 +106,30 @@ func CampaignLetter(in CampaignLetterIn) Letter {
 	var b strings.Builder
 	writeMailOpen(&b, words.Subject, nonEmpty(words.Title, words.Subject)[0], brand)
 	if in.Image != "" {
-		// The card's width inside its padding; a phone shrinks it. A tap opens the button's page, as the button does.
-		img := `<img src="` + esc(in.Image) + `" alt="` + esc(in.ImageAlt) + `" width="488" style="display:block;width:100%;max-width:488px;height:auto;border:0">`
+		// The picture leads, with the store's softer inner corners; a phone shrinks it. A tap opens the button's page.
+		img := `<img src="` + esc(in.Image) + `" alt="` + esc(in.ImageAlt) + `" width="504" style="display:block;width:100%;max-width:504px;height:auto;border:0;border-radius:16px">`
 		if button != "" {
 			img = `<a href="` + esc(button) + `" style="text-decoration:none">` + img + `</a>`
 		}
-		b.WriteString(`<div style="margin:0 0 40px">` + img + `</div>`)
+		b.WriteString(`<div style="margin:0 0 44px">` + img + `</div>`)
 	}
 	if words.TitleHTML != "" {
-		b.WriteString(`<div class="nv-title" role="heading" aria-level="1" style="margin:0 0 18px;text-align:center;` + mailSerif + `font-size:32px;line-height:1.2;font-weight:400;` + mailInk + `">` + tagLinks(words.TitleHTML, in.StoreURL, in.Code) + `</div>`)
+		// The title large in the house serif, then the store's ornament: a hairline, the diamond, a hairline.
+		b.WriteString(`<div class="nv-title" role="heading" aria-level="1" style="margin:0 auto;max-width:460px;text-align:center;` + mailSerif + `font-size:38px;line-height:1.15;font-weight:500;letter-spacing:-0.005em;` + mailInk + `">` + tagLinks(words.TitleHTML, in.StoreURL, in.Code) + `</div>`)
+		b.WriteString(`<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:24px auto 26px"><tr>` +
+			`<td style="width:44px;` + mailRule + `font-size:0;line-height:0">&nbsp;</td>` +
+			`<td style="padding:0 12px;font-size:9px;line-height:1;` + mailInk + `">&#9670;</td>` +
+			`<td style="width:44px;` + mailRule + `font-size:0;line-height:0">&nbsp;</td></tr></table>`)
 	}
-	b.WriteString(`<div style="margin:0 auto 12px;max-width:440px;text-align:center;` + mailSans + `font-size:15px;line-height:1.75;` + mailGrey + `">` + tagLinks(words.BodyHTML, in.StoreURL, in.Code) + `</div>`)
+	b.WriteString(`<div style="margin:0 auto 12px;max-width:430px;text-align:center;` + mailSans + `font-size:16px;line-height:1.8;` + mailGrey + `">` + tagLinks(words.BodyHTML, in.StoreURL, in.Code) + `</div>`)
 	if button != "" {
 		writeMailButton(&b, in.ButtonLabel, button)
 	} else {
 		b.WriteString(`<div style="height:40px;font-size:0;line-height:0">&nbsp;</div>`)
 	}
 	writeMailClosing(&b, brand, in.Tagline)
-	b.WriteString(`<p style="margin:40px 0 0;text-align:center;` + mailSans + `font-size:12px;line-height:1.6;color:#6b6b6b">` + esc(why) +
-		` <a href="` + esc(in.Unsubscribe) + `" style="color:#6b6b6b;text-decoration:underline">Unsubscribe</a></p>`)
+	b.WriteString(`<p style="margin:40px 0 0;text-align:center;` + mailSans + `font-size:12px;line-height:1.6;` + mailframe.Muted + `">` + esc(why) +
+		` <a href="` + esc(in.Unsubscribe) + `" style="` + mailframe.Muted + `text-decoration:underline">Unsubscribe</a></p>`)
 	b.WriteString(mailClose)
 
 	text := "◆\n" + brand + "\n\n" + strings.TrimSpace(words.Title+"\n\n"+words.Body) + "\n\n"
