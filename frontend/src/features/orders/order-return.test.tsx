@@ -139,6 +139,9 @@ describe("Return or exchange on the order page", () => {
     expect(screen.getByText(/Sent back to you/)).toBeInTheDocument();
     expect(screen.getByText("We are sending the Ranch Boot back to you, at our cost. It has been worn, so it cannot be exchanged.")).toBeInTheDocument();
     expect(screen.queryByText(/way you paid/)).toBeNull();
+    rerender(<OrderReturn order={order({ can_return: false, returns: [{ ...back, exchange_number: "NRV-1041" }] })} />);
+    expect(screen.getByText(/^It comes back to you on order/)).toBeInTheDocument();
+    expect(screen.queryByText(/new size/)).toBeNull();
   });
 
   it("says the window closed once the 7 days are over, and shows nothing on an order not delivered", () => {
