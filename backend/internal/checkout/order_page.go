@@ -30,8 +30,8 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	page := OrderPage{
 		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time,
 			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
-			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise},
+			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid) && o.ExchangeOf == "",
+			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise, ExchangeOf: o.ExchangeOf},
 		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, PayMethod: o.PayMethod,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},

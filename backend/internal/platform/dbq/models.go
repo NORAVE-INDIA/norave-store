@@ -530,6 +530,7 @@ type CommerceOrderLine struct {
 	DispatchBy     pgtype.Date        `json:"dispatch_by"`
 	PieceNos       []int32            `json:"piece_nos"`
 	DiscountPaise  int64              `json:"discount_paise"`
+	SentBack       bool               `json:"sent_back"`
 }
 
 type CommerceOrderTicket struct {
@@ -601,6 +602,7 @@ type CommerceRefund struct {
 	Actor            string             `json:"actor"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	ReturnID         pgtype.UUID        `json:"return_id"`
 }
 
 type CommerceReturnLine struct {
@@ -612,6 +614,8 @@ type CommerceReturnLine struct {
 	NewVariantID pgtype.UUID `json:"new_variant_id"`
 	NewSize      string      `json:"new_size"`
 	HoldID       pgtype.UUID `json:"hold_id"`
+	Outcome      string      `json:"outcome"`
+	RefundPaise  int64       `json:"refund_paise"`
 }
 
 type CommerceReturnPhoto struct {
@@ -641,6 +645,8 @@ type CommerceReturnRequest struct {
 	PickupStep      string             `json:"pickup_step"`
 	PickupScanAt    pgtype.Timestamptz `json:"pickup_scan_at"`
 	PickupCheckedAt pgtype.Timestamptz `json:"pickup_checked_at"`
+	SettledBy       string             `json:"settled_by"`
+	SendBackReason  string             `json:"send_back_reason"`
 }
 
 type CommerceSavedPiece struct {

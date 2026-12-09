@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { type OrderPage, RETURN_REASON_WORDS, type ReturnState } from "@/lib/api/checkout";
 import { formatInstantDay, formatShortDay } from "@/lib/format/date";
+import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { lastDay, ReturnSheet } from "./return-sheet";
@@ -22,6 +24,7 @@ export const RETURN_STATE_WORDS: Record<ReturnState, string> = {
   arrived: "With us",
   refunded: "Refunded",
   exchanged: "New size sent",
+  settled: "Settled",
   called_off: "Called off",
 };
 
@@ -36,6 +39,31 @@ export function pickupWords(r: Pick<Request, "state" | "pickup_courier" | "picku
     return `${courier} collects it ${when}. Tracking number ${r.pickup_tracking}. Please keep the piece ready in its box, with its tags.`;
   }
   return r.state === "on_its_way" ? `With ${courier}, tracking number ${r.pickup_tracking}.` : "";
+}
+
+/** One piece of a request in words: what it was asked for and, once settled (5b5), what became of it. */
+export function pieceWords(l: Request["lines"][number]): string {
+  if (l.outcome === "refund") return `${formatPrice(l.refund_paise)} back to you`;
+  if (l.outcome === "new_size") return `Size ${l.new_size} on its way`;
+  if (l.outcome === "send_back") return "Sent back to you";
+  if (l.reason === "size" && l.new_size) return `Size ${l.size} for ${l.new_size}`;
+  return `${l.size ? `Size ${l.size}, ` : ""}${RETURN_REASON_WORDS[l.reason].toLowerCase()}`;
+}
+
+/** The settled request's money in words (5b5): where its refund is, "" when nothing was refunded. */
+export function refundWords(r: Pick<Request, "lines" | "refund">): string {
+  const paise = r.lines.reduce((sum, l) => sum + (l.outcome === "refund" ? l.refund_paise : 0), 0);
+  if (paise <= 0) return "";
+  if (r.refund === "processed") return `${formatPrice(paise)} has been sent back to the way you paid. Banks usually show it within 5 to 7 working days.`;
+  return `${formatPrice(paise)} is on its way back to the way you paid. We email you when it is sent.`;
+}
+
+/** The pieces sent back to the shopper (5b5), by name, with the team's reason; "" when none was. */
+export function sendBackWords(r: Pick<Request, "lines" | "send_back_reason">): string {
+  const names = [...new Set(r.lines.filter((l) => l.outcome === "send_back").map((l) => l.name))];
+  if (names.length === 0) return "";
+  const why = r.send_back_reason.trim();
+  return `We are sending the ${names.join(" and the ")} back to you, at our cost.${why ? ` ${why}` : ""}`;
 }
 
 /** One request: its number and step, the pieces and why, the team's reason when refused, and Call off while it waits. */
@@ -82,7 +110,7 @@ function RequestBlock({ number, request: r }: { number: string; request: Request
             <span className="font-luxe text-base text-ink">{l.name}</span>
             <span className="text-muted-foreground">
               {" "}
-              · {l.reason === "size" && l.new_size ? `Size ${l.size} for ${l.new_size}` : `${l.size ? `Size ${l.size}, ` : ""}${RETURN_REASON_WORDS[l.reason].toLowerCase()}`}
+              · {pieceWords(l)}
             </span>
           </li>
         ))}
@@ -90,6 +118,17 @@ function RequestBlock({ number, request: r }: { number: string; request: Request
       {r.state === "refused" && r.refuse_reason ? <p className="text-sm text-pretty text-foreground">{r.refuse_reason}</p> : null}
       {r.state === "asked" ? <p className="text-sm text-muted-foreground">We reply within 48 hours, by email and here.</p> : null}
       {pickupWords(r) ? <p className="text-sm text-pretty text-foreground">{pickupWords(r)}</p> : null}
+      {refundWords(r) ? <p className="text-sm text-pretty text-foreground">{refundWords(r)}</p> : null}
+      {r.exchange_number ? (
+        <p className="text-sm text-pretty text-foreground">
+          Your new size goes out on order{" "}
+          <Link href={`/orders/${r.exchange_number}`} className="tabular-nums underline underline-offset-4">
+            {r.exchange_number}
+          </Link>
+          , with nothing to pay. We email you its tracking number.
+        </p>
+      ) : null}
+      {sendBackWords(r) ? <p className="text-sm text-pretty text-foreground">{sendBackWords(r)}</p> : null}
       {waiting ? (
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {problem ? (

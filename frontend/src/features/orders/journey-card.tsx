@@ -1,8 +1,7 @@
 import Link from "next/link";
 
 import { OUTLINE_BUTTON, SOLID_BUTTON, STATE_LABEL } from "@/components/shared/solid-button";
-import { type OrderLine, orderStep, orderState } from "@/lib/api/checkout";
-import { formatPrice } from "@/lib/format/price";
+import { type OrderLine, orderStep, orderState, orderTotalWords } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
 
 import { OrderSteps, PiecePhoto } from "./order-steps";
@@ -27,7 +26,7 @@ export function JourneyCard({ order: o, now, lead = false }: { order: OrderLine;
         </p>
         <h2 className="mt-2 font-luxe text-3xl text-balance text-ink md:text-4xl">{journeyHeadline(o, now)}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          {piecesText(o)} · <span className="tabular-nums">{formatPrice(o.total_paise)}</span>
+          {piecesText(o)} · <span className="tabular-nums">{orderTotalWords(o)}</span>
           {o.test ? " · Test order" : ""}
         </p>
         <OrderSteps step={step} times={stepTimes(o)} className="mt-6" />

@@ -171,13 +171,15 @@ func (q *Queries) OpenCancelRequest(ctx context.Context, arg OpenCancelRequestPa
 const orderForShopper = `-- name: OrderForShopper :one
 SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_paise, o.is_test,
        o.discount_paise, coalesce(o.code, '')::text AS code,
+       coalesce((SELECT fo.number FROM commerce.return_requests x JOIN commerce.orders fo ON fo.id = x.order_id
+                 WHERE x.exchange_order_id = o.id), '')::text AS exchange_of,
        coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
        coalesce(o.ship_name, '')::text AS ship_name, coalesce(o.ship_line1, '')::text AS ship_line1,
        coalesce(o.ship_line2, '')::text AS ship_line2, coalesce(o.ship_landmark, '')::text AS ship_landmark,
        coalesce(o.ship_city, '')::text AS ship_city, coalesce(o.ship_state_code, '')::text AS ship_state_code,
        coalesce(o.ship_pincode, '')::text AS ship_pincode, 
        coalesce(o.awb, '')::text AS awb, o.shipped_at, o.delivered_at, o.cancelled_at,
-       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
+       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id AND r.return_id IS NULL ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
        coalesce(rv.number, '')::text AS receipt_number, rv.issued_on AS receipt_on, coalesce(rv.amount_paise, 0)::bigint AS receipt_paise,
        coalesce(fv.number, '')::text AS refund_voucher_number, fv.issued_on AS refund_voucher_on,
@@ -208,6 +210,7 @@ type OrderForShopperRow struct {
 	IsTest              bool               `json:"is_test"`
 	DiscountPaise       int64              `json:"discount_paise"`
 	Code                string             `json:"code"`
+	ExchangeOf          string             `json:"exchange_of"`
 	PlacedAt            pgtype.Timestamptz `json:"placed_at"`
 	ShipName            string             `json:"ship_name"`
 	ShipLine1           string             `json:"ship_line1"`
@@ -246,6 +249,7 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.IsTest,
 		&i.DiscountPaise,
 		&i.Code,
+		&i.ExchangeOf,
 		&i.PlacedAt,
 		&i.ShipName,
 		&i.ShipLine1,
@@ -552,8 +556,10 @@ const shopperOrders = `-- name: ShopperOrders :many
 
 SELECT o.number, o.status, o.total_paise, o.is_test, coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
        o.discount_paise, coalesce(o.code, '')::text AS code,
+       coalesce((SELECT fo.number FROM commerce.return_requests x JOIN commerce.orders fo ON fo.id = x.order_id
+                 WHERE x.exchange_order_id = o.id), '')::text AS exchange_of,
        coalesce((SELECT sum(l.quantity) FROM commerce.order_lines l WHERE l.order_id = o.id), 0)::int AS pieces,
-       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
+       coalesce((SELECT r.status FROM commerce.refunds r WHERE r.order_id = o.id AND r.return_id IS NULL ORDER BY r.created_at DESC LIMIT 1), '')::text AS refund,
        o.shipped_at, o.delivered_at, o.cancelled_at, coalesce(o.awb, '')::text AS awb,
        coalesce((SELECT v.number FROM content_public.order_invoices_v1 v WHERE v.order_number = o.number), '')::text AS invoice_number,
        (SELECT p.expected_by FROM commerce.parcels p WHERE p.order_id = o.id AND lower(p.awb) = lower(o.awb)) AS expected_by,
@@ -573,6 +579,7 @@ type ShopperOrdersRow struct {
 	PlacedAt          pgtype.Timestamptz `json:"placed_at"`
 	DiscountPaise     int64              `json:"discount_paise"`
 	Code              string             `json:"code"`
+	ExchangeOf        string             `json:"exchange_of"`
 	Pieces            int32              `json:"pieces"`
 	Refund            string             `json:"refund"`
 	ShippedAt         pgtype.Timestamptz `json:"shipped_at"`
@@ -604,6 +611,7 @@ func (q *Queries) ShopperOrders(ctx context.Context, customerID pgtype.UUID) ([]
 			&i.PlacedAt,
 			&i.DiscountPaise,
 			&i.Code,
+			&i.ExchangeOf,
 			&i.Pieces,
 			&i.Refund,
 			&i.ShippedAt,

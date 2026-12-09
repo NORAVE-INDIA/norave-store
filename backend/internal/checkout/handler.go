@@ -303,6 +303,7 @@ func InternalRoutes(r chi.Router, h *Handler) {
 	r.Post("/orders/{id}/keep", h.keepForTeam)
 	r.Post("/tickets/{id}/{action}", h.teamTicket)
 	r.Post("/orders/{id}/returns/{number}/pickup", h.teamReturnPickup)
+	r.Post("/orders/{id}/returns/{number}/settle", h.teamSettleReturn)
 	r.Post("/orders/{id}/returns/{number}/{action}", h.teamReturn)
 }
 
@@ -323,6 +324,19 @@ func (h *Handler) teamReturn(w http.ResponseWriter, r *http.Request) {
 	}
 	err := h.Book.TeamReturn(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), chi.URLParam(r, "action"), in.Actor, in.Reason)
 	answer(w, r, map[string]bool{"done": true}, err)
+}
+
+// teamSettleReturn is Mission Control's settle of a return or exchange that is back and checked (5b5).
+func (h *Handler) teamSettleReturn(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in SettleAsk
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.TeamSettleReturn(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), in)
+	answer(w, r, out, err)
 }
 
 // pickupBody is Mission Control's booked return pickup (5b3): who, the courier, its tracking number and the day.
@@ -567,6 +581,12 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "PICKUP_MOVED", "This request is not waiting for a pickup. It may have been called off, or booked with another tracking number.", nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
+	case errors.Is(err, ErrSettleMoved):
+		httpapi.Error(w, r, http.StatusConflict, "SETTLE_MOVED", "This request is not back with us and waiting to be settled.", nil)
+	case errors.Is(err, ErrSettleClash):
+		httpapi.Error(w, r, http.StatusConflict, "SETTLE_CLASH", "A new size and a piece sent back are the same size. Settle one of them another way.", nil)
+	case errors.Is(err, ErrRefundTooMuch):
+		httpapi.Error(w, r, http.StatusConflict, "REFUND_TOO_MUCH", "This refund would give back more than was paid for the order.", nil)
 	case err != nil:
 		httpapi.Internal(w, r, err)
 	default:
