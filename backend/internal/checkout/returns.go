@@ -336,8 +336,8 @@ func (s PGStore) returns(ctx context.Context, orderID pgtype.UUID, page *OrderPa
 		return nil
 	}
 	until := returnUntil(*page.DeliveredAt)
-	page.ReturnUntil = &until
-	if open || !now.Before(until) {
+	page.ReturnUntil, page.ReturnsClosed = &until, !now.Before(until)
+	if open || page.ReturnsClosed {
 		return nil
 	}
 	bought, err := s.q().ReturnableLines(ctx, orderID)

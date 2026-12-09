@@ -364,6 +364,8 @@ type OrderPage struct {
 	Returns     []ReturnRequest `json:"returns"`
 	CanReturn   bool            `json:"can_return"`
 	ReturnUntil *time.Time      `json:"return_until,omitempty"`
+	// ReturnsClosed says the 7 days after delivery are over.
+	ReturnsClosed bool `json:"returns_closed"`
 	// ReturnNumber is the request a return email is about; for the emails only.
 	ReturnNumber string `json:"-"`
 }

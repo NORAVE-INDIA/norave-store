@@ -46,7 +46,7 @@ func TestDBReturnOrExchange(t *testing.T) {
 		t.Fatal(err)
 	}
 	page, err := book.Order(ctx, tok, w.OrderNumber)
-	if err != nil || !page.CanReturn || page.ReturnUntil == nil {
+	if err != nil || !page.CanReturn || page.ReturnUntil == nil || page.ReturnsClosed {
 		t.Fatalf("delivered two days ago, a request can be made: %+v %v", page, err)
 	}
 	for _, l := range page.Lines {
@@ -125,7 +125,7 @@ func TestDBReturnOrExchange(t *testing.T) {
 	if _, err := book.AskReturn(ctx, tok, w.OrderNumber, damaged); !errors.Is(err, ErrReturnClosed) {
 		t.Fatalf("after the window: %v", err)
 	}
-	if page, err = book.Order(ctx, tok, w.OrderNumber); err != nil || page.CanReturn || len(page.Returns) != 2 {
+	if page, err = book.Order(ctx, tok, w.OrderNumber); err != nil || page.CanReturn || !page.ReturnsClosed || len(page.Returns) != 2 {
 		t.Fatalf("after the window the page offers nothing and keeps the history: %+v %v", page, err)
 	}
 }

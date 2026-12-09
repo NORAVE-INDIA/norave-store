@@ -5,6 +5,7 @@ import { NOTE, OUTLINE_BUTTON, PART_LABEL, V2_LABEL } from "@/components/shared/
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder, ORDER_STATE } from "@/features/orders/cancel-order";
 import { OrderHelp } from "@/features/orders/order-help";
+import { OrderReturn } from "@/features/orders/order-return";
 import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
 import { paidBy, stepTimes } from "@/features/orders/order-words";
 import { type OrderPage, orderStep, orderState, pieceNumber } from "@/lib/api/checkout";
@@ -114,6 +115,11 @@ export function OrderView({ order, helpEmail = "", v2 = false }: { order: OrderP
           <div id="buy-again" className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-6">
             <p className={PART_LABEL}>Buy again</p>
             <BuyAgain lines={order.lines} />
+          </div>
+        ) : null}
+        {owner ? (
+          <div className="v2:max-md:order-2">
+            <OrderReturn order={order} />
           </div>
         ) : null}
         {owner ? (

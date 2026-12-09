@@ -77,7 +77,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 // hidePrivate leaves out what only the order's owner is shown, for Track your order and its emailed link.
 func (o *OrderPage) hidePrivate() {
 	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets, o.PayMethod = nil, "", nil, nil, false, nil, ""
-	o.Returns, o.CanReturn, o.ReturnUntil = nil, false, nil
+	o.Returns, o.CanReturn, o.ReturnUntil, o.ReturnsClosed = nil, false, nil, false
 	for i := range o.Lines {
 		o.Lines[i].InReturn, o.Lines[i].Sizes = false, nil
 	}
