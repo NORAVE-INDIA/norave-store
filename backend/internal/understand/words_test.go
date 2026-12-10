@@ -58,6 +58,8 @@ func TestWordsReadsWhatShoppersSay(t *testing.T) {
 		{"nonsense", "asdf qwerty zxcv",
 			Ask{Words: []string{"asdf", "qwerty", "zxcv"}}},
 		{"vague, nothing to read", "I want to buy something nice", Ask{}},
+		{"a greeting to the mic", "Hello, hello, are you listening me", Ask{}},
+		{"testing the mic in Hinglish", "hi sat sri akal ji, can you hear me", Ask{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

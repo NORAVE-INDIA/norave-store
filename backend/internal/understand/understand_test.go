@@ -75,7 +75,11 @@ func TestReadUsesGroqAndChecksEveryValue(t *testing.T) {
 		"sizes":["uk9","<script>"],"min_price":"₹2,000","max_price":5000.0,"offers":false,"ready":true,"occasion":"Wedding","sort":"drop table"}`
 	srv, calls, last := groqStandIn(t, 200, content, 0)
 	r := &Reader{Secrets: withKey, URL: srv.URL}
-	got, by := r.Read(context.Background(), "chelsea boots, kaala, uk9, wedding", vocab, true)
+	rd := r.Read(context.Background(), "chelsea boots, kaala, uk9, wedding", vocab, true)
+	got, by := rd.Ask, rd.By
+	if !rd.Called || rd.FellBack != "" || rd.Model != DefaultModel {
+		t.Fatalf("the reading's record: %+v", rd)
+	}
 	// "chelsea" only repeats the Chelsea Boots collection, so it is no extra word.
 	want := Ask{Words: []string{"suede"}, Collections: []string{"chelsea-boots"}, Colours: []string{"Black", "dark maroon"},
 		Sizes: []string{"UK 9"}, MinRupees: 2000, MaxRupees: 5000, Ready: true, Occasion: "wedding"}
@@ -114,7 +118,7 @@ func TestReadFollowsMissionControlsBot(t *testing.T) {
 	}
 
 	r = &Reader{Secrets: withKey, URL: srv.URL, Bot: fakeBot{err: errors.New("no such view")}}
-	if _, by := r.Read(context.Background(), "a soft felt hat please", vocab, true); by != ByAI || last.Messages[0]["content"] != houseRules+builtinWords {
+	if by := r.Read(context.Background(), "a soft felt hat please", vocab, true).By; by != ByAI || last.Messages[0]["content"] != houseRules+builtinWords {
 		t.Fatal("an unreadable bot should leave the built-in words in use")
 	}
 }
@@ -129,24 +133,29 @@ func TestReadFallsBackToTheRules(t *testing.T) {
 		content string
 		delay   time.Duration
 		rests   bool
+		why     string
 	}{
-		{"out of credit", http.StatusPaymentRequired, "", 0, true},
-		{"over its limit", http.StatusTooManyRequests, "", 0, true},
-		{"the key refused", http.StatusUnauthorized, "", 0, true},
-		{"a server error", http.StatusBadGateway, "", 0, false},
-		{"too slow", 200, `{"words":["late"]}`, 200 * time.Millisecond, false},
-		{"not JSON", 200, "Sure! Here are some boots.", 0, false},
-		{"an empty reading", 200, `{}`, 0, false},
+		{"out of credit", http.StatusPaymentRequired, "", 0, true, Failed},
+		{"over its limit", http.StatusTooManyRequests, "", 0, true, Failed},
+		{"the key refused", http.StatusUnauthorized, "", 0, true, Failed},
+		{"a server error", http.StatusBadGateway, "", 0, false, Failed},
+		{"too slow", 200, `{"words":["late"]}`, 200 * time.Millisecond, false, Failed},
+		{"not JSON", 200, "Sure! Here are some boots.", 0, false, Failed},
+		{"an empty reading", 200, `{}`, 0, false, EmptyRead},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			srv, calls, _ := groqStandIn(t, c.status, c.content, c.delay)
 			r := &Reader{Secrets: withKey, URL: srv.URL, Client: &http.Client{Timeout: 50 * time.Millisecond}}
-			got, by := r.Read(context.Background(), owners, vocab, true)
-			if by != ByWords || !equal(got, plain) {
-				t.Fatalf("by %s, got %+v", by, got)
+			rd := r.Read(context.Background(), owners, vocab, true)
+			if rd.By != ByWords || !equal(rd.Ask, plain) || !rd.Called || rd.FellBack != c.why {
+				t.Fatalf("got %+v", rd)
 			}
-			r.Read(context.Background(), owners+" again", vocab, true)
+			// While Groq rests the record says so, and Groq is not asked.
+			again := r.Read(context.Background(), owners+" again", vocab, true)
+			if c.rests && (again.FellBack != Resting || again.Called) {
+				t.Fatalf("resting read %+v", again)
+			}
 			if wantCalls := map[bool]int32{true: 1, false: 2}[c.rests]; calls.Load() != wantCalls {
 				t.Fatalf("Groq was called %d times, want %d", calls.Load(), wantCalls)
 			}
@@ -159,15 +168,15 @@ func TestReadFallsBackToTheRules(t *testing.T) {
 func TestReadWithoutGroq(t *testing.T) {
 	srv, calls, _ := groqStandIn(t, 200, `{"words":["x"]}`, 0)
 	for name, r := range map[string]*Reader{"no key": {Secrets: keys{}, URL: srv.URL}, "no secrets": {URL: srv.URL}} {
-		if _, by := r.Read(context.Background(), owners, vocab, true); by != ByWords {
-			t.Errorf("%s: read by %s", name, by)
+		if rd := r.Read(context.Background(), owners, vocab, true); rd.By != ByWords || rd.FellBack != NoKey {
+			t.Errorf("%s: read %+v", name, rd)
 		}
 	}
-	if _, by := (&Reader{Secrets: withKey, URL: srv.URL}).Read(context.Background(), owners, vocab, false); by != ByWords {
+	if rd := (&Reader{Secrets: withKey, URL: srv.URL}).Read(context.Background(), owners, vocab, false); rd.By != ByWords || rd.FellBack != "" {
 		t.Error("ai false still asked Groq")
 	}
 	var nobody *Reader
-	if got, by := nobody.Read(context.Background(), owners, vocab, true); by != ByWords || len(got.Colours) != 1 {
+	if rd := nobody.Read(context.Background(), owners, vocab, true); rd.By != ByWords || len(rd.Colours) != 1 || rd.FellBack != NoKey {
 		t.Error("a nil reader should read with the rules")
 	}
 	if calls.Load() != 0 {
@@ -179,9 +188,10 @@ func TestReadWithoutGroq(t *testing.T) {
 func TestReadRemembersAndKeepsToTheMinute(t *testing.T) {
 	srv, calls, _ := groqStandIn(t, 200, `{"collections":["hats"]}`, 0)
 	r := &Reader{Secrets: withKey, URL: srv.URL}
-	for range 3 {
-		if _, by := r.Read(context.Background(), "a hat for the races", vocab, true); by != ByAI {
-			t.Fatal("not read by Groq")
+	for i := range 3 {
+		// Only the first reading called Groq; the others were remembered.
+		if rd := r.Read(context.Background(), "a hat for the races", vocab, true); rd.By != ByAI || rd.Called != (i == 0) {
+			t.Fatalf("reading %d: %+v", i, rd)
 		}
 	}
 	if calls.Load() != 1 {
@@ -189,7 +199,7 @@ func TestReadRemembersAndKeepsToTheMinute(t *testing.T) {
 	}
 	r.minute = time.Now().Unix() / 60
 	r.used = perMinute
-	if _, by := r.Read(context.Background(), "another hat "+strconv.Itoa(1), vocab, true); by != ByWords {
+	if rd := r.Read(context.Background(), "another hat "+strconv.Itoa(1), vocab, true); rd.By != ByWords || rd.FellBack != MinuteFull {
 		t.Fatal("past the minute's allowance Groq was still asked")
 	}
 }

@@ -112,7 +112,7 @@ func run() error {
 			slog.Warn("MEDIA_PUBLIC_BASE_URL is empty, product pictures will not be shown")
 		}
 		searchReader.Bot = dbq.New(pool)
-		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL).WithCache(cache).WithReader(searchReader)
+		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL).WithCache(cache).WithReader(searchReader).WithSearchLog(dbq.New(pool))
 		siteDB = dbq.New(pool)
 		drafts = dbq.New(pool)
 		events = internalcall.NewPGStore(pool)
