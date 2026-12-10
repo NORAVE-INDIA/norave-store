@@ -126,7 +126,7 @@ func (s *Service) writeReading(ctx context.Context, q string, rd understand.Read
 	if s.searchLog == nil {
 		return
 	}
-	if !s.logCap.take() {
+	if !s.logCap.take(q + "\x00" + strings.Join(closed, ",")) {
 		return
 	}
 	if visits.LooksPersonal(q) {
@@ -154,23 +154,35 @@ func (s *Service) writeReading(ctx context.Context, q string, rd understand.Read
 // readingsPerMinute caps the search log's writes for the whole store, so a script sending searches cannot fill it.
 const readingsPerMinute = 120
 
-// minuteCap counts writes in the current minute.
+// sameSearch is how soon the same words and closed chips count as the one search: a double tap, or a page the
+// website renders twice while it is being developed.
+const sameSearch = 3 * time.Second
+
+// minuteCap counts writes in the current minute and remembers the last one.
 type minuteCap struct {
 	mu     sync.Mutex
 	minute int64
 	used   int
+	last   string
+	lastAt time.Time
 }
 
-func (c *minuteCap) take() bool {
+// take says whether to write this search down: not a repeat of the last one, and under the minute's cap.
+func (c *minuteCap) take(key string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if m := time.Now().Unix() / 60; m != c.minute {
+	now := time.Now()
+	if key == c.last && now.Sub(c.lastAt) < sameSearch {
+		return false
+	}
+	if m := now.Unix() / 60; m != c.minute {
 		c.minute, c.used = m, 0
 	}
 	if c.used >= readingsPerMinute {
 		return false
 	}
 	c.used++
+	c.last, c.lastAt = key, now
 	return true
 }
 

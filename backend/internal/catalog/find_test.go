@@ -224,14 +224,24 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 		t.Fatalf("a typed search was written, or the rules' reason is missing: %+v", got)
 	}
 
+	// The same search sent again at once (a double tap) is the one search; with a chip closed it is a new one.
+	for _, drop := range [][]string{nil, {"price"}} {
+		if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, drop); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := <-log; !reflect.DeepEqual(got.Closed, []string{"price"}) {
+		t.Fatalf("the repeat was written, or the closed chip was not: %+v", got)
+	}
+
 	// Past the minute's share nothing more is written.
 	plain.logCap.minute, plain.logCap.used = time.Now().Unix()/60, readingsPerMinute
-	if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, nil); err != nil {
+	if _, err := plain.Find(context.Background(), "tan riding boots for work", 8, false, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case got := <-log:
-		t.Fatalf("written past the cap: %+v", got)
+		t.Fatalf("written twice or past the cap: %+v", got)
 	case <-time.After(50 * time.Millisecond):
 	}
 }
