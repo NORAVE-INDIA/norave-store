@@ -6,6 +6,8 @@ type CheckoutStage = "you" | "address" | "pay";
 
 /** The browser history entry each step past Address adds, so Back returns to Address. */
 const HASH: Record<Exclude<CheckoutStage, "address">, string> = { you: "#you", pay: "#pay" };
+/** A step's own entry; any other address mark (a skip link's) is not one. */
+const isStep = (hash: string) => hash === HASH.you || hash === HASH.pay;
 
 /**
  * Checkout one step at a time (the new store), the steps as tabs: You, Address and Pay, opening on Address. You and Pay
@@ -39,7 +41,7 @@ export function useCheckoutSteps({
   useEffect(() => {
     if (!stepped) return;
     // A reload on You or Pay starts again at Address, so the shopper looks the address over once more.
-    if (window.location.hash === HASH.pay || window.location.hash === HASH.you)
+    if (isStep(window.location.hash))
       history.replaceState(history.state, "", window.location.pathname + window.location.search);
     const onBack = () => {
       const hash = window.location.hash;
@@ -50,7 +52,7 @@ export function useCheckoutSteps({
       moved.current = true;
       // A step's entry that fell back to Address is still an entry over Address: the next step reuses it and Back
       // leaves it, so the history never grows a dead step.
-      pushed.current = hash !== "";
+      pushed.current = isStep(hash);
       // A payment problem belongs to Pay; it never follows the shopper to another step. Pay that could not open
       // says why.
       now.current.say(note.current || (hash === HASH.pay && to === "address" ? now.current.wait : ""));
@@ -101,7 +103,7 @@ export function useCheckoutSteps({
       return setStage("address");
     }
     // One entry over Address at most: You to Pay swaps it, and a Forward that stayed on Address reuses it.
-    if (window.location.hash) history.replaceState(history.state, "", HASH[to]);
+    if (isStep(window.location.hash)) history.replaceState(history.state, "", HASH[to]);
     else history.pushState(history.state, "", HASH[to]);
     pushed.current = true;
     setStage(to);
