@@ -28,9 +28,15 @@ export function isJson(headers: Headers): boolean {
  * cancelled the moment it passes the limit, so a huge body is never held in memory. Returns null when it is too big.
  */
 export async function readLimited(request: Request, max: number): Promise<string | null> {
+  const bytes = await readLimitedBytes(request, max);
+  return bytes === null ? null : new TextDecoder().decode(bytes);
+}
+
+/** readLimited for a body that is not text, such as a voice recording. */
+export async function readLimitedBytes(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const announced = Number(request.headers.get("content-length"));
   if (Number.isFinite(announced) && announced > max) return null;
-  if (!request.body) return "";
+  if (!request.body) return new Uint8Array(0);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -50,5 +56,5 @@ export async function readLimited(request: Request, max: number): Promise<string
     all.set(c, at);
     at += c.byteLength;
   }
-  return new TextDecoder().decode(all);
+  return all;
 }
