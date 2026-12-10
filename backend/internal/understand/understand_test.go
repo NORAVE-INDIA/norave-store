@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -43,11 +44,14 @@ type sent struct {
 func groqStandIn(t *testing.T, status int, content string, delay time.Duration) (*httptest.Server, *atomic.Int32, *sent) {
 	t.Helper()
 	var calls atomic.Int32
+	var mu sync.Mutex // a slow call and the next can overlap
 	last := &sent{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
 		_ = json.Unmarshal(b, last)
+		mu.Unlock()
 		if r.Header.Get("Authorization") != "Bearer k1" {
 			t.Errorf("Groq was sent the key %q", r.Header.Get("Authorization"))
 		}
