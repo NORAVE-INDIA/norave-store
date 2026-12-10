@@ -26,9 +26,12 @@ import { useCheckoutSteps } from "./use-checkout-steps";
 
 const NOTHING_CHARGED = "Nothing was charged, so you can try again.";
 
-/** A new key for one checkout: a double tap or a retried request with it makes one order. */
-function newKey(): string {
-  return crypto.randomUUID().replaceAll("-", "");
+/**
+ * A new key for one checkout: a double tap or a retried request with it makes one order. 32 hex characters from
+ * getRandomValues, not randomUUID: a phone on the Wi-Fi address (plain http, not localhost) has no randomUUID.
+ */
+export function newKey(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** The first address to offer: the one the shopper marked first, else the most recently used (the API sends it first). */
