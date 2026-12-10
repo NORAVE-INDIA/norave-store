@@ -2,7 +2,7 @@
 
 import { Mic } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -368,37 +368,48 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
   return { phase, hint: shown, ear, toggle };
 }
 
+const micLabel = (phase: VoicePhase, on: boolean) => (phase === "hearing" ? "Finding the words" : on ? "Stop listening" : "Search by voice");
+
 /**
- * The mic at the end of a search field. While it listens the mic gives way to a glowing orb that moves with the
- * shopper's voice (a tap on the orb stops), and comes back when it is done.
+ * The mic at the end of a search field. While it listens the mic turns into the Siri orb, which moves with the
+ * shopper's voice (a tap on the orb stops), and turns back when it is done. `orbId` names the pair so Motion carries
+ * one into the other; with `orbElsewhere` the orb shows in another place (VoiceEnd) and this button keeps its room.
  */
-export function MicButton({ voice, className }: { voice: Voice; className?: string }) {
+export function MicButton({ voice, className, orbId, orbElsewhere }: { voice: Voice; className?: string; orbId?: string; orbElsewhere?: boolean }) {
+  const ownId = useId();
+  const id = orbId ?? ownId;
   const on = voice.phase !== "idle";
+  const away = on && orbElsewhere;
   return (
     <>
       <button
         type="button"
         onClick={voice.toggle}
-        aria-label={voice.phase === "hearing" ? "Finding the words" : on ? "Stop listening" : "Search by voice"}
+        aria-label={micLabel(voice.phase, on)}
         aria-busy={voice.phase === "hearing"}
+        // While the orb is elsewhere this place stays empty and out of reach, so the field never jumps.
+        tabIndex={away ? -1 : undefined}
+        aria-hidden={away || undefined}
         className={cn(
           "relative grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-[color,transform] duration-200 ease-snap hover:text-foreground active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring",
           on && "text-foreground",
+          away && "pointer-events-none",
           className,
         )}
       >
         <AnimatePresence initial={false}>
           {on ? (
-            <VoiceOrb key="orb" phase={voice.phase} ear={voice.ear} />
+            away ? null : <VoiceOrb key="orb" phase={voice.phase} ear={voice.ear} layoutId={id} />
           ) : (
             <motion.span
               key="mic"
+              layoutId={id}
               aria-hidden
               className="grid place-items-center"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.6 }}
-              transition={{ type: "spring", duration: 0.35, bounce: 0.2 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: "spring", duration: 0.5, bounce: 0.2 }}
             >
               <Mic strokeWidth={1.5} className="size-5" />
             </motion.span>
@@ -410,5 +421,61 @@ export function MicButton({ voice, className }: { voice: Voice; className?: stri
         {voice.hint}
       </span>
     </>
+  );
+}
+
+/**
+ * The mic and the field's own button (the search page's magnifier) together (owner, 11 Dec 2026): a tap on the mic
+ * sends the Siri orb from the mic onto that button, covering it while the shopper speaks; when they are done it
+ * slides back and becomes the mic again, and the button returns.
+ */
+export function VoiceEnd({ voice, children }: { voice: Voice; children: ReactNode }) {
+  const id = useId();
+  const on = voice.phase !== "idle";
+  const end = useRef<HTMLSpanElement>(null);
+  const orbFocused = useRef(false);
+  // When the orb goes while it holds the focus, the focus goes back to the mic, never lost on the page.
+  useEffect(() => {
+    if (on || !orbFocused.current) return;
+    orbFocused.current = false;
+    end.current?.querySelector("button")?.focus();
+  }, [on]);
+  return (
+    <span ref={end} className="flex shrink-0 items-center gap-1">
+      <MicButton voice={voice} orbId={id} orbElsewhere />
+      <span className="relative grid size-11 shrink-0 place-items-center">
+        <motion.span
+          className="grid place-items-center"
+          inert={on}
+          animate={on ? { opacity: 0, scale: 0.6 } : { opacity: 1, scale: 1 }}
+          transition={{ type: "spring", duration: 0.4, bounce: 0.2 }}
+        >
+          {children}
+        </motion.span>
+        <AnimatePresence>
+          {on ? (
+            <motion.button
+              key="orb"
+              type="button"
+              onClick={voice.toggle}
+              aria-label={micLabel(voice.phase, on)}
+              aria-busy={voice.phase === "hearing"}
+              // The mic that was tapped steps aside, so the focus follows the orb that took its job.
+              autoFocus
+              onFocus={() => {
+                orbFocused.current = true;
+              }}
+              onBlur={() => {
+                orbFocused.current = false;
+              }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              className="absolute inset-0 grid place-items-center rounded-full outline-none active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <VoiceOrb phase={voice.phase} ear={voice.ear} layoutId={id} />
+            </motion.button>
+          ) : null}
+        </AnimatePresence>
+      </span>
+    </span>
   );
 }
