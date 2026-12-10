@@ -9,6 +9,18 @@ const at = vi.hoisted(() => ({ path: "/shop", search: "" }));
 const bag = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => at.path, useSearchParams: () => new URLSearchParams(at.search) }));
 vi.mock("@/features/bag/bag-provider", () => ({ useBag: () => ({ data: { count: 0 } }), useBagUi: () => ({ setOpen: bag.open }) }));
+// A plain link that stays on this page, so a tap's effect on the dock is all that is looked at.
+vi.mock("next/link", () => ({
+  default: ({ onClick, ...props }: React.ComponentProps<"a">) => (
+    <a
+      {...props}
+      onClick={(e) => {
+        onClick?.(e);
+        e.preventDefault();
+      }}
+    />
+  ),
+}));
 vi.mock("../search/search-sheet", () => ({ SearchSheet: ({ label, className }: { label: string; className: string }) => <button type="button" aria-label={label} className={className} /> }));
 
 const words = { dock_home: "Home", dock_offers: "Offers", dock_bag: "Bag", search_label: "Search", search_placeholder: "" } as FrameWords;
@@ -47,7 +59,7 @@ describe("Dock, the one item lit", () => {
   ])("on %s?%s lights %s and nothing else", (path, search, name) => {
     Object.assign(at, { path, search });
     render(<Dock words={words} />);
-    const lit = [...screen.getByRole("navigation", { name: "Store" }).querySelectorAll(".bg-foreground")];
+    const lit = [...screen.getByRole("navigation", { name: "Store" }).querySelectorAll(".text-background")];
     expect(lit.map((el) => el.getAttribute("aria-label"))).toEqual([name]);
   });
 
@@ -59,6 +71,21 @@ describe("Dock, the one item lit", () => {
     Object.assign(at, { path: "/bag", search: "" });
     render(<Dock words={words} />);
     expect(screen.getByRole("button", { name: "Bag, 0 pieces" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("moves the light at the tap, while the page open now stays the one named current", () => {
+    Object.assign(at, { path: "/products/x", search: "" });
+    const { rerender } = render(<Dock words={words} />);
+    fireEvent.click(screen.getByRole("link", { name: "Offers" }), { metaKey: true });
+    expect(screen.getByRole("link", { name: "Home" })).toHaveClass("text-background");
+    fireEvent.click(screen.getByRole("link", { name: "Offers" }));
+    const nav = screen.getByRole("navigation", { name: "Store" });
+    expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(["Offers"]);
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    Object.assign(at, { path: "/shop", search: "offers=1" });
+    rerender(<Dock words={words} />);
+    expect(screen.getByRole("link", { name: "Offers" })).toHaveAttribute("aria-current", "page");
+    expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(["Offers"]);
   });
 
   it("lights nothing on the shop until the address's picks are read", () => {

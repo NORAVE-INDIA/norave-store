@@ -10,7 +10,7 @@ import { useBag, useBagUi } from "@/features/bag/bag-provider";
 import type { FrameWords } from "@/lib/frame-words";
 import { cn } from "@/lib/utils";
 
-import { duration, ease } from "../motion";
+import { duration, ease, spring } from "../motion";
 import { SearchSheet } from "../search/search-sheet";
 import { useDockDrag } from "./use-dock-drag";
 
@@ -18,7 +18,7 @@ import { useDockDrag } from "./use-dock-drag";
 export const OFFERS_HREF = "/shop?offers=1";
 
 const ITEM =
-  "relative grid h-12 w-14 place-items-center rounded-full text-foreground outline-none transition-transform duration-120 ease-snap active:scale-[0.97] group-data-[dragging=true]:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring";
+  "relative grid h-12 w-14 place-items-center rounded-full text-foreground outline-none transition-[transform,color] duration-[120ms,300ms] ease-snap active:scale-[0.97] group-data-[dragging=true]:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring";
 
 const FIELD = "input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable]";
 
@@ -53,7 +53,21 @@ export function litItem(path: string, offers: boolean | null): Item | null {
   return "home";
 }
 
-const LIT = "bg-foreground text-background";
+// The icon over the lit pill; its colour comes in as slowly as the pill slides under it.
+const LIT = "text-background";
+
+/** The lit item's dark pill: one for the whole dock, so it slides to the item lit next (owner, 10 Dec 2026). */
+function LitPill() {
+  const reduce = useReducedMotion();
+  return (
+    <motion.span
+      aria-hidden
+      layoutId="dock-lit"
+      transition={reduce ? { duration: 0 } : spring.dock}
+      className="absolute inset-0 -z-10 rounded-full bg-foreground"
+    />
+  );
+}
 
 /**
  * The floating dock on phones (owner, 8 Dec 2026): Home, Search, Offers and the bag, always in reach of the thumb.
@@ -69,8 +83,12 @@ export function Dock({ words }: { words: FrameWords }) {
   const { setOpen } = useBagUi();
   const count = data?.count ?? 0;
   const drag = useDockDrag();
+  // The page a dock link is opening: the pill moves there at the tap, not when the page has loaded.
+  const [going, setGoing] = useState<Item | null>(null);
   if (path.startsWith("/checkout")) return null;
-  const lit = litItem(path, null);
+  const route = litItem(path, null);
+  const lit = (item: Item) => (going ? going === item : route === item);
+  const link = { going, onGo: setGoing };
   return (
     <>
       {/* Room under the footer on a phone, so the dock never covers its last line. */}
@@ -92,23 +110,25 @@ export function Dock({ words }: { words: FrameWords }) {
         )}
       >
         {/* Home and Offers wait on the address's picks (the shop's offers), each in its own Suspense, so nothing else remounts. */}
-        <Suspense fallback={<DockLink href="/" label={words.dock_home} on={lit === "home"} Icon={House} />}>
-          <ReadDockLink item="home" href="/" label={words.dock_home} path={path} Icon={House} />
+        <Suspense fallback={<DockLink item="home" href="/" label={words.dock_home} on={route === "home"} lit={lit("home")} onGo={setGoing} Icon={House} />}>
+          <ReadDockLink item="home" href="/" label={words.dock_home} path={path} Icon={House} {...link} />
         </Suspense>
         {/* Search and the bag are buttons that open a sheet, so they are lit by look only, never named the current page. */}
-        <SearchSheet label={words.search_label} placeholder={words.search_placeholder} className={cn(ITEM, lit === "search" && LIT)}>
+        <SearchSheet label={words.search_label} placeholder={words.search_placeholder} className={cn(ITEM, lit("search") && LIT)}>
+          {lit("search") ? <LitPill /> : null}
           <Search aria-hidden strokeWidth={1.5} className="size-5" />
         </SearchSheet>
-        <Suspense fallback={<DockLink href={OFFERS_HREF} label={words.dock_offers} on={lit === "offers"} Icon={Tag} />}>
-          <ReadDockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} path={path} Icon={Tag} />
+        <Suspense fallback={<DockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} on={route === "offers"} lit={lit("offers")} onGo={setGoing} Icon={Tag} />}>
+          <ReadDockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} path={path} Icon={Tag} {...link} />
         </Suspense>
         <button
           type="button"
           aria-label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`}
           // On the bag's own page the bag is already open, so the tap goes to its top instead of a second bag over it.
-          onClick={() => (lit === "bag" ? window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }) : setOpen(true))}
-          className={cn(ITEM, lit === "bag" && LIT)}
+          onClick={() => (route === "bag" ? window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }) : setOpen(true))}
+          className={cn(ITEM, lit("bag") && LIT)}
         >
+          {lit("bag") ? <LitPill /> : null}
           <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
           {count > 0 ? (
             <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
@@ -130,16 +150,31 @@ export function Dock({ words }: { words: FrameWords }) {
   );
 }
 
-type LinkProps = { href: string; label: string; Icon: LucideIcon };
+type LinkProps = { item: Item; href: string; label: string; Icon: LucideIcon; onGo: (item: Item | null) => void };
 
-function ReadDockLink({ item, path, ...link }: LinkProps & { item: Item; path: string }) {
+function ReadDockLink({ path, going, ...link }: LinkProps & { path: string; going: Item | null }) {
   const offers = useSearchParams()?.get("offers") === "1";
-  return <DockLink {...link} on={litItem(path, offers) === item} />;
+  const here = litItem(path, offers);
+  const { onGo } = link;
+  // A new page (or the offers switched on or off) is where the shopper now is, so the tap's guess gives way.
+  useEffect(() => onGo(null), [path, offers, onGo]);
+  return <DockLink {...link} on={here === link.item} lit={going ? going === link.item : here === link.item} />;
 }
 
-function DockLink({ href, label, on, Icon }: LinkProps & { on: boolean }) {
+/** `on` is the page open now, for screen readers; `lit` is where the pill sits, which a tap moves at once. */
+function DockLink({ item, href, label, on, lit, onGo, Icon }: LinkProps & { on: boolean; lit: boolean }) {
   return (
-    <Link href={href} aria-label={label} aria-current={on ? "page" : undefined} className={cn(ITEM, on && LIT)}>
+    <Link
+      href={href}
+      aria-label={label}
+      aria-current={on ? "page" : undefined}
+      onClick={(e) => {
+        // Only a plain tap that opens the page here moves the light; a new tab or a held key leaves this page as it is.
+        if (!e.defaultPrevented && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) onGo(item);
+      }}
+      className={cn(ITEM, lit && LIT)}
+    >
+      {lit ? <LitPill /> : null}
       <Icon aria-hidden strokeWidth={1.5} className="size-5" />
     </Link>
   );
