@@ -1,4 +1,4 @@
-import { ChevronRight, LifeBuoy, type LucideIcon, Package, RotateCcw } from "lucide-react";
+import { ChevronRight, Heart, LifeBuoy, type LucideIcon, Package, RotateCcw, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 
 import { RetryButton } from "@/components/layout/retry-button";
@@ -56,6 +56,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
             {
               value: "orders",
               label: "Orders",
+              icon: <Package />,
               parts: ["orders"],
               content: (
                 <div className="grid grid-cols-1 gap-4">
@@ -72,6 +73,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
             {
               value: "details",
               label: "Details",
+              icon: <UserRound />,
               parts: ["details", "addresses", "sizes"],
               content: (
                 <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -98,6 +100,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
             {
               value: "saved",
               label: "Saved",
+              icon: <Heart />,
               parts: ["saved", "lists", "codes"],
               content: (
                 <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -119,6 +122,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
             {
               value: "settings",
               label: "Settings",
+              icon: <Settings />,
               parts: ["messages", "password", "devices", "delete"],
               content: (
                 <div className="grid items-start gap-4 lg:grid-cols-2">
