@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { channels } from "./voice-orb";
 import { barHeight, loudness } from "./voice-ring";
 import { MicButton, useVoice } from "./voice";
 
@@ -242,5 +243,13 @@ describe("the ring's bars", () => {
   it("finding the words, light one bar most and go round with time", () => {
     const lit = (t: number) => Array.from({ length: 36 }, (_, i) => barHeight(i, t, "hearing", null)).reduce((m, v, i, a) => (v > a[m] ? i : m), 0);
     expect(lit(0)).not.toBe(lit(350));
+  });
+});
+
+describe("the orb's colours", () => {
+  it("reads the page's computed colours as 0 to 1 channels, in either form a browser gives", () => {
+    expect(channels("rgb(179, 38, 30)")).toEqual([179 / 255, 38 / 255, 30 / 255]);
+    expect(channels("color(srgb 0.5 0.25 1)")).toEqual([0.5, 0.25, 1]);
+    expect(channels("")).toEqual([0, 0, 0]);
   });
 });

@@ -6,7 +6,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { VoiceRing } from "./voice-ring";
+import { VoiceOrb } from "./voice-orb";
 import { chime, OPEN_TONE_MS } from "./voice-sound";
 
 // The browser's own speech to text (the Web Speech API), typed here as TypeScript's DOM types leave it out.
@@ -369,8 +369,8 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
 }
 
 /**
- * The mic at the end of a search field. While it listens the mic gives way to a ring of bars that moves with the
- * shopper's voice (a tap on the ring stops), and comes back when it is done.
+ * The mic at the end of a search field. While it listens the mic gives way to a glowing orb that moves with the
+ * shopper's voice (a tap on the orb stops), and comes back when it is done.
  */
 export function MicButton({ voice, className }: { voice: Voice; className?: string }) {
   const on = voice.phase !== "idle";
@@ -389,7 +389,7 @@ export function MicButton({ voice, className }: { voice: Voice; className?: stri
       >
         <AnimatePresence initial={false}>
           {on ? (
-            <VoiceRing key="ring" phase={voice.phase} ear={voice.ear} />
+            <VoiceOrb key="orb" phase={voice.phase} ear={voice.ear} />
           ) : (
             <motion.span
               key="mic"
