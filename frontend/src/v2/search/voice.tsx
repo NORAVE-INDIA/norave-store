@@ -36,6 +36,7 @@ const MIC_BLOCKED = "Allow the mic to search";
 const NOTHING_HEARD = "Nothing heard, try again";
 const NOT_NOW = "Try again, or type it";
 const KEYBOARD_MIC = "Use the keyboard's mic";
+const TAP_AGAIN = "Tap the mic once more";
 
 const VOICE_API = "/api/search/voice";
 /** The longest a search may be said: the take ends this long after it starts, whatever happens. */
@@ -227,12 +228,15 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
       const text = typeof out?.text === "string" ? cleanHeard(out.text) : "";
       if (res.ok && text) said.current.onDone(text);
       else {
-        // Groq's key was taken away: the browser listens from the next tap.
-        if (out?.error?.code === "VOICE_OFF") {
+        // Groq's key taken away, its credit spent or its limit reached (Groq's or the store's own): the browser's own
+        // listening, which costs nothing, takes over from the next tap. The next page asks the store again, which
+        // says when Groq is back.
+        const code = out?.error?.code;
+        if (code === "VOICE_OFF" || code === "VOICE_BUSY" || res.status === 429) {
           server.current = false;
-          serverReady = Promise.resolve(false);
-        }
-        setHint(res.ok ? NOTHING_HEARD : NOT_NOW);
+          serverReady = null;
+          setHint(TAP_AGAIN);
+        } else setHint(res.ok ? NOTHING_HEARD : NOT_NOW);
       }
     } catch {
       if (!ask.signal.aborted) setHint(NOT_NOW);

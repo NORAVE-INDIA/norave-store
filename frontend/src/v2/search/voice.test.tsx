@@ -192,26 +192,39 @@ describe("search by voice, recorded and heard by the store", () => {
     expect(recorders).toHaveLength(0);
   });
 
-  it("when the store cannot hear just now, asks to try again; with Groq switched off the browser listens next time", async () => {
-    answer = { status: 503, body: { error: { code: "VOICE_OFF", message: "off" } } };
+  const listenNext = async () => {
+    const listen = vi.fn();
+    Object.assign(window, { webkitSpeechRecognition: class { start = listen; stop() {} abort() {} } });
+    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+    await act(async () => {});
+    return listen;
+  };
+
+  it.each([
+    ["Groq switched off", 503, "VOICE_OFF"],
+    ["Groq out of credit or over its limit", 503, "VOICE_BUSY"],
+    ["the store's own minute used up", 429, "RATE_LIMITED"],
+  ])("%s: the browser's own listening takes over from the next tap", async (_, status, code) => {
+    answer = { status, body: { error: { code, message: "no" } } };
     const onDone = await start();
     tick(600);
     fireEvent.click(screen.getByRole("button", { name: "Stop listening" }));
     await act(async () => {});
     expect(onDone).not.toHaveBeenCalled();
-    expect(field()).toHaveAttribute("placeholder", "Try again, or type it");
-
-    const listen = vi.fn();
-    Object.assign(window, {
-      webkitSpeechRecognition: class {
-        start = listen;
-        stop() {}
-        abort() {}
-      },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
-    expect(listen).toHaveBeenCalled();
+    expect(field()).toHaveAttribute("placeholder", "Tap the mic once more");
+    expect(await listenNext()).toHaveBeenCalled();
     expect(recorders).toHaveLength(1);
+  });
+
+  it("Groq down a moment: asks to try again, and the next tap records again", async () => {
+    answer = { status: 503, body: { error: { code: "UNAVAILABLE", message: "no" } } };
+    await start();
+    tick(600);
+    fireEvent.click(screen.getByRole("button", { name: "Stop listening" }));
+    await act(async () => {});
+    expect(field()).toHaveAttribute("placeholder", "Try again, or type it");
+    expect(await listenNext()).not.toHaveBeenCalled();
+    expect(recorders).toHaveLength(2);
   });
 });
 

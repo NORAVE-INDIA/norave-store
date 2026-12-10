@@ -55,6 +55,7 @@ func TestTranscribe(t *testing.T) {
 		groq     int    // Groq's status; 0 means Groq must not be called
 		groqText string // Groq's words
 		want     int
+		wantCode string
 		wantText string
 		wantFile string
 	}{
@@ -66,7 +67,10 @@ func TestTranscribe(t *testing.T) {
 		{name: "not audio", secrets: fakeSecrets{secretName: "k1"}, kind: "text/html", audio: []byte("<p>"), want: 415},
 		{name: "empty recording", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: nil, want: 400},
 		{name: "too long", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: bytes.Repeat([]byte("x"), maxAudio+1), want: 413},
-		{name: "Groq refuses", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 429, want: 503},
+		{name: "Groq over its limit", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 429, want: 503, wantCode: "VOICE_BUSY"},
+		{name: "Groq out of credit", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 402, want: 503, wantCode: "VOICE_BUSY"},
+		{name: "Groq key refused", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 401, want: 503, wantCode: "VOICE_BUSY"},
+		{name: "Groq down a moment", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 502, want: 503, wantCode: "UNAVAILABLE"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -100,6 +104,11 @@ func TestTranscribe(t *testing.T) {
 				t.Fatalf("Groq called %v, want %v", called, tt.groq != 0)
 			}
 			if tt.want != 200 {
+				var e struct{ Error struct{ Code string } }
+				_ = json.Unmarshal(rec.Body.Bytes(), &e)
+				if tt.wantCode != "" && e.Error.Code != tt.wantCode {
+					t.Errorf("code %q, want %q", e.Error.Code, tt.wantCode)
+				}
 				return
 			}
 			var out struct{ Text string }
@@ -162,5 +171,47 @@ func TestStoreWideAllowance(t *testing.T) {
 	}
 	if limited != 2 {
 		t.Fatalf("%d refused, want 2", limited)
+	}
+}
+
+func TestRestsAfterGroqRefuses(t *testing.T) {
+	calls := 0
+	groq := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusPaymentRequired)
+	}))
+	defer groq.Close()
+	r := chi.NewRouter()
+	h := &Handler{Secrets: fakeSecrets{secretName: "k1"}, Client: groq.Client(), URL: groq.URL}
+	Routes(r, h)
+	say := func() int {
+		body, ct := recording(t, "audio/webm", []byte("x"))
+		req := httptest.NewRequest(http.MethodPost, "/search/voice", body)
+		req.Header.Set("Content-Type", ct)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	ready := func() bool {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/search/voice", nil))
+		var out struct{ Ready bool }
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return out.Ready
+	}
+	if !ready() {
+		t.Fatal("not ready before Groq refused")
+	}
+	say()
+	if ready() {
+		t.Error("still ready while Groq rests")
+	}
+	if code := say(); code != http.StatusServiceUnavailable || calls != 1 {
+		t.Errorf("while resting: status %d, Groq asked %d times, want 503 and once", code, calls)
+	}
+	// The rest over, Groq is asked again.
+	h.restUntil.Store(0)
+	if !ready() {
+		t.Error("not ready after the rest")
 	}
 }
