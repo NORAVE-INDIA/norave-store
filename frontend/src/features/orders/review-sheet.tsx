@@ -13,9 +13,17 @@ import { type Photo, PhotoPicker } from "./photo-picker";
 
 type Line = OrderPage["lines"][number];
 
-/** The letters a review's words count, as the store API counts them: spaces between words once, the ends trimmed. */
+/**
+ * The letters a review's words count, as the store API counts them (cleanWords): invisible and control characters
+ * dropped, each line with one space between words and its ends trimmed, at most one empty line between paragraphs.
+ */
 export function reviewLetters(body: string): number {
-  return [...body.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()].length;
+  const lines = body
+    .replace(/\r\n?/g, "\n")
+    .replace(/[^\P{Cc}\n\t]|\p{Cf}/gu, "")
+    .split("\n")
+    .map((l) => l.replace(/[ \t]+/g, " ").trim());
+  return [...lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()].length;
 }
 
 /**

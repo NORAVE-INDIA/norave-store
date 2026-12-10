@@ -28,6 +28,10 @@ describe("reviewLetters", () => {
     expect(reviewLetters("  Nice          belt.   \n\n\n   ")).toBe(10);
     expect(reviewLetters("ab\n\n\n\ncd")).toBe(6);
   });
+  it("trims each line and drops invisible characters, as the store does", () => {
+    expect(reviewLetters("ab   \n   cd")).toBe(5);
+    expect(reviewLetters("a\u200bb\u0007c\r\nd")).toBe(5);
+  });
 });
 
 describe("A review on a piece of the order", () => {
