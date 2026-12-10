@@ -26,8 +26,10 @@ const (
 	reviewsPage = 6
 	// minRated is how many shown reviews a piece needs before its average stars are given (and marked up for search).
 	minRated = 3
-	// reviewReadsPerMinute bounds the review list and photo reads per network.
-	reviewReadsPerMinute = 120
+	// reviewReadsPerMinute bounds the review list reads per network, and reviewPhotosPerMinute the photos: a page of six
+	// reviews can show up to 18 of them.
+	reviewReadsPerMinute  = 120
+	reviewPhotosPerMinute = 360
 	// reviewsCache keeps a page of reviews or a photo for a minute: a review the team hides is gone within it.
 	reviewsCache = "public, max-age=60"
 )
@@ -142,8 +144,7 @@ func (s *Service) ReviewPhoto(ctx context.Context, id pgtype.UUID, n int16) ([]b
 
 // reviewRoutes registers GET /products/{slug}/reviews and GET /reviews/{id}/photos/{n}.
 func reviewRoutes(r chi.Router, svc *Service) {
-	limited := r.With(httpapi.RateLimitNetwork(reviewReadsPerMinute))
-	limited.Get("/products/{slug}/reviews", func(w http.ResponseWriter, r *http.Request) {
+	r.With(httpapi.RateLimitNetwork(reviewReadsPerMinute)).Get("/products/{slug}/reviews", func(w http.ResponseWriter, r *http.Request) {
 		slug := chi.URLParam(r, "slug")
 		if !ValidSlug(slug) {
 			notFound(w, r)
@@ -166,7 +167,7 @@ func reviewRoutes(r chi.Router, svc *Service) {
 		w.Header().Set("Cache-Control", reviewsCache)
 		httpapi.JSON(w, http.StatusOK, res)
 	})
-	limited.Get("/reviews/{id}/photos/{n}", func(w http.ResponseWriter, r *http.Request) {
+	r.With(httpapi.RateLimitNetwork(reviewPhotosPerMinute)).Get("/reviews/{id}/photos/{n}", func(w http.ResponseWriter, r *http.Request) {
 		var id pgtype.UUID
 		n, err := strconv.Atoi(chi.URLParam(r, "n"))
 		if id.Scan(chi.URLParam(r, "id")) != nil || err != nil || n < 1 || n > 3 {

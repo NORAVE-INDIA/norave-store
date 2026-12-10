@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 import { FIELD_LABEL, OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { Stars } from "@/components/shared/stars";
@@ -39,7 +39,13 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
   const [cursor, setCursor] = useState(first.next_cursor);
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState("");
+  // The photo stays while the larger view closes, so it fades out with it.
   const [photo, setPhoto] = useState<Photo | null>(null);
+  const [viewing, setViewing] = useState(false);
+  const openPhoto = useCallback((p: Photo) => {
+    setPhoto(p);
+    setViewing(true);
+  }, []);
   const listRef = useRef<HTMLUListElement>(null);
   // After Show more, the first new review takes the focus, so a keyboard reader carries on where the list grew.
   const focusAt = useRef(-1);
@@ -80,6 +86,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
   };
 
   const headingId = "reviews-heading";
+
   return (
     <section aria-labelledby={headingId} className="container-page border-t border-border py-12 md:py-20">
       <div className="mb-2 flex flex-col gap-3 md:mb-6 md:flex-row md:items-end md:justify-between">
@@ -102,7 +109,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
       </div>
       <ul ref={listRef} className="grid gap-x-16 md:grid-cols-2">
         {reviews.map((r) => (
-          <ReviewItem key={r.id} review={r} onPhoto={setPhoto} />
+          <ReviewItem key={r.id} review={r} onPhoto={openPhoto} />
         ))}
       </ul>
       {problem || cursor ? (
@@ -119,7 +126,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
           ) : null}
         </div>
       ) : null}
-      <Sheet open={photo !== null} onOpenChange={(open) => !open && setPhoto(null)}>
+      <Sheet open={viewing} onOpenChange={setViewing}>
         <SheetContent side="bottom" className="max-h-[92dvh] items-center gap-0 px-4 pt-14 pb-6">
           <SheetTitle className="sr-only">{photo ? `Photo ${photo.n} of ${photo.of} from a verified buyer` : "Photo"}</SheetTitle>
           {photo ? (

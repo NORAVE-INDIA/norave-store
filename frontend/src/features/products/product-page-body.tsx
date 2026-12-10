@@ -71,7 +71,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         pages={pages}
         more={more}
         arrival={arrival}
-        reviews={reviews ? <ProductReviews slug={product.slug} name={product.name} first={reviews} /> : null}
+        reviews={reviews ? <ProductReviews key={product.slug} slug={product.slug} name={product.name} first={reviews} /> : null}
         dress={dress}
       />
     </>
