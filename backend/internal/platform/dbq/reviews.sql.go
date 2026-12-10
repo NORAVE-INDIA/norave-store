@@ -63,6 +63,121 @@ func (q *Queries) DropReviewPhotos(ctx context.Context, reviewID pgtype.UUID) er
 	return err
 }
 
+const productReviewSummary = `-- name: ProductReviewSummary :one
+
+SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average
+FROM commerce.reviews r
+JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+WHERE r.product_id = $1::uuid AND r.state = 'shown'
+  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
+                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'))
+`
+
+type ProductReviewSummaryRow struct {
+	Count   int32   `json:"count"`
+	Average float64 `json:"average"`
+}
+
+// The product page (8c). A review shows while the team shows it, its order is delivered and its piece never went back
+// (a request that was not refused or called off): the same kept rule as the order page. The rule is written three
+// times below; change all three together.
+// How many reviews the piece shows, and their average stars.
+func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (ProductReviewSummaryRow, error) {
+	row := q.db.QueryRow(ctx, productReviewSummary, productID)
+	var i ProductReviewSummaryRow
+	err := row.Scan(&i.Count, &i.Average)
+	return i, err
+}
+
+const productReviews = `-- name: ProductReviews :many
+SELECT r.id, r.stars, r.body, r.reply, r.written_at, ol.size,
+       CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
+FROM commerce.reviews r
+JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+JOIN commerce.order_lines ol ON ol.id = r.order_line_id
+WHERE r.product_id = $1::uuid AND r.state = 'shown'
+  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
+                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'))
+  AND ($2::timestamptz IS NULL OR (r.written_at, r.id) < ($2::timestamptz, $3::uuid))
+ORDER BY r.written_at DESC, r.id DESC
+LIMIT $4::integer
+`
+
+type ProductReviewsParams struct {
+	ProductID pgtype.UUID        `json:"product_id"`
+	AfterAt   pgtype.Timestamptz `json:"after_at"`
+	AfterID   pgtype.UUID        `json:"after_id"`
+	PageSize  int32              `json:"page_size"`
+}
+
+type ProductReviewsRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	Stars     int16              `json:"stars"`
+	Body      string             `json:"body"`
+	Reply     string             `json:"reply"`
+	WrittenAt pgtype.Timestamptz `json:"written_at"`
+	Size      string             `json:"size"`
+	Photos    int32              `json:"photos"`
+}
+
+// One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
+// bought, the photos when the team showed them, and NORAVÉ's reply. Never who wrote it.
+func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) ([]ProductReviewsRow, error) {
+	rows, err := q.db.Query(ctx, productReviews,
+		arg.ProductID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProductReviewsRow{}
+	for rows.Next() {
+		var i ProductReviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Stars,
+			&i.Body,
+			&i.Reply,
+			&i.WrittenAt,
+			&i.Size,
+			&i.Photos,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const publicReviewPhoto = `-- name: PublicReviewPhoto :one
+SELECT p.image
+FROM commerce.review_photos p
+JOIN commerce.reviews r ON r.id = p.review_id AND r.state = 'shown' AND r.photos_shown
+JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+WHERE p.review_id = $1::uuid AND p.position = $2::smallint
+  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
+                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'))
+`
+
+type PublicReviewPhotoParams struct {
+	ReviewID pgtype.UUID `json:"review_id"`
+	Position int16       `json:"position"`
+}
+
+// One photo of a review the product page shows with its photos; nothing for any other.
+func (q *Queries) PublicReviewPhoto(ctx context.Context, arg PublicReviewPhotoParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicReviewPhoto, arg.ReviewID, arg.Position)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
 const removeReview = `-- name: RemoveReview :execrows
 DELETE FROM commerce.reviews
 WHERE order_line_id = $1::uuid AND customer_id = $2::uuid

@@ -61,3 +61,41 @@ WHERE id = sqlc.arg(id)::uuid;
 UPDATE commerce.reviews
 SET reply = sqlc.arg(reply)::text, replied_at = CASE WHEN sqlc.arg(reply)::text = '' THEN NULL ELSE now() END
 WHERE id = sqlc.arg(id)::uuid;
+
+-- The product page (8c). A review shows while the team shows it, its order is delivered and its piece never went back
+-- (a request that was not refused or called off): the same kept rule as the order page. The rule is written three
+-- times below; change all three together.
+
+-- name: ProductReviewSummary :one
+-- How many reviews the piece shows, and their average stars.
+SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average
+FROM commerce.reviews r
+JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
+  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
+                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'));
+
+-- name: ProductReviews :many
+-- One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
+-- bought, the photos when the team showed them, and NORAVÉ's reply. Never who wrote it.
+SELECT r.id, r.stars, r.body, r.reply, r.written_at, ol.size,
+       CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
+FROM commerce.reviews r
+JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+JOIN commerce.order_lines ol ON ol.id = r.order_line_id
+WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
+  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
+                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'))
+  AND (sqlc.narg(after_at)::timestamptz IS NULL OR (r.written_at, r.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
+ORDER BY r.written_at DESC, r.id DESC
+LIMIT sqlc.arg(page_size)::integer;
+
+-- name: PublicReviewPhoto :one
+-- One photo of a review the product page shows with its photos; nothing for any other.
+SELECT p.image
+FROM commerce.review_photos p
+JOIN commerce.reviews r ON r.id = p.review_id AND r.state = 'shown' AND r.photos_shown
+JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+WHERE p.review_id = sqlc.arg(review_id)::uuid AND p.position = sqlc.arg(position)::smallint
+  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
+                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'));

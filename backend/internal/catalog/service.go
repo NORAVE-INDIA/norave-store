@@ -42,6 +42,9 @@ type Store interface {
 	ListCollectionsOfProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.ListCollectionsOfProductRow, error)
 	GetProductBatch(ctx context.Context, productID pgtype.UUID) (dbq.GetProductBatchRow, error)
 	GetProductBatchBySlug(ctx context.Context, slug string) (dbq.GetProductBatchBySlugRow, error)
+	ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (dbq.ProductReviewSummaryRow, error)
+	ProductReviews(ctx context.Context, arg dbq.ProductReviewsParams) ([]dbq.ProductReviewsRow, error)
+	PublicReviewPhoto(ctx context.Context, arg dbq.PublicReviewPhotoParams) ([]byte, error)
 }
 
 // Service builds list and product payloads.
@@ -76,11 +79,16 @@ type cached struct {
 
 // Get returns the full product for a slug, or ErrNotFound, from the cache when it can.
 func (s *Service) Get(ctx context.Context, slug string) (Product, error) {
-	c, err := readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string {
+	c, err := s.getCached(ctx, slug)
+	return c.product, err
+}
+
+// getCached is the product with its id, from the cache when it can.
+func (s *Service) getCached(ctx context.Context, slug string) (cached, error) {
+	return readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string {
 		return append(readcache.ProductTags(slug, c.id), readcache.LooksTag, readcache.CollectionsTag)
 	},
 		readcache.DefaultTTL, func(ctx context.Context) (cached, error) { return s.get(ctx, slug) })
-	return c.product, err
 }
 
 func str(p *string) string {
