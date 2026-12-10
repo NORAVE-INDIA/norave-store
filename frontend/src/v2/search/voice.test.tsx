@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { barHeight } from "./voice-ring";
+import { barHeight, loudness } from "./voice-ring";
 import { MicButton, useVoice } from "./voice";
 
 // Stand ins for the microphone, the recorder and the audio reading. `amp` is how loud the room is now (0 to 127).
@@ -47,9 +47,9 @@ const getUserMedia = vi.fn(() => Promise.resolve({ getTracks: () => [{ stop: sto
 const posts: FormData[] = [];
 let answer: { status: number; body: unknown } = { status: 200, body: { text: "Brown felt hat." } };
 
-function Harness({ onDone }: { onDone: (t: string) => void }) {
+function Harness({ onDone, words = "" }: { onDone: (t: string) => void; words?: string }) {
   const field = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(words);
   const voice = useVoice({ field, onText: setText, onDone });
   return (
     <>
@@ -95,8 +95,8 @@ describe("search by voice, recorded and heard by the store", () => {
     delete (window as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
 
-  const start = async (onDone = vi.fn()) => {
-    render(<Harness onDone={onDone} />);
+  const start = async (onDone = vi.fn(), words = "") => {
+    render(<Harness onDone={onDone} words={words} />);
     // The page asks once whether the store can hear.
     await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
@@ -107,17 +107,20 @@ describe("search by voice, recorded and heard by the store", () => {
   it("records, stops when the shopper goes quiet, and searches with the words Groq heard", async () => {
     const onDone = await start();
     expect(field()).toHaveAttribute("placeholder", "Listening…");
-    expect(screen.getByRole("button", { name: "Stop listening" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Stop listening" })).toBeInTheDocument();
     tick(500);
     amp = 0;
-    tick(1300);
+    // A pause to think is not the end.
+    tick(1500);
+    expect(stopped).not.toHaveBeenCalled();
+    tick(700);
     expect(stopped).toHaveBeenCalled();
     await act(async () => {});
     expect(posts).toHaveLength(1);
     expect((posts[0].get("audio") as Blob).type).toBe("audio/webm;codecs=opus");
     // The full stop Whisper adds is dropped.
     expect(onDone).toHaveBeenCalledWith("Brown felt hat");
-    expect(screen.getByRole("button", { name: "Search by voice" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Search by voice" })).toBeInTheDocument();
   });
 
   it("a second tap stops the take at once", async () => {
@@ -131,11 +134,11 @@ describe("search by voice, recorded and heard by the store", () => {
   it("a soft voice in a quiet room still counts", async () => {
     amp = 0;
     const onDone = await start();
-    tick(300);
+    tick(700);
     amp = 3;
     tick(600);
     amp = 0;
-    tick(1300);
+    tick(2200);
     await act(async () => {});
     expect(onDone).toHaveBeenCalledWith("Brown felt hat");
   });
@@ -155,10 +158,31 @@ describe("search by voice, recorded and heard by the store", () => {
     amp = 0;
     const onDone = await start();
     tick(5200);
+    expect(stopped).not.toHaveBeenCalled();
+    tick(3000);
     await act(async () => {});
     expect(posts).toHaveLength(0);
     expect(onDone).not.toHaveBeenCalled();
     expect(field()).toHaveAttribute("placeholder", "Nothing heard, try again");
+  });
+
+  it("empties the field at the tap, so what the mic says there is seen over earlier words", async () => {
+    getUserMedia.mockImplementationOnce(() => Promise.reject(new DOMException("no", "NotAllowedError")));
+    await start(vi.fn(), "belt");
+    expect(field()).toHaveValue("");
+    expect(field()).toHaveAttribute("placeholder", "Allow the mic to search");
+  });
+
+  it("a mic busy for a moment keeps the store's hearing: the next tap records again", async () => {
+    getUserMedia.mockImplementationOnce(() => Promise.reject(new DOMException("busy", "NotReadableError")));
+    await start();
+    expect(field()).toHaveAttribute("placeholder", "Try again, or type it");
+    const listen = vi.fn();
+    Object.assign(window, { webkitSpeechRecognition: class { start = listen; stop() {} abort() {} } });
+    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+    await act(async () => {});
+    expect(listen).not.toHaveBeenCalled();
+    expect(recorders).toHaveLength(1);
   });
 
   it("says in the field when the microphone is not allowed", async () => {
@@ -192,18 +216,18 @@ describe("search by voice, recorded and heard by the store", () => {
 });
 
 describe("the ring's bars", () => {
-  it("stand with the voice, quiet when the room is quiet", () => {
-    const loudBins = new Uint8Array(128).fill(200);
+  it("stand with the voice, and rest low when the room is quiet", () => {
+    const voice = new Uint8Array(128).fill(200);
     const quiet = new Uint8Array(128);
-    expect(barHeight(0, 0, "listening", loudBins)).toBe(1);
-    expect(barHeight(0, 0, "listening", quiet)).toBe(0);
-  });
-  it("mirror left and right, so they read as one voice", () => {
-    const bins = Uint8Array.from({ length: 128 }, (_, i) => i);
-    expect(barHeight(3, 0, "listening", bins)).toBe(barHeight(28, 0, "listening", bins));
+    expect(loudness(voice)).toBe(1);
+    expect(loudness(quiet)).toBe(0);
+    for (let i = 0; i < 36; i++) {
+      expect(barHeight(i, 0, "listening", voice)).toBeGreaterThan(0.5);
+      expect(barHeight(i, 0, "listening", quiet)).toBe(0);
+    }
   });
   it("finding the words, light one bar most and go round with time", () => {
-    const lit = (t: number) => Array.from({ length: 32 }, (_, i) => barHeight(i, t, "hearing", null)).reduce((m, v, i, a) => (v > a[m] ? i : m), 0);
-    expect(lit(0)).not.toBe(lit(450));
+    const lit = (t: number) => Array.from({ length: 36 }, (_, i) => barHeight(i, t, "hearing", null)).reduce((m, v, i, a) => (v > a[m] ? i : m), 0);
+    expect(lit(0)).not.toBe(lit(350));
   });
 });

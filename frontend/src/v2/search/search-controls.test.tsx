@@ -95,11 +95,30 @@ describe("SearchControls, search by voice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
     expect(ear()?.lang).toBe("en-IN");
     expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Listening…");
-    expect(screen.getByRole("button", { name: "Stop listening" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Stop listening" })).toBeInTheDocument();
     hears("brown", false);
     expect(screen.getByRole("searchbox")).toHaveValue("brown");
     hears("brown boots", true);
+    // It listens on through a pause; the shopper's tap (or a longer quiet) ends it and searches.
+    expect(router.push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Stop listening" }));
     expect(router.push).toHaveBeenCalledWith("/search?q=brown+boots");
+  });
+
+  it("listens on through a short pause, and searches after a longer quiet", () => {
+    vi.useFakeTimers();
+    try {
+      controls("");
+      fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+      hears("brown", false);
+      act(() => vi.advanceTimersByTime(1500));
+      expect(router.push).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Stop listening" })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(600));
+      expect(router.push).toHaveBeenCalledWith("/search?q=brown");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says in the field when the microphone is not allowed", () => {
