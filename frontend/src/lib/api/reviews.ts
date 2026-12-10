@@ -2,11 +2,15 @@ import { z } from "zod";
 
 import { apiGet } from "./client";
 
-/** One shown review on the product page (Phase 8c): never who wrote it, the page says "Verified buyer". */
+/** One shown review on the product page (Phase 8c), with who wrote it as "Aarav S." and whether they have a photo. */
 export const reviewSchema = z.object({
   id: z.string(),
   stars: z.number().int().min(1).max(5),
   body: z.string(),
+  /** Who wrote it, "Aarav S.", or "" when their name is not known. */
+  name: z.string().catch(""),
+  /** They have a photo, at /api/reviews/{id}/avatar. */
+  avatar: z.boolean().catch(false),
   /** The size the buyer kept, "" for a piece without sizes. */
   size: z.string(),
   /** The day it was written, YYYY-MM-DD. */
@@ -35,6 +39,9 @@ export async function getReviews(slug: string, cursor = "", headers?: Record<str
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
   return apiGet(`/v1/products/${slug}/reviews${query}`, reviewsPageSchema, headers);
 }
+
+/** Where the page shows the photo of who wrote a review. */
+export const reviewAvatarSrc = (id: string) => `/api/reviews/${id}/avatar`;
 
 /** Where the page shows photo n of a review. */
 export const reviewPhotoSrc = (id: string, n: number) => `/api/reviews/${id}/photos/${n}`;

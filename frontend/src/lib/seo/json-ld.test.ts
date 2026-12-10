@@ -249,7 +249,7 @@ describe("details and questions in structured data", () => {
 });
 
 describe("productJsonLd reviews", () => {
-  const review = (n: number) => ({ id: `r${n}`, stars: n % 5 + 1, body: `Words of review ${n} about the belt.`, size: "32", written_on: "2026-12-10", photos: 0, reply: "" });
+  const review = (n: number) => ({ id: `r${n}`, stars: n % 5 + 1, body: `Words of review ${n} about the belt.`, size: "32", written_on: "2026-12-10", photos: 0, reply: "", name: n === 0 ? "Aarav S." : "", avatar: false });
   const page = (count: number) => ({ count, average: count >= 3 ? 4.3 : null, reviews: Array.from({ length: Math.min(count, 6) }, (_, i) => review(i)), next_cursor: "" });
   type Ld = { review?: { reviewRating: { ratingValue: number }; author: { name: string }; datePublished: string }[]; aggregateRating?: { ratingValue: number; reviewCount: number } };
 
@@ -263,7 +263,7 @@ describe("productJsonLd reviews", () => {
   it("marks up one review without an average", () => {
     const ld = productJsonLd(product(), { brand: "B", siteUrl: SITE, reviews: page(1) }) as Ld;
     expect(ld.review).toHaveLength(1);
-    expect(ld.review?.[0]).toMatchObject({ reviewRating: { ratingValue: 1 }, author: { name: "Verified buyer" }, datePublished: "2026-12-10" });
+    expect(ld.review?.[0]).toMatchObject({ reviewRating: { ratingValue: 1 }, author: { name: "Aarav S." }, datePublished: "2026-12-10" });
     expect(ld.aggregateRating).toBeUndefined();
   });
   it("gives the average from three reviews, on a group of sizes too", () => {
@@ -272,5 +272,6 @@ describe("productJsonLd reviews", () => {
     expect(ld["@type"]).toBe("ProductGroup");
     expect(ld.aggregateRating).toMatchObject({ ratingValue: 4.3, reviewCount: 3 });
     expect(ld.review).toHaveLength(3);
+    expect(ld.review?.[1].author.name).toBe("Verified buyer");
   });
 });

@@ -135,6 +135,7 @@ export function ReviewSheet({
             <PhotoPicker photos={photos} setPhotos={setPhotos} max={MAX_REVIEW_PHOTOS} busy={busy} onReading={setReading} onProblem={setProblem} />
           </div>
         </fieldset>
+        <p className="text-sm text-pretty text-muted-foreground">It shows with your first name, the first letter of your last name and your account photo.</p>
         {problem ? (
           <p role="alert" className="text-sm text-destructive">
             {problem}

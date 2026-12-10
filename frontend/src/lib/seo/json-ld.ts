@@ -44,7 +44,7 @@ function imageUrls(images: ProductImage[]): string[] {
 type Offer = { price_paise: number; stock: Stock; sku: string };
 
 /**
- * The reviews the page shows (Phase 8c): each as a Review by a verified buyer, and the average stars only from three
+ * The reviews the page shows (Phase 8c): each as a Review by its writer ("Aarav S."), and the average stars only from three
  * reviews, as the page shows it. Nothing when none show.
  */
 function reviewsJsonLd(page: ReviewsPage | null | undefined): Json {
@@ -56,7 +56,7 @@ function reviewsJsonLd(page: ReviewsPage | null | undefined): Json {
     review: page.reviews.map((r) => ({
       "@type": "Review",
       reviewRating: { "@type": "Rating", ratingValue: r.stars, bestRating: 5, worstRating: 1 },
-      author: { "@type": "Person", name: "Verified buyer" },
+      author: { "@type": "Person", name: r.name || "Verified buyer" },
       datePublished: r.written_on,
       reviewBody: r.body,
     })),

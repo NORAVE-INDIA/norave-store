@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -45,6 +46,7 @@ type Store interface {
 	ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (dbq.ProductReviewSummaryRow, error)
 	ProductReviews(ctx context.Context, arg dbq.ProductReviewsParams) ([]dbq.ProductReviewsRow, error)
 	PublicReviewPhoto(ctx context.Context, arg dbq.PublicReviewPhotoParams) ([]byte, error)
+	PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (string, error)
 }
 
 // Service builds list and product payloads.
@@ -52,11 +54,12 @@ type Service struct {
 	store     Store
 	mediaBase string
 	cache     *readcache.Cache // nil means every read goes to the database
+	avatars   *http.Client     // fetches review writers' photos from Google
 }
 
 // NewService returns a Service. mediaBase is MEDIA_PUBLIC_BASE_URL.
 func NewService(store Store, mediaBase string) *Service {
-	return &Service{store: store, mediaBase: mediaBase}
+	return &Service{store: store, mediaBase: mediaBase, avatars: avatarClient}
 }
 
 // WithCache keeps reads in c until Mission Control says they changed (or 30 seconds pass).

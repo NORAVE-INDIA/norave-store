@@ -3,10 +3,14 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -25,6 +29,10 @@ func (fakeStore) ProductReviews(context.Context, dbq.ProductReviewsParams) ([]db
 
 func (fakeStore) PublicReviewPhoto(context.Context, dbq.PublicReviewPhotoParams) ([]byte, error) {
 	return nil, pgx.ErrNoRows
+}
+
+func (fakeStore) PublicReviewAuthorPhoto(context.Context, pgtype.UUID) (string, error) {
+	return "", pgx.ErrNoRows
 }
 
 // reviewStore gives Alpha seven shown reviews, one a day from 1 Dec 2026 at 8:00 PM UTC (the next day in IST), the
@@ -49,7 +57,7 @@ func (s reviewStore) ProductReviews(_ context.Context, a dbq.ProductReviewsParam
 			continue
 		}
 		out = append(out, dbq.ProductReviewsRow{ID: uid(byte(100 + i)), Stars: 5, Body: "Fits well and the leather is soft.", //nolint:gosec // i is 1..7
-			Size: "M", WrittenAt: pgtype.Timestamptz{Time: at, Valid: true}, Photos: int32(min(i/7, 1)), Reply: "Thank you."}) //nolint:gosec // 0 or 1
+			FullName: "Aarav Singh Sandhu", HasPhoto: i == 7, Size: "M", WrittenAt: pgtype.Timestamptz{Time: at, Valid: true}, Photos: int32(min(i/7, 1)), Reply: "Thank you."}) //nolint:gosec // 0 or 1
 	}
 	return out, nil
 }
@@ -88,7 +96,7 @@ func TestReviewsPages(t *testing.T) {
 	}
 	top := first.Reviews[0]
 	// Written 7 Dec at 8:00 PM UTC, which is 8 Dec in IST.
-	if top.ID != uidText(107) || top.WrittenOn != "2026-12-08" || top.Photos != 1 || top.Size != "M" || top.Reply != "Thank you." {
+	if top.ID != uidText(107) || top.Name != "Aarav S." || !top.Avatar || first.Reviews[1].Avatar || top.WrittenOn != "2026-12-08" || top.Photos != 1 || top.Size != "M" || top.Reply != "Thank you." {
 		t.Errorf("newest review = %+v", top)
 	}
 	second := reviewsOfPage(t, h, "/v1/products/alpha/reviews?cursor="+first.NextCursor)
@@ -135,6 +143,100 @@ func TestReviewPhoto(t *testing.T) {
 	} {
 		if rec := getFrom(t, h, path); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status %d, want 404", path, rec.Code)
+		}
+	}
+}
+
+func TestShownName(t *testing.T) {
+	for full, want := range map[string]string{
+		"":                                       "",
+		"   ":                                    "",
+		"Aarav":                                  "Aarav",
+		"Aarav Singh":                            "Aarav S.",
+		"  aarav   singh sandhu ":                "aarav S.",
+		"Ñandú élan":                             "Ñandú É.",
+		"Aarav 2":                                "Aarav",
+		"Abcdefghijklmnopqrstuvwxyzabcdefgh Lee": "Abcdefghijklmnopqrstuvwxyzabcd L.",
+	} {
+		if got := shownName(full); got != want {
+			t.Errorf("shownName(%q) = %q, want %q", full, got, want)
+		}
+	}
+}
+
+func TestGooglePhoto(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://lh3.googleusercontent.com/a/abc=s96-c": true,
+		"https://googleusercontent.com/a":               true,
+		"http://lh3.googleusercontent.com/a":            false,
+		"https://lh3.googleusercontent.com.evil.test/a": false,
+		"https://evilgoogleusercontent.com/a":           false,
+		"https://user@lh3.googleusercontent.com/a":      false,
+		"https://lh3.googleusercontent.com:8443/a":      false,
+		"":            false,
+		"/local/path": false,
+	} {
+		if got := googlePhoto(raw); got != want {
+			t.Errorf("googlePhoto(%q) = %v, want %v", raw, got, want)
+		}
+	}
+}
+
+// photoStore names a Google photo for review 7 and a photo elsewhere for review 6.
+type photoStore struct{ reviewStore }
+
+func (photoStore) PublicReviewAuthorPhoto(_ context.Context, id pgtype.UUID) (string, error) {
+	switch id {
+	case uid(107):
+		return "https://lh3.googleusercontent.com/a/aarav=s96-c", nil
+	case uid(106):
+		return "https://example.test/me.jpg", nil
+	}
+	return "", pgx.ErrNoRows
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestReviewAvatar(t *testing.T) {
+	var asked []string
+	google := func(kind string, status int) *http.Client {
+		return &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			asked = append(asked, r.URL.String())
+			return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {kind}}, Body: io.NopCloser(strings.NewReader("face"))}, nil
+		})}
+	}
+	get := func(c *http.Client, id byte) (int, string) {
+		svc := NewService(photoStore{reviewStore{shown: 7}}, "https://cdn.test")
+		svc.avatars = c
+		r := chi.NewRouter()
+		reviewRoutes(r, svc)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/reviews/"+uidText(id)+"/avatar", nil))
+		return rec.Code, rec.Header().Get("Content-Type") + " " + rec.Body.String()
+	}
+	if code, body := get(google("image/jpeg", 200), 107); code != http.StatusOK || body != "image/jpeg face" {
+		t.Errorf("Google photo: %d %q", code, body)
+	}
+	if len(asked) != 1 || asked[0] != "https://lh3.googleusercontent.com/a/aarav=s96-c" {
+		t.Errorf("asked %v", asked)
+	}
+	for name, c := range map[string]struct {
+		client *http.Client
+		id     byte
+	}{
+		"not a Google address": {google("image/jpeg", 200), 106},
+		"no review":            {google("image/jpeg", 200), 105},
+		"Google refuses":       {google("image/jpeg", 404), 107},
+		"not a picture":        {google("text/html", 200), 107},
+	} {
+		asked = nil
+		if code, _ := get(c.client, c.id); code != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", name, code)
+		}
+		if c.id == 106 && len(asked) != 0 {
+			t.Errorf("%s: asked %v, want no call", name, asked)
 		}
 	}
 }

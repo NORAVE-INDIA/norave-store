@@ -4,11 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -18,8 +22,8 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
-// Reviews on the product page (Phase 8, step 8c): what buyers wrote about a piece they kept, once the team showed it.
-// Never who wrote it: the page says "Verified buyer".
+// Reviews on the product page (Phase 8, step 8c): what buyers wrote about a piece they kept, once the team showed it,
+// with who wrote it as their first name and the last name's first letter, and their photo (owner, 10 Dec 2026).
 
 const (
 	// reviewsPage is how many reviews the page shows at a time.
@@ -42,6 +46,10 @@ type Review struct {
 	ID    string `json:"id"`
 	Stars int    `json:"stars"`
 	Body  string `json:"body"`
+	// Name is who wrote it, "Aarav S.", or "" when their name is not known (the page then says Verified buyer only).
+	Name string `json:"name"`
+	// Avatar says they have a photo, at /reviews/{id}/avatar.
+	Avatar bool `json:"avatar"`
 	// Size is the size the buyer kept, "" for a piece without sizes.
 	Size string `json:"size"`
 	// WrittenOn is the day it was written in IST, YYYY-MM-DD.
@@ -121,12 +129,39 @@ func reviewsOf(sum dbq.ProductReviewSummaryRow, rows []dbq.ProductReviewsRow) Re
 	}
 	for _, r := range rows {
 		out.Reviews = append(out.Reviews, Review{
-			ID: uuidString(r.ID), Stars: int(r.Stars), Body: r.Body, Size: r.Size, Photos: int(r.Photos), Reply: r.Reply,
+			ID: uuidString(r.ID), Stars: int(r.Stars), Body: r.Body, Name: shownName(r.FullName), Avatar: r.HasPhoto,
+			Size: r.Size, Photos: int(r.Photos), Reply: r.Reply,
 			WrittenOn: r.WrittenAt.Time.In(storeDay).Format(time.DateOnly),
 		})
 	}
 	return out
 }
+
+// shownName is how a review names its writer: the first name and the first letter of the last, "Aarav S.", never the
+// whole name. A one word name stays as it is; a long one is cut.
+func shownName(full string) string {
+	parts := strings.Fields(full)
+	if len(parts) == 0 {
+		return ""
+	}
+	first := []rune(parts[0])
+	if len(first) > maxFirstName {
+		first = first[:maxFirstName]
+	}
+	name := string(first)
+	if len(parts) > 1 {
+		for _, c := range parts[len(parts)-1] {
+			if unicode.IsLetter(c) {
+				name += " " + string(unicode.ToUpper(c)) + "."
+				break
+			}
+		}
+	}
+	return name
+}
+
+// maxFirstName is the most letters of a first name a review shows.
+const maxFirstName = 30
 
 // ReviewPhoto is photo n (1 to 3) of a review the product page shows with its photos, or errNoPhoto.
 func (s *Service) ReviewPhoto(ctx context.Context, id pgtype.UUID, n int16) ([]byte, error) {
@@ -142,7 +177,7 @@ func (s *Service) ReviewPhoto(ctx context.Context, id pgtype.UUID, n int16) ([]b
 	return img, nil
 }
 
-// reviewRoutes registers GET /products/{slug}/reviews and GET /reviews/{id}/photos/{n}.
+// reviewRoutes registers GET /products/{slug}/reviews, GET /reviews/{id}/photos/{n} and GET /reviews/{id}/avatar.
 func reviewRoutes(r chi.Router, svc *Service) {
 	r.With(httpapi.RateLimitNetwork(reviewReadsPerMinute)).Get("/products/{slug}/reviews", func(w http.ResponseWriter, r *http.Request) {
 		slug := chi.URLParam(r, "slug")
@@ -188,6 +223,81 @@ func reviewRoutes(r chi.Router, svc *Service) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		_, _ = w.Write(img)
 	})
+	r.With(httpapi.RateLimitNetwork(reviewPhotosPerMinute)).Get("/reviews/{id}/avatar", func(w http.ResponseWriter, r *http.Request) {
+		var id pgtype.UUID
+		if id.Scan(chi.URLParam(r, "id")) != nil {
+			noPhoto(w, r)
+			return
+		}
+		img, kind, err := svc.ReviewAvatar(r.Context(), id)
+		switch {
+		case errors.Is(err, errNoPhoto):
+			noPhoto(w, r)
+			return
+		case err != nil:
+			httpapi.Internal(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", kind)
+		w.Header().Set("Cache-Control", reviewsCache)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		_, _ = w.Write(img)
+	})
+}
+
+// avatarTimeout and maxAvatar bound the fetch of a writer's photo from Google.
+const (
+	avatarTimeout = 5 * time.Second
+	maxAvatar     = 512 << 10
+)
+
+// avatarClient fetches a writer's photo; it never follows a redirect, so the address checked is the one read.
+var avatarClient = &http.Client{Timeout: avatarTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+// googlePhoto says the address is a Google account photo: https on googleusercontent.com, nothing else in it.
+func googlePhoto(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "googleusercontent.com" || strings.HasSuffix(host, ".googleusercontent.com")
+}
+
+// ReviewAvatar is the photo of who wrote a review the page shows, fetched from Google so the shopper's browser never
+// asks Google, with its type; errNoPhoto when there is none, it is not a Google photo, or Google does not give it.
+func (s *Service) ReviewAvatar(ctx context.Context, id pgtype.UUID) ([]byte, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	raw, err := s.store.PublicReviewAuthorPhoto(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", errNoPhoto
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("read review writer's photo: %w", err)
+	}
+	if !googlePhoto(raw) {
+		return nil, "", errNoPhoto
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if err != nil {
+		return nil, "", errNoPhoto
+	}
+	res, err := s.avatars.Do(req)
+	if err != nil {
+		slog.WarnContext(ctx, "A review writer's photo could not be fetched from Google", "error", err)
+		return nil, "", errNoPhoto
+	}
+	defer func() { _ = res.Body.Close() }()
+	kind := strings.TrimSpace(strings.Split(res.Header.Get("Content-Type"), ";")[0])
+	if res.StatusCode != http.StatusOK || (kind != "image/jpeg" && kind != "image/png" && kind != "image/webp") {
+		return nil, "", errNoPhoto
+	}
+	img, err := io.ReadAll(io.LimitReader(res.Body, maxAvatar+1))
+	if err != nil || len(img) == 0 || len(img) > maxAvatar {
+		return nil, "", errNoPhoto
+	}
+	return img, kind, nil
 }
 
 func noPhoto(w http.ResponseWriter, r *http.Request) {

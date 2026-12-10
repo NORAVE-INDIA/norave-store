@@ -79,8 +79,8 @@ type ProductReviewSummaryRow struct {
 }
 
 // The product page (8c). A review shows while the team shows it, its order is delivered and its piece never went back
-// (a request that was not refused or called off): the same kept rule as the order page. The rule is written three
-// times below; change all three together.
+// (a request that was not refused or called off): the same kept rule as the order page. The rule is written four
+// times below; change all four together.
 // How many reviews the piece shows, and their average stars.
 func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (ProductReviewSummaryRow, error) {
 	row := q.db.QueryRow(ctx, productReviewSummary, productID)
@@ -90,11 +90,13 @@ func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUI
 }
 
 const productReviews = `-- name: ProductReviews :many
-SELECT r.id, r.stars, r.body, r.reply, r.written_at, ol.size,
+SELECT r.id, r.stars, r.body, r.reply, r.written_at, ol.size, coalesce(c.full_name, '')::text AS full_name,
+       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
 FROM commerce.reviews r
 JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
 JOIN commerce.order_lines ol ON ol.id = r.order_line_id
+JOIN commerce.customers c ON c.id = r.customer_id
 WHERE r.product_id = $1::uuid AND r.state = 'shown'
   AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
                   WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'))
@@ -117,11 +119,14 @@ type ProductReviewsRow struct {
 	Reply     string             `json:"reply"`
 	WrittenAt pgtype.Timestamptz `json:"written_at"`
 	Size      string             `json:"size"`
+	FullName  string             `json:"full_name"`
+	HasPhoto  bool               `json:"has_photo"`
 	Photos    int32              `json:"photos"`
 }
 
 // One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
-// bought, the photos when the team showed them, and NORAVÉ's reply. Never who wrote it.
+// bought, the photos when the team showed them, and NORAVÉ's reply; who wrote it by their name (the page shows the
+// first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo.
 func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) ([]ProductReviewsRow, error) {
 	rows, err := q.db.Query(ctx, productReviews,
 		arg.ProductID,
@@ -143,6 +148,8 @@ func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) 
 			&i.Reply,
 			&i.WrittenAt,
 			&i.Size,
+			&i.FullName,
+			&i.HasPhoto,
 			&i.Photos,
 		); err != nil {
 			return nil, err
@@ -153,6 +160,24 @@ func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const publicReviewAuthorPhoto = `-- name: PublicReviewAuthorPhoto :one
+SELECT coalesce(c.photo_url, '')::text
+FROM commerce.reviews r
+JOIN commerce.customers c ON c.id = r.customer_id
+JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+WHERE r.id = $1::uuid AND r.state = 'shown'
+  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
+                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'))
+`
+
+// The photo address of who wrote a review the product page shows, for its small picture; nothing for any other.
+func (q *Queries) PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, publicReviewAuthorPhoto, reviewID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const publicReviewPhoto = `-- name: PublicReviewPhoto :one

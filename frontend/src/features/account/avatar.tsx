@@ -18,6 +18,7 @@ export function initialOf(name: string): string {
  */
 export function Avatar({
   mark,
+  src,
   name = "",
   hasPhoto = true,
   onMissing,
@@ -25,6 +26,8 @@ export function Avatar({
 }: {
   /** This sign in's mark: the photo's address changes with each sign in, so no cache shows someone else's. */
   mark: string;
+  /** Another photo than the shopper's own: a review writer's, from the store's own address. */
+  src?: string;
   name?: string;
   hasPhoto?: boolean;
   /** Told when the photo turned out not to exist, so the header can stop asking for it this visit. */
@@ -38,7 +41,7 @@ export function Avatar({
       // A plain img: the photo is private to this browser and already small, so the image server would add nothing.
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={`/api/account/photo?s=${encodeURIComponent(mark)}`}
+        src={src ?? `/api/account/photo?s=${encodeURIComponent(mark)}`}
         alt=""
         aria-hidden
         decoding="async"

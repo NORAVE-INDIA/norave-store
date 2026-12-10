@@ -4,8 +4,9 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 import { FIELD_LABEL, OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { Stars } from "@/components/shared/stars";
+import { Avatar } from "@/features/account/avatar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { type Review, reviewPhotoSrc, type ReviewsPage, reviewsPageSchema } from "@/lib/api/reviews";
+import { type Review, reviewAvatarSrc, reviewPhotoSrc, type ReviewsPage, reviewsPageSchema } from "@/lib/api/reviews";
 import { cn } from "@/lib/utils";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -16,7 +17,7 @@ export function reviewMonth(day: string): string {
   return MONTHS[m - 1] ? `${MONTHS[m - 1]} ${y}` : "";
 }
 
-/** The line under a review's words: who, the size kept and the month. Never the buyer's name. */
+/** The line under the writer's name: that they bought it, the size kept and the month. */
 export function reviewByline(r: Pick<Review, "size" | "written_on">): string {
   return ["Verified buyer", r.size ? `Size ${r.size}` : "", reviewMonth(r.written_on)].filter(Boolean).join(" · ");
 }
@@ -31,8 +32,8 @@ type Photo = { id: string; n: number; of: number };
 /**
  * Reviews on a piece's page (Phase 8c), in both designs: under the details, the stars on average once three or more
  * show, then what buyers wrote as quiet quotes in the display face, newest first, six at a time with Show more. Each
- * has its stars, "Verified buyer", the size, the month, its photos (tap for a larger view) and our reply. Nothing when
- * the piece has no shown reviews.
+ * has its stars, who wrote it (their photo or first letter, "Aarav S.", owner 10 Dec 2026) as a verified buyer, the
+ * size, the month, its photos (tap for a larger view) and our reply. Nothing when the piece has no shown reviews.
  */
 export function ProductReviews({ slug, name, first }: { slug: string; name: string; first: ReviewsPage }) {
   const [reviews, setReviews] = useState(first.reviews);
@@ -150,7 +151,13 @@ const ReviewItem = memo(function ReviewItem({ review: r, onPhoto }: { review: Re
     <li data-review tabIndex={-1} className="flex flex-col gap-4 border-t border-border py-8 outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Stars value={r.stars} />
       <blockquote className="font-luxe text-xl leading-snug font-light text-pretty whitespace-pre-line text-foreground md:text-2xl">{r.body}</blockquote>
-      <p className={FIELD_LABEL}>{reviewByline(r)}</p>
+      <div className="flex items-center gap-3">
+        <Avatar mark="" src={reviewAvatarSrc(r.id)} name={r.name} hasPhoto={r.avatar} className="size-10 shrink-0 text-base" />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          {r.name ? <p className="truncate text-sm text-foreground">{r.name}</p> : null}
+          <p className={FIELD_LABEL}>{reviewByline(r)}</p>
+        </div>
+      </div>
       {r.photos > 0 ? (
         <div className="flex gap-2">
           {Array.from({ length: r.photos }, (_, i) => i + 1).map((n) => (

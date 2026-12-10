@@ -14,6 +14,8 @@ const review = (n: number, over: Partial<Review> = {}): Review => ({
   written_on: "2026-12-10",
   photos: 0,
   reply: "",
+  name: "Aarav S.",
+  avatar: false,
   ...over,
 });
 const page = (over: Partial<ReviewsPage> = {}): ReviewsPage => ({ count: 1, average: null, reviews: [review(1)], next_cursor: "", ...over });
@@ -21,11 +23,28 @@ const page = (over: Partial<ReviewsPage> = {}): ReviewsPage => ({ count: 1, aver
 afterEach(() => vi.unstubAllGlobals());
 
 describe("reviews on the product page", () => {
-  it("says the month and who wrote it, never a name", () => {
+  it("says the month and that a verified buyer wrote it", () => {
     expect(reviewMonth("2026-12-10")).toBe("December 2026");
     expect(reviewMonth("bad")).toBe("");
     expect(reviewByline(review(1))).toBe("Verified buyer · Size M · December 2026");
     expect(reviewByline(review(1, { size: "" }))).toBe("Verified buyer · December 2026");
+  });
+
+  it("shows the writer's name with their photo, or their first letter without one", () => {
+    const { container } = render(
+      <ProductReviews slug="belt" name="Belt" first={page({ count: 2, reviews: [review(1, { avatar: true }), review(2, { name: "Meera K.", avatar: false })] })} />,
+    );
+    expect(screen.getByText("Aarav S.")).toBeInTheDocument();
+    expect(screen.getByText("Meera K.")).toBeInTheDocument();
+    expect(container.querySelector(`img[src="/api/reviews/${review(1).id}/avatar"]`)).not.toBeNull();
+    expect(container.querySelector(`img[src="/api/reviews/${review(2).id}/avatar"]`)).toBeNull();
+    expect(screen.getByText("M")).toBeInTheDocument();
+  });
+
+  it("shows no name line when the writer's name is not known", () => {
+    render(<ProductReviews slug="belt" name="Belt" first={page({ reviews: [review(1, { name: "" })] })} />);
+    expect(screen.queryByText("Aarav S.")).toBeNull();
+    expect(screen.getByText("Verified buyer · Size M · December 2026")).toBeInTheDocument();
   });
 
   it("shows nothing when the piece has no reviews", () => {
