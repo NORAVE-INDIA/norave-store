@@ -51,6 +51,8 @@ type Records interface {
 	// WriteReview and RemoveReview are the buyer's review of a piece they kept (reviews.go, Phase 8).
 	WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body string, photos [][]byte, keepPhotos bool) error
 	RemoveReview(ctx context.Context, orderID, customerID, variant string) error
+	// TeamReview writes Mission Control's decision or reply on a review (8b) and answers the review's order.
+	TeamReview(ctx context.Context, reviewID string, t teamReview, actor string, seen time.Time) (string, error)
 }
 
 // ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order

@@ -27,6 +27,33 @@ func (q *Queries) AddReviewPhoto(ctx context.Context, arg AddReviewPhotoParams) 
 	return err
 }
 
+const decideReview = `-- name: DecideReview :exec
+UPDATE commerce.reviews
+SET state = $1::text, hide_reason = $2::text, photos_shown = $3::boolean,
+    decided_at = now(), decided_by = $4::text
+WHERE id = $5::uuid
+`
+
+type DecideReviewParams struct {
+	State       string      `json:"state"`
+	HideReason  string      `json:"hide_reason"`
+	PhotosShown bool        `json:"photos_shown"`
+	Actor       string      `json:"actor"`
+	ID          pgtype.UUID `json:"id"`
+}
+
+// The team's decision: shown (with or without the photos) or hidden for a reason from the published rules.
+func (q *Queries) DecideReview(ctx context.Context, arg DecideReviewParams) error {
+	_, err := q.db.Exec(ctx, decideReview,
+		arg.State,
+		arg.HideReason,
+		arg.PhotosShown,
+		arg.Actor,
+		arg.ID,
+	)
+	return err
+}
+
 const dropReviewPhotos = `-- name: DropReviewPhotos :exec
 DELETE FROM commerce.review_photos WHERE review_id = $1::uuid
 `
@@ -53,6 +80,42 @@ func (q *Queries) RemoveReview(ctx context.Context, arg RemoveReviewParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const replyToReview = `-- name: ReplyToReview :exec
+UPDATE commerce.reviews
+SET reply = $1::text, replied_at = CASE WHEN $1::text = '' THEN NULL ELSE now() END
+WHERE id = $2::uuid
+`
+
+type ReplyToReviewParams struct {
+	Reply string      `json:"reply"`
+	ID    pgtype.UUID `json:"id"`
+}
+
+// NORAVÉ's one reply, written, changed or removed (empty); it shows under the review while the review is shown.
+func (q *Queries) ReplyToReview(ctx context.Context, arg ReplyToReviewParams) error {
+	_, err := q.db.Exec(ctx, replyToReview, arg.Reply, arg.ID)
+	return err
+}
+
+const reviewForTeam = `-- name: ReviewForTeam :one
+SELECT id, order_id, updated_at FROM commerce.reviews WHERE id = $1::uuid FOR UPDATE
+`
+
+type ReviewForTeamRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	OrderID   pgtype.UUID        `json:"order_id"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+// One review as Mission Control decides on it (8b), held until the decision is written: its order, for the live order
+// page, and when the buyer last wrote it, so the team never answers words it has not read.
+func (q *Queries) ReviewForTeam(ctx context.Context, id pgtype.UUID) (ReviewForTeamRow, error) {
+	row := q.db.QueryRow(ctx, reviewForTeam, id)
+	var i ReviewForTeamRow
+	err := row.Scan(&i.ID, &i.OrderID, &i.UpdatedAt)
+	return i, err
 }
 
 const reviewLines = `-- name: ReviewLines :many

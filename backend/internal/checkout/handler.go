@@ -321,6 +321,7 @@ func InternalRoutes(r chi.Router, h *Handler) {
 	r.Post("/orders/{id}/refund", h.refund)
 	r.Post("/orders/{id}/keep", h.keepForTeam)
 	r.Post("/tickets/{id}/{action}", h.teamTicket)
+	r.Post("/reviews/{id}/{action}", h.teamReview)
 	r.Post("/orders/{id}/returns/{number}/pickup", h.teamReturnPickup)
 	r.Post("/orders/{id}/returns/{number}/settle", h.teamSettleReturn)
 	r.Post("/orders/{id}/returns/{number}/{action}", h.teamReturn)
@@ -399,6 +400,19 @@ func (h *Handler) teamTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.Book.TeamTicket(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "action"), in.Actor, in.Text)
+	answer(w, r, map[string]bool{"done": true}, err)
+}
+
+// teamReview is Mission Control's decision or reply on a review (8b).
+func (h *Handler) teamReview(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in ReviewDecision
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	err := h.Book.TeamReview(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "action"), in)
 	answer(w, r, map[string]bool{"done": true}, err)
 }
 
@@ -595,6 +609,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 			map[string]string{"body": "Between 20 and 1,000 letters, please."})
 	case errors.Is(err, ErrCannotReview):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
+	case errors.Is(err, ErrReviewChanged):
+		httpapi.Error(w, r, http.StatusConflict, "REVIEW_CHANGED", "The buyer changed this review just now. Please read it again.", nil)
 	case errors.Is(err, ErrTooManyReviews):
 		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_REVIEWS", "You have written 10 reviews in the last hour. Please try again a little later.", nil)
 	case errors.Is(err, ErrSizeGone):

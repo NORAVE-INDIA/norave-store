@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 // TestDBReviews (Phase 8a): a buyer reviews only a piece delivered and kept; a change waits again and keeps or drops
@@ -79,6 +80,47 @@ func TestDBReviews(t *testing.T) {
 	page, err = book.WriteReview(ctx, tok, w.OrderNumber, belt, ReviewWrite{Stars: 5, Body: words})
 	if rv := line(page, belt).Review; err != nil || rv.Photos != 0 {
 		t.Fatalf("photos dropped: %+v %v", rv, err)
+	}
+
+	// The team (8b): a decision on a version it did not read is refused; approved without photos and answered, the
+	// buyer sees it shown with the photos kept off and the reply; hidden for a reason, the buyer reads why and the
+	// reply waits; shown again, the reply is back. A review that is not there answers not found.
+	var reviewID string
+	var seen time.Time
+	if err := r.storeMg.QueryRow(ctx, `SELECT v.id::text, v.updated_at FROM commerce.reviews v JOIN commerce.order_lines l ON l.id = v.order_line_id
+	    WHERE l.variant_id = $1 AND v.order_id = (SELECT id FROM commerce.orders WHERE number = $2)`, belt, w.OrderNumber).Scan(&reviewID, &seen); err != nil {
+		t.Fatal(err)
+	}
+	actor := "mc:0190a5c4-0000-7000-8000-000000000001"
+	if err := book.TeamReview(ctx, reviewID, "approve", ReviewDecision{Actor: actor, Seen: seen.Add(-time.Second)}); !errors.Is(err, ErrReviewChanged) {
+		t.Fatalf("approved a version the team did not read: %v", err)
+	}
+	if err := book.TeamReview(ctx, reviewID, "approve_words", ReviewDecision{Actor: actor, Seen: seen}); err != nil {
+		t.Fatal(err)
+	}
+	if err := book.TeamReview(ctx, reviewID, "reply", ReviewDecision{Actor: actor, Reply: "Thank you,   for wearing it."}); err != nil {
+		t.Fatal(err)
+	}
+	page, _ = book.Order(ctx, tok, w.OrderNumber)
+	if rv := line(page, belt).Review; rv == nil || rv.State != "shown" || rv.PhotosShown || rv.Reply != "Thank you, for wearing it." {
+		t.Fatalf("approved without photos: %+v", rv)
+	}
+	if err := book.TeamReview(ctx, reviewID, "hide", ReviewDecision{Actor: actor, Seen: seen, Reason: "personal"}); err != nil {
+		t.Fatal(err)
+	}
+	page, _ = book.Order(ctx, tok, w.OrderNumber)
+	if rv := line(page, belt).Review; rv == nil || rv.State != "hidden" || rv.Reason != hideWords["personal"] || rv.Reply != "" {
+		t.Fatalf("hidden: %+v", rv)
+	}
+	if err := book.TeamReview(ctx, reviewID, "approve", ReviewDecision{Actor: actor, Seen: seen}); err != nil {
+		t.Fatal(err)
+	}
+	page, _ = book.Order(ctx, tok, w.OrderNumber)
+	if rv := line(page, belt).Review; rv == nil || rv.State != "shown" || !rv.PhotosShown || rv.Reply == "" {
+		t.Fatalf("shown again: %+v", rv)
+	}
+	if err := book.TeamReview(ctx, "0190a5c4-0000-7000-8000-0000000000ff", "approve", ReviewDecision{Actor: actor, Seen: seen}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a missing review: %v", err)
 	}
 
 	// Someone else cannot write on this order, nor remove its review.

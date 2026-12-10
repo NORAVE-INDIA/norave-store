@@ -43,3 +43,21 @@ VALUES (sqlc.arg(review_id)::uuid, sqlc.arg(position)::smallint, sqlc.arg(image)
 -- The buyer removes their own review; its photos go with it.
 DELETE FROM commerce.reviews
 WHERE order_line_id = sqlc.arg(order_line_id)::uuid AND customer_id = sqlc.arg(customer_id)::uuid;
+
+-- name: ReviewForTeam :one
+-- One review as Mission Control decides on it (8b), held until the decision is written: its order, for the live order
+-- page, and when the buyer last wrote it, so the team never answers words it has not read.
+SELECT id, order_id, updated_at FROM commerce.reviews WHERE id = sqlc.arg(id)::uuid FOR UPDATE;
+
+-- name: DecideReview :exec
+-- The team's decision: shown (with or without the photos) or hidden for a reason from the published rules.
+UPDATE commerce.reviews
+SET state = sqlc.arg(state)::text, hide_reason = sqlc.arg(hide_reason)::text, photos_shown = sqlc.arg(photos_shown)::boolean,
+    decided_at = now(), decided_by = sqlc.arg(actor)::text
+WHERE id = sqlc.arg(id)::uuid;
+
+-- name: ReplyToReview :exec
+-- NORAVÉ's one reply, written, changed or removed (empty); it shows under the review while the review is shown.
+UPDATE commerce.reviews
+SET reply = sqlc.arg(reply)::text, replied_at = CASE WHEN sqlc.arg(reply)::text = '' THEN NULL ELSE now() END
+WHERE id = sqlc.arg(id)::uuid;
