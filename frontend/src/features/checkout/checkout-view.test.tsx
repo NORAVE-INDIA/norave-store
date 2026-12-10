@@ -34,7 +34,8 @@ const summary: Summary = {
   test: false,
 };
 
-const current = () => screen.getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step")?.textContent;
+const current = () => screen.getAllByRole("button").find((b) => b.getAttribute("aria-current") === "step")?.textContent;
+const tab = (name: string) => screen.getByRole("button", { name: new RegExp(`^\\d\\d${name}$`) });
 
 afterEach(() => history.replaceState(null, "", "/checkout"));
 
@@ -43,7 +44,7 @@ const scrolled = vi.fn();
 Element.prototype.scrollIntoView = scrolled;
 
 describe("CheckoutView one step at a time (the new store)", () => {
-  it("opens on Address, then Continue opens Pay with the address folded, and Change or Back returns", async () => {
+  it("opens on Address, then Continue opens Pay with the address in one line, and Change or Back returns", async () => {
     history.replaceState(null, "", "/checkout");
     scrolled.mockClear();
     render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
@@ -51,24 +52,30 @@ describe("CheckoutView one step at a time (the new store)", () => {
     expect(current()).toContain("Address");
     expect(screen.getByRole("radio", { name: /Asha Rao/ })).toBeChecked();
     expect(screen.queryByRole("button", { name: /^Pay / })).toBeNull();
+    // Only the open step shows: the email belongs to You.
+    expect(screen.queryByText("asha@example.invalid")).toBeNull();
 
+    // Continue from the bar at the foot, the tabs scrolled out of sight above: they come back to the top.
+    const tabs = document.getElementById("checkout-steps")!;
+    const above = vi.spyOn(tabs, "getBoundingClientRect").mockReturnValue({ top: -400, bottom: -356 } as DOMRect);
     fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]);
     expect(current()).toContain("Pay");
     expect(window.location.hash).toBe("#pay");
     expect(screen.getAllByRole("button", { name: "Pay ₹3,499" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getByText("Asha Rao")).toBeInTheDocument();
+    expect(screen.getByText(/Delivering to/)).toHaveTextContent("Delivering to Asha Rao, Pune 411001");
     expect(document.activeElement?.id).toBe("step-3");
-    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("id", "step-3");
+    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("id", "checkout-steps");
+    expect(scrolled).toHaveBeenLastCalledWith({ block: "start" });
+    above.mockRestore();
 
-    // Change goes back through the browser, so Back and Change agree.
+    // Change goes back through the browser, so Back and Change agree; the tabs in sight stay just where they are.
+    scrolled.mockClear();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change the address" })));
     await waitFor(() => expect(screen.getByRole("radio", { name: /Asha Rao/ })).toBeInTheDocument());
     expect(current()).toContain("Address");
     expect(document.activeElement?.id).toBe("step-2");
-    // The address step comes to the top, never left under the bar at the foot (walk, 8 Dec 2026).
-    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("id", "step-2");
-    expect(scrolled).toHaveBeenLastCalledWith({ block: "start" });
+    expect(scrolled).not.toHaveBeenCalled();
 
     // Forward to Pay while a new address is being written keeps the form open, so the shopper is never stuck.
     fireEvent.click(screen.getByRole("button", { name: "Add a new address" }));
@@ -78,6 +85,29 @@ describe("CheckoutView one step at a time (the new store)", () => {
     });
     expect(current()).toContain("Address");
     expect(screen.queryByRole("button", { name: /^Pay / })).toBeNull();
+  });
+
+  it("switches the open step from the tabs, one step at a time", async () => {
+    history.replaceState(null, "", "/checkout");
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+
+    fireEvent.click(tab("You"));
+    expect(current()).toContain("You");
+    expect(window.location.hash).toBe("#you");
+    expect(screen.getByText("asha@example.invalid")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(document.activeElement?.id).toBe("step-1");
+
+    fireEvent.click(tab("Pay"));
+    expect(current()).toContain("Pay");
+    expect(window.location.hash).toBe("#pay");
+    expect(screen.queryByText("asha@example.invalid")).toBeNull();
+
+    // Address is the page itself, so its tab goes back rather than adding another entry.
+    await act(async () => fireEvent.click(tab("Address")));
+    await waitFor(() => expect(current()).toContain("Address"));
+    expect(window.location.hash).toBe("");
+    expect(screen.getByRole("radio", { name: /Asha Rao/ })).toBeChecked();
   });
 
   it("keeps Pay open when Back is pressed while a payment is under way", async () => {
@@ -100,6 +130,51 @@ describe("CheckoutView one step at a time (the new store)", () => {
     render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
     expect(current()).toContain("Address");
     expect(window.location.hash).toBe("");
+  });
+
+  it("opens Address with the reason when the Pay tab is tapped before an address is chosen", async () => {
+    history.replaceState(null, "", "/checkout");
+    render(<CheckoutView summary={{ ...summary, addresses: [] }} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    fireEvent.click(tab("You"));
+    expect(current()).toContain("You");
+    await act(async () => fireEvent.click(tab("Pay")));
+    await waitFor(() => expect(current()).toContain("Address"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Fill in the address, then tap Deliver here.");
+    expect(window.location.hash).toBe("");
+  });
+
+  it("goes back once when Address is tapped twice before the page moved, never out of checkout", async () => {
+    history.replaceState(null, "", "/checkout");
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    fireEvent.click(tab("Pay"));
+    const back = vi.spyOn(history, "back");
+    act(() => {
+      fireEvent.click(tab("Address"));
+      fireEvent.click(screen.getByRole("button", { name: "Change the address" }));
+    });
+    expect(back).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(current()).toContain("Address"));
+    back.mockRestore();
+  });
+
+  it("keeps an address half written while You is looked at, and Continue on You still works", async () => {
+    history.replaceState(null, "", "/checkout");
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    fireEvent.click(screen.getByRole("button", { name: "Add a new address" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /full name/i }), { target: { value: "Meera Iyer" } });
+
+    // Pay waits for the form and says so on Address itself.
+    fireEvent.click(tab("Pay"));
+    expect(current()).toContain("Address");
+    expect(screen.getByRole("alert")).toHaveTextContent("Save or cancel the address first.");
+
+    fireEvent.click(tab("You"));
+    expect(screen.queryByRole("textbox", { name: /full name/i })).toBeNull();
+    const onward = screen.getAllByRole("button", { name: "Continue" });
+    for (const b of onward) expect(b).toBeEnabled();
+    await act(async () => fireEvent.click(onward[0]));
+    await waitFor(() => expect(current()).toContain("Address"));
+    expect(screen.getByRole("textbox", { name: /full name/i })).toHaveValue("Meera Iyer");
   });
 
   it("asks for an address before Pay when there is none to choose", () => {
