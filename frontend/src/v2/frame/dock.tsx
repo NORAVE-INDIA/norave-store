@@ -15,6 +15,8 @@ import { useDockDrag } from "./use-dock-drag";
 
 /** Where Offers leads: the shop with only pieces below their MRP. */
 export const OFFERS_HREF = "/shop?offers=1";
+/** How long a tapped page may take to open before the pill goes back to the page still on screen. */
+const GOING_MS = 8000;
 
 const ITEM =
   "relative grid h-12 w-14 place-items-center rounded-full text-foreground outline-none transition-[transform,color] duration-[120ms,300ms] ease-snap active:scale-[0.97] group-data-[dragging=true]:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring";
@@ -83,6 +85,12 @@ export function Dock({ words }: { words: FrameWords }) {
   const drag = useDockDrag();
   // The page a dock link is opening: the pill moves there at the tap, not when the page has loaded.
   const [going, setGoing] = useState<Item | null>(null);
+  // A page that never opens (lost connection, the shopper went Back) gives the pill back to the page still open.
+  useEffect(() => {
+    if (!going) return;
+    const t = setTimeout(() => setGoing(null), GOING_MS);
+    return () => clearTimeout(t);
+  }, [going]);
   if (path.startsWith("/checkout")) return null;
   const route = litItem(path, null);
   const lit = (item: Item) => (going ? going === item : route === item);

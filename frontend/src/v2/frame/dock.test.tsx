@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FrameWords } from "@/lib/frame-words";
@@ -96,6 +96,22 @@ describe("Dock, the one item lit", () => {
     rerender(<Dock words={words} />);
     expect(screen.getByRole("link", { name: "Offers" })).toHaveAttribute("aria-current", "page");
     expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(["Offers"]);
+  });
+
+  it("gives the light back to the page still open when the tapped page never opens", () => {
+    Object.assign(at, { path: "/products/x", search: "" });
+    render(<Dock words={words} />);
+    // The clock is held only from the tap, so the dock's own first effects have run as on a real page.
+    // Timers only: a held performance clock would read as a drag's lift a moment ago.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(screen.getByRole("link", { name: "Offers" }));
+      expect(screen.getByRole("link", { name: "Offers" })).toHaveClass("text-background");
+      act(() => vi.advanceTimersByTime(8000));
+      expect(screen.getByRole("link", { name: "Home" })).toHaveClass("text-background");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lights nothing on the shop until the address's picks are read", () => {
@@ -211,6 +227,10 @@ describe("Dock, dragged along by a finger", () => {
     fireEvent.pointerDown(nav, { pointerId: 1, button: 0, clientX: 30, clientY: 730 });
     fireEvent.pointerMove(nav, { pointerId: 1, clientX: 210, clientY: 730 });
     fireEvent.pointerDown(nav, { pointerId: 2, button: 0, clientX: 90, clientY: 730 });
+    // The second finger lifts or is cancelled first: the drag stays with the first.
+    fireEvent.pointerUp(nav, { pointerId: 2, clientX: 90, clientY: 730 });
+    fireEvent.pointerCancel(nav, { pointerId: 2 });
+    expect(nav).toHaveAttribute("data-dragging", "true");
     fireEvent.pointerUp(nav, { pointerId: 1, clientX: 210, clientY: 730 });
     expect(go).toHaveBeenCalledWith("/bag");
   });
