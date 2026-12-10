@@ -5,8 +5,7 @@
 -- refused or called off), the piece's product today, and its review when there is one: the order page's Write a
 -- review and the review's state. A piece is kept while its order is delivered and it never went back.
 SELECT ol.id, ol.variant_id, v.product_id, (o.status = 'delivered')::boolean AS delivered,
-       EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
-                WHERE rl.order_line_id = ol.id AND rr.state NOT IN ('refused', 'called_off'))::boolean AS in_return,
+       commerce.line_went_back(ol.id)::boolean AS in_return,
        r.id AS review_id, r.stars, r.body, r.state, r.hide_reason, r.photos_shown, r.reply, r.written_at,
        (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id)::integer AS photos
 FROM commerce.order_lines ol
@@ -72,8 +71,7 @@ SET reply = sqlc.arg(reply)::text, replied_at = CASE WHEN sqlc.arg(reply)::text 
 WHERE id = sqlc.arg(id)::uuid;
 
 -- The product page (8c). A review shows while the team shows it, its order is delivered and its piece never went back
--- (a request that was not refused or called off): the same kept rule as the order page. The rule is written four
--- times below; change all four together.
+-- (commerce.line_went_back, 00051): the same kept rule as the order page.
 
 -- name: ProductReviewSummary :one
 -- How many reviews the piece shows, and their average stars.
@@ -81,8 +79,7 @@ SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average
 FROM commerce.reviews r
 JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
 WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
-  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
-                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'));
+  AND NOT commerce.line_went_back(r.order_line_id);
 
 -- name: ProductReviews :many
 -- One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
@@ -96,8 +93,7 @@ JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
 JOIN commerce.order_lines ol ON ol.id = r.order_line_id
 JOIN commerce.customers c ON c.id = r.customer_id
 WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
-  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
-                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'))
+  AND NOT commerce.line_went_back(r.order_line_id)
   AND (sqlc.narg(after_at)::timestamptz IS NULL OR (r.written_at, r.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY r.written_at DESC, r.id DESC
 LIMIT sqlc.arg(page_size)::integer;
@@ -109,8 +105,7 @@ FROM commerce.review_photos p
 JOIN commerce.reviews r ON r.id = p.review_id AND r.state = 'shown' AND r.photos_shown
 JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
 WHERE p.review_id = sqlc.arg(review_id)::uuid AND p.position = sqlc.arg(position)::smallint
-  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
-                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'));
+  AND NOT commerce.line_went_back(r.order_line_id);
 
 -- name: PublicReviewAuthorPhoto :one
 -- The photo address of who wrote a review the product page shows, for its small picture; nothing for any other.
@@ -119,5 +114,4 @@ FROM commerce.reviews r
 JOIN commerce.customers c ON c.id = r.customer_id
 JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
 WHERE r.id = sqlc.arg(review_id)::uuid AND r.state = 'shown'
-  AND NOT EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
-                  WHERE rl.order_line_id = r.order_line_id AND rr.state NOT IN ('refused', 'called_off'));
+  AND NOT commerce.line_went_back(r.order_line_id);
