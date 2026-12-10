@@ -2,14 +2,19 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/understand"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 )
 
 // The search that reads a long sentence (owner, 10 Dec 2026): "black boots for a wedding, size 32" becomes the
@@ -18,12 +23,23 @@ import (
 
 // Reader reads a long search into filters. *understand.Reader satisfies it; nil reads with the plain rules.
 type Reader interface {
-	Read(ctx context.Context, text string, v understand.Vocab, ai bool) (understand.Ask, string)
+	Read(ctx context.Context, text string, v understand.Vocab, ai bool) understand.Reading
 }
 
 // WithReader lets Groq read long searches.
 func (s *Service) WithReader(r Reader) *Service {
 	s.reader = r
+	return s
+}
+
+// SearchLog writes down how a sent search was read, for Mission Control's Shop search card. *dbq.Queries satisfies it.
+type SearchLog interface {
+	InsertSearchReading(ctx context.Context, arg dbq.InsertSearchReadingParams) error
+}
+
+// WithSearchLog writes down every search sent to be read with Groq; nil writes none.
+func (s *Service) WithSearchLog(l SearchLog) *Service {
+	s.searchLog = l
 	return s
 }
 
@@ -69,14 +85,13 @@ func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool
 	if err != nil {
 		return SearchResponse{}, err
 	}
-	var a understand.Ask
-	by := understand.ByWords
+	rd := understand.Reading{Ask: understand.Words(q, d.vocab), By: understand.ByWords}
 	if s.reader != nil {
-		a, by = s.reader.Read(ctx, q, d.vocab, ai)
-	} else {
-		a = understand.Words(q, d.vocab)
+		rd = s.reader.Read(ctx, q, d.vocab, ai)
+	} else if ai {
+		rd.FellBack = understand.NoKey
 	}
-	a = d.ownWord(d.known(without(a, drop)))
+	a := d.ownWord(d.known(without(rd.Ask, drop)))
 	a.Offers = a.Offers || offers
 
 	out := SearchResponse{Query: q, Products: []Card{}, Collections: []CollectionRef{}}
@@ -85,7 +100,7 @@ func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool
 	for _, it := range kept[:min(limit, len(kept))] {
 		out.Products = append(out.Products, it.card)
 	}
-	u := &Understood{By: by, Words: orEmpty(a.Words), Collections: []CollectionRef{}, Colours: orEmpty(a.Colours), Sizes: orEmpty(a.Sizes),
+	u := &Understood{By: rd.By, Words: orEmpty(a.Words), Collections: []CollectionRef{}, Colours: orEmpty(a.Colours), Sizes: orEmpty(a.Sizes),
 		Offers: a.Offers, Ready: a.Ready, Occasion: a.Occasion, Sort: a.Sort, Dropped: dropped}
 	for _, slug := range a.Collections {
 		u.Collections = append(u.Collections, CollectionRef{Slug: slug, Name: d.names[slug]})
@@ -98,7 +113,37 @@ func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool
 	}
 	out.Collections = u.Collections
 	out.Understood = u
+	if ai {
+		s.writeReading(ctx, q, rd, out.Total, u, drop)
+	}
 	return out, nil
+}
+
+// writeReading writes down one sent search in the background, so the shopper never waits for it. The words lose a
+// phone number or an email; no visit or account goes with them.
+func (s *Service) writeReading(ctx context.Context, q string, rd understand.Reading, results int, u *Understood, closed []string) {
+	if s.searchLog == nil {
+		return
+	}
+	if visits.LooksPersonal(q) {
+		q = ""
+	}
+	understood, err := json.Marshal(u)
+	if err != nil {
+		slog.WarnContext(ctx, "Could not write down how a search was read", "error", err)
+		return
+	}
+	arg := dbq.InsertSearchReadingParams{Words: q, ReadBy: rd.By, GroqCalled: rd.Called, FellBack: rd.FellBack, Model: rd.Model,
+		DurationMs: int32(min(rd.Ms, 60_000)), Results: int32(min(results, 1_000_000)), //nolint:gosec // both capped just above
+		Understood: understood, Closed: orEmpty(closed)}
+	ctx = context.WithoutCancel(ctx)
+	logging.Go(ctx, "search reading", func() {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		if err := s.searchLog.InsertSearchReading(ctx, arg); err != nil {
+			slog.WarnContext(ctx, "Could not write down how a search was read", "error", err)
+		}
+	})
 }
 
 func ptr[T any](v T) *T { return &v }

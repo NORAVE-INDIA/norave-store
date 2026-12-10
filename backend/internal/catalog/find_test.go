@@ -173,12 +173,55 @@ type fakeReader struct {
 	ai  *bool
 }
 
-func (f fakeReader) Read(_ context.Context, _ string, v understand.Vocab, ai bool) (understand.Ask, string) {
+func (f fakeReader) Read(_ context.Context, _ string, v understand.Vocab, ai bool) understand.Reading {
 	*f.ai = ai
 	if len(v.Collections) != 3 || len(v.Colours) == 0 || len(v.Sizes) == 0 {
 		panic("the reader was not given the store's lists")
 	}
-	return f.ask, understand.ByAI
+	return understand.Reading{Ask: f.ask, By: understand.ByAI, Called: true, Model: "m", Ms: 40}
+}
+
+// fakeLog keeps the readings written down.
+type fakeLog chan dbq.InsertSearchReadingParams
+
+func (f fakeLog) InsertSearchReading(_ context.Context, arg dbq.InsertSearchReadingParams) error {
+	f <- arg
+	return nil
+}
+
+// A sent search is written down with how it was read; a typed one, and a phone number or email in the words, are not.
+func TestFindWritesDownSentSearches(t *testing.T) {
+	var ai bool
+	log := make(fakeLog, 4)
+	svc := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log).
+		WithReader(fakeReader{ask: understand.Ask{Collections: []string{"boots"}, Colours: []string{"Tan"}, Sizes: []string{"99"}}, ai: &ai})
+	if _, err := svc.Find(context.Background(), "tan riding boots size 99", 8, false, true, []string{"price"}); err != nil {
+		t.Fatal(err)
+	}
+	got := <-log
+	if got.Words != "tan riding boots size 99" || got.ReadBy != understand.ByAI || !got.GroqCalled || got.Model != "m" || got.DurationMs != 40 ||
+		got.Results != 1 || !reflect.DeepEqual(got.Closed, []string{"price"}) || !strings.Contains(string(got.Understood), `"dropped":["sizes"]`) {
+		t.Fatalf("written %+v understood %s", got, got.Understood)
+	}
+
+	if _, err := svc.Find(context.Background(), "boots for my number 98765 43210", 8, false, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-log; got.Words != "" {
+		t.Fatalf("personal words were kept: %q", got.Words)
+	}
+
+	if _, err := svc.Find(context.Background(), "tan riding boots", 8, false, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	// With no reader, a sent search says Groq had no key.
+	plain := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log)
+	if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-log; got.ReadBy != understand.ByWords || got.FellBack != understand.NoKey || got.Words != "tan riding boots" {
+		t.Fatalf("a typed search was written, or the rules' reason is missing: %+v", got)
+	}
 }
 
 // Groq's reading is used as it is, and the search says Groq read it.

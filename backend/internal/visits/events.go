@@ -122,20 +122,23 @@ func cleanTime(s string, now time.Time) time.Time {
 	return t.UTC()
 }
 
-// dropPersonalSearch removes the search text when it looks like a phone number or an email (an "@" or seven or
-// more digits), so contact details a shopper types into the search box are never kept. The event and its result
-// count stay.
+// dropPersonalSearch removes the search text when it looks like a phone number or an email, so contact details a
+// shopper types into the search box are never kept. The event and its result count stay.
 func dropPersonalSearch(props map[string]any) {
-	q, _ := props["q"].(string)
+	if q, _ := props["q"].(string); LooksPersonal(q) {
+		delete(props, "q")
+	}
+}
+
+// LooksPersonal says a search may hold a phone number or an email: an "@" or seven or more digits.
+func LooksPersonal(q string) bool {
 	digits := 0
 	for _, c := range q {
 		if c >= '0' && c <= '9' {
 			digits++
 		}
 	}
-	if strings.Contains(q, "@") || digits >= 7 {
-		delete(props, "q")
-	}
+	return strings.Contains(q, "@") || digits >= 7
 }
 
 func cleanProps(rules map[string]propRule, in map[string]any) map[string]any {

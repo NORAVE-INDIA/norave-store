@@ -94,44 +94,77 @@ type memo struct {
 
 type botWords struct{ words, model string }
 
+// Why the plain rules read a search Groq was asked to read (Mission Control's Shop search card counts them).
+const (
+	NoKey      = "no_key"      // no Groq key in the Vault
+	Resting    = "resting"     // Groq refused lately, the store waits before asking again
+	MinuteFull = "minute_full" // the store's share of readings this minute is used
+	Failed     = "failed"      // Groq failed or was too slow
+	EmptyRead  = "empty"       // Groq read nothing where the rules read something
+)
+
+// Reading is one search's filters and how they were read, for the search's own log.
+type Reading struct {
+	Ask
+	By       string // ByAI or ByWords
+	Called   bool   // Groq was asked this time (not remembered)
+	FellBack string // why the rules answered when Groq was wanted; "" otherwise
+	Model    string
+	Ms       int64 // how long Groq took
+}
+
 // Read returns the search's filters and who read them. With ai false, or no Groq key, or Groq resting, busy, slow or
 // over the store's minute, the plain rules read it. The shopper's words are never logged.
-func (r *Reader) Read(ctx context.Context, text string, v Vocab, ai bool) (Ask, string) {
-	plain := Words(text, v)
-	if r == nil || !ai || r.rest.Resting() {
-		return plain, ByWords
+func (r *Reader) Read(ctx context.Context, text string, v Vocab, ai bool) Reading {
+	plain := Reading{Ask: Words(text, v), By: ByWords}
+	if !ai {
+		return plain
+	}
+	if r == nil {
+		plain.FellBack = NoKey
+		return plain
+	}
+	if r.rest.Resting() {
+		plain.FellBack = Resting
+		return plain
 	}
 	key := groq.Key(ctx, r.Secrets)
 	if key == "" {
-		return plain, ByWords
+		plain.FellBack = NoKey
+		return plain
 	}
 	bot := r.botWords(ctx)
+	plain.Model = bot.model
 	id := fingerprint(strings.ToLower(text), bot, v)
 	if a, ok := r.recall(id); ok {
-		return a, ByAI
+		return Reading{Ask: a, By: ByAI, Model: bot.model}
 	}
 	if !r.take() {
 		slog.InfoContext(ctx, "Searches are many this minute, so the store read one with its own rules instead of Groq", "per_minute", perMinute)
-		return plain, ByWords
+		plain.FellBack = MinuteFull
+		return plain
 	}
 	start := time.Now()
 	a, err := r.ask(ctx, key, bot, text, v)
+	plain.Called, plain.Ms = true, time.Since(start).Milliseconds()
 	if err != nil {
 		if rest := r.rest.Refused(err); rest > 0 {
 			slog.WarnContext(ctx, "Groq refused the shop search, so the store reads searches with its own rules for a while. If it repeats, check the Groq key and plan in Mission Control",
 				"error", err, "rest_minutes", int(rest.Minutes()))
 		} else {
-			slog.WarnContext(ctx, "Groq could not read a search, the store read it with its own rules", "error", err, "model", bot.model, "duration_ms", time.Since(start).Milliseconds())
+			slog.WarnContext(ctx, "Groq could not read a search, the store read it with its own rules", "error", err, "model", bot.model, "duration_ms", plain.Ms)
 		}
-		return plain, ByWords
+		plain.FellBack = Failed
+		return plain
 	}
 	// A reading with nothing in it is worse than the rules' own.
 	if a.Empty() && !plain.Empty() {
-		return plain, ByWords
+		plain.FellBack = EmptyRead
+		return plain
 	}
-	slog.DebugContext(ctx, "Groq read a search", "model", bot.model, "duration_ms", time.Since(start).Milliseconds())
+	slog.DebugContext(ctx, "Groq read a search", "model", bot.model, "duration_ms", plain.Ms)
 	r.remember(id, a)
-	return a, ByAI
+	return Reading{Ask: a, By: ByAI, Called: true, Model: bot.model, Ms: plain.Ms}
 }
 
 // take counts one Groq reading against the store's minute.
