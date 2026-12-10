@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useOptimistic, useRef, useTransition } from "react";
+import { type FormEvent, type ReactNode, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { OffersChip } from "@/features/collections/offers-chip";
 import { rememberSearch } from "@/features/search/recent-searches";
@@ -11,6 +11,7 @@ import { cleanSearch, SEARCH_MAX, SEARCH_MIN, searchLength } from "@/lib/api/col
 import { cn } from "@/lib/utils";
 
 import { SEARCH_FIELD, SEARCH_ROW } from "./layout";
+import { Suggest } from "./suggest";
 import { MicButton, useVoice } from "./voice";
 
 // The ink circle at the field's end, sized to sit inside it with an even margin, with the house's small press.
@@ -26,31 +27,40 @@ const address = (q: string, offers: boolean) => {
 /**
  * The search page's field and Offers, over its results (Phase 19e3). New words or Offers fade the old results until
  * the new ones arrive, so a slow connection never looks like nothing happened. Without scripts it is a plain form.
+ * While the shopper types new words, suggestions take the results' place (owner, 10 Dec 2026). The page keys this by
+ * the words searched, so a new search starts with its own words in the field.
  */
 export function SearchControls({ q, offers, children }: { q: string; offers: boolean; children: ReactNode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [shownOffers, setShownOffers] = useOptimistic(offers);
-  const search = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const words = cleanSearch(String(new FormData(e.currentTarget).get("q") ?? ""));
+  const [text, setText] = useState(q);
+  const field = useRef<HTMLInputElement>(null);
+  const go = (raw: string) => {
+    const words = cleanSearch(raw);
     // Kept on this device, so the empty search page offers it again.
     if (searchLength(words) >= SEARCH_MIN) rememberSearch(words);
     startTransition(() => router.push(address(words, shownOffers)));
   };
-  // Words heard fill the field as they come; the whole sentence searches at once.
-  const form = useRef<HTMLFormElement>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const hear = (text: string) => {
-    if (field.current) field.current.value = text;
+  const search = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    go(String(new FormData(e.currentTarget).get("q") ?? ""));
   };
+  // A suggestion's words in the field with a space after, so the shopper carries on typing.
+  const fill = (words: string) => {
+    setText(`${words} `);
+    field.current?.focus();
+  };
+  // Words heard fill the field as they come; the whole sentence searches at once.
   const voice = useVoice({
-    onText: hear,
-    onDone: (text) => {
-      hear(text);
-      form.current?.requestSubmit();
+    field,
+    onText: setText,
+    onDone: (heard) => {
+      setText(heard);
+      go(heard);
     },
   });
+  const typing = cleanSearch(text) !== "" && cleanSearch(text) !== q;
   const toggleOffers = () => {
     const next = !shownOffers;
     track("filter", { slug: "search", offers: next });
@@ -62,12 +72,13 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
   return (
     <>
       <div className={SEARCH_ROW}>
-        <form ref={form} action="/search" role="search" onSubmit={search} className={SEARCH_FIELD}>
+        <form action="/search" role="search" onSubmit={search} className={SEARCH_FIELD}>
           <input
             ref={field}
             name="q"
             type="search"
-            defaultValue={q}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             aria-label="Search the store"
             placeholder={voice.hint || "Search the store"}
             enterKeyHint="search"
@@ -88,7 +99,7 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
         {q ? <OffersChip on={shownOffers} onToggle={toggleOffers} /> : null}
       </div>
       <div aria-busy={pending} className={cn("transition-opacity duration-200 motion-reduce:transition-none", pending && "opacity-50")}>
-        {children}
+        {typing ? <Suggest text={text} onSearch={go} onFill={fill} /> : children}
       </div>
     </>
   );

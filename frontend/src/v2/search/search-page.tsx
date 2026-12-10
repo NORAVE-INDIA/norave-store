@@ -27,7 +27,7 @@ export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; 
   return (
     <section className={PAGE}>
       <h1 className={TITLE}>{q ? `Results for “${q}”` : "Search"}</h1>
-      <SearchControls q={q} offers={offers}>
+      <SearchControls key={q} q={q} offers={offers}>
         {failed ? (
           <p role="status" className={cn(NOTE, "mt-12")}>
             Search could not load. Please try again in a moment.

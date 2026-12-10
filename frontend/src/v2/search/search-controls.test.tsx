@@ -40,6 +40,15 @@ describe("SearchControls", () => {
     expect(screen.getByText("Results")).toBeInTheDocument();
   });
 
+  it("swaps the results for suggestions while new words are typed, and brings them back for the words searched", () => {
+    controls("boot");
+    expect(screen.getByText("Results")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search the store" }), { target: { value: "boots for" } });
+    expect(screen.queryByText("Results")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search the store" }), { target: { value: " boot " } });
+    expect(screen.getByText("Results")).toBeInTheDocument();
+  });
+
   it("searches with the magnifier and keeps the words for the empty search page", () => {
     controls("");
     fireEvent.change(screen.getByRole("searchbox", { name: "Search the store" }), { target: { value: "Felt Hat" } });
@@ -104,9 +113,11 @@ describe("SearchControls, search by voice", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("shows no mic where the browser cannot listen", () => {
+  it("where the browser cannot listen, opens the keyboard and points to its own mic", () => {
     delete (window as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
     controls("");
-    expect(screen.queryByRole("button", { name: "Search by voice" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Use the keyboard's mic");
   });
 });

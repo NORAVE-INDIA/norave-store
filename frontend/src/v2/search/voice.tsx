@@ -2,7 +2,7 @@
 
 import { Mic } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -26,24 +26,23 @@ function recognitionClass(): RecognitionClass | null {
   const w = window as unknown as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
-// Whether this browser can listen never changes while the page is open.
-const still = () => () => {};
-const canListen = () => recognitionClass() !== null;
-
 // Short enough to sit in the field beside its two buttons on a phone.
 const LISTENING = "Listening…";
 const MIC_BLOCKED = "Allow the mic to search";
 const NOTHING_HEARD = "Nothing heard, try again";
+const KEYBOARD_MIC = "Use the keyboard's mic";
 
-export type Voice = { supported: boolean; listening: boolean; hint: string; toggle: () => void };
+export type Voice = { listening: boolean; hint: string; toggle: () => void };
 
 /**
  * Search by voice (owner, 10 Dec 2026): a tap starts listening, the words fill the field as they are heard, and
  * onDone has the whole sentence once the shopper stops. A second tap stops early. `hint` is what the field's
- * placeholder should say meanwhile (listening, or why it could not), else "".
+ * placeholder should say meanwhile (listening, or why it could not), else "". Where the browser cannot listen (Chrome
+ * on an iPhone, a page opened over plain http), the tap opens the keyboard on `field` and points to the keyboard's
+ * own mic, which every phone has.
  */
-export function useVoice({ onText, onDone }: { onText: (text: string) => void; onDone: (text: string) => void }): Voice {
-  const supported = useSyncExternalStore(still, canListen, () => false);
+type VoiceProps = { field: RefObject<HTMLInputElement | null>; onText: (text: string) => void; onDone: (text: string) => void };
+export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState("");
   const rec = useRef<Recognition | null>(null);
@@ -61,7 +60,12 @@ export function useVoice({ onText, onDone }: { onText: (text: string) => void; o
       return;
     }
     const Rec = recognitionClass();
-    if (!Rec) return;
+    if (!Rec) {
+      // Inside the tap, so a phone opens its keyboard.
+      field.current?.focus();
+      setHint(KEYBOARD_MIC);
+      return;
+    }
     const r = new Rec();
     // English as the store's shoppers speak it.
     r.lang = "en-IN";
@@ -95,13 +99,12 @@ export function useVoice({ onText, onDone }: { onText: (text: string) => void; o
     }
   };
 
-  return { supported, listening, hint: listening ? LISTENING : hint, toggle };
+  return { listening, hint: listening ? LISTENING : hint, toggle };
 }
 
-/** The mic at the end of a search field. Absent where the browser cannot listen; a soft ring breathes while it does. */
+/** The mic at the end of a search field; a soft ring breathes while it listens. */
 export function MicButton({ voice }: { voice: Voice }) {
   const reduce = useReducedMotion();
-  if (!voice.supported) return null;
   return (
     <>
       <button
