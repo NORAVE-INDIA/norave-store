@@ -81,5 +81,5 @@ function FooterNote({ note }: { note: string }) {
  */
 export function CheckoutFooter({ note }: { note: string }) {
   // On a phone the pay bar sits over the foot of the page, so the page ends with room for it.
-  return <footer className="mt-auto [body:has([data-pay-bar])_&]:pb-36 md:[body:has([data-pay-bar])_&]:pb-0">{note.trim() ? <FooterNote note={note} /> : null}</footer>;
+  return <footer className="mt-auto [body:has([data-pay-bar])_&]:pb-[var(--pay-bar,9rem)] md:[body:has([data-pay-bar])_&]:pb-0">{note.trim() ? <FooterNote note={note} /> : null}</footer>;
 }

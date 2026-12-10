@@ -18,7 +18,7 @@ import { formatPrice } from "@/lib/format/price";
 
 import { AddressForm } from "./address-form";
 import { AddressPicker, NotYou, Step } from "./checkout-parts";
-import { OrderBar, OrderCard } from "./order-card";
+import { OrderBar, OrderCard, PlanSum } from "./order-card";
 import { openRazorpay } from "./pay-window";
 import { minutesAndSeconds, usePayAgain } from "./use-pay-again";
 import { TestWindow } from "./test-window";
@@ -77,6 +77,19 @@ export function CheckoutView({
   const key = useRef({ value: "", for: "" });
   // When the address form closes, the focus goes to the chosen address, so it is never lost on the page.
   const backToPicker = useRef(false);
+  // The bar at the foot of a phone grows with the order; the page's foot keeps room for exactly its height.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const seen = new ResizeObserver(() => root.style.setProperty("--pay-bar", `${el.offsetHeight}px`));
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      root.style.removeProperty("--pay-bar");
+    };
+  }, []);
   useEffect(() => {
     if (editing !== null || !backToPicker.current) return;
     backToPicker.current = false;
@@ -239,7 +252,8 @@ export function CheckoutView({
 
   return (
     <>
-      <OrderBar plan={plan} closing={words.closing} onCode={onCode} />
+      {/* The new store shows the whole order under the step instead, so the slim bar would say it twice. */}
+      {stepped ? null : <OrderBar plan={plan} closing={words.closing} onCode={onCode} />}
       <div className="mt-10 grid gap-12 md:mt-0 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:gap-16 md:pb-0 lg:gap-24">
         <div className="flex flex-col gap-10">
           <div className="flex flex-col gap-7">
@@ -297,178 +311,188 @@ export function CheckoutView({
               {MERGE_FULL_NOTE}
             </p>
           ) : null}
-          {showYou ? (
-            <Step n={1} title="You" tab={stepped} focusable={stepped}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <p className="break-words text-base text-foreground">
-                  {summary.email}
-                </p>
-                {leaving ? null : (
-                  <button
-                    type="button"
-                    className={TEXT_BUTTON}
-                    aria-expanded={false}
-                    onClick={() => setLeaving(true)}
-                  >
-                    Not you?
-                  </button>
-                )}
-              </div>
-              {leaving ? (
-                <NotYou
-                  email={summary.email}
-                  onStay={() => setLeaving(false)}
-                  onLeave={async () => {
-                    await sendAccount("POST", "/api/account/sign-out", {});
-                    goTo("/sign-in?next=%2Fcheckout");
-                  }}
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  We send the order and its updates to this email.
-                </p>
-              )}
-              {stepped ? <div className="hidden flex-col md:flex">{continueButton}</div> : null}
-            </Step>
-          ) : null}
-
-          {/* Kept, out of sight, while another step is open, so an address half written is still there on return. */}
-          <Step n={2} title={stepped ? "Address" : "Delivery"} tab={stepped} focusable={stepped} hidden={!showAddress}>
-              {editing ? (
-                <AddressForm
-                  key={editing}
-                  states={summary.states}
-                  address={editingAddress}
-                  next="/checkout"
-                  saveLabel="Deliver here"
-                  onCancel={
-                    addresses.length > 0
-                      ? () => {
-                          backToPicker.current = true;
-                          setEditing(null);
-                        }
-                      : undefined
-                  }
-                  onSaved={(list) => {
-                    setAddresses(list.addresses);
-                    setChosen(list.saved ?? firstChoice(list.addresses));
-                    // A changed address, even under the same id, is a new order.
-                    key.current = { value: "", for: "" };
-                    backToPicker.current = true;
-                    setEditing(null);
-                    if (stepped) setProblem("");
-                  }}
-                />
-              ) : (
-                <AddressPicker
-                  addresses={addresses}
-                  chosen={chosen}
-                  stateName={stateName}
-                  onChoose={(id) => {
-                    setChosen(id);
-                    // The new store's problem line sits under the addresses, so a choice answers it.
-                    if (stepped) setProblem("");
-                  }}
-                  onEdit={setEditing}
-                />
-              )}
-              <p className="text-sm text-muted-foreground">
-                Delivery is complimentary, to your door.
-              </p>
-              {stepped ? (
-                <>
-                  {problem ? (
-                    <p role="alert" className={`${NOTE} text-sm text-pretty text-foreground`}>
-                      {problem}
-                    </p>
-                  ) : null}
-                  <div className="hidden flex-col md:flex">{continueButton}</div>
-                </>
-              ) : null}
-            </Step>
-
-          {showPay ? (
-            <Step
-              n={3}
-              title="Pay"
-              tab={stepped}
-              focusable={stepped}
-              aside={
-                summary.test ? (
-                  <span className={`shrink-0 whitespace-nowrap border border-foreground px-2.5 py-1 text-xs tracking-label uppercase text-foreground v2:rounded-full v2:border-border-strong ${V2_LABEL}`}>
-                    Test payment
-                  </span>
-                ) : null
-              }
-            >
-                <>
-                  {/* Where it goes, in one line, so the address is looked over once more before paying. */}
-                  {stepped && chosenAddress ? (
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                      <p className="text-sm text-pretty text-muted-foreground">
-                        Delivering to <span className="text-foreground">{chosenAddress.full_name}</span>, {chosenAddress.city} {chosenAddress.pincode}
-                      </p>
-                      <button type="button" className={TEXT_BUTTON} aria-label="Change the address" disabled={busy} onClick={() => go("address")}>
-                        Change
-                      </button>
-                    </div>
-                  ) : null}
-                  {/* The new store shows the total once: on the Pay button, in the order card and, on a phone, in the bar. */}
-                  {stepped ? null : (
-                    <p className="flex items-baseline justify-between text-base text-foreground">
-                      <span>Total</span>
-                      <span className="font-display text-4xl tabular-nums">
-                        {formatPrice(plan.total_paise)}
-                      </span>
-                    </p>
+          {/* One step at a time: the open step and the order under it fill at least a screen, so a short step never
+              leaves the page bare or shortens it and pulls the step buttons up. */}
+          <div className={stepped ? "flex min-h-[calc(100svh-8rem)] flex-col gap-10" : "contents"}>
+            {showYou ? (
+              <Step n={1} title="You" tab={stepped} focusable={stepped}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <p className="break-words text-base text-foreground">
+                    {summary.email}
+                  </p>
+                  {leaving ? null : (
+                    <button
+                      type="button"
+                      className={TEXT_BUTTON}
+                      aria-expanded={false}
+                      onClick={() => setLeaving(true)}
+                    >
+                      Not you?
+                    </button>
                   )}
-                  {waitLeft > 0 ? (
-                    <p
-                      role="status"
-                      className={`${NOTE} text-sm text-pretty text-foreground`}
-                    >
-                      You have checkouts still open. You can pay again in{" "}
-                      <span aria-live="off" className="tabular-nums">
-                        {minutesAndSeconds(waitLeft)}
-                      </span>
-                      .
-                    </p>
-                  ) : null}
-                  {problem ? (
-                    <p
-                      role="alert"
-                      className={`${NOTE} text-sm text-pretty text-foreground`}
-                    >
-                      {problem}
-                    </p>
-                  ) : null}
-                  <div className="hidden flex-col gap-3 md:flex">
-                    {payButton}
-                    <p className="text-center text-sm text-muted-foreground">
-                      {words.pay_line}
-                    </p>
-                  </div>
-                  {editing !== null && addresses.length > 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      Save or cancel the address first.
-                    </p>
-                  ) : null}
-                  <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 xl:grid-cols-3">
-                    {([1, 2, 3] as const).map((n) => (
-                      <li
-                        key={n}
-                        className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground"
-                      >
-                        <p className="mb-1 font-medium text-foreground">
-                          {words[`note${n}_title`]}
+                </div>
+                {leaving ? (
+                  <NotYou
+                    email={summary.email}
+                    onStay={() => setLeaving(false)}
+                    onLeave={async () => {
+                      await sendAccount("POST", "/api/account/sign-out", {});
+                      goTo("/sign-in?next=%2Fcheckout");
+                    }}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    We send the order and its updates to this email.
+                  </p>
+                )}
+                {stepped ? <div className="hidden flex-col md:flex">{continueButton}</div> : null}
+              </Step>
+            ) : null}
+
+            {/* Kept, out of sight, while another step is open, so an address half written is still there on return. */}
+            <Step n={2} title={stepped ? "Address" : "Delivery"} tab={stepped} focusable={stepped} hidden={!showAddress}>
+                {editing ? (
+                  <AddressForm
+                    key={editing}
+                    states={summary.states}
+                    address={editingAddress}
+                    next="/checkout"
+                    saveLabel="Deliver here"
+                    onCancel={
+                      addresses.length > 0
+                        ? () => {
+                            backToPicker.current = true;
+                            setEditing(null);
+                          }
+                        : undefined
+                    }
+                    onSaved={(list) => {
+                      setAddresses(list.addresses);
+                      setChosen(list.saved ?? firstChoice(list.addresses));
+                      // A changed address, even under the same id, is a new order.
+                      key.current = { value: "", for: "" };
+                      backToPicker.current = true;
+                      setEditing(null);
+                      if (stepped) setProblem("");
+                    }}
+                  />
+                ) : (
+                  <AddressPicker
+                    addresses={addresses}
+                    chosen={chosen}
+                    stateName={stateName}
+                    onChoose={(id) => {
+                      setChosen(id);
+                      // The new store's problem line sits under the addresses, so a choice answers it.
+                      if (stepped) setProblem("");
+                    }}
+                    onEdit={setEditing}
+                  />
+                )}
+                <p className="text-sm text-muted-foreground">
+                  Delivery is complimentary, to your door.
+                </p>
+                {stepped ? (
+                  <>
+                    {problem ? (
+                      <p role="alert" className={`${NOTE} text-sm text-pretty text-foreground`}>
+                        {problem}
+                      </p>
+                    ) : null}
+                    <div className="hidden flex-col md:flex">{continueButton}</div>
+                  </>
+                ) : null}
+              </Step>
+
+            {showPay ? (
+              <Step
+                n={3}
+                title="Pay"
+                tab={stepped}
+                focusable={stepped}
+                aside={
+                  summary.test ? (
+                    <span className={`shrink-0 whitespace-nowrap border border-foreground px-2.5 py-1 text-xs tracking-label uppercase text-foreground v2:rounded-full v2:border-border-strong ${V2_LABEL}`}>
+                      Test payment
+                    </span>
+                  ) : null
+                }
+              >
+                  <>
+                    {/* Where it goes, in one line, so the address is looked over once more before paying. */}
+                    {stepped && chosenAddress ? (
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                        <p className="text-sm text-pretty text-muted-foreground">
+                          Delivering to <span className="text-foreground">{chosenAddress.full_name}</span>, {chosenAddress.city} {chosenAddress.pincode}
                         </p>
-                        <Markdown text={words[`note${n}_line`]} />
-                      </li>
-                    ))}
-                  </ul>
-                </>
-            </Step>
-          ) : null}
+                        <button type="button" className={TEXT_BUTTON} aria-label="Change the address" disabled={busy} onClick={() => go("address")}>
+                          Change
+                        </button>
+                      </div>
+                    ) : null}
+                    {/* The new store shows the total once: on the Pay button, in the order card and, on a phone, in the bar. */}
+                    {stepped ? null : (
+                      <p className="flex items-baseline justify-between text-base text-foreground">
+                        <span>Total</span>
+                        <span className="font-display text-4xl tabular-nums">
+                          {formatPrice(plan.total_paise)}
+                        </span>
+                      </p>
+                    )}
+                    {waitLeft > 0 ? (
+                      <p
+                        role="status"
+                        className={`${NOTE} text-sm text-pretty text-foreground`}
+                      >
+                        You have checkouts still open. You can pay again in{" "}
+                        <span aria-live="off" className="tabular-nums">
+                          {minutesAndSeconds(waitLeft)}
+                        </span>
+                        .
+                      </p>
+                    ) : null}
+                    {problem ? (
+                      <p
+                        role="alert"
+                        className={`${NOTE} text-sm text-pretty text-foreground`}
+                      >
+                        {problem}
+                      </p>
+                    ) : null}
+                    <div className="hidden flex-col gap-3 md:flex">
+                      {payButton}
+                      <p className="text-center text-sm text-muted-foreground">
+                        {words.pay_line}
+                      </p>
+                    </div>
+                    {editing !== null && addresses.length > 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        Save or cancel the address first.
+                      </p>
+                    ) : null}
+                    <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 xl:grid-cols-3">
+                      {([1, 2, 3] as const).map((n) => (
+                        <li
+                          key={n}
+                          className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground"
+                        >
+                          <p className="mb-1 font-medium text-foreground">
+                            {words[`note${n}_title`]}
+                          </p>
+                          <Markdown text={words[`note${n}_line`]} />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+              </Step>
+            ) : null}
+            {/* On a phone the order sits under the open step, with its code box; beside the steps from a tablet up. */}
+            {stepped ? (
+              <div className="md:hidden">
+                <OrderCard plan={plan} closing={words.closing} headingId="order-steps-title" onCode={onCode} />
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <aside
@@ -484,7 +508,8 @@ export function CheckoutView({
         </aside>
 
         {/* On a phone Pay (or Continue, a step before) stays at the bottom of the screen with the total, never far away. */}
-        <div data-pay-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
+        <div ref={bar} data-pay-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
+          {stepped ? <PlanSum plan={plan} /> : null}
           <p className="mb-2 flex items-baseline justify-between text-sm text-muted-foreground">
             <span>Total</span>
             <span className="font-display text-xl tabular-nums text-foreground">

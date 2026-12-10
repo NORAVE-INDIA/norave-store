@@ -24,10 +24,7 @@ export function Step({
   title: string;
   aside?: React.ReactNode;
   focusable?: boolean;
-  /**
-   * Under the new store's step buttons: the button already names the step, so its heading is for screen readers only.
-   * The open step is nearly a screen tall at least, so a short step never shortens the page and pulls the buttons up.
-   */
+  /** Under the new store's step buttons: the button already names the step, so its heading is for screen readers only. */
   tab?: boolean;
   /** Out of sight but kept, so what is typed in it stays. */
   hidden?: boolean;
@@ -37,7 +34,7 @@ export function Step({
     <section
       hidden={hidden}
       aria-labelledby={`step-${n}`}
-      className={tab ? "grid min-h-[calc(100svh-8rem)] content-start gap-6" : "grid gap-6 border-t border-border pt-8"}
+      className={tab ? "grid gap-6" : "grid gap-6 border-t border-border pt-8"}
     >
       {/* As tall as a button on v2, so the heading never moves when Change appears beside a folded step. */}
       <div className={tab ? (aside ? "flex justify-end" : "contents") : "flex items-center justify-between gap-4 v2:min-h-11"}>

@@ -9,7 +9,7 @@ import { CheckoutView } from "./checkout-view";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/account/send", () => ({ goSignInAgain: vi.fn(), goTo: vi.fn(), sendAccount: vi.fn() }));
-vi.mock("./order-card", () => ({ OrderBar: () => null, OrderCard: () => null }));
+vi.mock("./order-card", () => ({ OrderBar: () => null, OrderCard: () => null, PlanSum: () => null }));
 
 const summary: Summary = {
   plan: { lines: [], left_out: 0, subtotal_paise: 349900, discount_paise: 0, total_paise: 349900, code: "", code_tried: "", code_problem: "" },
