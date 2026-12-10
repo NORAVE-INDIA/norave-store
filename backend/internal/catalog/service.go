@@ -57,6 +57,8 @@ type Service struct {
 	cache     *readcache.Cache // nil means every read goes to the database
 	avatars   *http.Client     // fetches review writers' photos from Google
 	reader    Reader           // reads long searches; nil reads them with the plain rules
+	searchLog SearchLog        // writes down sent searches; nil writes none
+	logCap    minuteCap        // the search log's writes this minute
 }
 
 // NewService returns a Service. mediaBase is MEDIA_PUBLIC_BASE_URL.

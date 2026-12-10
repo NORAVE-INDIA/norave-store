@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { barHeight, loudness } from "./voice-ring";
-import { MicButton, useVoice } from "./voice";
+import { loudness } from "./voice-ring";
+import { MicButton, useVoice, type Voice, VoiceEnd, type VoicePhase } from "./voice";
 
 // Stand ins for the microphone, the recorder and the audio reading. `amp` is how loud the room is now (0 to 127).
 let amp = 72;
@@ -228,19 +228,30 @@ describe("search by voice, recorded and heard by the store", () => {
   });
 });
 
-describe("the ring's bars", () => {
-  it("stand with the voice, and rest low when the room is quiet", () => {
-    const voice = new Uint8Array(128).fill(200);
-    const quiet = new Uint8Array(128);
-    expect(loudness(voice)).toBe(1);
-    expect(loudness(quiet)).toBe(0);
-    for (let i = 0; i < 36; i++) {
-      expect(barHeight(i, 0, "listening", voice)).toBeGreaterThan(0.5);
-      expect(barHeight(i, 0, "listening", quiet)).toBe(0);
-    }
+describe("how loud the voice is", () => {
+  it("is full with a voice and nothing in a quiet room", () => {
+    expect(loudness(new Uint8Array(128).fill(200))).toBe(1);
+    expect(loudness(new Uint8Array(128))).toBe(0);
   });
-  it("finding the words, light one bar most and go round with time", () => {
-    const lit = (t: number) => Array.from({ length: 36 }, (_, i) => barHeight(i, t, "hearing", null)).reduce((m, v, i, a) => (v > a[m] ? i : m), 0);
-    expect(lit(0)).not.toBe(lit(350));
+});
+
+describe("the orb over the search button", () => {
+  const voiceIn = (phase: VoicePhase): Voice => ({ phase, hint: "", ear: null, toggle: vi.fn() });
+  const End = ({ voice }: { voice: Voice }) => (
+    <VoiceEnd voice={voice}>
+      <button type="submit" aria-label="Search" />
+    </VoiceEnd>
+  );
+  it("covers the search button while listening, then gives it and the mic back", () => {
+    const { rerender } = render(<End voice={voiceIn("listening")} />);
+    // Only the orb is in reach: the mic's place and the covered button are out of the way.
+    expect(screen.getByRole("button", { name: "Stop listening" })).toHaveFocus();
+    // The test browser does not act on inert, so it is checked as the attribute browsers hide it by.
+    expect(screen.getByRole("button", { name: "Search" }).closest("[inert]")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Search by voice" })).toBeNull();
+    rerender(<End voice={voiceIn("idle")} />);
+    expect(screen.getByRole("button", { name: "Search" }).closest("[inert]")).toBeNull();
+    // The focus the orb held goes back to the mic, never lost on the page.
+    expect(screen.getByRole("button", { name: "Search by voice" })).toHaveFocus();
   });
 });

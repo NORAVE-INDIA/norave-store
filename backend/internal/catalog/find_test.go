@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -125,6 +126,10 @@ func TestFindReadsLongSearches(t *testing.T) {
 			nil, false, []string{"chelsea-boot"}, []string{"words"}},
 		{"a price range", "anything between 1000 and 3500 rupees please",
 			nil, false, []string{"leather-belt", "felt-hat"}, []string{}},
+		{"a greeting to the mic is no search", "Hello, hello, are you listening me",
+			nil, false, []string{}, []string{}},
+		{"words no piece knows are talk, not a wish", "can you sing a song for me",
+			nil, false, []string{}, []string{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -134,6 +139,10 @@ func TestFindReadsLongSearches(t *testing.T) {
 			}
 			if got := cardSlugs(res.Products); !reflect.DeepEqual(got, c.want) || res.Total != len(c.want) {
 				t.Fatalf("found %v (total %d), want %v", got, res.Total, c.want)
+			}
+			// Nothing found and nothing read: the store invites a piece instead of a chip of the shopper's own talk.
+			if len(c.want) == 0 && c.said != "a red leather wallet please" && len(res.Understood.Words) > 0 {
+				t.Fatalf("talk was kept as words: %v", res.Understood.Words)
 			}
 			if res.Understood == nil || res.Understood.By != understand.ByWords || !reflect.DeepEqual(res.Understood.Dropped, c.dropped) {
 				t.Fatalf("understood %+v, want dropped %v", res.Understood, c.dropped)
@@ -165,12 +174,76 @@ type fakeReader struct {
 	ai  *bool
 }
 
-func (f fakeReader) Read(_ context.Context, _ string, v understand.Vocab, ai bool) (understand.Ask, string) {
+func (f fakeReader) Read(_ context.Context, _ string, v understand.Vocab, ai bool) understand.Reading {
 	*f.ai = ai
 	if len(v.Collections) != 3 || len(v.Colours) == 0 || len(v.Sizes) == 0 {
 		panic("the reader was not given the store's lists")
 	}
-	return f.ask, understand.ByAI
+	return understand.Reading{Ask: f.ask, By: understand.ByAI, Called: true, Model: "m", Ms: 40}
+}
+
+// fakeLog keeps the readings written down.
+type fakeLog chan dbq.InsertSearchReadingParams
+
+func (f fakeLog) InsertSearchReading(_ context.Context, arg dbq.InsertSearchReadingParams) error {
+	f <- arg
+	return nil
+}
+
+// A sent search is written down with how it was read; a typed one, and a phone number or email in the words, are not.
+func TestFindWritesDownSentSearches(t *testing.T) {
+	var ai bool
+	log := make(fakeLog, 4)
+	svc := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log).
+		WithReader(fakeReader{ask: understand.Ask{Collections: []string{"boots"}, Colours: []string{"Tan"}, Sizes: []string{"99"}}, ai: &ai})
+	if _, err := svc.Find(context.Background(), "tan riding boots size 99", 8, false, true, []string{"price"}); err != nil {
+		t.Fatal(err)
+	}
+	got := <-log
+	if got.Words != "tan riding boots size 99" || got.ReadBy != understand.ByAI || !got.GroqCalled || got.Model != "m" || got.DurationMs != 40 ||
+		got.Results != 1 || !reflect.DeepEqual(got.Closed, []string{"price"}) || !strings.Contains(string(got.Understood), `"dropped":["sizes"]`) {
+		t.Fatalf("written %+v understood %s", got, got.Understood)
+	}
+
+	if _, err := svc.Find(context.Background(), "boots for my number 98765 43210", 8, false, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-log; got.Words != "" || strings.Contains(string(got.Understood), "98765") {
+		t.Fatalf("personal words were kept: %q %s", got.Words, got.Understood)
+	}
+
+	if _, err := svc.Find(context.Background(), "tan riding boots", 8, false, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	// With no reader, a sent search says Groq had no key.
+	plain := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log)
+	if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-log; got.ReadBy != understand.ByWords || got.FellBack != understand.NoKey || got.Words != "tan riding boots" {
+		t.Fatalf("a typed search was written, or the rules' reason is missing: %+v", got)
+	}
+
+	// The same search sent again at once (a double tap) is the one search; with a chip closed it is a new one.
+	for _, drop := range [][]string{nil, {"price"}} {
+		if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, drop); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := <-log; !reflect.DeepEqual(got.Closed, []string{"price"}) {
+		t.Fatalf("the repeat was written, or the closed chip was not: %+v", got)
+	}
+
+	// Past the minute's share nothing more is written.
+	plain.logCap.minute, plain.logCap.used = time.Now().Unix()/60, readingsPerMinute
+	if _, err := plain.Find(context.Background(), "tan riding boots for work", 8, false, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-log:
+		t.Fatalf("written twice or past the cap: %+v", got)
+	case <-time.After(50 * time.Millisecond):
+	}
 }
 
 // Groq's reading is used as it is, and the search says Groq read it.

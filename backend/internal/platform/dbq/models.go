@@ -25,6 +25,20 @@ type AnalyticsEvent struct {
 	VisitID    pgtype.UUID        `json:"visit_id"`
 }
 
+type AnalyticsSearchReading struct {
+	ID         int64              `json:"id"`
+	ReadAt     pgtype.Timestamptz `json:"read_at"`
+	Words      string             `json:"words"`
+	ReadBy     string             `json:"read_by"`
+	GroqCalled bool               `json:"groq_called"`
+	FellBack   string             `json:"fell_back"`
+	Model      string             `json:"model"`
+	DurationMs int32              `json:"duration_ms"`
+	Results    int32              `json:"results"`
+	Understood []byte             `json:"understood"`
+	Closed     []string           `json:"closed"`
+}
+
 type AnalyticsVisit struct {
 	ID               pgtype.UUID        `json:"id"`
 	VisitorID        *string            `json:"visitor_id"`

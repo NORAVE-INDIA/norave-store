@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { SEARCH_FIELD, SEARCH_ROW } from "./layout";
 import { Suggest } from "./suggest";
-import { MicButton, useVoice } from "./voice";
+import { useVoice, VoiceEnd } from "./voice";
 import { VoiceGlow } from "./voice-ring";
 
 // The ink circle at the field's end, sized to sit inside it with an even margin, with the house's small press.
@@ -104,12 +104,12 @@ export function SearchControls({ q, offers, sending: sendingShape, children }: P
           {/* New words keep Offers as it is, scripts or not. */}
           {shownOffers ? <input type="hidden" name="offers" value="1" /> : null}
           {/* The magnifier is the button (owner, 10 Dec 2026): the word Search already heads the page. */}
-          <span className="flex shrink-0 items-center gap-1">
-            <MicButton voice={voice} />
+          {/* While the mic listens the orb covers the magnifier, and gives it back when done. */}
+          <VoiceEnd voice={voice}>
             <button type="submit" aria-label="Search" aria-busy={pending} className={SUBMIT}>
               <Search aria-hidden strokeWidth={1.75} className="size-[1.15rem]" />
             </button>
-          </span>
+          </VoiceEnd>
         </form>
         {q ? <OffersChip on={shownOffers} onToggle={toggleOffers} /> : null}
       </div>
