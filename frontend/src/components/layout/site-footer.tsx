@@ -8,7 +8,7 @@ import type { Site } from "@/lib/api/site";
 export function SiteFooter({ site }: { site: Site }) {
   const { footer, brand } = site;
   return (
-    <footer className="mt-auto border-t border-border">
+    <footer className="mt-auto border-t border-border [body:has([data-loading-screen])_&]:hidden">
       <div className="container-page grid gap-12 py-14 md:grid-cols-[minmax(0,1.2fr)_minmax(0,3fr)] md:py-20">
         <div className="flex flex-col items-start gap-6">
           <Wordmark name={brand.name} tagline={brand.tagline} size="sm" />
