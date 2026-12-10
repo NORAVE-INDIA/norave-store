@@ -125,6 +125,10 @@ func TestFindReadsLongSearches(t *testing.T) {
 			nil, false, []string{"chelsea-boot"}, []string{"words"}},
 		{"a price range", "anything between 1000 and 3500 rupees please",
 			nil, false, []string{"leather-belt", "felt-hat"}, []string{}},
+		{"a greeting to the mic is no search", "Hello, hello, are you listening me",
+			nil, false, []string{}, []string{}},
+		{"words no piece knows are talk, not a wish", "can you sing a song for me",
+			nil, false, []string{}, []string{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -134,6 +138,10 @@ func TestFindReadsLongSearches(t *testing.T) {
 			}
 			if got := cardSlugs(res.Products); !reflect.DeepEqual(got, c.want) || res.Total != len(c.want) {
 				t.Fatalf("found %v (total %d), want %v", got, res.Total, c.want)
+			}
+			// Nothing found and nothing read: the store invites a piece instead of a chip of the shopper's own talk.
+			if len(c.want) == 0 && c.said != "a red leather wallet please" && len(res.Understood.Words) > 0 {
+				t.Fatalf("talk was kept as words: %v", res.Understood.Words)
 			}
 			if res.Understood == nil || res.Understood.By != understand.ByWords || !reflect.DeepEqual(res.Understood.Dropped, c.dropped) {
 				t.Fatalf("understood %+v, want dropped %v", res.Understood, c.dropped)

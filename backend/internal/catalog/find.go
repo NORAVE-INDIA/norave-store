@@ -76,7 +76,7 @@ func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool
 	} else {
 		a = understand.Words(q, d.vocab)
 	}
-	a = d.ownWord(without(a, drop))
+	a = d.ownWord(d.known(without(a, drop)))
 	a.Offers = a.Offers || offers
 
 	out := SearchResponse{Query: q, Products: []Card{}, Collections: []CollectionRef{}}
@@ -134,6 +134,26 @@ func without(a understand.Ask, drop []string) understand.Ask {
 			a.Words = nil
 		}
 	}
+	return a
+}
+
+// known: when the words are all that was read and none is one any piece on sale answers to (its name, description
+// or collections), they are talk, not a wish ("hello listening"), and go. One known word keeps them all, so "a red
+// leather wallet" in a store with no wallets still finds nothing rather than other leather; beside a piece, colour,
+// size or price they stay, and letting go says so ("comfortable black boots").
+func (d *findData) known(a understand.Ask) understand.Ask {
+	if len(a.Collections)+len(a.Colours)+len(a.Sizes) > 0 || a.MinRupees > 0 || a.MaxRupees > 0 || a.Offers || a.Ready || a.Sort != "" {
+		return a
+	}
+	for _, w := range a.Words {
+		stem := understand.Stem(w)
+		for _, it := range d.items {
+			if hasWord(d.words[it.id], stem) {
+				return a
+			}
+		}
+	}
+	a.Words = nil
 	return a
 }
 
