@@ -51,9 +51,9 @@ describe("filters", () => {
 });
 
 describe("cleanSearch", () => {
-  it("trims, joins spaces and stops at sixty characters", () => {
+  it("trims, joins spaces and stops at a hundred and sixty characters", () => {
     expect(cleanSearch("  brown   belt ")).toBe("brown belt");
-    expect([...cleanSearch("ä".repeat(80))]).toHaveLength(60);
+    expect([...cleanSearch("ä".repeat(200))]).toHaveLength(160);
   });
 });
 

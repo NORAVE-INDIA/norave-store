@@ -361,14 +361,14 @@ func TestSearchRules(t *testing.T) {
 		q  string
 		ok bool
 	}{
-		"  hat ":                {"hat", true},
-		"cowboy    hat":         {"cowboy hat", true},
-		"a":                     {"a", false},
-		"  a  ":                 {"a", false},
-		"éé":                    {"éé", true}, // two characters, four bytes
-		strings.Repeat("a", 60): {strings.Repeat("a", 60), true},
-		strings.Repeat("a", 61): {strings.Repeat("a", 61), false},
-		"":                      {"", false},
+		"  hat ":                 {"hat", true},
+		"cowboy    hat":          {"cowboy hat", true},
+		"a":                      {"a", false},
+		"  a  ":                  {"a", false},
+		"éé":                     {"éé", true}, // two characters, four bytes
+		strings.Repeat("a", 160): {strings.Repeat("a", 160), true},
+		strings.Repeat("a", 161): {strings.Repeat("a", 161), false},
+		"":                       {"", false},
 	} {
 		if q, ok := NormaliseSearch(in); q != want.q || ok != want.ok {
 			t.Errorf("%q: got %q %v", in, q, ok)
@@ -406,7 +406,7 @@ func TestSearchEndpoint(t *testing.T) {
 	if len(res.Products) != 3 {
 		t.Errorf("default limit: %+v", res)
 	}
-	for _, q := range []string{"q=a", "q=", "q=%20%20", "", "q=" + strings.Repeat("a", 61), "q=hat&limit=0", "q=hat&limit=25", "q=hat&limit=x"} {
+	for _, q := range []string{"q=a", "q=", "q=%20%20", "", "q=" + strings.Repeat("a", 161), "q=hat&limit=0", "q=hat&limit=25", "q=hat&limit=x"} {
 		rec := getFrom(t, h, "/v1/search?"+q)
 		if rec.Code != 400 || !strings.Contains(rec.Body.String(), `"BAD_QUERY"`) || !strings.Contains(rec.Body.String(), `"fields"`) {
 			t.Errorf("%s: status %d body %s", q, rec.Code, rec.Body)
@@ -513,4 +513,8 @@ func TestCacheTagsClearThePages(t *testing.T) {
 			t.Errorf("product tag %q cleared %d, want 1", tag, n)
 		}
 	}
+}
+
+func (fakeStore) ListCollectionMembers(context.Context) ([]dbq.ListCollectionMembersRow, error) {
+	return nil, nil
 }

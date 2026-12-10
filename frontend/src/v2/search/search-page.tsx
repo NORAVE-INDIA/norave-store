@@ -1,5 +1,6 @@
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SearchPageData } from "@/features/search/load-search";
+import type { SearchPart } from "@/lib/api/collections";
 import type { Trending } from "@/lib/api/trending";
 import { cn } from "@/lib/utils";
 
@@ -7,8 +8,9 @@ import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
 import { LABEL } from "../look";
 import { ForYou } from "./for-you";
 import { SEARCH_GRID, SEARCH_ROW } from "./layout";
-import { Chips } from "./results";
+import { Chips, nothingLine } from "./results";
 import { SearchControls } from "./search-controls";
+import { partsOf, UnderstoodChips } from "./understood";
 
 const PAGE = "container-page flex flex-1 flex-col pt-6 pb-28 md:pt-10 lg:pb-24";
 const TITLE = "font-luxe font-light text-[clamp(2.25rem,6vw,4.5rem)] leading-[0.98] text-balance text-foreground";
@@ -23,7 +25,7 @@ const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
  * opens it empty, where the shopper's recent searches and Mission Control's trending pieces fill it (owner, 10 Dec 2026).
  */
 export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; shown: number; trending: Trending | null }) {
-  const { q, offers, result, failed } = data;
+  const { q, offers, drop, result, failed } = data;
   return (
     <section className={PAGE}>
       <h1 className={TITLE}>{q ? `Results for “${q}”` : "Search"}</h1>
@@ -33,7 +35,7 @@ export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; 
             Search could not load. Please try again in a moment.
           </p>
         ) : null}
-        {result ? <Found result={result} offers={offers} shown={shown} /> : null}
+        {result ? <Found result={result} q={q} offers={offers} drop={drop} shown={shown} /> : null}
         {!q ? (
           <>
             <ForYou />
@@ -66,7 +68,27 @@ function Picks({ trending }: { trending: Trending | null }) {
   );
 }
 
-function Found({ result, offers, shown }: { result: NonNullable<SearchPageData["result"]>; offers: boolean; shown: number }) {
+/** The same search without one more part: the address a chip's close opens. */
+function without(q: string, offers: boolean, drop: SearchPart[], part: SearchPart): string {
+  const params = new URLSearchParams({ q });
+  if (offers) params.set("offers", "1");
+  for (const p of [...drop, part]) params.append("drop", p);
+  return `/search?${params}`;
+}
+
+type FoundProps = { result: NonNullable<SearchPageData["result"]>; q: string; offers: boolean; drop: SearchPart[]; shown: number };
+
+function Found({ result, q, offers, drop, shown }: FoundProps) {
+  const understood = result.understood;
+  const chips = understood ? <UnderstoodChips understood={understood} dropHref={(part) => without(q, offers, drop, part)} /> : null;
+  if (understood && result.products.length === 0) {
+    return (
+      <div className="mt-10 flex flex-col gap-6">
+        {chips}
+        <p className="font-luxe text-3xl leading-tight text-balance text-foreground">{nothingLine(q, partsOf(understood).length)}</p>
+      </div>
+    );
+  }
   if (result.products.length === 0 && result.collections.length === 0) {
     return (
       <div className="mt-14 flex flex-col gap-3">
@@ -80,8 +102,9 @@ function Found({ result, offers, shown }: { result: NonNullable<SearchPageData["
   return (
     <div className="mt-10 flex flex-col gap-8">
       {/* The heading the result cards sit under, so the page reads h1, h2, then each card. */}
+      {chips}
       <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}</h2>
-      <Chips collections={result.collections} />
+      {understood ? null : <Chips collections={result.collections} />}
       {result.products.length > 0 ? (
         <ul className={SEARCH_GRID}>
           {result.products.map((card, i) => (
