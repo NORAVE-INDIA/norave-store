@@ -1,0 +1,141 @@
+"use client";
+
+import { useId, useState } from "react";
+
+import { StarPicker } from "@/components/shared/stars";
+import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { track } from "@/lib/analytics/track";
+import { MAX_REVIEW_PHOTOS, type OrderPage, REVIEW_LETTERS, orderPageSchema } from "@/lib/api/checkout";
+import { cn } from "@/lib/utils";
+
+import { type Photo, PhotoPicker } from "./photo-picker";
+
+type Line = OrderPage["lines"][number];
+
+/** The letters a review's words count, as the store API counts them: spaces between words once, the ends trimmed. */
+export function reviewLetters(body: string): number {
+  return [...body.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()].length;
+}
+
+/**
+ * Write a review (Phase 8) of one piece the shopper kept: stars, a few words and up to three photos. A review written
+ * before opens with its stars and words, and its photos stay unless new ones are chosen or the box is unticked. Every
+ * review is read by the team before it shows. onSent hears the order as it is now.
+ */
+export function ReviewSheet({
+  number,
+  line,
+  open,
+  onOpenChange,
+  onSent,
+}: {
+  number: string;
+  line: Line;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onSent: (order: OrderPage | null) => void;
+}) {
+  const before = line.review;
+  const [stars, setStars] = useState(before?.stars ?? 0);
+  const [body, setBody] = useState(before?.body ?? "");
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [keepPhotos, setKeepPhotos] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [problem, setProblem] = useState("");
+  const words = useId();
+  const count = useId();
+  const letters = reviewLetters(body);
+  const ready = stars > 0 && letters >= REVIEW_LETTERS.min && letters <= REVIEW_LETTERS.max;
+  const kept = before && before.photos > 0 && photos.length === 0 ? before.photos : 0;
+
+  const send = async () => {
+    if (!ready) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      const res = await fetch(`/api/orders/${number}/reviews`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ variant_id: line.variant_id, stars, body, photos: photos.map((p) => p.data), keep_photos: photos.length === 0 && keepPhotos }),
+        credentials: "same-origin",
+      });
+      const json = (await res.json().catch(() => null)) as unknown;
+      if (!res.ok) {
+        const error = (json as { error?: { message?: string } } | null)?.error;
+        setProblem(error?.message || "That did not go through. Please try again in a moment.");
+        return;
+      }
+      // Live in Mission Control shows the piece and its stars; the words never leave the order.
+      track("review_written", { slug: line.slug, stars });
+      setPhotos([]);
+      const sent = orderPageSchema.safeParse(json);
+      onSent(sent.success ? sent.data : null);
+    } catch {
+      setProblem("That did not go through. Please try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
+      <SheetContent side="bottom" className={cn(BOTTOM_SHEET, "max-h-[92dvh] overflow-y-auto")}>
+        <div className="flex flex-col gap-2">
+          <SheetTitle className="font-luxe text-3xl font-light text-ink">{before ? "Change your review" : "Write a review"}</SheetTitle>
+          <SheetDescription className="text-sm text-pretty text-muted-foreground">
+            {line.name}
+            {line.size ? `, size ${line.size}` : ""}. Our team reads every review before it shows on the piece&apos;s page, and we show honest reviews whether they are glowing or not.
+          </SheetDescription>
+        </div>
+        <fieldset className="flex flex-col gap-6" disabled={busy}>
+          <legend className="sr-only">Your review</legend>
+          <div className="flex flex-col gap-2">
+            <p className={FIELD_LABEL}>Your stars</p>
+            <StarPicker value={stars} onChange={setStars} disabled={busy} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor={words} className={FIELD_LABEL}>
+              Your words
+            </label>
+            <textarea
+              id={words}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={5}
+              maxLength={REVIEW_LETTERS.max * 2}
+              aria-describedby={count}
+              placeholder="How it fits, how it feels, how it wears."
+              className="min-h-32 w-full resize-y border border-border bg-transparent p-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-none v2:rounded-inner"
+            />
+            <p id={count} className={cn("text-sm tabular-nums", letters > REVIEW_LETTERS.max ? "text-destructive" : "text-muted-foreground")}>
+              {letters < REVIEW_LETTERS.min
+                ? `At least ${REVIEW_LETTERS.min} letters, ${REVIEW_LETTERS.min - letters} to go`
+                : `${letters.toLocaleString("en-IN")} of ${REVIEW_LETTERS.max.toLocaleString("en-IN")} letters`}
+            </p>
+          </div>
+          <div className="flex flex-col gap-3">
+            <p className={FIELD_LABEL}>Photos, if you like</p>
+            <p className="text-sm text-pretty text-muted-foreground">Up to {MAX_REVIEW_PHOTOS} photos of the piece. They show with your review once our team has read it.</p>
+            {kept ? (
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+                <input type="checkbox" checked={keepPhotos} onChange={(e) => setKeepPhotos(e.target.checked)} className="size-4 accent-foreground" />
+                Keep the {kept === 1 ? "photo" : `${kept} photos`} you added before
+              </label>
+            ) : null}
+            <PhotoPicker photos={photos} setPhotos={setPhotos} max={MAX_REVIEW_PHOTOS} busy={busy} onReading={setReading} onProblem={setProblem} />
+          </div>
+        </fieldset>
+        {problem ? (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        ) : null}
+        <button type="button" onClick={send} disabled={busy || reading || !ready} className={SOLID_BUTTON}>
+          {busy ? "Sending" : before ? "Send the change" : "Send review"}
+        </button>
+      </SheetContent>
+    </Sheet>
+  );
+}

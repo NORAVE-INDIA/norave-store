@@ -124,11 +124,17 @@ func reviewPhoto(s string) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	var out bytes.Buffer
-	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 82}); err != nil || out.Len() < 100 || out.Len() > MaxPhotoBytes {
-		return nil, false
+	// The page made it fit already; saved again it can come out a little larger, so a lower quality is tried then.
+	for _, quality := range []int{82, 70, 58} {
+		var out bytes.Buffer
+		if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality}); err != nil {
+			return nil, false
+		}
+		if out.Len() <= MaxPhotoBytes {
+			return out.Bytes(), out.Len() >= 100
+		}
 	}
-	return out.Bytes(), true
+	return nil, false
 }
 
 // checkReview checks a review before the order is read.
