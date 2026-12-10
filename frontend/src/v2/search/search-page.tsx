@@ -30,7 +30,7 @@ export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; 
   return (
     <section className={PAGE}>
       <h1 className={TITLE}>{titleOf(q, result)}</h1>
-      <SearchControls key={q} q={q} offers={offers}>
+      <SearchControls key={q} q={q} offers={offers} sending={<FoundSkeleton />}>
         {failed ? (
           <p role="status" className={cn(NOTE, "mt-12")}>
             Search could not load. Please try again in a moment.
@@ -137,8 +137,28 @@ export function V2SearchSkeleton() {
         <Skeleton className="h-13 w-full max-w-xl rounded-full" />
         <Skeleton className="h-11 w-28 rounded-full" />
       </div>
-      <Skeleton className="mt-10 h-3 w-20 rounded-full" />
-      <ul className={cn(SEARCH_GRID, "mt-8")}>
+      <FoundSkeleton />
+    </div>
+  );
+}
+
+/**
+ * The results' shape while a search that was sent loads: what it understood (a row of chips), the count, then the
+ * cards. The page's field shows it in place of suggestions, so the shopper never reads "Nothing matches" first.
+ */
+export function FoundSkeleton() {
+  return (
+    <div aria-busy aria-label="Searching" className="mt-10 flex flex-col gap-8">
+      <div className="flex flex-col gap-2.5">
+        <Skeleton className="h-3 w-24 rounded-full" />
+        <div className="flex flex-wrap gap-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className={cn("h-11 rounded-full", ["w-24", "w-20", "w-28"][i])} />
+          ))}
+        </div>
+      </div>
+      <Skeleton className="h-3 w-20 rounded-full" />
+      <ul className={SEARCH_GRID}>
         {Array.from({ length: 8 }, (_, i) => (
           <ProductCardSkeleton key={i} index={i} />
         ))}

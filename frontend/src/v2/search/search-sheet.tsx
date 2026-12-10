@@ -127,7 +127,14 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
             className={cn(GLASS, "max-h-[min(60dvh,34rem)] origin-top overflow-y-auto overscroll-contain rounded-[1.75rem] p-3")}
           >
             {ready ? (
-              <Results search={search} query={term} onOpen={opened} onSeeAll={seeAll} onDrop={(part) => setClosed({ words, parts: [...drop, part] })} />
+              <Results
+                search={search}
+                query={term}
+                onOpen={opened}
+                onSeeAll={seeAll}
+                onDrop={(part) => setClosed({ words, parts: [...drop, part] })}
+                listening={listening}
+              />
             ) : (
               <Recent items={recent} onPick={onText} onForget={forget} />
             )}

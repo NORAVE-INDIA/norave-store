@@ -9,7 +9,7 @@ vi.mock("@/lib/analytics/track", () => ({ track: vi.fn() }));
 
 const controls = (q: string, offers = false) =>
   render(
-    <SearchControls q={q} offers={offers}>
+    <SearchControls q={q} offers={offers} sending={<p>Loading</p>}>
       <p>Results</p>
     </SearchControls>,
   );

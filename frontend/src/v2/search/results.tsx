@@ -73,13 +73,21 @@ function Row({ card, onOpen }: { card: Card; onOpen: () => void }) {
   );
 }
 
-type ResultsProps = { search: SearchState; query: string; onOpen: () => void; onSeeAll: () => void; onDrop?: (part: SearchPart) => void };
+type ResultsProps = {
+  search: SearchState;
+  query: string;
+  onOpen: () => void;
+  onSeeAll: () => void;
+  onDrop?: (part: SearchPart) => void;
+  /** The mic is still hearing: the words are not finished, so nothing is "not found" yet. */
+  listening?: boolean;
+};
 
 /**
  * What the new store's search shows for the words typed: collections, pieces, and a way to every result. A long
  * search shows what it understood instead of the collections, each part with a close (onDrop).
  */
-export function Results({ search, query, onOpen, onSeeAll, onDrop }: ResultsProps) {
+export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = false }: ResultsProps) {
   if (search.status === "error") {
     return (
       <p role="status" className={NOTE}>
@@ -88,7 +96,10 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop }: ResultsProp
     );
   }
   const { result } = search;
-  if (!result) return <ResultsSkeleton />;
+  // "Nothing matches" only for an answer to the words on screen, once the shopper stopped speaking; until then the
+  // rows' shape, never an empty line that the next answer contradicts a moment later.
+  const settled = search.status === "done" && !listening;
+  if (!result || (!settled && result.products.length === 0)) return <ResultsSkeleton />;
   const understood = result.understood;
   if (result.products.length === 0 && (understood || result.collections.length === 0)) {
     return (
