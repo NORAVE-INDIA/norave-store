@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 
 import { PILL } from "../look";
 import { AURORA_GRID, AURORA_WITH_HAT, HAT_BOX } from "./opening-skeleton";
-import { RailCue } from "./rail-cue";
 
 /** Design 18 sets the headline's last word in italic; a headline that already has its own italic keeps it. */
 export function lastWordItalic(words: Word[]): Word[] {
@@ -51,8 +50,7 @@ export function AuroraWords({ heading, body, cta, className }: Words) {
 /**
  * The home page's hero in the Aurora look: the words, and when the section asks for it the house hat on their right,
  * standing free on the sky as in today's store (owner, 8 Dec 2026). On a phone the hat comes first, above the words.
- * Without the hat the words stand centred, as design 18 sets them. The arrow down to the rail waits at the foot of
- * the screen; only this opening has it, as the story reel and the photo keep their own button at the screen's foot.
+ * Without the hat the words stand centred, as design 18 sets them. No arrow down to the rail (owner, 10 Dec 2026).
  * The hat draws wider than its box, so the section clips it sideways, as today's store does.
  */
 export function AuroraOpening({ section }: { section: SectionOf<"hero"> }) {
@@ -66,7 +64,6 @@ export function AuroraOpening({ section }: { section: SectionOf<"hero"> }) {
         className={hat ? "order-2 md:order-1" : "md:mx-auto md:max-w-4xl md:items-center md:text-center"}
       />
       {hat ? <HatHero className={HAT_BOX} /> : null}
-      <RailCue />
     </section>
   );
 }

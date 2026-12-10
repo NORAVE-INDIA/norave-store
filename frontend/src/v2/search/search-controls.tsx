@@ -2,15 +2,21 @@
 
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useOptimistic, useTransition } from "react";
+import { type FormEvent, type ReactNode, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { OffersChip } from "@/features/collections/offers-chip";
+import { rememberSearch } from "@/features/search/recent-searches";
 import { track } from "@/lib/analytics/track";
-import { cleanSearch, SEARCH_MAX } from "@/lib/api/collection-query";
+import { cleanSearch, SEARCH_MAX, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
 import { cn } from "@/lib/utils";
 
-import { PILL } from "../look";
 import { SEARCH_FIELD, SEARCH_ROW } from "./layout";
+import { Suggest } from "./suggest";
+import { MicButton, useVoice } from "./voice";
+
+// The ink circle at the field's end, sized to sit inside it with an even margin, with the house's small press.
+const SUBMIT =
+  "grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background outline-none transition-transform duration-120 ease-snap active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
 
 const address = (q: string, offers: boolean) => {
   const params = new URLSearchParams({ q });
@@ -21,16 +27,40 @@ const address = (q: string, offers: boolean) => {
 /**
  * The search page's field and Offers, over its results (Phase 19e3). New words or Offers fade the old results until
  * the new ones arrive, so a slow connection never looks like nothing happened. Without scripts it is a plain form.
+ * While the shopper types new words, suggestions take the results' place (owner, 10 Dec 2026). The page keys this by
+ * the words searched, so a new search starts with its own words in the field.
  */
 export function SearchControls({ q, offers, children }: { q: string; offers: boolean; children: ReactNode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [shownOffers, setShownOffers] = useOptimistic(offers);
-  const search = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const words = cleanSearch(String(new FormData(e.currentTarget).get("q") ?? ""));
+  const [text, setText] = useState(q);
+  const field = useRef<HTMLInputElement>(null);
+  const go = (raw: string) => {
+    const words = cleanSearch(raw);
+    // Kept on this device, so the empty search page offers it again.
+    if (searchLength(words) >= SEARCH_MIN) rememberSearch(words);
     startTransition(() => router.push(address(words, shownOffers)));
   };
+  const search = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    go(String(new FormData(e.currentTarget).get("q") ?? ""));
+  };
+  // A suggestion's words in the field with a space after, so the shopper carries on typing.
+  const fill = (words: string) => {
+    setText(`${words} `);
+    field.current?.focus();
+  };
+  // Words heard fill the field as they come; the whole sentence searches at once.
+  const voice = useVoice({
+    field,
+    onText: setText,
+    onDone: (heard) => {
+      setText(heard);
+      go(heard);
+    },
+  });
+  const typing = cleanSearch(text) !== "" && cleanSearch(text) !== q;
   const toggleOffers = () => {
     const next = !shownOffers;
     track("filter", { slug: "search", offers: next });
@@ -43,13 +73,14 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
     <>
       <div className={SEARCH_ROW}>
         <form action="/search" role="search" onSubmit={search} className={SEARCH_FIELD}>
-          <Search aria-hidden strokeWidth={1.5} className="size-5 shrink-0 text-muted-foreground" />
           <input
+            ref={field}
             name="q"
             type="search"
-            defaultValue={q}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             aria-label="Search the store"
-            placeholder="Search the store"
+            placeholder={voice.hint || "Search the store"}
             enterKeyHint="search"
             maxLength={SEARCH_MAX}
             autoComplete="off"
@@ -57,14 +88,18 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
           />
           {/* New words keep Offers as it is, scripts or not. */}
           {shownOffers ? <input type="hidden" name="offers" value="1" /> : null}
-          <button type="submit" className={cn(PILL, "min-h-11 shrink-0 px-4")}>
-            {pending ? "Searching" : "Search"}
-          </button>
+          {/* The magnifier is the button (owner, 10 Dec 2026): the word Search already heads the page. */}
+          <span className="flex shrink-0 items-center gap-1">
+            <MicButton voice={voice} />
+            <button type="submit" aria-label="Search" aria-busy={pending} className={SUBMIT}>
+              <Search aria-hidden strokeWidth={1.75} className="size-[1.15rem]" />
+            </button>
+          </span>
         </form>
         {q ? <OffersChip on={shownOffers} onToggle={toggleOffers} /> : null}
       </div>
       <div aria-busy={pending} className={cn("transition-opacity duration-200 motion-reduce:transition-none", pending && "opacity-50")}>
-        {children}
+        {typing ? <Suggest text={text} onSearch={go} onFill={fill} /> : children}
       </div>
     </>
   );

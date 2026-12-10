@@ -35,7 +35,9 @@ export function securityHeaders(production: boolean, apiURL?: string): { key: st
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    // The microphone for the store's own pages only, for search by voice (owner, 10 Dec 2026); the browser still asks
+    // the shopper first, and nothing framed in may use it.
+    { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
     // Another site this one opens (or that opens it) cannot reach into it; popups it opens itself, such as Razorpay's
     // payment window, still work (ZAP, 7 Dec 2026).
     { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },

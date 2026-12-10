@@ -1,0 +1,331 @@
+"use client";
+
+import { Mic } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import { type RefObject, useEffect, useRef, useState } from "react";
+
+import { cn } from "@/lib/utils";
+
+import { VoiceRing } from "./voice-ring";
+
+// The browser's own speech to text (the Web Speech API), typed here as TypeScript's DOM types leave it out.
+type Heard = { length: number; [i: number]: { isFinal: boolean; 0: { transcript: string } } };
+type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onresult: ((e: { results: Heard }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type RecognitionClass = new () => Recognition;
+
+function recognitionClass(): RecognitionClass | null {
+  const w = window as unknown as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+// Short enough to sit in the field beside its two buttons on a phone.
+const LISTENING = "Listening…";
+const HEARING = "One moment…";
+const MIC_BLOCKED = "Allow the mic to search";
+const NOTHING_HEARD = "Nothing heard, try again";
+const NOT_NOW = "Try again, or type it";
+const KEYBOARD_MIC = "Use the keyboard's mic";
+
+const VOICE_API = "/api/search/voice";
+/** A search is said in a breath: the take ends this long after it starts, whatever happens. */
+const MAX_MS = 8000;
+/** Quiet for this long after speaking ends the take, as a person pausing would. */
+const QUIET_MS = 1200;
+/** Nothing said for this long: the take gives up. */
+const WAIT_MS = 5000;
+/**
+ * Speech is this many times louder than the quietest moment so far (the room), within these bounds of loudness (root
+ * mean square, 0 to 1): a soft voice in a quiet room still counts, and a busy room does not keep the take open.
+ */
+const OVER_ROOM = 3;
+const SPOKE_MIN = 0.015;
+const SPOKE_MAX = 0.1;
+
+/**
+ * Whether the store can turn a recording into words (Groq's key saved in Mission Control). Asked once per visit; until
+ * it says yes, or where a browser cannot record, the mic uses the browser's own listening.
+ */
+let serverReady: Promise<boolean> | null = null;
+function voiceReady(): Promise<boolean> {
+  serverReady ??= fetch(VOICE_API, { cache: "no-store" })
+    .then((r) => r.json() as Promise<{ ready?: unknown }>)
+    .then((j) => j.ready === true)
+    .catch(() => {
+      // A lost connection is no answer: the next search page asks again.
+      serverReady = null;
+      return false;
+    });
+  return serverReady;
+}
+function canRecord(): boolean {
+  return typeof MediaRecorder !== "undefined" && typeof AudioContext !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+}
+
+/** Words as a search wants them: Whisper ends a sentence with a full stop. */
+const cleanHeard = (text: string) => text.trim().replace(/[.!?]+$/, "").trim();
+
+type Take = { stop: () => void; cancel: () => void; ear: AnalyserNode };
+
+/**
+ * One recording. `audio` is called once with the recording, or null when nothing was said (too short, only the room,
+ * or the mic gave nothing); never after cancel. `ctx` was made inside the tap, so a phone lets it run.
+ */
+async function openTake(ctx: AudioContext, audio: (blob: Blob | null) => void): Promise<Take> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+  let recorder: MediaRecorder;
+  let ear: AnalyserNode;
+  try {
+    recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    ear = ctx.createAnalyser();
+    ear.fftSize = 256;
+    ear.smoothingTimeConstant = 0.6;
+    ctx.createMediaStreamSource(stream).connect(ear);
+    recorder.start();
+  } catch (e) {
+    // The mic was allowed but cannot be recorded here: it is let go, so the browser's mic light goes out.
+    for (const t of stream.getTracks()) t.stop();
+    throw e;
+  }
+
+  const chunks: Blob[] = [];
+  const samples = new Uint8Array(ear.fftSize);
+  const started = performance.now();
+  let spoke = false;
+  let room = Infinity;
+  let quietSince = started;
+  let cancelled = false;
+  const stop = () => {
+    if (recorder.state !== "inactive") recorder.stop();
+  };
+  // Ten times a second: has the shopper spoken, and have they finished?
+  const watch = window.setInterval(() => {
+    const now = performance.now();
+    // A phone that kept the audio paused hears nothing: then the take runs on until tapped or the most it may.
+    if (ctx.state === "running") {
+      ear.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const s of samples) sum += ((s - 128) / 128) ** 2;
+      const level = Math.sqrt(sum / samples.length);
+      if (level > Math.min(Math.max(room * OVER_ROOM, SPOKE_MIN), SPOKE_MAX)) {
+        spoke = true;
+        quietSince = now;
+      }
+      room = Math.min(room, level);
+      if ((spoke && now - quietSince > QUIET_MS) || (!spoke && now - started > WAIT_MS)) stop();
+    } else spoke = true;
+    if (now - started > MAX_MS) stop();
+  }, 100);
+  recorder.ondataavailable = (e) => {
+    if (e.data.size > 0) chunks.push(e.data);
+  };
+  recorder.onstop = () => {
+    window.clearInterval(watch);
+    for (const t of stream.getTracks()) t.stop();
+    void ctx.close().catch(() => undefined);
+    if (cancelled) return;
+    const said = spoke && performance.now() - started >= 400 && chunks.length > 0;
+    audio(said ? new Blob(chunks, { type: recorder.mimeType || type || "audio/webm" }) : null);
+  };
+  return {
+    stop,
+    cancel: () => {
+      cancelled = true;
+      stop();
+    },
+    ear,
+  };
+}
+
+export type VoicePhase = "idle" | "listening" | "hearing";
+export type Voice = { phase: VoicePhase; hint: string; ear: AnalyserNode | null; toggle: () => void };
+
+/**
+ * Search by voice (owner, 10 Dec 2026), the way Velocity does it: a tap records, the take ends when the shopper goes
+ * quiet (or taps again), and the store turns it into words with Groq's Whisper; onDone has the sentence. Without
+ * Groq, or where a browser cannot record, the browser's own listening fills the field as words are heard (onText).
+ * `hint` is what the field's placeholder should say meanwhile, else "". Where neither works (a page opened over
+ * plain http), the tap opens the keyboard on `field` and points to the keyboard's own mic, which every phone has.
+ */
+type VoiceProps = { field: RefObject<HTMLInputElement | null>; onText: (text: string) => void; onDone: (text: string) => void };
+export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
+  const [phase, setPhase] = useState<VoicePhase>("idle");
+  const [hint, setHint] = useState("");
+  const [ear, setEar] = useState<AnalyserNode | null>(null);
+  const rec = useRef<Recognition | null>(null);
+  const take = useRef<Take | null>(null);
+  const asking = useRef<AbortController | null>(null);
+  // Between the tap and the microphone opening, so a second tap does not open two.
+  const opening = useRef(false);
+  const server = useRef(false);
+  const gone = useRef(false);
+  // The latest handlers, so words heard after a re-render reach the field as it is now.
+  const said = useRef({ onText, onDone });
+  useEffect(() => {
+    said.current = { onText, onDone };
+  });
+  useEffect(() => {
+    gone.current = false;
+    if (canRecord()) void voiceReady().then((on) => (server.current = on));
+    // Leaving the page stops the microphone and forgets a recording on its way.
+    return () => {
+      gone.current = true;
+      rec.current?.abort();
+      take.current?.cancel();
+      asking.current?.abort();
+    };
+  }, []);
+
+  const hear = async (audio: Blob) => {
+    setPhase("hearing");
+    const ask = new AbortController();
+    asking.current = ask;
+    const form = new FormData();
+    form.append("audio", audio, "voice");
+    try {
+      const res = await fetch(VOICE_API, { method: "POST", body: form, signal: ask.signal });
+      const out = (await res.json().catch(() => null)) as { text?: unknown; error?: { code?: unknown } } | null;
+      const text = typeof out?.text === "string" ? cleanHeard(out.text) : "";
+      if (res.ok && text) said.current.onDone(text);
+      else {
+        // Groq's key was taken away: the browser listens from the next tap.
+        if (out?.error?.code === "VOICE_OFF") {
+          server.current = false;
+          serverReady = Promise.resolve(false);
+        }
+        setHint(res.ok ? NOTHING_HEARD : NOT_NOW);
+      }
+    } catch {
+      if (!ask.signal.aborted) setHint(NOT_NOW);
+    } finally {
+      if (!ask.signal.aborted) {
+        asking.current = null;
+        setPhase("idle");
+      }
+    }
+  };
+
+  const listenInBrowser = () => {
+    const Rec = recognitionClass();
+    if (!Rec) {
+      // Inside the tap, so a phone opens its keyboard.
+      field.current?.focus();
+      setHint(KEYBOARD_MIC);
+      return;
+    }
+    const r = new Rec();
+    // English as the store's shoppers speak it.
+    r.lang = "en-IN";
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    r.onresult = (e) => {
+      let text = "";
+      let final = false;
+      for (let i = 0; i < e.results.length; i++) {
+        text += e.results[i][0].transcript;
+        final = e.results[i].isFinal;
+      }
+      text = text.trim();
+      if (!text) return;
+      if (final) said.current.onDone(text);
+      else said.current.onText(text);
+    };
+    r.onerror = (e) => setHint(e.error === "not-allowed" || e.error === "service-not-allowed" ? MIC_BLOCKED : e.error === "no-speech" ? NOTHING_HEARD : "");
+    r.onend = () => {
+      rec.current = null;
+      setPhase("idle");
+    };
+    setHint("");
+    try {
+      r.start();
+      rec.current = r;
+      setPhase("listening");
+    } catch {
+      // Already listening in another tab or the browser refused at once: the field stays as it was.
+    }
+  };
+
+  const record = async () => {
+    // Made and woken inside the tap: a phone keeps audio asleep unless a touch started it.
+    const ctx = new AudioContext();
+    void ctx.resume().catch(() => undefined);
+    opening.current = true;
+    setHint("");
+    try {
+      const t = await openTake(ctx, (audio) => {
+        take.current = null;
+        setEar(null);
+        if (audio) void hear(audio);
+        else {
+          setPhase("idle");
+          setHint(NOTHING_HEARD);
+        }
+      });
+      if (gone.current) return t.cancel();
+      take.current = t;
+      setEar(t.ear);
+      setPhase("listening");
+    } catch (e) {
+      void ctx.close().catch(() => undefined);
+      if (gone.current) return;
+      // Refused: say so. Anything else (no mic found, a browser that cannot record): the browser's own listening from
+      // the next tap, which a phone allows only inside a tap, and this one is long over.
+      if (e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError")) setHint(MIC_BLOCKED);
+      else {
+        server.current = false;
+        setHint(NOT_NOW);
+      }
+    } finally {
+      opening.current = false;
+    }
+  };
+
+  const toggle = () => {
+    if (take.current) return take.current.stop();
+    if (rec.current) return rec.current.stop();
+    if (opening.current || asking.current) return;
+    if (server.current && canRecord()) void record();
+    else listenInBrowser();
+  };
+
+  const shown = phase === "listening" ? LISTENING : phase === "hearing" ? HEARING : hint;
+  return { phase, hint: shown, ear, toggle };
+}
+
+/** The mic at the end of a search field; while it listens a ring of bars moves with the shopper's voice. */
+export function MicButton({ voice }: { voice: Voice }) {
+  const on = voice.phase !== "idle";
+  return (
+    <>
+      <button
+        type="button"
+        onClick={voice.toggle}
+        aria-label={voice.phase === "hearing" ? "Finding the words" : on ? "Stop listening" : "Search by voice"}
+        aria-pressed={on}
+        aria-busy={voice.phase === "hearing"}
+        className={cn(
+          "relative grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-[color,transform] duration-200 ease-snap hover:text-foreground active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring",
+          on && "text-foreground",
+        )}
+      >
+        <AnimatePresence>{on ? <VoiceRing key="ring" phase={voice.phase} ear={voice.ear} /> : null}</AnimatePresence>
+        <Mic aria-hidden strokeWidth={1.5} className={cn("size-5 transition-transform duration-200 ease-snap", on && "scale-75")} />
+      </button>
+      {/* Said aloud too, beside the button so its own name stays short: that it listens, or why it could not. */}
+      <span role="status" className="sr-only">
+        {voice.hint}
+      </span>
+    </>
+  );
+}
