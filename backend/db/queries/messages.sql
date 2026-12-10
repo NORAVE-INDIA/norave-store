@@ -74,7 +74,7 @@ RETURNING s.id, s.email_id, s.customer_id;
 SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.subject, e.body, e.button_label,
        e.button_path, e.code, e.image_key, e.image_alt, (e.called_off_at IS NOT NULL)::boolean AS called_off,
        coalesce(c.email::text, '')::text AS email, coalesce(c.full_name, '')::text AS full_name,
-       (c.anonymised_at IS NOT NULL)::boolean AS anonymised, c.offers_ok,
+       (c.anonymised_at IS NOT NULL)::boolean AS anonymised, c.offers_ok, c.reviews_ok,
        (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS batches_ok,
        EXISTS (SELECT 1 FROM commerce.list_joins j WHERE j.customer_id = c.id AND j.list_kind = e.list_kind
                AND j.list_id = e.list_id AND (c.contact_ok OR j.told_ok))::boolean AS list_ok,

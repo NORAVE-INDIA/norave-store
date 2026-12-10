@@ -54,6 +54,27 @@ func (q *Queries) AddReturnPhoto(ctx context.Context, arg AddReturnPhotoParams) 
 	return err
 }
 
+const approveReturn = `-- name: ApproveReturn :one
+UPDATE commerce.return_requests
+SET state = 'approved', decided_by = $1::text, decided_at = now(), updated_at = now()
+WHERE order_id = $2::uuid AND number = $3::text AND state = 'asked'
+RETURNING id
+`
+
+type ApproveReturnParams struct {
+	Actor   string      `json:"actor"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control approves a waiting request (5b2): the pickup is booked next (5b3).
+func (q *Queries) ApproveReturn(ctx context.Context, arg ApproveReturnParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, approveReturn, arg.Actor, arg.OrderID, arg.Number)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const askReturn = `-- name: AskReturn :one
 INSERT INTO commerce.return_requests (order_id, exchange_order_id)
 VALUES ($1::uuid, CASE WHEN $2::boolean THEN uuidv7() END)
@@ -78,6 +99,44 @@ func (q *Queries) AskReturn(ctx context.Context, arg AskReturnParams) (AskReturn
 	return i, err
 }
 
+const bookReturnPickup = `-- name: BookReturnPickup :one
+UPDATE commerce.return_requests
+SET state = 'pickup_booked', pickup_courier = $1::text, pickup_awb = coalesce(pickup_awb, $2::text),
+    pickup_on = coalesce($3::date, pickup_on), pickup_booked_at = coalesce(pickup_booked_at, now()), updated_at = now()
+WHERE order_id = $4::uuid AND number = $5::text
+  AND (state = 'approved' OR (state = 'pickup_booked' AND lower(pickup_awb) = lower($2::text)))
+RETURNING id, (pickup_booked_at = now())::boolean AS first
+`
+
+type BookReturnPickupParams struct {
+	Courier  string      `json:"courier"`
+	Awb      string      `json:"awb"`
+	PickupOn pgtype.Date `json:"pickup_on"`
+	OrderID  pgtype.UUID `json:"order_id"`
+	Number   string      `json:"number"`
+}
+
+type BookReturnPickupRow struct {
+	ID    pgtype.UUID `json:"id"`
+	First bool        `json:"first"`
+}
+
+// Mission Control booked the pickup of an approved request (5b3). Sent again with the same tracking number (a retry,
+// or a new pickup day after Ask for the pickup again) it only takes the newer day; first is true the first time, when
+// the shopper is emailed.
+func (q *Queries) BookReturnPickup(ctx context.Context, arg BookReturnPickupParams) (BookReturnPickupRow, error) {
+	row := q.db.QueryRow(ctx, bookReturnPickup,
+		arg.Courier,
+		arg.Awb,
+		arg.PickupOn,
+		arg.OrderID,
+		arg.Number,
+	)
+	var i BookReturnPickupRow
+	err := row.Scan(&i.ID, &i.First)
+	return i, err
+}
+
 const callOffReturn = `-- name: CallOffReturn :one
 UPDATE commerce.return_requests SET state = 'called_off', closed_at = now(), updated_at = now()
 WHERE order_id = $1::uuid AND number = $2::text AND state IN ('asked', 'approved')
@@ -95,6 +154,20 @@ func (q *Queries) CallOffReturn(ctx context.Context, arg CallOffReturnParams) (p
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const exchangeOrderID = `-- name: ExchangeOrderID :one
+UPDATE commerce.return_requests SET exchange_order_id = coalesce(exchange_order_id, uuidv7())
+WHERE id = $1::uuid
+RETURNING exchange_order_id::uuid
+`
+
+// The id the exchange order takes: the one its sizes are held under, or a new one when no piece changed size.
+func (q *Queries) ExchangeOrderID(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, exchangeOrderID, id)
+	var exchange_order_id pgtype.UUID
+	err := row.Scan(&exchange_order_id)
+	return exchange_order_id, err
 }
 
 const exchangeSizes = `-- name: ExchangeSizes :many
@@ -150,8 +223,208 @@ func (q *Queries) HoldReturnSizes(ctx context.Context, requestID pgtype.UUID) (i
 	return held, err
 }
 
+const insertExchangeLine = `-- name: InsertExchangeLine :exec
+INSERT INTO commerce.order_lines (order_id, variant_id, reservation_id, product_name, sku, size, colour, image_key,
+    unit_price_paise, quantity, line_total_paise, discount_paise, sent_back)
+VALUES ($1::uuid, $2::uuid, $3::uuid, $4::text,
+    $5::text, $6::text, $7::text, $8::text, $9::bigint,
+    $10::integer, $11::bigint, $12::bigint, $13::boolean)
+`
+
+type InsertExchangeLineParams struct {
+	OrderID        pgtype.UUID `json:"order_id"`
+	VariantID      pgtype.UUID `json:"variant_id"`
+	ReservationID  pgtype.UUID `json:"reservation_id"`
+	ProductName    string      `json:"product_name"`
+	Sku            string      `json:"sku"`
+	Size           string      `json:"size"`
+	Colour         string      `json:"colour"`
+	ImageKey       *string     `json:"image_key"`
+	UnitPricePaise int64       `json:"unit_price_paise"`
+	Quantity       int32       `json:"quantity"`
+	LineTotalPaise int64       `json:"line_total_paise"`
+	DiscountPaise  int64       `json:"discount_paise"`
+	SentBack       bool        `json:"sent_back"`
+}
+
+func (q *Queries) InsertExchangeLine(ctx context.Context, arg InsertExchangeLineParams) error {
+	_, err := q.db.Exec(ctx, insertExchangeLine,
+		arg.OrderID,
+		arg.VariantID,
+		arg.ReservationID,
+		arg.ProductName,
+		arg.Sku,
+		arg.Size,
+		arg.Colour,
+		arg.ImageKey,
+		arg.UnitPricePaise,
+		arg.Quantity,
+		arg.LineTotalPaise,
+		arg.DiscountPaise,
+		arg.SentBack,
+	)
+	return err
+}
+
+const insertExchangeOrder = `-- name: InsertExchangeOrder :one
+INSERT INTO commerce.orders (id, customer_id, email, subtotal_paise, shipping_paise, discount_paise, total_paise,
+    ship_name, ship_phone, ship_line1, ship_line2, ship_landmark, ship_city, ship_state_code, ship_pincode, ship_note,
+    gstin, is_test)
+SELECT $1::uuid, o.customer_id, o.email, $2::bigint, 0, $2::bigint, 0,
+       o.ship_name, o.ship_phone, o.ship_line1, o.ship_line2, o.ship_landmark, o.ship_city, o.ship_state_code, o.ship_pincode, o.ship_note,
+       o.gstin, o.is_test
+FROM commerce.orders o WHERE o.id = $3::uuid
+RETURNING number
+`
+
+type InsertExchangeOrderParams struct {
+	ID            pgtype.UUID `json:"id"`
+	SubtotalPaise int64       `json:"subtotal_paise"`
+	FirstOrderID  pgtype.UUID `json:"first_order_id"`
+}
+
+// The exchange order (5b5), under the id its sizes are held for: the first order's shopper and address, nothing to pay
+// (the returned piece paid for it), so its saving is the whole of its pieces.
+func (q *Queries) InsertExchangeOrder(ctx context.Context, arg InsertExchangeOrderParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertExchangeOrder, arg.ID, arg.SubtotalPaise, arg.FirstOrderID)
+	var number string
+	err := row.Scan(&number)
+	return number, err
+}
+
+const insertReturnRefund = `-- name: InsertReturnRefund :one
+INSERT INTO commerce.refunds (order_id, payment_id, amount_paise, reason, actor, return_id)
+VALUES ($1::uuid, $2::uuid, $3::bigint, $4::text,
+    $5::text, $6::uuid)
+RETURNING id
+`
+
+type InsertReturnRefundParams struct {
+	OrderID     pgtype.UUID `json:"order_id"`
+	PaymentID   pgtype.UUID `json:"payment_id"`
+	AmountPaise int64       `json:"amount_paise"`
+	Reason      string      `json:"reason"`
+	Actor       string      `json:"actor"`
+	ReturnID    pgtype.UUID `json:"return_id"`
+}
+
+func (q *Queries) InsertReturnRefund(ctx context.Context, arg InsertReturnRefundParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertReturnRefund,
+		arg.OrderID,
+		arg.PaymentID,
+		arg.AmountPaise,
+		arg.Reason,
+		arg.Actor,
+		arg.ReturnID,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const isExchangeOrder = `-- name: IsExchangeOrder :one
+SELECT EXISTS (SELECT 1 FROM commerce.return_requests WHERE exchange_order_id = $1::uuid)::boolean AS exchange
+`
+
+// An exchange order (5b5) was paid by the returned piece: the shopper cannot ask to cancel it for a refund.
+func (q *Queries) IsExchangeOrder(ctx context.Context, orderID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isExchangeOrder, orderID)
+	var exchange bool
+	err := row.Scan(&exchange)
+	return exchange, err
+}
+
+const lockPayment = `-- name: LockPayment :one
+SELECT amount_paise FROM commerce.payments WHERE id = $1::uuid FOR UPDATE
+`
+
+func (q *Queries) LockPayment(ctx context.Context, id pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, lockPayment, id)
+	var amount_paise int64
+	err := row.Scan(&amount_paise)
+	return amount_paise, err
+}
+
+const lockReturnToSettle = `-- name: LockReturnToSettle :one
+SELECT rr.id, rr.state, rr.exchange_order_id, rr.closed_at, o.number AS order_number
+FROM commerce.return_requests rr
+JOIN commerce.orders o ON o.id = rr.order_id
+WHERE rr.order_id = $1::uuid AND rr.number = $2::text
+FOR UPDATE OF rr
+`
+
+type LockReturnToSettleParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+type LockReturnToSettleRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	State           string             `json:"state"`
+	ExchangeOrderID pgtype.UUID        `json:"exchange_order_id"`
+	ClosedAt        pgtype.Timestamptz `json:"closed_at"`
+	OrderNumber     string             `json:"order_number"`
+}
+
+// The request Mission Control settles (5b5), locked for the save, with its order's number.
+func (q *Queries) LockReturnToSettle(ctx context.Context, arg LockReturnToSettleParams) (LockReturnToSettleRow, error) {
+	row := q.db.QueryRow(ctx, lockReturnToSettle, arg.OrderID, arg.Number)
+	var i LockReturnToSettleRow
+	err := row.Scan(
+		&i.ID,
+		&i.State,
+		&i.ExchangeOrderID,
+		&i.ClosedAt,
+		&i.OrderNumber,
+	)
+	return i, err
+}
+
+const markReturnArrived = `-- name: MarkReturnArrived :one
+UPDATE commerce.return_requests
+SET state = 'arrived', updated_at = now()
+WHERE order_id = $1::uuid AND number = $2::text
+  AND state IN ('approved', 'pickup_booked', 'on_its_way', 'arrived')
+RETURNING id
+`
+
+type MarkReturnArrivedParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control checked a piece of the request in (5b4), so it is with us whatever the courier says. Already
+// arrived stays arrived, so checking a second piece is fine.
+func (q *Queries) MarkReturnArrived(ctx context.Context, arg MarkReturnArrivedParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, markReturnArrived, arg.OrderID, arg.Number)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const markReturnPickupChecked = `-- name: MarkReturnPickupChecked :exec
+UPDATE commerce.return_requests SET pickup_checked_at = now() WHERE id = $1::uuid
+`
+
+// A return pickup Shiprocket does not know (booked by hand): checked, so it never holds the others up.
+func (q *Queries) MarkReturnPickupChecked(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, markReturnPickupChecked, id)
+	return err
+}
+
+const orderNumberOf = `-- name: OrderNumberOf :one
+SELECT number FROM commerce.orders WHERE id = $1::uuid
+`
+
+func (q *Queries) OrderNumberOf(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, orderNumberOf, id)
+	var number string
+	err := row.Scan(&number)
+	return number, err
+}
+
 const orderReturnLines = `-- name: OrderReturnLines :many
-SELECT rl.request_id, ol.product_name, ol.size, rl.quantity, rl.reason, rl.new_size
+SELECT rl.request_id, ol.product_name, ol.size, rl.quantity, rl.reason, rl.new_size, rl.outcome, rl.refund_paise
 FROM commerce.return_lines rl
 JOIN commerce.return_requests rr ON rr.id = rl.request_id
 JOIN commerce.order_lines ol ON ol.id = rl.order_line_id
@@ -166,6 +439,8 @@ type OrderReturnLinesRow struct {
 	Quantity    int32       `json:"quantity"`
 	Reason      string      `json:"reason"`
 	NewSize     string      `json:"new_size"`
+	Outcome     string      `json:"outcome"`
+	RefundPaise int64       `json:"refund_paise"`
 }
 
 func (q *Queries) OrderReturnLines(ctx context.Context, orderID pgtype.UUID) ([]OrderReturnLinesRow, error) {
@@ -184,6 +459,8 @@ func (q *Queries) OrderReturnLines(ctx context.Context, orderID pgtype.UUID) ([]
 			&i.Quantity,
 			&i.Reason,
 			&i.NewSize,
+			&i.Outcome,
+			&i.RefundPaise,
 		); err != nil {
 			return nil, err
 		}
@@ -196,24 +473,34 @@ func (q *Queries) OrderReturnLines(ctx context.Context, orderID pgtype.UUID) ([]
 }
 
 const orderReturns = `-- name: OrderReturns :many
-SELECT rr.id, rr.number, rr.state, rr.refuse_reason, rr.asked_at, rr.closed_at,
-       (SELECT count(*) FROM commerce.return_photos p WHERE p.request_id = rr.id)::integer AS photos
+SELECT rr.id, rr.number, rr.state, rr.refuse_reason, rr.asked_at, rr.closed_at, rr.pickup_courier, rr.pickup_awb, rr.pickup_on,
+       (SELECT count(*) FROM commerce.return_photos p WHERE p.request_id = rr.id)::integer AS photos,
+       rr.send_back_reason, coalesce(xo.number, '')::text AS exchange_number,
+       coalesce((SELECT f.status FROM commerce.refunds f WHERE f.return_id = rr.id ORDER BY f.created_at DESC LIMIT 1), '')::text AS refund
 FROM commerce.return_requests rr
+LEFT JOIN commerce.orders xo ON xo.id = rr.exchange_order_id
 WHERE rr.order_id = $1::uuid
 ORDER BY rr.asked_at DESC
 `
 
 type OrderReturnsRow struct {
-	ID           pgtype.UUID        `json:"id"`
-	Number       string             `json:"number"`
-	State        string             `json:"state"`
-	RefuseReason string             `json:"refuse_reason"`
-	AskedAt      pgtype.Timestamptz `json:"asked_at"`
-	ClosedAt     pgtype.Timestamptz `json:"closed_at"`
-	Photos       int32              `json:"photos"`
+	ID             pgtype.UUID        `json:"id"`
+	Number         string             `json:"number"`
+	State          string             `json:"state"`
+	RefuseReason   string             `json:"refuse_reason"`
+	AskedAt        pgtype.Timestamptz `json:"asked_at"`
+	ClosedAt       pgtype.Timestamptz `json:"closed_at"`
+	PickupCourier  string             `json:"pickup_courier"`
+	PickupAwb      *string            `json:"pickup_awb"`
+	PickupOn       pgtype.Date        `json:"pickup_on"`
+	Photos         int32              `json:"photos"`
+	SendBackReason string             `json:"send_back_reason"`
+	ExchangeNumber string             `json:"exchange_number"`
+	Refund         string             `json:"refund"`
 }
 
 // The requests of one order, the newest first, with how many photos came with each.
+// Once settled (5b5): why a piece was sent back, the exchange order's number and the refund's step.
 func (q *Queries) OrderReturns(ctx context.Context, orderID pgtype.UUID) ([]OrderReturnsRow, error) {
 	rows, err := q.db.Query(ctx, orderReturns, orderID)
 	if err != nil {
@@ -230,7 +517,13 @@ func (q *Queries) OrderReturns(ctx context.Context, orderID pgtype.UUID) ([]Orde
 			&i.RefuseReason,
 			&i.AskedAt,
 			&i.ClosedAt,
+			&i.PickupCourier,
+			&i.PickupAwb,
+			&i.PickupOn,
 			&i.Photos,
+			&i.SendBackReason,
+			&i.ExchangeNumber,
+			&i.Refund,
 		); err != nil {
 			return nil, err
 		}
@@ -242,6 +535,89 @@ func (q *Queries) OrderReturns(ctx context.Context, orderID pgtype.UUID) ([]Orde
 	return items, nil
 }
 
+const payExchangeOrder = `-- name: PayExchangeOrder :one
+SELECT commerce.transition_order($1::uuid, 'paid', 'store', $2::text)::integer AS version
+`
+
+type PayExchangeOrderParams struct {
+	OrderID pgtype.UUID `json:"order_id"`
+	Note    string      `json:"note"`
+}
+
+// Nothing to pay: the store moves it to paid at once, which takes the held sizes out of stock.
+func (q *Queries) PayExchangeOrder(ctx context.Context, arg PayExchangeOrderParams) (int32, error) {
+	row := q.db.QueryRow(ctx, payExchangeOrder, arg.OrderID, arg.Note)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}
+
+const refundedBefore = `-- name: RefundedBefore :one
+SELECT coalesce(sum(rl.refund_paise), 0)::bigint AS paise, coalesce(sum(rl.quantity) FILTER (WHERE rl.outcome = 'refund'), 0)::integer AS pieces
+FROM commerce.return_lines rl
+WHERE rl.order_line_id = $1::uuid AND rl.request_id <> $2::uuid
+`
+
+type RefundedBeforeParams struct {
+	OrderLineID pgtype.UUID `json:"order_line_id"`
+	RequestID   pgtype.UUID `json:"request_id"`
+}
+
+type RefundedBeforeRow struct {
+	Paise  int64 `json:"paise"`
+	Pieces int32 `json:"pieces"`
+}
+
+// What earlier settled requests already refunded of one order line (the refund of the last pieces takes what is left).
+func (q *Queries) RefundedBefore(ctx context.Context, arg RefundedBeforeParams) (RefundedBeforeRow, error) {
+	row := q.db.QueryRow(ctx, refundedBefore, arg.OrderLineID, arg.RequestID)
+	var i RefundedBeforeRow
+	err := row.Scan(&i.Paise, &i.Pieces)
+	return i, err
+}
+
+const refundedOfPayment = `-- name: RefundedOfPayment :one
+SELECT coalesce(sum(amount_paise), 0)::bigint AS paise FROM commerce.refunds
+WHERE payment_id = $1::uuid AND status IN ('pending', 'processed')
+`
+
+// Everything refunded or on its way back on one payment: a new refund never takes it past what was paid.
+func (q *Queries) RefundedOfPayment(ctx context.Context, paymentID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, refundedOfPayment, paymentID)
+	var paise int64
+	err := row.Scan(&paise)
+	return paise, err
+}
+
+const refuseReturn = `-- name: RefuseReturn :one
+UPDATE commerce.return_requests
+SET state = 'refused', refuse_reason = $1::text, decided_by = $2::text, decided_at = now(),
+    updated_at = now(), closed_at = now()
+WHERE order_id = $3::uuid AND number = $4::text AND state IN ('asked', 'approved')
+RETURNING id
+`
+
+type RefuseReturnParams struct {
+	Reason  string      `json:"reason"`
+	Actor   string      `json:"actor"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+}
+
+// Mission Control refuses a request that waits or is approved with no pickup booked yet, with words the shopper
+// reads; the caller lets the held sizes go in the same transaction.
+func (q *Queries) RefuseReturn(ctx context.Context, arg RefuseReturnParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, refuseReturn,
+		arg.Reason,
+		arg.Actor,
+		arg.OrderID,
+		arg.Number,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const releaseReturnSizes = `-- name: ReleaseReturnSizes :one
 SELECT commerce.release_return_sizes($1::uuid)::integer AS released
 `
@@ -251,6 +627,44 @@ func (q *Queries) ReleaseReturnSizes(ctx context.Context, requestID pgtype.UUID)
 	var released int32
 	err := row.Scan(&released)
 	return released, err
+}
+
+const releaseSettledHold = `-- name: ReleaseSettledHold :one
+SELECT commerce.release_settled_hold($1::uuid)::boolean AS released
+`
+
+// A held size not sent (the piece was refunded or sent back instead) goes back on sale.
+func (q *Queries) ReleaseSettledHold(ctx context.Context, lineID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, releaseSettledHold, lineID)
+	var released bool
+	err := row.Scan(&released)
+	return released, err
+}
+
+const returnByPickupAWB = `-- name: ReturnByPickupAWB :one
+SELECT id, order_id, number, state FROM commerce.return_requests
+WHERE lower(pickup_awb) = lower($1::text) AND state IN ('pickup_booked', 'on_its_way', 'arrived')
+ORDER BY pickup_booked_at DESC LIMIT 1
+`
+
+type ReturnByPickupAWBRow struct {
+	ID      pgtype.UUID `json:"id"`
+	OrderID pgtype.UUID `json:"order_id"`
+	Number  string      `json:"number"`
+	State   string      `json:"state"`
+}
+
+// The return pickup a tracking number belongs to, while it is on its way to us.
+func (q *Queries) ReturnByPickupAWB(ctx context.Context, awb string) (ReturnByPickupAWBRow, error) {
+	row := q.db.QueryRow(ctx, returnByPickupAWB, awb)
+	var i ReturnByPickupAWBRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.Number,
+		&i.State,
+	)
+	return i, err
 }
 
 const returnForMail = `-- name: ReturnForMail :one
@@ -265,13 +679,161 @@ func (q *Queries) ReturnForMail(ctx context.Context, orderID pgtype.UUID) (strin
 	return number, err
 }
 
+const returnLinesToSettle = `-- name: ReturnLinesToSettle :many
+SELECT rl.id, rl.order_line_id, rl.quantity, rl.reason, rl.new_variant_id, rl.new_size, rl.hold_id, rl.outcome, rl.refund_paise,
+       ol.variant_id, ol.product_name, ol.sku, ol.size, ol.colour, ol.image_key, ol.unit_price_paise, ol.quantity AS bought,
+       ol.line_total_paise, ol.discount_paise,
+       coalesce(nv.sku, '')::text AS new_sku
+FROM commerce.return_lines rl
+JOIN commerce.order_lines ol ON ol.id = rl.order_line_id
+LEFT JOIN catalog_public.variants_v1 nv ON nv.id = rl.new_variant_id
+WHERE rl.request_id = $1::uuid
+ORDER BY rl.id
+`
+
+type ReturnLinesToSettleRow struct {
+	ID             pgtype.UUID `json:"id"`
+	OrderLineID    pgtype.UUID `json:"order_line_id"`
+	Quantity       int32       `json:"quantity"`
+	Reason         string      `json:"reason"`
+	NewVariantID   pgtype.UUID `json:"new_variant_id"`
+	NewSize        string      `json:"new_size"`
+	HoldID         pgtype.UUID `json:"hold_id"`
+	Outcome        string      `json:"outcome"`
+	RefundPaise    int64       `json:"refund_paise"`
+	VariantID      pgtype.UUID `json:"variant_id"`
+	ProductName    string      `json:"product_name"`
+	Sku            string      `json:"sku"`
+	Size           string      `json:"size"`
+	Colour         string      `json:"colour"`
+	ImageKey       *string     `json:"image_key"`
+	UnitPricePaise int64       `json:"unit_price_paise"`
+	Bought         int32       `json:"bought"`
+	LineTotalPaise int64       `json:"line_total_paise"`
+	DiscountPaise  int64       `json:"discount_paise"`
+	NewSku         string      `json:"new_sku"`
+}
+
+// Each piece of a request with what was bought: its price, its code's saving and how many, and the size asked for.
+func (q *Queries) ReturnLinesToSettle(ctx context.Context, requestID pgtype.UUID) ([]ReturnLinesToSettleRow, error) {
+	rows, err := q.db.Query(ctx, returnLinesToSettle, requestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReturnLinesToSettleRow{}
+	for rows.Next() {
+		var i ReturnLinesToSettleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderLineID,
+			&i.Quantity,
+			&i.Reason,
+			&i.NewVariantID,
+			&i.NewSize,
+			&i.HoldID,
+			&i.Outcome,
+			&i.RefundPaise,
+			&i.VariantID,
+			&i.ProductName,
+			&i.Sku,
+			&i.Size,
+			&i.Colour,
+			&i.ImageKey,
+			&i.UnitPricePaise,
+			&i.Bought,
+			&i.LineTotalPaise,
+			&i.DiscountPaise,
+			&i.NewSku,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const returnPickupsToCheck = `-- name: ReturnPickupsToCheck :many
+SELECT id, pickup_awb::text AS awb FROM commerce.return_requests
+WHERE state IN ('pickup_booked', 'on_its_way') AND pickup_awb IS NOT NULL
+  AND coalesce(pickup_checked_at, pickup_booked_at) < $1::timestamptz
+ORDER BY coalesce(pickup_checked_at, pickup_booked_at)
+LIMIT 50
+`
+
+type ReturnPickupsToCheckRow struct {
+	ID  pgtype.UUID `json:"id"`
+	Awb string      `json:"awb"`
+}
+
+// Return pickups on their way with no news since sqlc.arg(before): the hourly safety net asks Shiprocket, 50 at most.
+func (q *Queries) ReturnPickupsToCheck(ctx context.Context, before pgtype.Timestamptz) ([]ReturnPickupsToCheckRow, error) {
+	rows, err := q.db.Query(ctx, returnPickupsToCheck, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReturnPickupsToCheckRow{}
+	for rows.Next() {
+		var i ReturnPickupsToCheckRow
+		if err := rows.Scan(&i.ID, &i.Awb); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const returnRefund = `-- name: ReturnRefund :one
+SELECT f.id, f.status, f.provider_refund_id, f.amount_paise, p.id AS payment_id, p.engine, p.mode,
+       coalesce(p.provider_payment_id, '')::text AS provider_payment_id
+FROM commerce.refunds f JOIN commerce.payments p ON p.id = f.payment_id
+WHERE f.return_id = $1::uuid AND f.status IN ('pending', 'processed')
+`
+
+type ReturnRefundRow struct {
+	ID                pgtype.UUID `json:"id"`
+	Status            string      `json:"status"`
+	ProviderRefundID  *string     `json:"provider_refund_id"`
+	AmountPaise       int64       `json:"amount_paise"`
+	PaymentID         pgtype.UUID `json:"payment_id"`
+	Engine            string      `json:"engine"`
+	Mode              string      `json:"mode"`
+	ProviderPaymentID string      `json:"provider_payment_id"`
+}
+
+// A settled request's refund, to finish one that did not reach the engine.
+func (q *Queries) ReturnRefund(ctx context.Context, returnID pgtype.UUID) (ReturnRefundRow, error) {
+	row := q.db.QueryRow(ctx, returnRefund, returnID)
+	var i ReturnRefundRow
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.ProviderRefundID,
+		&i.AmountPaise,
+		&i.PaymentID,
+		&i.Engine,
+		&i.Mode,
+		&i.ProviderPaymentID,
+	)
+	return i, err
+}
+
 const returnWindowOpen = `-- name: ReturnWindowOpen :one
 SELECT EXISTS (SELECT 1 FROM commerce.orders o
                 WHERE o.id = $1::uuid AND o.status = 'delivered' AND o.delivered_at IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM commerce.return_requests x WHERE x.exchange_order_id = o.id)
                   AND now() < (((o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date + 8)::timestamp AT TIME ZONE 'Asia/Kolkata'))::boolean AS open
 `
 
-// Whether the order takes a request now: delivered, and before the eighth day after delivery begins, IST.
+// Whether the order takes a request now: delivered, and before the eighth day after delivery begins, IST. An
+// exchange order (5b5) takes none: its piece was exchanged once already, and nothing was paid for it.
 func (q *Queries) ReturnWindowOpen(ctx context.Context, orderID pgtype.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, returnWindowOpen, orderID)
 	var open bool
@@ -282,8 +844,7 @@ func (q *Queries) ReturnWindowOpen(ctx context.Context, orderID pgtype.UUID) (bo
 const returnableLines = `-- name: ReturnableLines :many
 
 SELECT ol.id, ol.variant_id, ol.quantity, ol.size,
-       EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
-                WHERE rl.order_line_id = ol.id AND rr.state NOT IN ('refused', 'called_off'))::boolean AS in_return
+       commerce.line_went_back(ol.id)::boolean AS in_return
 FROM commerce.order_lines ol
 WHERE ol.order_id = $1::uuid
 `
@@ -323,4 +884,74 @@ func (q *Queries) ReturnableLines(ctx context.Context, orderID pgtype.UUID) ([]R
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveReturnTracking = `-- name: SaveReturnTracking :one
+UPDATE commerce.return_requests
+SET pickup_step = CASE WHEN $1::text <> '' AND (pickup_scan_at IS NULL OR $2::timestamptz IS NULL
+                                                            OR $2::timestamptz >= pickup_scan_at)
+                       THEN $1::text ELSE pickup_step END,
+    pickup_scan_at = greatest(pickup_scan_at, $2::timestamptz),
+    pickup_checked_at = now(),
+    state = CASE WHEN $1::text = 'delivered' AND state IN ('pickup_booked', 'on_its_way') THEN 'arrived'
+                 WHEN $1::text IN ('left_us', 'on_the_road', 'out_for_delivery') AND state = 'pickup_booked' THEN 'on_its_way'
+                 ELSE state END,
+    updated_at = now()
+WHERE id = $3::uuid
+RETURNING state
+`
+
+type SaveReturnTrackingParams struct {
+	Step   string             `json:"step"`
+	ScanAt pgtype.Timestamptz `json:"scan_at"`
+	ID     pgtype.UUID        `json:"id"`
+}
+
+// Shiprocket's news on a return pickup: its step moves only with a scan as new as the last one; picked up or on the
+// road moves the request to on_its_way, delivered to us to arrived. Other steps (a failed pickup) leave it be.
+func (q *Queries) SaveReturnTracking(ctx context.Context, arg SaveReturnTrackingParams) (string, error) {
+	row := q.db.QueryRow(ctx, saveReturnTracking, arg.Step, arg.ScanAt, arg.ID)
+	var state string
+	err := row.Scan(&state)
+	return state, err
+}
+
+const setReturnLineOutcome = `-- name: SetReturnLineOutcome :exec
+UPDATE commerce.return_lines SET outcome = $1::text, refund_paise = $2::bigint
+WHERE id = $3::uuid
+`
+
+type SetReturnLineOutcomeParams struct {
+	Outcome     string      `json:"outcome"`
+	RefundPaise int64       `json:"refund_paise"`
+	ID          pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) SetReturnLineOutcome(ctx context.Context, arg SetReturnLineOutcomeParams) error {
+	_, err := q.db.Exec(ctx, setReturnLineOutcome, arg.Outcome, arg.RefundPaise, arg.ID)
+	return err
+}
+
+const settleReturn = `-- name: SettleReturn :exec
+UPDATE commerce.return_requests
+SET state = $1::text, settled_by = $2::text, send_back_reason = $3::text,
+    closed_at = now(), updated_at = now()
+WHERE id = $4::uuid AND state = 'arrived'
+`
+
+type SettleReturnParams struct {
+	State          string      `json:"state"`
+	Actor          string      `json:"actor"`
+	SendBackReason string      `json:"send_back_reason"`
+	ID             pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) SettleReturn(ctx context.Context, arg SettleReturnParams) error {
+	_, err := q.db.Exec(ctx, settleReturn,
+		arg.State,
+		arg.Actor,
+		arg.SendBackReason,
+		arg.ID,
+	)
+	return err
 }

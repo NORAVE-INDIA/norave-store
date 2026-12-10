@@ -182,3 +182,30 @@ func TestSettingsSavedWithAnotherKeyCountAsNotSaved(t *testing.T) {
 		t.Fatalf("unreadable keys are no keys: %+v %v", rz, err)
 	}
 }
+
+// A refund sent again after its answer was lost is found by its receipt, so the money is never given back twice; a
+// failed one is not taken as made.
+func TestFindRefund(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/payments/pay_1/refunds" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"entity":"collection","count":3,"items":[
+			{"id":"rfnd_a","payment_id":"pay_1","amount":100,"status":"failed","receipt":"row-1"},
+			{"id":"rfnd_b","payment_id":"pay_1","amount":100,"status":"processed","receipt":"row-1"},
+			{"id":"rfnd_c","payment_id":"pay_1","amount":200,"status":"pending","receipt":"row-2"}]}`))
+	}))
+	defer srv.Close()
+	r := &Razorpay{KeyID: "rzp_test_1", KeySecret: "s", Base: srv.URL}
+	ctx := context.Background()
+	if f, ok, err := r.FindRefund(ctx, "pay_1", "row-1"); err != nil || !ok || f.ID != "rfnd_b" {
+		t.Fatalf("row-1: %+v %v %v", f, ok, err)
+	}
+	if _, ok, err := r.FindRefund(ctx, "pay_1", "row-3"); err != nil || ok {
+		t.Fatalf("row-3 was never sent: %v %v", ok, err)
+	}
+	if _, _, err := r.FindRefund(ctx, "pay_2", "row-1"); err == nil {
+		t.Fatal("an unknown payment answers an error")
+	}
+}

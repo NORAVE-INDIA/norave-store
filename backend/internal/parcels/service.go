@@ -170,13 +170,14 @@ func (s *Service) WebhookTokenOK(ctx context.Context, got string) bool {
 	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 
-// Apply saves one parcel's tracking: its step and expected day, and every scan once. A tracking number that is no
-// dispatched order of ours is skipped (false), never an error, so Shiprocket is always answered 200.
+// Apply saves one parcel's tracking: its step and expected day, and every scan once. A return pickup's number moves
+// its request instead (5b3). A tracking number that is neither is skipped (false), never an error, so Shiprocket is
+// always answered 200.
 func (s *Service) Apply(ctx context.Context, t Tracking) (bool, error) {
 	q := dbq.New(s.Pool)
 	o, err := q.OrderByAWB(ctx, t.AWB)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return s.applyReturn(ctx, q, t)
 	}
 	if err != nil {
 		return false, fmt.Errorf("find the order of a parcel: %w", err)
@@ -191,12 +192,7 @@ func (s *Service) Apply(ctx context.Context, t Tracking) (bool, error) {
 	if t.ExpectedBy != nil {
 		expected = pgtype.Timestamptz{Time: *t.ExpectedBy, Valid: true}
 	}
-	var latest pgtype.Timestamptz
-	for _, sc := range t.Scans {
-		if !latest.Valid || sc.At.After(latest.Time) {
-			latest = pgtype.Timestamptz{Time: sc.At, Valid: true}
-		}
-	}
+	latest := newestScan(t)
 	if err := qt.SaveParcel(ctx, dbq.SaveParcelParams{OrderID: o.ID, Awb: t.AWB, Step: StepOf(t.Status), ExpectedBy: expected, LatestScanAt: latest}); err != nil {
 		return false, fmt.Errorf("save the parcel: %w", err)
 	}
@@ -221,14 +217,53 @@ func (s *Service) Apply(ctx context.Context, t Tracking) (bool, error) {
 	return true, nil
 }
 
-// Sweep is the hourly safety net: it asks Shiprocket about parcels on the road with no news for 6 hours, so a lost
-// webhook never leaves a page stale. Not set up yet is not an error.
+// newestScan is the time of a parcel's newest scan, unset when it has none.
+func newestScan(t Tracking) pgtype.Timestamptz {
+	var latest pgtype.Timestamptz
+	for _, sc := range t.Scans {
+		if !latest.Valid || sc.At.After(latest.Time) {
+			latest = pgtype.Timestamptz{Time: sc.At, Valid: true}
+		}
+	}
+	return latest
+}
+
+// applyReturn moves a return pickup on with its newest scan: picked up is on its way, delivered to us is arrived.
+func (s *Service) applyReturn(ctx context.Context, q *dbq.Queries, t Tracking) (bool, error) {
+	r, err := q.ReturnByPickupAWB(ctx, t.AWB)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("find the return of a pickup: %w", err)
+	}
+	latest := newestScan(t)
+	state, err := q.SaveReturnTracking(ctx, dbq.SaveReturnTrackingParams{ID: r.ID, Step: StepOf(t.Status), ScanAt: latest})
+	if err != nil {
+		return false, fmt.Errorf("save a return pickup's news: %w", err)
+	}
+	slog.InfoContext(ctx, "Return pickup news saved", "return", r.Number, "step", StepOf(t.Status), "state", state)
+	if s.Changed != nil {
+		s.Changed(ctx, visits.FormatUUID(r.OrderID))
+	}
+	return true, nil
+}
+
+// Sweep is the hourly safety net: it asks Shiprocket about parcels on the road and return pickups (5b3) with no news
+// for 6 hours, so a lost webhook never leaves a page stale. Not set up yet is not an error.
 func (s *Service) Sweep(ctx context.Context, now time.Time) (int, error) {
-	rows, err := dbq.New(s.Pool).ParcelsToCheck(ctx, pgtype.Timestamptz{Time: now.Add(-6 * time.Hour), Valid: true})
+	before := pgtype.Timestamptz{Time: now.Add(-6 * time.Hour), Valid: true}
+	rows, err := dbq.New(s.Pool).ParcelsToCheck(ctx, before)
 	if err != nil {
 		return 0, fmt.Errorf("read parcels to check: %w", err)
 	}
-	if len(rows) == 0 {
+	pickups, err := dbq.New(s.Pool).ReturnPickupsToCheck(ctx, before)
+	if err != nil {
+		return 0, fmt.Errorf("read return pickups to check: %w", err)
+	}
+	// One Shiprocket call answers MaxAWBs numbers: pickups take the room parcels leave, the rest wait an hour.
+	pickups = pickups[:min(len(pickups), max(0, MaxAWBs-len(rows)))]
+	if len(rows)+len(pickups) == 0 {
 		return 0, nil
 	}
 	c, err := s.clientFor(ctx)
@@ -238,9 +273,12 @@ func (s *Service) Sweep(ctx context.Context, now time.Time) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	awbs := make([]string, 0, len(rows))
+	awbs := make([]string, 0, len(rows)+len(pickups))
 	for _, r := range rows {
 		awbs = append(awbs, r.Awb)
+	}
+	for _, p := range pickups {
+		awbs = append(awbs, p.Awb)
 	}
 	found, err := c.Track(ctx, awbs)
 	if err != nil {
@@ -257,6 +295,13 @@ func (s *Service) Sweep(ctx context.Context, now time.Time) (int, error) {
 		if !known[strings.ToLower(r.Awb)] {
 			if err := q.SaveParcel(ctx, dbq.SaveParcelParams{OrderID: r.ID, Awb: r.Awb}); err != nil {
 				return 0, fmt.Errorf("mark an unknown parcel checked: %w", err)
+			}
+		}
+	}
+	for _, p := range pickups {
+		if !known[strings.ToLower(p.Awb)] {
+			if err := q.MarkReturnPickupChecked(ctx, p.ID); err != nil {
+				return 0, fmt.Errorf("mark an unknown return pickup checked: %w", err)
 			}
 		}
 	}

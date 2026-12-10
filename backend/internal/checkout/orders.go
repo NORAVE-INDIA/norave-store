@@ -42,6 +42,17 @@ type Records interface {
 	// AskReturn and CallOffReturn are Return or exchange (returns.go).
 	AskReturn(ctx context.Context, orderID string, lines []returnLine, photos [][]byte) (number string, err error)
 	CallOffReturn(ctx context.Context, orderID, number string) error
+	// TeamReturn is Mission Control's approve or refuse (5b2).
+	TeamReturn(ctx context.Context, orderID, number, action, actor, reason string) error
+	// TeamReturnPickup is Mission Control's booked return pickup (5b3); true the first time.
+	TeamReturnPickup(ctx context.Context, orderID, number string, p ReturnPickup) (bool, error)
+	// SettleReturn settles a request that is back and checked (5b5), or answers what was settled before.
+	SettleReturn(ctx context.Context, orderID, number, actor string, lines []SettleLine, reason string) (settleRecord, error)
+	// WriteReview and RemoveReview are the buyer's review of a piece they kept (reviews.go, Phase 8).
+	WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body string, photos [][]byte, keepPhotos bool) error
+	RemoveReview(ctx context.Context, orderID, customerID, variant string) error
+	// TeamReview writes Mission Control's decision or reply on a review (8b) and answers the review's order.
+	TeamReview(ctx context.Context, reviewID string, t teamReview, actor string, seen time.Time) (string, error)
 }
 
 // ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order
@@ -302,6 +313,9 @@ type OrderLine struct {
 	// add up and Your account can list the codes the shopper used (7e3).
 	Code     string `json:"code,omitempty"`
 	Discount int64  `json:"discount_paise"`
+	// ExchangeOf is the first order's number when this is an exchange order (5b5): nothing was paid for it, and it
+	// can be neither cancelled nor returned here.
+	ExchangeOf string `json:"exchange_of,omitempty"`
 }
 
 // ListPiece is one piece of an order on Your orders, with the piece's main photo today.
@@ -337,6 +351,10 @@ type OrderPiece struct {
 	// both only while the owner may still ask.
 	InReturn bool         `json:"in_return"`
 	Sizes    []SizeChoice `json:"sizes,omitempty"`
+	// CanReview says the piece was kept (delivered, never went back), so its owner may write or change a review
+	// (Phase 8); Review is the one written.
+	CanReview bool        `json:"can_review"`
+	Review    *LineReview `json:"review,omitempty"`
 }
 
 // OrderPage is one order in full. The address is only filled for its owner, never for Track your order.
@@ -581,8 +599,9 @@ func (s PGStore) Orders(ctx context.Context, customerID string) ([]OrderLine, er
 		out = append(out, OrderLine{Number: r.Number, Status: r.Status, Total: r.TotalPaise, Test: r.IsTest,
 			PlacedAt: r.PlacedAt.Time, Pieces: int(r.Pieces), Refund: r.Refund, Tracking: r.Awb,
 			ShippedAt: timeOrNil(r.ShippedAt), DeliveredAt: timeOrNil(r.DeliveredAt), CancelledAt: timeOrNil(r.CancelledAt),
-			ExpectedBy: timeOrNil(r.ExpectedBy), Invoice: r.InvoiceNumber, CanCancel: canCancel(r.Status, r.Refund, r.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(r.CancelRequestedAt), Code: r.Code, Discount: r.DiscountPaise,
+			ExpectedBy: timeOrNil(r.ExpectedBy), Invoice: r.InvoiceNumber,
+			CanCancel:         canCancel(r.Status, r.Refund, r.CancelRequestedAt.Valid) && r.ExchangeOf == "",
+			CancelRequestedAt: timeOrNil(r.CancelRequestedAt), Code: r.Code, Discount: r.DiscountPaise, ExchangeOf: r.ExchangeOf,
 			Items: items[r.Number]})
 	}
 	return out, nil

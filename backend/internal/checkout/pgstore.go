@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -328,6 +329,9 @@ func (s PGStore) OpenCancelRequest(ctx context.Context, orderID, reason string) 
 		}
 		if now.Status != "paid" && now.Status != "packed" {
 			return ErrCannotCancel
+		}
+		if x, err := q.IsExchangeOrder(ctx, uid(orderID)); err != nil || x {
+			return cmp.Or(err, ErrCannotCancel)
 		}
 		n, err := q.OpenCancelRequest(ctx, dbq.OpenCancelRequestParams{OrderID: uid(orderID), Reason: reason})
 		opened = n == 1

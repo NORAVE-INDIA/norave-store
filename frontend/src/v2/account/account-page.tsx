@@ -123,7 +123,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
               content: (
                 <div className="grid items-start gap-4 lg:grid-cols-2">
                   <LabelledBlock id="messages" title="Message choices" className={ROOM}>
-                    <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} />
+                    <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} reviewEmails={me.review_emails} />
                   </LabelledBlock>
                   <LabelledBlock id="password" title="Password" className={ROOM}>
                     <PasswordSection email={me.email} hasPassword={me.has_password} canSet={me.can_set_password} />

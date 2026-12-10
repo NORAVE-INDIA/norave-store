@@ -30,8 +30,8 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	page := OrderPage{
 		OrderLine: OrderLine{Number: o.Number, Status: o.Status, Total: o.TotalPaise, Test: o.IsTest, PlacedAt: o.PlacedAt.Time,
 			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
-			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid),
-			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise},
+			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid) && o.ExchangeOf == "",
+			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise, ExchangeOf: o.ExchangeOf},
 		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, PayMethod: o.PayMethod,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
@@ -71,6 +71,11 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	if err := s.returns(ctx, o.ID, &page, time.Now()); err != nil {
 		return OrderPage{}, err
 	}
+	if customerID != "" { // a guest's Track your order never shows reviews (hidePrivate), so they are not read
+		if err := s.reviewsOf(ctx, idOf(o.ID), &page); err != nil {
+			return OrderPage{}, err
+		}
+	}
 	return page, nil
 }
 
@@ -79,6 +84,6 @@ func (o *OrderPage) hidePrivate() {
 	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets, o.PayMethod = nil, "", nil, nil, false, nil, ""
 	o.Returns, o.CanReturn, o.ReturnUntil, o.ReturnsClosed = nil, false, nil, false
 	for i := range o.Lines {
-		o.Lines[i].InReturn, o.Lines[i].Sizes = false, nil
+		o.Lines[i].InReturn, o.Lines[i].Sizes, o.Lines[i].CanReview, o.Lines[i].Review = false, nil, false, nil
 	}
 }

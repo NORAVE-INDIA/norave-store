@@ -18,9 +18,8 @@ import { PasswordSection } from "@/features/account/password-section";
 import { SavedSection } from "@/features/account/saved-section";
 import { SizesSection } from "@/features/account/sizes-section";
 import { AddressBook } from "@/features/checkout/address-book";
-import { orderState } from "@/lib/api/checkout";
+import { orderState, orderTotalWords } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
-import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false }, openGraph: null, twitter: null };
@@ -93,7 +92,7 @@ async function AccountBody() {
           </div>
         </LabelledBlock>
         <LabelledBlock id="messages" title="Message choices">
-          <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} />
+          <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} reviewEmails={me.review_emails} />
         </LabelledBlock>
         {orders ? (
           <LabelledBlock id="orders" title="Your orders">
@@ -112,7 +111,7 @@ async function AccountBody() {
                         </span>
                       </span>
                       <span className="flex flex-col items-end gap-1 text-right">
-                        <span className="tabular-nums text-foreground">{formatPrice(o.total_paise)}</span>
+                        <span className="tabular-nums text-foreground">{orderTotalWords(o)}</span>
                         <span className="text-sm text-muted-foreground">{orderState(o.status, o.refund, o.cancel_requested_at !== null)}</span>
                       </span>
                     </Link>

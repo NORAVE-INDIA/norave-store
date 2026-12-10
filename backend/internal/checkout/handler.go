@@ -91,6 +91,9 @@ func Routes(r chi.Router, h *Handler) {
 		// Return or exchange (5b1): a request with its photos (up to the general body limit), and calling it off.
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/returns", h.askReturn)
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/returns/{return}/call-off", h.callOffReturn)
+		// Reviews (Phase 8): the buyer writes, changes or removes the review of a piece they kept, with its photos.
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Put("/{number}/reviews/{variant}", h.writeReview)
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Delete("/{number}/reviews/{variant}", h.removeReview)
 		// Track your order needs only a number and an email, so guessing is kept slow.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
 		// The link in the On its way email: the order's own random key opens its progress without signing in.
@@ -247,6 +250,22 @@ func (h *Handler) callOffReturn(w http.ResponseWriter, r *http.Request) {
 	answer(w, r, out, err)
 }
 
+// writeReview writes or changes the shopper's review of one piece of their own delivered order.
+func (h *Handler) writeReview(w http.ResponseWriter, r *http.Request) {
+	var in ReviewWrite
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.WriteReview(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "variant"), in)
+	answer(w, r, out, err)
+}
+
+// removeReview removes the shopper's own review of one piece.
+func (h *Handler) removeReview(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.RemoveReview(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "variant"))
+	answer(w, r, out, err)
+}
+
 // keep withdraws the shopper's own request to cancel: the order goes ahead.
 func (h *Handler) keep(w http.ResponseWriter, r *http.Request) {
 	out, err := h.Book.Keep(r.Context(), token(r), chi.URLParam(r, "number"))
@@ -302,6 +321,67 @@ func InternalRoutes(r chi.Router, h *Handler) {
 	r.Post("/orders/{id}/refund", h.refund)
 	r.Post("/orders/{id}/keep", h.keepForTeam)
 	r.Post("/tickets/{id}/{action}", h.teamTicket)
+	r.Post("/reviews/{id}/{action}", h.teamReview)
+	r.Post("/orders/{id}/returns/{number}/pickup", h.teamReturnPickup)
+	r.Post("/orders/{id}/returns/{number}/settle", h.teamSettleReturn)
+	r.Post("/orders/{id}/returns/{number}/{action}", h.teamReturn)
+}
+
+// returnBody is Mission Control's approve or refuse: who, and for a refusal the words the shopper reads.
+type returnBody struct {
+	Actor  string `json:"actor" validate:"required"`
+	Reason string `json:"reason" validate:"max=2000"`
+}
+
+// teamReturn is Mission Control's answer on a return or exchange request (5b2).
+func (h *Handler) teamReturn(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in returnBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	err := h.Book.TeamReturn(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), chi.URLParam(r, "action"), in.Actor, in.Reason)
+	answer(w, r, map[string]bool{"done": true}, err)
+}
+
+// teamSettleReturn is Mission Control's settle of a return or exchange that is back and checked (5b5).
+func (h *Handler) teamSettleReturn(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in SettleAsk
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.TeamSettleReturn(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), in)
+	answer(w, r, out, err)
+}
+
+// pickupBody is Mission Control's booked return pickup (5b3): who, the courier, its tracking number and the day.
+type pickupBody struct {
+	Actor    string `json:"actor" validate:"required"`
+	Courier  string `json:"courier" validate:"required,max=80"`
+	Tracking string `json:"tracking" validate:"required,max=40"`
+	PickupOn string `json:"pickup_on" validate:"omitempty,datetime=2006-01-02"`
+}
+
+// teamReturnPickup is Mission Control's pickup for an approved return or exchange (5b3).
+func (h *Handler) teamReturnPickup(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in pickupBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	p := ReturnPickup{Courier: in.Courier, Tracking: in.Tracking}
+	if d, err := time.Parse(time.DateOnly, in.PickupOn); err == nil {
+		p.On = &d
+	}
+	err := h.Book.TeamReturnPickup(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "number"), in.Actor, p)
+	answer(w, r, map[string]bool{"done": true}, err)
 }
 
 // ticketBody is Mission Control's reply, note or close: who, and the words (the reply, the note or the outcome).
@@ -320,6 +400,19 @@ func (h *Handler) teamTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.Book.TeamTicket(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "action"), in.Actor, in.Text)
+	answer(w, r, map[string]bool{"done": true}, err)
+}
+
+// teamReview is Mission Control's decision or reply on a review (8b).
+func (h *Handler) teamReview(w http.ResponseWriter, r *http.Request) {
+	if !h.signed(w, r) {
+		return
+	}
+	var in ReviewDecision
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	err := h.Book.TeamReview(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "action"), in)
 	answer(w, r, map[string]bool{"done": true}, err)
 }
 
@@ -511,12 +604,33 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "PHOTOS_NEEDED", "Please add at least one photo of the piece, so our team can see it.", nil)
 	case errors.Is(err, ErrBadPhoto):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "BAD_PHOTO", "One of the photos could not be read. Please choose it again or take another.", nil)
+	case errors.Is(err, ErrReviewWords):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write between 20 and 1,000 letters about the piece.",
+			map[string]string{"body": "Between 20 and 1,000 letters, please."})
+	case errors.Is(err, ErrCannotReview):
+		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
+	case errors.Is(err, ErrPieceNotSold):
+		httpapi.Error(w, r, http.StatusConflict, "PIECE_NOT_SOLD", "This piece is no longer in the store, so it cannot be reviewed.", nil)
+	case errors.Is(err, ErrReviewChanged):
+		httpapi.Error(w, r, http.StatusConflict, "REVIEW_CHANGED", "The buyer changed this review just now. Please read it again.", nil)
+	case errors.Is(err, ErrTooManyReviews):
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_REVIEWS", "You have written or changed reviews 10 times in the last hour. Please try again a little later.", nil)
 	case errors.Is(err, ErrSizeGone):
 		httpapi.Error(w, r, http.StatusConflict, "SIZE_GONE", "The size you chose has just been taken. Please choose another.", nil)
 	case errors.Is(err, ErrCannotCallOff):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_CALL_OFF", "This request has moved on, so it can no longer be called off here. Choose Help with this order and we will sort it out.", nil)
+	case errors.Is(err, ErrReturnMoved):
+		httpapi.Error(w, r, http.StatusConflict, "RETURN_MOVED", "This request no longer waits for an answer. It may have been answered or called off a moment ago.", nil)
+	case errors.Is(err, ErrPickupMoved):
+		httpapi.Error(w, r, http.StatusConflict, "PICKUP_MOVED", "This request is not waiting for a pickup. It may have been called off, or booked with another tracking number.", nil)
 	case errors.Is(err, ErrCannotRefund):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REFUND", "This order cannot be refunded here.", nil)
+	case errors.Is(err, ErrSettleMoved):
+		httpapi.Error(w, r, http.StatusConflict, "SETTLE_MOVED", "This request is not back with us and waiting to be settled.", nil)
+	case errors.Is(err, ErrSettleClash):
+		httpapi.Error(w, r, http.StatusConflict, "SETTLE_CLASH", "A new size and a piece sent back are the same size. Settle one of them another way.", nil)
+	case errors.Is(err, ErrRefundTooMuch):
+		httpapi.Error(w, r, http.StatusConflict, "REFUND_TOO_MUCH", "This refund would give back more than was paid for the order.", nil)
 	case err != nil:
 		httpapi.Internal(w, r, err)
 	default:

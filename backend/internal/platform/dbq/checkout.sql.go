@@ -14,7 +14,7 @@ import (
 const capturedPaymentForOrder = `-- name: CapturedPaymentForOrder :one
 SELECT p.id, p.engine, p.mode, p.provider_payment_id, p.amount_paise FROM commerce.payments p
 WHERE p.order_id = $1 AND p.status = 'captured'
-ORDER BY EXISTS (SELECT 1 FROM commerce.refunds f WHERE f.payment_id = p.id AND f.status IN ('pending', 'processed')),
+ORDER BY EXISTS (SELECT 1 FROM commerce.refunds f WHERE f.payment_id = p.id AND f.return_id IS NULL AND f.status IN ('pending', 'processed')),
          p.captured_at
 LIMIT 1
 `
@@ -328,7 +328,7 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (p
 const insertRefund = `-- name: InsertRefund :one
 INSERT INTO commerce.refunds (order_id, payment_id, amount_paise, reason, actor)
 VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (payment_id) WHERE status IN ('pending', 'processed') DO NOTHING
+ON CONFLICT (payment_id) WHERE return_id IS NULL AND status IN ('pending', 'processed') DO NOTHING
 RETURNING id
 `
 
@@ -374,7 +374,7 @@ func (q *Queries) IssueVoucher(ctx context.Context, arg IssueVoucherParams) (str
 
 const liveRefundForPayment = `-- name: LiveRefundForPayment :one
 SELECT id, status, provider_refund_id, amount_paise FROM commerce.refunds
-WHERE payment_id = $1 AND status IN ('pending', 'processed')
+WHERE payment_id = $1 AND return_id IS NULL AND status IN ('pending', 'processed')
 `
 
 type LiveRefundForPaymentRow struct {

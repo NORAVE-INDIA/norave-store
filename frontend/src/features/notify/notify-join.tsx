@@ -157,8 +157,7 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
           ) : view === "tap" ? (
             <>
               {offersBox}
-              {/* data-join-start: where the new store's bar at the foot of a phone screen brings the shopper. */}
-              <button type="button" data-join-start disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
+              <button type="button" disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
                 {button}
               </button>
               {/* A signup is already a yes to every new batch, so it needs no box. */}
@@ -194,7 +193,6 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
               </label>
               <input
                 id={fieldId}
-                data-join-start
                 name="contact"
                 type="text"
                 inputMode="email"

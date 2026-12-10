@@ -16,7 +16,7 @@ import { LABEL } from "../look";
 export function V2Footer({ site }: { site: Site }) {
   const { footer } = site;
   return (
-    <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20">
+    <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20 [body:has([data-loading-screen])_&]:hidden">
       <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
         <div className="flex flex-col items-start gap-6">
           {/* The note carries the email and the copyright, so it reads as a quiet line, not a headline (owner, 8 Dec 2026). */}

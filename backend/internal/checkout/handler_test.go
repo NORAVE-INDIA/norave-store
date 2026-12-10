@@ -37,6 +37,7 @@ func TestHandlerRefusals(t *testing.T) {
 		{"pay with a short key", "POST", "/v1/checkout/pay", `{"address_id":"` + addrID + `","key":"short","total_paise":1}`, map[string]string{SessionHeader: "alice"}, 400, "BAD_REQUEST"},
 		{"webhook unsigned", "POST", "/hooks/v1/razorpay", `{"event":"payment.captured"}`, map[string]string{"X-Razorpay-Event-Id": "evt_1"}, 400, "INVALID_SIGNATURE"},
 		{"refund unsigned", "POST", "/internal/v1/orders/" + orderID + "/refund", `{"reason":"x","actor":"mc:00000000-0000-0000-0000-000000000000"}`, nil, 401, "INVALID_SIGNATURE"},
+		{"return pickup unsigned", "POST", "/internal/v1/orders/" + orderID + "/returns/R-1001/pickup", `{"actor":"mc:00000000-0000-0000-0000-000000000000","courier":"Delhivery","tracking":"1490811234567"}`, nil, 401, "INVALID_SIGNATURE"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

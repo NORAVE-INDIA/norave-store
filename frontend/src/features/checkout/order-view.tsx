@@ -4,6 +4,7 @@ import { LinePrice } from "@/components/shared/line-price";
 import { NOTE, OUTLINE_BUTTON, PART_LABEL, V2_LABEL } from "@/components/shared/solid-button";
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder, ORDER_STATE } from "@/features/orders/cancel-order";
+import { LineReview } from "@/features/orders/line-review";
 import { OrderHelp } from "@/features/orders/order-help";
 import { OrderReturn } from "@/features/orders/order-return";
 import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
@@ -81,6 +82,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
                 </p>
               ) : null}
               {l.promise ? <p className="text-sm text-muted-foreground">{l.promise}</p> : null}
+              {owner && l.variant_id ? <LineReview number={order.number} line={l} /> : null}
               </div>
             </li>
           ))}
@@ -135,13 +137,25 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
               <span>{payment}</span>
             </p>
           ) : null}
+          {order.exchange_of ? (
+            <p className="flex justify-between gap-4 text-muted-foreground">
+              <span>Exchange for</span>
+              {owner ? (
+                <Link href={`/orders/${order.exchange_of}`} className="text-foreground tabular-nums underline underline-offset-4">
+                  {order.exchange_of}
+                </Link>
+              ) : (
+                <span className="text-foreground tabular-nums">{order.exchange_of}</span>
+              )}
+            </p>
+          ) : null}
           <p className="flex justify-between text-muted-foreground">
             <span>Subtotal</span>
             <span className="tabular-nums">{formatPrice(order.subtotal_paise)}</span>
           </p>
           {order.discount_paise > 0 ? (
             <p className="flex justify-between text-muted-foreground">
-              <span>{order.code ? `Code ${order.code}` : "Saving"}</span>
+              <span>{order.exchange_of ? "Covered by your return" : order.code ? `Code ${order.code}` : "Saving"}</span>
               <span className="tabular-nums">{formatMinus(order.discount_paise)}</span>
             </p>
           ) : null}
@@ -150,8 +164,8 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
             <span>{order.delivery_paise > 0 ? formatPrice(order.delivery_paise) : "Complimentary"}</span>
           </p>
           <p className="flex justify-between text-base text-foreground v2:mt-2 v2:border-t v2:border-border v2:pt-3">
-            <span>{v2 ? "Total paid" : "Paid"}</span>
-            <span className="tabular-nums">{formatPrice(order.total_paise)}</span>
+            <span>{order.exchange_of ? "To pay" : v2 ? "Total paid" : "Paid"}</span>
+            <span className="tabular-nums">{order.exchange_of ? "Nothing" : formatPrice(order.total_paise)}</span>
           </p>
         </div>
         {order.invoice_number ? (

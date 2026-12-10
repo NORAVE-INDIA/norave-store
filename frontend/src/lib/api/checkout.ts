@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { imageSchema } from "@/lib/api/products";
+import { formatPrice } from "@/lib/format/price";
 
 /** Checkout, saved addresses and the shopper's orders, as the store API sends them (S9a). */
 
@@ -116,6 +117,8 @@ export const orderLineSchema = z.object({
   cancel_requested_at: z.string().nullable().default(null),
   // The pieces with their photos, on Your orders only.
   items: z.array(listPieceSchema).default([]),
+  // The first order's number when this is an exchange order (5b5): its pieces were paid for by the returned ones.
+  exchange_of: z.string().default(""),
 });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 
@@ -124,10 +127,29 @@ export const RETURN_REASONS = ["damaged", "wrong", "size"] as const;
 export type ReturnReason = (typeof RETURN_REASONS)[number];
 export const RETURN_REASON_WORDS: Record<ReturnReason, string> = { damaged: "Damaged", wrong: "Not the piece I ordered", size: "Another size" };
 /** A request's steps; Mission Control moves it on from asked (5b2 to 5b5). */
-export const RETURN_STATES = ["asked", "approved", "refused", "pickup_booked", "on_its_way", "arrived", "refunded", "exchanged", "called_off"] as const;
+export const RETURN_STATES = ["asked", "approved", "refused", "pickup_booked", "on_its_way", "arrived", "refunded", "exchanged", "settled", "called_off"] as const;
 export type ReturnState = (typeof RETURN_STATES)[number];
 /** The most photos one request takes, as the store API allows. */
 export const MAX_RETURN_PHOTOS = 4;
+
+/** The most photos one review takes, and its words' bounds, as the store API allows (Phase 8). */
+export const MAX_REVIEW_PHOTOS = 3;
+export const REVIEW_LETTERS = { min: 20, max: 1000 } as const;
+export const REVIEW_STATES = ["waiting", "shown", "hidden", "returned"] as const;
+export type ReviewState = (typeof REVIEW_STATES)[number];
+
+/** A piece's review as its buyer sees it: the store API words why it is not shown. */
+export const reviewSchema = z.object({
+  stars: z.number().int().min(1).max(5),
+  body: z.string(),
+  state: z.enum(REVIEW_STATES).catch("waiting"),
+  reason: z.string().default(""),
+  photos: z.number().default(0),
+  photos_shown: z.boolean().default(true),
+  reply: z.string().default(""),
+  written_at: z.string(),
+});
+export type LineReview = z.infer<typeof reviewSchema>;
 
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
@@ -155,6 +177,9 @@ export const orderPageSchema = orderLineSchema.extend({
       // Return or exchange (5b1): the piece is in a request already; the sizes it can change to, while one may be asked.
       in_return: z.boolean().default(false),
       sizes: z.array(z.object({ variant_id: z.string(), size: z.string(), available: z.boolean() })).nullish().transform((s) => s ?? []),
+      // Reviews (Phase 8), only for its owner: the piece was kept, so a review may be written or changed; the one written.
+      can_review: z.boolean().default(false),
+      review: reviewSchema.nullish().transform((r) => r ?? null),
     }),
   ),
   address: z
@@ -185,7 +210,26 @@ export const orderPageSchema = orderLineSchema.extend({
         asked_at: z.string(),
         closed_at: z.string().nullable().default(null),
         photos: z.number().default(0),
-        lines: z.array(z.object({ name: z.string(), size: z.string(), quantity: z.number(), reason: z.enum(RETURN_REASONS), new_size: z.string().default("") })),
+        lines: z.array(
+          z.object({
+            name: z.string(),
+            size: z.string(),
+            quantity: z.number(),
+            reason: z.enum(RETURN_REASONS),
+            new_size: z.string().default(""),
+            // Once settled (5b5): what became of the piece and its own refund.
+            outcome: z.enum(["", "refund", "new_size", "send_back"]).catch("").default(""),
+            refund_paise: z.number().default(0),
+          }),
+        ),
+        // The pickup once Mission Control books it (5b3): the courier, its tracking number and the day it comes.
+        pickup_courier: z.string().default(""),
+        pickup_tracking: z.string().default(""),
+        pickup_on: z.string().nullable().default(null),
+        // Once settled (5b5): why a piece was sent back, the exchange order's number and the refund's step.
+        send_back_reason: z.string().default(""),
+        exchange_number: z.string().default(""),
+        refund: z.string().default(""),
       }),
     )
     .nullish()
@@ -244,6 +288,11 @@ export function orderState(status: string, refund: string, cancelRequested = fal
     default:
       return "Being confirmed";
   }
+}
+
+/** An order's total in a list: an exchange order (5b5) had nothing to pay, so it says so instead of ₹0. */
+export function orderTotalWords(o: Pick<OrderLine, "total_paise" | "exchange_of">): string {
+  return o.exchange_of ? "Exchange" : formatPrice(o.total_paise);
 }
 
 /** The reasons a shopper may pick when asking to cancel, as the store API checks them (S10a1-2). */

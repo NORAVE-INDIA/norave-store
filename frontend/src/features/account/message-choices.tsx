@@ -6,7 +6,7 @@ import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
 
 import { goSignInAgain, sendAccount } from "./send";
 
-type Channel = "batch_emails" | "offers_emails";
+type Channel = "batch_emails" | "offers_emails" | "review_emails";
 
 /** The words beside each box. They are sent with every change and kept with the shopper's yes or no. */
 const BOXES: { channel: Channel; label: string; hint: string }[] = [
@@ -20,16 +20,30 @@ const BOXES: { channel: Channel; label: string; hint: string }[] = [
     label: "Email me about offers",
     hint: "Now and then, when there is an offer worth knowing. You can turn it off here at any time.",
   },
+  {
+    channel: "review_emails",
+    label: "Ask me to review what I bought",
+    hint: "One email some days after an order is delivered, asking how it fits and feels. You can turn it off here at any time.",
+  },
 ];
 
 /**
- * Message choices (Phase 6, step 6a): order updates are always on; new batches and offers are the shopper's own,
+ * Message choices (Phase 6, step 6a; review requests 8d): order updates are always on; new batches, offers and review
+ * requests are the shopper's own,
  * each saved on the tap. A box waits while its save is on the way, and turns back with the reason if it fails.
  */
-export function MessageChoices({ batchEmails, offersEmails }: { batchEmails: boolean; offersEmails: boolean }) {
-  const [on, setOn] = useState<Record<Channel, boolean>>({ batch_emails: batchEmails, offers_emails: offersEmails });
+export function MessageChoices({
+  batchEmails,
+  offersEmails,
+  reviewEmails,
+}: {
+  batchEmails: boolean;
+  offersEmails: boolean;
+  reviewEmails: boolean;
+}) {
+  const [on, setOn] = useState<Record<Channel, boolean>>({ batch_emails: batchEmails, offers_emails: offersEmails, review_emails: reviewEmails });
   // Each box waits for its own save, so tapping the other box meanwhile never frees or undoes this one.
-  const [busy, setBusy] = useState<Record<Channel, boolean>>({ batch_emails: false, offers_emails: false });
+  const [busy, setBusy] = useState<Record<Channel, boolean>>({ batch_emails: false, offers_emails: false, review_emails: false });
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 

@@ -1,9 +1,8 @@
 import Link from "next/link";
 
 import { FIELD_LABEL, OUTLINE_BUTTON, STATE_LABEL } from "@/components/shared/solid-button";
-import { type OrderLine, orderState } from "@/lib/api/checkout";
+import { type OrderLine, orderState, orderTotalWords } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
-import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { PiecePhoto } from "./order-steps";
@@ -20,7 +19,7 @@ export function LedgerOrder({ order: o }: { order: OrderLine }) {
   const gone = o.status === "cancelled" || o.status === "refunded" || o.refund !== "";
   const facts: [string, React.ReactNode][] = [
     ["Placed", formatInstantDay(o.placed_at)],
-    ["Total", <span key="t" className="tabular-nums">{formatPrice(o.total_paise)}</span>],
+    ["Total", <span key="t" className="tabular-nums">{orderTotalWords(o)}</span>],
     ["Order", <Link key="o" href={`/orders/${o.number}`} className="underline decoration-current/40 underline-offset-4 hover:decoration-current">{o.number}</Link>],
     ["Pieces", String(o.pieces)],
   ];
