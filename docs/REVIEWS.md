@@ -27,7 +27,7 @@ How a buyer reviews a piece and how the product page shows reviews (Phase 8, bui
 
 ## The request email (8d)
 
-- Mission Control's journey "Asks for a review" sends it (off until an owner or admin switches it on). It goes on the channel `reviews`: the buyer gets it unless they turned off **Review requests** in Message choices or used the email's unsubscribe link; both are recorded.
+- Mission Control's journey "Asks for a review" sends it (off until an owner or admin switches it on). It goes on the channel `reviews`: the buyer gets it unless they turned off **Ask me to review what I bought** in Message choices or used the email's unsubscribe link; both are recorded.
 
 ## Team answers
 
