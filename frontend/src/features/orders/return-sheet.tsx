@@ -1,9 +1,8 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useId, useState } from "react";
 
-import { BOTTOM_SHEET, FIELD_LABEL, NOTE, OUTLINE_BUTTON, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, NOTE, SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { SizePicker } from "@/features/products/size-picker";
 import { track } from "@/lib/analytics/track";
@@ -12,12 +11,11 @@ import { formatInstantDay } from "@/lib/format/date";
 import type { ProductVariant } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
-import { smallerPhoto } from "./return-photo";
+import { type Photo, PhotoPicker } from "./photo-picker";
 
 type Line = OrderPage["lines"][number];
 /** What the shopper chose for one piece: why, and for another size the size. */
 export type Pick = { reason: ReturnReason | ""; size: string };
-type Photo = { data: string; preview: string };
 
 /** The last day a request can be made: the day before the window closes, IST. */
 export function lastDay(until: string): string {
@@ -66,21 +64,6 @@ export function ReturnSheet({ order, open, onOpenChange, onSent }: { order: Orde
       return next;
     });
   const choose = (id: string, change: Partial<Pick>) => setPicks((p) => ({ ...p, [id]: { ...p[id], ...change } }));
-
-  const addPhotos = async (files: FileList | null) => {
-    if (!files) return;
-    setReading(true);
-    setProblem("");
-    const room = MAX_RETURN_PHOTOS - photos.length;
-    const made: Photo[] = [];
-    for (const f of Array.from(files).slice(0, room)) {
-      const p = await smallerPhoto(f);
-      if (p) made.push(p);
-    }
-    setReading(false);
-    if (made.length < Math.min(files.length, room)) setProblem("One of the photos could not be opened. Please choose it again or take another.");
-    setPhotos((p) => [...p, ...made].slice(0, MAX_RETURN_PHOTOS));
-  };
 
   const send = async () => {
     if (!request) return;
@@ -182,34 +165,7 @@ export function ReturnSheet({ order, open, onOpenChange, onSent }: { order: Orde
           <div className="flex flex-col gap-3">
             <p className={FIELD_LABEL}>Photos of the piece</p>
             <p className="text-sm text-pretty text-muted-foreground">Up to {MAX_RETURN_PHOTOS} photos, so our team can see what happened. Show the whole piece and the mark up close.</p>
-            {photos.length > 0 ? (
-              <ul className="grid list-none grid-cols-4 gap-2">
-                {photos.map((ph, i) => (
-                  <li key={ph.preview.slice(-24) + i} className="relative aspect-square overflow-hidden border border-border v2:rounded-inner">
-                    {/* A photo still on the shopper's phone, never a store image, so a plain img. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={ph.preview} alt={`Photo ${i + 1}`} className="size-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setPhotos((all) => all.filter((_, j) => j !== i))}
-                      disabled={busy}
-                      aria-label={`Remove photo ${i + 1}`}
-                      className="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <span className="flex size-6 items-center justify-center rounded-full bg-background text-foreground">
-                        <X className="size-3.5" aria-hidden />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {photos.length < MAX_RETURN_PHOTOS ? (
-              <label className={cn(OUTLINE_BUTTON, "cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-ring", (busy || reading) && "pointer-events-none opacity-50")}>
-                {reading ? "Preparing your photos" : photos.length > 0 ? "Add another photo" : "Add photos"}
-                <input type="file" accept="image/*" multiple className="sr-only" disabled={busy || reading} onChange={(e) => void addPhotos(e.target.files).then(() => (e.target.value = ""))} />
-              </label>
-            ) : null}
+            <PhotoPicker photos={photos} setPhotos={setPhotos} max={MAX_RETURN_PHOTOS} busy={busy} onReading={setReading} onProblem={setProblem} />
           </div>
         ) : null}
         {problem ? (

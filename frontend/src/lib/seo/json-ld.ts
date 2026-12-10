@@ -1,5 +1,6 @@
 import type { CollectionPage } from "@/lib/api/collections";
 import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products";
+import type { ReviewsPage } from "@/lib/api/reviews";
 import type { Site } from "@/lib/api/site";
 
 import { plainDescription } from "./meta";
@@ -43,11 +44,31 @@ function imageUrls(images: ProductImage[]): string[] {
 type Offer = { price_paise: number; stock: Stock; sku: string };
 
 /**
+ * The reviews the page shows (Phase 8c): each as a Review by its writer ("Aarav S."), and the average stars only from three
+ * reviews, as the page shows it. Nothing when none show.
+ */
+function reviewsJsonLd(page: ReviewsPage | null | undefined): Json {
+  if (!page || page.reviews.length === 0) return {};
+  return {
+    ...(page.average !== null
+      ? { aggregateRating: { "@type": "AggregateRating", ratingValue: page.average, reviewCount: page.count, bestRating: 5, worstRating: 1 } }
+      : {}),
+    review: page.reviews.map((r) => ({
+      "@type": "Review",
+      reviewRating: { "@type": "Rating", ratingValue: r.stars, bestRating: 5, worstRating: 1 },
+      author: { "@type": "Person", name: r.name || "Verified buyer" },
+      datePublished: r.written_on,
+      reviewBody: r.body,
+    })),
+  };
+}
+
+/**
  * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
  * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
  * way Google reads clothing and footwear sizes. The details from Mission Control go in as properties either way.
  */
-export function productJsonLd(product: Product, opts: { brand: string; siteUrl: string }): Json {
+export function productJsonLd(product: Product, opts: { brand: string; siteUrl: string; reviews?: ReviewsPage | null }): Json {
   const url = `${trimSlash(opts.siteUrl)}/products/${product.slug}`;
   const taking = product.sell_state === "preorder" && product.batch?.state === "taking";
   const offerOf = (o: Offer, at: string): Json => ({
@@ -72,6 +93,7 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     ...(product.details.length
       ? { additionalProperty: product.details.map((d) => ({ "@type": "PropertyValue", name: d.label, value: d.value })) }
       : {}),
+    ...reviewsJsonLd(opts.reviews),
   };
   const rows: Offer[] = product.variants.length
     ? product.variants.map((v) => ({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }))

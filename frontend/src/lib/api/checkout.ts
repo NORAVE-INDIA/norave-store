@@ -132,6 +132,25 @@ export type ReturnState = (typeof RETURN_STATES)[number];
 /** The most photos one request takes, as the store API allows. */
 export const MAX_RETURN_PHOTOS = 4;
 
+/** The most photos one review takes, and its words' bounds, as the store API allows (Phase 8). */
+export const MAX_REVIEW_PHOTOS = 3;
+export const REVIEW_LETTERS = { min: 20, max: 1000 } as const;
+export const REVIEW_STATES = ["waiting", "shown", "hidden", "returned"] as const;
+export type ReviewState = (typeof REVIEW_STATES)[number];
+
+/** A piece's review as its buyer sees it: the store API words why it is not shown. */
+export const reviewSchema = z.object({
+  stars: z.number().int().min(1).max(5),
+  body: z.string(),
+  state: z.enum(REVIEW_STATES).catch("waiting"),
+  reason: z.string().default(""),
+  photos: z.number().default(0),
+  photos_shown: z.boolean().default(true),
+  reply: z.string().default(""),
+  written_at: z.string(),
+});
+export type LineReview = z.infer<typeof reviewSchema>;
+
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
   delivery_paise: z.number(),
@@ -158,6 +177,9 @@ export const orderPageSchema = orderLineSchema.extend({
       // Return or exchange (5b1): the piece is in a request already; the sizes it can change to, while one may be asked.
       in_return: z.boolean().default(false),
       sizes: z.array(z.object({ variant_id: z.string(), size: z.string(), available: z.boolean() })).nullish().transform((s) => s ?? []),
+      // Reviews (Phase 8), only for its owner: the piece was kept, so a review may be written or changed; the one written.
+      can_review: z.boolean().default(false),
+      review: reviewSchema.nullish().transform((r) => r ?? null),
     }),
   ),
   address: z

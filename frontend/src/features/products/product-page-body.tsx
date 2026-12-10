@@ -7,11 +7,13 @@ import { loadArrival } from "@/lib/api/delivery-load";
 import { loadPageList } from "@/lib/api/pages-load";
 import type { ProductCard } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
+import { loadReviews } from "@/lib/api/reviews-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, productJsonLd, questionsJsonLd } from "@/lib/seo/json-ld";
 
 import { type ProductDress, ProductDetail } from "./product-detail";
+import { ProductReviews } from "./product-reviews";
 
 /** A size or colour named once in the page address, else nothing. */
 const named = (v: string | string[] | undefined) => (typeof v === "string" && v.length <= 40 ? v : undefined);
@@ -39,11 +41,12 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   if (result.state === "unavailable") return <LoadFailed title="This product could not load." />;
   const { product } = result;
   const home = product.collections[0];
-  const [site, pages, more, arrival] = await Promise.all([
+  const [site, pages, more, arrival, reviews] = await Promise.all([
     loadSite(),
     loadPageList(),
     dress?.More && home ? morePieces(home.slug, product.slug) : [],
     dress?.Delivery ? loadArrival() : null,
+    loadReviews(product.slug),
   ]);
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
   const ready = site.state === "ready" ? site.site : null;
@@ -55,7 +58,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   const faq = questionsJsonLd(product, siteUrl);
   return (
     <>
-      <JsonLd data={productJsonLd(product, { brand: ready?.brand.name ?? "", siteUrl })} />
+      <JsonLd data={productJsonLd(product, { brand: ready?.brand.name ?? "", siteUrl, reviews })} />
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
       {faq ? <JsonLd data={faq} /> : null}
       <ProductDetail
@@ -68,6 +71,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         pages={pages}
         more={more}
         arrival={arrival}
+        reviews={reviews ? <ProductReviews key={product.slug} slug={product.slug} name={product.name} first={reviews} /> : null}
         dress={dress}
       />
     </>

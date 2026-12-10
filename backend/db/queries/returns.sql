@@ -4,8 +4,7 @@
 -- The pieces of one order, and whether each is already in a request that was not refused or called off: a piece
 -- is returned or exchanged once.
 SELECT ol.id, ol.variant_id, ol.quantity, ol.size,
-       EXISTS (SELECT 1 FROM commerce.return_lines rl JOIN commerce.return_requests rr ON rr.id = rl.request_id
-                WHERE rl.order_line_id = ol.id AND rr.state NOT IN ('refused', 'called_off'))::boolean AS in_return
+       commerce.line_went_back(ol.id)::boolean AS in_return
 FROM commerce.order_lines ol
 WHERE ol.order_id = sqlc.arg(order_id)::uuid;
 

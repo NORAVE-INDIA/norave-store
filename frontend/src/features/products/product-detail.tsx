@@ -1,4 +1,4 @@
-import type { ComponentProps, ComponentType } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { Ornament } from "@/components/shared/ornament";
@@ -76,11 +76,13 @@ type Props = {
   more?: ProductCard[];
   /** When a piece bought now arrives, for the dress's Delivery. */
   arrival?: Arrival | null;
+  /** The piece's reviews, under the details. */
+  reviews?: ReactNode;
   dress?: ProductDress;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, dress = TODAY_PRODUCT }: Props) {
+export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, dress = TODAY_PRODUCT }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   const home = product.collections[0];
   return (
@@ -97,6 +99,7 @@ export function ProductDetail({ product, choice, sizeGuide = false, preorderGuid
         arrival={arrival}
         dress={dress}
       />
+      {reviews}
       <Lookbook looks={product.lookbook} name={product.name} dress={dress.lookbook} />
       {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} /> : null}
     </>

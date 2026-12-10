@@ -11,7 +11,7 @@ import { V2ProductPurchase } from "./purchase";
 /**
  * The product page in the new store (Phase 19f1): rounded photos with the heart and Share on them, the name in the
  * display face, the kit price, when it arrives (19f3) and the promises under the purchase; then (19f2) the looks it is worn in and more from its
- * collection. The footer under it gives the room to scroll the last piece above the dock and the button held there.
+ * collection. The footer under it gives the room to scroll the last piece above the dock.
  */
 export const V2_PRODUCT: ProductDress = {
   layout: "container-page grid gap-6 pt-4 pb-8 md:pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-14 lg:pt-10",
