@@ -11,6 +11,7 @@ import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { LABEL, PILL } from "../look";
+import { CHIP } from "./layout";
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const LIST = "list-none divide-y divide-border overflow-hidden rounded-card bg-card";
@@ -32,7 +33,7 @@ export function Chips({ collections, onOpen }: { collections: CollectionLink[]; 
             href={`/collections/${c.slug}`}
             replace={Boolean(onOpen)}
             onClick={onOpen ? ifPlain(onOpen) : undefined}
-            className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm text-foreground transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97]"
+            className={CHIP}
           >
             {c.name}
           </Link>

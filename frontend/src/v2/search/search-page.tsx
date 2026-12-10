@@ -1,36 +1,67 @@
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SearchPageData } from "@/features/search/load-search";
+import type { Trending } from "@/lib/api/trending";
 import { cn } from "@/lib/utils";
 
 import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
 import { LABEL } from "../look";
-import { SEARCH_ROW } from "./layout";
+import { ForYou } from "./for-you";
+import { SEARCH_GRID, SEARCH_ROW } from "./layout";
 import { Chips } from "./results";
 import { SearchControls } from "./search-controls";
 
 const PAGE = "container-page flex flex-1 flex-col pt-6 pb-28 md:pt-10 lg:pb-24";
 const TITLE = "font-luxe font-light text-[clamp(2.25rem,6vw,4.5rem)] leading-[0.98] text-balance text-foreground";
-const GRID = "grid list-none grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-12 lg:grid-cols-4";
 const NOTE = "text-muted-foreground";
+/** The trending pieces shown before any words: two rows on a computer, four on a phone. */
+const PICKS = 8;
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
 /**
  * The search page in the new store (Phase 19e3): the words in a round field, Offers beside it, the matching
- * collections as chips and the pieces on the new cards. The search sheet's "See all" lands here.
+ * collections as chips and the pieces on the new cards. The search sheet's "See all" lands here, and the dock's Search
+ * opens it empty, where the shopper's recent searches and Mission Control's trending pieces fill it (owner, 10 Dec 2026).
  */
-export function V2SearchPage({ data, shown }: { data: SearchPageData; shown: number }) {
+export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; shown: number; trending: Trending | null }) {
   const { q, offers, result, failed } = data;
   return (
     <section className={PAGE}>
       <h1 className={TITLE}>{q ? `Results for “${q}”` : "Search"}</h1>
-      <SearchControls q={q} offers={offers}>
+      <SearchControls key={q} q={q} offers={offers}>
         {failed ? (
           <p role="status" className={cn(NOTE, "mt-12")}>
             Search could not load. Please try again in a moment.
           </p>
         ) : null}
         {result ? <Found result={result} offers={offers} shown={shown} /> : null}
+        {!q ? (
+          <>
+            <ForYou />
+            <Picks trending={trending} />
+          </>
+        ) : null}
       </SearchControls>
+    </section>
+  );
+}
+
+/** Mission Control's trending pieces under its own words, so an empty search still has something to open. */
+function Picks({ trending }: { trending: Trending | null }) {
+  if (!trending?.enabled || trending.items.length === 0) return null;
+  const items = trending.items.slice(0, PICKS);
+  return (
+    <section aria-labelledby="search-trending" className="mt-12 flex flex-col gap-6 md:mt-16">
+      <div className="flex flex-col gap-2">
+        {trending.eyebrow ? <p className={cn(LABEL, "text-muted-foreground")}>{trending.eyebrow}</p> : null}
+        <h2 id="search-trending" className="font-luxe text-3xl leading-tight font-light text-balance text-foreground md:text-4xl">
+          {trending.heading}
+        </h2>
+      </div>
+      <ul className={SEARCH_GRID}>
+        {items.map((card) => (
+          <ProductCard key={card.slug} card={card} />
+        ))}
+      </ul>
     </section>
   );
 }
@@ -52,7 +83,7 @@ function Found({ result, offers, shown }: { result: NonNullable<SearchPageData["
       <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}</h2>
       <Chips collections={result.collections} />
       {result.products.length > 0 ? (
-        <ul className={GRID}>
+        <ul className={SEARCH_GRID}>
           {result.products.map((card, i) => (
             <ProductCard key={card.slug} card={card} priority={i < 2} />
           ))}
@@ -73,7 +104,7 @@ export function V2SearchSkeleton() {
         <Skeleton className="h-11 w-28 rounded-full" />
       </div>
       <Skeleton className="mt-10 h-3 w-20 rounded-full" />
-      <ul className={cn(GRID, "mt-8")}>
+      <ul className={cn(SEARCH_GRID, "mt-8")}>
         {Array.from({ length: 8 }, (_, i) => (
           <ProductCardSkeleton key={i} index={i} />
         ))}

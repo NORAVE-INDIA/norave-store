@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Heart, Package, UserRound } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountTabs, tabFor } from "./account-tabs";
@@ -6,9 +7,9 @@ import { AccountTabs, tabFor } from "./account-tabs";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 
 const TABS = [
-  { value: "orders", label: "Orders", parts: ["orders"], content: <p>Your orders here</p> },
-  { value: "details", label: "Details", parts: ["details", "addresses"], content: <p id="addresses">Your addresses here</p> },
-  { value: "saved", label: "Saved", parts: ["saved"], content: <p>Your saved pieces here</p> },
+  { value: "orders", label: "Orders", icon: <Package />, parts: ["orders"], content: <p>Your orders here</p> },
+  { value: "details", label: "Details", icon: <UserRound />, parts: ["details", "addresses"], content: <p id="addresses">Your addresses here</p> },
+  { value: "saved", label: "Saved", icon: <Heart />, parts: ["saved"], content: <p>Your saved pieces here</p> },
 ];
 
 beforeEach(() => window.history.replaceState(null, "", "/account"));

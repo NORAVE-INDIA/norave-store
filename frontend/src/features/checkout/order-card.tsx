@@ -109,6 +109,47 @@ export function OrderCard({ plan, closing, headingId, onCode }: { plan: Plan; cl
 }
 
 /**
+ * How the total is made, for the bar at the foot of a phone (owner, 10 Dec 2026): each piece and its price (the first
+ * two, then the rest together), a code's saving and delivery, so the total under it is never a bare number.
+ */
+export function PlanSum({ plan }: { plan: Plan }) {
+  const rest = plan.lines.slice(2);
+  const more = rest.reduce((n, l) => n + l.quantity, 0);
+  return (
+    <div className="mb-1.5 flex flex-col gap-1 text-xs text-muted-foreground">
+      {plan.lines.slice(0, 2).map((l, i) => (
+        <p key={`${l.slug}-${l.size}-${l.colour}-${i}`} className="flex justify-between gap-4">
+          <span className="min-w-0 truncate">
+            {/* The size tells two sizes of one piece apart. */}
+            {[l.name, l.size].filter(Boolean).join(", ")}
+            {l.quantity > 1 ? ` × ${l.quantity}` : ""}
+          </span>
+          <span className="tabular-nums text-foreground">{formatPrice(l.total_paise)}</span>
+        </p>
+      ))}
+      {more > 0 ? (
+        <p className="flex justify-between gap-4">
+          <span>{more === 1 ? "1 more piece" : `${more} more pieces`}</span>
+          <span className="tabular-nums text-foreground">{formatPrice(rest.reduce((n, l) => n + l.total_paise, 0))}</span>
+        </p>
+      ) : null}
+      {plan.code !== "" && plan.discount_paise > 0 ? (
+        <p className="flex justify-between gap-4">
+          <span>Code {plan.code}</span>
+          <span className="text-foreground">
+            <SavingFigure paise={plan.discount_paise} />
+          </span>
+        </p>
+      ) : null}
+      <p className="flex justify-between gap-4">
+        <span>Delivery</span>
+        <span className="text-foreground">Complimentary</span>
+      </p>
+    </div>
+  );
+}
+
+/**
  * On a phone: a slim bar with small photos, the piece count and the total, that opens the full order; the code box
  * sits under it, in sight without opening anything.
  */

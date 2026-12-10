@@ -38,6 +38,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/site"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/voice"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -88,6 +89,8 @@ func run() error {
 	liveNotes := live.New(cfg.LiveNotifyURL, cfg.LiveSecret)
 	// parcelNews saves Shiprocket's scans of each parcel (tracking step T2); nil without a database.
 	var parcelNews *parcels.Service
+	// Voice search; it answers "not on" until the store secrets can be read and Groq's key is saved.
+	voiceSearch := &voice.Handler{}
 	// hourly is the store's clean up Mission Control asks for every hour; nil without a database.
 	var hourly func(ctx context.Context) error
 	// orderMail sends the shopper's email when Mission Control moves an order; nil while there is no database.
@@ -196,6 +199,7 @@ func run() error {
 			accounts.Secrets = secrets
 			shop.Secrets = secrets
 			parcelNews.Secrets = secrets
+			voiceSearch.Secrets = secrets
 		}
 		if cfg.GoogleIssuer != config.GoogleAccounts {
 			slog.Warn("Google sign in points at a stand-in Google, for this computer only", "issuer", cfg.GoogleIssuer)
@@ -237,6 +241,7 @@ func run() error {
 			r.Use(liveNotes.After)
 			pincode.Routes(r, &pincode.Finder{Client: &http.Client{Timeout: 4 * time.Second}, BackupURL: "https://api.postalpincode.in/pincode/", StateCode: checkout.StateCodeOf})
 			site.Routes(r, src, cache)
+			voice.Routes(r, voiceSearch)
 			pages.Routes(r, src, cache, cfg.MediaBaseURL)
 			pages.PreviewRoutes(r, cfg.InternalKeys, drafts, cfg.MediaBaseURL, time.Now)
 			if counter != nil {
