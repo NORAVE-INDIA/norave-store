@@ -59,6 +59,8 @@ export function useDockDrag() {
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
         const p = press.current;
         if (!p || p.id !== e.pointerId) return;
+        // A mouse let go away from the dock sends no lift here; moving over it again with no button held ends it.
+        if (e.pointerType === "mouse" && !(e.buttons & 1)) return end();
         const nav = e.currentTarget;
         if (!p.on) {
           if (Math.abs(e.clientX - p.from) < START) return;

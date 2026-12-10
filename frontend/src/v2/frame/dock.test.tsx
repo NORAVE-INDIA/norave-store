@@ -188,6 +188,21 @@ describe("Dock, dragged along by a finger", () => {
     expect(go).toHaveBeenCalledWith("/bag");
   });
 
+  it("a mouse pressed on the dock and let go elsewhere never drags on a later hover, and the next click opens what it clicks", () => {
+    Object.assign(at, { path: "/products/x", search: "" });
+    render(<Dock words={words} />);
+    const nav = lay();
+    go.mockClear();
+    fireEvent.pointerDown(nav, { pointerId: 1, button: 0, pointerType: "mouse", buttons: 1, clientX: 30, clientY: 730 });
+    // Let go off the dock: no lift reaches it. Back over it with no button held.
+    fireEvent.pointerMove(nav, { pointerId: 1, pointerType: "mouse", buttons: 0, clientX: 210, clientY: 730 });
+    expect(nav).toHaveAttribute("data-dragging", "false");
+    fireEvent.pointerDown(nav, { pointerId: 1, button: 0, pointerType: "mouse", buttons: 1, clientX: 90, clientY: 730 });
+    fireEvent.pointerUp(nav, { pointerId: 1, pointerType: "mouse", clientX: 90, clientY: 730 });
+    fireEvent.click(screen.getByRole("link", { name: "Bag, 0 pieces" }));
+    expect(go).toHaveBeenCalledWith("/bag");
+  });
+
   it("keeps the first finger's drag when a second finger lands on the dock", () => {
     Object.assign(at, { path: "/products/x", search: "" });
     render(<Dock words={words} />);
