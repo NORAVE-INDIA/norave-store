@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ComponentType, useState } from "react";
 
 import { SaveError, SaveHeart } from "@/features/account/save-heart";
 import { useMySizes } from "@/features/account/use-my-sizes";
@@ -65,24 +65,17 @@ function TodayPrice({ paise, mrp }: { paise: number; mrp: number | null }) {
   );
 }
 
-export const Plain = ({ children }: { children: ReactNode }) => <>{children}</>;
-
 /**
- * The purchase block's dress: the new store passes its own price, keeps the heart on the photo instead, and holds the
- * button at the foot of a phone screen. Client components only, so the new store hands this over from its own client
- * file (as the collection browser does).
+ * The purchase block's dress: the new store passes its own price and keeps the heart on the photo instead. Client
+ * components only, so the new store hands this over from its own client file (as the collection browser does).
  */
 export type PurchaseDress = {
   Price: ComponentType<{ paise: number; mrp: number | null }>;
   heart: boolean;
-  /** Wraps the button that adds to the bag; the new store's copy also pins it to the foot of a phone screen. */
-  Pin: ComponentType<{ children: ReactNode }>;
-  /** Wraps the Notify me join; the new store's copy also holds a way to it at the foot of a phone screen. */
-  Join: ComponentType<{ children: ReactNode }>;
   /** The chosen size goes in the page address; off where the block is not the page's own (the new store's quick sheet). */
   address: boolean;
 };
-export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, Pin: Plain, Join: Plain, address: true };
+export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, address: true };
 
 /** The size and colour named in the page address. */
 export type ProductChoice = { size?: string; colour?: string };
@@ -182,22 +175,15 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
           <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
             {line}
           </p>
-          {/* A sold out button is not worth holding in reach. */}
-          {stock === "sold_out" ? (
-            <AddToBag variantId={selected?.id ?? null} soldOut />
-          ) : (
-            <dress.Pin>
-              <AddToBag variantId={selected?.id ?? null} soldOut={false} />
-            </dress.Pin>
-          )}
+          <AddToBag variantId={selected?.id ?? null} soldOut={stock === "sold_out"} />
         </div>
       ) : state === "preorder" ? (
         <div className="flex flex-col gap-2">
-          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={<dress.Join>{notifySlot}</dress.Join>} Pin={dress.Pin} />
+          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} />
           {preorderGuide ? <GuideLink href="/pages/pre-orders">How pre-orders work</GuideLink> : null}
         </div>
       ) : (
-        <dress.Join>{notifySlot}</dress.Join>
+        notifySlot
       )}
     </div>
   );
@@ -208,7 +194,6 @@ type PreOrderProps = {
   initial: Batch | null;
   variantId: string | null;
   notifySlot: React.ReactNode;
-  Pin: PurchaseDress["Pin"];
 };
 
 /**
@@ -216,15 +201,13 @@ type PreOrderProps = {
  * bag; its number is given when the payment is confirmed). When the batch is full, closed or not open yet, the
  * reason in words and the Notify me join, to hear when the next batch opens.
  */
-function PreOrder({ slug, initial, variantId, notifySlot, Pin }: PreOrderProps) {
+function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
   const batch = useLiveBatch(slug, initial);
   if (batch?.state === "taking") {
     return (
       <div className="flex flex-col gap-6">
         <BatchBlock batch={batch} />
-        <Pin>
-          <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
-        </Pin>
+        <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
       </div>
     );
   }

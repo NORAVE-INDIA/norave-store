@@ -294,9 +294,10 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	}
 	var def string
 	if err := r.peer.QueryRow(ctx, `SELECT pg_get_functiondef('commerce.delete_shopper(bytea, text)'::regprocedure)`).Scan(&def); err != nil ||
-		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") || !strings.Contains(def, "DELETE FROM commerce.saved_pieces") ||
+		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") || !strings.Contains(def, "DELETE FROM commerce.saved_pieces") || !strings.Contains(def, "DELETE FROM commerce.reviews") ||
+		!strings.Contains(def, "DELETE FROM commerce.review_writes") || !strings.Contains(def, "reviews_ok = false") ||
 		!strings.Contains(def, "offers_ok = false") || strings.Count(def, "INSERT INTO commerce.forget_requests") != 2 {
-		t.Errorf("delete_shopper does not remove sizes and saved pieces, end the offers yes, or note the request both ways: %v", err)
+		t.Errorf("delete_shopper does not remove sizes, saved pieces and reviews, end the offers and review request yeses, or note the request both ways: %v", err)
 	}
 	var asked time.Time
 	if err := r.peer.QueryRow(ctx, `SELECT now()`).Scan(&asked); err != nil {
@@ -524,6 +525,26 @@ func TestDBBatchEmailsChoice(t *testing.T) {
 			t.Fatal("offers still on after a no")
 		}
 		if got := consents(t, got.CustomerID); got != "offers yes welcome offer words|offers no welcome offer words" {
+			t.Fatalf("choice records = %q", got)
+		}
+	})
+
+	t.Run("review requests: on until a no, recorded once per change", func(t *testing.T) {
+		got, tok := r.signIn(t, "rv", r.email("rv"))
+		h := HashToken(tok)
+		me, err := r.store.Shopper(ctx, got.CustomerID)
+		if err != nil || !me.ReviewEmails {
+			t.Fatalf("new account review requests = %v, %v, want on", me.ReviewEmails, err)
+		}
+		for _, v := range []*bool{&no, &no, &yes} {
+			if ok, err := r.store.Update(ctx, h, nil, Choice{Reviews: v, Place: "account", Words: "review words"}); err != nil || !ok {
+				t.Fatalf("review requests update = %v, %v", ok, err)
+			}
+		}
+		if me, _ = r.store.Shopper(ctx, got.CustomerID); !me.ReviewEmails || me.OffersEmails {
+			t.Fatalf("after no, no, yes: reviews %v offers %v, want reviews on and offers untouched", me.ReviewEmails, me.OffersEmails)
+		}
+		if got := consents(t, got.CustomerID); got != "reviews no account review words|reviews yes account review words" {
 			t.Fatalf("choice records = %q", got)
 		}
 	})

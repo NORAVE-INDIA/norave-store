@@ -92,7 +92,7 @@ async function AccountBody() {
           </div>
         </LabelledBlock>
         <LabelledBlock id="messages" title="Message choices">
-          <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} />
+          <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} reviewEmails={me.review_emails} />
         </LabelledBlock>
         {orders ? (
           <LabelledBlock id="orders" title="Your orders">

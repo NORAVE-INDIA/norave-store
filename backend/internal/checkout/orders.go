@@ -48,6 +48,11 @@ type Records interface {
 	TeamReturnPickup(ctx context.Context, orderID, number string, p ReturnPickup) (bool, error)
 	// SettleReturn settles a request that is back and checked (5b5), or answers what was settled before.
 	SettleReturn(ctx context.Context, orderID, number, actor string, lines []SettleLine, reason string) (settleRecord, error)
+	// WriteReview and RemoveReview are the buyer's review of a piece they kept (reviews.go, Phase 8).
+	WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body string, photos [][]byte, keepPhotos bool) error
+	RemoveReview(ctx context.Context, orderID, customerID, variant string) error
+	// TeamReview writes Mission Control's decision or reply on a review (8b) and answers the review's order.
+	TeamReview(ctx context.Context, reviewID string, t teamReview, actor string, seen time.Time) (string, error)
 }
 
 // ErrNoInvoice means the order has no tax invoice to give yet: it is made when the order is packed, a test order
@@ -346,6 +351,10 @@ type OrderPiece struct {
 	// both only while the owner may still ask.
 	InReturn bool         `json:"in_return"`
 	Sizes    []SizeChoice `json:"sizes,omitempty"`
+	// CanReview says the piece was kept (delivered, never went back), so its owner may write or change a review
+	// (Phase 8); Review is the one written.
+	CanReview bool        `json:"can_review"`
+	Review    *LineReview `json:"review,omitempty"`
 }
 
 // OrderPage is one order in full. The address is only filled for its owner, never for Track your order.

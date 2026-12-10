@@ -359,6 +359,8 @@ type CommerceCustomer struct {
 	SignupAt        pgtype.Timestamptz `json:"signup_at"`
 	OffersOk        bool               `json:"offers_ok"`
 	OffersOkAt      pgtype.Timestamptz `json:"offers_ok_at"`
+	ReviewsOk       bool               `json:"reviews_ok"`
+	ReviewsOkAt     pgtype.Timestamptz `json:"reviews_ok_at"`
 }
 
 type CommerceCustomerIdentity struct {
@@ -647,6 +649,39 @@ type CommerceReturnRequest struct {
 	PickupCheckedAt pgtype.Timestamptz `json:"pickup_checked_at"`
 	SettledBy       string             `json:"settled_by"`
 	SendBackReason  string             `json:"send_back_reason"`
+}
+
+type CommerceReview struct {
+	ID          pgtype.UUID        `json:"id"`
+	OrderLineID pgtype.UUID        `json:"order_line_id"`
+	OrderID     pgtype.UUID        `json:"order_id"`
+	CustomerID  pgtype.UUID        `json:"customer_id"`
+	ProductID   pgtype.UUID        `json:"product_id"`
+	Stars       int16              `json:"stars"`
+	Body        string             `json:"body"`
+	State       string             `json:"state"`
+	HideReason  string             `json:"hide_reason"`
+	PhotosShown bool               `json:"photos_shown"`
+	Reply       string             `json:"reply"`
+	RepliedAt   pgtype.Timestamptz `json:"replied_at"`
+	WrittenAt   pgtype.Timestamptz `json:"written_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DecidedAt   pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy   string             `json:"decided_by"`
+}
+
+type CommerceReviewPhoto struct {
+	ID        int64              `json:"id"`
+	ReviewID  pgtype.UUID        `json:"review_id"`
+	Position  int16              `json:"position"`
+	Image     []byte             `json:"image"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type CommerceReviewWrite struct {
+	ID         int64              `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	WrittenAt  pgtype.Timestamptz `json:"written_at"`
 }
 
 type CommerceSavedPiece struct {

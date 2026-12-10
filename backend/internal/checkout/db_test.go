@@ -93,6 +93,10 @@ func (r *dbRig) cleanup(t *testing.T) {
 			  AND EXISTS (SELECT 1 FROM commerce.order_lines l WHERE l.order_id = o.id AND l.variant_id = ANY($1::uuid[]))`, variants); err != nil {
 			t.Errorf("cancel test orders: %v", err)
 		}
+		// Reviews (Phase 8) are the only thing written on an order that goes with the test: never left waiting for the team.
+		if _, err := r.storeMg.Exec(ctx, `DELETE FROM commerce.reviews WHERE product_id = ANY($1::uuid[])`, r.prods); err != nil {
+			t.Errorf("remove test reviews: %v", err)
+		}
 	}
 	for _, q := range []string{
 		// Movements point at reservations, so they go first.

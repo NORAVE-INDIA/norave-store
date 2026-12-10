@@ -9,12 +9,13 @@ const updateSchema = z
     name: z.string().max(200).optional(),
     batch_emails: z.boolean().optional(),
     offers_emails: z.boolean().optional(),
+    review_emails: z.boolean().optional(),
     // Where a message choice was made and the words shown beside it, kept in the choice record.
     place: z.enum(["account", "welcome"]).optional(),
     words: z.string().max(1000).optional(),
   })
   .strict()
-  .refine((v) => v.name !== undefined || v.batch_emails !== undefined || v.offers_emails !== undefined);
+  .refine((v) => v.name !== undefined || v.batch_emails !== undefined || v.offers_emails !== undefined || v.review_emails !== undefined);
 const deleteSchema = z.object({ email: z.string().max(320) }).strict();
 
 /** The account's name and its message choices. */

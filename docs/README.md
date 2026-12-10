@@ -6,3 +6,4 @@ Notes on how the website works: pages, components, data and deploy steps. One fi
 - [Codes](CODES.md): links with a code, the arrival line and Your codes.
 - [Delivery](DELIVERY.md): when a ready piece arrives, in general and for the shopper's pin code.
 - [Return or exchange](RETURNS.md): asking to send a piece back or change its size, and the held size.
+- [Reviews](REVIEWS.md): who may review, writing one on the order page, the product page reviews and the request email.

@@ -104,7 +104,9 @@ type Shopper struct {
 	Email       string `json:"email"`
 	BatchEmails bool   `json:"batch_emails"`
 	// Offers: the shopper's yes to emails about offers (Phase 6a), off until ticked.
-	OffersEmails bool       `json:"offers_emails"`
+	OffersEmails bool `json:"offers_emails"`
+	// ReviewEmails: the shopper's yes to review requests (Phase 8d), on until they say no.
+	ReviewEmails bool       `json:"review_emails"`
 	SignedUpAt   *time.Time `json:"signed_up_at"`
 	Photo        string     `json:"photo"`        // Google's profile photo address, "" for none
 	HasPassword  bool       `json:"has_password"` // a password is set
@@ -529,11 +531,11 @@ func (s *Service) SignOut(ctx context.Context, token, deviceID string, all bool,
 	return n, nil
 }
 
-// Choice is a change of the batches or the offers emails (Phase 6a): one at a time, with where it was made (account
+// Choice is a change of the batches, the offers or the review requests emails (Phase 6a, 8d): one at a time, with where it was made (account
 // or welcome) and the exact words shown beside the box, kept in the choice record. Nil leaves that choice as it is.
 type Choice struct {
-	Batches, Offers *bool
-	Place, Words    string
+	Batches, Offers, Reviews *bool
+	Place, Words             string
 }
 
 // noWords stands in the choice record for a page opened before choices were recorded, which sends no place or words:
@@ -542,7 +544,13 @@ const noWords = "The page did not send the words it showed."
 
 // check refuses two choices at once (the words belong to one box), an unknown place and words that are too long.
 func (c *Choice) check() bool {
-	if c.Batches == nil && c.Offers == nil {
+	set := 0
+	for _, b := range []*bool{c.Batches, c.Offers, c.Reviews} {
+		if b != nil {
+			set++
+		}
+	}
+	if set == 0 {
 		return true
 	}
 	// The database refuses a NUL in text, so one sent by a page would fail the save.
@@ -553,7 +561,7 @@ func (c *Choice) check() bool {
 	if c.Place == "" {
 		c.Place = "account"
 	}
-	return (c.Batches == nil || c.Offers == nil) && (c.Place == "account" || c.Place == "welcome") &&
+	return set == 1 && (c.Place == "account" || c.Place == "welcome") &&
 		utf8.RuneCountInString(c.Words) <= 1000
 }
 

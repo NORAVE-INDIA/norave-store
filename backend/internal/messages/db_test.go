@@ -391,3 +391,51 @@ func TestCampaignPicture(t *testing.T) {
 		t.Errorf("sent %d, with the picture %d", len(r.out.mail), pictured)
 	}
 }
+
+// TestReviewRequestSendAndUnsubscribe: a review request (8d) goes to a buyer on until they say no, skips one who said
+// no, and its link turns off only review requests, recorded once.
+func TestReviewRequestSendAndUnsubscribe(t *testing.T) {
+	r := newMsgRig(t)
+	ctx := context.Background()
+	yes := r.person(t, "a", false, false) // review requests on by default, offers off
+	no := r.person(t, "b", true, false)
+	owner, err := pgx.Connect(ctx, os.Getenv("MIGRATION_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect as the schema owner: %v", err)
+	}
+	defer func() { _ = owner.Close(ctx) }()
+	if _, err := owner.Exec(ctx, `UPDATE commerce.customers SET reviews_ok = false WHERE id = $1`, no); err != nil {
+		t.Fatal(err)
+	}
+	id := r.uuid(t)
+	if _, err := r.svc.Accept(ctx, Email{ID: id, CampaignID: r.uuid(t), Channel: "reviews", Subject: "How is it, {first_name}?",
+		Body: "Tell us how it fits.", ButtonLabel: "Write a review", ButtonPath: "/orders/NRV-1", Code: "test-msg",
+		SendAfter: time.Now().Add(-time.Minute), People: []string{yes, no}}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := r.svc.Run(ctx, 20*time.Second); err != nil || res.Sent != 1 || res.Skipped != 1 {
+		t.Fatalf("run: %+v %v", res, err)
+	}
+	if s, why := r.status(t, id, no); s != "skipped" || why != "said_no" {
+		t.Fatalf("said no: %s/%s", s, why)
+	}
+	m := r.out.mail[0]
+	if m.To != "test-msg-a@example.com" || !strings.Contains(m.HTML, "was delivered") {
+		t.Fatalf("mail to %s:\n%s", m.To, m.HTML)
+	}
+	token := strings.TrimPrefix(m.Unsubscribe, "https://norave.in/v1/unsubscribe/")
+	for i := 0; i < 2; i++ {
+		if out, err := r.svc.Unsubscribe(ctx, token); err != nil || !out.Done || out.Channel != "reviews" {
+			t.Fatalf("unsubscribe %d: %+v %v", i, out, err)
+		}
+	}
+	var reviews, offers bool
+	var noes int
+	if err := r.pool.QueryRow(ctx, `SELECT c.reviews_ok, c.offers_ok, (SELECT count(*) FROM commerce.consents k WHERE k.customer_id = c.id
+		AND k.channel = 'reviews' AND NOT k.yes AND k.place = 'email') FROM commerce.customers c WHERE c.id = $1`, yes).Scan(&reviews, &offers, &noes); err != nil {
+		t.Fatal(err)
+	}
+	if reviews || offers || noes != 1 {
+		t.Fatalf("after unsubscribe: reviews %v, offers %v, recorded noes %d", reviews, offers, noes)
+	}
+}

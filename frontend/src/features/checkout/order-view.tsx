@@ -4,6 +4,7 @@ import { LinePrice } from "@/components/shared/line-price";
 import { NOTE, OUTLINE_BUTTON, PART_LABEL, V2_LABEL } from "@/components/shared/solid-button";
 import { BuyAgain } from "@/features/orders/buy-again";
 import { CancelOrder, KeepOrder, ORDER_STATE } from "@/features/orders/cancel-order";
+import { LineReview } from "@/features/orders/line-review";
 import { OrderHelp } from "@/features/orders/order-help";
 import { OrderReturn } from "@/features/orders/order-return";
 import { OrderSteps, PiecePhoto } from "@/features/orders/order-steps";
@@ -81,6 +82,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
                 </p>
               ) : null}
               {l.promise ? <p className="text-sm text-muted-foreground">{l.promise}</p> : null}
+              {owner && l.variant_id ? <LineReview number={order.number} line={l} /> : null}
               </div>
             </li>
           ))}
