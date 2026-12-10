@@ -137,7 +137,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
             <img
               src={reviewPhotoSrc(photo.id, photo.n)}
               alt={`Photo ${photo.n} of ${photo.of} of ${name}, from a verified buyer`}
-              className="h-[min(76dvh,125vw)] w-full object-contain"
+              className="h-[min(76dvh,125vw)] w-full max-w-2xl object-contain"
             />
           ) : null}
         </SheetContent>
