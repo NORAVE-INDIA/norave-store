@@ -1,6 +1,6 @@
 "use client";
 
-import { House, Search, ShoppingBag, Tag } from "lucide-react";
+import { House, type LucideIcon, Search, ShoppingBag, Tag } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -38,6 +38,22 @@ function useTyping(): boolean {
   return typing;
 }
 
+type Item = "home" | "search" | "offers" | "bag";
+
+/**
+ * The one dock item lit for a page (owner, 10 Dec 2026: Home went dark on a product page). Offers on the shop's offers,
+ * Search on the results, the bag on its page, Home everywhere else. `offers` is null while the address's picks are
+ * not read yet, and then nothing is lit on the shop rather than the wrong item for a moment.
+ */
+export function litItem(path: string, offers: boolean | null): Item | null {
+  if (path === "/shop") return offers === null ? null : offers ? "offers" : "home";
+  if (path === "/search") return "search";
+  if (path === "/bag") return "bag";
+  return "home";
+}
+
+const LIT = "bg-foreground text-background";
+
 /**
  * The floating dock on phones (owner, 8 Dec 2026): Home, Search, Offers and the bag, always in reach of the thumb.
  * It steps down out of the way while the shopper types, and is gone on checkout, which has its own way forward.
@@ -51,7 +67,7 @@ export function Dock({ words }: { words: FrameWords }) {
   const { setOpen } = useBagUi();
   const count = data?.count ?? 0;
   if (path.startsWith("/checkout")) return null;
-  const home = path === "/";
+  const lit = litItem(path, null);
   return (
     <>
       {/* Room under the footer on a phone, so the dock never covers its last line. */}
@@ -67,16 +83,24 @@ export function Dock({ words }: { words: FrameWords }) {
           typing && "pointer-events-none",
         )}
       >
-        <Link href="/" aria-label={words.dock_home} aria-current={home ? "page" : undefined} className={cn(ITEM, home && "bg-foreground text-background")}>
-          <House aria-hidden strokeWidth={1.5} className="size-5" />
-        </Link>
-        <SearchSheet label={words.search_label} placeholder={words.search_placeholder} className={ITEM}>
+        {/* Home and Offers wait on the address's picks (the shop's offers), each in its own Suspense, so nothing else remounts. */}
+        <Suspense fallback={<DockLink href="/" label={words.dock_home} on={lit === "home"} Icon={House} />}>
+          <ReadDockLink item="home" href="/" label={words.dock_home} path={path} Icon={House} />
+        </Suspense>
+        {/* Search and the bag are buttons that open a sheet, so they are lit by look only, never named the current page. */}
+        <SearchSheet label={words.search_label} placeholder={words.search_placeholder} className={cn(ITEM, lit === "search" && LIT)}>
           <Search aria-hidden strokeWidth={1.5} className="size-5" />
         </SearchSheet>
-        <Suspense fallback={<OffersLink label={words.dock_offers} />}>
-          <OffersItem label={words.dock_offers} path={path} />
+        <Suspense fallback={<DockLink href={OFFERS_HREF} label={words.dock_offers} on={lit === "offers"} Icon={Tag} />}>
+          <ReadDockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} path={path} Icon={Tag} />
         </Suspense>
-        <button type="button" aria-label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`} onClick={() => setOpen(true)} className={ITEM}>
+        <button
+          type="button"
+          aria-label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`}
+          // On the bag's own page the bag is already open, so the tap goes to its top instead of a second bag over it.
+          onClick={() => (lit === "bag" ? window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }) : setOpen(true))}
+          className={cn(ITEM, lit === "bag" && LIT)}
+        >
           <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
           {count > 0 ? (
             <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
@@ -89,16 +113,17 @@ export function Dock({ words }: { words: FrameWords }) {
   );
 }
 
-function OffersLink({ label, on = false }: { label: string; on?: boolean }) {
-  return (
-    <Link href={OFFERS_HREF} aria-label={label} aria-current={on ? "page" : undefined} className={cn(ITEM, on && "bg-foreground text-background")}>
-      <Tag aria-hidden strokeWidth={1.5} className="size-5" />
-    </Link>
-  );
+type LinkProps = { href: string; label: string; Icon: LucideIcon };
+
+function ReadDockLink({ item, path, ...link }: LinkProps & { item: Item; path: string }) {
+  const offers = useSearchParams()?.get("offers") === "1";
+  return <DockLink {...link} on={litItem(path, offers) === item} />;
 }
 
-/** Offers lit on the page it leads to. The address's picks are read inside a Suspense, so the rest of the dock never waits. */
-function OffersItem({ label, path }: { label: string; path: string }) {
-  const offers = useSearchParams()?.get("offers") === "1";
-  return <OffersLink label={label} on={offers && path === "/shop"} />;
+function DockLink({ href, label, on, Icon }: LinkProps & { on: boolean }) {
+  return (
+    <Link href={href} aria-label={label} aria-current={on ? "page" : undefined} className={cn(ITEM, on && LIT)}>
+      <Icon aria-hidden strokeWidth={1.5} className="size-5" />
+    </Link>
+  );
 }
