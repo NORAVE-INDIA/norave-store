@@ -174,7 +174,7 @@ func reviewRoutes(r chi.Router, svc *Service) {
 			noPhoto(w, r)
 			return
 		}
-		img, err := svc.ReviewPhoto(r.Context(), id, int16(n))
+		img, err := svc.ReviewPhoto(r.Context(), id, int16(n)) //nolint:gosec // n is 1 to 3, checked above
 		switch {
 		case errors.Is(err, errNoPhoto):
 			noPhoto(w, r)
