@@ -84,7 +84,7 @@ func TestDBReviews(t *testing.T) {
 
 	// The team (8b): a decision on a version it did not read is refused; approved without photos and answered, the
 	// buyer sees it shown with the photos kept off and the reply; hidden for a reason, the buyer reads why and the
-	// reply waits; shown again, the reply is back. A review that is not there answers not found.
+	// reply waits; shown again as it was (words only), the reply is back. A review that is not there answers not found.
 	var reviewID string
 	var seen time.Time
 	if err := r.storeMg.QueryRow(ctx, `SELECT v.id::text, v.updated_at FROM commerce.reviews v JOIN commerce.order_lines l ON l.id = v.order_line_id
@@ -98,7 +98,10 @@ func TestDBReviews(t *testing.T) {
 	if err := book.TeamReview(ctx, reviewID, "approve_words", ReviewDecision{Actor: actor, Seen: seen}); err != nil {
 		t.Fatal(err)
 	}
-	if err := book.TeamReview(ctx, reviewID, "reply", ReviewDecision{Actor: actor, Reply: "Thank you,   for wearing it."}); err != nil {
+	if err := book.TeamReview(ctx, reviewID, "reply", ReviewDecision{Actor: actor, Seen: seen.Add(-time.Second), Reply: "Thank you."}); !errors.Is(err, ErrReviewChanged) {
+		t.Fatalf("replied to a version the team did not read: %v", err)
+	}
+	if err := book.TeamReview(ctx, reviewID, "reply", ReviewDecision{Actor: actor, Seen: seen, Reply: "Thank you,   for wearing it."}); err != nil {
 		t.Fatal(err)
 	}
 	page, _ = book.Order(ctx, tok, w.OrderNumber)
@@ -112,12 +115,15 @@ func TestDBReviews(t *testing.T) {
 	if rv := line(page, belt).Review; rv == nil || rv.State != "hidden" || rv.Reason != hideWords["personal"] || rv.Reply != "" {
 		t.Fatalf("hidden: %+v", rv)
 	}
-	if err := book.TeamReview(ctx, reviewID, "approve", ReviewDecision{Actor: actor, Seen: seen}); err != nil {
+	if rv := line(page, belt).Review; rv.PhotosShown {
+		t.Fatalf("hiding brought the withheld photos back: %+v", rv)
+	}
+	if err := book.TeamReview(ctx, reviewID, "approve_words", ReviewDecision{Actor: actor, Seen: seen}); err != nil {
 		t.Fatal(err)
 	}
 	page, _ = book.Order(ctx, tok, w.OrderNumber)
-	if rv := line(page, belt).Review; rv == nil || rv.State != "shown" || !rv.PhotosShown || rv.Reply == "" {
-		t.Fatalf("shown again: %+v", rv)
+	if rv := line(page, belt).Review; rv == nil || rv.State != "shown" || rv.PhotosShown || rv.Reply == "" {
+		t.Fatalf("shown again as it was: %+v", rv)
 	}
 	if err := book.TeamReview(ctx, "0190a5c4-0000-7000-8000-0000000000ff", "approve", ReviewDecision{Actor: actor, Seen: seen}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a missing review: %v", err)

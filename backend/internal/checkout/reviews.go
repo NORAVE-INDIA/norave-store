@@ -29,7 +29,7 @@ const (
 	MinReviewLetters = 20
 	// MaxReviewLetters bounds the words from above.
 	MaxReviewLetters = 1000
-	// reviewsPerHour is how many reviews one person writes or changes in an hour.
+	// reviewsPerHour is how many times one person writes or changes a review in an hour.
 	reviewsPerHour = 10
 )
 
@@ -38,6 +38,8 @@ var (
 	ErrReviewWords = errors.New("checkout: review words too short or too long")
 	// ErrCannotReview means the piece is not one the shopper kept: not delivered, or it went back.
 	ErrCannotReview = errors.New("checkout: this piece cannot be reviewed")
+	// ErrPieceNotSold means the piece is no longer on the store, so a review of it has no page to show on.
+	ErrPieceNotSold = errors.New("checkout: the piece is no longer sold")
 	// ErrTooManyReviews means the hour's reviews are used up.
 	ErrTooManyReviews = errors.New("checkout: too many reviews this hour")
 )
@@ -229,8 +231,11 @@ func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant s
 		if !ok {
 			return ErrNotFound
 		}
-		if !l.Delivered || l.InReturn || !l.ProductID.Valid {
+		if !l.Delivered || l.InReturn {
 			return ErrCannotReview
+		}
+		if !l.ProductID.Valid {
+			return ErrPieceNotSold
 		}
 		id, err := q.WriteReview(ctx, dbq.WriteReviewParams{OrderLineID: l.ID, OrderID: uid(orderID), CustomerID: uid(customerID),
 			ProductID: l.ProductID, Stars: stars, Body: body})
@@ -239,6 +244,9 @@ func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant s
 		}
 		if err != nil {
 			return fmt.Errorf("write review: %w", err)
+		}
+		if err := q.NoteReviewWrite(ctx, uid(customerID)); err != nil {
+			return fmt.Errorf("note review write: %w", err)
 		}
 		if len(photos) == 0 && keepPhotos {
 			return nil

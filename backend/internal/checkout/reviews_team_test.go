@@ -19,13 +19,14 @@ func TestCheckTeamReview(t *testing.T) {
 	}{
 		{"approve", "approve", ReviewDecision{Actor: actor, Seen: seen}, teamReview{state: "shown", photos: true}, nil},
 		{"approve without photos", "approve_words", ReviewDecision{Actor: actor, Seen: seen}, teamReview{state: "shown"}, nil},
-		{"hide with a listed reason", "hide", ReviewDecision{Actor: actor, Seen: seen, Reason: "personal"}, teamReview{state: "hidden", reason: "personal", photos: true}, nil},
+		{"hide with a listed reason", "hide", ReviewDecision{Actor: actor, Seen: seen, Reason: "personal"}, teamReview{state: "hidden", reason: "personal"}, nil},
 		{"hide with no reason", "hide", ReviewDecision{Actor: actor, Seen: seen}, teamReview{}, ErrBadRequest},
 		{"hide with an unlisted reason", "hide", ReviewDecision{Actor: actor, Seen: seen, Reason: "rude"}, teamReview{}, ErrBadRequest},
 		{"a decision without the version read", "approve", ReviewDecision{Actor: actor}, teamReview{}, ErrBadRequest},
-		{"reply tidied", "reply", ReviewDecision{Actor: actor, Reply: "  Thank you,   Aarav.  "}, teamReview{reply: "Thank you, Aarav.", isReply: true}, nil},
-		{"reply removed", "reply", ReviewDecision{Actor: actor, Reply: "   "}, teamReview{isReply: true}, nil},
-		{"reply too long", "reply", ReviewDecision{Actor: actor, Reply: strings.Repeat("a", 601)}, teamReview{}, ErrBadRequest},
+		{"reply tidied", "reply", ReviewDecision{Actor: actor, Seen: seen, Reply: "  Thank you,   Aarav.  "}, teamReview{reply: "Thank you, Aarav.", isReply: true}, nil},
+		{"reply removed", "reply", ReviewDecision{Actor: actor, Seen: seen, Reply: "   "}, teamReview{isReply: true}, nil},
+		{"reply too long", "reply", ReviewDecision{Actor: actor, Seen: seen, Reply: strings.Repeat("a", 601)}, teamReview{}, ErrBadRequest},
+		{"a reply without the version read", "reply", ReviewDecision{Actor: actor, Reply: "Thank you."}, teamReview{}, ErrBadRequest},
 		{"not the team", "approve", ReviewDecision{Actor: "someone", Seen: seen}, teamReview{}, ErrBadRequest},
 		{"an unknown action", "delete", ReviewDecision{Actor: actor, Seen: seen}, teamReview{}, ErrBadRequest},
 	}

@@ -678,6 +678,12 @@ type CommerceReviewPhoto struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type CommerceReviewWrite struct {
+	ID         int64              `json:"id"`
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	WrittenAt  pgtype.Timestamptz `json:"written_at"`
+}
+
 type CommerceSavedPiece struct {
 	CustomerID pgtype.UUID        `json:"customer_id"`
 	ProductID  pgtype.UUID        `json:"product_id"`

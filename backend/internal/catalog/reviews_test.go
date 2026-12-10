@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 )
 
 // The default fake store has no reviews.
@@ -238,5 +239,19 @@ func TestReviewAvatar(t *testing.T) {
 		if c.id == 106 && len(asked) != 0 {
 			t.Errorf("%s: asked %v, want no call", name, asked)
 		}
+	}
+
+	// Kept briefly: a second visitor's request is answered without asking Google again.
+	asked = nil
+	svc := NewService(photoStore{reviewStore{shown: 7}}, "https://cdn.test")
+	svc.avatars = google("image/jpeg", 200)
+	svc.WithCache(readcache.New(true, time.Now))
+	for range 2 {
+		if img, kind, err := svc.ReviewAvatar(context.Background(), uid(107)); err != nil || kind != "image/jpeg" || string(img) != "face" {
+			t.Fatalf("cached photo: %q %q %v", img, kind, err)
+		}
+	}
+	if len(asked) != 1 {
+		t.Errorf("asked Google %d times, want 1", len(asked))
 	}
 }

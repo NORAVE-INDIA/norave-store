@@ -29,7 +29,8 @@ func (q *Queries) AddReviewPhoto(ctx context.Context, arg AddReviewPhotoParams) 
 
 const decideReview = `-- name: DecideReview :exec
 UPDATE commerce.reviews
-SET state = $1::text, hide_reason = $2::text, photos_shown = $3::boolean,
+SET state = $1::text, hide_reason = $2::text,
+    photos_shown = CASE WHEN $1::text = 'hidden' THEN photos_shown ELSE $3::boolean END,
     decided_at = now(), decided_by = $4::text
 WHERE id = $5::uuid
 `
@@ -42,7 +43,8 @@ type DecideReviewParams struct {
 	ID          pgtype.UUID `json:"id"`
 }
 
-// The team's decision: shown (with or without the photos) or hidden for a reason from the published rules.
+// The team's decision: shown (with or without the photos) or hidden for a reason from the published rules. Hiding
+// keeps the photos choice, so Show again brings the review back as it was.
 func (q *Queries) DecideReview(ctx context.Context, arg DecideReviewParams) error {
 	_, err := q.db.Exec(ctx, decideReview,
 		arg.State,
@@ -60,6 +62,19 @@ DELETE FROM commerce.review_photos WHERE review_id = $1::uuid
 
 func (q *Queries) DropReviewPhotos(ctx context.Context, reviewID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, dropReviewPhotos, reviewID)
+	return err
+}
+
+const noteReviewWrite = `-- name: NoteReviewWrite :exec
+WITH gone AS (
+    DELETE FROM commerce.review_writes WHERE customer_id = $1::uuid AND written_at <= now() - interval '1 hour'
+)
+INSERT INTO commerce.review_writes (customer_id) VALUES ($1::uuid)
+`
+
+// Notes one write for the hourly limit; the person's notes older than an hour go.
+func (q *Queries) NoteReviewWrite(ctx context.Context, customerID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, noteReviewWrite, customerID)
 	return err
 }
 
@@ -330,11 +345,11 @@ func (q *Queries) ReviewLines(ctx context.Context, orderID pgtype.UUID) ([]Revie
 }
 
 const reviewWritesLastHour = `-- name: ReviewWritesLastHour :one
-SELECT count(*)::integer FROM commerce.reviews
-WHERE customer_id = $1::uuid AND updated_at > now() - interval '1 hour'
+SELECT count(*)::integer FROM commerce.review_writes
+WHERE customer_id = $1::uuid AND written_at > now() - interval '1 hour'
 `
 
-// How many reviews the person wrote or changed in the last hour: at most 10.
+// How many times the person wrote or changed a review in the last hour: at most 10.
 func (q *Queries) ReviewWritesLastHour(ctx context.Context, customerID pgtype.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, reviewWritesLastHour, customerID)
 	var column_1 int32

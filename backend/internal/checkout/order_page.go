@@ -71,8 +71,10 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 	if err := s.returns(ctx, o.ID, &page, time.Now()); err != nil {
 		return OrderPage{}, err
 	}
-	if err := s.reviewsOf(ctx, idOf(o.ID), &page); err != nil {
-		return OrderPage{}, err
+	if customerID != "" { // a guest's Track your order never shows reviews (hidePrivate), so they are not read
+		if err := s.reviewsOf(ctx, idOf(o.ID), &page); err != nil {
+			return OrderPage{}, err
+		}
 	}
 	return page, nil
 }

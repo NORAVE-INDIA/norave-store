@@ -131,12 +131,13 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
         <SheetContent side="bottom" className="max-h-[92dvh] items-center gap-0 px-4 pt-14 pb-6">
           <SheetTitle className="sr-only">{photo ? `Photo ${photo.n} of ${photo.of} from a verified buyer` : "Photo"}</SheetTitle>
           {photo ? (
-            // A buyer's photo, passed through by the store as it is kept, so a plain img.
+            // A buyer's photo, passed through by the store as it is kept, so a plain img. Its box is set before the photo
+            // arrives (a buyer's photo can be any shape), so the sheet opens at its full height and never jumps.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={reviewPhotoSrc(photo.id, photo.n)}
               alt={`Photo ${photo.n} of ${photo.of} of ${name}, from a verified buyer`}
-              className="max-h-[80dvh] w-auto max-w-full object-contain"
+              className="h-[min(76dvh,125vw)] w-full object-contain"
             />
           ) : null}
         </SheetContent>

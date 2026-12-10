@@ -24,7 +24,7 @@ const maxReplyLetters = 600
 var ErrReviewChanged = errors.New("checkout: the review changed since the team read it")
 
 // ReviewDecision is Mission Control's answer on one review: who, the reason to hide, the reply, and when the buyer
-// last wrote the version the team read (every decision but a reply carries it).
+// last wrote the version the team read (every answer carries it, a reply too).
 type ReviewDecision struct {
 	Actor  string    `json:"actor" validate:"required"`
 	Reason string    `json:"reason" validate:"max=40"`
@@ -42,7 +42,7 @@ type teamReview struct {
 
 // checkTeamReview checks a decision before the review is read.
 func checkTeamReview(action string, d ReviewDecision) (teamReview, error) {
-	if !actorRe.MatchString(d.Actor) {
+	if !actorRe.MatchString(d.Actor) || d.Seen.IsZero() {
 		return teamReview{}, ErrBadRequest
 	}
 	if action == "reply" {
@@ -51,9 +51,6 @@ func checkTeamReview(action string, d ReviewDecision) (teamReview, error) {
 			return teamReview{}, ErrBadRequest
 		}
 		return teamReview{reply: reply, isReply: true}, nil
-	}
-	if d.Seen.IsZero() {
-		return teamReview{}, ErrBadRequest
 	}
 	switch action {
 	case "approve":
@@ -64,8 +61,8 @@ func checkTeamReview(action string, d ReviewDecision) (teamReview, error) {
 		if _, ok := hideWords[d.Reason]; !ok {
 			return teamReview{}, ErrBadRequest
 		}
-		// The photos stay as they were chosen, so Show again brings the review back as it was.
-		return teamReview{state: "hidden", reason: d.Reason, photos: true}, nil
+		// The photos stay as they were chosen (DecideReview keeps them on hide), so Show again can bring it back as it was.
+		return teamReview{state: "hidden", reason: d.Reason}, nil
 	}
 	return teamReview{}, ErrBadRequest
 }

@@ -17,9 +17,16 @@ WHERE ol.order_id = sqlc.arg(order_id)::uuid
 ORDER BY ol.id;
 
 -- name: ReviewWritesLastHour :one
--- How many reviews the person wrote or changed in the last hour: at most 10.
-SELECT count(*)::integer FROM commerce.reviews
-WHERE customer_id = sqlc.arg(customer_id)::uuid AND updated_at > now() - interval '1 hour';
+-- How many times the person wrote or changed a review in the last hour: at most 10.
+SELECT count(*)::integer FROM commerce.review_writes
+WHERE customer_id = sqlc.arg(customer_id)::uuid AND written_at > now() - interval '1 hour';
+
+-- name: NoteReviewWrite :exec
+-- Notes one write for the hourly limit; the person's notes older than an hour go.
+WITH gone AS (
+    DELETE FROM commerce.review_writes WHERE customer_id = sqlc.arg(customer_id)::uuid AND written_at <= now() - interval '1 hour'
+)
+INSERT INTO commerce.review_writes (customer_id) VALUES (sqlc.arg(customer_id)::uuid);
 
 -- name: WriteReview :one
 -- Writes the piece's review, or changes the buyer's own: a change waits for the team again, and is shown with its
@@ -50,9 +57,11 @@ WHERE order_line_id = sqlc.arg(order_line_id)::uuid AND customer_id = sqlc.arg(c
 SELECT id, order_id, updated_at FROM commerce.reviews WHERE id = sqlc.arg(id)::uuid FOR UPDATE;
 
 -- name: DecideReview :exec
--- The team's decision: shown (with or without the photos) or hidden for a reason from the published rules.
+-- The team's decision: shown (with or without the photos) or hidden for a reason from the published rules. Hiding
+-- keeps the photos choice, so Show again brings the review back as it was.
 UPDATE commerce.reviews
-SET state = sqlc.arg(state)::text, hide_reason = sqlc.arg(hide_reason)::text, photos_shown = sqlc.arg(photos_shown)::boolean,
+SET state = sqlc.arg(state)::text, hide_reason = sqlc.arg(hide_reason)::text,
+    photos_shown = CASE WHEN sqlc.arg(state)::text = 'hidden' THEN photos_shown ELSE sqlc.arg(photos_shown)::boolean END,
     decided_at = now(), decided_by = sqlc.arg(actor)::text
 WHERE id = sqlc.arg(id)::uuid;
 

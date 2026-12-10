@@ -609,10 +609,12 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 			map[string]string{"body": "Between 20 and 1,000 letters, please."})
 	case errors.Is(err, ErrCannotReview):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
+	case errors.Is(err, ErrPieceNotSold):
+		httpapi.Error(w, r, http.StatusConflict, "PIECE_NOT_SOLD", "This piece is no longer in the store, so it cannot be reviewed.", nil)
 	case errors.Is(err, ErrReviewChanged):
 		httpapi.Error(w, r, http.StatusConflict, "REVIEW_CHANGED", "The buyer changed this review just now. Please read it again.", nil)
 	case errors.Is(err, ErrTooManyReviews):
-		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_REVIEWS", "You have written 10 reviews in the last hour. Please try again a little later.", nil)
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_REVIEWS", "You have written or changed reviews 10 times in the last hour. Please try again a little later.", nil)
 	case errors.Is(err, ErrSizeGone):
 		httpapi.Error(w, r, http.StatusConflict, "SIZE_GONE", "The size you chose has just been taken. Please choose another.", nil)
 	case errors.Is(err, ErrCannotCallOff):

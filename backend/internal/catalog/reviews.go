@@ -20,6 +20,7 @@ import (
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 )
 
 // Reviews on the product page (Phase 8, step 8c): what buyers wrote about a piece they kept, once the team showed it,
@@ -266,7 +267,23 @@ func googlePhoto(raw string) bool {
 
 // ReviewAvatar is the photo of who wrote a review the page shows, fetched from Google so the shopper's browser never
 // asks Google, with its type; errNoPhoto when there is none, it is not a Google photo, or Google does not give it.
+// It is kept briefly (readcache), so a busy page asks Google once per photo, not once per visitor.
 func (s *Service) ReviewAvatar(ctx context.Context, id pgtype.UUID) ([]byte, string, error) {
+	a, err := readcache.Load(ctx, s.cache, "review-avatar:"+id.String(), readcache.Fixed[avatar](), readcache.DefaultTTL,
+		func(ctx context.Context) (avatar, error) {
+			img, kind, err := s.fetchAvatar(ctx, id)
+			return avatar{img, kind}, err
+		})
+	return a.img, a.kind, err
+}
+
+// avatar is a writer's photo and its type, as kept.
+type avatar struct {
+	img  []byte
+	kind string
+}
+
+func (s *Service) fetchAvatar(ctx context.Context, id pgtype.UUID) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	raw, err := s.store.PublicReviewAuthorPhoto(ctx, id)
