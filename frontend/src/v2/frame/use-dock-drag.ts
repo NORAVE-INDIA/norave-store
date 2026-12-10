@@ -86,6 +86,8 @@ export function useDockDrag() {
       },
       onPointerUp: (e: PointerEvent<HTMLElement>) => {
         const p = press.current;
+        // Another finger lifted while one drags leaves that drag as it is.
+        if (p?.id !== e.pointerId) return;
         end();
         if (!p?.on) return;
         const nav = e.currentTarget;
@@ -96,7 +98,9 @@ export function useDockDrag() {
         swallowUntil.current = performance.now() + LATE_CLICK_MS;
       },
       // The page took the gesture (a scroll) or the browser let go of the finger, so nothing is chosen.
-      onPointerCancel: end,
+      onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+        if (press.current?.id === e.pointerId) end();
+      },
       // Only the dock's own hold: a touch starts held by the item it landed on, which lets go when the dock takes it.
       onLostPointerCapture: (e: PointerEvent<HTMLElement>) => {
         if (e.target === e.currentTarget && press.current?.on) end();

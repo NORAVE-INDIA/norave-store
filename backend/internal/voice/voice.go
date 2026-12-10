@@ -35,6 +35,8 @@ const (
 	maxAudio = 900 << 10
 	// More than any search needs; Whisper sometimes runs on when the room is noisy.
 	maxRunes = 200
+	// Voice searches the whole store may send Groq a minute, under the about 20 its free plan allows.
+	storeWidePerMin = 18
 )
 
 // kinds maps the recording types phones send to the file name Groq reads the format from.
@@ -55,7 +57,10 @@ type Handler struct {
 // Routes adds GET /v1/search/voice (whether voice search is on) and POST /v1/search/voice (a recording in, words out).
 func Routes(r chi.Router, h *Handler) {
 	r.With(httpapi.RateLimitNetwork(30)).Get("/search/voice", h.ready)
-	r.With(httpapi.RateLimitNetwork(12)).Post("/search/voice", h.transcribe)
+	// One store wide allowance too, under Groq's free minute, so many shoppers at once never run it out for the rest
+	// of the hour. shortcut: counted per API process, fine while the store runs one; share it in Redis past that.
+	r.With(httpapi.RateLimitNetwork(12), httpapi.RateLimitBy(storeWidePerMin, func(*http.Request) string { return "voice" })).
+		Post("/search/voice", h.transcribe)
 }
 
 // key is the Groq key, or "" when none is saved or it cannot be read.

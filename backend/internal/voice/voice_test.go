@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -136,5 +137,30 @@ func TestReady(t *testing.T) {
 				t.Fatalf("got %d %s, want %s", rec.Code, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestStoreWideAllowance(t *testing.T) {
+	groq := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{"text": "boots"})
+	}))
+	defer groq.Close()
+	r := chi.NewRouter()
+	Routes(r, &Handler{Secrets: fakeSecrets{secretName: "k1"}, Client: groq.Client(), URL: groq.URL})
+	// Each shopper from their own address, well inside their own allowance: the store's own still runs out.
+	limited := 0
+	for i := range storeWidePerMin + 2 {
+		body, ct := recording(t, "audio/webm", []byte("x"))
+		req := httptest.NewRequest(http.MethodPost, "/search/voice", body)
+		req.Header.Set("Content-Type", ct)
+		req.RemoteAddr = "203.0.113." + strconv.Itoa(i+1) + ":4000"
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests {
+			limited++
+		}
+	}
+	if limited != 2 {
+		t.Fatalf("%d refused, want 2", limited)
 	}
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useOptimistic, useRef, useState, useTransition } from "react";
 
@@ -13,10 +14,11 @@ import { cn } from "@/lib/utils";
 import { SEARCH_FIELD, SEARCH_ROW } from "./layout";
 import { Suggest } from "./suggest";
 import { MicButton, useVoice } from "./voice";
+import { VoiceGlow } from "./voice-ring";
 
 // The ink circle at the field's end, sized to sit inside it with an even margin, with the house's small press.
 const SUBMIT =
-  "grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background outline-none transition-transform duration-120 ease-snap active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
+  "grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background outline-none transition-transform duration-120 ease-snap active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
 
 const address = (q: string, offers: boolean) => {
   const params = new URLSearchParams({ q });
@@ -72,7 +74,9 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
   return (
     <>
       <div className={SEARCH_ROW}>
-        <form action="/search" role="search" onSubmit={search} className={SEARCH_FIELD}>
+        <form action="/search" role="search" onSubmit={search} className={cn(SEARCH_FIELD, "relative")}>
+          {/* The field's edge glows with the voice while the mic listens. */}
+          <AnimatePresence>{voice.phase !== "idle" ? <VoiceGlow key="glow" phase={voice.phase} ear={voice.ear} /> : null}</AnimatePresence>
           <input
             ref={field}
             name="q"
