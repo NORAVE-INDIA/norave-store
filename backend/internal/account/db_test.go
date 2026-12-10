@@ -294,9 +294,9 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	}
 	var def string
 	if err := r.peer.QueryRow(ctx, `SELECT pg_get_functiondef('commerce.delete_shopper(bytea, text)'::regprocedure)`).Scan(&def); err != nil ||
-		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") || !strings.Contains(def, "DELETE FROM commerce.saved_pieces") ||
+		!strings.Contains(def, "DELETE FROM commerce.customer_sizes") || !strings.Contains(def, "DELETE FROM commerce.saved_pieces") || !strings.Contains(def, "DELETE FROM commerce.reviews") ||
 		!strings.Contains(def, "offers_ok = false") || strings.Count(def, "INSERT INTO commerce.forget_requests") != 2 {
-		t.Errorf("delete_shopper does not remove sizes and saved pieces, end the offers yes, or note the request both ways: %v", err)
+		t.Errorf("delete_shopper does not remove sizes, saved pieces and reviews, end the offers yes, or note the request both ways: %v", err)
 	}
 	var asked time.Time
 	if err := r.peer.QueryRow(ctx, `SELECT now()`).Scan(&asked); err != nil {

@@ -91,6 +91,9 @@ func Routes(r chi.Router, h *Handler) {
 		// Return or exchange (5b1): a request with its photos (up to the general body limit), and calling it off.
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/returns", h.askReturn)
 		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Post("/{number}/returns/{return}/call-off", h.callOffReturn)
+		// Reviews (Phase 8): the buyer writes, changes or removes the review of a piece they kept, with its photos.
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Put("/{number}/reviews/{variant}", h.writeReview)
+		r.With(httpapi.RateLimitNetwork(paysPerMinute)).Delete("/{number}/reviews/{variant}", h.removeReview)
 		// Track your order needs only a number and an email, so guessing is kept slow.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Post("/track", h.track)
 		// The link in the On its way email: the order's own random key opens its progress without signing in.
@@ -244,6 +247,22 @@ func (h *Handler) askReturn(w http.ResponseWriter, r *http.Request) {
 // callOffReturn calls off the shopper's own request while no pickup is booked.
 func (h *Handler) callOffReturn(w http.ResponseWriter, r *http.Request) {
 	out, err := h.Book.CallOffReturn(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "return"))
+	answer(w, r, out, err)
+}
+
+// writeReview writes or changes the shopper's review of one piece of their own delivered order.
+func (h *Handler) writeReview(w http.ResponseWriter, r *http.Request) {
+	var in ReviewWrite
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.WriteReview(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "variant"), in)
+	answer(w, r, out, err)
+}
+
+// removeReview removes the shopper's own review of one piece.
+func (h *Handler) removeReview(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.RemoveReview(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "variant"))
 	answer(w, r, out, err)
 }
 
@@ -571,6 +590,13 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "PHOTOS_NEEDED", "Please add at least one photo of the piece, so our team can see it.", nil)
 	case errors.Is(err, ErrBadPhoto):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "BAD_PHOTO", "One of the photos could not be read. Please choose it again or take another.", nil)
+	case errors.Is(err, ErrReviewWords):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write between 20 and 1,000 letters about the piece.",
+			map[string]string{"body": "Between 20 and 1,000 letters, please."})
+	case errors.Is(err, ErrCannotReview):
+		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
+	case errors.Is(err, ErrTooManyReviews):
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_REVIEWS", "You have written 10 reviews in the last hour. Please try again a little later.", nil)
 	case errors.Is(err, ErrSizeGone):
 		httpapi.Error(w, r, http.StatusConflict, "SIZE_GONE", "The size you chose has just been taken. Please choose another.", nil)
 	case errors.Is(err, ErrCannotCallOff):
