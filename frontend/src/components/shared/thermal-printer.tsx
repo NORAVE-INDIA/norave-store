@@ -32,6 +32,8 @@ export interface ThermalPrinterProps {
   caption?: string;
   feedLabel?: string;
   tearLabel?: string;
+  /** What TEAR is for, engraved under the key (for example "Keep a copy"). */
+  tearHint?: string;
   /** Print speed in lines per second. */
   speed?: number;
   /** Seconds after printing before the slip tears off on its own. 0 keeps it until TEAR. */
@@ -125,10 +127,10 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
-type PrinterKeyProps = { left: number; label: string; btnRef: React.Ref<HTMLButtonElement>; onClick: () => void; cls: string; u: number; labelPx: number; children: React.ReactNode };
+type PrinterKeyProps = { left: number; label: string; hint?: string; btnRef: React.Ref<HTMLButtonElement>; onClick: () => void; cls: string; u: number; labelPx: number; hintPx: number; children: React.ReactNode };
 
-/** One hardware key on the printer, with its icon and label. */
-function PrinterKey({ left, label, btnRef, onClick, cls, u, labelPx, children }: PrinterKeyProps) {
+/** One hardware key on the printer, with its icon and label, and what it is for engraved under it (part of the key, so a tap there presses it too). */
+function PrinterKey({ left, label, hint = "", btnRef, onClick, cls, u, labelPx, hintPx, children }: PrinterKeyProps) {
   const px = (n: number) => `${n * u}px`;
   return (
     <button
@@ -136,6 +138,7 @@ function PrinterKey({ left, label, btnRef, onClick, cls, u, labelPx, children }:
       type="button"
       className={`${cls}k`}
       onClick={onClick}
+      aria-label={hint ? `${label}, ${hint.toLowerCase()}` : undefined}
       style={{
         position: "absolute",
         left: px(left),
@@ -161,6 +164,11 @@ function PrinterKey({ left, label, btnRef, onClick, cls, u, labelPx, children }:
         {children}
       </svg>
       <span style={{ position: "absolute", left: 0, right: 0, top: px(45), textAlign: "center", fontSize: labelPx, lineHeight: 1, fontWeight: 700, letterSpacing: "0.09em", paddingLeft: "0.09em", color: LABEL }}>{label}</span>
+      {hint ? (
+        <span aria-hidden="true" style={{ position: "absolute", left: "50%", top: px(100), transform: "translateX(-50%)", fontSize: hintPx, lineHeight: 1, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: MUTED, whiteSpace: "nowrap" }}>
+          {hint}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -172,6 +180,7 @@ export function ThermalPrinter({
   caption = "",
   feedLabel = "FEED",
   tearLabel = "TEAR",
+  tearHint = "",
   speed = 10,
   autoTear = 0,
   reprint = true,
@@ -424,6 +433,8 @@ export function ThermalPrinter({
   const st = snap;
   const capPx = Math.max(11, 19 * u);
   const keyPx = Math.max(11, 21 * u);
+  // Engraved under a key; small enough that "KEEP A COPY" stays on the body even at 360 px.
+  const hintPx = Math.max(10, 17 * u);
   const paperPx = PAPER_W * u;
   const zigBottom = zigPath(paperPx, ZIG * u, "bottom");
   const zigBoth = zigPath(paperPx, ZIG * u, "both", (STUB - 1) * u);
@@ -582,13 +593,13 @@ export function ThermalPrinter({
         </div>
         <div style={{ position: "absolute", inset: 0, zIndex: 3, pointerEvents: "none" }}>
           <div style={{ pointerEvents: "auto" }}>
-            <PrinterKey left={452} label={feedLabel} btnRef={feedRef} onClick={feed} cls={cls} u={u} labelPx={keyPx}>
+            <PrinterKey left={452} label={feedLabel} btnRef={feedRef} onClick={feed} cls={cls} u={u} labelPx={keyPx} hintPx={hintPx}>
               <g stroke={MUTED} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 1.5 H23" />
                 <path d="M13 4.5 V12.5 M9 8.8 L13 12.6 L17 8.8" />
               </g>
             </PrinterKey>
-            <PrinterKey left={619} label={tearLabel} btnRef={tearRef} onClick={tear} cls={cls} u={u} labelPx={keyPx}>
+            <PrinterKey left={619} label={tearLabel} hint={tearHint} btnRef={tearRef} onClick={tear} cls={cls} u={u} labelPx={keyPx} hintPx={hintPx}>
               <path d="M1 11 L4.5 5 L8 11 L11.5 5 L15 11 L18.5 5 L22 11 L25 6" stroke={MUTED} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </PrinterKey>
           </div>
