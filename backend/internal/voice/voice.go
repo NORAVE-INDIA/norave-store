@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -52,7 +53,13 @@ type Handler struct {
 	Secrets Secrets // nil when STORE_SECRETS_KEY is not set
 	Client  *http.Client
 	URL     string
+	// Until when Groq is left alone after it refused (Unix nanoseconds); meanwhile shoppers' browsers listen instead.
+	// shortcut: kept per API process, fine while the store runs one.
+	restUntil atomic.Int64
 }
+
+// resting is true while Groq is left alone after refusing.
+func (h *Handler) resting() bool { return time.Now().UnixNano() < h.restUntil.Load() }
 
 // Routes adds GET /v1/search/voice (whether voice search is on) and POST /v1/search/voice (a recording in, words out).
 func Routes(r chi.Router, h *Handler) {
@@ -77,7 +84,7 @@ func (h *Handler) key(ctx context.Context) string {
 
 func (h *Handler) ready(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	httpapi.JSON(w, http.StatusOK, map[string]bool{"ready": h.key(r.Context()) != ""})
+	httpapi.JSON(w, http.StatusOK, map[string]bool{"ready": !h.resting() && h.key(r.Context()) != ""})
 }
 
 const notHeard = "We could not hear that. Please try again."
@@ -87,6 +94,10 @@ func (h *Handler) transcribe(w http.ResponseWriter, r *http.Request) {
 	key := h.key(r.Context())
 	if key == "" {
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "VOICE_OFF", "Voice search is resting just now. Please type your search.", nil)
+		return
+	}
+	if h.resting() {
+		httpapi.Error(w, r, http.StatusServiceUnavailable, "VOICE_BUSY", busy, nil)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxAudio)
@@ -121,11 +132,36 @@ func (h *Handler) transcribe(w http.ResponseWriter, r *http.Request) {
 
 	text, err := h.ask(r.Context(), key, name, audio)
 	if err != nil {
+		var status errStatus
+		if errors.As(err, &status) {
+			if rest := restFor(int(status)); rest > 0 {
+				// Out of credit, over its limit or the key refused: shoppers' browsers listen instead for a while.
+				h.restUntil.Store(time.Now().Add(rest).UnixNano())
+				slog.WarnContext(r.Context(), "Groq refused voice search, so shoppers' browsers listen instead for a while. If it repeats, check the Groq key and plan in Mission Control",
+					"status", int(status), "rest_minutes", int(rest.Minutes()))
+				httpapi.Error(w, r, http.StatusServiceUnavailable, "VOICE_BUSY", busy, nil)
+				return
+			}
+		}
 		slog.WarnContext(r.Context(), "Groq could not turn a voice search into words", "error", err, "audio_bytes", len(audio))
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "We could not hear that just now. Please try again or type your search.", nil)
 		return
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]string{"text": text})
+}
+
+const busy = "Voice search is resting just now. Tap the mic once more."
+
+// restFor is how long Groq is left alone after this answer: a minute past its limit (429), ten when the key is
+// refused (401, 403) or the plan has no credit left (402), none for anything else, such as a moment's server error.
+func restFor(status int) time.Duration {
+	switch status {
+	case http.StatusTooManyRequests:
+		return time.Minute
+	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden:
+		return 10 * time.Minute
+	}
+	return 0
 }
 
 // errStatus is Groq answering with something other than 200; only the status is kept, never the body.
