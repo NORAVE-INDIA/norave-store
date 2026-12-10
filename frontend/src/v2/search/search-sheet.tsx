@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { ROUND } from "../look";
 import { useSheetHistory } from "../sheet-history";
 import { Recent, Results } from "./results";
+import { MicButton, useVoice } from "./voice";
 
 // Leaving is quicker than arriving: the bar drops in on the drawer curve and lifts away faster.
 const RISE =
@@ -27,6 +28,8 @@ type PanelProps = {
 /** The open search: the bar at the top, the results under it. */
 function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
   const { search, term, ready, recent, seeAll, opened, forget } = useSearchPanel(text, onClose, { replace: true });
+  // Words heard fill the field, so the results follow them as if typed.
+  const voice = useVoice({ onText, onDone: onText });
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--gutter) pt-2 pb-8 md:mx-auto md:w-full md:max-w-2xl">
@@ -48,7 +51,7 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
             value={text}
             onChange={(e) => onText(e.target.value)}
             aria-label={placeholder}
-            placeholder={placeholder}
+            placeholder={voice.hint || placeholder}
             enterKeyHint="search"
             maxLength={SEARCH_MAX}
             autoComplete="off"
@@ -69,6 +72,7 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
               <X aria-hidden strokeWidth={1.5} className="size-4" />
             </button>
           ) : null}
+          <MicButton voice={voice} />
         </label>
         <Dialog.Close aria-label="Close search" className={cn(ROUND, "size-13 shrink-0")}>
           <X aria-hidden strokeWidth={1.5} className="size-5" />

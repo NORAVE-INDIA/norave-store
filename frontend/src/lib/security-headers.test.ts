@@ -17,6 +17,10 @@ describe("securityHeaders", () => {
     expect(h["Strict-Transport-Security"]).toBe("max-age=31536000");
   });
 
+  it("lets only the store's own pages ask for the microphone (search by voice), and nothing the camera or location", () => {
+    expect(named(true)["Permissions-Policy"]).toBe("camera=(), microphone=(self), geolocation=()");
+  });
+
   it("sends no HSTS on a local run, which has no https", () => {
     expect(named(false)["Strict-Transport-Security"]).toBeUndefined();
   });

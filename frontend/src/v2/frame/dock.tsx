@@ -4,14 +4,13 @@ import { House, type LucideIcon, Search, ShoppingBag, Tag } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 
-import { useBag, useBagUi } from "@/features/bag/bag-provider";
+import { useBag } from "@/features/bag/bag-provider";
 import type { FrameWords } from "@/lib/frame-words";
 import { cn } from "@/lib/utils";
 
 import { duration, ease, spring } from "../motion";
-import { SearchSheet } from "../search/search-sheet";
 import { useDockDrag } from "./use-dock-drag";
 
 /** Where Offers leads: the shop with only pieces below their MRP. */
@@ -72,15 +71,14 @@ function LitPill() {
 /**
  * The floating dock on phones (owner, 8 Dec 2026): Home, Search, Offers and the bag, always in reach of the thumb.
  * It steps down out of the way while the shopper types, and is gone on checkout, which has its own way forward.
- * A drag along it moves a lens under the finger and opens what the finger is lifted on. Its spoken names and the
- * search words are Mission Control's frame words.
+ * Every item opens its own page, so the dock stays put and its pill glides to the item tapped. A drag along it moves a
+ * lens under the finger and opens what the finger is lifted on. Its spoken names are Mission Control's frame words.
  */
 export function Dock({ words }: { words: FrameWords }) {
   const path = usePathname() ?? "/";
   const typing = useTyping();
   const reduce = useReducedMotion();
   const { data } = useBag();
-  const { setOpen } = useBagUi();
   const count = data?.count ?? 0;
   const drag = useDockDrag();
   // The page a dock link is opening: the pill moves there at the tap, not when the page has loaded.
@@ -113,29 +111,18 @@ export function Dock({ words }: { words: FrameWords }) {
         <Suspense fallback={<DockLink item="home" href="/" label={words.dock_home} on={route === "home"} lit={lit("home")} onGo={setGoing} Icon={House} />}>
           <ReadDockLink item="home" href="/" label={words.dock_home} path={path} Icon={House} {...link} />
         </Suspense>
-        {/* Search and the bag are buttons that open a sheet, so they are lit by look only, never named the current page. */}
-        <SearchSheet label={words.search_label} placeholder={words.search_placeholder} className={cn(ITEM, lit("search") && LIT)}>
-          {lit("search") ? <LitPill /> : null}
-          <Search aria-hidden strokeWidth={1.5} className="size-5" />
-        </SearchSheet>
+        {/* Search and the bag open their own pages (owner, 10 Dec 2026): a sheet over the page took the dock away with it. */}
+        <DockLink item="search" href="/search" label={words.search_label} on={route === "search"} lit={lit("search")} onGo={setGoing} Icon={Search} />
         <Suspense fallback={<DockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} on={route === "offers"} lit={lit("offers")} onGo={setGoing} Icon={Tag} />}>
           <ReadDockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} path={path} Icon={Tag} {...link} />
         </Suspense>
-        <button
-          type="button"
-          aria-label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`}
-          // On the bag's own page the bag is already open, so the tap goes to its top instead of a second bag over it.
-          onClick={() => (route === "bag" ? window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }) : setOpen(true))}
-          className={cn(ITEM, lit("bag") && LIT)}
-        >
-          {lit("bag") ? <LitPill /> : null}
-          <ShoppingBag aria-hidden strokeWidth={1.5} className="size-5" />
+        <DockLink item="bag" href="/bag" label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`} on={route === "bag"} lit={lit("bag")} onGo={setGoing} Icon={ShoppingBag}>
           {count > 0 ? (
             <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
               {count}
             </span>
           ) : null}
-        </button>
+        </DockLink>
         {/* The lens over the item under a dragging finger; it never takes a tap. */}
         <motion.span
           aria-hidden
@@ -150,7 +137,7 @@ export function Dock({ words }: { words: FrameWords }) {
   );
 }
 
-type LinkProps = { item: Item; href: string; label: string; Icon: LucideIcon; onGo: (item: Item | null) => void };
+type LinkProps = { item: Item; href: string; label: string; Icon: LucideIcon; onGo: (item: Item | null) => void; children?: ReactNode };
 
 function ReadDockLink({ path, going, ...link }: LinkProps & { path: string; going: Item | null }) {
   const offers = useSearchParams()?.get("offers") === "1";
@@ -162,7 +149,7 @@ function ReadDockLink({ path, going, ...link }: LinkProps & { path: string; goin
 }
 
 /** `on` is the page open now, for screen readers; `lit` is where the pill sits, which a tap moves at once. */
-function DockLink({ item, href, label, on, lit, onGo, Icon }: LinkProps & { on: boolean; lit: boolean }) {
+function DockLink({ item, href, label, on, lit, onGo, Icon, children }: LinkProps & { on: boolean; lit: boolean }) {
   return (
     <Link
       href={href}
@@ -176,6 +163,7 @@ function DockLink({ item, href, label, on, lit, onGo, Icon }: LinkProps & { on: 
     >
       {lit ? <LitPill /> : null}
       <Icon aria-hidden strokeWidth={1.5} className="size-5" />
+      {children}
     </Link>
   );
 }

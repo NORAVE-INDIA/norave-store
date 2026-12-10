@@ -12,7 +12,7 @@ const AWAY = 60;
 /** How long after a lift the browser's own click may still come; it would open where the drag began. */
 const LATE_CLICK_MS = 400;
 
-const items = (nav: HTMLElement) => [...nav.querySelectorAll<HTMLElement>(":scope > a, :scope > button")];
+const items = (nav: HTMLElement) => [...nav.querySelectorAll<HTMLElement>(":scope > a")];
 
 /** Where the lens's left edge sits on screen at x = 0: inside the dock's border. */
 const origin = (nav: HTMLElement) => nav.getBoundingClientRect().left + nav.clientLeft;

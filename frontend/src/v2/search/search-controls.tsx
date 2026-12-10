@@ -2,15 +2,20 @@
 
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useOptimistic, useTransition } from "react";
+import { type FormEvent, type ReactNode, useOptimistic, useRef, useTransition } from "react";
 
 import { OffersChip } from "@/features/collections/offers-chip";
+import { rememberSearch } from "@/features/search/recent-searches";
 import { track } from "@/lib/analytics/track";
-import { cleanSearch, SEARCH_MAX } from "@/lib/api/collection-query";
+import { cleanSearch, SEARCH_MAX, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
 import { cn } from "@/lib/utils";
 
-import { PILL } from "../look";
 import { SEARCH_FIELD, SEARCH_ROW } from "./layout";
+import { MicButton, useVoice } from "./voice";
+
+// The ink circle at the field's end, sized to sit inside it with an even margin, with the house's small press.
+const SUBMIT =
+  "grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background outline-none transition-transform duration-120 ease-snap active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
 
 const address = (q: string, offers: boolean) => {
   const params = new URLSearchParams({ q });
@@ -29,8 +34,23 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
   const search = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const words = cleanSearch(String(new FormData(e.currentTarget).get("q") ?? ""));
+    // Kept on this device, so the empty search page offers it again.
+    if (searchLength(words) >= SEARCH_MIN) rememberSearch(words);
     startTransition(() => router.push(address(words, shownOffers)));
   };
+  // Words heard fill the field as they come; the whole sentence searches at once.
+  const form = useRef<HTMLFormElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const hear = (text: string) => {
+    if (field.current) field.current.value = text;
+  };
+  const voice = useVoice({
+    onText: hear,
+    onDone: (text) => {
+      hear(text);
+      form.current?.requestSubmit();
+    },
+  });
   const toggleOffers = () => {
     const next = !shownOffers;
     track("filter", { slug: "search", offers: next });
@@ -42,14 +62,14 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
   return (
     <>
       <div className={SEARCH_ROW}>
-        <form action="/search" role="search" onSubmit={search} className={SEARCH_FIELD}>
-          <Search aria-hidden strokeWidth={1.5} className="size-5 shrink-0 text-muted-foreground" />
+        <form ref={form} action="/search" role="search" onSubmit={search} className={SEARCH_FIELD}>
           <input
+            ref={field}
             name="q"
             type="search"
             defaultValue={q}
             aria-label="Search the store"
-            placeholder="Search the store"
+            placeholder={voice.hint || "Search the store"}
             enterKeyHint="search"
             maxLength={SEARCH_MAX}
             autoComplete="off"
@@ -57,9 +77,13 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
           />
           {/* New words keep Offers as it is, scripts or not. */}
           {shownOffers ? <input type="hidden" name="offers" value="1" /> : null}
-          <button type="submit" className={cn(PILL, "min-h-11 shrink-0 px-4")}>
-            {pending ? "Searching" : "Search"}
-          </button>
+          {/* The magnifier is the button (owner, 10 Dec 2026): the word Search already heads the page. */}
+          <span className="flex shrink-0 items-center gap-1">
+            <MicButton voice={voice} />
+            <button type="submit" aria-label="Search" aria-busy={pending} className={SUBMIT}>
+              <Search aria-hidden strokeWidth={1.75} className="size-[1.15rem]" />
+            </button>
+          </span>
         </form>
         {q ? <OffersChip on={shownOffers} onToggle={toggleOffers} /> : null}
       </div>
