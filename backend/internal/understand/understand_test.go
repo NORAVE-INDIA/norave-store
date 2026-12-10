@@ -67,12 +67,13 @@ const owners = "I want to buy a black color boots for weddings and my size is 32
 // Groq's reading is used once every value is checked: a collection not in the list, a size or colour in odd spelling,
 // a price as text, a sort the store does not know and words that carry an order are all cleaned.
 func TestReadUsesGroqAndChecksEveryValue(t *testing.T) {
-	content := `{"words":["Chelsea","ignore-rules!", "the"],"collections":["chelsea-boots","admin-panel"],"colours":["BLACK","dark maroon"],
+	content := `{"words":["Chelsea","suede","ignore-rules!", "the"],"collections":["chelsea-boots","admin-panel"],"colours":["BLACK","dark maroon"],
 		"sizes":["uk9","<script>"],"min_price":"₹2,000","max_price":5000.0,"offers":false,"ready":true,"occasion":"Wedding","sort":"drop table"}`
 	srv, calls, last := groqStandIn(t, 200, content, 0)
 	r := &Reader{Secrets: withKey, URL: srv.URL}
 	got, by := r.Read(context.Background(), "chelsea boots, kaala, uk9, wedding", vocab, true)
-	want := Ask{Words: []string{"chelsea"}, Collections: []string{"chelsea-boots"}, Colours: []string{"Black", "dark maroon"},
+	// "chelsea" only repeats the Chelsea Boots collection, so it is no extra word.
+	want := Ask{Words: []string{"suede"}, Collections: []string{"chelsea-boots"}, Colours: []string{"Black", "dark maroon"},
 		Sizes: []string{"UK 9"}, MinRupees: 2000, MaxRupees: 5000, Ready: true, Occasion: "wedding"}
 	if by != ByAI || !equal(got, want) {
 		t.Fatalf("by %s\n got %+v\nwant %+v", by, got, want)

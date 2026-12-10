@@ -186,6 +186,19 @@ func TestFindUsesTheReader(t *testing.T) {
 	}
 }
 
+// A reader that guesses the wrong collection for a piece the store sells ("a hat" read as Boots) never shows boots.
+func TestFindKeepsTheShoppersOwnPiece(t *testing.T) {
+	var ai bool
+	svc := NewService(shelfStore{}, "https://cdn.test").WithReader(fakeReader{ask: understand.Ask{Collections: []string{"boots"}, Words: []string{"hat"}}, ai: &ai})
+	res, err := svc.Find(context.Background(), "kaala hat shaadi ke liye", 8, false, true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(cardSlugs(res.Products), []string{"felt-hat"}) || len(res.Understood.Collections) != 0 {
+		t.Fatalf("found %v, collections %v", cardSlugs(res.Products), res.Understood.Collections)
+	}
+}
+
 // GET /v1/search reads a long search, checks ai and drop, and still matches short words by name.
 func TestSearchRouteReadsLongSearches(t *testing.T) {
 	h := routerFor(shelfStore{}, nil)

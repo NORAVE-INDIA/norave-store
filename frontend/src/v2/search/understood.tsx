@@ -38,6 +38,13 @@ export function partsOf(u: Understood): Part[] {
   return out;
 }
 
+/** The piece a long search asks for, as a page headline ("Boots", "Wallet"), or null when no piece was read. */
+export function pieceOf(u: Understood): string | null {
+  if (u.collections.length) return or(u.collections.map((c) => c.name));
+  if (u.words.length) return capital(u.words.join(" "));
+  return null;
+}
+
 /** The line that says which wish was let go because nothing fitted them all, or null. */
 export function droppedLine(u: Understood): string | null {
   const lines: Record<string, string> = {

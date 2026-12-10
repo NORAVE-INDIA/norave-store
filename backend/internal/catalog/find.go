@@ -56,6 +56,7 @@ type findData struct {
 	words map[string][]string        // product id → lowercase words of its name, words and collections
 	in    map[string]map[string]bool // product id → its collections' slugs
 	kind  map[string]string          // collection slug → the stem of the last word of its name ("Cowboy Boots": boot)
+	kinds map[string]bool            // every kind of piece on sale, the stem of each piece's last name word ("Felt Hat": hat)
 	names map[string]string          // collection slug → name
 	vocab understand.Vocab
 }
@@ -75,7 +76,7 @@ func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool
 	} else {
 		a = understand.Words(q, d.vocab)
 	}
-	a = without(a, drop)
+	a = d.ownWord(without(a, drop))
 	a.Offers = a.Offers || offers
 
 	out := SearchResponse{Query: q, Products: []Card{}, Collections: []CollectionRef{}}
@@ -131,6 +132,29 @@ func without(a understand.Ask, drop []string) understand.Ask {
 			a.Sort = ""
 		case "words":
 			a.Words = nil
+		}
+	}
+	return a
+}
+
+// ownWord: when a word names a kind of piece the store sells ("hat") and the chosen collections are another kind
+// (Boots, a guess when the store has no Hats collection), the shopper's own word wins and the collections go.
+func (d *findData) ownWord(a understand.Ask) understand.Ask {
+	if len(a.Collections) == 0 {
+		return a
+	}
+	for _, w := range a.Words {
+		stem := understand.Stem(w)
+		if !d.kinds[stem] {
+			continue
+		}
+		same := false
+		for _, slug := range a.Collections {
+			same = same || d.kind[slug] == stem
+		}
+		if !same {
+			a.Collections = nil
+			return a
 		}
 	}
 	return a
@@ -299,7 +323,7 @@ func (s *Service) loadFind(ctx context.Context) (*findData, error) {
 		return nil, fmt.Errorf("list collection members: %w", err)
 	}
 	d := &findData{items: shop.items, words: map[string][]string{}, in: map[string]map[string]bool{}, kind: map[string]string{},
-		names: map[string]string{}, vocab: understand.Vocab{Colours: shop.colours, Sizes: shop.sizes}}
+		kinds: map[string]bool{}, names: map[string]string{}, vocab: understand.Vocab{Colours: shop.colours, Sizes: shop.sizes}}
 	for _, c := range colls.Collections {
 		d.names[c.Slug] = c.Name
 		if f := strings.Fields(c.Name); len(f) > 0 {
@@ -312,6 +336,9 @@ func (s *Service) loadFind(ctx context.Context) (*findData, error) {
 	for _, r := range rows {
 		id := uuidString(r.ID)
 		d.words[id] = wordsOf(str(r.Name), str(r.Description))
+		if name := wordsOf(str(r.Name)); len(name) > 0 {
+			d.kinds[understand.Stem(name[len(name)-1])] = true
+		}
 	}
 	for _, m := range members {
 		id := uuidString(m.ProductID)

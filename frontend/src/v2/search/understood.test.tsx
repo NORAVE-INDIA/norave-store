@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Understood } from "@/lib/api/collections";
 
-import { droppedLine, partsOf, UnderstoodChips } from "./understood";
+import { droppedLine, partsOf, pieceOf, UnderstoodChips } from "./understood";
 
 const read = (u: Partial<Understood>): Understood => ({
   by: "ai",
@@ -25,6 +25,12 @@ const read = (u: Partial<Understood>): Understood => ({
 const owners = read({ collections: [{ slug: "boots", name: "Boots" }], colours: ["Black"], sizes: ["32"], occasion: "wedding", dropped: ["sizes"] });
 
 describe("what the search understood", () => {
+  it("names the piece for the headline, never the whole sentence", () => {
+    expect(pieceOf(owners)).toBe("Boots");
+    expect(pieceOf(read({ words: ["wallet"] }))).toBe("Wallet");
+    expect(pieceOf(read({ colours: ["Black"] }))).toBeNull();
+  });
+
   it("names every part in plain words, prices in rupees", () => {
     expect(partsOf(owners).map((p) => p.label)).toEqual(["Boots", "Black", "Size 32", "For wedding"]);
     const full = read({
