@@ -130,15 +130,37 @@ func dropPersonalSearch(props map[string]any) {
 	}
 }
 
-// LooksPersonal says a search may hold a phone number or an email: an "@" or seven or more digits.
+// LooksPersonal says a search may hold a phone number or an email: an "@", or seven or more digits in one number,
+// counting groups of two or more joined by spaces, dashes, dots, brackets or a plus ("+91 98765 43210"). Prices
+// with words between them ("between 2000 and 4000") and size lists ("9 10 11") stay.
+// shortcut: a range typed as "2000-4000" reads as a number and its words are dropped; fine while price searches say
+// "under 3000" or "between".
 func LooksPersonal(q string) bool {
-	digits := 0
+	if strings.Contains(q, "@") {
+		return true
+	}
+	run, group := 0, 0 // digits in the joined groups so far, digits in the group being read
 	for _, c := range q {
 		if c >= '0' && c <= '9' {
-			digits++
+			group++
+			if run+group >= 7 {
+				return true
+			}
+			continue
+		}
+		if group > 0 {
+			if group >= 2 {
+				run += group
+			} else {
+				run = 0
+			}
+			group = 0
+		}
+		if !strings.ContainsRune(" -.()+/", c) {
+			run = 0
 		}
 	}
-	return strings.Contains(q, "@") || digits >= 7
+	return false
 }
 
 func cleanProps(rules map[string]propRule, in map[string]any) map[string]any {

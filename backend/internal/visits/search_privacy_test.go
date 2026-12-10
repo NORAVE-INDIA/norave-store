@@ -17,6 +17,11 @@ func TestSearchDropsPersonalText(t *testing.T) {
 		{"98765 43210", false},
 		{"+91 9876543", false},
 		{"123456", true},
+		{"call 9876543210 please", false},
+		{"98 76 54 32 10", false},
+		{"boots between 2000 and 4000", true},
+		{"black belt under 3000 or over 10000", true},
+		{"uk 9 10 11 boots", true},
 	}
 	for _, c := range cases {
 		evs := CleanEvents([]RawEvent{{Name: "search", Path: "/search", Props: map[string]any{"q": c.q, "results": float64(3)}}}, time.Now())

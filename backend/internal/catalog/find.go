@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -125,8 +126,12 @@ func (s *Service) writeReading(ctx context.Context, q string, rd understand.Read
 	if s.searchLog == nil {
 		return
 	}
+	if !s.logCap.take() {
+		return
+	}
 	if visits.LooksPersonal(q) {
-		q = ""
+		// The reading can hold the number too (as words or a size), so only who read it and what was let go stay.
+		q, u = "", &Understood{By: u.By, Dropped: u.Dropped}
 	}
 	understood, err := json.Marshal(u)
 	if err != nil {
@@ -144,6 +149,29 @@ func (s *Service) writeReading(ctx context.Context, q string, rd understand.Read
 			slog.WarnContext(ctx, "Could not write down how a search was read", "error", err)
 		}
 	})
+}
+
+// readingsPerMinute caps the search log's writes for the whole store, so a script sending searches cannot fill it.
+const readingsPerMinute = 120
+
+// minuteCap counts writes in the current minute.
+type minuteCap struct {
+	mu     sync.Mutex
+	minute int64
+	used   int
+}
+
+func (c *minuteCap) take() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if m := time.Now().Unix() / 60; m != c.minute {
+		c.minute, c.used = m, 0
+	}
+	if c.used >= readingsPerMinute {
+		return false
+	}
+	c.used++
+	return true
 }
 
 func ptr[T any](v T) *T { return &v }

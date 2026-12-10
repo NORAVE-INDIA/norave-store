@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -207,8 +208,8 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 	if _, err := svc.Find(context.Background(), "boots for my number 98765 43210", 8, false, true, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := <-log; got.Words != "" {
-		t.Fatalf("personal words were kept: %q", got.Words)
+	if got := <-log; got.Words != "" || strings.Contains(string(got.Understood), "98765") {
+		t.Fatalf("personal words were kept: %q %s", got.Words, got.Understood)
 	}
 
 	if _, err := svc.Find(context.Background(), "tan riding boots", 8, false, false, nil); err != nil {
@@ -221,6 +222,17 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 	}
 	if got := <-log; got.ReadBy != understand.ByWords || got.FellBack != understand.NoKey || got.Words != "tan riding boots" {
 		t.Fatalf("a typed search was written, or the rules' reason is missing: %+v", got)
+	}
+
+	// Past the minute's share nothing more is written.
+	plain.logCap.minute, plain.logCap.used = time.Now().Unix()/60, readingsPerMinute
+	if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-log:
+		t.Fatalf("written past the cap: %+v", got)
+	case <-time.After(50 * time.Millisecond):
 	}
 }
 
