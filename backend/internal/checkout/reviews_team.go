@@ -99,11 +99,11 @@ func (s PGStore) TeamReview(ctx context.Context, reviewID string, t teamReview, 
 			return fmt.Errorf("read review: %w", err)
 		}
 		orderID = idOf(r.OrderID)
-		if t.isReply {
-			return q.ReplyToReview(ctx, dbq.ReplyToReviewParams{ID: r.ID, Reply: t.reply})
-		}
 		if !r.UpdatedAt.Time.Equal(seen) {
 			return ErrReviewChanged
+		}
+		if t.isReply {
+			return q.ReplyToReview(ctx, dbq.ReplyToReviewParams{ID: r.ID, Reply: t.reply})
 		}
 		return q.DecideReview(ctx, dbq.DecideReviewParams{ID: r.ID, State: t.state, HideReason: t.reason, PhotosShown: t.photos, Actor: actor})
 	})
