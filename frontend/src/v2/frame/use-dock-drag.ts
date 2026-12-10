@@ -14,6 +14,9 @@ const LATE_CLICK_MS = 400;
 
 const items = (nav: HTMLElement) => [...nav.querySelectorAll<HTMLElement>(":scope > a, :scope > button")];
 
+/** Where the lens's left edge sits on screen at x = 0: inside the dock's border. */
+const origin = (nav: HTMLElement) => nav.getBoundingClientRect().left + nav.clientLeft;
+
 /** The dock item nearest the finger, by its middle. */
 function nearest(list: HTMLElement[], x: number): HTMLElement | undefined {
   let best: HTMLElement | undefined;
@@ -27,9 +30,9 @@ function nearest(list: HTMLElement[], x: number): HTMLElement | undefined {
 }
 
 /**
- * Drag along the phone dock (owner, 10 Dec 2026): a lens slides onto the item under the finger and lifting the finger
- * opens that item, as a tap would, so what the lens sits on is what opens. A plain tap is untouched. `x` places the
- * lens; `dragging` shows it.
+ * Drag along the phone dock (owner, 10 Dec 2026): a lens rides under the finger, between items too, and lifting the
+ * finger opens the item nearest it, as a tap would, with the lens settling onto it. A plain tap is untouched. `x`
+ * places the lens; `dragging` shows it.
  */
 export function useDockDrag() {
   const reduce = useReducedMotion();
@@ -68,19 +71,25 @@ export function useDockDrag() {
           }
           setDragging(true);
         }
-        const over = nearest(items(nav), e.clientX);
-        if (!over || over === p.over) return;
-        const left = over.getBoundingClientRect().left - nav.getBoundingClientRect().left;
-        // The first item jumps the lens under the finger; each next one slides it across.
-        if (!p.over || reduce) x.jump(left);
-        else animate(x, left, spring.chip);
-        p.over = over;
+        const list = items(nav);
+        const first = list[0];
+        const last = list.at(-1);
+        if (!first || !last) return;
+        // The lens rides under the finger itself, halfway between two items too, kept within the first and last.
+        const { left: min, width } = first.getBoundingClientRect();
+        const max = last.getBoundingClientRect().left;
+        // jump, not set: it also stops the settle from the last lift, which would pull the lens away from the finger.
+        x.jump(Math.min(Math.max(e.clientX - width / 2, min), max) - origin(nav));
+        p.over = nearest(list, e.clientX);
       },
       onPointerUp: (e: PointerEvent<HTMLElement>) => {
         const p = press.current;
         end();
         if (!p?.on) return;
-        if (e.clientY >= e.currentTarget.getBoundingClientRect().top - AWAY) p.over?.click();
+        const nav = e.currentTarget;
+        // The lens settles on the item it opens as it fades.
+        if (p.over && !reduce) animate(x, p.over.getBoundingClientRect().left - origin(nav), spring.chip);
+        if (e.clientY >= nav.getBoundingClientRect().top - AWAY) p.over?.click();
         // Set after the click above, so only the browser's own late click is held back.
         swallowUntil.current = performance.now() + LATE_CLICK_MS;
       },

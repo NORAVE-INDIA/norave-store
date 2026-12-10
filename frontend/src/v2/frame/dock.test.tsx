@@ -133,15 +133,23 @@ describe("Dock, dragged along by a finger", () => {
     expect(followed).not.toHaveBeenCalled();
   });
 
-  it("sits the lens on the item that will open", async () => {
+  it("keeps the lens under the finger, between items too, within the first and last, and settles it on lift", async () => {
     Object.assign(at, { path: "/products/x", search: "" });
     render(<Dock words={words} />);
     const nav = lay();
-    fireEvent.pointerDown(nav, { pointerId: 1, button: 0, clientX: 30, clientY: 730 });
-    // Between Offers (126 to 182) and the bag (186 to 242), nearer the bag.
-    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 190, clientY: 730 });
     const lens = nav.querySelector(":scope > span[aria-hidden]") as HTMLElement;
+    fireEvent.pointerDown(nav, { pointerId: 1, button: 0, clientX: 30, clientY: 730 });
+    // Halfway between Home (6 to 62) and Search (66 to 122): the lens is centred on the finger.
+    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 64, clientY: 730 });
+    await waitFor(() => expect(lens.style.transform).toContain("36px"));
+    // Past the bag's middle it stops at the bag.
+    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 245, clientY: 730 });
     await waitFor(() => expect(lens.style.transform).toContain("186px"));
+    // Lifted between Offers and the bag, nearer the bag: it settles on the bag it opens.
+    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 190, clientY: 730 });
+    fireEvent.pointerUp(nav, { pointerId: 1, clientX: 190, clientY: 730 });
+    await waitFor(() => expect(lens.style.transform).toContain("186px"));
+    expect(bag.open).toHaveBeenCalledWith(true);
   });
 
   it("chooses nothing when the page takes the gesture, and the next tap still works", () => {
