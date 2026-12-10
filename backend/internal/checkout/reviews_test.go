@@ -34,7 +34,7 @@ func TestCheckReview(t *testing.T) {
 }
 
 func TestCheckReviewCleansTheWords(t *testing.T) {
-	_, body, _, err := checkReview(ReviewWrite{Stars: 5, Body: "  Fits true to size.\r\n\r\n\r\n\r\nThe brim\x00 holds its shape.​  "})
+	_, body, _, err := checkReview(ReviewWrite{Stars: 5, Body: "  Fits true to size.\r\n\r\n\r\n\r\nThe brim\x00 holds its shape.\u200b  "})
 	if err != nil {
 		t.Fatal(err)
 	}

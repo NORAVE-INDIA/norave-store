@@ -25,8 +25,10 @@ import (
 const (
 	// MaxReviewPhotos is how many photos one review takes.
 	MaxReviewPhotos = 3
-	// MinReviewLetters and MaxReviewLetters bound the words, counted after the spaces are tidied.
-	MinReviewLetters, MaxReviewLetters = 20, 1000
+	// MinReviewLetters bounds the words from below, counted after the spaces are tidied.
+	MinReviewLetters = 20
+	// MaxReviewLetters bounds the words from above.
+	MaxReviewLetters = 1000
 	// reviewsPerHour is how many reviews one person writes or changes in an hour.
 	reviewsPerHour = 10
 )
