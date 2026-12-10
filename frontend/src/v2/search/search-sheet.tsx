@@ -134,6 +134,7 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
                 onSeeAll={seeAll}
                 onDrop={(part) => setClosed({ words, parts: [...drop, part] })}
                 listening={listening}
+                reading={heard === words}
               />
             ) : (
               <Recent items={recent} onPick={onText} onForget={forget} />

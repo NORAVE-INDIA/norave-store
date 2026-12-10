@@ -10,6 +10,7 @@ import { ForYou } from "./for-you";
 import { SEARCH_GRID, SEARCH_ROW } from "./layout";
 import { Chips, nothingLine } from "./results";
 import { SearchControls } from "./search-controls";
+import { SearchReading } from "./reading";
 import { partsOf, pieceOf, UnderstoodChips } from "./understood";
 
 const PAGE = "container-page flex flex-1 flex-col pt-6 pb-28 md:pt-10 lg:pb-24";
@@ -30,7 +31,7 @@ export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; 
   return (
     <section className={PAGE}>
       <h1 className={TITLE}>{titleOf(q, result)}</h1>
-      <SearchControls key={q} q={q} offers={offers} sending={<FoundSkeleton />}>
+      <SearchControls key={q} q={q} offers={offers} sending={<FoundSkeleton reading />}>
         {failed ? (
           <p role="status" className={cn(NOTE, "mt-12")}>
             Search could not load. Please try again in a moment.
@@ -144,11 +145,13 @@ export function V2SearchSkeleton() {
 
 /**
  * The results' shape while a search that was sent loads: what it understood (a row of chips), the count, then the
- * cards. The page's field shows it in place of suggestions, so the shopper never reads "Nothing matches" first.
+ * cards. The page's field shows it in place of suggestions, so the shopper never reads "Nothing matches" first;
+ * reading adds the line that says what the search is doing (a search was sent, so there are words to read).
  */
-export function FoundSkeleton() {
+export function FoundSkeleton({ reading = false }: { reading?: boolean }) {
   return (
     <div aria-busy aria-label="Searching" className="mt-10 flex flex-col gap-8">
+      {reading ? <SearchReading /> : null}
       <div className="flex flex-col gap-2.5">
         <Skeleton className="h-3 w-24 rounded-full" />
         <div className="flex flex-wrap gap-2">

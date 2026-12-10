@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { LABEL, PILL } from "../look";
 import { CHIP } from "./layout";
+import { SearchReading } from "./reading";
 import { partsOf, UnderstoodChips } from "./understood";
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
@@ -81,13 +82,15 @@ type ResultsProps = {
   onDrop?: (part: SearchPart) => void;
   /** The mic is still hearing: the words are not finished, so nothing is "not found" yet. */
   listening?: boolean;
+  /** A finished voice search is being read: the skeleton says what the search is doing. */
+  reading?: boolean;
 };
 
 /**
  * What the new store's search shows for the words typed: collections, pieces, and a way to every result. A long
  * search shows what it understood instead of the collections, each part with a close (onDrop).
  */
-export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = false }: ResultsProps) {
+export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = false, reading = false }: ResultsProps) {
   if (search.status === "error") {
     return (
       <p role="status" className={NOTE}>
@@ -99,6 +102,17 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
   // "Nothing matches" only for an answer to the words on screen, once the shopper stopped speaking; until then the
   // rows' shape, never an empty line that the next answer contradicts a moment later.
   const settled = search.status === "done" && !listening;
+  // A finished voice search being read never shows what half the sentence found: it says what it is doing instead.
+  if (reading && !listening && search.status === "loading") {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="px-1">
+          <SearchReading />
+        </div>
+        <ResultsSkeleton />
+      </div>
+    );
+  }
   if (!result || (!settled && result.products.length === 0)) return <ResultsSkeleton />;
   const understood = result.understood;
   if (result.products.length === 0 && (understood || result.collections.length === 0)) {

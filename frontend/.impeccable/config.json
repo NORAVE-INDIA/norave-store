@@ -366,6 +366,15 @@
         ],
         "createdAt": "2026-12-05T16:38:06.138Z",
         "reason": "user confirmed 5 Dec 2026: demo pages for the Phase 19 store renovation, not shipped"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/v2/search/reading.tsx"
+        ],
+        "createdAt": "2026-12-10T19:08:49.893Z",
+        "reason": "Owner asked (11 Dec 2026) for a 21st.dev search loading animation; this is the animated shimmer on the loading line (Kokonut AI Text Loading), not static gradient text"
       }
     ]
   }
