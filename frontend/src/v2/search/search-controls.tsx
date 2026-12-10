@@ -32,9 +32,20 @@ const address = (q: string, offers: boolean) => {
  * While the shopper types new words, suggestions take the results' place (owner, 10 Dec 2026). The page keys this by
  * the words searched, so a new search starts with its own words in the field.
  */
-export function SearchControls({ q, offers, children }: { q: string; offers: boolean; children: ReactNode }) {
+type Props = {
+  q: string;
+  offers: boolean;
+  /** Shown from the moment a new search is sent until its page arrives: the results' own skeleton. */
+  sending: ReactNode;
+  children: ReactNode;
+};
+
+export function SearchControls({ q, offers, sending: sendingShape, children }: Props) {
   const router = useRouter();
+  // Two waits: Offers fades the same search's results; new words show the results' skeleton, so the suggestions for
+  // the words (read without Groq) never say "Nothing matches" just before the real results arrive.
   const [pending, startTransition] = useTransition();
+  const [sending, startSending] = useTransition();
   const [shownOffers, setShownOffers] = useOptimistic(offers);
   const [text, setText] = useState(q);
   const field = useRef<HTMLInputElement>(null);
@@ -42,7 +53,7 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
     const words = cleanSearch(raw);
     // Kept on this device, so the empty search page offers it again.
     if (searchLength(words) >= SEARCH_MIN) rememberSearch(words);
-    startTransition(() => router.push(address(words, shownOffers)));
+    startSending(() => router.push(address(words, shownOffers)));
   };
   const search = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -102,8 +113,8 @@ export function SearchControls({ q, offers, children }: { q: string; offers: boo
         </form>
         {q ? <OffersChip on={shownOffers} onToggle={toggleOffers} /> : null}
       </div>
-      <div aria-busy={pending} className={cn("transition-opacity duration-200 motion-reduce:transition-none", pending && "opacity-50")}>
-        {typing ? <Suggest text={text} onSearch={go} onFill={fill} /> : children}
+      <div aria-busy={pending || sending} className={cn("transition-opacity duration-200 motion-reduce:transition-none", pending && "opacity-50")}>
+        {sending ? sendingShape : typing ? <Suggest text={text} onSearch={go} onFill={fill} listening={voice.phase !== "idle"} /> : children}
       </div>
     </>
   );

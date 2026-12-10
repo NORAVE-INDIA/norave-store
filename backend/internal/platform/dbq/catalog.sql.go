@@ -137,6 +137,18 @@ func (q *Queries) GetProductBatchBySlug(ctx context.Context, slug string) (GetPr
 	return i, err
 }
 
+const getSearchBot = `-- name: GetSearchBot :one
+SELECT prompt, enabled, model FROM content_public.search_bot_v1 LIMIT 1
+`
+
+// Mission Control's Shop search bot: the words that teach the search how shoppers speak, and its chosen model.
+func (q *Queries) GetSearchBot(ctx context.Context) (ContentPublicSearchBotV1, error) {
+	row := q.db.QueryRow(ctx, getSearchBot)
+	var i ContentPublicSearchBotV1
+	err := row.Scan(&i.Prompt, &i.Enabled, &i.Model)
+	return i, err
+}
+
 const getTrendingRail = `-- name: GetTrendingRail :one
 SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2
 `

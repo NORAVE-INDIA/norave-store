@@ -67,6 +67,8 @@ type SuggestProps = {
   onSearch: (words: string) => void;
   /** Puts these words in the field to keep typing, without searching. */
   onFill: (words: string) => void;
+  /** The mic is still hearing: the words are not finished, so nothing is "not found" yet. */
+  listening?: boolean;
 };
 
 /**
@@ -74,7 +76,7 @@ type SuggestProps = {
  * device's matching recent searches (each can be removed), then the store's collections and pieces for the words.
  * A row goes there; the ↖ at its end puts its words in the field to keep typing. Updated with every key.
  */
-export function Suggest({ text, onSearch, onFill }: SuggestProps) {
+export function Suggest({ text, onSearch, onFill, listening = false }: SuggestProps) {
   const typed = cleanSearch(text);
   const [recent, setRecent] = useState(readRecent);
   const search = useSearch(text);
@@ -129,7 +131,7 @@ export function Suggest({ text, onSearch, onFill }: SuggestProps) {
             />
           ))}
         </ul>
-      ) : search.status === "loading" ? (
+      ) : search.status === "loading" || (listening && search.status !== "error") ? (
         <ResultsSkeleton />
       ) : null}
       {search.status === "error" ? (
@@ -137,7 +139,7 @@ export function Suggest({ text, onSearch, onFill }: SuggestProps) {
           Suggestions could not load. Tap the magnifier to search.
         </p>
       ) : null}
-      {search.status === "done" && shown === 0 ? (
+      {search.status === "done" && shown === 0 && !listening ? (
         <p role="status" className="px-1 text-muted-foreground">
           Nothing matches “{typed}”. Try a shorter word.
         </p>

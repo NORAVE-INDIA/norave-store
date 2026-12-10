@@ -60,6 +60,18 @@ describe("Suggest", () => {
     expect(onFill).toHaveBeenCalledWith("Ranch Felt Cowboy Hat");
   });
 
+  it("never says nothing matches before the answer for these words is in, or while the mic still hears", () => {
+    found.state = { status: "loading", result: { products: [], collections: [], total: 0 } };
+    const { unmount } = render(<Suggest text="I want to buy a" onSearch={vi.fn()} onFill={vi.fn()} />);
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+    expect(screen.getByRole("list", { name: "Searching" })).toBeInTheDocument();
+    unmount();
+    found.state = { status: "done", result: { products: [], collections: [], total: 0 } };
+    render(<Suggest text="I want to buy a" onSearch={vi.fn()} onFill={vi.fn()} listening />);
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+    expect(screen.getByRole("list", { name: "Searching" })).toBeInTheDocument();
+  });
+
   it("says so when nothing matches", () => {
     found.state = { status: "done", result: { products: [], collections: [], total: 0 } };
     show("zzz");

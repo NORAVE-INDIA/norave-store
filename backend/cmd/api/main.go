@@ -37,6 +37,7 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/storesecrets"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/site"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/understand"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/visits"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/voice"
 )
@@ -91,6 +92,8 @@ func run() error {
 	var parcelNews *parcels.Service
 	// Voice search; it answers "not on" until the store secrets can be read and Groq's key is saved.
 	voiceSearch := &voice.Handler{}
+	// Reads long searches with Groq; without the Groq key it reads them with its own rules.
+	searchReader := &understand.Reader{}
 	// hourly is the store's clean up Mission Control asks for every hour; nil without a database.
 	var hourly func(ctx context.Context) error
 	// orderMail sends the shopper's email when Mission Control moves an order; nil while there is no database.
@@ -108,7 +111,8 @@ func run() error {
 		if cfg.MediaBaseURL == "" {
 			slog.Warn("MEDIA_PUBLIC_BASE_URL is empty, product pictures will not be shown")
 		}
-		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL).WithCache(cache)
+		searchReader.Bot = dbq.New(pool)
+		products = catalog.NewService(dbq.New(pool), cfg.MediaBaseURL).WithCache(cache).WithReader(searchReader)
 		siteDB = dbq.New(pool)
 		drafts = dbq.New(pool)
 		events = internalcall.NewPGStore(pool)
@@ -200,6 +204,7 @@ func run() error {
 			shop.Secrets = secrets
 			parcelNews.Secrets = secrets
 			voiceSearch.Secrets = secrets
+			searchReader.Secrets = secrets
 		}
 		if cfg.GoogleIssuer != config.GoogleAccounts {
 			slog.Warn("Google sign in points at a stand-in Google, for this computer only", "issuer", cfg.GoogleIssuer)

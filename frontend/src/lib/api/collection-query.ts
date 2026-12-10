@@ -81,9 +81,10 @@ export function toggle(list: string[], value: string): string[] {
 
 /** Shorter searches show the recent searches instead of results. */
 export const SEARCH_MIN = 2;
-export const SEARCH_MAX = 60;
+/** A whole spoken sentence fits: "black boots for a wedding, size 32, under five thousand". */
+export const SEARCH_MAX = 160;
 
-/** A search as the store API takes it: trimmed, single spaces, at most 60 characters. */
+/** A search as the store API takes it: trimmed, single spaces, at most 160 characters. */
 export function cleanSearch(q: string): string {
   return [...q.trim().replace(/\s+/g, " ")].slice(0, SEARCH_MAX).join("").trim();
 }

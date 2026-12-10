@@ -57,3 +57,9 @@ FROM catalog_public.collection_products_v1 cp
 JOIN catalog_public.collections_v1 c ON c.id = cp.collection_id
 WHERE cp.product_id = $1
 ORDER BY c.position, c.id;
+
+-- name: ListCollectionMembers :many
+-- Which live collection holds which product, for the search that reads a long sentence (owner, 10 Dec 2026).
+SELECT cp.product_id, c.slug, c.name
+FROM catalog_public.collection_products_v1 cp
+JOIN catalog_public.collections_v1 c ON c.id = cp.collection_id;

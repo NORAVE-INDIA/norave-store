@@ -13,23 +13,19 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strings"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/groq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/httpapi"
-	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/storesecrets"
 )
 
 // Secrets is the part of the store secrets reader voice search needs.
-type Secrets interface {
-	Get(ctx context.Context, name string) (string, error)
-}
+type Secrets = groq.Secrets
 
 const (
-	secretName = "groq_api_key" //nolint:gosec // G101: a setting name, not a credential
 	// GroqURL is Groq's speech to text address.
 	GroqURL = "https://api.groq.com/openai/v1/audio/transcriptions"
 	// A search is a few seconds of speech, far under this; the API's 1 MB body limit is the outer wall.
@@ -53,13 +49,9 @@ type Handler struct {
 	Secrets Secrets // nil when STORE_SECRETS_KEY is not set
 	Client  *http.Client
 	URL     string
-	// Until when Groq is left alone after it refused (Unix nanoseconds); meanwhile shoppers' browsers listen instead.
-	// shortcut: kept per API process, fine while the store runs one.
-	restUntil atomic.Int64
+	// rest is while Groq is left alone after it refused; meanwhile shoppers' browsers listen instead.
+	rest groq.Rest
 }
-
-// resting is true while Groq is left alone after refusing.
-func (h *Handler) resting() bool { return time.Now().UnixNano() < h.restUntil.Load() }
 
 // Routes adds GET /v1/search/voice (whether voice search is on) and POST /v1/search/voice (a recording in, words out).
 func Routes(r chi.Router, h *Handler) {
@@ -70,33 +62,21 @@ func Routes(r chi.Router, h *Handler) {
 		Post("/search/voice", h.transcribe)
 }
 
-// key is the Groq key, or "" when none is saved or it cannot be read.
-func (h *Handler) key(ctx context.Context) string {
-	if h.Secrets == nil {
-		return ""
-	}
-	k, err := h.Secrets.Get(ctx, secretName)
-	if err != nil && !errors.Is(err, storesecrets.ErrNotSet) {
-		slog.WarnContext(ctx, "Could not read the Groq key for voice search", "error", err)
-	}
-	return strings.TrimSpace(k)
-}
-
 func (h *Handler) ready(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	httpapi.JSON(w, http.StatusOK, map[string]bool{"ready": !h.resting() && h.key(r.Context()) != ""})
+	httpapi.JSON(w, http.StatusOK, map[string]bool{"ready": !h.rest.Resting() && groq.Key(r.Context(), h.Secrets) != ""})
 }
 
 const notHeard = "We could not hear that. Please try again."
 
 func (h *Handler) transcribe(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	key := h.key(r.Context())
+	key := groq.Key(r.Context(), h.Secrets)
 	if key == "" {
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "VOICE_OFF", "Voice search is resting just now. Please type your search.", nil)
 		return
 	}
-	if h.resting() {
+	if h.rest.Resting() {
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "VOICE_BUSY", busy, nil)
 		return
 	}
@@ -132,16 +112,12 @@ func (h *Handler) transcribe(w http.ResponseWriter, r *http.Request) {
 
 	text, err := h.ask(r.Context(), key, name, audio)
 	if err != nil {
-		var status errStatus
-		if errors.As(err, &status) {
-			if rest := restFor(int(status)); rest > 0 {
-				// Out of credit, over its limit or the key refused: shoppers' browsers listen instead for a while.
-				h.restUntil.Store(time.Now().Add(rest).UnixNano())
-				slog.WarnContext(r.Context(), "Groq refused voice search, so shoppers' browsers listen instead for a while. If it repeats, check the Groq key and plan in Mission Control",
-					"status", int(status), "rest_minutes", int(rest.Minutes()))
-				httpapi.Error(w, r, http.StatusServiceUnavailable, "VOICE_BUSY", busy, nil)
-				return
-			}
+		// Out of credit, over its limit or the key refused: shoppers' browsers listen instead for a while.
+		if rest := h.rest.Refused(err); rest > 0 {
+			slog.WarnContext(r.Context(), "Groq refused voice search, so shoppers' browsers listen instead for a while. If it repeats, check the Groq key and plan in Mission Control",
+				"error", err, "rest_minutes", int(rest.Minutes()))
+			httpapi.Error(w, r, http.StatusServiceUnavailable, "VOICE_BUSY", busy, nil)
+			return
 		}
 		slog.WarnContext(r.Context(), "Groq could not turn a voice search into words", "error", err, "audio_bytes", len(audio))
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "We could not hear that just now. Please try again or type your search.", nil)
@@ -151,23 +127,6 @@ func (h *Handler) transcribe(w http.ResponseWriter, r *http.Request) {
 }
 
 const busy = "Voice search is resting just now. Tap the mic once more."
-
-// restFor is how long Groq is left alone after this answer: a minute past its limit (429), ten when the key is
-// refused (401, 403) or the plan has no credit left (402), none for anything else, such as a moment's server error.
-func restFor(status int) time.Duration {
-	switch status {
-	case http.StatusTooManyRequests:
-		return time.Minute
-	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden:
-		return 10 * time.Minute
-	}
-	return 0
-}
-
-// errStatus is Groq answering with something other than 200; only the status is kept, never the body.
-type errStatus int
-
-func (e errStatus) Error() string { return "groq answered " + http.StatusText(int(e)) }
 
 // ask sends the recording to Whisper and returns the words, trimmed and capped.
 func (h *Handler) ask(ctx context.Context, key, name string, audio []byte) (string, error) {
@@ -214,7 +173,7 @@ func (h *Handler) ask(ctx context.Context, key, name string, audio []byte) (stri
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
-		return "", errStatus(res.StatusCode)
+		return "", groq.Status(res.StatusCode)
 	}
 	var out struct {
 		Text string `json:"text"`

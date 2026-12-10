@@ -56,11 +56,34 @@ export const morePageSchema = z.object({
 });
 export type MorePage = z.infer<typeof morePageSchema>;
 
+/** The parts of a long search a shopper may take away, by the names the store API uses. */
+export const SEARCH_PARTS = ["collections", "colours", "sizes", "price", "offers", "ready", "occasion", "sort", "words"] as const;
+export type SearchPart = (typeof SEARCH_PARTS)[number];
+export const isSearchPart = (v: string): v is SearchPart => (SEARCH_PARTS as readonly string[]).includes(v);
+
+/** What a long search was read as (owner, 10 Dec 2026): by Groq or the store's own rules, and what was let go. */
+const understoodSchema = z.object({
+  by: z.enum(["ai", "words"]),
+  words: z.array(z.string()).default([]),
+  collections: z.array(collectionLinkSchema).default([]),
+  colours: z.array(z.string()).default([]),
+  sizes: z.array(z.string()).default([]),
+  min_price_paise: z.number().int().nullable().default(null),
+  max_price_paise: z.number().int().nullable().default(null),
+  offers: z.boolean().default(false),
+  ready: z.boolean().default(false),
+  occasion: z.string().default(""),
+  sort: z.string().default(""),
+  dropped: z.array(z.string()).default([]),
+});
+export type Understood = z.infer<typeof understoodSchema>;
+
 export const searchSchema = z.object({
   query: z.string(),
   products: z.array(cardSchema).default([]),
   collections: z.array(collectionLinkSchema).default([]),
   total: z.number().int().nonnegative(),
+  understood: understoodSchema.optional(),
 });
 export type SearchResult = z.infer<typeof searchSchema>;
 
@@ -88,9 +111,17 @@ export async function getCollection(slug: string, query: string, headers?: Recor
   }
 }
 
-/** Live products and collections whose names hold the words; with offers, only the pieces on sale. Throws ApiError on failure. */
-export async function searchStore(q: string, limit: number, { headers, offers = false }: { headers?: Record<string, string>; offers?: boolean } = {}): Promise<SearchResult> {
+type SearchOptions = { headers?: Record<string, string>; offers?: boolean; ai?: boolean; drop?: SearchPart[] };
+
+/**
+ * Live products and collections whose names hold the words; with offers, only the pieces on sale. A search of three
+ * words or more is read into filters instead: ai lets Groq read it (only when a search is sent, never per key), and
+ * drop takes away parts the shopper closed. Throws ApiError on failure.
+ */
+export async function searchStore(q: string, limit: number, { headers, offers = false, ai = false, drop = [] }: SearchOptions = {}): Promise<SearchResult> {
   const params = new URLSearchParams({ q, limit: String(limit) });
   if (offers) params.set("offers", "1");
+  if (ai) params.set("ai", "1");
+  for (const part of drop) params.append("drop", part);
   return apiGet(`/v1/search?${params}`, searchSchema, headers);
 }

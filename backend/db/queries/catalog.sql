@@ -86,3 +86,7 @@ SELECT b.number, b.pieces, b.held, b.go_ahead, b.closes_at, b.dispatch_by, b.ext
 FROM catalog_public.batches_v1 b
 JOIN catalog_public.products_v1 p ON p.id = b.product_id
 WHERE p.slug = sqlc.arg(slug)::text;
+
+-- name: GetSearchBot :one
+-- Mission Control's Shop search bot: the words that teach the search how shoppers speak, and its chosen model.
+SELECT prompt, enabled, model FROM content_public.search_bot_v1 LIMIT 1;

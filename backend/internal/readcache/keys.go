@@ -52,3 +52,7 @@ func CollectionTags(slug, id string) []string {
 func SearchKey(q string, limit int, offers bool) string {
 	return "search:" + strconv.Itoa(limit) + ":" + strconv.FormatBool(offers) + ":" + q
 }
+
+// FindKey is what the search that reads a long sentence matches against: every live piece with its words and
+// collections, and what the store sells. Cleared by ProductListTag and CollectionsTag.
+const FindKey = "search:find"
