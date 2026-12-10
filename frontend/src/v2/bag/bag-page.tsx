@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 import { PromiseRow } from "../home/promise-row";
 import { LABEL, PILL } from "../look";
-import { PinnedAction } from "../product/purchase";
+import { PinnedAction } from "./pinned-action";
 
 /** Read again when the page opens: a bag left open in another tab may have changed. */
 const FRESH_FOR = 5_000;

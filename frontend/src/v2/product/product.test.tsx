@@ -40,20 +40,31 @@ describe("the new store's purchase block", () => {
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
   });
 
-  it("holds Add to bag at the foot only while the page's own button is out of view", () => {
+  it("never holds a bar at the foot of the screen over the piece's details, for any way of buying", () => {
     const report = watchable();
-    renderBag(<V2ProductPurchase product={fixtureProduct()} />);
+    const { container, unmount } = renderBag(<V2ProductPurchase product={fixtureProduct()} />);
+    report(false);
     expect(screen.getAllByRole("button", { name: "Add to bag" })).toHaveLength(1);
+    expect(container.querySelector(".fixed")).toBeNull();
+    unmount();
+    const notify = renderBag(<V2ProductPurchase product={fixtureProduct({ sell_state: "notify" })} notifySlot={<input aria-label="Mobile number or email" />} />);
     report(false);
-    expect(screen.getAllByRole("button", { name: "Add to bag" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
+    expect(notify.container.querySelector(".fixed")).toBeNull();
   });
+});
 
-  it("never holds a sold out button at the foot", () => {
-    const report = watchable();
-    const gone = fixtureProduct().variants.map((v) => ({ ...v, stock: "sold_out" as const, left: null }));
-    renderBag(<V2ProductPurchase product={fixtureProduct({ stock: "sold_out", variants: gone })} />);
-    report(false);
-    expect(screen.getAllByRole("button", { name: "Sold out" })).toHaveLength(1);
+describe("the way back from a piece", () => {
+  it("goes through its collection, and is left out for a piece in none instead of a lone Home", () => {
+    const { unmount } = renderBag(<ProductDetail product={fixtureProduct({ collections: [{ slug: "boots", name: "Boots" }] })} dress={V2_PRODUCT} />);
+    const trail = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect([...trail.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Home", "/"],
+      ["Boots", "/collections/boots"],
+    ]);
+    unmount();
+    renderBag(<ProductDetail product={fixtureProduct({ collections: [] })} dress={V2_PRODUCT} />);
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
   });
 });
 
@@ -118,33 +129,5 @@ describe("more from the piece's collection", () => {
     unmount();
     renderBag(<ProductDetail product={inBoots} more={more} />);
     expect(screen.queryByRole("heading", { name: /More from/ })).toBeNull();
-  });
-});
-
-describe("Notify me held at the foot", () => {
-  const notifyPiece = fixtureProduct({ sell_state: "notify" });
-  const join = (
-    <form>
-      <input data-join-start aria-label="Mobile number or email" />
-    </form>
-  );
-
-  it("brings the form into view and puts the cursor in it", async () => {
-    const report = watchable();
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    renderBag(<V2ProductPurchase product={notifyPiece} notifySlot={join} />);
-    expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
-    report(false);
-    await userEvent.click(screen.getByRole("button", { name: "Notify me" }));
-    expect(scroll).toHaveBeenCalled();
-    expect(screen.getByLabelText("Mobile number or email")).toHaveFocus();
-  });
-
-  it("stays away once there is nothing left to start", () => {
-    const report = watchable();
-    renderBag(<V2ProductPurchase product={notifyPiece} notifySlot={<p>You are on the list.</p>} />);
-    report(false);
-    expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
   });
 });
