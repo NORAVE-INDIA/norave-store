@@ -12,12 +12,13 @@ import { cn } from "@/lib/utils";
 
 import { duration, ease } from "../motion";
 import { SearchSheet } from "../search/search-sheet";
+import { useDockDrag } from "./use-dock-drag";
 
 /** Where Offers leads: the shop with only pieces below their MRP. */
 export const OFFERS_HREF = "/shop?offers=1";
 
 const ITEM =
-  "relative grid h-12 w-14 place-items-center rounded-full text-foreground outline-none transition-transform duration-120 ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring";
+  "relative grid h-12 w-14 place-items-center rounded-full text-foreground outline-none transition-transform duration-120 ease-snap active:scale-[0.97] group-data-[dragging=true]:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring";
 
 const FIELD = "input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable]";
 
@@ -57,7 +58,8 @@ const LIT = "bg-foreground text-background";
 /**
  * The floating dock on phones (owner, 8 Dec 2026): Home, Search, Offers and the bag, always in reach of the thumb.
  * It steps down out of the way while the shopper types, and is gone on checkout, which has its own way forward.
- * Its spoken names and the search words are Mission Control's frame words.
+ * A drag along it moves a lens under the finger and opens what the finger is lifted on. Its spoken names and the
+ * search words are Mission Control's frame words.
  */
 export function Dock({ words }: { words: FrameWords }) {
   const path = usePathname() ?? "/";
@@ -66,6 +68,7 @@ export function Dock({ words }: { words: FrameWords }) {
   const { data } = useBag();
   const { setOpen } = useBagUi();
   const count = data?.count ?? 0;
+  const drag = useDockDrag();
   if (path.startsWith("/checkout")) return null;
   const lit = litItem(path, null);
   return (
@@ -77,8 +80,13 @@ export function Dock({ words }: { words: FrameWords }) {
         initial={false}
         animate={typing ? { y: reduce ? 0 : 96, opacity: 0 } : { y: 0, opacity: 1 }}
         transition={{ duration: typing ? duration.sheetOut : duration.toast, ease: ease.out }}
+        {...drag.handlers}
+        // While dragging, the item pressed first no longer shrinks: the lens is what answers the finger.
+        data-dragging={drag.dragging}
         className={cn(
-          "fixed inset-x-0 bottom-[max(14px,env(safe-area-inset-bottom))] z-40 mx-auto flex w-max gap-1 rounded-full border border-border p-1.5 shadow-lift md:hidden",
+          "group",
+          // Sideways belongs to the dock's drag; up and down still scroll the page.
+          "fixed inset-x-0 bottom-[max(14px,env(safe-area-inset-bottom))] z-40 mx-auto flex w-max touch-pan-y gap-1 rounded-full border border-border p-1.5 shadow-lift select-none [-webkit-touch-callout:none] md:hidden",
           "bg-card/75 backdrop-blur-xl backdrop-saturate-150",
           typing && "pointer-events-none",
         )}
@@ -108,6 +116,15 @@ export function Dock({ words }: { words: FrameWords }) {
             </span>
           ) : null}
         </button>
+        {/* The lens over the item under a dragging finger; it never takes a tap. */}
+        <motion.span
+          aria-hidden
+          initial={false}
+          animate={{ opacity: drag.dragging ? 1 : 0, scale: drag.dragging ? 1.1 : reduce ? 1.1 : 0.9 }}
+          transition={{ duration: duration.press, ease: ease.out }}
+          style={{ x: drag.x }}
+          className="pointer-events-none absolute top-1.5 left-0 h-12 w-14 rounded-full border border-border bg-foreground/10"
+        />
       </motion.nav>
     </>
   );
