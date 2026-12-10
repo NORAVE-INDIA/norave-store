@@ -16,7 +16,7 @@ import (
 // Search limits: the text, and how many products one answer holds.
 const (
 	minSearchLen   = 2
-	maxSearchLen   = 60
+	maxSearchLen   = 160 // a whole spoken sentence: "black boots for a wedding, size 32, under five thousand"
 	defaultSearch  = 8
 	maxSearchLimit = 24
 )
@@ -27,9 +27,11 @@ type SearchResponse struct {
 	Products    []Card          `json:"products"`
 	Collections []CollectionRef `json:"collections"`
 	Total       int             `json:"total"`
+	// Understood is what a long search was read as; absent for a short one, which matches names as before.
+	Understood *Understood `json:"understood,omitempty"`
 }
 
-// NormaliseSearch trims the text and collapses inner spaces. ok is false when it is not 2 to 60 characters.
+// NormaliseSearch trims the text and collapses inner spaces. ok is false when it is not 2 to 160 characters.
 func NormaliseSearch(q string) (string, bool) {
 	q = strings.Join(strings.Fields(q), " ")
 	n := utf8.RuneCountInString(q)

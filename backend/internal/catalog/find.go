@@ -1,0 +1,352 @@
+package catalog
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"unicode"
+
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/understand"
+)
+
+// The search that reads a long sentence (owner, 10 Dec 2026): "black boots for a wedding, size 32" becomes the
+// store's own filters (understand), then every live piece is matched here in memory, ranked, and when nothing fits
+// every wish, the search lets go of one wish at a time (size, then price, then colour, then stock) and says which.
+
+// Reader reads a long search into filters. *understand.Reader satisfies it; nil reads with the plain rules.
+type Reader interface {
+	Read(ctx context.Context, text string, v understand.Vocab, ai bool) (understand.Ask, string)
+}
+
+// WithReader lets Groq read long searches.
+func (s *Service) WithReader(r Reader) *Service {
+	s.reader = r
+	return s
+}
+
+// LongSearch is a search of three words or more: it is read into filters instead of matched as a name.
+func LongSearch(q string) bool { return len(strings.Fields(q)) >= 3 }
+
+// Understood is what the search read, for the store to show as chips. Dropped names the wishes let go because
+// nothing fitted them all: sizes, price, colours, ready or words.
+type Understood struct {
+	By          string          `json:"by"`
+	Words       []string        `json:"words"`
+	Collections []CollectionRef `json:"collections"`
+	Colours     []string        `json:"colours"`
+	Sizes       []string        `json:"sizes"`
+	MinPaise    *int64          `json:"min_price_paise"`
+	MaxPaise    *int64          `json:"max_price_paise"`
+	Offers      bool            `json:"offers"`
+	Ready       bool            `json:"ready"`
+	Occasion    string          `json:"occasion"`
+	Sort        string          `json:"sort"`
+	Dropped     []string        `json:"dropped"`
+}
+
+// Droppable are the parts a shopper may take away from a search (the chips' close buttons), by Understood's names.
+var Droppable = map[string]bool{"collections": true, "colours": true, "sizes": true, "price": true, "offers": true, "ready": true, "occasion": true, "sort": true, "words": true}
+
+// findData is every live piece ready to match, kept in the cache.
+type findData struct {
+	items []item
+	words map[string][]string        // product id → lowercase words of its name, words and collections
+	in    map[string]map[string]bool // product id → its collections' slugs
+	kind  map[string]string          // collection slug → the stem of the last word of its name ("Cowboy Boots": boot)
+	kinds map[string]bool            // every kind of piece on sale, the stem of each piece's last name word ("Felt Hat": hat)
+	names map[string]string          // collection slug → name
+	vocab understand.Vocab
+}
+
+// Find reads a long search, drops the parts the shopper took away, and returns up to limit pieces. offers is the
+// search page's own Offers chip; ai lets Groq read the words.
+func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool, drop []string) (SearchResponse, error) {
+	d, err := readcache.Load(ctx, s.cache, readcache.FindKey, readcache.Fixed[*findData](readcache.ProductListTag, readcache.CollectionsTag),
+		readcache.DefaultTTL, s.loadFind)
+	if err != nil {
+		return SearchResponse{}, err
+	}
+	var a understand.Ask
+	by := understand.ByWords
+	if s.reader != nil {
+		a, by = s.reader.Read(ctx, q, d.vocab, ai)
+	} else {
+		a = understand.Words(q, d.vocab)
+	}
+	a = d.ownWord(without(a, drop))
+	a.Offers = a.Offers || offers
+
+	out := SearchResponse{Query: q, Products: []Card{}, Collections: []CollectionRef{}}
+	kept, dropped := d.find(a)
+	out.Total = len(kept)
+	for _, it := range kept[:min(limit, len(kept))] {
+		out.Products = append(out.Products, it.card)
+	}
+	u := &Understood{By: by, Words: orEmpty(a.Words), Collections: []CollectionRef{}, Colours: orEmpty(a.Colours), Sizes: orEmpty(a.Sizes),
+		Offers: a.Offers, Ready: a.Ready, Occasion: a.Occasion, Sort: a.Sort, Dropped: dropped}
+	for _, slug := range a.Collections {
+		u.Collections = append(u.Collections, CollectionRef{Slug: slug, Name: d.names[slug]})
+	}
+	if a.MinRupees > 0 {
+		u.MinPaise = ptr(a.MinRupees * 100)
+	}
+	if a.MaxRupees > 0 {
+		u.MaxPaise = ptr(a.MaxRupees * 100)
+	}
+	out.Collections = u.Collections
+	out.Understood = u
+	return out, nil
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func orEmpty(l []string) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
+}
+
+// without takes away the parts the shopper closed.
+func without(a understand.Ask, drop []string) understand.Ask {
+	for _, part := range drop {
+		switch part {
+		case "collections":
+			a.Collections = nil
+		case "colours":
+			a.Colours = nil
+		case "sizes":
+			a.Sizes = nil
+		case "price":
+			a.MinRupees, a.MaxRupees = 0, 0
+		case "offers":
+			a.Offers = false
+		case "ready":
+			a.Ready = false
+		case "occasion":
+			a.Occasion = ""
+		case "sort":
+			a.Sort = ""
+		case "words":
+			a.Words = nil
+		}
+	}
+	return a
+}
+
+// ownWord: when a word names a kind of piece the store sells ("hat") and the chosen collections are another kind
+// (Boots, a guess when the store has no Hats collection), the shopper's own word wins and the collections go.
+func (d *findData) ownWord(a understand.Ask) understand.Ask {
+	if len(a.Collections) == 0 {
+		return a
+	}
+	for _, w := range a.Words {
+		stem := understand.Stem(w)
+		if !d.kinds[stem] {
+			continue
+		}
+		same := false
+		for _, slug := range a.Collections {
+			same = same || d.kind[slug] == stem
+		}
+		if !same {
+			a.Collections = nil
+			return a
+		}
+	}
+	return a
+}
+
+// letGo is the order wishes are let go when nothing fits them all: the size first (often a guess, or a size the
+// store does not sell), then the price, then the colour, then stock. The piece itself and the offers are never let go.
+var letGo = []struct {
+	name string
+	off  func(a *understand.Ask) bool // clears the wish; false when it was not asked
+}{
+	{"sizes", func(a *understand.Ask) bool { had := len(a.Sizes) > 0; a.Sizes = nil; return had }},
+	{"price", func(a *understand.Ask) bool {
+		had := a.MinRupees > 0 || a.MaxRupees > 0
+		a.MinRupees, a.MaxRupees = 0, 0
+		return had
+	}},
+	{"colours", func(a *understand.Ask) bool { had := len(a.Colours) > 0; a.Colours = nil; return had }},
+	{"ready", func(a *understand.Ask) bool { had := a.Ready; a.Ready = false; return had }},
+	// Extra words ("comfortable black boots") only while the kind of piece is known; a piece the store does not sell
+	// ("a leather wallet") finds nothing rather than other leather.
+	{"words", func(a *understand.Ask) bool {
+		had := len(a.Words) > 0 && len(a.Collections) > 0
+		if had {
+			a.Words = nil
+		}
+		return had
+	}},
+}
+
+// find matches every piece. When nothing fits, it lets go of the one wish that brings pieces back, in letGo's order;
+// failing that, of wishes one after another until something fits. When nothing fits even then, nothing was let go.
+func (d *findData) find(a understand.Ask) ([]item, []string) {
+	if a.Empty() {
+		return nil, []string{}
+	}
+	if kept := d.match(a); len(kept) > 0 {
+		return kept, []string{}
+	}
+	for _, w := range letGo {
+		one := a
+		if w.off(&one) {
+			if kept := d.match(one); len(kept) > 0 {
+				return kept, []string{w.name}
+			}
+		}
+	}
+	dropped := []string{}
+	for _, w := range letGo {
+		if w.off(&a) {
+			dropped = append(dropped, w.name)
+			if kept := d.match(a); len(kept) > 0 {
+				return kept, dropped
+			}
+		}
+	}
+	return nil, []string{}
+}
+
+// match keeps the pieces that fit every wish (every word included), ranked: the occasion first, then the owner's
+// order, unless a price sort was asked.
+func (d *findData) match(a understand.Ask) []item {
+	q := CollectionQuery{Sizes: a.Sizes, Colours: a.Colours, Available: a.Ready, Offers: a.Offers}
+	stems := make([]string, 0, len(a.Words))
+	for _, w := range a.Words {
+		stems = append(stems, understand.Stem(w))
+	}
+	occasion := understand.Stem(a.Occasion)
+	type scored struct {
+		it    item
+		score int
+	}
+	var out []scored
+	for _, it := range d.items {
+		words := d.words[it.id]
+		if len(a.Collections) > 0 && !d.inAny(it.id, words, a.Collections) {
+			continue
+		}
+		if !hasAll(words, stems) {
+			continue
+		}
+		p := it.card.PricePaise
+		if (a.MinRupees > 0 && p < a.MinRupees*100) || (a.MaxRupees > 0 && p > a.MaxRupees*100) || !it.matches(q) {
+			continue
+		}
+		score := 0
+		if occasion != "" && hasWord(words, occasion) {
+			score = 1
+		}
+		out = append(out, scored{it, score})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		pi, pj := out[i].it.card.PricePaise, out[j].it.card.PricePaise
+		switch {
+		case a.Sort == understand.SortPriceAsc && pi != pj:
+			return pi < pj
+		case a.Sort == understand.SortPriceDesc && pi != pj:
+			return pi > pj
+		case a.Sort == "" && out[i].score != out[j].score:
+			return out[i].score > out[j].score
+		}
+		return out[i].it.pos < out[j].it.pos
+	})
+	items := make([]item, len(out))
+	for i, s := range out {
+		items[i] = s.it
+	}
+	return items
+}
+
+// inAny: the piece sits in one of the collections, or its own words name their kind (a "Felt Hat" outside Hats is
+// still a hat).
+func (d *findData) inAny(id string, words []string, slugs []string) bool {
+	for _, slug := range slugs {
+		if d.in[id][slug] || (d.kind[slug] != "" && hasWord(words, d.kind[slug])) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasAll(words, stems []string) bool {
+	for _, s := range stems {
+		if !hasWord(words, s) {
+			return false
+		}
+	}
+	return true
+}
+
+// hasWord: one of the words starts with the stem ("boot" finds "boots", never "that" for "hat").
+func hasWord(words []string, stem string) bool {
+	for _, w := range words {
+		if strings.HasPrefix(w, stem) {
+			return true
+		}
+	}
+	return false
+}
+
+func wordsOf(texts ...string) []string {
+	var out []string
+	for _, t := range texts {
+		out = append(out, strings.FieldsFunc(strings.ToLower(t), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })...)
+	}
+	return out
+}
+
+func (s *Service) loadFind(ctx context.Context) (*findData, error) {
+	shop, err := s.shopData(ctx)
+	if err != nil {
+		return nil, err
+	}
+	colls, err := s.Collections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	rows, err := s.store.ListCatalogProducts(ctx, dbq.ListCatalogProductsParams{PageSize: shopCap})
+	if err != nil {
+		return nil, fmt.Errorf("list products for search: %w", err)
+	}
+	members, err := s.store.ListCollectionMembers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list collection members: %w", err)
+	}
+	d := &findData{items: shop.items, words: map[string][]string{}, in: map[string]map[string]bool{}, kind: map[string]string{},
+		kinds: map[string]bool{}, names: map[string]string{}, vocab: understand.Vocab{Colours: shop.colours, Sizes: shop.sizes}}
+	for _, c := range colls.Collections {
+		d.names[c.Slug] = c.Name
+		if f := strings.Fields(c.Name); len(f) > 0 {
+			d.kind[c.Slug] = understand.Stem(f[len(f)-1])
+		}
+		if c.Count > 0 {
+			d.vocab.Collections = append(d.vocab.Collections, understand.Named{Slug: c.Slug, Name: c.Name})
+		}
+	}
+	for _, r := range rows {
+		id := uuidString(r.ID)
+		d.words[id] = wordsOf(str(r.Name), str(r.Description))
+		if name := wordsOf(str(r.Name)); len(name) > 0 {
+			d.kinds[understand.Stem(name[len(name)-1])] = true
+		}
+	}
+	for _, m := range members {
+		id := uuidString(m.ProductID)
+		if d.in[id] == nil {
+			d.in[id] = map[string]bool{}
+		}
+		d.in[id][str(m.Slug)] = true
+		d.words[id] = append(d.words[id], wordsOf(str(m.Name))...)
+	}
+	return d, nil
+}

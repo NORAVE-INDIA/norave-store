@@ -6,7 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type RefObject, useRef, useState } from "react";
 
 import { useSearchPanel } from "@/features/search/use-search-panel";
-import { SEARCH_MAX } from "@/lib/api/collection-query";
+import { cleanSearch, SEARCH_MAX } from "@/lib/api/collection-query";
+import type { SearchPart } from "@/lib/api/collections";
 import { cn } from "@/lib/utils";
 
 import { ease } from "../motion";
@@ -44,9 +45,22 @@ type PanelProps = {
 
 /** The open search: the floating bar, and what it finds under it once there is something to show. */
 function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
-  const { search, term, ready, recent, seeAll, opened, forget } = useSearchPanel(text, onClose, { replace: true });
+  // A finished voice search is read by Groq; words typed are read by the store's own rules as they come (Groq reads
+  // them on Enter, on the search page). Both belong to the words they came with, so new words start afresh.
+  const [heard, setHeard] = useState<string | null>(null);
+  const [closed, setClosed] = useState<{ words: string; parts: SearchPart[] }>({ words: "", parts: [] });
+  const words = cleanSearch(text);
+  const drop = closed.words === words ? closed.parts : [];
+  const { search, term, ready, recent, seeAll, opened, forget } = useSearchPanel(text, onClose, { replace: true, ai: heard === words, drop });
   // Words heard fill the field, so the results follow them as if typed.
-  const voice = useVoice({ field: input, onText, onDone: onText });
+  const voice = useVoice({
+    field: input,
+    onText,
+    onDone: (said) => {
+      onText(said);
+      setHeard(cleanSearch(said));
+    },
+  });
   const listening = voice.phase !== "idle";
   const below = ready || recent.length > 0;
   return (
@@ -112,7 +126,19 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
             transition={{ type: "spring", duration: 0.35, bounce: 0.1 }}
             className={cn(GLASS, "max-h-[min(60dvh,34rem)] origin-top overflow-y-auto overscroll-contain rounded-[1.75rem] p-3")}
           >
-            {ready ? <Results search={search} query={term} onOpen={opened} onSeeAll={seeAll} /> : <Recent items={recent} onPick={onText} onForget={forget} />}
+            {ready ? (
+              <Results
+                search={search}
+                query={term}
+                onOpen={opened}
+                onSeeAll={seeAll}
+                onDrop={(part) => setClosed({ words, parts: [...drop, part] })}
+                listening={listening}
+                reading={heard === words}
+              />
+            ) : (
+              <Recent items={recent} onPick={onText} onForget={forget} />
+            )}
           </motion.div>
         ) : null}
       </AnimatePresence>

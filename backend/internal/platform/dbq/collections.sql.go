@@ -110,6 +110,39 @@ func (q *Queries) GetProductLegal(ctx context.Context, id pgtype.UUID) (CatalogP
 	return i, err
 }
 
+const listCollectionMembers = `-- name: ListCollectionMembers :many
+SELECT cp.product_id, c.slug, c.name
+FROM catalog_public.collection_products_v1 cp
+JOIN catalog_public.collections_v1 c ON c.id = cp.collection_id
+`
+
+type ListCollectionMembersRow struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	Slug      *string     `json:"slug"`
+	Name      *string     `json:"name"`
+}
+
+// Which live collection holds which product, for the search that reads a long sentence (owner, 10 Dec 2026).
+func (q *Queries) ListCollectionMembers(ctx context.Context) ([]ListCollectionMembersRow, error) {
+	rows, err := q.db.Query(ctx, listCollectionMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCollectionMembersRow{}
+	for rows.Next() {
+		var i ListCollectionMembersRow
+		if err := rows.Scan(&i.ProductID, &i.Slug, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCollectionProducts = `-- name: ListCollectionProducts :many
 SELECT p.id, p.slug, p.name, coalesce(p.sell_state, 'notify')::text AS sell_state
 FROM catalog_public.collection_products_v1 cp

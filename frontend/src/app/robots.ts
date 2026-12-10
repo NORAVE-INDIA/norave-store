@@ -5,7 +5,7 @@ import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 
 // Pages no crawler needs: endless search variations, and pages that belong to one shopper or one order.
-const CLOSED = ["/api/", "/preview", "/search", "/account", "/sign-in", "/auth/", "/checkout", "/orders/", "/track/", "/team-device"];
+const CLOSED = ["/api/", "/preview", "/search", "/v2/search", "/account", "/sign-in", "/auth/", "/checkout", "/orders/", "/track/", "/team-device"];
 
 // Crawlers that collect pages to train AI models. Search and answer crawlers (Googlebot, Bingbot, OAI-SearchBot,
 // ChatGPT-User, PerplexityBot, Claude-SearchBot, Applebot) are never named: a crawler named in its own group would

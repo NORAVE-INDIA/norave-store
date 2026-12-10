@@ -68,6 +68,7 @@ func mcPublicColumns() []Column {
 	// Share links (Phase 17b): only a live link's key hash, never the key.
 	add("catalog_public", "share_links_v1",
 		"id", "uuid", "key_hash", "bytea", "kind", "text", "collection_id", "uuid", "gate", "boolean", "ends_at", "timestamp with time zone")
+	add("content_public", "search_bot_v1", "prompt", "text", "enabled", "boolean", "model", "text")
 	add("content_public", "site_v1",
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
 	add("content_public", "trending_rail_v1", "enabled", "boolean", "eyebrow", "text", "heading", "text")

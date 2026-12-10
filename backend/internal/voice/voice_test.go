@@ -18,6 +18,9 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/storesecrets"
 )
 
+// groqKey is the store secret Groq's key is saved as.
+const groqKey = "groq_api_key"
+
 type fakeSecrets map[string]string
 
 func (f fakeSecrets) Get(_ context.Context, name string) (string, error) {
@@ -59,18 +62,18 @@ func TestTranscribe(t *testing.T) {
 		wantText string
 		wantFile string
 	}{
-		{name: "heard", secrets: fakeSecrets{secretName: " k1 "}, kind: "audio/webm;codecs=opus", audio: []byte("opus"), groq: 200, groqText: "  brown felt hat ", want: 200, wantText: "brown felt hat", wantFile: "voice.webm"},
-		{name: "an iPhone recording", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/mp4", audio: []byte("aac"), groq: 200, groqText: "boots", want: 200, wantText: "boots", wantFile: "voice.mp4"},
-		{name: "long words are capped", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 200, groqText: strings.Repeat("é", 300), want: 200, wantText: strings.Repeat("é", maxRunes)},
+		{name: "heard", secrets: fakeSecrets{groqKey: " k1 "}, kind: "audio/webm;codecs=opus", audio: []byte("opus"), groq: 200, groqText: "  brown felt hat ", want: 200, wantText: "brown felt hat", wantFile: "voice.webm"},
+		{name: "an iPhone recording", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/mp4", audio: []byte("aac"), groq: 200, groqText: "boots", want: 200, wantText: "boots", wantFile: "voice.mp4"},
+		{name: "long words are capped", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 200, groqText: strings.Repeat("é", 300), want: 200, wantText: strings.Repeat("é", maxRunes)},
 		{name: "no key saved", secrets: fakeSecrets{}, kind: "audio/webm", audio: []byte("x"), want: 503},
 		{name: "no secrets reader", secrets: nil, kind: "audio/webm", audio: []byte("x"), want: 503},
-		{name: "not audio", secrets: fakeSecrets{secretName: "k1"}, kind: "text/html", audio: []byte("<p>"), want: 415},
-		{name: "empty recording", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: nil, want: 400},
-		{name: "too long", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: bytes.Repeat([]byte("x"), maxAudio+1), want: 413},
-		{name: "Groq over its limit", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 429, want: 503, wantCode: "VOICE_BUSY"},
-		{name: "Groq out of credit", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 402, want: 503, wantCode: "VOICE_BUSY"},
-		{name: "Groq key refused", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 401, want: 503, wantCode: "VOICE_BUSY"},
-		{name: "Groq down a moment", secrets: fakeSecrets{secretName: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 502, want: 503, wantCode: "UNAVAILABLE"},
+		{name: "not audio", secrets: fakeSecrets{groqKey: "k1"}, kind: "text/html", audio: []byte("<p>"), want: 415},
+		{name: "empty recording", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/webm", audio: nil, want: 400},
+		{name: "too long", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/webm", audio: bytes.Repeat([]byte("x"), maxAudio+1), want: 413},
+		{name: "Groq over its limit", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 429, want: 503, wantCode: "VOICE_BUSY"},
+		{name: "Groq out of credit", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 402, want: 503, wantCode: "VOICE_BUSY"},
+		{name: "Groq key refused", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 401, want: 503, wantCode: "VOICE_BUSY"},
+		{name: "Groq down a moment", secrets: fakeSecrets{groqKey: "k1"}, kind: "audio/webm", audio: []byte("x"), groq: 502, want: 503, wantCode: "UNAVAILABLE"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -132,8 +135,8 @@ func TestReady(t *testing.T) {
 		secrets Secrets
 		want    string
 	}{
-		{"key saved", fakeSecrets{secretName: "k1"}, `{"ready":true}`},
-		{"blank key", fakeSecrets{secretName: "  "}, `{"ready":false}`},
+		{"key saved", fakeSecrets{groqKey: "k1"}, `{"ready":true}`},
+		{"blank key", fakeSecrets{groqKey: "  "}, `{"ready":false}`},
 		{"no key", fakeSecrets{}, `{"ready":false}`},
 		{"no reader", nil, `{"ready":false}`},
 	} {
@@ -155,7 +158,7 @@ func TestStoreWideAllowance(t *testing.T) {
 	}))
 	defer groq.Close()
 	r := chi.NewRouter()
-	Routes(r, &Handler{Secrets: fakeSecrets{secretName: "k1"}, Client: groq.Client(), URL: groq.URL})
+	Routes(r, &Handler{Secrets: fakeSecrets{groqKey: "k1"}, Client: groq.Client(), URL: groq.URL})
 	// Each shopper from their own address, well inside their own allowance: the store's own still runs out.
 	limited := 0
 	for i := range storeWidePerMin + 2 {
@@ -182,7 +185,7 @@ func TestRestsAfterGroqRefuses(t *testing.T) {
 	}))
 	defer groq.Close()
 	r := chi.NewRouter()
-	h := &Handler{Secrets: fakeSecrets{secretName: "k1"}, Client: groq.Client(), URL: groq.URL}
+	h := &Handler{Secrets: fakeSecrets{groqKey: "k1"}, Client: groq.Client(), URL: groq.URL}
 	Routes(r, h)
 	say := func() int {
 		body, ct := recording(t, "audio/webm", []byte("x"))
@@ -210,7 +213,7 @@ func TestRestsAfterGroqRefuses(t *testing.T) {
 		t.Errorf("while resting: status %d, Groq asked %d times, want 503 and once", code, calls)
 	}
 	// The rest over, Groq is asked again.
-	h.restUntil.Store(0)
+	h.rest.Clear()
 	if !ready() {
 		t.Error("not ready after the rest")
 	}

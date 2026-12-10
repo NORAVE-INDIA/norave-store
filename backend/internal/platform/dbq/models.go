@@ -776,6 +776,12 @@ type ContentPublicOrderInvoicesV1 struct {
 	Pdf         []byte  `json:"pdf"`
 }
 
+type ContentPublicSearchBotV1 struct {
+	Prompt  *string `json:"prompt"`
+	Enabled *bool   `json:"enabled"`
+	Model   *string `json:"model"`
+}
+
 type ContentPublicSellerV1 struct {
 	Version        *int32  `json:"version"`
 	LegalName      *string `json:"legal_name"`

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
-import { type SearchResult, searchSchema } from "@/lib/api/collections";
+import { type SearchPart, type SearchResult, searchSchema } from "@/lib/api/collections";
 
 import type { SearchState } from "./search-results";
 
@@ -12,10 +12,16 @@ const WAIT_MS = 180;
 
 type Answer = { term: string; status: "done" | "error"; result: SearchResult | null };
 
-/** Results for what the shopper is typing, a moment after they pause. An older answer never replaces a newer one. */
-export function useSearch(text: string): SearchState {
+/**
+ * Results for what the shopper is typing, a moment after they pause. An older answer never replaces a newer one.
+ * ai lets Groq read a long search (a finished voice search); drop takes away the parts the shopper closed.
+ */
+export function useSearch(text: string, { ai = false, drop = [] }: { ai?: boolean; drop?: SearchPart[] } = {}): SearchState {
   const term = cleanSearch(text);
   const ready = searchLength(term) >= SEARCH_MIN;
+  // One string for the extras, so a new list with the same parts is the same search.
+  const extra = (ai ? "&ai=1" : "") + drop.map((part) => `&drop=${part}`).join("");
+  const key = term + extra;
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [last, setLast] = useState<SearchResult | null>(null);
 
@@ -23,25 +29,25 @@ export function useSearch(text: string): SearchState {
     if (!ready) return;
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: ctrl.signal, headers: { accept: "application/json" } })
+      fetch(`/api/search?q=${encodeURIComponent(term)}${extra}`, { signal: ctrl.signal, headers: { accept: "application/json" } })
         .then(async (res) => {
           if (!res.ok) throw new Error(`Search answered ${res.status}`);
           const result = searchSchema.parse(await res.json());
-          setAnswer({ term, status: "done", result });
+          setAnswer({ term: key, status: "done", result });
           setLast(result);
         })
         .catch(() => {
-          if (!ctrl.signal.aborted) setAnswer({ term, status: "error", result: null });
+          if (!ctrl.signal.aborted) setAnswer({ term: key, status: "error", result: null });
         });
     }, WAIT_MS);
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [term, ready]);
+  }, [term, extra, key, ready]);
 
   if (!ready) return { status: "idle", result: null };
-  if (answer?.term === term) return { status: answer.status, result: answer.result };
+  if (answer?.term === key) return { status: answer.status, result: answer.result };
   // Still waiting: the last results stay on screen, dimmed, so the panel never jumps.
   return { status: "loading", result: last };
 }

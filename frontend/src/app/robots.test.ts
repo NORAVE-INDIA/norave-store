@@ -44,7 +44,7 @@ describe("robots", () => {
         const g = groupFor(rules, bot);
         expect(closed(g, "/products/ranch-hat"), `${bot} product`).toBe(false);
         expect(closed(g, "/pages/refunds"), `${bot} page`).toBe(false);
-        for (const p of ["/checkout", "/account/orders", "/orders/NRV-1001", "/track/NRV-1001", "/search", "/preview", "/sign-in", "/auth/google"]) {
+        for (const p of ["/checkout", "/account/orders", "/orders/NRV-1001", "/track/NRV-1001", "/search", "/v2/search", "/preview", "/sign-in", "/auth/google"]) {
           expect(closed(g, p), `${bot} ${p}`).toBe(true);
         }
       }

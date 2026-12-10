@@ -78,7 +78,7 @@ func pageRoutes(r chi.Router, svc *Service) {
 		bad := map[string]string{}
 		q, ok := NormaliseSearch(r.URL.Query().Get("q"))
 		if !ok {
-			bad["q"] = "Type 2 to 60 characters."
+			bad["q"] = "Type 2 to 160 characters."
 		}
 		limit := defaultSearch
 		if v := r.URL.Query().Get("limit"); v != "" {
@@ -93,16 +93,34 @@ func pageRoutes(r chi.Router, svc *Service) {
 		if !ok {
 			bad["offers"] = "Use 1 or true."
 		}
+		// ai lets Groq read a long search: the store asks for it when a search is sent, never while it is typed.
+		ai, ok := switchOn(r.URL.Query().Get("ai"))
+		if !ok {
+			bad["ai"] = "Use 1 or true."
+		}
+		drop := r.URL.Query()["drop"]
+		for _, d := range drop {
+			if !Droppable[d] || len(drop) > len(Droppable) {
+				bad["drop"] = "Use collections, colours, sizes, price, offers, ready, occasion, sort or words."
+			}
+		}
 		if len(bad) > 0 {
 			badQuery(w, r, bad)
 			return
 		}
-		res, err := svc.Search(r.Context(), q, limit, offers)
+		var res SearchResponse
+		var err error
+		if LongSearch(q) {
+			res, err = svc.Find(r.Context(), q, limit, offers, ai, drop)
+			w.Header().Set("Cache-Control", "no-store") // a reading may change with Groq's mood; the store keeps its own
+		} else {
+			res, err = svc.Search(r.Context(), q, limit, offers)
+			w.Header().Set("Cache-Control", cacheControl)
+		}
 		if err != nil {
 			httpapi.Internal(w, r, err)
 			return
 		}
-		w.Header().Set("Cache-Control", cacheControl)
 		httpapi.JSON(w, http.StatusOK, res)
 	})
 }
