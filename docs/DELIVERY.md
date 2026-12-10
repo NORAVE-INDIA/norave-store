@@ -13,3 +13,7 @@ Only for a piece ready to ship; a pre-order shows its batch instead.
 - Answers: `{"reaches":true,"arrive_by":"2026-12-18"}` shows "Arrives by Fri 18 Dec"; `{"reaches":false}` shows "Our team arranges delivery to this pin code personally and will confirm the day with you."; 204 (Shiprocket not set up, slow, down, or no days given) keeps the general days.
 - Shiprocket is asked with the API user Mission Control saved (`internal/parcels/couriers.go`); answers are kept 6 hours per pin code, failures never. The route is rate limited like payments, as each new pin code may ask Shiprocket.
 - On this Mac, `DEV_SHIPROCKET_ADDR=127.0.0.1:8193` in `backend/.env` asks Mission Control's stand-in Shiprocket (`go run ./cmd/devshiprocket` in its backend): pin codes starting with 9 have no courier.
+
+## Return pickups (5b3)
+
+A return's pickup is followed like a shipment: Shiprocket's tracking news for its tracking number moves the request to on its way back, then arrived, and the hourly sweep asks Shiprocket about return pickups with no news. The steps and emails: `RETURNS.md`.
