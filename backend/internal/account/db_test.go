@@ -528,6 +528,26 @@ func TestDBBatchEmailsChoice(t *testing.T) {
 		}
 	})
 
+	t.Run("review requests: on until a no, recorded once per change", func(t *testing.T) {
+		got, tok := r.signIn(t, "rv", r.email("rv"))
+		h := HashToken(tok)
+		me, err := r.store.Shopper(ctx, got.CustomerID)
+		if err != nil || !me.ReviewEmails {
+			t.Fatalf("new account review requests = %v, %v, want on", me.ReviewEmails, err)
+		}
+		for _, v := range []*bool{&no, &no, &yes} {
+			if ok, err := r.store.Update(ctx, h, nil, Choice{Reviews: v, Place: "account", Words: "review words"}); err != nil || !ok {
+				t.Fatalf("review requests update = %v, %v", ok, err)
+			}
+		}
+		if me, _ = r.store.Shopper(ctx, got.CustomerID); !me.ReviewEmails || me.OffersEmails {
+			t.Fatalf("after no, no, yes: reviews %v offers %v, want reviews on and offers untouched", me.ReviewEmails, me.OffersEmails)
+		}
+		if got := consents(t, got.CustomerID); got != "reviews no account review words|reviews yes account review words" {
+			t.Fatalf("choice records = %q", got)
+		}
+	})
+
 	t.Run("a signup shows ticked", func(t *testing.T) {
 		id, _ := guest(t, "s", "home")
 		if box, _, _ := state(t, id); !box {

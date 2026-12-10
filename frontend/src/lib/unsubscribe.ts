@@ -8,7 +8,8 @@ export const unsubSchema = z.object({ channel: z.string(), done: z.boolean() });
 
 /**
  * The unsubscribe page's words when Mission Control has published none. A plain file, not a client one, so the
- * server reads them too. Per email kind: offers (news and offers), new_batches (a new batch opens), list (one piece).
+ * server reads them too. Per email kind: offers (news and offers), new_batches (a new batch opens), list (one piece),
+ * reviews (a review request, 8d).
  */
 export const UNSUBSCRIBE_WORDS = {
   label: "Your emails",
@@ -16,6 +17,7 @@ export const UNSUBSCRIBE_WORDS = {
   offers: "You will no longer get news and offers by email.",
   new_batches: "You will no longer get an email when a new batch opens.",
   list: "You will no longer get emails about this piece.",
+  reviews: "You will no longer get an email asking you to review what you bought.",
   other: "You will no longer get these emails.",
   keep: "Emails about your orders still come as usual.",
   button: "Unsubscribe",
@@ -31,5 +33,5 @@ export type UnsubscribeWords = Record<keyof typeof UNSUBSCRIBE_WORDS, string>;
 
 /** The line for the kind of email a link stops; an unknown kind gets the plain one. */
 export function channelLine(words: UnsubscribeWords, channel: string): string {
-  return channel === "offers" || channel === "new_batches" || channel === "list" ? words[channel] : words.other;
+  return channel === "offers" || channel === "new_batches" || channel === "list" || channel === "reviews" ? words[channel] : words.other;
 }

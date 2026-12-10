@@ -26,6 +26,7 @@ var unsubWords = map[string]string{
 	"offers":      "Unsubscribed from news and offers by the link in an email.",
 	"new_batches": "Unsubscribed from new batch emails by the link in an email.",
 	"list":        "Unsubscribed from this piece's emails by the link in an email.",
+	"reviews":     "Unsubscribed from review requests by the link in an email.",
 }
 
 // UnsubscribeInfo says what a link is for, for its page. Changes nothing (link scanners open links).

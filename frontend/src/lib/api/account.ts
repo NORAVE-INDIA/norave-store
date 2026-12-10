@@ -33,6 +33,8 @@ export const shopperSchema = z.object({
   email: z.string(),
   batch_emails: z.boolean(),
   offers_emails: z.boolean().default(false),
+  // Review requests (Phase 8d): on until the shopper says no.
+  review_emails: z.boolean().default(true),
   signed_up_at: z.string().nullable(),
   photo: z.string().default(""),
   has_password: z.boolean().default(false),

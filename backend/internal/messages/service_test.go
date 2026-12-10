@@ -76,6 +76,8 @@ func TestVerdict(t *testing.T) {
 		{"batches no", all, with(func(r *dbq.SendFactsRow) { r.Channel = "new_batches" }), "said_no"},
 		{"batches yes", all, with(func(r *dbq.SendFactsRow) { r.Channel, r.BatchesOk = "new_batches", true }), verdictSend},
 		{"left the list", all, with(func(r *dbq.SendFactsRow) { r.Channel = "list" }), "said_no"},
+		{"said no to review requests", all, with(func(r *dbq.SendFactsRow) { r.Channel = "reviews" }), "said_no"},
+		{"review requests yes", all, with(func(r *dbq.SendFactsRow) { r.Channel, r.ReviewsOk = "reviews", true }), verdictSend},
 		{"on the list", all, with(func(r *dbq.SendFactsRow) { r.Channel, r.ListOk = "list", true }), verdictSend},
 		{"had one today", all, with(func(r *dbq.SendFactsRow) { r.SentToday = true }), verdictTomorrow},
 		// A no wins over "had one today": it is skipped for good, not held for tomorrow.
@@ -114,7 +116,7 @@ func TestAfterSend(t *testing.T) {
 }
 
 func TestWhy(t *testing.T) {
-	for ch, want := range map[string]string{"offers": "news and offers", "new_batches": "new batch opens", "list": "this piece"} {
+	for ch, want := range map[string]string{"offers": "news and offers", "new_batches": "new batch opens", "list": "this piece", "reviews": "was delivered"} {
 		if got := why(ch, "NORAVÉ"); !strings.Contains(got, want) || !strings.Contains(got, "NORAVÉ") {
 			t.Errorf("%s: %q", ch, got)
 		}

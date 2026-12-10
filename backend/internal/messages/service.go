@@ -136,7 +136,7 @@ type Email struct {
 
 // channels are what an email may be for (commerce.campaign_emails.channel), and codePattern a campaign code.
 var (
-	channels    = map[string]bool{"offers": true, "new_batches": true, "list": true}
+	channels    = map[string]bool{"offers": true, "new_batches": true, "list": true, "reviews": true}
 	codePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)
 	// imagePattern is a 16:9 picture's key on the media host, as commerce.campaign_emails allows it.
 	imagePattern = regexp.MustCompile(`^media/[a-z0-9-]{1,40}/[a-z0-9-]{1,40}/16x9/[0-9]{2,4}\.webp$`)
@@ -249,7 +249,8 @@ func (s *Service) verdict(f dbq.SendFactsRow) string {
 		return "called_off"
 	case f.Anonymised || email == "" || strings.HasSuffix(email, ".invalid"):
 		return "cannot_email"
-	case f.Channel == "offers" && !f.OffersOk, f.Channel == "new_batches" && !f.BatchesOk, f.Channel == "list" && !f.ListOk:
+	case f.Channel == "offers" && !f.OffersOk, f.Channel == "new_batches" && !f.BatchesOk, f.Channel == "list" && !f.ListOk,
+		f.Channel == "reviews" && !f.ReviewsOk:
 		return "said_no"
 	case f.SentToday:
 		return verdictTomorrow
@@ -264,6 +265,8 @@ func why(channel, brand string) string {
 		return "You are getting this because you asked " + brand + " to tell you when a new batch opens."
 	case "list":
 		return "You are getting this because you asked " + brand + " to tell you about this piece."
+	case "reviews":
+		return "You are getting this because your order from " + brand + " was delivered."
 	}
 	return "You are getting this because you asked " + brand + " for news and offers."
 }
