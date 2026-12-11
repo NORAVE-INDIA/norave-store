@@ -20,14 +20,15 @@ import (
 )
 
 // Reviews (Phase 8, step 8a; account plan item 8): the buyer of a delivered piece they kept writes one review on it,
-// with stars, words and up to 3 photos, changes it (it waits for the team again) or removes it. Nothing shows on the
+// with stars, words and up to 5 photos, changes it (it waits for the team again) or removes it. Nothing shows on the
 // store until Mission Control approves it (8b). Plan: norave-workspace/08-strategy/tech/PHASE-8-REVIEWS-PLAN.md.
 
 const (
-	// MaxReviewPhotos is how many photos one review takes.
-	MaxReviewPhotos = 3
-	// MinReviewLetters bounds the words from below, counted after the spaces are tidied.
-	MinReviewLetters = 20
+	// MaxReviewPhotos is how many photos one review takes (5, owner 11 Dec 2026).
+	MaxReviewPhotos = 5
+	// MinReviewLetters bounds the words from below, counted after the spaces are tidied: only enough to be words
+	// (owner 11 Dec 2026, from 20). The page never names it.
+	MinReviewLetters = 3
 	// MaxReviewLetters bounds the words from above.
 	MaxReviewLetters = 1000
 	// reviewsPerHour is how many times one person writes or changes a review in an hour.
@@ -48,9 +49,10 @@ var (
 // ReviewWrite is Write a review as the page sends it: stars, words and new photos (base64 JPEGs). KeepPhotos keeps
 // the photos sent before when no new ones come; new ones always replace them.
 type ReviewWrite struct {
-	Stars      int      `json:"stars"`
-	Body       string   `json:"body" validate:"max=4000"`
-	Photos     []string `json:"photos" validate:"max=3,dive,max=245760"`
+	Stars int    `json:"stars"`
+	Body  string `json:"body" validate:"max=4000"`
+	// Five photos must fit the 1 MB a request may carry, so each is sent smaller than a return's (135 KB of JPEG).
+	Photos     []string `json:"photos" validate:"max=5,dive,max=184320"`
 	KeepPhotos bool     `json:"keep_photos"`
 }
 

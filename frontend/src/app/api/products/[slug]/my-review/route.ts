@@ -7,8 +7,8 @@ import { MAX_REVIEW_PHOTOS, REVIEW_LETTERS } from "@/lib/api/checkout";
 
 const SLUG = /^[a-z0-9-]{1,120}$/;
 
-// The largest photo as the page sends it (the store API keeps up to 180 KB of JPEG, base64 is a third longer).
-const PHOTO = z.string().min(100).max(245_760);
+// The largest review photo as the page sends it (REVIEW_PHOTO_BYTES of JPEG, base64 is a third longer).
+const PHOTO = z.string().min(100).max(184_320);
 
 // Write or change the review, or remove it. The store API checks it all again (letters after tidying spaces).
 const body = z.union([

@@ -631,8 +631,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrBadPhoto):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "BAD_PHOTO", "One of the photos could not be read. Please choose it again or take another.", nil)
 	case errors.Is(err, ErrReviewWords):
-		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write between 20 and 1,000 letters about the piece.",
-			map[string]string{"body": "Between 20 and 1,000 letters, please."})
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write a few words about the piece, up to 1,000 letters.",
+			map[string]string{"body": "A few words, up to 1,000 letters, please."})
 	case errors.Is(err, ErrCannotReview):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
 	case errors.Is(err, ErrPieceNotSold):
