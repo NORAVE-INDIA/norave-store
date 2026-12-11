@@ -36,6 +36,8 @@ export interface ThermalPrinterProps {
   tearHint?: string;
   /** Print speed in lines per second. */
   speed?: number;
+  /** Seconds the printer waits, light amber, before the first print, so it can arrive on the page first. */
+  startDelay?: number;
   /** Seconds after printing before the slip tears off on its own. 0 keeps it until TEAR. */
   autoTear?: number;
   /** Called when a slip is torn off, with the lines that were on it. */
@@ -182,6 +184,7 @@ export function ThermalPrinter({
   tearLabel = "TEAR",
   tearHint = "",
   speed = 10,
+  startDelay = 0,
   autoTear = 0,
   reprint = true,
   reprintDelay = 1.2,
@@ -203,9 +206,9 @@ export function ThermalPrinter({
   // What the render draws: a copy of the clock's items and falling slip, refreshed whenever they change.
   const [snap, setSnap] = React.useState<{ items: Item[]; fall: Fall | null }>({ items: [], fall: null });
 
-  const optsRef = React.useRef({ lines, speed, autoTear, reprint, reprintDelay, reduced, onTear });
+  const optsRef = React.useRef({ lines, speed, startDelay, autoTear, reprint, reprintDelay, reduced, onTear });
   React.useEffect(() => {
-    optsRef.current = { lines, speed, autoTear, reprint, reprintDelay, reduced, onTear };
+    optsRef.current = { lines, speed, startDelay, autoTear, reprint, reprintDelay, reduced, onTear };
   });
 
   const S = React.useRef({
@@ -300,9 +303,11 @@ export function ThermalPrinter({
   const W = Math.max(200, Math.min(width, (box.w || width + 32) - 32));
   const u = W / BW;
 
-  // Print once on mount.
+  // Print once on mount, after the start delay (the light is amber while it waits, like a printer warming up).
   React.useEffect(() => {
     startPrint();
+    const p = S.current.printing;
+    if (p) p.due += Math.max(0, optsRef.current.startDelay);
   }, [startPrint]);
 
   // The clock.

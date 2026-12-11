@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { type OrderPage, pieceNumber } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
-import { duration, ease } from "@/lib/motion";
+import { duration, ease, spring } from "@/lib/motion";
 
 import { receiptFiles } from "./receipt-image";
 
@@ -55,6 +55,9 @@ export function receiptLines(o: OrderPage, brand: string, tagline: string): stri
 
 type Choice = "ask" | "print" | "later";
 
+/** Seconds from Print my receipt to the first line: the arrival spring (about half a second) and a short warm up. */
+const WARM_UP = 0.85;
+
 /**
  * Order confirmed's receipt: first a quiet question, never a printer the shopper did not ask for. Yes brings the
  * printer, which prints at once; Not now leaves one line with a way to print it later. Focus follows the choice.
@@ -79,14 +82,15 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
           key={choice}
           ref={arrive}
           tabIndex={-1}
-          initial={still ? { opacity: 0 } : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+          // The printer arrives like a thing set down: it rises, grows and comes into focus on a soft spring.
+          initial={still ? { opacity: 0 } : choice === "print" ? { opacity: 0, y: 48, scale: 0.92, filter: "blur(8px)" } : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
           exit={{ opacity: 0, transition: { duration: duration.fast } }}
-          transition={{ duration: duration.base, ease }}
-          className="outline-none"
+          transition={choice === "print" && !still ? spring : { duration: duration.base, ease }}
+          className="origin-bottom outline-none"
         >
           {choice === "print" ? (
-            <ReceiptPrinter order={order} brand={brand} tagline={tagline} />
+            <ReceiptPrinter order={order} brand={brand} tagline={tagline} startDelay={still ? 0 : WARM_UP} />
           ) : choice === "ask" ? (
             <div className={card}>
               <p className={PART_LABEL}>Your receipt</p>
@@ -116,7 +120,7 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
 }
 
 /** The receipt printed line by line. TEAR opens the receipt to keep, with a download. */
-function ReceiptPrinter({ order, brand, tagline }: { order: OrderPage; brand: string; tagline: string }) {
+function ReceiptPrinter({ order, brand, tagline, startDelay }: { order: OrderPage; brand: string; tagline: string; startDelay: number }) {
   const lines = receiptLines(order, brand, tagline);
   const [open, setOpen] = useState(false);
   const [image, setImage] = useState<{ url: string; pdf: string } | null>(null);
@@ -166,7 +170,7 @@ function ReceiptPrinter({ order, brand, tagline }: { order: OrderPage; brand: st
 
   return (
     <>
-      <ThermalPrinter lines={lines} model={brand} caption="ORDER RECEIPT" tearHint="Keep a copy" width={440} reprint ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
+      <ThermalPrinter lines={lines} model={brand} caption="ORDER RECEIPT" tearHint="Keep a copy" startDelay={startDelay} width={440} reprint ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-(--duration-base) data-ending-style:opacity-0 data-starting-style:opacity-0" />
