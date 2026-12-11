@@ -6,7 +6,7 @@ import { StarPicker } from "@/components/shared/stars";
 import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { track } from "@/lib/analytics/track";
-import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS } from "@/lib/api/checkout";
+import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS, REVIEW_PHOTO_BYTES } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
@@ -122,9 +122,7 @@ export function ReviewSheet({
               className="min-h-32 w-full resize-y border border-border bg-transparent p-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-none v2:rounded-inner"
             />
             <p id={count} className={cn("text-sm tabular-nums", letters > REVIEW_LETTERS.max ? "text-destructive" : "text-muted-foreground")}>
-              {letters < REVIEW_LETTERS.min
-                ? `At least ${REVIEW_LETTERS.min} letters, ${REVIEW_LETTERS.min - letters} to go`
-                : `${letters.toLocaleString("en-IN")} of ${REVIEW_LETTERS.max.toLocaleString("en-IN")} letters`}
+              {`${letters.toLocaleString("en-IN")} of ${REVIEW_LETTERS.max.toLocaleString("en-IN")} letters`}
             </p>
           </div>
           <div className="flex flex-col gap-3">
@@ -136,7 +134,7 @@ export function ReviewSheet({
                 Keep the {kept === 1 ? "photo" : `${kept} photos`} you added before
               </label>
             ) : null}
-            <PhotoPicker photos={photos} setPhotos={setPhotos} max={MAX_REVIEW_PHOTOS} busy={busy} onReading={setReading} onProblem={setProblem} />
+            <PhotoPicker photos={photos} setPhotos={setPhotos} max={MAX_REVIEW_PHOTOS} limit={REVIEW_PHOTO_BYTES} busy={busy} onReading={setReading} onProblem={setProblem} />
           </div>
         </fieldset>
         <p className="text-sm text-pretty text-muted-foreground">It shows with your first name, the first letter of your last name and your account photo.</p>

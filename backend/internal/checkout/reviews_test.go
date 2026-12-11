@@ -19,10 +19,12 @@ func TestCheckReview(t *testing.T) {
 		{"with photos", ReviewWrite{Stars: 4, Body: words, Photos: []string{testPhoto(t, 300, 200), testPhoto(t, 200, 300)}}, nil},
 		{"no stars", ReviewWrite{Stars: 0, Body: words}, ErrBadRequest},
 		{"six stars", ReviewWrite{Stars: 6, Body: words}, ErrBadRequest},
-		{"too few letters", ReviewWrite{Stars: 3, Body: "Nice."}, ErrReviewWords},
-		{"spaces do not count", ReviewWrite{Stars: 3, Body: "  Nice          belt.   \n\n\n   "}, ErrReviewWords},
+		{"three letters are enough", ReviewWrite{Stars: 3, Body: "Fab"}, nil},
+		{"too few letters", ReviewWrite{Stars: 3, Body: "Ok"}, ErrReviewWords},
+		{"spaces do not count", ReviewWrite{Stars: 3, Body: "  O     \n\n\n   "}, ErrReviewWords},
 		{"too many letters", ReviewWrite{Stars: 3, Body: strings.Repeat("a", 1001)}, ErrReviewWords},
-		{"four photos", ReviewWrite{Stars: 5, Body: words, Photos: []string{testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100)}}, ErrBadRequest},
+		{"five photos", ReviewWrite{Stars: 5, Body: words, Photos: []string{testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100)}}, nil},
+		{"six photos", ReviewWrite{Stars: 5, Body: words, Photos: []string{testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100)}}, ErrBadRequest},
 		{"a photo that is not one", ReviewWrite{Stars: 5, Body: words, Photos: []string{"%%%"}}, ErrBadPhoto},
 	}
 	for _, c := range cases {

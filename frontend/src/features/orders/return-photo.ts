@@ -5,10 +5,10 @@ export const PHOTO_LIMIT = 170 * 1024;
 
 /**
  * A photo the shopper chose, made smaller for Return or exchange (5b1): drawn again at most 1600 wide or tall and saved
- * as a JPEG, lowering the quality (and then the size) until it fits PHOTO_LIMIT. Answers the base64 the store API takes
+ * as a JPEG, lowering the quality (and then the size) until it fits limit (PHOTO_LIMIT unless given). Answers the base64 the store API takes
  * and a small preview address to show, or null when the file is not a picture the browser can open.
  */
-export async function smallerPhoto(file: File): Promise<{ data: string; preview: string } | null> {
+export async function smallerPhoto(file: File, limit = PHOTO_LIMIT): Promise<{ data: string; preview: string } | null> {
   if (!file.type.startsWith("image/")) return null;
   let bitmap: ImageBitmap;
   try {
@@ -28,7 +28,7 @@ export async function smallerPhoto(file: File): Promise<{ data: string; preview:
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       for (const quality of [0.82, 0.7, 0.58]) {
         const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", quality));
-        if (blob && blob.size <= PHOTO_LIMIT) {
+        if (blob && blob.size <= limit) {
           const data = await asBase64(blob);
           return { data, preview: `data:image/jpeg;base64,${data}` };
         }

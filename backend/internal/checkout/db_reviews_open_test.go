@@ -32,6 +32,14 @@ func TestDBOpenReviews(t *testing.T) {
 	if err != nil || page.Review.Stars != 5 || page.Review.Photos != 1 {
 		t.Fatalf("changed: %+v %v", page, err)
 	}
+	// A few words and five photos are enough (owner 11 Dec 2026, migration 00054); then back to one photo.
+	five := []string{photo, photo, photo, photo, photo}
+	if page, err = book.WriteOpenReview(ctx, visitor, slug, ReviewWrite{Stars: 5, Body: "Fab", Photos: five}); err != nil || page.Review.Photos != 5 {
+		t.Fatalf("five photos: %+v %v", page, err)
+	}
+	if page, err = book.WriteOpenReview(ctx, visitor, slug, ReviewWrite{Stars: 5, Body: words, Photos: []string{photo}}); err != nil || page.Review.Photos != 1 {
+		t.Fatalf("back to one photo: %+v %v", page, err)
+	}
 	// Shown by the team, the product page lists it without "Verified buyer" and without a size.
 	if _, err := r.storeMg.Exec(ctx, `UPDATE commerce.reviews SET state = 'shown' WHERE product_id = $1::uuid`, product); err != nil {
 		t.Fatal(err)

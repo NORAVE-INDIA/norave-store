@@ -49,9 +49,14 @@ describe("A review on a piece of the order", () => {
     expect(send).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: "4 stars, very good" }));
     expect(screen.getByText("Very good")).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Your words"), "Too short");
-    expect(screen.getByText(/to go/)).toHaveTextContent("At least 20 letters, 11 to go");
+    // Two letters are not words yet: Send waits, and no minimum is ever named (owner 11 Dec 2026).
+    await userEvent.type(screen.getByLabelText("Your words"), "Ok");
+    expect(screen.getByText("2 of 1,000 letters")).toBeInTheDocument();
+    expect(screen.queryByText(/at least/i)).toBeNull();
     expect(send).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText("Your words"));
+    await userEvent.type(screen.getByLabelText("Your words"), "Fab");
+    expect(send).toBeEnabled();
     await userEvent.clear(screen.getByLabelText("Your words"));
     await userEvent.type(screen.getByLabelText("Your words"), WORDS);
     expect(send).toBeEnabled();
