@@ -195,7 +195,7 @@ export function AddressForm({
           if (s.pincode.trim() !== place.pincode) return s; // the shopper has typed on since
           // The pin code is the more exact of the two, so its city wins over one typed before it (City said Pune
           // beside Punjab on 11 Dec 2026); a city changed after this stays, since nothing is looked up again.
-          return { ...s, city: place.city, state_code: place.state_code };
+          return { ...s, city: place.city.trim() || s.city, state_code: place.state_code };
         });
         setListed({ pincode: place.pincode, states: place.state_codes?.length ? place.state_codes : [place.state_code] });
         setErrors((e) => ({ ...e, city: "", state_code: "", pincode: "" }));

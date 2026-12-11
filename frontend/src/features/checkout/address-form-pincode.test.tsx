@@ -36,6 +36,15 @@ describe("typing the pin code", () => {
     expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Patiala");
   });
 
+  it("keeps the city there when the pin code's answer has none", async () => {
+    answer({ pincode: "500032", city: "", state_code: "36", state_codes: ["36"] });
+    render(<AddressForm states={STATES} onSaved={() => {}} next="/checkout" />);
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Secunderabad" } });
+    fireEvent.change(screen.getByLabelText("Pin code"), { target: { value: "500032" } });
+    await waitFor(() => expect(screen.getByText("Telangana")).toBeTruthy());
+    expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Secunderabad");
+  });
+
   it("keeps a city the shopper changes after the pin code filled it", async () => {
     answer({ pincode: "500032", city: "Hyderabad", state_code: "36", state_codes: ["36"] });
     render(<AddressForm states={STATES} onSaved={() => {}} next="/checkout" />);
