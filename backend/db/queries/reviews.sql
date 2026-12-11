@@ -38,6 +38,47 @@ SET stars = excluded.stars, body = excluded.body, state = 'waiting', hide_reason
 WHERE commerce.reviews.customer_id = excluded.customer_id
 RETURNING id;
 
+-- name: AdoptOpenReview :exec
+-- A buyer reviews a piece they kept after reviewing it from its page without an order (00053): the earlier review
+-- becomes this line's, so the write below changes it (its photos stay unless new ones come) and it shows as a
+-- verified buyer's once the team reads it again. Nothing when the line has its own review already.
+UPDATE commerce.reviews
+SET order_line_id = sqlc.arg(order_line_id)::uuid, order_id = sqlc.arg(order_id)::uuid
+WHERE customer_id = sqlc.arg(customer_id)::uuid AND product_id = sqlc.arg(product_id)::uuid AND order_line_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM commerce.reviews x WHERE x.order_line_id = sqlc.arg(order_line_id)::uuid);
+
+-- name: OpenReview :one
+-- The person's review of a piece written without an order, as its page shows it to them; none when there is none.
+SELECT r.id, r.stars, r.body, r.state, r.hide_reason, r.photos_shown, r.reply, r.written_at,
+       (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id)::integer AS photos
+FROM commerce.reviews r
+WHERE r.customer_id = sqlc.arg(customer_id)::uuid AND r.product_id = sqlc.arg(product_id)::uuid AND r.order_line_id IS NULL;
+
+-- name: KeptOrderOfProduct :one
+-- The newest order in which the person kept this piece (delivered, never sent back), so its page sends them to review
+-- it there as a verified buyer; none when they have not.
+SELECT o.number
+FROM commerce.order_lines ol
+JOIN commerce.orders o ON o.id = ol.order_id
+JOIN catalog_public.variants_v2 v ON v.id = ol.variant_id
+WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND v.product_id = sqlc.arg(product_id)::uuid AND o.status = 'delivered'
+  AND NOT commerce.line_went_back(ol.id)
+ORDER BY o.created_at DESC
+LIMIT 1;
+
+-- name: WriteOpenReview :one
+-- Writes the person's review of a piece without an order, or changes it: a change waits for the team again.
+INSERT INTO commerce.reviews (customer_id, product_id, stars, body)
+VALUES (sqlc.arg(customer_id)::uuid, sqlc.arg(product_id)::uuid, sqlc.arg(stars)::smallint, sqlc.arg(body)::text)
+ON CONFLICT (customer_id, product_id) WHERE order_line_id IS NULL DO UPDATE
+SET stars = excluded.stars, body = excluded.body, state = 'waiting', hide_reason = '', photos_shown = true, updated_at = now()
+RETURNING id;
+
+-- name: RemoveOpenReview :execrows
+-- The person removes their review of a piece written without an order; its photos go with it.
+DELETE FROM commerce.reviews
+WHERE customer_id = sqlc.arg(customer_id)::uuid AND product_id = sqlc.arg(product_id)::uuid AND order_line_id IS NULL;
+
 -- name: DropReviewPhotos :exec
 DELETE FROM commerce.review_photos WHERE review_id = sqlc.arg(review_id)::uuid;
 
@@ -70,30 +111,31 @@ UPDATE commerce.reviews
 SET reply = sqlc.arg(reply)::text, replied_at = CASE WHEN sqlc.arg(reply)::text = '' THEN NULL ELSE now() END
 WHERE id = sqlc.arg(id)::uuid;
 
--- The product page (8c). A review shows while the team shows it, its order is delivered and its piece never went back
--- (commerce.line_went_back, 00051): the same kept rule as the order page.
+-- The product page (8c). A review shows while the team shows it and, for a buyer's review, its order is delivered and
+-- its piece never went back (commerce.line_went_back, 00051): the same kept rule as the order page. A review written
+-- without an order (00053) has no such rule; verified says which kind it is.
 
 -- name: ProductReviewSummary :one
 -- How many reviews the piece shows, and their average stars.
 SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average
 FROM commerce.reviews r
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
-  AND NOT commerce.line_went_back(r.order_line_id);
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)));
 
 -- name: ProductReviews :many
 -- One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
 -- bought, the photos when the team showed them, and NORAVÉ's reply; who wrote it by their name (the page shows the
 -- first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo.
-SELECT r.id, r.stars, r.body, r.reply, r.written_at, ol.size, coalesce(c.full_name, '')::text AS full_name,
-       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo,
+SELECT r.id, r.stars, r.body, r.reply, r.written_at, coalesce(ol.size, '')::text AS size, coalesce(c.full_name, '')::text AS full_name,
+       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo, (r.order_line_id IS NOT NULL)::boolean AS verified,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
 FROM commerce.reviews r
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
-JOIN commerce.order_lines ol ON ol.id = r.order_line_id
+LEFT JOIN commerce.orders o ON o.id = r.order_id
+LEFT JOIN commerce.order_lines ol ON ol.id = r.order_line_id
 JOIN commerce.customers c ON c.id = r.customer_id
 WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
-  AND NOT commerce.line_went_back(r.order_line_id)
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
   AND (sqlc.narg(after_at)::timestamptz IS NULL OR (r.written_at, r.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY r.written_at DESC, r.id DESC
 LIMIT sqlc.arg(page_size)::integer;
@@ -103,15 +145,15 @@ LIMIT sqlc.arg(page_size)::integer;
 SELECT p.image
 FROM commerce.review_photos p
 JOIN commerce.reviews r ON r.id = p.review_id AND r.state = 'shown' AND r.photos_shown
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE p.review_id = sqlc.arg(review_id)::uuid AND p.position = sqlc.arg(position)::smallint
-  AND NOT commerce.line_went_back(r.order_line_id);
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)));
 
 -- name: PublicReviewAuthorPhoto :one
 -- The photo address of who wrote a review the product page shows, for its small picture; nothing for any other.
 SELECT coalesce(c.photo_url, '')::text
 FROM commerce.reviews r
 JOIN commerce.customers c ON c.id = r.customer_id
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.id = sqlc.arg(review_id)::uuid AND r.state = 'shown'
-  AND NOT commerce.line_went_back(r.order_line_id);
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)));

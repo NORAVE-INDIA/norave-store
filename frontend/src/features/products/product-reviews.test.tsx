@@ -6,6 +6,9 @@ import type { Review, ReviewsPage } from "@/lib/api/reviews";
 
 import { ProductReviews, reviewByline, reviewMonth } from "./product-reviews";
 
+// The shopper's own review reads their account in the browser; it has its own tests.
+vi.mock("./my-review", () => ({ MyReview: () => null }));
+
 const review = (n: number, over: Partial<Review> = {}): Review => ({
   id: `00000000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`,
   stars: 5,
@@ -16,6 +19,7 @@ const review = (n: number, over: Partial<Review> = {}): Review => ({
   reply: "",
   name: "Aarav S.",
   avatar: false,
+  verified: true,
   ...over,
 });
 const page = (over: Partial<ReviewsPage> = {}): ReviewsPage => ({ count: 1, average: null, reviews: [review(1)], next_cursor: "", ...over });
@@ -28,6 +32,10 @@ describe("reviews on the product page", () => {
     expect(reviewMonth("bad")).toBe("");
     expect(reviewByline(review(1))).toBe("Verified buyer · Size M · December 2026");
     expect(reviewByline(review(1, { size: "" }))).toBe("Verified buyer · December 2026");
+  });
+
+  it("shows only the month for a review by someone who did not buy the piece", () => {
+    expect(reviewByline(review(1, { verified: false }))).toBe("December 2026");
   });
 
   it("shows the writer's name with their photo, or their first letter without one", () => {
@@ -47,9 +55,10 @@ describe("reviews on the product page", () => {
     expect(screen.getByText("Verified buyer · Size M · December 2026")).toBeInTheDocument();
   });
 
-  it("shows nothing when the piece has no reviews", () => {
-    const { container } = render(<ProductReviews slug="belt" name="Belt" first={page({ count: 0, reviews: [] })} />);
-    expect(container).toBeEmptyDOMElement();
+  it("invites the first review when the piece has none", () => {
+    render(<ProductReviews slug="belt" name="Belt" first={page({ count: 0, reviews: [] })} />);
+    expect(screen.getByText("No reviews yet. Be the first to say how it wears.")).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("gives the average only from three reviews", () => {

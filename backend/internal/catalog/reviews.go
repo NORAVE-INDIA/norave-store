@@ -23,7 +23,8 @@ import (
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
 )
 
-// Reviews on the product page (Phase 8, step 8c): what buyers wrote about a piece they kept, once the team showed it,
+// Reviews on the product page (Phase 8, step 8c): what buyers wrote about a piece they kept, and since 00053 what
+// anyone signed in wrote from the piece's page (not marked verified), once the team showed it,
 // with who wrote it as their first name and the last name's first letter, and their photo (owner, 10 Dec 2026).
 
 const (
@@ -51,7 +52,9 @@ type Review struct {
 	Name string `json:"name"`
 	// Avatar says they have a photo, at /reviews/{id}/avatar.
 	Avatar bool `json:"avatar"`
-	// Size is the size the buyer kept, "" for a piece without sizes.
+	// Verified says it was written from an order the writer kept; a review from the piece's page (00053) is not.
+	Verified bool `json:"verified"`
+	// Size is the size the buyer kept, "" for a piece without sizes or a review that is not a buyer's.
 	Size string `json:"size"`
 	// WrittenOn is the day it was written in IST, YYYY-MM-DD.
 	WrittenOn string `json:"written_on"`
@@ -131,7 +134,7 @@ func reviewsOf(sum dbq.ProductReviewSummaryRow, rows []dbq.ProductReviewsRow) Re
 	for _, r := range rows {
 		out.Reviews = append(out.Reviews, Review{
 			ID: uuidString(r.ID), Stars: int(r.Stars), Body: r.Body, Name: shownName(r.FullName), Avatar: r.HasPhoto,
-			Size: r.Size, Photos: int(r.Photos), Reply: r.Reply,
+			Verified: r.Verified, Size: r.Size, Photos: int(r.Photos), Reply: r.Reply,
 			WrittenOn: r.WrittenAt.Time.In(storeDay).Format(time.DateOnly),
 		})
 	}
