@@ -1,5 +1,5 @@
 import { cleanSearch, readQuery, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
-import { type SearchResult, searchStore } from "@/lib/api/collections";
+import { isSearchPart, type SearchPart, type SearchResult, searchStore } from "@/lib/api/collections";
 
 type Params = PageProps<"/search">["searchParams"];
 
@@ -12,19 +12,23 @@ export async function searchWords(searchParams: Params): Promise<string> {
   return cleanSearch(Array.isArray(q) ? (q[0] ?? "") : (q ?? ""));
 }
 
-export type SearchPageData = { q: string; offers: boolean; result: SearchResult | null; failed: boolean };
+export type SearchPageData = { q: string; offers: boolean; drop: SearchPart[]; result: SearchResult | null; failed: boolean };
 
 /**
- * The search page's answer, today's and the new store's. Offers is read only where the page has its chip to show
- * it (the new store), so a shared link never narrows a page that cannot say so.
+ * The search page's answer, today's and the new store's. Offers and the parts a shopper closed are read only where
+ * the page can show them (the new store, v2), so a shared link never narrows a page that cannot say so. There, a
+ * long search is read by Groq: the page opens only when a search is sent, never per key.
  */
-export async function loadSearch(searchParams: Params, withOffers: boolean): Promise<SearchPageData> {
+export async function loadSearch(searchParams: Params, v2: boolean): Promise<SearchPageData> {
   const q = await searchWords(searchParams);
-  const offers = withOffers && readQuery(await searchParams).offers;
-  if (searchLength(q) < SEARCH_MIN) return { q, offers, result: null, failed: false };
+  const params = await searchParams;
+  const offers = v2 && readQuery(params).offers;
+  const asked = params.drop;
+  const drop = v2 ? [...new Set((Array.isArray(asked) ? asked : asked ? [asked] : []).filter(isSearchPart))] : [];
+  if (searchLength(q) < SEARCH_MIN) return { q, offers, drop, result: null, failed: false };
   try {
-    return { q, offers, result: await searchStore(q, SEARCH_RESULTS, { offers }), failed: false };
+    return { q, offers, drop, result: await searchStore(q, SEARCH_RESULTS, { offers, ai: v2, drop }), failed: false };
   } catch {
-    return { q, offers, result: null, failed: true };
+    return { q, offers, drop, result: null, failed: true };
   }
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { track } from "@/lib/analytics/track";
 import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
+import type { SearchPart } from "@/lib/api/collections";
 
 import { forgetSearch, readRecent, rememberSearch } from "./recent-searches";
 import { useSearch } from "./use-search";
@@ -13,11 +14,16 @@ import { useSearch } from "./use-search";
  * What every search panel does with the words typed, today's and the new store's alike: results as the shopper types,
  * the recent searches on this device, See all on the search page, and a result opened (kept for next time and counted).
  * replace is for a panel that took its own Back step (the new store's sheet): See all then takes that step's place.
+ * ai and drop go to the search (see useSearch); See all carries drop to the search page.
  */
-export function useSearchPanel(text: string, onClose: () => void, { replace = false }: { replace?: boolean } = {}) {
+export function useSearchPanel(
+  text: string,
+  onClose: () => void,
+  { replace = false, ai = false, drop = [] }: { replace?: boolean; ai?: boolean; drop?: SearchPart[] } = {},
+) {
   const router = useRouter();
   const [recent, setRecent] = useState<string[]>(readRecent);
-  const search = useSearch(text);
+  const search = useSearch(text, { ai, drop });
   const term = cleanSearch(text);
   const ready = searchLength(term) >= SEARCH_MIN;
 
@@ -28,7 +34,9 @@ export function useSearchPanel(text: string, onClose: () => void, { replace = fa
     if (!ready) return;
     remember();
     onClose();
-    const to = `/search?q=${encodeURIComponent(term)}`;
+    const params = new URLSearchParams({ q: term });
+    for (const part of drop) params.append("drop", part);
+    const to = `/search?${params}`;
     if (replace) router.replace(to);
     else router.push(to);
   };

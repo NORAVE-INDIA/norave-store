@@ -30,3 +30,11 @@ describe("See all from a search panel", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 });
+
+describe("See all after closing parts of a long search", () => {
+  it("carries the closed parts to the search page", () => {
+    const { result } = renderHook(() => useSearchPanel("black boots size 32", vi.fn(), { replace: true, drop: ["sizes", "colours"] }));
+    act(() => result.current.seeAll());
+    expect(router.replace).toHaveBeenCalledWith("/search?q=black+boots+size+32&drop=sizes&drop=colours");
+  });
+});

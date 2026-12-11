@@ -85,7 +85,7 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
       <div className="flex flex-col gap-3">
         <p className={PART_LABEL}>Order {o.number}</p>
         <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">{confirmed ? "Order confirmed" : "Your order"}</h1>
-        {confirmed ? <p className="max-w-xl text-pretty text-muted-foreground">Thank you. We have sent the details to your email.</p> : null}
+        {confirmed ? <p className="max-w-xl text-pretty text-muted-foreground">Thank you. Your confirmation is on its way to your inbox.</p> : null}
         {placed && o.refund ? (
           <p role="status" className={`max-w-xl text-pretty text-foreground ${NOTE}`}>
             These pieces are no longer available, so this order could not be completed. Your payment is on its way back to you in full.
@@ -99,38 +99,31 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
       </div>
       {confirmed && brand ? (
         // Order confirmed on a wide screen: where the order is on the left, the receipt printer on the right, so both
-        // sides are used. On a phone the status comes first, then the receipt.
+        // sides are used. Narrower, the receipt comes first, so its question is in sight the moment the page opens and
+        // the printer prints in view (it only prints while on screen), and where the order is follows under it.
         <div className="mt-8 grid items-start gap-10 md:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16">
           <div className="lg:sticky lg:top-32">
-            <OrderStatus order={o} v2={v2} />
+            <OrderStatus order={o} v2={v2} actions={false} />
           </div>
-          <div className="mx-auto w-full max-w-md">
+          <div className="order-first mx-auto w-full max-w-md lg:order-none">
             <OrderReceipt order={o} brand={brand} tagline={tagline} />
-            <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
-              <Link href="/account/orders" className={TEXT_BUTTON}>
-                All your orders
-              </Link>
-              <Link href="/" className={TEXT_BUTTON}>
-                Keep shopping
-              </Link>
-            </div>
           </div>
         </div>
       ) : null}
       <div className="mt-10 md:mt-14">
         <OrderView order={o} helpEmail={helpEmail} v2={v2} withStatus={!(confirmed && brand)} />
       </div>
-      {/* Order confirmed already has these under the receipt. */}
-      {confirmed && brand ? null : (
-        <div className="mt-12 flex flex-wrap gap-x-8">
+      <div className="mt-12 flex flex-wrap gap-x-8">
+        {/* The new store already has it at the top of the page. */}
+        {v2 ? null : (
           <Link href="/account/orders" className={TEXT_BUTTON}>
             All your orders
           </Link>
-          <Link href="/" className={TEXT_BUTTON}>
-            Keep shopping
-          </Link>
-        </div>
-      )}
+        )}
+        <Link href="/" className={TEXT_BUTTON}>
+          Keep shopping
+        </Link>
+      </div>
     </section>
   );
 }

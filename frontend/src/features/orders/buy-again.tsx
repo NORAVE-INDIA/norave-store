@@ -17,6 +17,7 @@ export function buyAgainNote(added: number, wanted: number): string {
 /**
  * Buy again (S10a1-2): puts the order's pieces that are on sale today back in the bag, in the same sizes and
  * numbers, at today's price, and opens the bag. Pieces no longer on sale are named as such, never added silently.
+ * Shown only once the order is delivered: buying again what has not arrived yet makes no sense.
  */
 export function BuyAgain({ lines }: { lines: OrderPage["lines"] }) {
   const { add } = useBagActions();
@@ -48,9 +49,6 @@ export function BuyAgain({ lines }: { lines: OrderPage["lines"] }) {
       <button type="button" onClick={go} disabled={busy} className={cn(OUTLINE_BUTTON, "sm:w-auto")}>
         {busy ? "Adding" : "Buy again"}
       </button>
-      <p className="text-xs text-muted-foreground">
-        {ready.length < lines.length ? "Only the pieces on sale today are added, " : "Added "}at today&apos;s price.
-      </p>
       <p role="status" aria-live="polite" className="text-sm text-foreground">
         {note}
       </p>

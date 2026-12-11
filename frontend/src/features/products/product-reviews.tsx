@@ -9,6 +9,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { type Review, reviewAvatarSrc, reviewPhotoSrc, type ReviewsPage, reviewsPageSchema } from "@/lib/api/reviews";
 import { cn } from "@/lib/utils";
 
+import { MyReview } from "./my-review";
+
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** The month a review was written, from its day: "December 2026". */
@@ -17,9 +19,9 @@ export function reviewMonth(day: string): string {
   return MONTHS[m - 1] ? `${MONTHS[m - 1]} ${y}` : "";
 }
 
-/** The line under the writer's name: that they bought it, the size kept and the month. */
-export function reviewByline(r: Pick<Review, "size" | "written_on">): string {
-  return ["Verified buyer", r.size ? `Size ${r.size}` : "", reviewMonth(r.written_on)].filter(Boolean).join(" · ");
+/** The line under the writer's name: that they bought it and the size kept (a buyer's review only), and the month. */
+export function reviewByline(r: Pick<Review, "verified" | "size" | "written_on">): string {
+  return [r.verified ? "Verified buyer" : "", r.verified && r.size ? `Size ${r.size}` : "", reviewMonth(r.written_on)].filter(Boolean).join(" · ");
 }
 
 /** How many reviews, in words. */
@@ -27,13 +29,14 @@ const countWords = (n: number) => `${n} ${n === 1 ? "review" : "reviews"}`;
 
 const PROBLEM = "The next reviews could not load. Please try again.";
 
-type Photo = { id: string; n: number; of: number };
+type Photo = { id: string; n: number; of: number; verified: boolean };
 
 /**
  * Reviews on a piece's page (Phase 8c), in both designs: under the details, the stars on average once three or more
- * show, then what buyers wrote as quiet quotes in the display face, newest first, six at a time with Show more. Each
- * has its stars, who wrote it (their photo or first letter, "Aarav S.", owner 10 Dec 2026) as a verified buyer, the
- * size, the month, its photos (tap for a larger view) and our reply. Nothing when the piece has no shown reviews.
+ * show, the shopper's own review or Write a review (anyone may review, owner 11 Dec 2026), then what people wrote as
+ * quiet quotes in the display face, newest first, six at a time with Show more. Each has its stars, who wrote it
+ * (their photo or first letter, "Aarav S.", owner 10 Dec 2026), Verified buyer and the size for a buyer's review, the
+ * month, its photos (tap for a larger view) and our reply. With none shown yet, an invitation to be the first.
  */
 export function ProductReviews({ slug, name, first }: { slug: string; name: string; first: ReviewsPage }) {
   const [reviews, setReviews] = useState(first.reviews);
@@ -58,7 +61,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
     focusAt.current = -1;
   }, [reviews]);
 
-  if (first.count === 0 || reviews.length === 0) return null;
+  const none = first.count === 0 || reviews.length === 0;
 
   const more = async () => {
     if (sending.current || !cursor) return;
@@ -89,7 +92,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
   const headingId = "reviews-heading";
 
   return (
-    <section aria-labelledby={headingId} className="container-page border-t border-border py-12 md:py-20">
+    <section id="reviews" aria-labelledby={headingId} className="container-page scroll-mt-28 border-t border-border py-12 md:py-20">
       <div className="mb-2 flex flex-col gap-3 md:mb-6 md:flex-row md:items-end md:justify-between">
         <h2 id={headingId} className="font-luxe text-[clamp(1.75rem,3.2vw,2.75rem)] leading-none font-light text-balance text-foreground">
           Reviews
@@ -104,15 +107,21 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
               <span className="text-muted-foreground">, from {countWords(first.count)}</span>
             </span>
           </p>
-        ) : (
+        ) : none ? null : (
           <p className="text-sm text-muted-foreground">{countWords(first.count)}</p>
         )}
       </div>
-      <ul ref={listRef} className="grid gap-x-16 md:grid-cols-2">
-        {reviews.map((r) => (
-          <ReviewItem key={r.id} review={r} onPhoto={openPhoto} />
-        ))}
-      </ul>
+      {none ? <p className="mb-6 max-w-xl text-pretty text-muted-foreground">No reviews yet. Be the first to say how it wears.</p> : null}
+      <div className="mb-8 md:mb-10">
+        <MyReview slug={slug} name={name} />
+      </div>
+      {none ? null : (
+        <ul ref={listRef} className="grid gap-x-16 md:grid-cols-2">
+          {reviews.map((r) => (
+            <ReviewItem key={r.id} review={r} onPhoto={openPhoto} />
+          ))}
+        </ul>
+      )}
       {problem || cursor ? (
         <div className="mt-6 flex flex-col items-start gap-3">
           {problem ? (
@@ -129,14 +138,14 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
       ) : null}
       <Sheet open={viewing} onOpenChange={setViewing}>
         <SheetContent side="bottom" className="max-h-[92dvh] items-center gap-0 px-4 pt-14 pb-6">
-          <SheetTitle className="sr-only">{photo ? `Photo ${photo.n} of ${photo.of} from a verified buyer` : "Photo"}</SheetTitle>
+          <SheetTitle className="sr-only">{photo ? `Photo ${photo.n} of ${photo.of}${photo.verified ? " from a verified buyer" : ""}` : "Photo"}</SheetTitle>
           {photo ? (
             // A buyer's photo, passed through by the store as it is kept, so a plain img. Its box is set before the photo
             // arrives (a buyer's photo can be any shape), so the sheet opens at its full height and never jumps.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={reviewPhotoSrc(photo.id, photo.n)}
-              alt={`Photo ${photo.n} of ${photo.of} of ${name}, from a verified buyer`}
+              alt={`Photo ${photo.n} of ${photo.of} of ${name}${photo.verified ? ", from a verified buyer" : ""}`}
               className="h-[min(76dvh,125vw)] w-full max-w-2xl object-contain"
             />
           ) : null}
@@ -165,7 +174,7 @@ const ReviewItem = memo(function ReviewItem({ review: r, onPhoto }: { review: Re
             <button
               key={n}
               type="button"
-              onClick={() => onPhoto({ id: r.id, n, of: r.photos })}
+              onClick={() => onPhoto({ id: r.id, n, of: r.photos, verified: r.verified })}
               aria-label={`See photo ${n} of ${r.photos} larger`}
               className="size-16 overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 v2:rounded-lg"
             >

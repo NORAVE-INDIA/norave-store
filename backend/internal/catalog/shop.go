@@ -16,12 +16,17 @@ const shopCap = 500
 // Shop returns one page of every live piece after the filters and the sort, as a collection page does. The head
 // holds only a plain name: the store names the page from its menu.
 func (s *Service) Shop(ctx context.Context, q CollectionQuery) (CollectionPage, error) {
-	d, err := readcache.Load(ctx, s.cache, readcache.ShopKey, readcache.Fixed[*collectionData](readcache.ProductListTag),
-		readcache.DefaultTTL, s.loadShop)
+	d, err := s.shopData(ctx)
 	if err != nil {
 		return CollectionPage{}, err
 	}
 	return d.page(q)
+}
+
+// shopData is every live piece, from the cache when it can; the shop page and the long search share it.
+func (s *Service) shopData(ctx context.Context) (*collectionData, error) {
+	return readcache.Load(ctx, s.cache, readcache.ShopKey, readcache.Fixed[*collectionData](readcache.ProductListTag),
+		readcache.DefaultTTL, s.loadShop)
 }
 
 func (s *Service) loadShop(ctx context.Context) (*collectionData, error) {

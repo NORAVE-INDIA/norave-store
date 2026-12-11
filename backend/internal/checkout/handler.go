@@ -76,6 +76,10 @@ func Routes(r chi.Router, h *Handler) {
 			r.Delete("/{id}", h.deleteAddress)
 		})
 	})
+	// A review of a piece from its page, by anyone signed in (00053): the shopper's own, written, changed or removed.
+	r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/products/{slug}/my-review", h.openReview)
+	r.With(httpapi.RateLimitNetwork(paysPerMinute)).Put("/products/{slug}/my-review", h.writeOpenReview)
+	r.With(httpapi.RateLimitNetwork(paysPerMinute)).Delete("/products/{slug}/my-review", h.removeOpenReview)
 	r.Route("/orders", func(r chi.Router) {
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/", h.orders)
 		r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/{number}", h.order)
@@ -263,6 +267,28 @@ func (h *Handler) writeReview(w http.ResponseWriter, r *http.Request) {
 // removeReview removes the shopper's own review of one piece.
 func (h *Handler) removeReview(w http.ResponseWriter, r *http.Request) {
 	out, err := h.Book.RemoveReview(r.Context(), token(r), chi.URLParam(r, "number"), chi.URLParam(r, "variant"))
+	answer(w, r, out, err)
+}
+
+// openReview is the shopper's own review of a piece from its page, and the order in which they kept it.
+func (h *Handler) openReview(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.OpenReview(r.Context(), token(r), chi.URLParam(r, "slug"))
+	answer(w, r, out, err)
+}
+
+// writeOpenReview writes or changes the shopper's review of a piece from its page.
+func (h *Handler) writeOpenReview(w http.ResponseWriter, r *http.Request) {
+	var in ReviewWrite
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	out, err := h.Book.WriteOpenReview(r.Context(), token(r), chi.URLParam(r, "slug"), in)
+	answer(w, r, out, err)
+}
+
+// removeOpenReview removes the shopper's review of a piece written from its page.
+func (h *Handler) removeOpenReview(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Book.RemoveOpenReview(r.Context(), token(r), chi.URLParam(r, "slug"))
 	answer(w, r, out, err)
 }
 
@@ -605,14 +631,16 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrBadPhoto):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "BAD_PHOTO", "One of the photos could not be read. Please choose it again or take another.", nil)
 	case errors.Is(err, ErrReviewWords):
-		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write between 20 and 1,000 letters about the piece.",
-			map[string]string{"body": "Between 20 and 1,000 letters, please."})
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write a few words about the piece, up to 1,000 letters.",
+			map[string]string{"body": "A few words, up to 1,000 letters, please."})
 	case errors.Is(err, ErrCannotReview):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
 	case errors.Is(err, ErrPieceNotSold):
 		httpapi.Error(w, r, http.StatusConflict, "PIECE_NOT_SOLD", "This piece is no longer in the store, so it cannot be reviewed.", nil)
 	case errors.Is(err, ErrReviewChanged):
 		httpapi.Error(w, r, http.StatusConflict, "REVIEW_CHANGED", "The buyer changed this review just now. Please read it again.", nil)
+	case errors.Is(err, ErrReviewAsBuyer):
+		httpapi.Error(w, r, http.StatusConflict, "REVIEW_FROM_ORDER", "You have this piece. Please review it from your order, so it shows as a verified buyer's review.", nil)
 	case errors.Is(err, ErrTooManyReviews):
 		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_REVIEWS", "You have written or changed reviews 10 times in the last hour. Please try again a little later.", nil)
 	case errors.Is(err, ErrSizeGone):

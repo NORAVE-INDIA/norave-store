@@ -27,6 +27,33 @@ func (q *Queries) AddReviewPhoto(ctx context.Context, arg AddReviewPhotoParams) 
 	return err
 }
 
+const adoptOpenReview = `-- name: AdoptOpenReview :exec
+UPDATE commerce.reviews
+SET order_line_id = $1::uuid, order_id = $2::uuid
+WHERE customer_id = $3::uuid AND product_id = $4::uuid AND order_line_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM commerce.reviews x WHERE x.order_line_id = $1::uuid)
+`
+
+type AdoptOpenReviewParams struct {
+	OrderLineID pgtype.UUID `json:"order_line_id"`
+	OrderID     pgtype.UUID `json:"order_id"`
+	CustomerID  pgtype.UUID `json:"customer_id"`
+	ProductID   pgtype.UUID `json:"product_id"`
+}
+
+// A buyer reviews a piece they kept after reviewing it from its page without an order (00053): the earlier review
+// becomes this line's, so the write below changes it (its photos stay unless new ones come) and it shows as a
+// verified buyer's once the team reads it again. Nothing when the line has its own review already.
+func (q *Queries) AdoptOpenReview(ctx context.Context, arg AdoptOpenReviewParams) error {
+	_, err := q.db.Exec(ctx, adoptOpenReview,
+		arg.OrderLineID,
+		arg.OrderID,
+		arg.CustomerID,
+		arg.ProductID,
+	)
+	return err
+}
+
 const decideReview = `-- name: DecideReview :exec
 UPDATE commerce.reviews
 SET state = $1::text, hide_reason = $2::text,
@@ -65,6 +92,31 @@ func (q *Queries) DropReviewPhotos(ctx context.Context, reviewID pgtype.UUID) er
 	return err
 }
 
+const keptOrderOfProduct = `-- name: KeptOrderOfProduct :one
+SELECT o.number
+FROM commerce.order_lines ol
+JOIN commerce.orders o ON o.id = ol.order_id
+JOIN catalog_public.variants_v2 v ON v.id = ol.variant_id
+WHERE o.customer_id = $1::uuid AND v.product_id = $2::uuid AND o.status = 'delivered'
+  AND NOT commerce.line_went_back(ol.id)
+ORDER BY o.created_at DESC
+LIMIT 1
+`
+
+type KeptOrderOfProductParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ProductID  pgtype.UUID `json:"product_id"`
+}
+
+// The newest order in which the person kept this piece (delivered, never sent back), so its page sends them to review
+// it there as a verified buyer; none when they have not.
+func (q *Queries) KeptOrderOfProduct(ctx context.Context, arg KeptOrderOfProductParams) (string, error) {
+	row := q.db.QueryRow(ctx, keptOrderOfProduct, arg.CustomerID, arg.ProductID)
+	var number string
+	err := row.Scan(&number)
+	return number, err
+}
+
 const noteReviewWrite = `-- name: NoteReviewWrite :exec
 WITH gone AS (
     DELETE FROM commerce.review_writes WHERE customer_id = $1::uuid AND written_at <= now() - interval '1 hour'
@@ -78,13 +130,55 @@ func (q *Queries) NoteReviewWrite(ctx context.Context, customerID pgtype.UUID) e
 	return err
 }
 
+const openReview = `-- name: OpenReview :one
+SELECT r.id, r.stars, r.body, r.state, r.hide_reason, r.photos_shown, r.reply, r.written_at,
+       (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id)::integer AS photos
+FROM commerce.reviews r
+WHERE r.customer_id = $1::uuid AND r.product_id = $2::uuid AND r.order_line_id IS NULL
+`
+
+type OpenReviewParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ProductID  pgtype.UUID `json:"product_id"`
+}
+
+type OpenReviewRow struct {
+	ID          pgtype.UUID        `json:"id"`
+	Stars       int16              `json:"stars"`
+	Body        string             `json:"body"`
+	State       string             `json:"state"`
+	HideReason  string             `json:"hide_reason"`
+	PhotosShown bool               `json:"photos_shown"`
+	Reply       string             `json:"reply"`
+	WrittenAt   pgtype.Timestamptz `json:"written_at"`
+	Photos      int32              `json:"photos"`
+}
+
+// The person's review of a piece written without an order, as its page shows it to them; none when there is none.
+func (q *Queries) OpenReview(ctx context.Context, arg OpenReviewParams) (OpenReviewRow, error) {
+	row := q.db.QueryRow(ctx, openReview, arg.CustomerID, arg.ProductID)
+	var i OpenReviewRow
+	err := row.Scan(
+		&i.ID,
+		&i.Stars,
+		&i.Body,
+		&i.State,
+		&i.HideReason,
+		&i.PhotosShown,
+		&i.Reply,
+		&i.WrittenAt,
+		&i.Photos,
+	)
+	return i, err
+}
+
 const productReviewSummary = `-- name: ProductReviewSummary :one
 
 SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average
 FROM commerce.reviews r
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.product_id = $1::uuid AND r.state = 'shown'
-  AND NOT commerce.line_went_back(r.order_line_id)
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
 `
 
 type ProductReviewSummaryRow struct {
@@ -92,8 +186,9 @@ type ProductReviewSummaryRow struct {
 	Average float64 `json:"average"`
 }
 
-// The product page (8c). A review shows while the team shows it, its order is delivered and its piece never went back
-// (commerce.line_went_back, 00051): the same kept rule as the order page.
+// The product page (8c). A review shows while the team shows it and, for a buyer's review, its order is delivered and
+// its piece never went back (commerce.line_went_back, 00051): the same kept rule as the order page. A review written
+// without an order (00053) has no such rule; verified says which kind it is.
 // How many reviews the piece shows, and their average stars.
 func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (ProductReviewSummaryRow, error) {
 	row := q.db.QueryRow(ctx, productReviewSummary, productID)
@@ -103,15 +198,15 @@ func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUI
 }
 
 const productReviews = `-- name: ProductReviews :many
-SELECT r.id, r.stars, r.body, r.reply, r.written_at, ol.size, coalesce(c.full_name, '')::text AS full_name,
-       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo,
+SELECT r.id, r.stars, r.body, r.reply, r.written_at, coalesce(ol.size, '')::text AS size, coalesce(c.full_name, '')::text AS full_name,
+       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo, (r.order_line_id IS NOT NULL)::boolean AS verified,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
 FROM commerce.reviews r
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
-JOIN commerce.order_lines ol ON ol.id = r.order_line_id
+LEFT JOIN commerce.orders o ON o.id = r.order_id
+LEFT JOIN commerce.order_lines ol ON ol.id = r.order_line_id
 JOIN commerce.customers c ON c.id = r.customer_id
 WHERE r.product_id = $1::uuid AND r.state = 'shown'
-  AND NOT commerce.line_went_back(r.order_line_id)
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
   AND ($2::timestamptz IS NULL OR (r.written_at, r.id) < ($2::timestamptz, $3::uuid))
 ORDER BY r.written_at DESC, r.id DESC
 LIMIT $4::integer
@@ -133,6 +228,7 @@ type ProductReviewsRow struct {
 	Size      string             `json:"size"`
 	FullName  string             `json:"full_name"`
 	HasPhoto  bool               `json:"has_photo"`
+	Verified  bool               `json:"verified"`
 	Photos    int32              `json:"photos"`
 }
 
@@ -162,6 +258,7 @@ func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) 
 			&i.Size,
 			&i.FullName,
 			&i.HasPhoto,
+			&i.Verified,
 			&i.Photos,
 		); err != nil {
 			return nil, err
@@ -178,9 +275,9 @@ const publicReviewAuthorPhoto = `-- name: PublicReviewAuthorPhoto :one
 SELECT coalesce(c.photo_url, '')::text
 FROM commerce.reviews r
 JOIN commerce.customers c ON c.id = r.customer_id
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.id = $1::uuid AND r.state = 'shown'
-  AND NOT commerce.line_went_back(r.order_line_id)
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
 `
 
 // The photo address of who wrote a review the product page shows, for its small picture; nothing for any other.
@@ -195,9 +292,9 @@ const publicReviewPhoto = `-- name: PublicReviewPhoto :one
 SELECT p.image
 FROM commerce.review_photos p
 JOIN commerce.reviews r ON r.id = p.review_id AND r.state = 'shown' AND r.photos_shown
-JOIN commerce.orders o ON o.id = r.order_id AND o.status = 'delivered'
+LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE p.review_id = $1::uuid AND p.position = $2::smallint
-  AND NOT commerce.line_went_back(r.order_line_id)
+  AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
 `
 
 type PublicReviewPhotoParams struct {
@@ -211,6 +308,25 @@ func (q *Queries) PublicReviewPhoto(ctx context.Context, arg PublicReviewPhotoPa
 	var image []byte
 	err := row.Scan(&image)
 	return image, err
+}
+
+const removeOpenReview = `-- name: RemoveOpenReview :execrows
+DELETE FROM commerce.reviews
+WHERE customer_id = $1::uuid AND product_id = $2::uuid AND order_line_id IS NULL
+`
+
+type RemoveOpenReviewParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ProductID  pgtype.UUID `json:"product_id"`
+}
+
+// The person removes their review of a piece written without an order; its photos go with it.
+func (q *Queries) RemoveOpenReview(ctx context.Context, arg RemoveOpenReviewParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeOpenReview, arg.CustomerID, arg.ProductID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeReview = `-- name: RemoveReview :execrows
@@ -349,6 +465,34 @@ func (q *Queries) ReviewWritesLastHour(ctx context.Context, customerID pgtype.UU
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const writeOpenReview = `-- name: WriteOpenReview :one
+INSERT INTO commerce.reviews (customer_id, product_id, stars, body)
+VALUES ($1::uuid, $2::uuid, $3::smallint, $4::text)
+ON CONFLICT (customer_id, product_id) WHERE order_line_id IS NULL DO UPDATE
+SET stars = excluded.stars, body = excluded.body, state = 'waiting', hide_reason = '', photos_shown = true, updated_at = now()
+RETURNING id
+`
+
+type WriteOpenReviewParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	ProductID  pgtype.UUID `json:"product_id"`
+	Stars      int16       `json:"stars"`
+	Body       string      `json:"body"`
+}
+
+// Writes the person's review of a piece without an order, or changes it: a change waits for the team again.
+func (q *Queries) WriteOpenReview(ctx context.Context, arg WriteOpenReviewParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, writeOpenReview,
+		arg.CustomerID,
+		arg.ProductID,
+		arg.Stars,
+		arg.Body,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const writeReview = `-- name: WriteReview :one

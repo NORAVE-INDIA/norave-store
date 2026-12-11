@@ -14,19 +14,21 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
 // Reviews (Phase 8, step 8a; account plan item 8): the buyer of a delivered piece they kept writes one review on it,
-// with stars, words and up to 3 photos, changes it (it waits for the team again) or removes it. Nothing shows on the
+// with stars, words and up to 5 photos, changes it (it waits for the team again) or removes it. Nothing shows on the
 // store until Mission Control approves it (8b). Plan: norave-workspace/08-strategy/tech/PHASE-8-REVIEWS-PLAN.md.
 
 const (
-	// MaxReviewPhotos is how many photos one review takes.
-	MaxReviewPhotos = 3
-	// MinReviewLetters bounds the words from below, counted after the spaces are tidied.
-	MinReviewLetters = 20
+	// MaxReviewPhotos is how many photos one review takes (5, owner 11 Dec 2026).
+	MaxReviewPhotos = 5
+	// MinReviewLetters bounds the words from below, counted after the spaces are tidied: only enough to be words
+	// (owner 11 Dec 2026, from 20). The page never names it.
+	MinReviewLetters = 3
 	// MaxReviewLetters bounds the words from above.
 	MaxReviewLetters = 1000
 	// reviewsPerHour is how many times one person writes or changes a review in an hour.
@@ -47,9 +49,10 @@ var (
 // ReviewWrite is Write a review as the page sends it: stars, words and new photos (base64 JPEGs). KeepPhotos keeps
 // the photos sent before when no new ones come; new ones always replace them.
 type ReviewWrite struct {
-	Stars      int      `json:"stars"`
-	Body       string   `json:"body" validate:"max=4000"`
-	Photos     []string `json:"photos" validate:"max=3,dive,max=245760"`
+	Stars int    `json:"stars"`
+	Body  string `json:"body" validate:"max=4000"`
+	// Five photos must fit the 1 MB a request may carry, so each is sent smaller than a return's (135 KB of JPEG).
+	Photos     []string `json:"photos" validate:"max=5,dive,max=184320"`
 	KeepPhotos bool     `json:"keep_photos"`
 }
 
@@ -212,16 +215,40 @@ func lineOf(lines []dbq.ReviewLinesRow, variant string) (dbq.ReviewLinesRow, boo
 	return dbq.ReviewLinesRow{}, false
 }
 
+// underReviewLimit says the person may write once more this hour, or ErrTooManyReviews.
+func underReviewLimit(ctx context.Context, q *dbq.Queries, customerID string) error {
+	n, err := q.ReviewWritesLastHour(ctx, uid(customerID))
+	if err != nil {
+		return fmt.Errorf("count reviews: %w", err)
+	}
+	if n >= reviewsPerHour {
+		return ErrTooManyReviews
+	}
+	return nil
+}
+
+// savePhotos puts a review's new photos in place of its old ones; none sent with keepPhotos keeps the old ones.
+func savePhotos(ctx context.Context, q *dbq.Queries, id pgtype.UUID, photos [][]byte, keepPhotos bool) error {
+	if len(photos) == 0 && keepPhotos {
+		return nil
+	}
+	if err := q.DropReviewPhotos(ctx, id); err != nil {
+		return fmt.Errorf("drop review photos: %w", err)
+	}
+	for i, p := range photos {
+		if err := q.AddReviewPhoto(ctx, dbq.AddReviewPhotoParams{ReviewID: id, Position: int16(i + 1), Image: p}); err != nil {
+			return fmt.Errorf("add review photo: %w", err)
+		}
+	}
+	return nil
+}
+
 // WriteReview implements Records: the hour's limit, a piece the shopper kept, then the review and its photos in one
-// transaction.
+// transaction. A review the shopper wrote of the piece from its page before (00053) becomes this one.
 func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body string, photos [][]byte, keepPhotos bool) error {
 	return s.inTx(ctx, func(q *dbq.Queries) error {
-		n, err := q.ReviewWritesLastHour(ctx, uid(customerID))
-		if err != nil {
-			return fmt.Errorf("count reviews: %w", err)
-		}
-		if n >= reviewsPerHour {
-			return ErrTooManyReviews
+		if err := underReviewLimit(ctx, q, customerID); err != nil {
+			return err
 		}
 		lines, err := q.ReviewLines(ctx, uid(orderID))
 		if err != nil {
@@ -237,6 +264,10 @@ func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant s
 		if !l.ProductID.Valid {
 			return ErrPieceNotSold
 		}
+		if err := q.AdoptOpenReview(ctx, dbq.AdoptOpenReviewParams{OrderLineID: l.ID, OrderID: uid(orderID), CustomerID: uid(customerID),
+			ProductID: l.ProductID}); err != nil {
+			return fmt.Errorf("take over earlier review: %w", err)
+		}
 		id, err := q.WriteReview(ctx, dbq.WriteReviewParams{OrderLineID: l.ID, OrderID: uid(orderID), CustomerID: uid(customerID),
 			ProductID: l.ProductID, Stars: stars, Body: body})
 		if errors.Is(err, pgx.ErrNoRows) { // the line's review is someone else's: never, as the order is the shopper's
@@ -248,18 +279,7 @@ func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant s
 		if err := q.NoteReviewWrite(ctx, uid(customerID)); err != nil {
 			return fmt.Errorf("note review write: %w", err)
 		}
-		if len(photos) == 0 && keepPhotos {
-			return nil
-		}
-		if err := q.DropReviewPhotos(ctx, id); err != nil {
-			return fmt.Errorf("drop review photos: %w", err)
-		}
-		for i, p := range photos {
-			if err := q.AddReviewPhoto(ctx, dbq.AddReviewPhotoParams{ReviewID: id, Position: int16(i + 1), Image: p}); err != nil {
-				return fmt.Errorf("add review photo: %w", err)
-			}
-		}
-		return nil
+		return savePhotos(ctx, q, id, photos, keepPhotos)
 	})
 }
 

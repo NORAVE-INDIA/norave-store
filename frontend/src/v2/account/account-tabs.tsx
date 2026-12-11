@@ -4,7 +4,8 @@ import { Tabs } from "@base-ui/react/tabs";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
 
-export type AccountTab = { value: string; label: string; content: ReactNode; parts: string[] };
+/** `icon` is the drawn icon (an element, so the server page can hand it over), sized and drawn here. */
+export type AccountTab = { value: string; label: string; icon: ReactNode; content: ReactNode; parts: string[] };
 
 /** The tab ?tab= asks for, or the first when it names none. */
 export function tabFor(tabs: Pick<AccountTab, "value">[], query: string | null): string {
@@ -19,7 +20,8 @@ function addressOf(tabs: Pick<AccountTab, "value">[], tab: string): string {
 /**
  * Your account's rooms as pill tabs (Phase 19g). The open tab lives in the address, so Back, a reload and a shared
  * link keep it, and it changes without asking the server again. A link to a part (/account#saved) opens its tab and
- * scrolls to it. Every panel stays in the page, so a half typed name or an open form survives a tab change.
+ * scrolls to it. Every panel stays in the page, so a half typed name or an open form survives a tab change. Each tab
+ * has its icon (owner, 10 Dec 2026): on a phone the four sit side by side as tiles, icon over word, so none is cut off.
  */
 export function AccountTabs({ tabs }: { tabs: AccountTab[] }) {
   const query = useSearchParams().get("tab");
@@ -51,15 +53,18 @@ export function AccountTabs({ tabs }: { tabs: AccountTab[] }) {
     <Tabs.Root value={value} onValueChange={open} className="flex flex-col gap-6 md:gap-8">
       <Tabs.List
         aria-label="Your account"
-        className="-mx-(--gutter) flex gap-1 overflow-x-auto px-(--gutter) [scrollbar-width:none] sm:mx-0 sm:self-start sm:rounded-full sm:bg-card sm:p-1"
+        className="grid grid-cols-4 gap-2 sm:flex sm:gap-1.5 sm:self-start sm:rounded-full sm:bg-card sm:p-1"
       >
-        {tabs.map((t) => (
+        {tabs.map(({ value: v, label, icon }) => (
           <Tabs.Tab
-            key={t.value}
-            value={t.value}
-            className="min-h-11 shrink-0 rounded-full bg-card px-5 text-sm text-muted-foreground outline-none transition-colors duration-200 ease-out hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-foreground data-[active]:text-background motion-reduce:transition-none sm:not-data-[active]:bg-transparent"
+            key={v}
+            value={v}
+            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-card bg-card px-1 text-xs text-muted-foreground outline-none transition-colors duration-200 ease-out hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-foreground data-[active]:text-background motion-reduce:transition-none sm:min-h-11 sm:flex-row sm:gap-2 sm:rounded-full sm:px-5 sm:text-sm sm:not-data-[active]:bg-transparent"
           >
-            {t.label}
+            <span aria-hidden className="grid shrink-0 [&>svg]:size-4.5 [&>svg]:stroke-[1.5] sm:[&>svg]:size-4">
+              {icon}
+            </span>
+            {label}
           </Tabs.Tab>
         ))}
       </Tabs.List>

@@ -81,7 +81,8 @@ func (b *Book) TeamReview(ctx context.Context, reviewID, action string, d Review
 		return err
 	}
 	slog.InfoContext(ctx, "The team answered a review", "step", action)
-	if b.Changed != nil {
+	// A review written from a piece's page (00053) has no order page to follow.
+	if b.Changed != nil && orderID != "" {
 		b.Changed(ctx, orderID)
 	}
 	return nil
@@ -98,7 +99,9 @@ func (s PGStore) TeamReview(ctx context.Context, reviewID string, t teamReview, 
 		if err != nil {
 			return fmt.Errorf("read review: %w", err)
 		}
-		orderID = idOf(r.OrderID)
+		if r.OrderID.Valid {
+			orderID = idOf(r.OrderID)
+		}
 		if !r.UpdatedAt.Time.Equal(seen) {
 			return ErrReviewChanged
 		}

@@ -133,8 +133,11 @@ export type ReturnState = (typeof RETURN_STATES)[number];
 export const MAX_RETURN_PHOTOS = 4;
 
 /** The most photos one review takes, and its words' bounds, as the store API allows (Phase 8). */
-export const MAX_REVIEW_PHOTOS = 3;
-export const REVIEW_LETTERS = { min: 20, max: 1000 } as const;
+export const MAX_REVIEW_PHOTOS = 5;
+/** The words' bounds; the page never names the minimum (owner 11 Dec 2026), it only holds Send until there are words. */
+export const REVIEW_LETTERS = { min: 3, max: 1000 } as const;
+/** The most a review photo may weigh as sent: five must fit the 1 MB a request carries (base64 is a third longer). */
+export const REVIEW_PHOTO_BYTES = 135 * 1024;
 export const REVIEW_STATES = ["waiting", "shown", "hidden", "returned"] as const;
 export type ReviewState = (typeof REVIEW_STATES)[number];
 
@@ -150,6 +153,13 @@ export const reviewSchema = z.object({
   written_at: z.string(),
 });
 export type LineReview = z.infer<typeof reviewSchema>;
+
+/** The shopper's own review of a piece from its page (anyone may review, owner 11 Dec 2026), and the order in which they kept it, "" when none: the page then sends them there to review it as a verified buyer. */
+export const openReviewSchema = z.object({
+  review: reviewSchema.nullish().transform((r) => r ?? null),
+  kept_order: z.string().catch(""),
+});
+export type OpenReview = z.infer<typeof openReviewSchema>;
 
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),

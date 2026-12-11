@@ -207,6 +207,12 @@ CREATE TABLE content_public.order_invoices_v1 (
   pdf bytea
 );
 
+CREATE TABLE content_public.search_bot_v1 (
+  prompt text,
+  enabled boolean,
+  model text
+);
+
 CREATE TABLE content_public.seller_v1 (
   version integer,
   legal_name text,

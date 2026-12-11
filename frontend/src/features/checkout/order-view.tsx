@@ -40,7 +40,7 @@ const ON_CARD_NOTE = NOTE.replace("v2:bg-card", "v2:bg-background");
 
 /**
  * One order: its state and four steps, each line with its photo and promise (and its piece number for a pre-order),
- * the totals and, for its owner, the address, Buy again, help and, at the very foot, Cancel this order while it may
+ * the totals and, for its owner, the address, Buy again (once delivered), help and, at the very foot, Cancel this order while it may
  * still be cancelled (S10a1-2). Track your order shows it without the address and without the owner's actions.
  * helpEmail is the house's contact email from Mission Control, for Help with this order. v2 is the new store (19h): the
  * owner's Buy again and Get help right under the steps, and an order summary with the number, the time it was placed, how it
@@ -87,7 +87,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
             </li>
           ))}
         </ul>
-        {owner && !v2 ? (
+        {owner && !v2 && order.status === "delivered" ? (
           <div id="buy-again" className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-6">
             <p className={PART_LABEL}>Buy again</p>
             <BuyAgain lines={order.lines} />
@@ -201,9 +201,9 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
 /**
  * Where the order is: its state, what happens next, the four steps and, for its owner in the new store, Buy again and
  * Get help. The order page shows it at the top of its main column; Order confirmed shows it beside the receipt (withStatus
- * on OrderView turns it off there, so it is never shown twice).
+ * on OrderView turns it off there, so it is never shown twice), without the buttons: a moment of thanks, not of trouble.
  */
-export function OrderStatus({ order, v2 = false }: { order: OrderPage; v2?: boolean }) {
+export function OrderStatus({ order, v2 = false, actions = true }: { order: OrderPage; v2?: boolean; actions?: boolean }) {
   const requested = order.cancel_requested_at !== null && order.status === "paid";
   const next = requested ? "" : nextLine(order);
   const owner = order.address !== undefined;
@@ -224,10 +224,10 @@ export function OrderStatus({ order, v2 = false }: { order: OrderPage; v2?: bool
         </div>
       ) : null}
       {step >= 0 ? <OrderSteps step={step} times={stepTimes(order)} className="mt-6" /> : null}
-      {v2 && owner ? (
-        // Buy again works right here; help is further down the page, so a plain in page link.
+      {v2 && owner && actions ? (
+        // Buy again works right here once the order has arrived; help is further down the page, so a plain in page link.
         <div id="buy-again" className="mt-6 flex scroll-mt-28 flex-col gap-3 sm:flex-row sm:items-start">
-          <BuyAgain lines={order.lines} />
+          {order.status === "delivered" ? <BuyAgain lines={order.lines} /> : null}
           <a href="#help" className={`${OUTLINE_BUTTON} sm:w-auto`}>
             Get help with this order
           </a>

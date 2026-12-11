@@ -101,3 +101,13 @@ WHERE started_at >= sqlc.arg(from_at)::timestamptz AND started_at < sqlc.arg(to_
   AND COALESCE(city, '') <> ''
 GROUP BY city
 ON CONFLICT (day, metric, dimension) DO UPDATE SET value = EXCLUDED.value;
+
+-- name: InsertSearchReading :exec
+-- One search the store was asked to read with Groq (Mission Control's Shop search card counts them). No visit is kept.
+INSERT INTO analytics.search_readings (words, read_by, groq_called, fell_back, model, duration_ms, results, understood, closed)
+VALUES (sqlc.arg(words), sqlc.arg(read_by), sqlc.arg(groq_called), sqlc.arg(fell_back), sqlc.arg(model), sqlc.arg(duration_ms),
+        sqlc.arg(results), sqlc.arg(understood), sqlc.arg(closed)::text[]);
+
+-- name: DeleteOldSearchReadings :execrows
+-- Search readings are kept six months like raw events; an hour's readings are few, so one delete clears them.
+DELETE FROM analytics.search_readings WHERE read_at < sqlc.arg(before)::timestamptz;

@@ -2,50 +2,66 @@
 
 import { useEffect, useRef, useState } from "react";
 
+type CheckoutStage = "you" | "address" | "pay";
+
+/** The browser history entry each step past Address adds, so Back returns to Address. */
+const HASH: Record<Exclude<CheckoutStage, "address">, string> = { you: "#you", pay: "#pay" };
+/** A step's own entry; any other address mark (a skip link's) is not one. */
+const isStep = (hash: string) => hash === HASH.you || hash === HASH.pay;
+
 /**
- * Checkout one step at a time (the new store): Address, then Pay. Continue adds a `#pay` entry to the browser history,
- * so the browser Back and the folded address's Change both return to Address, and the step that opens takes the
- * focus. `ready` is an address chosen and no form open; `busy` is a payment under way, when nothing moves back.
- * `say` shows or clears the checkout's one problem line. Off (`stepped` false), Address and Pay are both open.
+ * Checkout one step at a time (the new store), the steps as tabs: You, Address and Pay, opening on Address. You and Pay
+ * each add an entry to the browser history over Address, so the browser Back, the Address tab and Change all return
+ * to Address, and the step that opens takes the focus. `wait` is why Pay cannot open yet (no address chosen, or a form
+ * open), empty when it can; `busy` is a payment under way, when nothing moves. `say` shows or clears the checkout's one
+ * problem line. Off (`stepped` false), every step is open.
  */
 export function useCheckoutSteps({
   stepped,
-  ready,
+  wait,
   busy,
   say,
 }: {
   stepped: boolean;
-  ready: boolean;
+  wait: string;
   busy: boolean;
   say: (problem: string) => void;
 }) {
-  const [stage, setStage] = useState<"address" | "pay">("address");
+  const [stage, setStage] = useState<CheckoutStage>("address");
   const pushed = useRef(false);
   const moved = useRef(false);
+  // What Address says once Back has opened it: why Pay waits, or nothing.
+  const note = useRef("");
   // Read by the Back and Forward listener, which is set up once.
-  const now = useRef({ ready, busy, say });
+  const now = useRef({ wait, busy, say });
   useEffect(() => {
-    now.current = { ready, busy, say };
-  }, [ready, busy, say]);
+    now.current = { wait, busy, say };
+  }, [wait, busy, say]);
 
   useEffect(() => {
     if (!stepped) return;
-    // A reload on Pay starts again at Address, so the shopper looks the address over once more.
-    if (window.location.hash === "#pay") history.replaceState(history.state, "", window.location.pathname + window.location.search);
+    // A reload on You or Pay starts again at Address, so the shopper looks the address over once more.
+    if (isStep(window.location.hash))
+      history.replaceState(history.state, "", window.location.pathname + window.location.search);
     const onBack = () => {
-      const toPay = window.location.hash === "#pay";
+      const hash = window.location.hash;
       // A payment under way keeps Pay open: the window it opened still belongs to the address on screen.
-      if (now.current.busy && !toPay) return history.pushState(history.state, "", "#pay");
-      moved.current = true;
+      if (now.current.busy && hash !== HASH.pay) return history.pushState(history.state, "", HASH.pay);
       // Forward to Pay with an address form open would hide the form it waits for.
-      pushed.current = toPay && now.current.ready;
-      // A payment problem belongs to Pay; it never follows the shopper back to the address.
-      now.current.say("");
-      setStage(pushed.current ? "pay" : "address");
+      const to: CheckoutStage = hash === HASH.you ? "you" : hash === HASH.pay && !now.current.wait ? "pay" : "address";
+      moved.current = true;
+      // A step's entry that fell back to Address is still an entry over Address: the next step reuses it and Back
+      // leaves it, so the history never grows a dead step.
+      pushed.current = isStep(hash);
+      // A payment problem belongs to Pay; it never follows the shopper to another step. Pay that could not open
+      // says why.
+      now.current.say(note.current || (hash === HASH.pay && to === "address" ? now.current.wait : ""));
+      note.current = "";
+      setStage(to);
     };
     window.addEventListener("popstate", onBack);
-    // Back and Change bring the opened step to the top themselves; the browser's own memory of the page's place would
-    // scroll it away again under the bar at the foot.
+    // The tabs keep the page's place themselves; the browser's own memory of it would scroll away under the bar
+    // at the foot.
     const restore = history.scrollRestoration;
     history.scrollRestoration = "manual";
     return () => {
@@ -54,32 +70,45 @@ export function useCheckoutSteps({
     };
   }, [stepped]);
 
-  // The step that opens comes to the top of the screen and takes the focus, so the eye, a keyboard and a screen reader
-  // all start where the shopper now is. Focus alone counts a step hidden under the bar at the foot as seen.
+  // The tabs stay just where they were when tapped (walk, 10 Dec 2026); only Continue or Back from further down, with
+  // the tabs out of sight, brings them back to the top. The step takes the focus, so a keyboard and a screen reader
+  // start where the shopper now is.
   useEffect(() => {
     if (!moved.current) return;
-    const step = document.getElementById(stage === "pay" ? "step-3" : "step-2");
-    step?.scrollIntoView({ block: "start" });
-    step?.focus({ preventScroll: true });
+    const tabs = document.getElementById("checkout-steps");
+    if (tabs) {
+      const r = tabs.getBoundingClientRect();
+      const bar = document.querySelector("[data-pay-bar]")?.getBoundingClientRect();
+      const top = parseFloat(getComputedStyle(tabs).scrollMarginTop) || 0;
+      if (r.top < top || r.bottom > (bar?.height ? bar.top : window.innerHeight)) tabs.scrollIntoView({ block: "start" });
+    }
+    document.getElementById(stage === "pay" ? "step-3" : stage === "you" ? "step-1" : "step-2")?.focus({ preventScroll: true });
   }, [stage]);
 
-  const goOn = () => {
-    if (!ready) return say("Please choose a delivery address.");
-    say("");
+  /** Opens a step from its button, Continue or Change. Pay before it can open opens Address, with the reason. */
+  const go = (want: CheckoutStage) => {
+    const problem = want === "pay" ? wait : "";
+    const to = problem ? "address" : want;
+    if (busy || to === stage) return problem ? say(problem) : undefined;
+    say(problem);
     moved.current = true;
+    if (to === "address") {
+      // Back through the browser when a step added its entry, so Back, the tab and Change never disagree.
+      if (pushed.current) {
+        note.current = problem;
+        // Back lands a moment later; a second tap before then must not go back again, out of checkout.
+        pushed.current = false;
+        return history.back();
+      }
+      return setStage("address");
+    }
+    // One entry over Address at most: You to Pay swaps it, and a Forward that stayed on Address reuses it.
+    if (isStep(window.location.hash)) history.replaceState(history.state, "", HASH[to]);
+    else history.pushState(history.state, "", HASH[to]);
     pushed.current = true;
-    // A second tap before the page moved, or a Forward that stayed on Address, never stacks a second Pay entry.
-    if (window.location.hash === "#pay") history.replaceState(history.state, "", "#pay");
-    else history.pushState(history.state, "", "#pay");
-    setStage("pay");
-  };
-  const goBack = () => {
-    if (busy) return;
-    moved.current = true;
-    // Back through the browser when Continue added the Pay entry, so Back and Change never disagree.
-    if (pushed.current) return history.back();
-    setStage("address");
+    setStage(to);
   };
 
-  return { showAddress: !stepped || stage === "address", showPay: !stepped || stage === "pay", stage, goOn, goBack };
+  const open = (s: CheckoutStage) => !stepped || stage === s;
+  return { showYou: open("you"), showAddress: open("address"), showPay: open("pay"), stage, go };
 }

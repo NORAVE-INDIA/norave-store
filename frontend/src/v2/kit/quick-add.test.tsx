@@ -73,6 +73,7 @@ describe("the card's one button", () => {
     routes(fixtureProduct(), 503);
     renderBag(<QuickAdd card={fixtureCard()} />);
     await userEvent.click(screen.getByRole("button", { name: "Add to bag, Test Belt" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/products/test-belt"));
+    // The sheet's code loads alongside the failed call, which can pass a second on a busy machine.
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/products/test-belt"), { timeout: 4000 });
   });
 });

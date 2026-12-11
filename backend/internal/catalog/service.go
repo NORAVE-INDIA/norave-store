@@ -41,6 +41,7 @@ type Store interface {
 	SearchCollections(ctx context.Context, pattern string) ([]dbq.SearchCollectionsRow, error)
 	GetProductLegal(ctx context.Context, id pgtype.UUID) (dbq.CatalogPublicProductLegalV1, error)
 	ListCollectionsOfProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.ListCollectionsOfProductRow, error)
+	ListCollectionMembers(ctx context.Context) ([]dbq.ListCollectionMembersRow, error)
 	GetProductBatch(ctx context.Context, productID pgtype.UUID) (dbq.GetProductBatchRow, error)
 	GetProductBatchBySlug(ctx context.Context, slug string) (dbq.GetProductBatchBySlugRow, error)
 	ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (dbq.ProductReviewSummaryRow, error)
@@ -55,6 +56,9 @@ type Service struct {
 	mediaBase string
 	cache     *readcache.Cache // nil means every read goes to the database
 	avatars   *http.Client     // fetches review writers' photos from Google
+	reader    Reader           // reads long searches; nil reads them with the plain rules
+	searchLog SearchLog        // writes down sent searches; nil writes none
+	logCap    minuteCap        // the search log's writes this minute
 }
 
 // NewService returns a Service. mediaBase is MEDIA_PUBLIC_BASE_URL.

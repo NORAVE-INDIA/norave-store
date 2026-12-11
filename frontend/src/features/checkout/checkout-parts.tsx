@@ -9,34 +9,46 @@ import { AddressText } from "./address-form";
 
 /**
  * A numbered step in the editorial setting of the reading pages: a short ink rule, the number and a spaced label. In
- * the new store a closed step's label is greyed, and its heading takes the focus when the step opens (`focusable`).
+ * the new store its heading takes the focus when the step opens (`focusable`).
  */
 export function Step({
   n,
   title,
   aside,
-  closed = false,
   focusable = false,
+  tab = false,
+  hidden = false,
   children,
 }: {
   n: number;
   title: string;
   aside?: React.ReactNode;
-  closed?: boolean;
   focusable?: boolean;
+  /** Under the new store's step buttons: the button already names the step, so its heading is for screen readers only. */
+  tab?: boolean;
+  /** Out of sight but kept, so what is typed in it stays. */
+  hidden?: boolean;
   children?: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={`step-${n}`} className="grid gap-6 border-t border-border pt-8">
+    <section
+      hidden={hidden}
+      aria-labelledby={`step-${n}`}
+      className={tab ? "grid gap-6" : "grid gap-6 border-t border-border pt-8"}
+    >
       {/* As tall as a button on v2, so the heading never moves when Change appears beside a folded step. */}
-      <div className="flex items-center justify-between gap-4 v2:min-h-11">
+      <div className={tab ? (aside ? "flex justify-end" : "contents") : "flex items-center justify-between gap-4 v2:min-h-11"}>
         <h2
           id={`step-${n}`}
           tabIndex={focusable ? -1 : undefined}
-          className={`tracking-label flex scroll-mt-32 items-center gap-3 text-xs uppercase text-muted-foreground focus:outline-none ${V2_LABEL}`}
+          className={
+            tab
+              ? "sr-only"
+              : `tracking-label flex scroll-mt-32 items-center gap-3 text-xs uppercase text-muted-foreground focus:outline-none ${V2_LABEL}`
+          }
         >
-          <span aria-hidden className={`h-px w-7 bg-ink ${closed ? "v2:bg-border-strong" : ""}`} />
-          <span className={`tabular-nums ${closed ? "" : "text-foreground"}`}>{String(n).padStart(2, "0")}</span>
+          <span aria-hidden className="h-px w-7 bg-ink" />
+          <span className="tabular-nums text-foreground">{String(n).padStart(2, "0")}</span>
           {title}
         </h2>
         {aside}

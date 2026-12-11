@@ -5,12 +5,15 @@ import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { stockToShow } from "@/features/products/stock-label";
 import type { SearchState } from "@/features/search/search-results";
-import type { CollectionLink } from "@/lib/api/collections";
+import type { CollectionLink, SearchPart } from "@/lib/api/collections";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { LABEL, PILL } from "../look";
+import { CHIP } from "./layout";
+import { SearchReading } from "./reading";
+import { partsOf, UnderstoodChips } from "./understood";
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const LIST = "list-none divide-y divide-border overflow-hidden rounded-card bg-card";
@@ -32,7 +35,7 @@ export function Chips({ collections, onOpen }: { collections: CollectionLink[]; 
             href={`/collections/${c.slug}`}
             replace={Boolean(onOpen)}
             onClick={onOpen ? ifPlain(onOpen) : undefined}
-            className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm text-foreground transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97]"
+            className={CHIP}
           >
             {c.name}
           </Link>
@@ -71,10 +74,23 @@ function Row({ card, onOpen }: { card: Card; onOpen: () => void }) {
   );
 }
 
-type ResultsProps = { search: SearchState; query: string; onOpen: () => void; onSeeAll: () => void };
+type ResultsProps = {
+  search: SearchState;
+  query: string;
+  onOpen: () => void;
+  onSeeAll: () => void;
+  onDrop?: (part: SearchPart) => void;
+  /** The mic is still hearing: the words are not finished, so nothing is "not found" yet. */
+  listening?: boolean;
+  /** A finished voice search is being read: the skeleton says what the search is doing. */
+  reading?: boolean;
+};
 
-/** What the new store's search shows for the words typed: collections, pieces, and a way to every result. */
-export function Results({ search, query, onOpen, onSeeAll }: ResultsProps) {
+/**
+ * What the new store's search shows for the words typed: collections, pieces, and a way to every result. A long
+ * search shows what it understood instead of the collections, each part with a close (onDrop).
+ */
+export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = false, reading = false }: ResultsProps) {
   if (search.status === "error") {
     return (
       <p role="status" className={NOTE}>
@@ -83,17 +99,35 @@ export function Results({ search, query, onOpen, onSeeAll }: ResultsProps) {
     );
   }
   const { result } = search;
-  if (!result) return <ResultsSkeleton />;
-  if (result.products.length === 0 && result.collections.length === 0) {
+  // "Nothing matches" only for an answer to the words on screen, once the shopper stopped speaking; until then the
+  // rows' shape, never an empty line that the next answer contradicts a moment later.
+  const settled = search.status === "done" && !listening;
+  // A finished voice search being read never shows what half the sentence found: it says what it is doing instead.
+  if (reading && !listening && search.status === "loading") {
     return (
-      <p role="status" className={NOTE}>
-        Nothing matches “{query}”. Try a shorter word.
-      </p>
+      <div className="flex flex-col gap-3">
+        <div className="px-1">
+          <SearchReading />
+        </div>
+        <ResultsSkeleton />
+      </div>
+    );
+  }
+  if (!result || (!settled && result.products.length === 0)) return <ResultsSkeleton />;
+  const understood = result.understood;
+  if (result.products.length === 0 && (understood || result.collections.length === 0)) {
+    return (
+      <div className="flex flex-col gap-4">
+        {understood ? <UnderstoodChips understood={understood} onDrop={onDrop} /> : null}
+        <p role="status" className={NOTE}>
+          {nothingLine(query, understood ? partsOf(understood).length : null)}
+        </p>
+      </div>
     );
   }
   return (
     <div aria-busy={search.status === "loading"} className={cn("flex flex-col gap-4 transition-opacity duration-200", search.status === "loading" && "opacity-60")}>
-      <Chips collections={result.collections} onOpen={onOpen} />
+      {understood ? <UnderstoodChips understood={understood} onDrop={onDrop} /> : <Chips collections={result.collections} onOpen={onOpen} />}
       {result.products.length > 0 ? (
         <ul aria-label="Pieces" className={LIST}>
           {result.products.map((card) => (
@@ -113,6 +147,13 @@ export function Results({ search, query, onOpen, onSeeAll }: ResultsProps) {
       ) : null}
     </div>
   );
+}
+
+/** What to say when nothing is found: parts is how many parts a long search was read into, null for a short one. */
+export function nothingLine(query: string, parts: number | null): string {
+  if (parts === null) return `Nothing matches “${query}”. Try a shorter word.`;
+  if (parts === 0) return "Tell us the piece you are after, like boots or a hat, with a colour or a size if you like.";
+  return "Nothing matches all of that. Close a part above, or say it another way.";
 }
 
 /** The rows' shape while the first answer loads. */

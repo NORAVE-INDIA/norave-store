@@ -30,6 +30,19 @@ func (q *Queries) DeleteOldEvents(ctx context.Context, before pgtype.Timestamptz
 	return result.RowsAffected(), nil
 }
 
+const deleteOldSearchReadings = `-- name: DeleteOldSearchReadings :execrows
+DELETE FROM analytics.search_readings WHERE read_at < $1::timestamptz
+`
+
+// Search readings are kept six months like raw events; an hour's readings are few, so one delete clears them.
+func (q *Queries) DeleteOldSearchReadings(ctx context.Context, before pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldSearchReadings, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getVisitForJoin = `-- name: GetVisitForJoin :one
 SELECT id, day_id, last_at
 FROM analytics.visits
@@ -60,6 +73,40 @@ func (q *Queries) HasEarlierVisit(ctx context.Context, visitorID *string) (bool,
 	var earlier bool
 	err := row.Scan(&earlier)
 	return earlier, err
+}
+
+const insertSearchReading = `-- name: InsertSearchReading :exec
+INSERT INTO analytics.search_readings (words, read_by, groq_called, fell_back, model, duration_ms, results, understood, closed)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9::text[])
+`
+
+type InsertSearchReadingParams struct {
+	Words      string   `json:"words"`
+	ReadBy     string   `json:"read_by"`
+	GroqCalled bool     `json:"groq_called"`
+	FellBack   string   `json:"fell_back"`
+	Model      string   `json:"model"`
+	DurationMs int32    `json:"duration_ms"`
+	Results    int32    `json:"results"`
+	Understood []byte   `json:"understood"`
+	Closed     []string `json:"closed"`
+}
+
+// One search the store was asked to read with Groq (Mission Control's Shop search card counts them). No visit is kept.
+func (q *Queries) InsertSearchReading(ctx context.Context, arg InsertSearchReadingParams) error {
+	_, err := q.db.Exec(ctx, insertSearchReading,
+		arg.Words,
+		arg.ReadBy,
+		arg.GroqCalled,
+		arg.FellBack,
+		arg.Model,
+		arg.DurationMs,
+		arg.Results,
+		arg.Understood,
+		arg.Closed,
+	)
+	return err
 }
 
 const insertVisit = `-- name: InsertVisit :one

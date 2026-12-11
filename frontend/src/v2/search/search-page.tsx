@@ -1,41 +1,106 @@
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SearchPageData } from "@/features/search/load-search";
+import type { SearchPart } from "@/lib/api/collections";
+import type { Trending } from "@/lib/api/trending";
 import { cn } from "@/lib/utils";
 
 import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
 import { LABEL } from "../look";
-import { SEARCH_ROW } from "./layout";
-import { Chips } from "./results";
+import { ForYou } from "./for-you";
+import { SEARCH_GRID, SEARCH_ROW } from "./layout";
+import { Chips, nothingLine } from "./results";
 import { SearchControls } from "./search-controls";
+import { SearchReading } from "./reading";
+import { partsOf, pieceOf, UnderstoodChips } from "./understood";
 
 const PAGE = "container-page flex flex-1 flex-col pt-6 pb-28 md:pt-10 lg:pb-24";
-const TITLE = "font-luxe font-light text-[clamp(2.25rem,6vw,4.5rem)] leading-[0.98] text-balance text-foreground";
-const GRID = "grid list-none grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-12 lg:grid-cols-4";
+// Three lines at most, should one long word be searched; the field below holds every word.
+const TITLE = "font-luxe font-light text-[clamp(2.25rem,6vw,4.5rem)] leading-[0.98] text-balance text-foreground line-clamp-3 break-words";
 const NOTE = "text-muted-foreground";
+/** The trending pieces shown before any words: two rows on a computer, four on a phone. */
+const PICKS = 8;
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
 /**
  * The search page in the new store (Phase 19e3): the words in a round field, Offers beside it, the matching
- * collections as chips and the pieces on the new cards. The search sheet's "See all" lands here.
+ * collections as chips and the pieces on the new cards. The search sheet's "See all" lands here, and the dock's Search
+ * opens it empty, where the shopper's recent searches and Mission Control's trending pieces fill it (owner, 10 Dec 2026).
  */
-export function V2SearchPage({ data, shown }: { data: SearchPageData; shown: number }) {
-  const { q, offers, result, failed } = data;
+export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; shown: number; trending: Trending | null }) {
+  const { q, offers, drop, result, failed } = data;
   return (
     <section className={PAGE}>
-      <h1 className={TITLE}>{q ? `Results for “${q}”` : "Search"}</h1>
-      <SearchControls q={q} offers={offers}>
+      <h1 className={TITLE}>{titleOf(q, result)}</h1>
+      <SearchControls key={q} q={q} offers={offers} sending={<FoundSkeleton reading />}>
         {failed ? (
           <p role="status" className={cn(NOTE, "mt-12")}>
             Search could not load. Please try again in a moment.
           </p>
         ) : null}
-        {result ? <Found result={result} offers={offers} shown={shown} /> : null}
+        {result ? <Found result={result} q={q} offers={offers} drop={drop} shown={shown} /> : null}
+        {!q ? (
+          <>
+            <ForYou />
+            <Picks trending={trending} />
+          </>
+        ) : null}
       </SearchControls>
     </section>
   );
 }
 
-function Found({ result, offers, shown }: { result: NonNullable<SearchPageData["result"]>; offers: boolean; shown: number }) {
+/** Mission Control's trending pieces under its own words, so an empty search still has something to open. */
+function Picks({ trending }: { trending: Trending | null }) {
+  if (!trending?.enabled || trending.items.length === 0) return null;
+  const items = trending.items.slice(0, PICKS);
+  return (
+    <section aria-labelledby="search-trending" className="mt-12 flex flex-col gap-6 md:mt-16">
+      <div className="flex flex-col gap-2">
+        {trending.eyebrow ? <p className={cn(LABEL, "text-muted-foreground")}>{trending.eyebrow}</p> : null}
+        <h2 id="search-trending" className="font-luxe text-3xl leading-tight font-light text-balance text-foreground md:text-4xl">
+          {trending.heading}
+        </h2>
+      </div>
+      <ul className={SEARCH_GRID}>
+        {items.map((card) => (
+          <ProductCard key={card.slug} card={card} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * The headline: a short search repeats the words; a long sentence is never echoed back (it reads like a form), so the
+ * page names the piece it understood, like a collection page, and the chips and the field hold the rest.
+ */
+function titleOf(q: string, result: SearchPageData["result"]): string {
+  if (!q) return "Search";
+  if (result?.understood) return pieceOf(result.understood) ?? "Search";
+  return `Results for “${q}”`;
+}
+
+/** The same search without one more part: the address a chip's close opens. */
+function without(q: string, offers: boolean, drop: SearchPart[], part: SearchPart): string {
+  const params = new URLSearchParams({ q });
+  if (offers) params.set("offers", "1");
+  for (const p of [...drop, part]) params.append("drop", p);
+  return `/search?${params}`;
+}
+
+type FoundProps = { result: NonNullable<SearchPageData["result"]>; q: string; offers: boolean; drop: SearchPart[]; shown: number };
+
+function Found({ result, q, offers, drop, shown }: FoundProps) {
+  const understood = result.understood;
+  const chips = understood ? <UnderstoodChips understood={understood} dropHref={(part) => without(q, offers, drop, part)} /> : null;
+  if (understood && result.products.length === 0) {
+    return (
+      <div className="mt-10 flex flex-col gap-6">
+        {chips}
+        <p className="font-luxe text-3xl leading-tight text-balance text-foreground">{nothingLine(q, partsOf(understood).length)}</p>
+      </div>
+    );
+  }
   if (result.products.length === 0 && result.collections.length === 0) {
     return (
       <div className="mt-14 flex flex-col gap-3">
@@ -49,10 +114,11 @@ function Found({ result, offers, shown }: { result: NonNullable<SearchPageData["
   return (
     <div className="mt-10 flex flex-col gap-8">
       {/* The heading the result cards sit under, so the page reads h1, h2, then each card. */}
+      {chips}
       <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}</h2>
-      <Chips collections={result.collections} />
+      {understood ? null : <Chips collections={result.collections} />}
       {result.products.length > 0 ? (
-        <ul className={GRID}>
+        <ul className={SEARCH_GRID}>
           {result.products.map((card, i) => (
             <ProductCard key={card.slug} card={card} priority={i < 2} />
           ))}
@@ -72,8 +138,30 @@ export function V2SearchSkeleton() {
         <Skeleton className="h-13 w-full max-w-xl rounded-full" />
         <Skeleton className="h-11 w-28 rounded-full" />
       </div>
-      <Skeleton className="mt-10 h-3 w-20 rounded-full" />
-      <ul className={cn(GRID, "mt-8")}>
+      <FoundSkeleton />
+    </div>
+  );
+}
+
+/**
+ * The results' shape while a search that was sent loads: what it understood (a row of chips), the count, then the
+ * cards. The page's field shows it in place of suggestions, so the shopper never reads "Nothing matches" first;
+ * reading adds the line that says what the search is doing (a search was sent, so there are words to read).
+ */
+export function FoundSkeleton({ reading = false }: { reading?: boolean }) {
+  return (
+    <div aria-busy aria-label="Searching" className="mt-10 flex flex-col gap-8">
+      {reading ? <SearchReading /> : null}
+      <div className="flex flex-col gap-2.5">
+        <Skeleton className="h-3 w-24 rounded-full" />
+        <div className="flex flex-wrap gap-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className={cn("h-11 rounded-full", ["w-24", "w-20", "w-28"][i])} />
+          ))}
+        </div>
+      </div>
+      <Skeleton className="h-3 w-20 rounded-full" />
+      <ul className={SEARCH_GRID}>
         {Array.from({ length: 8 }, (_, i) => (
           <ProductCardSkeleton key={i} index={i} />
         ))}
