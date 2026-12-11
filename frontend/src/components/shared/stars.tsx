@@ -36,15 +36,19 @@ const STAR_STEP = 0.045;
  * Choosing stars for a review: five buttons in a group, each named with its meaning ("4 stars, very good"); the
  * chosen meaning is shown under them. Arrow keys work as the browser gives radio buttons. With a mouse the stars
  * fill faintly up to the one pointed at and the meaning follows, so the choice is seen before it is made. Choosing
- * pops the stars in one after another, a ring breathes out from the chosen one and five stars end in a small burst;
- * the meaning slides in. Stars already given (changing a review) show still. Reduced motion: only the fill changes.
+ * pops only the stars it newly fills, one after another (two stars, then the third: only the third; one, then the
+ * fifth: the four new ones), a ring breathes out from the chosen one and reaching five ends in a small burst; the
+ * meaning slides in. Stars already given (changing a review) show still. Reduced motion: only the fill changes.
  */
 export function StarPicker({ value, onChange, disabled }: { value: number; onChange: (n: number) => void; disabled?: boolean }) {
   const name = useId();
   const still = useReducedMotion() ?? false;
   const [hover, setHover] = useState<number | null>(null);
   const [picked, setPicked] = useState(false);
+  // The stars filled before this choice: only the ones after them pop, each its step after the last one filled.
+  const [from, setFrom] = useState(value);
   const play = picked && !still;
+  const step = (n: number) => Math.max(0, n - from - 1) * STAR_STEP;
   const shown = disabled ? value : (hover ?? value);
   const word = shown > 0 ? STAR_WORDS[shown - 1] : "Choose from one to five stars";
   return (
@@ -67,6 +71,7 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
                 disabled={disabled}
                 onChange={() => {
                   setPicked(true);
+                  setFrom(value);
                   onChange(n);
                 }}
                 aria-label={`${n} ${n === 1 ? "star" : "stars"}, ${STAR_WORDS[n - 1].toLowerCase()}`}
@@ -79,7 +84,7 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
                   className="pointer-events-none absolute inset-1.5 rounded-full border border-ink"
                   initial={{ scale: 0.6, opacity: 0.5 }}
                   animate={{ scale: 1.4, opacity: 0 }}
-                  transition={{ duration: duration.slow, ease, delay: (n - 1) * STAR_STEP }}
+                  transition={{ duration: duration.slow, ease, delay: step(n) }}
                 />
               ) : null}
               {play && n === 5 && value === 5
@@ -90,16 +95,17 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
                       className="pointer-events-none absolute top-1/2 left-1/2 -mt-0.5 -ml-0.5 size-1 rounded-full bg-ink"
                       initial={{ x: 0, y: 0, opacity: 0.9, scale: 1 }}
                       animate={{ x: Math.cos((deg * Math.PI) / 180) * BURST_REACH, y: Math.sin((deg * Math.PI) / 180) * BURST_REACH, opacity: 0, scale: 0.4 }}
-                      transition={{ duration: duration.slow, ease, delay: 4 * STAR_STEP + 0.08 }}
+                      transition={{ duration: duration.slow, ease, delay: step(5) + 0.08 }}
                     />
                   ))
                 : null}
+              {/* The key changes only when a star turns on or off, so a star that stays filled never pops again. */}
               <m.span
-                key={n <= value ? `on-${value}` : "off"}
+                key={n <= value ? "on" : "off"}
                 className="flex"
                 initial={play && n <= value ? { scale: 0.55, rotate: -14 } : false}
                 animate={{ scale: 1, rotate: 0 }}
-                transition={{ ...springPop, delay: (n - 1) * STAR_STEP }}
+                transition={{ ...springPop, delay: step(n) }}
               >
                 <Star
                   aria-hidden

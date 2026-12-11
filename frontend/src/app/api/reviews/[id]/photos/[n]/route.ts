@@ -8,6 +8,6 @@ import { NOT_FOUND, passReviewImage } from "@/lib/review-image";
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string; n: string }> }) {
   const { id, n } = await params;
-  if (!/^[1-3]$/.test(n)) return NOT_FOUND();
+  if (!/^[1-5]$/.test(n)) return NOT_FOUND();
   return passReviewImage(request, id, `photos/${n}`, ["image/jpeg"]);
 }

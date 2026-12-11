@@ -167,7 +167,7 @@ func shownName(full string) string {
 // maxFirstName is the most letters of a first name a review shows.
 const maxFirstName = 30
 
-// ReviewPhoto is photo n (1 to 3) of a review the product page shows with its photos, or errNoPhoto.
+// ReviewPhoto is photo n (1 to 5) of a review the product page shows with its photos, or errNoPhoto.
 func (s *Service) ReviewPhoto(ctx context.Context, id pgtype.UUID, n int16) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -209,7 +209,7 @@ func reviewRoutes(r chi.Router, svc *Service) {
 	r.With(httpapi.RateLimitNetwork(reviewPhotosPerMinute)).Get("/reviews/{id}/photos/{n}", func(w http.ResponseWriter, r *http.Request) {
 		var id pgtype.UUID
 		n, err := strconv.Atoi(chi.URLParam(r, "n"))
-		if id.Scan(chi.URLParam(r, "id")) != nil || err != nil || n < 1 || n > 3 {
+		if id.Scan(chi.URLParam(r, "id")) != nil || err != nil || n < 1 || n > 5 {
 			noPhoto(w, r)
 			return
 		}

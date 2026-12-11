@@ -20,6 +20,7 @@ export function PhotoPicker({
   photos,
   setPhotos,
   max,
+  limit,
   busy,
   onReading,
   onProblem,
@@ -27,6 +28,8 @@ export function PhotoPicker({
   photos: readonly Photo[];
   setPhotos: Dispatch<SetStateAction<Photo[]>>;
   max: number;
+  /** The most one photo may weigh as sent; a return's own limit when left out. */
+  limit?: number;
   busy: boolean;
   onReading: (reading: boolean) => void;
   onProblem: (problem: string) => void;
@@ -44,7 +47,7 @@ export function PhotoPicker({
     const room = max - photos.length;
     const made: Photo[] = [];
     for (const f of Array.from(files).slice(0, room)) {
-      const p = await smallerPhoto(f);
+      const p = await smallerPhoto(f, limit);
       if (p) made.push(p);
     }
     read(false);

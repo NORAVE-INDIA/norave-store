@@ -11,7 +11,7 @@ How a buyer reviews a piece and how the product page shows reviews (Phase 8, bui
 
 ## Writing (8a)
 
-- On the order page, in both designs, each piece that may be reviewed has **Write a review**: a sheet with five star buttons (each with a label), words (20 to 1,000 letters, plain text, never links or Markdown) with a count, and up to 3 photos.
+- On the order page, in both designs, each piece that may be reviewed has **Write a review**: a sheet with five star buttons (each with a label), words (3 to 1,000 letters, plain text, never links or Markdown; the count never names the minimum, Send simply waits for a few letters, owner 11 Dec 2026) with a count, and up to 5 photos (each sent at most 135 KB so five fit one request, migration 00054). Anyone signed in may also review a piece from its own page without an order: name and month only, never "Verified buyer"; a buyer who kept the piece is sent to their order, and that review takes the earlier one's place (migration 00053).
 - Photos are made smaller in the browser like return photos, then decoded and saved again as JPEG on the server, which drops hidden details (a phone's location).
 - A written review shows where it stands: Waiting to be checked, Shown on the product page, Not shown with the team's reason, or "The piece went back to us, so its review is not shown." **Change** sends it back to waiting; **Remove** takes it off the store at once and keeps nothing.
 - Track your order (guests and the emailed link) never shows reviews.
