@@ -26,6 +26,22 @@ export function Stars({ value, className }: { value: number; className?: string 
   );
 }
 
+/**
+ * One star's look in the picker: filled up to the choice; while a mouse points elsewhere, the stars it would add
+ * fill faintly and the stars it would let go stay filled in grey.
+ */
+export function starLook(n: number, value: number, hover: number | null, disabled?: boolean): string {
+  const pointing = disabled ? null : hover;
+  const adding = pointing !== null && n > value && n <= pointing;
+  const leaving = pointing !== null && n > pointing && n <= value;
+  return cn(
+    "size-7 text-ink transition-[fill,opacity,color] duration-(--duration-fast) motion-reduce:transition-none",
+    (n <= (pointing ?? value) || leaving) && "fill-current",
+    adding && "opacity-45",
+    leaving && "text-muted-foreground opacity-60",
+  );
+}
+
 /** Where the little burst at five stars flies, in degrees round the fifth star, and how far. */
 const BURST = [0, 60, 120, 180, 240, 300];
 const BURST_REACH = 24;
@@ -34,20 +50,26 @@ const STAR_STEP = 0.045;
 
 /**
  * Choosing stars for a review: five buttons in a group, each named with its meaning ("4 stars, very good"); the
- * chosen meaning is shown under them. Arrow keys work as the browser gives radio buttons. With a mouse the stars
- * fill faintly up to the one pointed at and the meaning follows, so the choice is seen before it is made. Choosing
- * pops only the stars it newly fills, one after another (two stars, then the third: only the third; one, then the
- * fifth: the four new ones), a ring breathes out from the chosen one and reaching five ends in a small burst; the
- * meaning slides in. Stars already given (changing a review) show still. Reduced motion: only the fill changes.
+ * chosen meaning is shown under them. Arrow keys work as the browser gives radio buttons. With a mouse the meaning
+ * follows the star pointed at: above the choice the stars it would add fill faintly; below it the stars it would let
+ * go stay filled in grey, so the choice is seen before it is made. Choosing up pops only the stars it newly fills, one
+ * after another (two stars, then the third: only the third; one, then the fifth: the four new ones); choosing down
+ * pops the chosen star (five, then two: the second). A ring breathes out from the chosen one, reaching five ends in a
+ * small burst, and the meaning slides in. Stars already given (changing a review) show still. Reduced motion: only
+ * the fill changes.
  */
 export function StarPicker({ value, onChange, disabled }: { value: number; onChange: (n: number) => void; disabled?: boolean }) {
   const name = useId();
   const still = useReducedMotion() ?? false;
   const [hover, setHover] = useState<number | null>(null);
   const [picked, setPicked] = useState(false);
-  // The stars filled before this choice: only the ones after them pop, each its step after the last one filled.
+  // The stars filled before this choice: going up only the ones after them pop, each its step after the last one
+  // filled; going down only the chosen one. pick names each choice, so a star popping again starts afresh.
   const [from, setFrom] = useState(value);
+  const [pick, setPick] = useState(0);
   const play = picked && !still;
+  const pops = (n: number) => play && (value > from ? n > from && n <= value : n === value);
+  const popLabel = `pop-${pick}`;
   const step = (n: number) => Math.max(0, n - from - 1) * STAR_STEP;
   const shown = disabled ? value : (hover ?? value);
   const word = shown > 0 ? STAR_WORDS[shown - 1] : "Choose from one to five stars";
@@ -72,6 +94,7 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
                 onChange={() => {
                   setPicked(true);
                   setFrom(value);
+                  setPick((p) => p + 1);
                   onChange(n);
                 }}
                 aria-label={`${n} ${n === 1 ? "star" : "stars"}, ${STAR_WORDS[n - 1].toLowerCase()}`}
@@ -99,23 +122,17 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
                     />
                   ))
                 : null}
-              {/* The key changes only when a star turns on or off, so a star that stays filled never pops again. */}
               <m.span
-                key={n <= value ? "on" : "off"}
+                data-pop={pops(n) ? "" : undefined}
                 className="flex"
-                initial={play && n <= value ? { scale: 0.55, rotate: -14 } : false}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ ...springPop, delay: step(n) }}
+                initial={false}
+                animate={pops(n) ? popLabel : "rest"}
+                variants={{
+                  [popLabel]: { scale: [0.55, 1], rotate: [-14, 0], transition: { ...springPop, delay: step(n) } },
+                  rest: { scale: 1, rotate: 0 },
+                }}
               >
-                <Star
-                  aria-hidden
-                  strokeWidth={1.25}
-                  className={cn(
-                    "size-7 text-ink transition-[fill,opacity] duration-(--duration-fast) motion-reduce:transition-none",
-                    n <= shown && "fill-current",
-                    hover !== null && n > value && n <= shown && "opacity-45",
-                  )}
-                />
+                <Star aria-hidden strokeWidth={1.25} className={starLook(n, value, hover, disabled)} />
               </m.span>
             </label>
           ))}
