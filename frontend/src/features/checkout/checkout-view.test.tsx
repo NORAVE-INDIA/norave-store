@@ -5,7 +5,7 @@ import { sendAccount } from "@/features/account/send";
 import type { Summary } from "@/lib/api/checkout";
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
 
-import { CheckoutView } from "./checkout-view";
+import { CheckoutView, newKey } from "./checkout-view";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/account/send", () => ({ goSignInAgain: vi.fn(), goTo: vi.fn(), sendAccount: vi.fn() }));
@@ -199,5 +199,18 @@ describe("CheckoutView as today", () => {
     expect(screen.getAllByRole("button", { name: "Pay ₹3,499" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     expect(screen.getByText("We send the order and its updates to this email.")).toBeInTheDocument();
+  });
+});
+
+describe("the checkout key", () => {
+  it("is made on a phone opening the store over the Wi-Fi address, where randomUUID does not exist", () => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    try {
+      const a = newKey();
+      expect(a).toMatch(/^[0-9a-f]{32}$/);
+      expect(newKey()).not.toBe(a);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

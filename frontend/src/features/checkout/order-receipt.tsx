@@ -1,14 +1,16 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
+import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
-import { SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
+import { PART_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { ThermalPrinter } from "@/components/shared/thermal-printer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type OrderPage, pieceNumber } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
+import { duration, ease, spring } from "@/lib/motion";
 
 import { receiptFiles } from "./receipt-image";
 
@@ -51,8 +53,74 @@ export function receiptLines(o: OrderPage, brand: string, tagline: string): stri
   return lines;
 }
 
-/** Order confirmed's receipt, printed line by line. TEAR opens the receipt to keep, with a download. */
+type Choice = "ask" | "print" | "later";
+
+/** Seconds from Print my receipt to the first line: the arrival spring (about half a second) and a short warm up. */
+const WARM_UP = 0.85;
+
+/**
+ * Order confirmed's receipt: first a quiet question, never a printer the shopper did not ask for. Yes brings the
+ * printer, which prints at once; Not now leaves one line with a way to print it later. Focus follows the choice.
+ */
 export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; brand: string; tagline: string }) {
+  const [choice, setChoice] = useState<Choice>("ask");
+  const still = useReducedMotion() ?? false;
+  // Focus moves to the new panel when it arrives (the old one is still fading out when the choice is made).
+  const chosen = useRef(false);
+  const arrive = (el: HTMLDivElement | null) => {
+    if (el && chosen.current) el.focus({ preventScroll: true });
+  };
+  const choose = (c: Choice) => {
+    chosen.current = true;
+    setChoice(c);
+  };
+  const card = "flex flex-col gap-3 border-t border-border pt-6 v2:rounded-card v2:border-t-0 v2:bg-card v2:p-6 v2:md:p-8";
+  return (
+    <LazyMotion features={domAnimation}>
+      <AnimatePresence mode="wait" initial={false}>
+        <m.div
+          key={choice}
+          ref={arrive}
+          tabIndex={-1}
+          // The printer arrives like a thing set down: it rises, grows and comes into focus on a soft spring.
+          initial={still ? { opacity: 0 } : choice === "print" ? { opacity: 0, y: 48, scale: 0.92, filter: "blur(8px)" } : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+          exit={{ opacity: 0, transition: { duration: duration.fast } }}
+          transition={choice === "print" && !still ? spring : { duration: duration.base, ease }}
+          className="origin-bottom outline-none"
+        >
+          {choice === "print" ? (
+            <ReceiptPrinter order={order} brand={brand} tagline={tagline} startDelay={still ? 0 : WARM_UP} />
+          ) : choice === "ask" ? (
+            <div className={card}>
+              <p className={PART_LABEL}>Your receipt</p>
+              <h2 className="font-luxe text-2xl text-balance text-ink">May we print your receipt?</h2>
+              <p className="text-sm text-pretty text-muted-foreground">A printed copy of this order, yours to keep or download.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <button type="button" onClick={() => choose("print")} className={`${SOLID_BUTTON} sm:w-auto`}>
+                  Print my receipt
+                </button>
+                <button type="button" onClick={() => choose("later")} className={TEXT_BUTTON}>
+                  Not now, thank you
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={card}>
+              <p className="text-sm text-pretty text-muted-foreground">Of course. Your receipt waits here whenever you would like it.</p>
+              <button type="button" onClick={() => choose("print")} className={`${TEXT_BUTTON} self-start`}>
+                Print it now
+              </button>
+            </div>
+          )}
+        </m.div>
+      </AnimatePresence>
+    </LazyMotion>
+  );
+}
+
+/** The receipt printed line by line. TEAR opens the receipt to keep, with a download. */
+function ReceiptPrinter({ order, brand, tagline, startDelay }: { order: OrderPage; brand: string; tagline: string; startDelay: number }) {
   const lines = receiptLines(order, brand, tagline);
   const [open, setOpen] = useState(false);
   const [image, setImage] = useState<{ url: string; pdf: string } | null>(null);
@@ -102,8 +170,7 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
 
   return (
     <>
-      <ThermalPrinter lines={lines} model={brand} caption="ORDER RECEIPT" width={440} reprint ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
-      <p className="mt-2 text-center text-xs text-pretty text-muted-foreground">Press Tear to keep a copy of your receipt.</p>
+      <ThermalPrinter lines={lines} model={brand} caption="ORDER RECEIPT" tearHint="Keep a copy" startDelay={startDelay} width={440} reprint ariaLabel={`Receipt for order ${order.number}`} onTear={torn} />
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-(--duration-base) data-ending-style:opacity-0 data-starting-style:opacity-0" />
