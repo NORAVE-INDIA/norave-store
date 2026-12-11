@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { type OrderPage, orderPageSchema } from "@/lib/api/checkout";
 
-import { nextLine, OrderView } from "./order-view";
+import { nextLine, OrderStatus, OrderView } from "./order-view";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 vi.mock("@/features/bag/bag-provider", () => ({ useBagActions: () => ({ add: vi.fn() }) }));
@@ -48,6 +48,16 @@ describe("one order (19h)", () => {
     expect(screen.queryByRole("heading", { name: "Order summary" })).toBeNull();
     expect(screen.queryByText("UPI")).toBeNull();
     expect(screen.queryByText("8 Dec 2026, 2:35 PM")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Get help with this order" })).toBeNull();
+  });
+
+  it("offers Buy again only once the order has arrived, and Order confirmed shows no buttons", () => {
+    const { unmount } = render(<OrderView order={full({ status: "paid", delivered_at: undefined })} v2 />);
+    expect(screen.queryByRole("button", { name: "Buy again" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Get help with this order" })).toBeInTheDocument();
+    unmount();
+    render(<OrderStatus order={full({ status: "paid", delivered_at: undefined })} v2 actions={false} />);
+    expect(screen.queryByRole("button", { name: "Buy again" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Get help with this order" })).toBeNull();
   });
 
