@@ -176,8 +176,6 @@ export function AddressForm({
     setErrors((e) => (e[name] ? { ...e, [name]: "" } : e));
   };
   const field = (name: TextName) => ({ name, value: values[name], set, error: errors[name] });
-  // The city the pin code filled in, so a city the shopper typed is never overwritten.
-  const [filled, setFilled] = useState("");
   // Where India Post lists the last pin code looked up, to warn (never block) when the chosen state is none of them.
   const [listed, setListed] = useState<{ pincode: string; states: string[] } | null>(null);
   // A pin code nobody knows: the shopper is told to fill the city and state themselves.
@@ -195,10 +193,10 @@ export function AddressForm({
         if (!place || !states.some((st) => st.code === place.state_code)) return;
         setValues((s) => {
           if (s.pincode.trim() !== place.pincode) return s; // the shopper has typed on since
-          const keepCity = s.city.trim() !== "" && s.city !== filled;
-          return { ...s, city: keepCity ? s.city : place.city, state_code: place.state_code };
+          // The pin code is the more exact of the two, so its city wins over one typed before it (City said Pune
+          // beside Punjab on 11 Dec 2026); a city changed after this stays, since nothing is looked up again.
+          return { ...s, city: place.city, state_code: place.state_code };
         });
-        setFilled(place.city);
         setListed({ pincode: place.pincode, states: place.state_codes?.length ? place.state_codes : [place.state_code] });
         setErrors((e) => ({ ...e, city: "", state_code: "", pincode: "" }));
       })

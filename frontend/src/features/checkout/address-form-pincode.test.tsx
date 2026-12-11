@@ -26,12 +26,22 @@ describe("typing the pin code", () => {
     expect(screen.getByText("Telangana")).toBeTruthy();
   });
 
-  it("never overwrites a city the shopper typed", async () => {
+  it("puts the pin code's city over one already there, so city and state never disagree", async () => {
+    // Staging, 11 Dec 2026: City said Pune, the pin code 147202 was typed, State became Punjab and City stayed Pune.
+    answer({ pincode: "147202", city: "Patiala", state_code: "03", state_codes: ["03"] });
+    render(<AddressForm states={[...STATES, { code: "03", name: "Punjab" }]} onSaved={() => {}} next="/checkout" />);
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Pune" } });
+    fireEvent.change(screen.getByLabelText("Pin code"), { target: { value: "147202" } });
+    await waitFor(() => expect(screen.getByText("Punjab")).toBeTruthy());
+    expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Patiala");
+  });
+
+  it("keeps a city the shopper changes after the pin code filled it", async () => {
     answer({ pincode: "500032", city: "Hyderabad", state_code: "36", state_codes: ["36"] });
     render(<AddressForm states={STATES} onSaved={() => {}} next="/checkout" />);
-    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Secunderabad" } });
     fireEvent.change(screen.getByLabelText("Pin code"), { target: { value: "500032" } });
-    await waitFor(() => expect(screen.getByText("Telangana")).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Hyderabad"));
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Secunderabad" } });
     expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Secunderabad");
   });
 
