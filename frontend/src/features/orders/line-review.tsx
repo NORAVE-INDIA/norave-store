@@ -5,10 +5,10 @@ import { useState } from "react";
 
 import { Stars } from "@/components/shared/stars";
 import { FIELD_LABEL, OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
-import type { OrderPage, ReviewState } from "@/lib/api/checkout";
+import type { LineReview as Review, OrderPage, ReviewState } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
 
-import { ReviewSheet } from "./review-sheet";
+import { type ReviewPiece, ReviewSheet } from "./review-sheet";
 
 type Line = OrderPage["lines"][number];
 
@@ -27,6 +27,39 @@ export const REVIEW_STATE_WORDS: Record<ReviewState, string> = {
  */
 export function LineReview({ number, line }: { number: string; line: Line }) {
   const router = useRouter();
+  if (!line.review && !line.can_review) return null;
+  return (
+    <OwnReview
+      review={line.review}
+      canWrite={line.can_review}
+      piece={{ name: line.name, size: line.size, slug: line.slug ?? "" }}
+      endpoint={`/api/orders/${number}/reviews`}
+      extra={{ variant_id: line.variant_id ?? "" }}
+      onChanged={() => router.refresh()}
+    />
+  );
+}
+
+/**
+ * The shopper's own review of a piece, on the order page or the piece's own page (anyone may review, owner 11 Dec
+ * 2026): Write a review, or the review with where it stands, why it is not shown, our reply, and Change or Remove.
+ * endpoint and extra say where it is sent; onChanged hears the store's answer after a write or a removal.
+ */
+export function OwnReview({
+  review: r,
+  canWrite,
+  piece,
+  endpoint,
+  extra = {},
+  onChanged,
+}: {
+  review: Review | null;
+  canWrite: boolean;
+  piece: ReviewPiece;
+  endpoint: string;
+  extra?: Record<string, string>;
+  onChanged: (answer: unknown) => void;
+}) {
   const [open, setOpen] = useState(false);
   // Each opening starts from the review as it is now.
   const [session, setSession] = useState(0);
@@ -34,8 +67,7 @@ export function LineReview({ number, line }: { number: string; line: Line }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [said, setSaid] = useState("");
-  const r = line.review;
-  if (!r && !line.can_review) return null;
+  if (!r && !canWrite) return null;
 
   const openSheet = () => {
     setSession((s) => s + 1);
@@ -46,10 +78,10 @@ export function LineReview({ number, line }: { number: string; line: Line }) {
     setBusy(true);
     setProblem("");
     try {
-      const res = await fetch(`/api/orders/${number}/reviews`, {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ variant_id: line.variant_id, remove: true }),
+        body: JSON.stringify({ ...extra, remove: true }),
         credentials: "same-origin",
       });
       // Gone already (another tab, or a first tap whose answer was lost): it is what they asked for.
@@ -60,7 +92,7 @@ export function LineReview({ number, line }: { number: string; line: Line }) {
       }
       setSure(false);
       setSaid("Your review is removed.");
-      router.refresh();
+      onChanged(res.ok ? await res.json().catch(() => null) : null);
     } catch {
       setProblem("That did not go through. Please try again in a moment.");
     } finally {
@@ -111,7 +143,7 @@ export function LineReview({ number, line }: { number: string; line: Line }) {
             </div>
           ) : (
             <div className="flex flex-wrap gap-x-6">
-              {line.can_review ? (
+              {canWrite ? (
                 <button type="button" onClick={openSheet} className={TEXT_BUTTON}>
                   Change your review
                 </button>
@@ -127,17 +159,19 @@ export function LineReview({ number, line }: { number: string; line: Line }) {
           Write a review
         </button>
       )}
-      {line.can_review ? (
+      {canWrite ? (
         <ReviewSheet
           key={session}
-          number={number}
-          line={line}
+          piece={piece}
+          before={r}
+          endpoint={endpoint}
+          extra={extra}
           open={open}
           onOpenChange={setOpen}
-          onSent={() => {
+          onSent={(answer) => {
             setOpen(false);
             setSaid(r ? "Your change is with our team." : "Thank you. Your review is with our team.");
-            router.refresh();
+            onChanged(answer);
           }}
         />
       ) : null}

@@ -6,12 +6,13 @@ import { StarPicker } from "@/components/shared/stars";
 import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { track } from "@/lib/analytics/track";
-import { MAX_REVIEW_PHOTOS, type OrderPage, REVIEW_LETTERS, orderPageSchema } from "@/lib/api/checkout";
+import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
 
-type Line = OrderPage["lines"][number];
+/** The piece reviewed, as the sheet names it: its slug for the review_written event. */
+export type ReviewPiece = { name: string; size: string; slug: string };
 
 /**
  * The letters a review's words count, as the store API counts them (cleanWords): invisible and control characters
@@ -27,24 +28,28 @@ export function reviewLetters(body: string): number {
 }
 
 /**
- * Write a review (Phase 8) of one piece the shopper kept: stars, a few words and up to three photos. A review written
- * before opens with its stars and words, and its photos stay unless new ones are chosen or the box is unticked. Every
- * review is read by the team before it shows. onSent hears the order as it is now.
+ * Write a review (Phase 8) of one piece: stars, a few words and up to three photos, sent to endpoint with extra
+ * (the order page names the piece's variant; a piece's own page needs nothing more). A review written before opens
+ * with its stars and words, and its photos stay unless new ones are chosen or the box is unticked. Every review is
+ * read by the team before it shows. onSent hears the store's answer.
  */
 export function ReviewSheet({
-  number,
-  line,
+  piece,
+  before,
+  endpoint,
+  extra = {},
   open,
   onOpenChange,
   onSent,
 }: {
-  number: string;
-  line: Line;
+  piece: ReviewPiece;
+  before: LineReview | null;
+  endpoint: string;
+  extra?: Record<string, string>;
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onSent: (order: OrderPage | null) => void;
+  onSent: (answer: unknown) => void;
 }) {
-  const before = line.review;
   const [stars, setStars] = useState(before?.stars ?? 0);
   const [body, setBody] = useState(before?.body ?? "");
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -63,10 +68,10 @@ export function ReviewSheet({
     setBusy(true);
     setProblem("");
     try {
-      const res = await fetch(`/api/orders/${number}/reviews`, {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ variant_id: line.variant_id, stars, body, photos: photos.map((p) => p.data), keep_photos: photos.length === 0 && keepPhotos }),
+        body: JSON.stringify({ ...extra, stars, body, photos: photos.map((p) => p.data), keep_photos: photos.length === 0 && keepPhotos }),
         credentials: "same-origin",
       });
       const json = (await res.json().catch(() => null)) as unknown;
@@ -76,10 +81,9 @@ export function ReviewSheet({
         return;
       }
       // Live in Mission Control shows the piece and its stars; the words never leave the order.
-      track("review_written", { slug: line.slug, stars });
+      track("review_written", { slug: piece.slug, stars });
       setPhotos([]);
-      const sent = orderPageSchema.safeParse(json);
-      onSent(sent.success ? sent.data : null);
+      onSent(json);
     } catch {
       setProblem("That did not go through. Please try again in a moment.");
     } finally {
@@ -93,8 +97,8 @@ export function ReviewSheet({
         <div className="flex flex-col gap-2">
           <SheetTitle className="font-luxe text-3xl font-light text-ink">{before ? "Change your review" : "Write a review"}</SheetTitle>
           <SheetDescription className="text-sm text-pretty text-muted-foreground">
-            {line.name}
-            {line.size ? `, size ${line.size}` : ""}. Our team reads every review before it shows on the piece&apos;s page, and we show honest reviews whether they are glowing or not.
+            {piece.name}
+            {piece.size ? `, size ${piece.size}` : ""}. Our team reads every review before it shows on the piece&apos;s page, and we show honest reviews whether they are glowing or not.
           </SheetDescription>
         </div>
         <fieldset className="flex flex-col gap-6" disabled={busy}>

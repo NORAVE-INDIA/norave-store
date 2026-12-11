@@ -11,7 +11,9 @@ export const reviewSchema = z.object({
   name: z.string().catch(""),
   /** They have a photo, at /api/reviews/{id}/avatar. */
   avatar: z.boolean().catch(false),
-  /** The size the buyer kept, "" for a piece without sizes. */
+  /** Written from an order the writer kept; false for a review from the piece's page (anyone may review). Older answers had only buyers. */
+  verified: z.boolean().catch(true),
+  /** The size the buyer kept, "" for a piece without sizes or a review that is not a buyer's. */
   size: z.string(),
   /** The day it was written, YYYY-MM-DD. */
   written_on: z.string(),
