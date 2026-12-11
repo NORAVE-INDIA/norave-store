@@ -151,6 +151,13 @@ export const reviewSchema = z.object({
 });
 export type LineReview = z.infer<typeof reviewSchema>;
 
+/** The shopper's own review of a piece from its page (anyone may review, owner 11 Dec 2026), and the order in which they kept it, "" when none: the page then sends them there to review it as a verified buyer. */
+export const openReviewSchema = z.object({
+  review: reviewSchema.nullish().transform((r) => r ?? null),
+  kept_order: z.string().catch(""),
+});
+export type OpenReview = z.infer<typeof openReviewSchema>;
+
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
   delivery_paise: z.number(),
