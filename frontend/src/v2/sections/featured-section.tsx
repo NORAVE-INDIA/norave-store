@@ -2,24 +2,22 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { HeadingRise } from "@/components/shared/heading-rise";
-import { ProductImage } from "@/components/shared/product-image";
 import { FEATURED_BUTTON } from "@/features/home/featured-product";
 import { stockLabel, stockToShow } from "@/features/products/stock-label";
-import type { ProductCard } from "@/lib/api/products";
+import type { ProductCard, ProductImage as Photo } from "@/lib/api/products";
+import { loadProduct } from "@/lib/api/products-load";
 import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";
 import { LABEL, PILL } from "../look";
-
-/** The photo is about half the page wide from 768px, where the split starts, and the whole width below. */
-const SIZES = "(min-width: 768px) 52vw, 100vw";
+import { FeaturedFlip } from "./featured-flip";
 
 /**
  * One piece shown large in the new store (Phase 19d2), Maison's split on a computer: the tall rounded photo on the
- * left, its second photo resting on its corner, and the words and the ink pill on the right. One link, so the whole
- * piece opens it. Nothing when the piece is missing or has no photo.
+ * left, and the words and the ink pill on the right. With a mouse the photo turns over to show the piece's photos three
+ * by three. One link, so the whole piece opens it. Nothing when the piece is missing or has no photo.
  */
-export function FeaturedSection({ card, id, button }: { card: ProductCard | undefined; id: string; button: string }) {
+export function FeaturedSection({ card, id, button, grid = [] }: { card: ProductCard | undefined; id: string; button: string; grid?: Photo[] }) {
   if (!card?.image) return null;
   const headingId = `${id}-featured`;
   const label = stockLabel(stockToShow(card.sell_state, card.stock));
@@ -29,20 +27,7 @@ export function FeaturedSection({ card, id, button }: { card: ProductCard | unde
         href={`/products/${card.slug}`}
         className="group grid gap-6 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-center md:gap-14"
       >
-        <div className="relative">
-          <div className="aspect-[4/5] overflow-hidden rounded-card bg-surface shadow-lift">
-            <ProductImage
-              image={{ ...card.image, alt: card.image.alt || card.name }}
-              sizes={SIZES}
-              className="size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-[1.03]"
-            />
-          </div>
-          {card.hover_image ? (
-            <div aria-hidden className="absolute -right-3 bottom-[12%] hidden aspect-[4/5] w-[32%] overflow-hidden rounded-inner border-4 border-background shadow-lift transition-transform duration-500 ease-out motion-reduce:transition-none lg:block [@media(hover:hover)]:group-hover:-translate-y-2">
-              <ProductImage image={{ ...card.hover_image, alt: "" }} sizes="20vw" className="size-full object-cover" />
-            </div>
-          ) : null}
-        </div>
+        <FeaturedFlip image={card.image} name={card.name} grid={grid} />
         <div className="flex flex-col items-start gap-4 md:gap-5">
           {label ? <p className={cn(LABEL, "text-muted-foreground")}>{label}</p> : null}
           <HeadingRise as="h2" id={headingId} text={card.name} className="text-[clamp(2.25rem,5vw,4.5rem)] font-luxe font-light leading-[0.98] text-balance text-foreground" />
@@ -55,4 +40,15 @@ export function FeaturedSection({ card, id, button }: { card: ProductCard | unde
       </Link>
     </section>
   );
+}
+
+/** The photos the back of the card shows: whole rows of three, at most nine. Fewer than three shows no back. */
+export function gridPhotos(photos: readonly Photo[]): Photo[] {
+  return photos.slice(0, Math.floor(Math.min(photos.length, 9) / 3) * 3);
+}
+
+/** The featured piece with the photos for the back of its card, read from the piece itself. */
+export async function FeaturedWithPhotos(props: { card: ProductCard | undefined; id: string; button: string }) {
+  const full = props.card?.image ? await loadProduct(props.card.slug) : null;
+  return <FeaturedSection {...props} grid={full?.state === "ready" ? gridPhotos(full.product.images) : []} />;
 }
