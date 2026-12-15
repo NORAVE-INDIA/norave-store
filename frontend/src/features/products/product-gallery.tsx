@@ -103,7 +103,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === 0} />, active === 0 && large === true)}
         {over}
         {withAlt.length > 1 ? (
-          <ul className="mt-3 flex list-none gap-3">
+          <ul className="mt-3 flex list-none flex-wrap gap-3">
             {withAlt.map((img, i) => (
               <li key={i}>
                 <button
