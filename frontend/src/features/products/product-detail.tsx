@@ -27,7 +27,7 @@ export type ProductDress = {
   layout: string;
   title: string;
   ornament: boolean;
-  Gallery: ComponentType<{ images: ProductImage[]; name: string; slug: string }>;
+  Gallery: ComponentType<{ images: ProductImage[]; name: string; slug: string; start?: number }>;
   Purchase: ComponentType<ComponentProps<typeof ProductPurchase>>;
   Promise?: ComponentType<{ words: FrameWords }>;
   /** Under the purchase: when the piece arrives and the shopper's pin code; when set, the page loads the days. */
@@ -62,6 +62,8 @@ type Props = {
   product: Product;
   /** The size and colour named in the page address, if any. */
   choice?: ProductChoice;
+  /** The photo to open on (from 0), named in the page address by the home page's photo grid. */
+  start?: number;
   /** A page called size-guide is published, so the size picker can point to it. */
   sizeGuide?: boolean;
   /** A page called pre-orders is published, so a Pre-order product can point to it. */
@@ -82,7 +84,7 @@ type Props = {
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, dress = TODAY_PRODUCT }: Props) {
+export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, dress = TODAY_PRODUCT }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   const home = product.collections[0];
   return (
@@ -91,6 +93,7 @@ export function ProductDetail({ product, choice, sizeGuide = false, preorderGuid
         product={product}
         paragraphs={paragraphs}
         choice={choice}
+        start={start}
         sizeGuide={sizeGuide}
         preorderGuide={preorderGuide}
         notify={notify}
@@ -106,13 +109,14 @@ export function ProductDetail({ product, choice, sizeGuide = false, preorderGuid
   );
 }
 
-function ProductBody({ product, paragraphs, choice, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
   return (
     <article className={dress.layout}>
-      <dress.Gallery images={product.images} name={product.name} slug={product.slug} />
+      {/* Keyed by the photo, so a new ?photo= on the same page opens on it. */}
+      <dress.Gallery key={start} images={product.images} name={product.name} slug={product.slug} start={start} />
       <div className="flex flex-col gap-8 lg:sticky lg:top-24 lg:self-start">
         <Breadcrumb trail={trail} />
         <h1 className={dress.title}>{product.name}</h1>

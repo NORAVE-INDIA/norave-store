@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef, useState, ViewTransition } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 
 import { productSlugHere, track } from "@/lib/analytics/track";
 
@@ -23,11 +23,13 @@ type Props = {
   overlay?: React.ReactNode;
   /** The new store's photo move: the name the first photo shares with the card it grew from. */
   morph?: string;
+  /** The photo to open on, from 0. */
+  start?: number;
 };
 
 /** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
-export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph }: Props) {
-  const [active, setActive] = useState(0);
+export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph, start = 0 }: Props) {
+  const [active, setActive] = useState(start);
   // One photo only carries the name, the one on screen: the first swipe on a phone, the first stage on a computer.
   // None until the page wakes, so the name is never moved from one photo to the other.
   const large = useLarge();
@@ -40,9 +42,15 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
       node
     );
   // The photo in view on a phone, for the dots: set once per move, not per scroll frame.
-  const [swiped, setSwiped] = useState(0);
+  const [swiped, setSwiped] = useState(start);
   // Each photo the shopper moves to counts once per move: by swiping on phones, by thumbnail on desktop.
-  const shown = useRef(0);
+  const shown = useRef(start);
+  const swipes = useRef<HTMLUListElement>(null);
+  // Opened on a later photo: the swipes start there too, before the first paint.
+  useLayoutEffect(() => {
+    const first = swipes.current?.firstElementChild;
+    if (start > 0 && swipes.current && first instanceof HTMLElement) swipes.current.scrollLeft = start * (first.offsetWidth + 8);
+  }, [start]);
   const frame = useRef(0);
   const saw = (i: number) => {
     if (i === shown.current) return;
@@ -70,6 +78,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
     <div>
       <div className="relative lg:hidden">
         <ul
+          ref={swipes}
           aria-label={`${name} photos`}
           onScroll={onSwipe}
           className={cn(
