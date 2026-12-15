@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";
 import { LABEL, PILL } from "../look";
-import { FeaturedFlip, gridPhotos } from "./featured-flip";
+import { FeaturedFlip } from "./featured-flip";
 
 /**
  * One piece shown large in the new store (Phase 19d2), Maison's split on a computer: the tall rounded photo on the
@@ -40,6 +40,11 @@ export function FeaturedSection({ card, id, button, grid = [] }: { card: Product
       </Link>
     </section>
   );
+}
+
+/** The photos the back of the card shows: whole rows of three, at most nine. Fewer than three shows no back. */
+export function gridPhotos(photos: readonly Photo[]): Photo[] {
+  return photos.slice(0, Math.floor(Math.min(photos.length, 9) / 3) * 3);
 }
 
 /** The featured piece with the photos for the back of its card, read from the piece itself. */

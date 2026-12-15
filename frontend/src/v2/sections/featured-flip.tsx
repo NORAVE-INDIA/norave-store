@@ -11,11 +11,6 @@ import { ease } from "../motion";
 /** The photo is about half the page wide from 768px, where the split starts, and the whole width below. */
 const SIZES = "(min-width: 768px) 52vw, 100vw";
 
-/** The photos the back of the card shows: whole rows of three, at most nine. Fewer than three shows no back. */
-export function gridPhotos(photos: readonly Photo[]): Photo[] {
-  return photos.slice(0, Math.floor(Math.min(photos.length, 9) / 3) * 3);
-}
-
 const FACE = "absolute inset-0 overflow-hidden rounded-card bg-surface shadow-lift [backface-visibility:hidden]";
 const ROWS = ["", "grid-rows-1", "grid-rows-2", "grid-rows-3"];
 

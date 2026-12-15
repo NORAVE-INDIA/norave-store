@@ -13,8 +13,7 @@ import { fixtureImage } from "@/test/fixtures";
 
 import { CollectionTile } from "../collections/collection-tile";
 import { BandSection } from "./band-section";
-import { FeaturedSection } from "./featured-section";
-import { gridPhotos } from "./featured-flip";
+import { FeaturedSection, gridPhotos } from "./featured-section";
 import { LookbookSection } from "./lookbook-section";
 import { ProductsSection } from "./products-section";
 import { TeamSection } from "./team-section";
