@@ -158,7 +158,7 @@ describe("the new store's featured piece", () => {
     expect(screen.getByRole("link").querySelectorAll("img")).toHaveLength(1);
   });
 
-  it("puts the piece's photos three by three on the back of the card, hidden from screen readers", () => {
+  it("adds a lens over the piece's photos three by three for a computer, hidden from screen readers", () => {
     render(<FeaturedSection id="f" button="" card={card(1, { image: photo })} grid={gridPhotos(Array(10).fill(photo))} />);
     expect(screen.getByRole("link").querySelectorAll("img")).toHaveLength(10);
     expect(screen.getAllByRole("img")).toHaveLength(1);

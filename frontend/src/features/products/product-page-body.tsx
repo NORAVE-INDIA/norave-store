@@ -27,6 +27,12 @@ async function morePieces(collection: string, slug: string): Promise<ProductCard
   return result.state === "ready" ? result.page.products.filter((p) => p.slug !== slug).slice(0, MORE) : [];
 }
 
+/** The photo named in the address as ?photo=3 (counted from 1), from 0; the first for anything else. */
+export function photoAt(value: string | string[] | undefined, count: number): number {
+  const n = typeof value === "string" && /^\d{1,3}$/.test(value) ? Number(value) : 0;
+  return n >= 1 && n <= count ? n - 1 : 0;
+}
+
 type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -64,6 +70,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
       <ProductDetail
         product={product}
         choice={{ size: named(picks.size), colour: named(picks.colour) }}
+        start={photoAt(picks.photo, product.images.length)}
         sizeGuide={pages.some((p) => p.slug === "size-guide")}
         preorderGuide={pages.some((p) => p.slug === "pre-orders")}
         notify={ready?.notify}

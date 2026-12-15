@@ -76,6 +76,23 @@ describe("the new store's photos", () => {
     expect(container.querySelectorAll("[aria-hidden] > span.rounded-full")).toHaveLength(2);
   });
 
+  it("opens on the photo the page address names", () => {
+    renderBag(<V2Gallery slug="test-belt" name="Test Belt" start={1} images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
+    expect(screen.getByRole("button", { name: "Show photo 2 of 2" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Show photo 1 of 2" })).toHaveAttribute("aria-current", "false");
+  });
+
+  it("starts the phone's swipes on that photo too", () => {
+    const set = vi.fn();
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300);
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollLeft", "set").mockImplementation(set);
+    renderBag(<V2Gallery slug="test-belt" name="Test Belt" start={2} images={[fixtureImage(), fixtureImage(), fixtureImage()]} />);
+    // Two photos along, each 300 wide with 8 between.
+    expect(set).toHaveBeenCalledWith(616);
+    width.mockRestore();
+    scroll.mockRestore();
+  });
+
   it("copies the link where the phone has no share sheet, and says so", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, share: undefined, clipboard: { writeText } });
