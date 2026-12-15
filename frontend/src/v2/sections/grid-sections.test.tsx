@@ -13,7 +13,7 @@ import { fixtureImage } from "@/test/fixtures";
 
 import { CollectionTile } from "../collections/collection-tile";
 import { BandSection } from "./band-section";
-import { FeaturedSection } from "./featured-section";
+import { FeaturedSection, gridPhotos } from "./featured-section";
 import { LookbookSection } from "./lookbook-section";
 import { ProductsSection } from "./products-section";
 import { TeamSection } from "./team-section";
@@ -148,14 +148,20 @@ describe("the new store's featured piece", () => {
     expect(link).toHaveTextContent("See the set");
   });
 
-  it("names the section by its heading, says the stock word and rests the second photo on the first", () => {
+  it("names the section by its heading, says the stock word and shows one photo, with no second photo on top", () => {
     render(<FeaturedSection id="f" button="" card={card(1, { image: photo, hover_image: photo, sell_state: "ready", stock: "low" })} />);
     const heading = screen.getByRole("heading", { level: 2, name: "Piece 1" });
     expect(screen.getByRole("region", { name: "Piece 1" })).toHaveAttribute("aria-labelledby", heading.id);
     expect(screen.getByText("Only a few left")).toBeInTheDocument();
-    // The first photo falls back to the piece's name; the second is decoration.
+    // The photo falls back to the piece's name.
     expect(screen.getByRole("img", { name: "Piece 1" })).toBeInTheDocument();
-    expect(screen.getByRole("link").querySelectorAll("img")).toHaveLength(2);
+    expect(screen.getByRole("link").querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("adds a lens over the piece's photos three by three for a computer, hidden from screen readers", () => {
+    render(<FeaturedSection id="f" button="" card={card(1, { image: photo })} grid={gridPhotos(Array(10).fill(photo))} />);
+    expect(screen.getByRole("link").querySelectorAll("img")).toHaveLength(10);
+    expect(screen.getAllByRole("img")).toHaveLength(1);
   });
 
   it("uses the store's button words when Mission Control leaves them empty", () => {
@@ -228,5 +234,15 @@ describe("the rail frame", () => {
   it("leaves out the small line when Mission Control has none", () => {
     const { container } = plain(<RailHead id="r" eyebrow="" heading="Trending now" dress={V2_RAIL} />);
     expect(container.querySelectorAll("p")).toHaveLength(0);
+  });
+});
+
+describe("gridPhotos", () => {
+  it("keeps whole rows of three, at most nine", () => {
+    const p = fixtureImage;
+    expect(gridPhotos(Array(2).fill(p))).toHaveLength(0);
+    expect(gridPhotos(Array(5).fill(p))).toHaveLength(3);
+    expect(gridPhotos(Array(6).fill(p))).toHaveLength(6);
+    expect(gridPhotos(Array(10).fill(p))).toHaveLength(9);
   });
 });

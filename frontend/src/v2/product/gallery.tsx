@@ -48,7 +48,7 @@ function ShareButton({ name }: { name: string }) {
 }
 
 /** The photos in the new store (Phase 19f1): rounded, full width swipes with dots, and the heart and Share on the photo. */
-export function V2Gallery({ images, name, slug }: { images: ProductImage[]; name: string; slug: string }) {
+export function V2Gallery({ images, name, slug, start = 0 }: { images: ProductImage[]; name: string; slug: string; start?: number }) {
   // Come from a card, the photo flies over the heart and Share: they fade in as it lands, never pop. With reduced
   // motion the photo does not fly, so they are simply there.
   const landed = useLanded(slug);
@@ -58,6 +58,7 @@ export function V2Gallery({ images, name, slug }: { images: ProductImage[]; name
     <ProductGallery
       images={images}
       name={name}
+      start={start}
       photo="rounded-card bg-surface"
       slide="w-full"
       dots
