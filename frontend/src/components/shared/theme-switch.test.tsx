@@ -54,7 +54,7 @@ describe("ThemeSwitch", () => {
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"), { timeout: 3000 });
   });
 
-  it("Match device rocks the switch to the device's theme first, then hands the choice back to the device", async () => {
+  it("Match device rocks the switch to the device's theme first, hands the choice back to the device, then closes", async () => {
     document.documentElement.setAttribute("data-theme-pref", "dark");
     document.documentElement.setAttribute("data-theme", "dark");
     const user = await open();
@@ -72,19 +72,37 @@ describe("ThemeSwitch", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     await waitFor(() => expect(document.documentElement.dataset.themePref).toBe("system"), { timeout: 3000 });
     expect(document.documentElement.dataset.theme).toBe("light");
+    await waitFor(() => expect(screen.queryByRole("switch")).not.toBeInTheDocument());
+    // a keyboard user lands back on the theme button
+    await waitFor(() => expect(screen.getByRole("button", { name: /change theme/i })).toHaveFocus());
   });
 
-  it("Match device hands the choice back at once when the device already shows the same theme", async () => {
+  it("rocking the switch right after Match device keeps the rocker's choice and the switch open", async () => {
+    setDeviceDark(true);
+    document.documentElement.setAttribute("data-theme-pref", "light");
+    document.documentElement.setAttribute("data-theme", "light");
+    const user = await open();
+    const rocker = await screen.findByRole("switch", { name: "Dark theme" });
+    await user.click(screen.getByRole("button", { name: "Match device" }));
+    expect(rocker).toHaveAttribute("aria-checked", "true");
+    // changed mind before it landed: back to Light on the rocker
+    await user.click(rocker);
+    await waitFor(() => expect(document.documentElement.dataset.themePref).toBe("light"), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 800));
+    expect(screen.getByRole("switch", { name: "Dark theme" })).toHaveAttribute("aria-checked", "false");
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("Match device hands the choice back and closes at once when the device already shows the same theme", async () => {
     setDeviceDark(true);
     document.documentElement.setAttribute("data-theme-pref", "dark");
     document.documentElement.setAttribute("data-theme", "dark");
     const user = await open();
     await user.click(await screen.findByRole("button", { name: "Match device" }));
-    // no rock to wait for: handed back at once, and the page stays as it was
+    // no rock to wait for: handed back at once, the page stays as it was, and the switch folds away
     expect(document.documentElement.dataset.themePref).toBe("system");
     expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(screen.getByRole("button", { name: "Match device" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("switch", { name: "Dark theme" })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(screen.queryByRole("switch")).not.toBeInTheDocument());
   });
 
   it.each(["light", "dark", "system"])("the button shows the sun or the moon of the page, never a screen (%s)", (pref) => {

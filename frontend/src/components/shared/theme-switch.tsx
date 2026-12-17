@@ -42,8 +42,9 @@ function useResolvedTheme(): ResolvedTheme {
 
 /**
  * The theme button. Pressed, it grows into a small switch (and folds back into
- * the button when closed): rock it for Light or Dark, or let the theme follow
- * the phone or computer. Saved in a cookie and applied at once.
+ * the button when closed): rock it for Light or Dark and it stays open, or tap
+ * Match device to let the theme follow the phone or computer, which rocks over,
+ * changes the page as it lands and closes the switch. Saved in a cookie.
  */
 export function ThemeSwitch({ withLabels = false, stretch = false, side = "bottom", align = "end", className }: ThemeSwitchProps) {
   const pref = usePreference();
@@ -101,7 +102,7 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
             <Popover.Portal keepMounted key="theme-switch">
               <Popover.Positioner side={side} align={align} sideOffset={overButton} collisionPadding={16} className="z-50">
                 <ExpandingPopup triggerRef={triggerRef} className={cn(dropdownSurface, "overflow-hidden p-0", stretch ? "w-(--anchor-width)" : "w-52 sm:w-64")}>
-                  <ThemePanel />
+                  <ThemePanel onClose={() => setOpen(false)} />
                 </ExpandingPopup>
               </Popover.Positioner>
             </Popover.Portal>
@@ -127,7 +128,7 @@ function readLook(el: HTMLElement): RockerLook {
  * the scene fades in over a floor of the same colour the moment its first frame
  * is drawn, so the panel is never empty and the grow never stutters.
  */
-function ThemePanel() {
+function ThemePanel({ onClose }: { onClose: () => void }) {
   const pref = usePreference();
   const resolved = useResolvedTheme();
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -146,13 +147,15 @@ function ThemePanel() {
     };
   }, []);
 
-  const apply = (next: ThemePreference, delay: number) => {
+  // then: what happens once the choice has landed (Match device closes the switch)
+  const apply = (next: ThemePreference, delay: number, then?: () => void) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     waiting.current = null;
     if (delay <= 0) {
       setPending(null);
       setThemePreference(next);
+      then?.();
       return;
     }
     setPending(next);
@@ -162,6 +165,7 @@ function ThemePanel() {
       waiting.current = null;
       setPending(null);
       setThemePreference(next);
+      then?.();
     }, delay);
   };
 
@@ -205,8 +209,8 @@ function ThemePanel() {
         <button
           type="button"
           aria-pressed={choice === "system"}
-          // like the rocker: it rocks over to the device's theme first and the page changes as it lands; at once when the page already shows it
-          onClick={() => apply("system", still || deviceDark === (resolved === "dark") ? 0 : ROCK_MS)}
+          // like the rocker: it rocks over to the device's theme first, the page changes as it lands, then the switch closes; all at once when the page already shows it
+          onClick={() => apply("system", still || getDeviceDark() === (resolved === "dark") ? 0 : ROCK_MS, onClose)}
           className={cn(
             "tracking-label inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2 text-[0.65rem] uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:min-h-9",
             choice === "system" ? "text-foreground" : "text-muted-foreground hover:text-foreground",
