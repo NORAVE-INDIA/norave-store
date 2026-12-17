@@ -82,7 +82,7 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
   return (
     <LazyMotion features={domAnimation}>
       <div className="flex flex-col">
-        {sort ? <SortChips dress={dress} value={sort.value} onChange={sort.onChange} /> : null}
+        {sort ? <SortRows dress={dress} value={sort.value} onChange={sort.onChange} /> : null}
         {facets.price_max_paise > facets.price_min_paise ? (
           <Section dress={dress} title="Price" picked={priced ? 1 : 0}>
             <PriceRange
@@ -115,11 +115,11 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
           <Section dress={dress} title="Discount" picked={query.discount > 0 || query.offers ? 1 : 0}>
             {/* One choice at most, and tapping it again lets it go, so nothing reads as picked while every piece shows. */}
             <div role="group" aria-label="Discount" className="flex flex-col">
-              <Tick box={cn(dress.box, "rounded-full")} round on={query.offers && query.discount === 0} onToggle={() => onChange({ ...query, offers: !(query.offers && query.discount === 0), discount: 0 })}>
+              <Tick box={cn(dress.box, "rounded-full")} kind="toggle" on={query.offers && query.discount === 0} onToggle={() => onChange({ ...query, offers: !(query.offers && query.discount === 0), discount: 0 })}>
                 Any deal
               </Tick>
               {facets.discounts.map((d) => (
-                <Tick key={d} box={cn(dress.box, "rounded-full")} round on={query.discount === d} onToggle={() => onChange({ ...query, discount: query.discount === d ? 0 : d })}>
+                <Tick key={d} box={cn(dress.box, "rounded-full")} kind="toggle" on={query.discount === d} onToggle={() => onChange({ ...query, discount: query.discount === d ? 0 : d })}>
                   {d}% off or more
                 </Tick>
               ))}
@@ -210,25 +210,18 @@ function Section({ dress, title, picked, children }: SectionProps) {
   );
 }
 
-/** The order as one pick of chips, for the sheet that holds the sort too. */
-function SortChips({ dress, value, onChange }: { dress: PanelDress; value: Sort; onChange: (sort: Sort) => void }) {
+/** The order as one pick of rows, like the filters below it, for the sheet that holds the sort too. */
+function SortRows({ dress, value, onChange }: { dress: PanelDress; value: Sort; onChange: (sort: Sort) => void }) {
   return (
-    <div role="radiogroup" aria-labelledby="sort-chips-legend" className="pb-6">
-      <p id="sort-chips-legend" className={dress.legend}>
+    <div role="radiogroup" aria-labelledby="sort-rows-legend" className="border-b border-border px-1 pb-4">
+      <p id="sort-rows-legend" className={cn(dress.legend, "-mx-1 mb-1")}>
         Sort by
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col">
         {SORT_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={o.value === value}
-            onClick={() => onChange(o.value)}
-            className={cn(dress.chip, "transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none", FOCUS, o.value === value ? dress.chipOn : dress.chipOff)}
-          >
+          <Tick key={o.value} box={cn(dress.box, "rounded-full")} kind="radio" on={o.value === value} onToggle={() => onChange(o.value)}>
             {o.label}
-          </button>
+          </Tick>
         ))}
       </div>
     </div>
@@ -302,15 +295,21 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
   );
 }
 
-type TickProps = { box: string; on: boolean; onToggle: () => void; round?: boolean; children: React.ReactNode };
+/** A tick box; a round mark for one choice that a second tap lets go (toggle), or one of a set always picked (radio). */
+type TickKind = "check" | "toggle" | "radio";
+type TickProps = { box: string; on: boolean; onToggle: () => void; kind?: TickKind; children: React.ReactNode };
 
-/** One row with a tick box (or a round mark, for one choice that a second tap lets go) and its words. */
-function Tick({ box, on, onToggle, round = false, children }: TickProps) {
+const TICK_ROLE: Record<TickKind, object> = { check: { role: "checkbox" }, toggle: {}, radio: { role: "radio" } };
+
+/** One row with its mark and its words. */
+function Tick({ box, on, onToggle, kind = "check", children }: TickProps) {
+  const round = kind !== "check";
   const still = useReducedMotion() ?? false;
   return (
     <button
       type="button"
-      {...(round ? { "aria-pressed": on } : { role: "checkbox", "aria-checked": on })}
+      {...TICK_ROLE[kind]}
+      {...(kind === "toggle" ? { "aria-pressed": on } : { "aria-checked": on })}
       onClick={onToggle}
       className={cn("group inline-flex min-h-11 items-center gap-3 self-start text-sm text-foreground", FOCUS)}
     >
