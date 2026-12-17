@@ -1,6 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import "@/lib/three/quiet-clock";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExtrudeGeometry, type Group, Shape, SRGBColorSpace, type Texture, TextureLoader } from "three";
 

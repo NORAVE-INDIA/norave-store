@@ -1,6 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import "@/lib/three/quiet-clock";
 import { useMemo, useRef } from "react";
 import { Color, type ShaderMaterial } from "three";
 

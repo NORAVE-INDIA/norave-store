@@ -2,6 +2,7 @@
 
 import { ContactShadows } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import "@/lib/three/quiet-clock";
 import { type RefObject, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasTexture, Color, type Group, type Material, type MeshPhysicalMaterial, SRGBColorSpace } from "three";
 
