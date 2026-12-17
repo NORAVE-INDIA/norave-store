@@ -24,6 +24,12 @@ describe("RotatingHint", () => {
     expect(screen.getAllByText(HINTS[0].split(" ")[0]).length).toBeGreaterThan(0);
   });
 
+  it("opens with the welcome, the house's name in its serif capitals", () => {
+    render(<RotatingHint />);
+    expect(screen.getByText("NORAVÉ")).toHaveClass("font-display");
+    expect(screen.getByText("welcomes", { exact: false })).not.toHaveClass("font-display");
+  });
+
   it("holds the first line still for less motion", () => {
     motion.reduced = true;
     vi.useFakeTimers();
