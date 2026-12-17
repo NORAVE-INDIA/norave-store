@@ -59,7 +59,7 @@ export function RotatingHint({ className }: { className?: string }) {
       <AnimatePresence initial={false}>
         <motion.span key={at} variants={LINE} initial="hidden" animate="shown" exit="gone" className="absolute inset-0 flex items-center whitespace-pre">
           {HINTS[at].split(" ").map((word, i) => (
-            <motion.span key={i} variants={WORD} className="inline-block will-change-[transform,filter]">
+            <motion.span key={i} variants={WORD} className="inline-block">
               {i > 0 ? ` ${word}` : word}
             </motion.span>
           ))}

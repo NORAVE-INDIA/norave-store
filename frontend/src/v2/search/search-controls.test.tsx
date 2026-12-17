@@ -121,6 +121,19 @@ describe("SearchControls, search by voice", () => {
     }
   });
 
+  it("typing takes over from the mic: what it hears later never replaces the typed words", () => {
+    controls("");
+    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+    hears("brown", false);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "belt" } });
+    expect(screen.getByRole("button", { name: "Search by voice" })).toBeInTheDocument();
+    // The browser may still hand over a last result, and then end.
+    hears("brown boots", true);
+    act(() => ear()?.onend?.());
+    expect(screen.getByRole("searchbox")).toHaveValue("belt");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("says in the field when the microphone is not allowed", () => {
     controls("");
     fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
