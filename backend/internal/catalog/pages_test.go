@@ -107,7 +107,7 @@ func (fakeStore) ListCollectionsOfProduct(_ context.Context, id pgtype.UUID) ([]
 }
 
 // richStore is a collection of four products with sizes, colours and stock, in the owner's order
-// Delta, Alpha, Charlie, Bravo.
+// Delta (ready to ship), Alpha (pre-order), Charlie and Bravo (both Notify me).
 type richStore struct {
 	fakeStore
 	patterns []dbq.SearchProductsParams
@@ -115,7 +115,7 @@ type richStore struct {
 
 func (richStore) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
 	return []dbq.ListCollectionProductsRow{
-		{ID: uid(11), Slug: sp("delta"), Name: sp("Delta")}, {ID: uid(12), Slug: sp("alpha"), Name: sp("Alpha")},
+		{ID: uid(11), Slug: sp("delta"), Name: sp("Delta"), SellState: "ready"}, {ID: uid(12), Slug: sp("alpha"), Name: sp("Alpha"), SellState: "preorder"},
 		{ID: uid(13), Slug: sp("charlie"), Name: sp("Charlie")}, {ID: uid(14), Slug: sp("bravo"), Name: sp("Bravo")},
 	}, nil
 }
@@ -252,6 +252,20 @@ func TestCollectionFiltersAndSorts(t *testing.T) {
 		{"offers=true&sort=price_desc", []string{"charlie"}},
 		{"offers=1&colour=black", []string{}},
 		{"offers=0", []string{"delta", "alpha", "charlie", "bravo"}},
+		// Starting prices: Delta ₹300, Alpha ₹200, Charlie ₹200, Bravo ₹400; both ends are kept.
+		{"min_price=250", []string{"delta", "bravo"}},
+		{"max_price=200", []string{"alpha", "charlie"}},
+		{"min_price=200&max_price=300", []string{"delta", "alpha", "charlie"}},
+		{"min_price=0&max_price=0", []string{"delta", "alpha", "charlie", "bravo"}},
+		{"min_price=401", []string{}},
+		{"state=ready", []string{"delta"}},
+		{"state=ready&state=preorder", []string{"delta", "alpha"}},
+		{"state=notify&sort=price_desc", []string{"bravo", "charlie"}},
+		// Charlie is 20% below its MRP.
+		{"discount=10", []string{"charlie"}},
+		{"discount=20", []string{"charlie"}},
+		{"discount=21", []string{}},
+		{"max_price=250&state=notify&discount=10&offers=1", []string{"charlie"}},
 	}
 	for _, tc := range tests {
 		p := collectionOf(t, h, tc.query)
@@ -260,6 +274,10 @@ func TestCollectionFiltersAndSorts(t *testing.T) {
 		}
 		if !reflect.DeepEqual(p.Sizes, []string{"30", "32", "34", "36"}) || !reflect.DeepEqual(p.Colours, []string{"black", "tan"}) {
 			t.Errorf("%q: sizes %v colours %v should cover the whole collection", tc.query, p.Sizes, p.Colours)
+		}
+		if p.PriceMinPaise != 20000 || p.PriceMaxPaise != 40000 || !reflect.DeepEqual(p.States, []string{"ready", "preorder", "notify"}) ||
+			!reflect.DeepEqual(p.Discounts, []int{10}) {
+			t.Errorf("%q: price %d to %d, states %v, discounts %v should cover the whole collection", tc.query, p.PriceMinPaise, p.PriceMaxPaise, p.States, p.Discounts)
 		}
 	}
 	// The card keeps the normal starting price whichever variant matched.
@@ -313,7 +331,10 @@ func TestCollectionBadInput(t *testing.T) {
 	many := strings.Repeat("&size=a", 13)
 	queries := map[string]string{
 		"sort=newest": "BAD_QUERY", "size=": "BAD_QUERY", "colour=" + strings.Repeat("x", 41): "BAD_QUERY",
-		many[1:]: "BAD_QUERY", "available=2": "BAD_QUERY", "offers=2": "BAD_QUERY", "limit=0": "BAD_QUERY", "limit=49": "BAD_QUERY", "limit=x": "BAD_QUERY",
+		many[1:]: "BAD_QUERY", "available=2": "BAD_QUERY", "offers=2": "BAD_QUERY",
+		"min_price=x": "BAD_QUERY", "min_price=-1": "BAD_QUERY", "max_price=1.5": "BAD_QUERY", "max_price=10000001": "BAD_QUERY",
+		"min_price=500&max_price=100": "BAD_QUERY", "state=soon": "BAD_QUERY", "state=": "BAD_QUERY", "discount=0": "BAD_QUERY",
+		"discount=91": "BAD_QUERY", "discount=x": "BAD_QUERY", "limit=0": "BAD_QUERY", "limit=49": "BAD_QUERY", "limit=x": "BAD_QUERY",
 		"cursor=!!!": "BAD_CURSOR", // not made by us
 		"cursor=e30": "BAD_CURSOR", // valid base64, no content
 		"sort=price_desc&cursor=" + first.NextCursor: "BAD_CURSOR", // made for another sort

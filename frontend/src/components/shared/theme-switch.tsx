@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -11,13 +11,9 @@ import { GlowRocker, prewarmRocker } from "@/components/shared/glow-rocker/glow-
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ResolvedTheme, ThemePreference } from "@/lib/theme/theme";
-import { getResolvedTheme, getThemePreference, setThemePreference, subscribeResolvedTheme, subscribeTheme } from "@/lib/theme/theme-store";
+import { getDeviceDark, getResolvedTheme, getThemePreference, setThemePreference, subscribeResolvedTheme, subscribeTheme } from "@/lib/theme/theme-store";
 
-const LABELS: Record<ThemePreference, { label: string; Icon: LucideIcon }> = {
-  light: { label: "Light", Icon: Sun },
-  dark: { label: "Dark", Icon: Moon },
-  system: { label: "Device", Icon: Monitor },
-};
+const LABELS: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "Device" };
 
 /** How long the rocker takes to tip. The page changes theme as it lands. */
 const ROCK_MS = 620;
@@ -46,12 +42,13 @@ function useResolvedTheme(): ResolvedTheme {
 
 /**
  * The theme button. Pressed, it grows into a small switch (and folds back into
- * the button when closed): rock it for Light or Dark, or let the theme follow
- * the phone or computer. Saved in a cookie and applied at once.
+ * the button when closed): rock it for Light or Dark and it stays open, or tap
+ * Match device to let the theme follow the phone or computer, which rocks over,
+ * changes the page as it lands and closes the switch. Saved in a cookie.
  */
 export function ThemeSwitch({ withLabels = false, stretch = false, side = "bottom", align = "end", className }: ThemeSwitchProps) {
   const pref = usePreference();
-  const { label, Icon } = LABELS[pref];
+  const label = LABELS[pref];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -80,7 +77,7 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
         onPointerEnter={prewarmRocker}
         onFocus={prewarmRocker}
         aria-label={`Theme: ${label}. Change theme`}
-        title="Change theme"
+        title={`Theme: ${label}`}
         className={cn(
           "inline-flex min-h-11 items-center gap-2 border border-border text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:text-foreground",
           "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
@@ -89,7 +86,9 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
           className,
         )}
       >
-        <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.5} />
+        {/* the theme on screen, also when it follows the device: the theme script sets data-theme before the first paint */}
+        <Sun aria-hidden data-icon="sun" className="size-4 shrink-0 dark:hidden" strokeWidth={1.5} />
+        <Moon aria-hidden data-icon="moon" className="hidden size-4 shrink-0 dark:block" strokeWidth={1.5} />
         {withLabels ? (
           <>
             <span className="tracking-label text-xs uppercase">Theme</span>
@@ -103,7 +102,7 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
             <Popover.Portal keepMounted key="theme-switch">
               <Popover.Positioner side={side} align={align} sideOffset={overButton} collisionPadding={16} className="z-50">
                 <ExpandingPopup triggerRef={triggerRef} className={cn(dropdownSurface, "overflow-hidden p-0", stretch ? "w-(--anchor-width)" : "w-52 sm:w-64")}>
-                  <ThemePanel />
+                  <ThemePanel onClose={() => setOpen(false)} />
                 </ExpandingPopup>
               </Popover.Positioner>
             </Popover.Portal>
@@ -129,7 +128,7 @@ function readLook(el: HTMLElement): RockerLook {
  * the scene fades in over a floor of the same colour the moment its first frame
  * is drawn, so the panel is never empty and the grow never stutters.
  */
-function ThemePanel() {
+function ThemePanel({ onClose }: { onClose: () => void }) {
   const pref = usePreference();
   const resolved = useResolvedTheme();
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -148,13 +147,15 @@ function ThemePanel() {
     };
   }, []);
 
-  const apply = (next: ThemePreference, delay: number) => {
+  // then: what happens once the choice has landed (Match device closes the switch)
+  const apply = (next: ThemePreference, delay: number, then?: () => void) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     waiting.current = null;
     if (delay <= 0) {
       setPending(null);
       setThemePreference(next);
+      then?.();
       return;
     }
     setPending(next);
@@ -164,14 +165,17 @@ function ThemePanel() {
       waiting.current = null;
       setPending(null);
       setThemePreference(next);
+      then?.();
     }, delay);
   };
 
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const shownDark = pending ? pending === "dark" : resolved === "dark";
+  const deviceDark = getDeviceDark();
+  // where the rocker points: the choice on its way (Match device heads for the device's theme), else the theme on screen
+  const shownDark = pending ? (pending === "system" ? deviceDark : pending === "dark") : resolved === "dark";
   const choice = pending ?? pref;
-  // the theme on screen; when it follows the device, the Match device button shows as on
-  const status = LABELS[choice === "system" ? resolved : choice].label;
+  // the theme the rocker shows; when it follows the device, the Match device button shows as on
+  const status = LABELS[shownDark ? "dark" : "light"];
 
   return (
     <div className="font-sans">
@@ -205,7 +209,8 @@ function ThemePanel() {
         <button
           type="button"
           aria-pressed={choice === "system"}
-          onClick={() => apply("system", 0)}
+          // like the rocker: it rocks over to the device's theme first, the page changes as it lands, then the switch closes; all at once when the page already shows it
+          onClick={() => apply("system", still || getDeviceDark() === (resolved === "dark") ? 0 : ROCK_MS, onClose)}
           className={cn(
             "tracking-label inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2 text-[0.65rem] uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:min-h-9",
             choice === "system" ? "text-foreground" : "text-muted-foreground hover:text-foreground",

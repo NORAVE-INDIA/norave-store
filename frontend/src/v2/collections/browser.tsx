@@ -1,6 +1,6 @@
 "use client";
 
-import { type BrowserDress, type BrowserProps, CollectionBrowser } from "@/features/collections/collection-browser";
+import { ASIDE, type BrowserDress, type BrowserProps, CollectionBrowser } from "@/features/collections/collection-browser";
 import { cn } from "@/lib/utils";
 
 import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
@@ -25,6 +25,8 @@ export const V2_BROWSER: BrowserDress = {
   sort: "hidden min-h-11 w-52 rounded-full px-4 lg:flex",
   offers: true,
   footBar: false,
+  // Under the taller header (the wordmark and the menu words below it).
+  aside: cn("top-40 max-h-[calc(100dvh-11rem)]", ASIDE),
   lineButton:
     "inline-flex min-h-12 items-center justify-center rounded-full border border-foreground px-7 text-sm font-medium text-foreground transition-[color,background-color,scale] duration-120 ease-snap hover:bg-foreground hover:text-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
   empty: "font-luxe text-3xl leading-tight text-balance text-foreground md:text-4xl",

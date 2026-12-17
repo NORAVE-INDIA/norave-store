@@ -15,12 +15,16 @@ export function getThemePreference(): ThemePreference {
   return isThemePreference(v) ? v : "system";
 }
 
+/** Whether the phone or computer itself is set to dark. */
+export function getDeviceDark(): boolean {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
 /** Saves the choice for a year and applies it at once, everywhere on the page. */
 export function setThemePreference(pref: ThemePreference): void {
   const d = document.documentElement;
-  const deviceIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   d.setAttribute("data-theme-pref", pref);
-  d.setAttribute("data-theme", resolveTheme(pref, deviceIsDark));
+  d.setAttribute("data-theme", resolveTheme(pref, getDeviceDark()));
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${THEME_COOKIE}=${pref}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
   window.dispatchEvent(new Event(THEME_CHANGE_EVENT));

@@ -7,7 +7,7 @@
  */
 export const FRAME_WORDS = {
   dock_home: "Home",
-  dock_offers: "Offers",
+  dock_offers: "Deals",
   dock_bag: "Bag",
   search_label: "Search",
   search_placeholder: "Search the store",

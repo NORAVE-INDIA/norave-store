@@ -40,7 +40,7 @@ describe("the new store's colours (Phase 19b)", () => {
     }
   }
 
-  it("Ink makes the highlight the words' own colour, and the sale stays blue", () => {
+  it("Ink makes the highlight the words' own colour, and the sale stays red", () => {
     const ink = coloursFor("light", "ink");
     expect(ink.highlight).toBe(ink.foreground);
     expect(ink.highlightFill).toBe(ink.foreground);

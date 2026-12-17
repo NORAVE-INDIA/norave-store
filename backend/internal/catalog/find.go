@@ -322,7 +322,7 @@ func (d *findData) find(a understand.Ask) ([]item, []string) {
 // match keeps the pieces that fit every wish (every word included), ranked: the occasion first, then the owner's
 // order, unless a price sort was asked.
 func (d *findData) match(a understand.Ask) []item {
-	q := CollectionQuery{Sizes: a.Sizes, Colours: a.Colours, Available: a.Ready, Offers: a.Offers}
+	q := CollectionQuery{Sizes: a.Sizes, Colours: a.Colours, Available: a.Ready, Offers: a.Offers, MinPaise: a.MinRupees * 100, MaxPaise: a.MaxRupees * 100}
 	stems := make([]string, 0, len(a.Words))
 	for _, w := range a.Words {
 		stems = append(stems, understand.Stem(w))
@@ -341,8 +341,7 @@ func (d *findData) match(a understand.Ask) []item {
 		if !hasAll(words, stems) {
 			continue
 		}
-		p := it.card.PricePaise
-		if (a.MinRupees > 0 && p < a.MinRupees*100) || (a.MaxRupees > 0 && p > a.MaxRupees*100) || !it.matches(q) {
+		if !it.matches(q) {
 			continue
 		}
 		score := 0
