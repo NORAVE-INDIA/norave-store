@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanSearch, collectionsLabel, DEFAULT_QUERY, filterCount, hasFilters, paramsOf, queryString, readQuery, toggle } from "./collection-query";
+import { cleanSearch, type CollectionQuery, collectionsLabel, DEFAULT_QUERY, filterCount, hasFilters, paramsOf, queryString, readQuery, toggle } from "./collection-query";
 
 describe("readQuery", () => {
   it("reads the picks from the page address", () => {
@@ -10,7 +10,21 @@ describe("readQuery", () => {
       colours: ["Black"],
       available: true,
       offers: true,
+      minPrice: null,
+      maxPrice: null,
+      states: [],
+      discount: 0,
     });
+  });
+  it("reads a price span, the sell states and a discount, and turns a span the wrong way round", () => {
+    expect(readQuery({ min_price: "5000", max_price: "1000", state: ["notify", "ready", "soon", "ready"], discount: "25" })).toMatchObject({
+      minPrice: 1000,
+      maxPrice: 5000,
+      states: ["ready", "notify"],
+      discount: 25,
+    });
+    expect(readQuery({ min_price: "-1", max_price: "1.5", discount: "91" })).toMatchObject({ minPrice: null, maxPrice: null, discount: 0 });
+    expect(readQuery({ min_price: "0", max_price: "x", discount: "0" })).toMatchObject({ minPrice: null, maxPrice: null, discount: 0 });
   });
   it("drops anything odd, so a hand edited address never breaks the page", () => {
     expect(readQuery({ sort: "cheapest", size: ["", " ", "x".repeat(41), "M", "M"], available: "yes", offers: "2" })).toEqual({
@@ -19,6 +33,10 @@ describe("readQuery", () => {
       colours: [],
       available: false,
       offers: false,
+      minPrice: null,
+      maxPrice: null,
+      states: [],
+      discount: 0,
     });
   });
   it("keeps at most twelve sizes", () => {
@@ -31,9 +49,21 @@ describe("queryString", () => {
     expect(queryString(DEFAULT_QUERY)).toBe("");
   });
   it("writes the picks in one order and reads back the same", () => {
-    const q = { sort: "price_desc" as const, sizes: ["S", "M"], colours: ["Tan brown"], available: true, offers: true };
+    const q: CollectionQuery = {
+      sort: "price_desc",
+      sizes: ["S", "M"],
+      colours: ["Tan brown"],
+      available: true,
+      offers: true,
+      minPrice: 1000,
+      maxPrice: 5000,
+      states: ["ready", "preorder"],
+      discount: 25,
+    };
     const s = queryString(q, { cursor: "abc", limit: 24 });
-    expect(s).toBe("sort=price_desc&size=S&size=M&colour=Tan+brown&available=1&offers=1&cursor=abc&limit=24");
+    expect(s).toBe(
+      "sort=price_desc&size=S&size=M&colour=Tan+brown&available=1&offers=1&min_price=1000&max_price=5000&state=ready&state=preorder&discount=25&cursor=abc&limit=24",
+    );
     expect(readQuery(paramsOf(new URLSearchParams(s)))).toEqual(q);
   });
 });
@@ -45,6 +75,9 @@ describe("filters", () => {
     expect(filterCount({ ...DEFAULT_QUERY, sizes: ["M"], available: true })).toBe(2);
     expect(hasFilters({ ...DEFAULT_QUERY, offers: true })).toBe(true);
     expect(filterCount({ ...DEFAULT_QUERY, offers: true, available: true })).toBe(1);
+    // The price span counts once, each sell state once, a discount once.
+    expect(filterCount({ ...DEFAULT_QUERY, minPrice: 1000, maxPrice: 5000, states: ["ready", "notify"], discount: 10 })).toBe(4);
+    expect(hasFilters({ ...DEFAULT_QUERY, maxPrice: 5000 })).toBe(true);
     expect(toggle(["M"], "M")).toEqual([]);
     expect(toggle(["M"], "L")).toEqual(["M", "L"]);
   });

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,7 +20,12 @@ const (
 
 	maxFilterValues = 12
 	maxFilterLen    = 40
+	// maxRupees bounds a price filter: far above any piece, small enough that paise never overflow.
+	maxRupees = 10_000_000
 )
+
+// discountSteps are the "% off or more" choices a page offers, each only when a piece reaches it.
+var discountSteps = []int{10, 25, 50}
 
 // CollectionQuery is what a shopper asked of a category page, already checked.
 type CollectionQuery struct {
@@ -29,8 +35,14 @@ type CollectionQuery struct {
 	Available bool
 	// Offers keeps only pieces on sale: the card shows an MRP above the price.
 	Offers bool
-	Cursor string
-	Limit  int
+	// MinPaise and MaxPaise bound the card's starting price; 0 is no bound.
+	MinPaise, MaxPaise int64
+	// States keeps only pieces in these sell states (ready, preorder, notify); empty keeps all.
+	States []string
+	// Discount keeps only pieces at least this many percent below their MRP; 0 keeps all.
+	Discount int
+	Cursor   string
+	Limit    int
 }
 
 // ParseCollectionQuery checks the query text. The map holds one message per bad field, empty when all is well.
@@ -57,6 +69,26 @@ func ParseCollectionQuery(v url.Values) (CollectionQuery, map[string]string) {
 	if q.Offers, ok = switchOn(v.Get("offers")); !ok {
 		bad["offers"] = "Use 1 or true."
 	}
+	if q.MinPaise, ok = rupees(v.Get("min_price")); !ok {
+		bad["min_price"] = "Use a whole number of rupees."
+	}
+	if q.MaxPaise, ok = rupees(v.Get("max_price")); !ok {
+		bad["max_price"] = "Use a whole number of rupees."
+	}
+	if q.MinPaise > 0 && q.MaxPaise > 0 && q.MinPaise > q.MaxPaise {
+		bad["max_price"] = "Use a top price at or above the lowest."
+	}
+	if q.States, ok = filterValues(v["state"]); !ok || !allStates(q.States) {
+		bad["state"] = "Use ready, preorder or notify."
+	}
+	if d := v.Get("discount"); d != "" {
+		n, err := strconv.Atoi(d)
+		if err != nil || n < 1 || n > 90 {
+			bad["discount"] = "Use a whole number from 1 to 90."
+		} else {
+			q.Discount = n
+		}
+	}
 	if l := v.Get("limit"); l != "" {
 		n, err := strconv.Atoi(l)
 		if err != nil || n < 1 || n > maxLimit {
@@ -79,6 +111,35 @@ func switchOn(s string) (on, ok bool) {
 	return false, false
 }
 
+// rupees reads a whole rupee price as paise: empty is no bound.
+func rupees(s string) (int64, bool) {
+	if s == "" {
+		return 0, true
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n < 0 || n > maxRupees {
+		return 0, false
+	}
+	return n * 100, true
+}
+
+func allStates(in []string) bool {
+	for _, s := range in {
+		if s != SellReady && s != SellPreorder && s != SellNotify {
+			return false
+		}
+	}
+	return true
+}
+
+// discountOf is how many whole percent the card's starting price is below its MRP.
+func discountOf(c Card) int {
+	if c.MRPPaise == nil || *c.MRPPaise <= c.PricePaise {
+		return 0
+	}
+	return int((*c.MRPPaise - c.PricePaise) * 100 / *c.MRPPaise)
+}
+
 func filterValues(in []string) ([]string, bool) {
 	if len(in) > maxFilterValues {
 		return nil, false
@@ -94,10 +155,12 @@ func filterValues(in []string) ([]string, bool) {
 	return out, true
 }
 
-// matches reports whether the product fits the offers switch and one of its variants fits the size set, the colour
-// set and the stock switch.
+// matches reports whether the product fits the offers switch, the price span, the sell states and the discount, and
+// one of its variants fits the size set, the colour set and the stock switch.
 func (it item) matches(q CollectionQuery) bool {
-	if q.Offers && it.card.MRPPaise == nil {
+	p := it.card.PricePaise
+	if (q.Offers && it.card.MRPPaise == nil) || (q.MinPaise > 0 && p < q.MinPaise) || (q.MaxPaise > 0 && p > q.MaxPaise) ||
+		(len(q.States) > 0 && !slices.Contains(q.States, it.card.SellState)) || discountOf(it.card) < q.Discount {
 		return false
 	}
 	for _, f := range it.facts {
@@ -211,7 +274,7 @@ func (d *collectionData) page(q CollectionQuery) (CollectionPage, error) {
 		end = len(kept)
 	}
 	out := CollectionPage{Collection: d.head, Products: make([]Card, 0, end-from), NextCursor: next, Total: len(kept),
-		Sizes: d.sizes, Colours: d.colours}
+		Sizes: d.sizes, Colours: d.colours, PriceMinPaise: d.priceMin, PriceMaxPaise: d.priceMax, States: d.states, Discounts: d.discounts}
 	for _, it := range kept[from:end] {
 		out.Products = append(out.Products, it.card)
 	}
@@ -235,6 +298,34 @@ func optionsOf(items []item) (sizes, colours []string) {
 		}
 	}
 	return orderSizes(sizes), colours
+}
+
+// spanOf finds the lowest and highest starting price, the sell states in their fixed order, and the discount steps
+// that at least one piece reaches.
+func spanOf(items []item) (lo, hi int64, states []string, discounts []int) {
+	states, discounts = []string{}, []int{}
+	seen := map[string]bool{}
+	top := 0
+	for i, it := range items {
+		p := it.card.PricePaise
+		if i == 0 || p < lo {
+			lo = p
+		}
+		hi = max(hi, p)
+		seen[it.card.SellState] = true
+		top = max(top, discountOf(it.card))
+	}
+	for _, s := range []string{SellReady, SellPreorder, SellNotify} {
+		if seen[s] {
+			states = append(states, s)
+		}
+	}
+	for _, d := range discountSteps {
+		if top >= d {
+			discounts = append(discounts, d)
+		}
+	}
+	return lo, hi, states, discounts
 }
 
 var numberSizeRe = regexp.MustCompile(`^(?:[A-Za-z]{1,4}\s*)?(\d+(?:\.\d+)?)$`)

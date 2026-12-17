@@ -17,6 +17,10 @@ const page = {
   total: 1,
   sizes: ["M"],
   colours: ["Tan"],
+  price_min_paise: 0,
+  price_max_paise: 0,
+  states: [],
+  discounts: [],
 } as unknown as CollectionPage;
 
 /** The new store's choices on today's look: Offers in the row, the sort in the sheet, no foot bar. */
@@ -34,17 +38,17 @@ const browse = (query: Partial<CollectionQuery> = {}, dress = NEW_STORE) =>
 beforeEach(() => replace.mockClear());
 
 describe("CollectionBrowser in the new store", () => {
-  it("turns Offers on and off in the page address", () => {
+  it("turns Deals on and off in the page address", () => {
     browse();
-    const offers = screen.getByRole("button", { name: "Offers" });
+    const offers = screen.getByRole("button", { name: "Deals" });
     expect(offers).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(offers);
     expect(replace).toHaveBeenCalledWith("/shop?offers=1", { scroll: false });
   });
 
-  it("does not count Offers among the filters, and the sheet's Clear all keeps it", async () => {
+  it("does not count Deals among the filters, and the sheet's Clear all keeps it", async () => {
     browse({ offers: true, colours: ["Tan"] });
-    expect(screen.getByRole("button", { name: "Offers" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Deals" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Filter and sort, 1 on" }));
     const sheet = await screen.findByRole("dialog");
     fireEvent.click(within(sheet).getByRole("button", { name: "Clear all" }));
@@ -66,7 +70,7 @@ describe("CollectionBrowser in the new store", () => {
     expect(screen.queryByRole("button", { name: /^Sort,/ })).toBeNull();
     unmount();
     browse({}, { ...TODAY_BROWSER, Card: NEW_STORE.Card });
-    expect(screen.queryByRole("button", { name: "Offers" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deals" })).toBeNull();
     vi.unstubAllGlobals();
   });
 

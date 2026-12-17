@@ -4,7 +4,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ComponentType, useRef, useState, useTransition } from "react";
+import { type ComponentType, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { PxSelect } from "@/components/shared/px-select";
 import { ProductCard, ProductCardSkeleton } from "@/features/products/product-card";
@@ -16,10 +16,14 @@ import type { ProductCard as Card } from "@/lib/api/products";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
+import { type Places, placesOf, shuffle } from "./card-shuffle";
 import { type Facets, FilterPanel, FilterSheet, type PanelDress, TODAY_PANEL } from "./collection-filters";
 import { OffersChip } from "./offers-chip";
 import { SortFilterBar } from "./sort-filter-bar";
 import { type MoreState, useMoreProducts } from "./use-more-products";
+
+/** The filter column's hold and its own scroll; room on the sides for the focus rings. */
+export const ASIDE = "sticky -mx-2 overflow-y-auto overscroll-contain px-2 pb-6 [scrollbar-width:thin]";
 
 /**
  * The browser's dress: the new store passes its own cards, row, buttons and filters; the picks, the address and
@@ -41,6 +45,11 @@ export type BrowserDress = {
   offers: boolean;
   /** The Sort and Filter bar held at the foot of a phone (today's; the new store's foot is the dock). */
   footBar: boolean;
+  /**
+   * The computer's filter column: held under the header while the pieces scroll, and scrolling on its own when its open
+   * sections are taller than the screen.
+   */
+  aside: string;
   /** The quiet second action (Show more, Clear all) and the empty page's line. */
   lineButton: string;
   empty: string;
@@ -57,6 +66,7 @@ export const TODAY_BROWSER: BrowserDress = {
   sort: "min-h-11 w-48 sm:w-56",
   offers: false,
   footBar: true,
+  aside: cn("top-32 max-h-[calc(100dvh-9rem)]", ASIDE),
   lineButton:
     "tracking-label inline-flex min-h-12 items-center justify-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
   empty: "font-luxe text-3xl leading-tight text-balance text-ink md:text-4xl",
@@ -81,13 +91,39 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
   const [sheetOpen, setSheetOpen] = useState(false);
   // The button that opened the filters (the row's or the foot bar's), where focus goes back when they close.
   const opener = useRef<HTMLElement | null>(null);
-  const openFilters = () => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSheetOpen(true);
-  };
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const more = useMoreProducts(source, initial, query);
-  const facets: Facets = { sizes: initial.sizes, colours: initial.colours };
+  const facets: Facets = initial;
+  // Where the cards stood when the picks changed, so the new list can move them like the pieces of a puzzle.
+  const grid = useRef<HTMLUListElement>(null);
+  const places = useRef<Places | null>(null);
+  const sheetPlaces = useRef<Places | null>(null);
+  const sheetSlugs = useRef("");
+  const still = useReducedMotion() ?? false;
+  const slugs = more.products.map((p) => p.slug);
+  const openFilters = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sheetPlaces.current = placesOf(grid.current, slugs);
+    sheetSlugs.current = slugs.join(" ");
+    setSheetOpen(true);
+  };
+  // Picks made in the phone sheet would move the cards behind it; they move as the sheet goes away instead.
+  const closeFilters = () => {
+    setSheetOpen(false);
+    const from = sheetPlaces.current;
+    sheetPlaces.current = null;
+    if (!from) return;
+    if (pending) places.current = from;
+    else if (sheetSlugs.current !== slugs.join(" ") && !still && grid.current) shuffle(grid.current, slugs, from);
+  };
+  useLayoutEffect(() => {
+    const from = places.current;
+    places.current = null;
+    if (from && !still && grid.current) shuffle(grid.current, slugs, from);
+    // Only a new first page (new picks) moves the cards; more cards while scrolling rise on their own. The list on
+    // every render would spend the snapshot on the render that only dims the grid while the new page loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
   // A collection that can be joined has nothing to buy yet, so "In stock only" would only ever show an empty page.
   const showInStock = !initial.collection.can_join;
   // Offers has its own chip in the new store; today's has none, so there a shared link's Offers counts and clears as a filter.
@@ -95,8 +131,20 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
 
   const apply = (next: CollectionQuery) => {
     if (next.sort !== query.sort) track("sort", { slug, sort: next.sort });
-    else track("filter", { slug, size: next.sizes.join(", ").slice(0, 60), colour: next.colours.join(", ").slice(0, 60), available: next.available, offers: next.offers });
+    else
+      track("filter", {
+        slug,
+        size: next.sizes.join(", ").slice(0, 60),
+        colour: next.colours.join(", ").slice(0, 60),
+        available: next.available,
+        offers: next.offers,
+        state: next.states.join(", "),
+        discount: next.discount,
+        ...(next.minPrice !== null ? { min_price: next.minPrice } : {}),
+        ...(next.maxPrice !== null ? { max_price: next.maxPrice } : {}),
+      });
     const qs = queryString(next);
+    if (!sheetOpen) places.current = placesOf(grid.current, slugs);
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };
   // The panel's Clear all leaves Offers where it has its own chip; the empty page's clears every choice.
@@ -128,7 +176,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
       </div>
       <div className={layout.columns}>
         <aside aria-label="Filters" className="hidden lg:block">
-          <div className="sticky top-32">
+          <div className={dress.aside}>
             <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} showInStock={showInStock} dress={dress.panel} picked={picked} />
           </div>
         </aside>
@@ -136,7 +184,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
           {more.products.length === 0 ? (
             <Empty filtered={hasFilters(query)} onClear={clearAll} dress={dress} />
           ) : (
-            <ul className={dress.grid}>
+            <ul ref={grid} className={dress.grid}>
               {more.products.map((card, i) => (
                 <dress.Card key={card.slug} card={card} priority={i < 2} rising={i >= initial.products.length} />
               ))}
@@ -150,7 +198,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
       <FilterSheet
         sort={dress.panel.sortInSheet ? { value: query.sort, onChange: (sort) => apply({ ...query, sort }) } : undefined}
         open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        onOpenChange={(open) => (open ? setSheetOpen(true) : closeFilters())}
         returnFocus={opener}
         facets={facets} query={query} total={more.total} pending={pending} onChange={apply} onClear={clear} showInStock={showInStock} dress={dress.panel} picked={picked} />
     </section>
@@ -182,8 +230,15 @@ function Count({ total, className }: { total: number; className: string }) {
 }
 
 function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () => void; dress: BrowserDress }) {
+  const still = useReducedMotion() ?? false;
   return (
-    <div className="flex flex-col items-start gap-6 py-12">
+    <LazyMotion features={domAnimation}>
+    <m.div
+      initial={still ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: duration.base, ease }}
+      className="flex flex-col items-start gap-6 py-12"
+    >
       <p className={dress.empty}>
         {filtered ? "No pieces match these choices." : "This collection has nothing in it yet."}
       </p>
@@ -196,7 +251,8 @@ function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () =>
           See every collection
         </Link>
       )}
-    </div>
+    </m.div>
+    </LazyMotion>
   );
 }
 

@@ -43,7 +43,10 @@ var allowed = map[string]map[string]propRule{
 	"shop_view":       {},
 	"load_more":       {"slug": slugProp, "shown": intProp(100000)},
 	"tile_open":       {"slug": slugProp},
-	"filter":          {"slug": slugProp, "size": textProp, "colour": textProp, "available": boolProp, "offers": boolProp}, // offers: only pieces on sale (Phase 19e)
+	// offers: only pieces on sale (Phase 19e). The price span in whole rupees, the sell states and the least percent off
+	// came with the grouped filters (17 Dec 2026).
+	"filter": {"slug": slugProp, "size": textProp, "colour": textProp, "available": boolProp, "offers": boolProp,
+		"min_price": intProp(10000000), "max_price": intProp(10000000), "state": textProp, "discount": intProp(90)},
 	"sort":            {"slug": slugProp, "sort": textProp},
 	"search":          {"q": textProp, "results": intProp(100000)},
 	"size_pick":       {"slug": slugProp, "size": textProp, "colour": textProp},

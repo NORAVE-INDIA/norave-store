@@ -21,9 +21,9 @@ beforeEach(() => {
 });
 
 describe("SearchControls", () => {
-  it("turns Offers on for the same words", () => {
+  it("turns Deals on for the same words", () => {
     controls("boot");
-    fireEvent.click(screen.getByRole("button", { name: "Offers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Deals" }));
     expect(router.replace).toHaveBeenCalledWith("/search?q=boot&offers=1", { scroll: false });
   });
 
@@ -36,7 +36,7 @@ describe("SearchControls", () => {
 
   it("offers no Offers chip before any words", () => {
     controls("");
-    expect(screen.queryByRole("button", { name: "Offers" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deals" })).toBeNull();
     expect(screen.getByText("Results")).toBeInTheDocument();
   });
 
