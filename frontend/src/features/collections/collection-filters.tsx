@@ -1,14 +1,15 @@
 "use client";
 
 import { Check, ChevronDown, X } from "lucide-react";
-import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useId, useState } from "react";
+import { animate, AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { type CollectionQuery, filterCount, type Sort, SORT_OPTIONS, toggle } from "@/lib/api/collection-query";
 import type { CollectionPage } from "@/lib/api/collections";
 import type { SellState } from "@/lib/api/products";
-import { duration, ease } from "@/lib/motion";
+import { RISE } from "@/features/products/product-card";
+import { duration, ease, springPop } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { PriceRange } from "./price-range";
@@ -111,11 +112,15 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
           </Section>
         ) : null}
         {facets.discounts.length > 0 ? (
-          <Section dress={dress} title="Discount" picked={query.discount > 0 ? 1 : 0}>
-            <div role="radiogroup" aria-label="Discount" className="flex flex-col">
-              {[0, ...facets.discounts].map((d) => (
-                <Tick key={d} box={cn(dress.box, "rounded-full")} radio on={query.discount === d} onToggle={() => onChange({ ...query, discount: d })}>
-                  {d === 0 ? "Any discount" : `${d}% off or more`}
+          <Section dress={dress} title="Discount" picked={query.discount > 0 || query.offers ? 1 : 0}>
+            {/* One choice at most, and tapping it again lets it go, so nothing reads as picked while every piece shows. */}
+            <div role="group" aria-label="Discount" className="flex flex-col">
+              <Tick box={cn(dress.box, "rounded-full")} round on={query.offers && query.discount === 0} onToggle={() => onChange({ ...query, offers: !(query.offers && query.discount === 0), discount: 0 })}>
+                Any deal
+              </Tick>
+              {facets.discounts.map((d) => (
+                <Tick key={d} box={cn(dress.box, "rounded-full")} round on={query.discount === d} onToggle={() => onChange({ ...query, discount: query.discount === d ? 0 : d })}>
+                  {d}% off or more
                 </Tick>
               ))}
             </div>
@@ -131,18 +136,25 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
             <Chips dress={dress} legend="Colour" values={facets.colours} picked={query.colours} onToggle={(v) => onChange({ ...query, colours: toggle(query.colours, v) })} />
           </Section>
         ) : null}
-        {picked > 0 ? (
-          <button
-            type="button"
-            onClick={onClear}
-            className={cn(
-              "tracking-label mt-5 inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
-              FOCUS,
-            )}
-          >
-            Clear all
-          </button>
-        ) : null}
+        <AnimatePresence initial={false}>
+          {picked > 0 ? (
+            <m.button
+              key="clear"
+              type="button"
+              onClick={onClear}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: duration.fast, ease }}
+              className={cn(
+                "tracking-label mt-5 inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
+                FOCUS,
+              )}
+            >
+              Clear all
+            </m.button>
+          ) : null}
+        </AnimatePresence>
       </div>
     </LazyMotion>
   );
@@ -169,7 +181,11 @@ function Section({ dress, title, picked, children }: SectionProps) {
         >
           <span className={cn(dress.legend, "mb-0")}>
             {title}
-            {picked > 0 ? <span className="text-foreground tabular-nums"> ({picked})</span> : null}
+            {picked > 0 ? (
+              <m.span key={picked} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.fast, ease }} className="inline-block text-foreground tabular-nums">
+                &nbsp;({picked})
+              </m.span>
+            ) : null}
           </span>
           <ChevronDown aria-hidden strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-base) motion-reduce:transition-none", open && "rotate-180")} />
         </button>
@@ -225,10 +241,32 @@ type ChipsProps = { dress: PanelDress; legend: string; values: string[]; picked:
 function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
   const [all, setAll] = useState(() => values.slice(SIZES_SHOWN).some((v) => picked.includes(v)));
   const shown = all ? values : values.slice(0, SIZES_SHOWN);
+  const box = useRef<HTMLDivElement>(null);
+  const from = useRef(0);
+  const still = useReducedMotion() ?? false;
+  useLayoutEffect(() => {
+    const el = box.current;
+    const was = from.current;
+    from.current = 0;
+    if (!el || !was || still) return;
+    const to = el.offsetHeight;
+    // Held at the old height before the first paint, so it never flashes at the new one.
+    el.style.overflow = "hidden";
+    el.style.height = `${was}px`;
+    animate(el, { height: [was, to] }, { duration: duration.base, ease }).then(() => {
+      el.style.height = "";
+      el.style.overflow = "";
+    });
+  }, [all, still]);
+  const flip = () => {
+    from.current = box.current?.offsetHeight ?? 0;
+    setAll((a) => !a);
+  };
   return (
     <div className="flex flex-col items-start gap-3">
-      <div role="group" aria-label={legend} className="flex flex-wrap gap-2">
-        {shown.map((value) => {
+      {/* Room around the chips for their focus rings while the box is held to its height. */}
+      <div ref={box} role="group" aria-label={legend} className="-m-1 flex flex-wrap gap-2 p-1">
+        {shown.map((value, i) => {
           const on = picked.includes(value);
           return (
             <button
@@ -241,6 +279,8 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
                 "transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none",
                 FOCUS,
                 on ? dress.chipOn : dress.chipOff,
+                // The chips behind Show all rise in when they appear.
+                i >= SIZES_SHOWN && RISE,
               )}
             >
               {value}
@@ -252,7 +292,7 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
         <button
           type="button"
           aria-expanded={all}
-          onClick={() => setAll((a) => !a)}
+          onClick={flip}
           className={cn("inline-flex min-h-11 items-center text-sm text-foreground underline underline-offset-4", FOCUS)}
         >
           {all ? "Show fewer" : `Show all ${values.length}`}
@@ -262,15 +302,15 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
   );
 }
 
-type TickProps = { box: string; on: boolean; onToggle: () => void; radio?: boolean; children: React.ReactNode };
+type TickProps = { box: string; on: boolean; onToggle: () => void; round?: boolean; children: React.ReactNode };
 
-/** One row with a tick box (or a round one, for a single choice) and its words. */
-function Tick({ box, on, onToggle, radio = false, children }: TickProps) {
+/** One row with a tick box (or a round mark, for one choice that a second tap lets go) and its words. */
+function Tick({ box, on, onToggle, round = false, children }: TickProps) {
+  const still = useReducedMotion() ?? false;
   return (
     <button
       type="button"
-      role={radio ? "radio" : "checkbox"}
-      aria-checked={on}
+      {...(round ? { "aria-pressed": on } : { role: "checkbox", "aria-checked": on })}
       onClick={onToggle}
       className={cn("group inline-flex min-h-11 items-center gap-3 self-start text-sm text-foreground", FOCUS)}
     >
@@ -282,7 +322,20 @@ function Tick({ box, on, onToggle, radio = false, children }: TickProps) {
           on ? "border-foreground bg-foreground text-background" : "border-border-strong group-hover:border-foreground",
         )}
       >
-        {on ? radio ? <span className="size-2 rounded-full bg-background" /> : <Check className="size-3.5" strokeWidth={2} /> : null}
+        <AnimatePresence initial={false}>
+          {on ? (
+            <m.span
+              key="mark"
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.4, opacity: 0 }}
+              transition={still ? { duration: 0 } : springPop}
+              className="inline-flex"
+            >
+              {round ? <span className="size-2 rounded-full bg-background" /> : <Check className="size-3.5" strokeWidth={2} />}
+            </m.span>
+          ) : null}
+        </AnimatePresence>
       </span>
       {children}
     </button>
@@ -315,7 +368,11 @@ export function FilterSheet({ open, onOpenChange, total, pending, returnFocus, .
         </div>
         <div className="shrink-0 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <SheetClose className={dress.sheetButton}>
-            {pending ? "Updating" : `Show ${total} ${total === 1 ? "piece" : "pieces"}`}
+            <LazyMotion features={domAnimation}>
+              <m.span key={pending ? "updating" : total} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.fast, ease }} className="inline-block">
+                {pending ? "Updating" : `Show ${total} ${total === 1 ? "piece" : "pieces"}`}
+              </m.span>
+            </LazyMotion>
           </SheetClose>
         </div>
       </SheetContent>

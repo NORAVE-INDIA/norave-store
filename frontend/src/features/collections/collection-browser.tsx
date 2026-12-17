@@ -91,18 +91,31 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
   const [sheetOpen, setSheetOpen] = useState(false);
   // The button that opened the filters (the row's or the foot bar's), where focus goes back when they close.
   const opener = useRef<HTMLElement | null>(null);
-  const openFilters = () => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSheetOpen(true);
-  };
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const more = useMoreProducts(source, initial, query);
   const facets: Facets = initial;
   // Where the cards stood when the picks changed, so the new list can move them like the pieces of a puzzle.
   const grid = useRef<HTMLUListElement>(null);
   const places = useRef<Places | null>(null);
+  const sheetPlaces = useRef<Places | null>(null);
+  const sheetSlugs = useRef("");
   const still = useReducedMotion() ?? false;
   const slugs = more.products.map((p) => p.slug);
+  const openFilters = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sheetPlaces.current = placesOf(grid.current, slugs);
+    sheetSlugs.current = slugs.join(" ");
+    setSheetOpen(true);
+  };
+  // Picks made in the phone sheet would move the cards behind it; they move as the sheet goes away instead.
+  const closeFilters = () => {
+    setSheetOpen(false);
+    const from = sheetPlaces.current;
+    sheetPlaces.current = null;
+    if (!from) return;
+    if (pending) places.current = from;
+    else if (sheetSlugs.current !== slugs.join(" ") && !still && grid.current) shuffle(grid.current, slugs, from);
+  };
   useLayoutEffect(() => {
     const from = places.current;
     places.current = null;
@@ -131,7 +144,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
         ...(next.maxPrice !== null ? { max_price: next.maxPrice } : {}),
       });
     const qs = queryString(next);
-    places.current = placesOf(grid.current, slugs);
+    if (!sheetOpen) places.current = placesOf(grid.current, slugs);
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };
   // The panel's Clear all leaves Offers where it has its own chip; the empty page's clears every choice.
@@ -185,7 +198,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
       <FilterSheet
         sort={dress.panel.sortInSheet ? { value: query.sort, onChange: (sort) => apply({ ...query, sort }) } : undefined}
         open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        onOpenChange={(open) => (open ? setSheetOpen(true) : closeFilters())}
         returnFocus={opener}
         facets={facets} query={query} total={more.total} pending={pending} onChange={apply} onClear={clear} showInStock={showInStock} dress={dress.panel} picked={picked} />
     </section>
@@ -217,8 +230,15 @@ function Count({ total, className }: { total: number; className: string }) {
 }
 
 function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () => void; dress: BrowserDress }) {
+  const still = useReducedMotion() ?? false;
   return (
-    <div className="flex flex-col items-start gap-6 py-12">
+    <LazyMotion features={domAnimation}>
+    <m.div
+      initial={still ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: duration.base, ease }}
+      className="flex flex-col items-start gap-6 py-12"
+    >
       <p className={dress.empty}>
         {filtered ? "No pieces match these choices." : "This collection has nothing in it yet."}
       </p>
@@ -231,7 +251,8 @@ function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () =>
           See every collection
         </Link>
       )}
-    </div>
+    </m.div>
+    </LazyMotion>
   );
 }
 

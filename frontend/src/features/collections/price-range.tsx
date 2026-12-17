@@ -46,7 +46,8 @@ export function PriceRange({ minPaise, maxPaise, minPrice, maxPrice, onCommit }:
         min={lo}
         max={hi}
         step={STEP}
-        minStepsBetweenValues={1}
+        // An eighth of the slider apart at least, so the handles never sit on each other in the narrow computer column.
+        minStepsBetweenValues={Math.max(1, Math.ceil((hi - lo) / STEP / 8))}
         thumbAlignment="edge"
         onValueChange={(v) => setValue([...(v as number[])])}
         onValueCommitted={(v) => {

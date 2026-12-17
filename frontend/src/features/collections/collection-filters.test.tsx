@@ -31,7 +31,7 @@ describe("FilterPanel sections", () => {
     panel({ query: { ...DEFAULT_QUERY, sizes: ["UK 5"], discount: 25 } });
     expect(screen.getByRole("button", { name: "Size, 1 on" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "Discount, 1 on" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("radio", { name: "25% off or more" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "25% off or more" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /^Price/ })).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -53,12 +53,23 @@ describe("FilterPanel choices", () => {
     expect(screen.getByRole("checkbox", { name: "Coming soon" })).toBeInTheDocument();
   });
 
-  it("picks one discount, and Any discount takes it away", () => {
+  it("picks one discount, lets it go on a second tap, and Any deal is the Deals switch", () => {
     const onChange = panel({ query: { ...DEFAULT_QUERY, discount: 10 } });
-    fireEvent.click(screen.getByRole("radio", { name: "25% off or more" }));
+    // Nothing reads as picked unless it is on: Any deal is off while every piece shows.
+    expect(screen.getByRole("button", { name: "Any deal" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "25% off or more" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, discount: 25 });
-    fireEvent.click(screen.getByRole("radio", { name: "Any discount" }));
+    fireEvent.click(screen.getByRole("button", { name: "10% off or more" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, discount: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Any deal" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, offers: true });
+  });
+
+  it("shows Any deal picked while Deals is on, and lets it go", () => {
+    const onChange = panel({ query: { ...DEFAULT_QUERY, offers: true } });
+    expect(screen.getByRole("button", { name: "Discount, 1 on" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Any deal" }));
+    expect(onChange).toHaveBeenLastCalledWith(DEFAULT_QUERY);
   });
 
   it("shows eight sizes, then all of them on Show all", () => {
