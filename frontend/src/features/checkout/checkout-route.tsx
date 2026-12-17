@@ -12,6 +12,7 @@ import { CHECKOUT_WORDS } from "@/lib/checkout-words";
 
 import { CheckoutView } from "./checkout-view";
 import { CheckoutSkeleton } from "./skeletons";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** A short page for when checkout cannot go on: an empty bag, or payments resting for a moment. */
 function Stop({ title, line, action }: { title: string; line: string; action: React.ReactNode }) {
@@ -35,6 +36,7 @@ export function CheckoutRoute({ stepped = false }: { stepped?: boolean }) {
       {/* The new store's checkout is enclosed (no dock, no shop links), so the way back to the bag sits in sight. */}
       {stepped ? (
         <Link href="/bag" className={`${TEXT_BUTTON} mb-4`}>
+          <ButtonIcon label="Back to your bag" />
           Back to your bag
         </Link>
       ) : null}
@@ -67,6 +69,7 @@ async function CheckoutBody({ stepped }: { stepped: boolean }) {
           line={res.message}
           action={
             <Link href="/" className={`${OUTLINE_BUTTON} w-auto`}>
+              <ButtonIcon label="Keep shopping" />
               Keep shopping
             </Link>
           }

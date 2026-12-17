@@ -15,12 +15,13 @@ import { SizeFigure } from "./size-figure";
 import { figurePoints } from "./size-figures";
 import { type Chart, findFit, readCell, type Fit, inputMeasure, pairedUnits, readTyped, shownColumns, type Unit } from "./size-chart";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const QUIET_LINK =
-  "tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground";
+  "tracking-label inline-flex min-h-11 items-center gap-1.5 self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground";
 const LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
 const SQUARE =
-  "min-h-11 min-w-11 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type Props = {
   product: Pick<Product, "slug" | "name" | "fit_note" | "size_chart">;
@@ -61,6 +62,7 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
         }}
         className={QUIET_LINK}
       >
+        <ButtonIcon label="Size guide" />
         Size guide
       </button>
       <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-lg" : "max-h-[88dvh]")}>
@@ -282,6 +284,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
             </p>
             {canPick && size !== chosen ? (
               <button type="button" onClick={() => onPick?.(size)} className={cn(SQUARE, "border-foreground bg-foreground text-background hover:opacity-90")}>
+                <ButtonIcon label="Choose" />
                 {`Choose ${size}`}
               </button>
             ) : size === chosen ? (
@@ -291,6 +294,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
               <span className={LABEL}>Your size</span>
             ) : onKeep ? (
               <button type="button" disabled={keeping} onClick={() => onKeep(size)} className={QUIET_LINK}>
+                <ButtonIcon label={keeping ? "Keeping" : "Keep as my size"} />
                 {keeping ? "Keeping" : "Keep as my size"}
               </button>
             ) : null}

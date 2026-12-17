@@ -111,8 +111,9 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
         {/* Closes as Esc does, and says so: one X beside the field only ever clears the words. */}
         <Dialog.Close
           aria-label="Close search"
-          className="ml-1 grid h-8 shrink-0 place-items-center rounded-full border border-border px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase outline-none transition-[color,border-color,transform] duration-200 ease-snap hover:border-foreground/30 hover:text-foreground active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-1 inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-border px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase outline-none transition-[color,border-color,transform] duration-200 ease-snap hover:border-foreground/30 hover:text-foreground active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring"
         >
+          <X aria-hidden strokeWidth={1.75} className="size-3.5" />
           Esc
         </Dialog.Close>
       </form>

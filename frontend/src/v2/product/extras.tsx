@@ -8,6 +8,9 @@ import { FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
 import { LABEL } from "@/v2/look";
 
 import { ProductTabs, type Tab } from "./tabs";
+import { Info, MessageCircleQuestion, Truck } from "lucide-react";
+
+const ICON = { "aria-hidden": true, strokeWidth: 1.5, className: "size-4 shrink-0" } as const;
 
 /**
  * The reading pages that answer delivery and returns, in this order, when Mission Control has published them. How
@@ -24,9 +27,9 @@ export function V2Extras({ product, pages, words = FRAME_WORDS }: { product: Pro
   const rows = detailRows(product.legal ?? null, product.details);
   const reading = DELIVERY_PAGES.flatMap((slug) => pages.filter((p) => p.slug === slug));
   const tabs: Tab[] = [];
-  if (rows.length) tabs.push({ value: "details", label: "Details", content: <DetailList rows={rows} /> });
-  if (reading.length) tabs.push({ value: "delivery", label: "Delivery and returns", content: <DeliveryNotes words={words} reading={reading} /> });
-  if (product.questions.length) tabs.push({ value: "questions", label: "Questions", content: <QuestionList questions={product.questions} /> });
+  if (rows.length) tabs.push({ value: "details", label: "Details", icon: <Info {...ICON} />, content: <DetailList rows={rows} /> });
+  if (reading.length) tabs.push({ value: "delivery", label: "Delivery and returns", icon: <Truck {...ICON} />, content: <DeliveryNotes words={words} reading={reading} /> });
+  if (product.questions.length) tabs.push({ value: "questions", label: "Questions", icon: <MessageCircleQuestion {...ICON} />, content: <QuestionList questions={product.questions} /> });
   return <ProductTabs tabs={tabs} />;
 }
 

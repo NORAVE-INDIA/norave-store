@@ -12,6 +12,7 @@ import { OrderView } from "@/features/checkout/order-view";
 import { CheckoutSkeleton } from "@/features/checkout/skeletons";
 import { callAccount } from "@/lib/account-server";
 import { ORDER_NUMBER, orderPageSchema } from "@/lib/api/checkout";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 export const metadata: Metadata = { title: "Track your order", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -55,6 +56,7 @@ async function TrackedOrder({ params, searchParams }: Props) {
         <h1 className="font-luxe text-4xl text-balance text-ink">This link does not open an order.</h1>
         <p className="max-w-md text-pretty text-muted-foreground">Track it with the order number and the email you paid with instead.</p>
         <Link href="/track" className={TEXT_BUTTON}>
+          <ButtonIcon label="Track your order" />
           Track your order
         </Link>
       </section>
@@ -84,9 +86,11 @@ async function TrackedOrder({ params, searchParams }: Props) {
       </div>
       <div className="mt-12 flex flex-wrap gap-x-8">
         <Link href={`/orders/${order.data.number}`} className={TEXT_BUTTON}>
+          <ButtonIcon label="See it in your account" />
           See it in your account
         </Link>
         <Link href="/" className={TEXT_BUTTON}>
+          <ButtonIcon label="Keep shopping" />
           Keep shopping
         </Link>
       </div>

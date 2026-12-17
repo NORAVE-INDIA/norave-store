@@ -9,6 +9,7 @@ import { useSignedIn } from "@/features/account/use-signed-in";
 import { OwnReview } from "@/features/orders/line-review";
 import { type OpenReview, openReviewSchema } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** A session that ended while the page was open: shown as signed out, so Write a review leads to sign in. */
 const SIGNED_OUT = "signed_out" as const;
@@ -39,6 +40,7 @@ export function MyReview({ slug, name }: { slug: string; name: string }) {
     return (
       <div className="flex flex-col gap-2">
         <Link href={`/sign-in?next=${encodeURIComponent(`/products/${slug}#reviews`)}`} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
+          <ButtonIcon label="Write a review" />
           Write a review
         </Link>
         <p className="text-sm text-muted-foreground">Sign in to share how it wears.</p>
@@ -51,6 +53,7 @@ export function MyReview({ slug, name }: { slug: string; name: string }) {
       <p className="text-sm text-muted-foreground">
         Your review could not load just now.{" "}
         <button type="button" onClick={() => void query.refetch()} className={cn(TEXT_BUTTON, "min-h-0 align-baseline")}>
+          <ButtonIcon label="Try again" />
           Try again
         </button>
       </p>
@@ -67,6 +70,7 @@ export function MyReview({ slug, name }: { slug: string; name: string }) {
               : "You have this piece. Review it from your order, so it shows as a verified buyer."}
           </p>
           <Link href={`/orders/${kept}`} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
+            <ButtonIcon label="Review it from your order" />
             Review it from your order
           </Link>
         </div>

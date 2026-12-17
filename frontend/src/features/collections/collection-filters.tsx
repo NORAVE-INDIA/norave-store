@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 
 import { PriceRange } from "./price-range";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ButtonIcon } from "@/components/shared/button-icon";
+import { ChoiceMark } from "@/components/shared/choice-mark";
 
 /** What the whole list holds (sizes, colours, price span, sell states, discount steps), as the store API lists it. */
 export type Facets = Pick<CollectionPage, "sizes" | "colours" | "price_min_paise" | "price_max_paise" | "states" | "discounts">;
@@ -62,7 +64,7 @@ export const TODAY_PANEL: PanelDress = {
   sheet: "",
   title: "tracking-label text-[0.7rem] uppercase text-foreground",
   close: "",
-  sheetButton: "tracking-label flex min-h-12 w-full items-center justify-center bg-foreground text-xs uppercase text-background transition-[scale,opacity] duration-(--duration-fast) active:scale-[0.98]",
+  sheetButton: "tracking-label flex min-h-12 w-full items-center justify-center gap-2 bg-foreground text-xs uppercase text-background transition-[scale,opacity] duration-(--duration-fast) active:scale-[0.98]",
 };
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -148,10 +150,11 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: duration.fast, ease }}
               className={cn(
-                "tracking-label mt-5 inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
+                "tracking-label mt-5 inline-flex min-h-11 items-center gap-1.5 self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
                 FOCUS,
               )}
             >
+              <X aria-hidden strokeWidth={1.5} className="size-4" />
               Clear all
             </m.button>
           ) : null}
@@ -270,13 +273,14 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
               onClick={() => onToggle(value)}
               className={cn(
                 dress.chip,
-                "transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none",
+                "inline-flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none",
                 FOCUS,
                 on ? dress.chipOn : dress.chipOff,
                 // The chips behind Show all rise in when they appear.
                 i >= SIZES_SHOWN && RISE,
               )}
             >
+              <ChoiceMark on={on} />
               {value}
             </button>
           );
@@ -287,8 +291,9 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
           type="button"
           aria-expanded={all}
           onClick={flip}
-          className={cn("inline-flex min-h-11 items-center text-sm text-foreground underline underline-offset-4", FOCUS)}
+          className={cn("inline-flex min-h-11 items-center gap-1.5 text-sm text-foreground underline underline-offset-4", FOCUS)}
         >
+          <ChevronDown aria-hidden strokeWidth={1.5} className={cn("size-4 transition-transform duration-(--duration-base) motion-reduce:transition-none", all && "rotate-180")} />
           {all ? "Show fewer" : `Show all ${values.length}`}
         </button>
       ) : null}
@@ -368,6 +373,7 @@ export function FilterSheet({ open, onOpenChange, total, pending, returnFocus, .
         </ScrollArea>
         <div className="shrink-0 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <SheetClose className={dress.sheetButton}>
+            <ButtonIcon label={pending ? "Updating" : "Show"} />
             <LazyMotion features={domAnimation}>
               <m.span key={pending ? "updating" : total} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.fast, ease }} className="inline-block">
                 {pending ? "Updating" : `Show ${total} ${total === 1 ? "piece" : "pieces"}`}

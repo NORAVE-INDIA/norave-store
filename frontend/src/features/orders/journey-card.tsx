@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 import { OrderSteps, PiecePhoto } from "./order-steps";
 import { journeyHeadline, piecesText, stepTimes } from "./order-words";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /**
  * An order on its journey (S10a1-2): from paying until a day after it is delivered, it leads Your orders as a large
@@ -32,6 +33,7 @@ export function JourneyCard({ order: o, now, lead = false }: { order: OrderLine;
         <OrderSteps step={step} times={stepTimes(o)} className="mt-6" />
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Link href={`/orders/${o.number}`} className={cn(shipped ? SOLID_BUTTON : OUTLINE_BUTTON, "sm:w-auto")}>
+            <ButtonIcon label={shipped ? "Track your order" : "See your order"} />
             {shipped ? "Track your order" : "See your order"}
           </Link>
         </div>

@@ -6,6 +6,7 @@ import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { useBagActions } from "@/features/bag/bag-provider";
 import type { OrderPage } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** What Buy again says once it is done, counted in pieces, when not every piece could go in the bag. */
 export function buyAgainNote(added: number, wanted: number): string {
@@ -47,6 +48,7 @@ export function BuyAgain({ lines }: { lines: OrderPage["lines"] }) {
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={go} disabled={busy} className={cn(OUTLINE_BUTTON, "sm:w-auto")}>
+        <ButtonIcon label={busy ? "Adding" : "Buy again"} />
         {busy ? "Adding" : "Buy again"}
       </button>
       <p role="status" aria-live="polite" className="text-sm text-foreground">

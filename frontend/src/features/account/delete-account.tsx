@@ -7,6 +7,7 @@ import { FIELD, FIELD_LABEL, OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/sh
 import { duration, ease } from "@/lib/motion";
 
 import { goSignInAgain, leaveForHome, sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** Whether what was typed is the account's email (the store API checks it again, the same way). */
 export function sameEmail(typed: string, email: string): boolean {
@@ -100,6 +101,7 @@ export function DeleteAccount({ email }: { email: string }) {
             ) : null}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <button type="submit" disabled={pending || !ready} aria-busy={pending} className={`${OUTLINE_BUTTON} sm:w-auto`}>
+                <ButtonIcon label={pending ? "Deleting" : "Delete my account"} />
                 {pending ? "Deleting" : "Delete my account"}
               </button>
               <button
@@ -113,6 +115,7 @@ export function DeleteAccount({ email }: { email: string }) {
                 }}
                 className={TEXT_BUTTON}
               >
+                <ButtonIcon label="Keep my account" />
                 Keep my account
               </button>
             </div>
@@ -121,6 +124,7 @@ export function DeleteAccount({ email }: { email: string }) {
           <m.div key="closed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.base, ease }} className="flex flex-col gap-3">
             <p className="text-sm text-pretty text-muted-foreground">Removes your account, your lists, your addresses and your devices. Your past visits stay, without your name. Orders you placed are kept for our tax records.</p>
             <button ref={trigger} type="button" onClick={() => setOpen(true)} className={`${TEXT_BUTTON} self-start`}>
+              <ButtonIcon label="Delete my account" />
               Delete my account
             </button>
           </m.div>

@@ -13,6 +13,7 @@ import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { OrderLive } from "@/features/checkout/order-live";
 import { onJourney, orderLineSchema } from "@/lib/api/checkout";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** At most this many open connections on Your orders: a shopper rarely has more orders on their way at once. */
 const LIVE_ORDERS = 3;
@@ -27,6 +28,7 @@ export default function OrdersPage() {
   return (
     <section className="container-page flex-1 py-16 md:py-24">
       <Link href="/account" className={TEXT_BUTTON}>
+        <ButtonIcon label="Your account" />
         Your account
       </Link>
       <h1 className="mt-2 font-luxe text-4xl text-balance text-ink md:text-5xl">Your orders</h1>

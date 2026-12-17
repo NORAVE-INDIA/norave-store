@@ -6,6 +6,7 @@ import { NOTE, SOLID_BUTTON, TEXT_BUTTON, V2_LABEL } from "@/components/shared/s
 import type { Address } from "@/lib/api/checkout";
 
 import { AddressText } from "./address-form";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /**
  * A numbered step in the editorial setting of the reading pages: a short ink rule, the number and a spaced label. In
@@ -88,9 +89,11 @@ export function NotYou({ email, onStay, onLeave }: { email: string; onStay: () =
             await onLeave();
           }}
         >
+          <ButtonIcon label={going ? "Signing out" : "Sign out"} />
           {going ? "Signing out" : "Sign out"}
         </button>
         <button type="button" disabled={going} className={TEXT_BUTTON} onClick={onStay}>
+          <ButtonIcon label="Keep this email" />
           Keep this email
         </button>
       </div>
@@ -139,6 +142,7 @@ export function AddressPicker({
                   onEdit(a.id);
                 }}
               >
+                <ButtonIcon label="Change" />
                 Change
               </button>
             </span>
@@ -146,6 +150,7 @@ export function AddressPicker({
         ))}
       </fieldset>
       <button type="button" className={`${TEXT_BUTTON} justify-self-start`} onClick={() => onEdit("new")}>
+        <ButtonIcon label="Add a new address" />
         Add a new address
       </button>
     </>

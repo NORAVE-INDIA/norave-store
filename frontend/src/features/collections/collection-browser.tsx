@@ -22,6 +22,7 @@ import { OffersChip } from "./offers-chip";
 import { SortFilterBar } from "./sort-filter-bar";
 import { type MoreState, useMoreProducts } from "./use-more-products";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The filter column's hold and its own scroll; room on the sides for the focus rings. */
 export const ASIDE = "sticky -mx-2";
@@ -69,7 +70,7 @@ export const TODAY_BROWSER: BrowserDress = {
   footBar: true,
   aside: cn("top-32 max-h-[calc(100dvh-9rem)]", ASIDE),
   lineButton:
-    "tracking-label inline-flex min-h-12 items-center justify-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+    "tracking-label inline-flex min-h-12 items-center justify-center gap-2 border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
   empty: "font-luxe text-3xl leading-tight text-balance text-ink md:text-4xl",
   panel: TODAY_PANEL,
 };
@@ -245,10 +246,12 @@ function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () =>
       </p>
       {filtered ? (
         <button type="button" onClick={onClear} className={dress.lineButton}>
+          <ButtonIcon label="Clear all" />
           Clear all
         </button>
       ) : (
         <Link href="/collections" className={dress.lineButton}>
+          <ButtonIcon label="See every collection" />
           See every collection
         </Link>
       )}
@@ -270,6 +273,7 @@ function More({ cursor, loading, failed, sentinel, onMore, button }: MoreProps) 
         </p>
       ) : null}
       <button type="button" onClick={onMore} disabled={loading} className={button}>
+        <ButtonIcon label={loading ? "Loading" : failed ? "Try again" : "Show more"} />
         {loading ? "Loading" : failed ? "Try again" : "Show more"}
       </button>
     </div>

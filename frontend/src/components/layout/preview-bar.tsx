@@ -1,4 +1,5 @@
 import { V2_LABEL } from "@/components/shared/solid-button";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The editor address the bar links back to, or null. Only a plain https address is ever offered. */
 export function editorLinks(back: string | null | undefined): { back: string; publish: string } | null {
@@ -16,7 +17,7 @@ export function editorLinks(back: string | null | undefined): { back: string; pu
 
 // Design 5's semibold label once the draft wears the new look (the v2 classes switch on with the new frame below).
 const WORDS = `tracking-label text-[0.65rem] uppercase sm:text-[0.7rem] ${V2_LABEL}`;
-const LINK = `${WORDS} inline-flex min-h-11 items-center px-3 underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none`;
+const LINK = `${WORDS} inline-flex min-h-11 items-center gap-1.5 px-3 underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none`;
 
 /**
  * The strip above a draft preview. It says plainly that the page is not public, and sends the owner back to the
@@ -31,9 +32,11 @@ export function PreviewBar({ back }: { back?: string | null }) {
         {links ? (
           <nav aria-label="Preview actions" className="flex items-center">
             <a href={links.publish} rel="noreferrer" className={LINK}>
+              <ButtonIcon label="Publish" />
               Publish
             </a>
             <a href={links.back} rel="noreferrer" className={LINK}>
+              <ButtonIcon label="Back to editor" />
               Back to editor
             </a>
           </nav>

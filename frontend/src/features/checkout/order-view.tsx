@@ -14,6 +14,7 @@ import { formatInstant, formatInstantDay } from "@/lib/format/date";
 import { formatMinus, formatPrice } from "@/lib/format/price";
 
 import { ParcelProgress } from "./parcel-progress";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** What happens next, for the state the order is in. */
 export function nextLine(o: OrderPage): string {
@@ -176,6 +177,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
             </p>
             {/* A file to save, so a plain link and not a page change. */}
             <a href={`/orders/${order.number}/invoice`} download className={OUTLINE_BUTTON}>
+              <ButtonIcon label="Download invoice" />
               Download invoice
             </a>
           </div>
@@ -229,6 +231,7 @@ export function OrderStatus({ order, v2 = false, actions = true }: { order: Orde
         <div id="buy-again" className="mt-6 flex scroll-mt-28 flex-col gap-3 sm:flex-row sm:items-start">
           {order.status === "delivered" ? <BuyAgain lines={order.lines} /> : null}
           <a href="#help" className={`${OUTLINE_BUTTON} sm:w-auto`}>
+            <ButtonIcon label="Get help with this order" />
             Get help with this order
           </a>
         </div>

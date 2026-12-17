@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -224,8 +225,9 @@ export function Lookbook({ looks, name, heading, dress = TODAY, lead = false }: 
                 {shoppable ? (
                   <div className="mt-2 min-h-11">
                     {current.pieces.length > 0 ? (
-                      <Link href={`/products/${current.pieces[0].slug}`} className={cn("text-[0.65rem]", dress.label, "inline-flex min-h-11 items-center text-foreground underline underline-offset-8 transition-colors hover:text-muted-foreground")}>
+                      <Link href={`/products/${current.pieces[0].slug}`} className={cn("text-[0.65rem]", dress.label, "inline-flex min-h-11 items-center gap-1.5 text-foreground underline underline-offset-8 transition-colors hover:text-muted-foreground")}>
                         Shop the look
+                        <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
                       </Link>
                     ) : null}
                   </div>
@@ -233,10 +235,10 @@ export function Lookbook({ looks, name, heading, dress = TODAY, lead = false }: 
               </div>
               <div className="flex shrink-0 gap-2">
                 <button type="button" aria-label="Previous look" disabled={active === 0} onClick={() => go(active - 1)} className={dress.arrow}>
-                  <span aria-hidden>&larr;</span>
+                  <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" />
                 </button>
                 <button type="button" aria-label="Next look" disabled={active === count - 1} onClick={() => go(active + 1)} className={dress.arrow}>
-                  <span aria-hidden>&rarr;</span>
+                  <ArrowRight aria-hidden strokeWidth={1.5} className="size-4" />
                 </button>
               </div>
             </div>
