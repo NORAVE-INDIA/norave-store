@@ -11,7 +11,7 @@ import { GlowRocker, prewarmRocker } from "@/components/shared/glow-rocker/glow-
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ResolvedTheme, ThemePreference } from "@/lib/theme/theme";
-import { getResolvedTheme, getThemePreference, setThemePreference, subscribeResolvedTheme, subscribeTheme } from "@/lib/theme/theme-store";
+import { getDeviceDark, getResolvedTheme, getThemePreference, setThemePreference, subscribeResolvedTheme, subscribeTheme } from "@/lib/theme/theme-store";
 
 const LABELS: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "Device" };
 
@@ -166,10 +166,12 @@ function ThemePanel() {
   };
 
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const shownDark = pending ? pending === "dark" : resolved === "dark";
+  const deviceDark = getDeviceDark();
+  // where the rocker points: the choice on its way (Match device heads for the device's theme), else the theme on screen
+  const shownDark = pending ? (pending === "system" ? deviceDark : pending === "dark") : resolved === "dark";
   const choice = pending ?? pref;
-  // the theme on screen; when it follows the device, the Match device button shows as on
-  const status = LABELS[choice === "system" ? resolved : choice];
+  // the theme the rocker shows; when it follows the device, the Match device button shows as on
+  const status = LABELS[shownDark ? "dark" : "light"];
 
   return (
     <div className="font-sans">
@@ -203,7 +205,8 @@ function ThemePanel() {
         <button
           type="button"
           aria-pressed={choice === "system"}
-          onClick={() => apply("system", 0)}
+          // like the rocker: it rocks over to the device's theme first and the page changes as it lands; at once when the page already shows it
+          onClick={() => apply("system", still || deviceDark === (resolved === "dark") ? 0 : ROCK_MS)}
           className={cn(
             "tracking-label inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2 text-[0.65rem] uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:min-h-9",
             choice === "system" ? "text-foreground" : "text-muted-foreground hover:text-foreground",
