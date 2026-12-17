@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CategoryRings, onBrowsingPage } from "./rings";
@@ -6,6 +7,12 @@ import { CategoryRings, onBrowsingPage } from "./rings";
 let path = "/";
 let query = "";
 vi.mock("next/navigation", () => ({ usePathname: () => path, useSearchParams: () => new URLSearchParams(query) }));
+// The page the tap opens never arrives here; what matters is the light, at the tap.
+vi.mock("next/link", async (load) => ({
+  ...(await load<typeof import("next/link")>()),
+  default: ({ href, ...props }: React.ComponentProps<"a">) => <a href={href} {...props} />,
+  useLinkStatus: () => ({ pending: false }),
+}));
 
 beforeEach(() => {
   path = "/";
@@ -61,5 +68,32 @@ describe("CategoryRings", () => {
     path = "/products/ranch-hat";
     rerender(<CategoryRings collections={[HATS]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("moves the light to the ring tapped at once, before its page opens, and a page put away forgets it", () => {
+    path = "/shop";
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <CategoryRings collections={[HATS, BELTS]} />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("data-lit");
+    fireEvent.click(screen.getByRole("link", { name: "Leather belts" }));
+    expect(screen.getByRole("link", { name: "Leather belts" })).toHaveAttribute("data-lit");
+    expect(screen.getByRole("link", { name: "All" })).not.toHaveAttribute("data-lit");
+    // Still the page open, for screen readers, until the new one arrives.
+    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
+    // The browser keeps the page to come back to: shown again, it lights the page it is, not the tap that left it.
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("data-lit");
+  });
+
+  it("leaves the light where it is for a tap that opens a new tab", () => {
+    path = "/shop";
+    render(<CategoryRings collections={[HATS, BELTS]} />);
+    fireEvent.click(screen.getByRole("link", { name: "Leather belts" }), { metaKey: true });
+    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("data-lit");
   });
 });
