@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -13,11 +13,7 @@ import { cn } from "@/lib/utils";
 import type { ResolvedTheme, ThemePreference } from "@/lib/theme/theme";
 import { getResolvedTheme, getThemePreference, setThemePreference, subscribeResolvedTheme, subscribeTheme } from "@/lib/theme/theme-store";
 
-const LABELS: Record<ThemePreference, { label: string; Icon: LucideIcon }> = {
-  light: { label: "Light", Icon: Sun },
-  dark: { label: "Dark", Icon: Moon },
-  system: { label: "Device", Icon: Monitor },
-};
+const LABELS: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "Device" };
 
 /** How long the rocker takes to tip. The page changes theme as it lands. */
 const ROCK_MS = 620;
@@ -51,7 +47,7 @@ function useResolvedTheme(): ResolvedTheme {
  */
 export function ThemeSwitch({ withLabels = false, stretch = false, side = "bottom", align = "end", className }: ThemeSwitchProps) {
   const pref = usePreference();
-  const { label, Icon } = LABELS[pref];
+  const label = LABELS[pref];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -80,7 +76,7 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
         onPointerEnter={prewarmRocker}
         onFocus={prewarmRocker}
         aria-label={`Theme: ${label}. Change theme`}
-        title="Change theme"
+        title={`Theme: ${label}`}
         className={cn(
           "inline-flex min-h-11 items-center gap-2 border border-border text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:text-foreground",
           "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
@@ -89,7 +85,9 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
           className,
         )}
       >
-        <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.5} />
+        {/* the theme on screen, also when it follows the device: the theme script sets data-theme before the first paint */}
+        <Sun aria-hidden data-icon="sun" className="size-4 shrink-0 dark:hidden" strokeWidth={1.5} />
+        <Moon aria-hidden data-icon="moon" className="hidden size-4 shrink-0 dark:block" strokeWidth={1.5} />
         {withLabels ? (
           <>
             <span className="tracking-label text-xs uppercase">Theme</span>
@@ -171,7 +169,7 @@ function ThemePanel() {
   const shownDark = pending ? pending === "dark" : resolved === "dark";
   const choice = pending ?? pref;
   // the theme on screen; when it follows the device, the Match device button shows as on
-  const status = LABELS[choice === "system" ? resolved : choice].label;
+  const status = LABELS[choice === "system" ? resolved : choice];
 
   return (
     <div className="font-sans">

@@ -62,6 +62,17 @@ describe("ThemeSwitch", () => {
     expect(screen.getByText(/^(Light|Dark)$/)).toBeInTheDocument();
   });
 
+  it.each(["light", "dark", "system"])("the button shows the sun or the moon of the page, never a screen (%s)", (pref) => {
+    document.documentElement.setAttribute("data-theme-pref", pref);
+    render(<ThemeSwitch />);
+    const button = screen.getByRole("button", { name: /change theme/i });
+    expect([...button.querySelectorAll("svg")].map((s) => s.dataset.icon)).toEqual(["sun", "moon"]);
+    // the page's data-theme picks which one shows (dark: variant), so it is right from the first paint
+    expect(button.querySelector('[data-icon="sun"]')).toHaveClass("dark:hidden");
+    expect(button.querySelector('[data-icon="moon"]')).toHaveClass("hidden", "dark:block");
+    expect(button).toHaveAttribute("title", `Theme: ${{ light: "Light", dark: "Dark", system: "Device" }[pref]}`);
+  });
+
   it("the button is at least a 44 px touch target", () => {
     render(<ThemeSwitch />);
     const button = screen.getByRole("button", { name: /change theme/i });
