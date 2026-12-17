@@ -389,10 +389,11 @@
         "rule": "side-tab",
         "value": "*",
         "files": [
-          "frontend/src/components/shared/solid-button.ts"
+          "frontend/src/components/shared/solid-button.ts",
+          "frontend/src/features/orders/order-help.tsx"
         ],
         "createdAt": "2026-12-17T16:37:06.577Z",
-        "reason": "intentional: NOTE is a thin ink rule on the old store, documented at L15-18, and v2 already drops it for a soft panel"
+        "reason": "intentional: a thin ink rule on the old store (the NOTE style, and the team's reply on the order help thread), and v2 already drops it for a soft panel with v2:border-l-0"
       }
     ]
   }
