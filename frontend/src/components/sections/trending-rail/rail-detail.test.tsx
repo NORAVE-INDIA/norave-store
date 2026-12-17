@@ -43,7 +43,7 @@ function Rail() {
   return (
     <>
       <div ref={stage} tabIndex={0} data-testid="stage" />
-      <RailDetail item={item} index={0} total={6} side="right" returnFocus={stage} onClose={() => setItem(null)} />
+      <RailDetail item={item} side="right" returnFocus={stage} onClose={() => setItem(null)} />
       <OpenBag />
     </>
   );

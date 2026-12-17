@@ -1,5 +1,5 @@
 import type { SellState } from "./products";
-import type { Site } from "./site";
+import type { Site, SiteLink } from "./site";
 
 /** How a collection page can be ordered. Featured is the order the owner set in Mission Control. */
 export const SORTS = ["featured", "price_asc", "price_desc"] as const;
@@ -144,6 +144,15 @@ export function collectionsLabel(site: Pick<Site, "nav" | "footer"> | null): str
 /** The shop page's name: the label of its menu or footer link, else "Shop". */
 export function shopLabel(site: Pick<Site, "nav" | "footer"> | null): string {
   return menuLabel(site, "/shop", "Shop");
+}
+
+/**
+ * The header's menu with the way into the shop always in it, first, named as Mission Control names the shop
+ * (owner, 17 Dec 2026: with only Lookbook in the menu a shopper had no way to every piece). Unchanged when the menu
+ * already has it.
+ */
+export function menuWithShop(site: Pick<Site, "nav" | "footer">): SiteLink[] {
+  return site.nav.some((l) => l.href === "/shop") ? site.nav : [{ label: shopLabel(site), href: "/shop" }, ...site.nav];
 }
 
 function menuLabel(site: Pick<Site, "nav" | "footer"> | null, href: string, fallback: string): string {

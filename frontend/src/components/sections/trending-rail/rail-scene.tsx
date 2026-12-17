@@ -5,13 +5,13 @@ import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ExtrudeGeometry, type Group, Shape, SRGBColorSpace, type Texture, TextureLoader } from "three";
 
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
-import { canvasURL, priceTag } from "@/lib/three/rail-bits";
+import { canvasURL, nameStamp, priceTag } from "@/lib/three/rail-bits";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { Studio, useLeather } from "@/lib/three/studio";
 import type { TrendingItem } from "@/lib/api/trending";
 import { formatPrice } from "@/lib/format/price";
 
-import { HOOK_LEN, layout, PHOTO_H, PHOTO_W, PIECE_H, PIECE_W } from "./rail-layout";
+import { HOOK_LEN, layout, NAME_H, PHOTO_H, PHOTO_W, PIECE_H, PIECE_W } from "./rail-layout";
 import { newMotion, newParts, register, stepRail, type PieceParts, type RailState } from "./rail-physics";
 
 const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey", "--background"] as const;
@@ -77,6 +77,9 @@ const Piece = memo(function Piece({ item, index, colours, board, onPart }: Piece
   const url = photoURL(item);
   const tag = useMemo(() => priceTag(formatPrice(item.price_paise), colours.paper, colours.ink), [item.price_paise, colours.paper, colours.ink]);
   useEffect(() => () => tag.dispose(), [tag]);
+  // The page's ground colour: light foil on the dark leather of the light theme, a dark stamp on the tan of the dark one.
+  const stamp = useMemo(() => nameStamp(item.name, colours.paper), [item.name, colours.paper]);
+  useEffect(() => () => stamp.dispose(), [stamp]);
   const metal = <meshStandardMaterial color={colours.metal} roughness={0.28} metalness={0.92} envMapIntensity={1.2} />;
   return (
     <group ref={(g) => onPart("slot", index, g)}>
@@ -109,6 +112,11 @@ const Piece = memo(function Piece({ item, index, colours, board, onPart }: Piece
           <mesh position={[0, -0.06, BOARD_DEPTH / 2 + 0.004]}>
             <torusGeometry args={[0.026, 0.008, 8, 20]} />
             <meshStandardMaterial color={colours.band} roughness={0.3} metalness={0.85} envMapIntensity={1.2} />
+          </mesh>
+          {/* Clear of the bevel's face (half depth + 0.006), or the board shows through parts of the letters. */}
+          <mesh position={[0, -0.13 - PHOTO_H - 0.045 - NAME_H / 2, BOARD_DEPTH / 2 + 0.01]}>
+            <planeGeometry args={[PHOTO_W, PHOTO_W * (144 / 1024)]} />
+            <meshStandardMaterial map={stamp} transparent roughness={0.7} metalness={0.2} />
           </mesh>
           {url ? (
             <LoadBoundary fallback={null}>

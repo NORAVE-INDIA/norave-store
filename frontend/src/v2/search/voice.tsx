@@ -175,7 +175,7 @@ async function openTake(ctx: AudioContext, audio: (blob: Blob | null) => void): 
 }
 
 export type VoicePhase = "idle" | "listening" | "hearing";
-export type Voice = { phase: VoicePhase; hint: string; ear: AnalyserNode | null; toggle: () => void };
+export type Voice = { phase: VoicePhase; hint: string; ear: AnalyserNode | null; toggle: () => void; cancel: () => void };
 
 /**
  * Search by voice (owner, 10 Dec 2026), the way Velocity does it: a tap records, the take ends when the shopper goes
@@ -196,6 +196,10 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
   const asking = useRef<AbortController | null>(null);
   // Between the tap and the microphone opening, so a second tap does not open two.
   const opening = useRef(false);
+  // Stops the browser's listening and forgets what it heard, so nothing comes back into the field.
+  const forget = useRef<(() => void) | null>(null);
+  // Counts the clears, so a mic that opens after one (say once the browser's ask to allow it is answered) shuts again.
+  const clears = useRef(0);
   const server = useRef(false);
   const gone = useRef(false);
   // The latest handlers, so words heard after a re-render reach the field as it is now.
@@ -225,6 +229,8 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
     try {
       const res = await fetch(VOICE_API, { method: "POST", body: form, signal: ask.signal });
       const out = (await res.json().catch(() => null)) as { text?: unknown; error?: { code?: unknown } } | null;
+      // Cleared meanwhile: the words that came back are not wanted.
+      if (ask.signal.aborted) return;
       const text = typeof out?.text === "string" ? cleanHeard(out.text) : "";
       if (res.ok && text) said.current.onDone(text);
       else {
@@ -264,6 +270,7 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
     r.maxAlternatives = 1;
     let heard = "";
     let failed = false;
+    let dropped = false;
     let quiet = 0;
     const started = Date.now();
     // Nothing said for a while, or a pause after speaking, or the longest a search may take: it stops.
@@ -272,6 +279,7 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
       quiet = window.setTimeout(() => r.stop(), Math.min(ms, Math.max(0, MAX_MS - (Date.now() - started))));
     };
     r.onresult = (e) => {
+      if (dropped) return;
       let text = "";
       for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
       heard = text.trim();
@@ -287,12 +295,19 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
       level.current?.();
       level.current = null;
       rec.current = null;
+      forget.current = null;
       setEar(null);
       setPhase("idle");
       if (gone.current) return;
+      // Cleared by the shopper: silent, as the recording is.
+      if (dropped) return;
       chime("close");
       if (heard) said.current.onDone(heard);
       else if (!failed) setHint(NOTHING_HEARD);
+    };
+    forget.current = () => {
+      dropped = true;
+      r.abort();
     };
     setHint("");
     try {
@@ -322,6 +337,7 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
     void ctx.resume().catch(() => undefined);
     chime("open");
     opening.current = true;
+    const round = clears.current;
     setHint("");
     try {
       const t = await openTake(ctx, (audio) => {
@@ -333,13 +349,13 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
           setHint(NOTHING_HEARD);
         }
       });
-      if (gone.current) return t.cancel();
+      if (gone.current || round !== clears.current) return t.cancel();
       take.current = t;
       setEar(t.ear);
       setPhase("listening");
     } catch (e) {
       void ctx.close().catch(() => undefined);
-      if (gone.current) return;
+      if (gone.current || round !== clears.current) return;
       // Refused: say so. A browser that cannot record (or no mic found): the browser's own listening from the next
       // tap, which a phone allows only inside a tap, and this one is long over.
       // A mic busy in another app or a start cut short is only for now: the next tap records again.
@@ -364,8 +380,21 @@ export function useVoice({ field, onText, onDone }: VoiceProps): Voice {
     else listenInBrowser();
   };
 
+  // The shopper cleared the field: the mic stops at once and whatever it heard is dropped, never put back.
+  const cancel = () => {
+    clears.current += 1;
+    forget.current?.();
+    take.current?.cancel();
+    take.current = null;
+    asking.current?.abort();
+    asking.current = null;
+    setEar(null);
+    setHint("");
+    setPhase("idle");
+  };
+
   const shown = phase === "listening" ? LISTENING : phase === "hearing" ? HEARING : hint;
-  return { phase, hint: shown, ear, toggle };
+  return { phase, hint: shown, ear, toggle, cancel };
 }
 
 const micLabel = (phase: VoicePhase, on: boolean) => (phase === "hearing" ? "Finding the words" : on ? "Stop listening" : "Search by voice");

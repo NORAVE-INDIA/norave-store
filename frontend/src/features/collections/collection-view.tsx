@@ -32,6 +32,11 @@ export type CollectionDress = {
   /** The grid and a card's placeholder, for the loading page. */
   grid: string;
   Placeholder: ComponentType<{ index?: number }>;
+  /**
+   * Shown under the name, the loading page's too, so a tapped ring stays lit while its page loads: the new store's
+   * category rings.
+   */
+  Rings?: ComponentType;
 };
 export const TODAY_COLLECTION: CollectionDress = {
   head: "container-page grid gap-8 pt-6 pb-10 md:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end lg:gap-16 lg:pb-14",
@@ -64,8 +69,10 @@ export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEF
     <>
       <header className={dress.head}>
         <div className="flex flex-col gap-6">
-          <Breadcrumb trail={[{ label: "Home", href: "/" }, ...trail]} />
+          {/* The rings stand for the trail where they show (All leads back), and keep the name at one height on every page. */}
+          {dress.Rings ? null : <Breadcrumb trail={[{ label: "Home", href: "/" }, ...trail]} />}
           <HeadingRise as="h1" text={collection.name} immediate className={dress.title} />
+          {dress.Rings ? <dress.Rings /> : null}
           {collection.description ? (
             <Markdown text={collection.description} className="max-w-prose text-base leading-relaxed text-pretty text-muted-foreground" />
           ) : null}
@@ -99,8 +106,10 @@ export function CollectionSkeleton({ dress = TODAY_COLLECTION }: { dress?: Colle
     <div aria-busy aria-label="Loading collection">
       <div className={dress.head}>
         <div className="flex flex-col gap-6">
-          <Skeleton className="h-3 w-40" />
-          <Skeleton className={cn("h-16", skeletonWidth(1))} />
+          {dress.Rings ? null : <Skeleton className="h-3 w-40" />}
+          {/* The name's own type, so what sits under it (the rings) is at the same height before and after. */}
+          <Skeleton className={cn(dress.title, "w-48 max-w-full")}>&nbsp;</Skeleton>
+          {dress.Rings ? <dress.Rings /> : null}
           <Skeleton className={cn("h-4", skeletonWidth(3))} />
           <Skeleton className={cn("h-4", skeletonWidth(5))} />
         </div>

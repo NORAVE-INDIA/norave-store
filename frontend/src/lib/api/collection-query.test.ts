@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanSearch, type CollectionQuery, collectionsLabel, DEFAULT_QUERY, filterCount, hasFilters, paramsOf, queryString, readQuery, toggle } from "./collection-query";
+import { cleanSearch, type CollectionQuery, collectionsLabel, DEFAULT_QUERY, filterCount, hasFilters, menuWithShop, paramsOf, queryString, readQuery, toggle } from "./collection-query";
 
 describe("readQuery", () => {
   it("reads the picks from the page address", () => {
@@ -97,5 +97,22 @@ describe("collectionsLabel", () => {
       collectionsLabel({ nav: [], footer: { columns: [{ title: "Shop", links: [{ label: "All pieces", href: "/collections" }] }], social: [], note: "" } }),
     ).toBe("All pieces");
     expect(collectionsLabel(null)).toBe("Collections");
+  });
+});
+
+describe("menuWithShop", () => {
+  const footer = { columns: [], social: [], note: "" };
+  const lookbook = { label: "Lookbook", href: "/lookbook" };
+
+  it("puts the way into the shop first when the menu has none, named as the footer names it", () => {
+    const named = { columns: [{ title: "Store", links: [{ label: "Every piece", href: "/shop" }] }], social: [], note: "" };
+    expect(menuWithShop({ nav: [lookbook], footer })).toEqual([{ label: "Shop", href: "/shop" }, lookbook]);
+    expect(menuWithShop({ nav: [lookbook], footer: named })[0]).toEqual({ label: "Every piece", href: "/shop" });
+  });
+
+  it("leaves a menu that already has it, and Deals is not the shop", () => {
+    const nav = [lookbook, { label: "All", href: "/shop" }];
+    expect(menuWithShop({ nav, footer })).toBe(nav);
+    expect(menuWithShop({ nav: [{ label: "Deals", href: "/shop?offers=1" }], footer })).toHaveLength(2);
   });
 });

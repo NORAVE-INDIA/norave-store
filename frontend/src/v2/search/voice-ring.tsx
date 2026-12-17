@@ -44,7 +44,8 @@ export function VoiceGlow({ phase, ear }: { phase: VoicePhase; ear: AnalyserNode
     }
     shown.current += (want - shown.current) * (want > shown.current ? RISE : FALL);
     // Degrees a second: an easy turn while quiet, quicker with the voice and while the words are found.
-    const speed = phase === "hearing" ? 240 : 50 + 300 * shown.current;
+    // Kept slow, as the orb's turn is: the voice shows in the glow's strength, not in a racing ring.
+    const speed = phase === "hearing" ? 90 : 40 + 70 * shown.current;
     angle.current = (angle.current + (Math.min(delta, 50) / 1000) * speed) % 360;
     edge.current.style.setProperty("--angle", `${angle.current}deg`);
     edge.current.style.setProperty("--glow", shown.current.toFixed(3));

@@ -97,7 +97,11 @@ export function SearchControls({ q, offers, sending: sendingShape, children }: P
               name="q"
               type="search"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                // Typing takes over from the mic, so its words never land on top of what is typed.
+                if (voice.phase !== "idle") voice.cancel();
+                setText(e.target.value);
+              }}
               aria-label="Search the store"
               placeholder={voice.hint}
               enterKeyHint="search"

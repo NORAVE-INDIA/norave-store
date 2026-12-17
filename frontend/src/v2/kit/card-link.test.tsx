@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- plain photos stand in for a card's, as the tap reads the img elements. */
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -11,7 +12,8 @@ vi.mock("react", async (real) => ({
 import { CardLink, useLanded } from "./card-link";
 
 function Page({ slug }: { slug: string }) {
-  return <p>{useLanded(slug) ? "landed" : "plain"}</p>;
+  const from = useLanded(slug);
+  return <p>{from === null ? "plain" : `landed on photo ${from.photo + 1}${from.src ? ` from ${from.src}` : ""}`}</p>;
 }
 
 function two() {
@@ -50,7 +52,7 @@ describe("CardLink", () => {
     fireEvent.click(second);
     expect(names()).toEqual(["", "photo-cognac-belt"]);
     render(<Page slug="cognac-belt" />);
-    expect(screen.getByText("landed")).toBeInTheDocument();
+    expect(screen.getByText("landed on photo 1")).toBeInTheDocument();
     expect(names()).toEqual(["", ""]);
   });
 
@@ -62,5 +64,40 @@ describe("CardLink", () => {
     expect(names()).toEqual(["", ""]);
     render(<Page slug="cognac-belt" />);
     expect(screen.getByText("plain")).toBeInTheDocument();
+  });
+
+  it("opens on the second photo when the card was showing it (hover or keyboard), so the photo never swaps as it lands", () => {
+    render(
+      <CardLink
+        slug="croc-belt"
+        className=""
+        photo={
+          <>
+            <img alt="" src="https://cdn.example/croc-1.webp" />
+            <img alt="" data-second src="https://cdn.example/croc-2.webp" style={{ opacity: 1 }} />
+          </>
+        }
+      >
+        Croc belt
+      </CardLink>,
+    );
+    const link = screen.getByRole("link");
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    render(<Page slug="croc-belt" />);
+    expect(screen.getByText("landed on photo 2")).toBeInTheDocument();
+  });
+
+  it("opens on the first photo when the second is hidden, as on a phone", () => {
+    render(
+      <CardLink slug="croc-belt" className="" photo={<img alt="" data-second src="https://cdn.example/croc-2.webp" style={{ opacity: 0 }} />}>
+        Croc belt
+      </CardLink>,
+    );
+    const link = screen.getByRole("link");
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    render(<Page slug="croc-belt" />);
+    expect(screen.getByText("landed on photo 1")).toBeInTheDocument();
   });
 });

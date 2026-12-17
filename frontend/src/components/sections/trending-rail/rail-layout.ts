@@ -11,7 +11,10 @@
 export const PIECE_W = 1;
 export const PHOTO_W = 0.86;
 export const PHOTO_H = PHOTO_W * 1.25;
-export const PIECE_H = PHOTO_H + 0.22;
+/** The strip under the photo where the piece's name is stamped (owner, 17 Dec 2026: the name below the rail was out of
+ * sight while swiping, so it rides on the board). */
+export const NAME_H = 0.12;
+export const PIECE_H = PHOTO_H + 0.22 + NAME_H;
 /** From the rod down to the eyelet at the top of the board. */
 export const HOOK_LEN = 0.26;
 /** How far a piece at rest is turned away, in radians, varied a little so the row looks hung by hand. */
