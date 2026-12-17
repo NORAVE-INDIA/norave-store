@@ -11,24 +11,28 @@ import { cn } from "@/lib/utils";
 
 import { isHere } from "./categories";
 
-/** The pages a shopper browses from, where the rings help; elsewhere (a piece, the bag, the account) they would only push the page down. */
-export const onBrowsingPage = (path: string) => /^\/(shop|collections)?(\/|$)/.test(path);
+/**
+ * The shop and the category pages, where the rings help; elsewhere (home, a piece, the bag, the account) they would only
+ * push the page down (owner, 17 Dec 2026: not on the home page).
+ */
+export const onBrowsingPage = (path: string) => /^\/(shop|collections)(\/|$)/.test(path);
 
 const RING = "grid size-16 place-items-center rounded-full p-[3px] transition-[background-color,transform] duration-200 ease-snap group-active:scale-[0.94]";
 const INSIDE = "grid size-full place-items-center overflow-hidden rounded-full border-[3px] border-background bg-card";
 
 /**
- * The phone's categories as story rings (Phase 19c, design 5): All, then each collection's cover from Mission Control.
+ * The categories as story rings (Phase 19c, design 5), on phones and computers alike (owner, 17 Dec 2026): All, then each
+ * collection's cover from Mission Control.
  * The one the shopper is in is ringed in the highlight. Only on the browsing pages, and only when there are collections.
  */
 export function CategoryRings({ collections }: { collections: Pick<CollectionCard, "slug" | "name" | "cover">[] }) {
   const path = usePathname() ?? "/";
-  // On Offers (the dock's /shop?offers=1) no ring is the shopper's page, not even All.
+  // On Deals (the dock's /shop?offers=1) no ring is the shopper's page, not even All.
   const offers = useSearchParams()?.has("offers") ?? false;
   if (collections.length === 0 || !onBrowsingPage(path)) return null;
   const items = [{ href: "/shop", name: "All", cover: null }, ...collections.map((c) => ({ href: `/collections/${c.slug}`, name: c.name, cover: c.cover }))];
   return (
-    <nav aria-label="Collections" className="md:hidden">
+    <nav aria-label="Collections">
       <ul className="flex list-none gap-4 overflow-x-auto px-(--gutter) pt-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((item) => {
           const here = !offers && isHere(path, item.href);
@@ -63,7 +67,7 @@ export function CategoryRingsSkeleton() {
   const path = usePathname() ?? "/";
   if (!onBrowsingPage(path)) return null;
   return (
-    <div aria-hidden className="flex gap-4 overflow-hidden px-(--gutter) pt-4 pb-1 md:hidden">
+    <div aria-hidden className="flex gap-4 overflow-hidden px-(--gutter) pt-4 pb-1">
       {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} className="flex w-16 flex-none flex-col items-center gap-2">
           <Skeleton className="size-16 rounded-full" />

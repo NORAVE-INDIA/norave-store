@@ -18,7 +18,7 @@ const BELTS = { slug: "belts", name: "Leather belts", cover: null };
 
 describe("the collection rings show on the browsing pages only", () => {
   it.each([
-    ["/", true],
+    ["/", false],
     ["/shop", true],
     ["/shop/", true],
     ["/collections", true],
@@ -47,7 +47,7 @@ describe("CategoryRings", () => {
     expect(screen.getByRole("link", { name: "All" })).not.toHaveAttribute("aria-current");
   });
 
-  it("marks no ring on Offers, which is not any one collection", () => {
+  it("marks no ring on Deals, which is not any one collection", () => {
     path = "/shop";
     query = "offers=1";
     render(<CategoryRings collections={[HATS]} />);

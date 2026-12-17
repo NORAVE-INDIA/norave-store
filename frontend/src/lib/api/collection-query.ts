@@ -1,3 +1,4 @@
+import type { SellState } from "./products";
 import type { Site } from "./site";
 
 /** How a collection page can be ordered. Featured is the order the owner set in Mission Control. */
@@ -11,10 +12,28 @@ export const SORT_OPTIONS: readonly { value: Sort; label: string }[] = [
 ];
 
 /** What a shopper picked on a collection page. It lives in the page address and nowhere else. */
-/** `offers`: only pieces on sale, their price below the MRP (the dock's Offers, Phase 19e). */
-export type CollectionQuery = { sort: Sort; sizes: string[]; colours: string[]; available: boolean; offers: boolean };
+/**
+ * `offers`: only pieces on sale, their price below the MRP (the dock's Deals, Phase 19e). `minPrice` and `maxPrice`
+ * are whole rupees (null for no bound), `states` the sell states to keep, `discount` the least percent off (0 for any).
+ */
+export type CollectionQuery = {
+  sort: Sort;
+  sizes: string[];
+  colours: string[];
+  available: boolean;
+  offers: boolean;
+  minPrice: number | null;
+  maxPrice: number | null;
+  states: SellState[];
+  discount: number;
+};
 
-export const DEFAULT_QUERY: CollectionQuery = { sort: "featured", sizes: [], colours: [], available: false, offers: false };
+export const DEFAULT_QUERY: CollectionQuery = { sort: "featured", sizes: [], colours: [], available: false, offers: false, minPrice: null, maxPrice: null, states: [], discount: 0 };
+
+const STATES: readonly SellState[] = ["ready", "preorder", "notify"];
+/** The store API takes prices up to this many rupees and discounts up to this percent. */
+const MAX_RUPEES = 10_000_000;
+const MAX_DISCOUNT = 90;
 
 /** Cards per page: the first page and each one loaded while scrolling. */
 export const PAGE_SIZE = 24;
@@ -32,6 +51,13 @@ function many(v: string | string[] | undefined): string[] {
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
+/** A whole number from 1 to the top from the address, else null. */
+function whole(v: string | string[] | undefined, top: number): number | null {
+  const s = first(v) ?? "";
+  const n = Number(s);
+  return /^\d+$/.test(s) && n >= 1 && n <= top ? n : null;
+}
+
 /** The shopper's picks from the page address. Anything odd is dropped, so a hand edited address never breaks the page. */
 export function readQuery(params: Params): CollectionQuery {
   const sort = first(params.sort) ?? "";
@@ -42,7 +68,15 @@ export function readQuery(params: Params): CollectionQuery {
     colours: many(params.colour),
     available: on(params.available),
     offers: on(params.offers),
+    ...prices(whole(params.min_price, MAX_RUPEES), whole(params.max_price, MAX_RUPEES)),
+    states: STATES.filter((st) => many(params.state).includes(st)),
+    discount: whole(params.discount, MAX_DISCOUNT) ?? 0,
   };
+}
+
+/** A span the wrong way round is turned, as the store API would refuse it. */
+function prices(min: number | null, max: number | null): Pick<CollectionQuery, "minPrice" | "maxPrice"> {
+  return min !== null && max !== null && min > max ? { minPrice: max, maxPrice: min } : { minPrice: min, maxPrice: max };
 }
 
 /** Address parameters with repeated keys kept, in the shape readQuery takes. */
@@ -53,12 +87,13 @@ export function paramsOf(search: URLSearchParams): Params {
 }
 
 export function hasFilters(q: CollectionQuery): boolean {
-  return q.sizes.length > 0 || q.colours.length > 0 || q.available || q.offers;
+  return filterCount(q) > 0 || q.offers;
 }
 
-/** How many filters in the filter panel are on, for its Filter button. Offers has its own chip, so it is not counted. */
+/** How many filters in the filter panel are on, for its Filter button. Deals has its own chip, so it is not counted. */
 export function filterCount(q: CollectionQuery): number {
-  return q.sizes.length + q.colours.length + (q.available ? 1 : 0);
+  const price = q.minPrice !== null || q.maxPrice !== null ? 1 : 0;
+  return q.sizes.length + q.colours.length + (q.available ? 1 : 0) + price + q.states.length + (q.discount > 0 ? 1 : 0);
 }
 
 /** The picks as a query string in one fixed order (defaults left out), for the page address and the store API. */
@@ -69,6 +104,10 @@ export function queryString(q: CollectionQuery, extra: { cursor?: string; limit?
   for (const colour of q.colours) s.append("colour", colour);
   if (q.available) s.set("available", "1");
   if (q.offers) s.set("offers", "1");
+  if (q.minPrice !== null) s.set("min_price", String(q.minPrice));
+  if (q.maxPrice !== null) s.set("max_price", String(q.maxPrice));
+  for (const state of q.states) s.append("state", state);
+  if (q.discount > 0) s.set("discount", String(q.discount));
   if (extra.cursor) s.set("cursor", extra.cursor);
   if (extra.limit) s.set("limit", String(extra.limit));
   return s.toString();

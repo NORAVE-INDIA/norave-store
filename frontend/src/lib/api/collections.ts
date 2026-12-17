@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { ApiError, apiGet } from "./client";
-import { cardSchema, collectionLinkSchema, imageSchema } from "./products";
+import { cardSchema, collectionLinkSchema, imageSchema, sellStateSchema } from "./products";
 
 export { collectionLinkSchema, type CollectionLink } from "./products";
 
@@ -45,6 +45,11 @@ export const collectionPageSchema = z.object({
   total: z.number().int().nonnegative(),
   sizes: z.array(z.string()).default([]),
   colours: z.array(z.string()).default([]),
+  // The lowest and highest starting price, the sell states and the "% off or more" steps, all for the whole list.
+  price_min_paise: z.number().int().nonnegative().catch(0).default(0),
+  price_max_paise: z.number().int().nonnegative().catch(0).default(0),
+  states: z.array(sellStateSchema).catch([]).default([]),
+  discounts: z.array(z.number().int().positive()).catch([]).default([]),
 });
 export type CollectionPage = z.infer<typeof collectionPageSchema>;
 

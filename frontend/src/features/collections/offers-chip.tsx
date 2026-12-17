@@ -4,7 +4,7 @@ import { Tag } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** Only the pieces on sale, one tap from the row (the new store's Offers, as in the dock). The shop's and search's. */
+/** Only the pieces on sale, one tap from the row (the new store's Deals, as in the dock). The shop's and search's. */
 export function OffersChip({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
     <button
@@ -17,7 +17,7 @@ export function OffersChip({ on, onToggle }: { on: boolean; onToggle: () => void
       )}
     >
       <Tag aria-hidden className="size-4" strokeWidth={1.75} />
-      Offers
+      Deals
     </button>
   );
 }

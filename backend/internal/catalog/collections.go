@@ -51,9 +51,14 @@ type CollectionPage struct {
 	Products   []Card         `json:"products"`
 	NextCursor string         `json:"next_cursor"`
 	Total      int            `json:"total"`
-	// Sizes and Colours cover the whole collection, whatever filters are on.
-	Sizes   []string `json:"sizes"`
-	Colours []string `json:"colours"`
+	// Sizes, Colours and the rest cover the whole collection, whatever filters are on.
+	Sizes         []string `json:"sizes"`
+	Colours       []string `json:"colours"`
+	PriceMinPaise int64    `json:"price_min_paise"`
+	PriceMaxPaise int64    `json:"price_max_paise"`
+	// States are the sell states in the collection; Discounts the "% off or more" steps some piece reaches.
+	States    []string `json:"states"`
+	Discounts []int    `json:"discounts"`
 }
 
 // variantFact is what filtering needs to know about one variant.
@@ -72,11 +77,14 @@ type item struct {
 
 // collectionData is a whole collection, kept in the cache and never changed after it is built.
 type collectionData struct {
-	id      string
-	head    CollectionHead
-	items   []item // owner's order
-	sizes   []string
-	colours []string
+	id                 string
+	head               CollectionHead
+	items              []item // owner's order
+	sizes              []string
+	colours            []string
+	priceMin, priceMax int64
+	states             []string
+	discounts          []int
 }
 
 // Collections lists every live collection in the owner's order, from the cache when it can.
@@ -213,5 +221,6 @@ func (s *Service) fill(ctx context.Context, d *collectionData, members []dbq.Lis
 		d.items = append(d.items, it)
 	}
 	d.sizes, d.colours = optionsOf(d.items)
+	d.priceMin, d.priceMax, d.states, d.discounts = spanOf(d.items)
 	return nil
 }
