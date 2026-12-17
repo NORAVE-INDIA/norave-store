@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { ease } from "../motion";
 import { useSheetHistory } from "../sheet-history";
 import { Recent, Results } from "./results";
+import { RotatingHint } from "./rotating-hint";
 import { MicButton, useVoice } from "./voice";
 import { VoiceGlow } from "./voice-ring";
 
@@ -76,13 +77,15 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
         <AnimatePresence>{listening ? <VoiceGlow key="glow" phase={voice.phase} ear={voice.ear} /> : null}</AnimatePresence>
         <span className="relative flex h-full min-w-0 flex-1 items-center">
           <AnimatePresence>{text === "" && !listening ? <WaitingCaret key="caret" /> : null}</AnimatePresence>
+          {/* The house's lines stand in for the placeholder until a word is typed or the mic has something to say. */}
+          {text === "" && !voice.hint ? <RotatingHint className="right-0 left-3 text-xl" /> : null}
           <input
             ref={input}
             type="search"
             value={text}
             onChange={(e) => onText(e.target.value)}
             aria-label={placeholder}
-            placeholder={voice.hint || placeholder}
+            placeholder={voice.hint}
             enterKeyHint="search"
             maxLength={SEARCH_MAX}
             autoComplete="off"
