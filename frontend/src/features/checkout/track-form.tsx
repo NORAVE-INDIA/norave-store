@@ -7,6 +7,7 @@ import { sendAccount } from "@/features/account/send";
 import { type OrderPage, orderPageSchema } from "@/lib/api/checkout";
 
 import { OrderView } from "./order-view";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** Track your order without signing in: the order number and the email it was placed with. No address is shown. */
 export function TrackForm() {
@@ -65,6 +66,7 @@ export function TrackForm() {
           </p>
         ) : null}
         <button type="submit" disabled={pending} aria-busy={pending} className={`${SOLID_BUTTON} sm:col-span-2 sm:w-auto sm:justify-self-start`}>
+          <ButtonIcon label={pending ? "Finding" : "Find my order"} />
           {pending ? "Finding" : "Find my order"}
         </button>
       </form>

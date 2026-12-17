@@ -12,6 +12,7 @@ import { cleanSearch, SEARCH_MAX, SEARCH_MIN, searchLength } from "@/lib/api/col
 import { cn } from "@/lib/utils";
 
 import { SEARCH_FIELD, SEARCH_ROW } from "./layout";
+import { RotatingHint } from "./rotating-hint";
 import { Suggest } from "./suggest";
 import { useVoice, VoiceEnd } from "./voice";
 import { VoiceGlow } from "./voice-ring";
@@ -88,19 +89,27 @@ export function SearchControls({ q, offers, sending: sendingShape, children }: P
         <form action="/search" role="search" onSubmit={search} className={cn(SEARCH_FIELD, "relative")}>
           {/* The field's edge glows with the voice while the mic listens. */}
           <AnimatePresence>{voice.phase !== "idle" ? <VoiceGlow key="glow" phase={voice.phase} ear={voice.ear} /> : null}</AnimatePresence>
-          <input
-            ref={field}
-            name="q"
-            type="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-label="Search the store"
-            placeholder={voice.hint || "Search the store"}
-            enterKeyHint="search"
-            maxLength={SEARCH_MAX}
-            autoComplete="off"
-            className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
-          />
+          {/* The house's lines stand in for the placeholder until a word is typed or the mic has something to say. */}
+          <span className="relative flex h-full min-w-0 flex-1">
+            {text === "" && !voice.hint ? <RotatingHint className="inset-x-0" /> : null}
+            <input
+              ref={field}
+              name="q"
+              type="search"
+              value={text}
+              onChange={(e) => {
+                // Typing takes over from the mic, so its words never land on top of what is typed.
+                if (voice.phase !== "idle") voice.cancel();
+                setText(e.target.value);
+              }}
+              aria-label="Search the store"
+              placeholder={voice.hint}
+              enterKeyHint="search"
+              maxLength={SEARCH_MAX}
+              autoComplete="off"
+              className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
+            />
+          </span>
           {/* New words keep Offers as it is, scripts or not. */}
           {shownOffers ? <input type="hidden" name="offers" value="1" /> : null}
           {/* The magnifier is the button (owner, 10 Dec 2026): the word Search already heads the page. */}

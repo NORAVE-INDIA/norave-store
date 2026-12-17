@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /**
  * The one button on the unsubscribe page: a plain form post (it works before this script loads). Once pressed it
@@ -18,6 +19,7 @@ export function UnsubscribeForm({ token, label }: { token: string; label: string
   return (
     <form method="post" action={`/api/unsubscribe/${token}`} onSubmit={(e) => (sending ? e.preventDefault() : setSending(true))}>
       <button type="submit" aria-disabled={sending} className={`${SOLID_BUTTON} w-auto min-w-56 aria-disabled:opacity-60`}>
+        <ButtonIcon label={label} />
         {label}
       </button>
     </form>

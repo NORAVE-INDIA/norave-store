@@ -13,6 +13,7 @@ import { duration, ease } from "@/lib/motion";
 import { SIGNUP_DEFAULTS } from "@/lib/notify-defaults";
 
 import { joinList, type ListRef } from "./join";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const BUTTON = SOLID_BUTTON;
 const LINK = `${TEXT_BUTTON} self-start`;
@@ -151,6 +152,7 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
                   setNotice("");
                 }}
               >
+                <ButtonIcon label="Not you? Use another number or email" />
                 Not you? Use another number or email
               </button>
             </div>
@@ -158,6 +160,7 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
             <>
               {offersBox}
               <button type="button" disabled={pending} aria-busy={pending} onClick={() => void submit("")} className={BUTTON}>
+                <ButtonIcon label={button} />
                 {button}
               </button>
               {/* A signup is already a yes to every new batch, so it needs no box. */}
@@ -176,6 +179,7 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
               ) : null}
               {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
               <button type="button" className={LINK} onClick={() => setOther(true)}>
+                <ButtonIcon label={signedIn && !token ? "Use a mobile number or another email" : "Not you? Use another number or email"} />
                 {signedIn && !token ? "Use a mobile number or another email" : "Not you? Use another number or email"}
               </button>
             </>
@@ -230,6 +234,7 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
               </div>
               {offersBox}
               <button type="submit" disabled={pending} aria-busy={pending} className={BUTTON}>
+                <ButtonIcon label={button} />
                 {button}
               </button>
             </form>

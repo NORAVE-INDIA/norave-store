@@ -7,6 +7,7 @@ import { goSignInAgain, sendAccount } from "@/features/account/send";
 import { type AddressList, addressListSchema } from "@/lib/api/checkout";
 
 import { AddressForm, AddressText } from "./address-form";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** Saved addresses on Your account: change one, remove one, or add another. Orders keep their own copy, so nothing placed changes. */
 export function AddressBook({ initial }: { initial: AddressList }) {
@@ -56,9 +57,11 @@ export function AddressBook({ initial }: { initial: AddressList }) {
             {a.is_default ? <p className="text-sm text-foreground">Used first at checkout</p> : null}
             <div className="flex flex-wrap gap-x-6">
               <button type="button" className={TEXT_BUTTON} onClick={() => setEditing(a.id)}>
+                <ButtonIcon label="Change" />
                 Change
               </button>
               <button type="button" className={TEXT_BUTTON} disabled={removing === a.id} aria-busy={removing === a.id} onClick={() => void remove(a.id)}>
+                <ButtonIcon label={removing === a.id ? "Removing" : "Remove"} />
                 {removing === a.id ? "Removing" : "Remove"}
               </button>
             </div>
@@ -71,6 +74,7 @@ export function AddressBook({ initial }: { initial: AddressList }) {
         </p>
       ) : null}
       <button type="button" className={`${TEXT_BUTTON} self-start`} onClick={() => setEditing("new")}>
+        <ButtonIcon label="Add an address" />
         Add an address
       </button>
     </div>

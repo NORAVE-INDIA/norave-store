@@ -7,12 +7,13 @@ import { COOKIE } from "@/lib/analytics/ids";
 import { NOTICE_DEFAULTS } from "@/lib/analytics/notice-defaults";
 import { track } from "@/lib/analytics/track";
 import { duration, ease } from "@/lib/motion";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** It waits for the page to settle first, so it never fights the opening of the home page. */
 const WAIT_MS = 1400;
 
 const BUTTON =
-  "tracking-label inline-flex min-h-11 items-center justify-center px-5 text-[0.7rem] uppercase transition-[color,background-color,scale] duration-(--duration-fast) active:scale-[0.97] disabled:opacity-50";
+  "tracking-label inline-flex min-h-11 items-center justify-center gap-2 px-5 text-[0.7rem] uppercase transition-[color,background-color,scale] duration-(--duration-fast) active:scale-[0.97] disabled:opacity-50";
 
 function answered(): boolean {
   return document.cookie.split("; ").some((c) => c.startsWith(`${COOKIE.choice}=`));
@@ -67,9 +68,11 @@ export function VisitorNotice({ children, allow, day }: Props) {
               <div className="flex-1 text-sm leading-relaxed text-pretty text-foreground">{children}</div>
               <div className="flex shrink-0 gap-2">
                 <button type="button" disabled={busy} onClick={() => void choose("day")} className={`${BUTTON} border border-border-strong text-foreground hover:border-foreground`}>
+                  <ButtonIcon label="Only today" />
                   {day.trim() || NOTICE_DEFAULTS.day}
                 </button>
                 <button type="button" disabled={busy} onClick={() => void choose("all")} className={`${BUTTON} bg-foreground text-background`}>
+                  <ButtonIcon label="Allow" />
                   {allow.trim() || NOTICE_DEFAULTS.allow}
                 </button>
               </div>

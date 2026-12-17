@@ -8,6 +8,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/she
 import { type Sort, SORT_OPTIONS } from "@/lib/api/collection-query";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const BAR_BUTTON =
   "tracking-label inline-flex min-h-14 items-center justify-center gap-2 text-[0.7rem] uppercase text-foreground transition-[scale] duration-(--duration-fast) active:scale-[0.97]";
@@ -57,6 +58,7 @@ export function SortFilterBar({ toolbar, sort, picked, onSort, onFilter }: Props
             transition={{ duration: duration.base, ease }}
           >
             <button type="button" onClick={() => setSortOpen(true)} aria-haspopup="dialog" aria-label={`Sort, ${label}`} className={BAR_BUTTON}>
+              <ButtonIcon label="Sort" />
               <span className="text-muted-foreground">Sort</span>
               <span className="max-w-[10rem] truncate normal-case tracking-normal">{label}</span>
             </button>

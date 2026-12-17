@@ -14,6 +14,7 @@ import { LABEL, PILL } from "../look";
 import { CHIP } from "./layout";
 import { SearchReading } from "./reading";
 import { partsOf, UnderstoodChips } from "./understood";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const LIST = "list-none divide-y divide-border overflow-hidden rounded-card bg-card";
@@ -37,6 +38,7 @@ export function Chips({ collections, onOpen }: { collections: CollectionLink[]; 
             onClick={onOpen ? ifPlain(onOpen) : undefined}
             className={CHIP}
           >
+            <ButtonIcon label={c.name} />
             {c.name}
           </Link>
         </li>

@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { useSignedIn } from "../account/use-signed-in";
 import { MERGE_FULL, MERGE_FULL_NOTE, useBag, useBagActions, useBagUi } from "./bag-provider";
 import { CodeBox } from "./code-box";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -115,20 +117,24 @@ function BagPanel({ signInOn, v2 }: { signInOn: boolean; v2: boolean }) {
       ) : lines.length === 0 ? (
         <p className="px-6 py-10 text-base text-muted-foreground">Your bag is empty.</p>
       ) : (
-        <ul className="min-h-0 flex-1 list-none divide-y divide-border overflow-y-auto px-6">
-          {lines.map((l) => (
-            <BagRow key={l.id} line={l} still={lines.length >= 10} v2={v2} />
-          ))}
-        </ul>
+        <ScrollArea className="flex-1">
+          <ul className="list-none divide-y divide-border px-6">
+            {lines.map((l) => (
+              <BagRow key={l.id} line={l} still={lines.length >= 10} v2={v2} />
+            ))}
+          </ul>
+        </ScrollArea>
       )}
       {lines.length > 0 ? (
         <div className="border-t border-border px-6 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <BagTotals bag={data ?? EMPTY_BAG} />
           <Link href="/checkout" onClick={() => setOpen(false)} className={`${SOLID_BUTTON} mt-5`}>
+            <ButtonIcon label="Checkout" />
             Checkout
           </Link>
           {v2 && !onBagPage ? (
             <Link href="/bag" onClick={() => setOpen(false)} className={cn(TEXT_BUTTON, "w-full justify-center")}>
+              <ButtonIcon label="View bag" />
               View bag
             </Link>
           ) : null}
@@ -349,8 +355,9 @@ export function BagRow({ line: l, still, v2 = false }: { line: BagLine; still: b
           <button
             type="button"
             onClick={() => remove.mutate({ line: l.id })}
-            className={`tracking-label inline-flex min-h-11 items-center text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 hover:text-foreground ${V2_LABEL}`}
+            className={`tracking-label inline-flex min-h-11 items-center gap-1.5 text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 hover:text-foreground ${V2_LABEL}`}
           >
+              <ButtonIcon label="Remove" />
             Remove
           </button>
         </div>

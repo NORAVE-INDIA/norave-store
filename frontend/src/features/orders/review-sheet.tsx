@@ -10,6 +10,7 @@ import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS, REVIEW_PHOTO_BYTES 
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The piece reviewed, as the sheet names it: its slug for the review_written event. */
 export type ReviewPiece = { name: string; size: string; slug: string };
@@ -144,6 +145,7 @@ export function ReviewSheet({
           </p>
         ) : null}
         <button type="button" onClick={send} disabled={busy || reading || !ready} className={SOLID_BUTTON}>
+          <ButtonIcon label={busy ? "Sending" : before ? "Send the change" : "Send review"} />
           {busy ? "Sending" : before ? "Send the change" : "Send review"}
         </button>
       </SheetContent>

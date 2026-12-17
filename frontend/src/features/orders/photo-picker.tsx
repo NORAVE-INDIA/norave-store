@@ -7,6 +7,7 @@ import { OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { cn } from "@/lib/utils";
 
 import { smallerPhoto } from "./return-photo";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** A photo the shopper chose: the base64 the store API takes, and a preview address to show. */
 export type Photo = { data: string; preview: string };
@@ -81,6 +82,7 @@ export function PhotoPicker({
       ) : null}
       {photos.length < max ? (
         <label className={cn(OUTLINE_BUTTON, "cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-ring", (busy || reading) && "pointer-events-none opacity-50")}>
+          <ButtonIcon label={reading ? "Preparing your photos" : "Add photos"} />
           {reading ? "Preparing your photos" : photos.length > 0 ? "Add another photo" : "Add photos"}
           <input type="file" accept="image/*" multiple className="sr-only" disabled={busy || reading} onChange={(e) => void add(e.target.files).then(() => (e.target.value = ""))} />
         </label>

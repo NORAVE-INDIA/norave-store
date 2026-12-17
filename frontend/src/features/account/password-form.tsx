@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 
 import { sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The shortest password the store takes, the same as the store API. */
 export const PASSWORD_MIN = 10;
@@ -133,10 +134,12 @@ export function PasswordForm({ label, onDone, onConfirmFirst, onSkip }: Props) {
         </p>
       ) : null}
       <button type="submit" disabled={pending} aria-busy={pending} className={SOLID_BUTTON}>
+        <ButtonIcon label={pending ? "Saving" : label} />
         {pending ? "Saving" : label}
       </button>
       {onSkip ? (
         <button type="button" disabled={pending} onClick={onSkip} className={`${TEXT_BUTTON} self-center`}>
+          <ButtonIcon label="Not now" />
           Not now
         </button>
       ) : null}

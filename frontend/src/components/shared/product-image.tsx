@@ -33,10 +33,14 @@ type Props = {
   /** Loaded at once and at high priority without a preload, for the hidden twin of a preloaded photo. */
   eager?: boolean;
   className?: string;
+  /** Marks a card's second photo, the one shown on hover, so a tap knows which photo was on show. */
+  second?: boolean;
+  /** A file of this photo already in the browser (a card's), painted under it until its own file is in. */
+  ready?: string;
 };
 
 /** A photo from the API: the real size, the alt text from Mission Control, and the closest ready made file. */
-export function ProductImage({ image, sizes, priority, eager, className }: Props) {
+export function ProductImage({ image, sizes, priority, eager, className, second, ready }: Props) {
   return (
     <Image
       // The loader picks the file; src is only its key. The smallest file, so Next's check that the loader answers to
@@ -53,6 +57,9 @@ export function ProductImage({ image, sizes, priority, eager, className }: Props
       loading={eager ? "eager" : undefined}
       fetchPriority={priority || eager ? "high" : undefined}
       className={className}
+      data-second={second || undefined}
+      // The file comes from Mission Control, so no class can hold it; the photo covers it once its own file is in.
+      style={ready ? { backgroundImage: `url("${ready}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     />
   );
 }

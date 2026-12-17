@@ -32,7 +32,8 @@ export default async function SearchPage({ searchParams }: Props) {
           autoComplete="off"
           className="min-h-12 min-w-0 flex-1 bg-transparent text-lg text-foreground outline-none placeholder:text-muted-foreground"
         />
-        <button type="submit" className="tracking-label inline-flex min-h-11 items-center px-2 text-[0.7rem] uppercase text-foreground transition-[scale] duration-(--duration-fast) active:scale-[0.97]">
+        <button type="submit" className="tracking-label inline-flex min-h-11 items-center gap-1.5 px-2 text-[0.7rem] uppercase text-foreground transition-[scale] duration-(--duration-fast) active:scale-[0.97]">
+          <Search aria-hidden strokeWidth={1.5} className="size-4" />
           Search
         </button>
       </Form>

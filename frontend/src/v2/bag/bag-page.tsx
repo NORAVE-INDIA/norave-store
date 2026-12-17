@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { PromiseRow } from "../home/promise-row";
 import { LABEL, PILL } from "../look";
 import { PinnedAction } from "./pinned-action";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** Read again when the page opens: a bag left open in another tab may have changed. */
 const FRESH_FOR = 5_000;
@@ -79,6 +80,7 @@ export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: bo
             <div className="mt-5">
               <PinnedAction>
                 <Link href="/checkout" className={SOLID_BUTTON}>
+                  <ButtonIcon label="Checkout" />
                   Checkout
                 </Link>
               </PinnedAction>
@@ -104,6 +106,7 @@ function EmptyBag({ signedIn }: { signedIn: boolean }) {
       </Link>
       {signedIn ? (
         <Link href="/account#saved" className={TEXT_BUTTON}>
+          <ButtonIcon label="Your saved pieces" />
           Your saved pieces
         </Link>
       ) : null}
