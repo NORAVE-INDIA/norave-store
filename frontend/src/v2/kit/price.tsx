@@ -13,7 +13,7 @@ type Props = { paise: number; mrp: number | null; onPhoto?: boolean; className?:
 
 /**
  * A price in the new store (Phase 19b kit, first used by the 19d story reel): the ₹ price, the MRP struck through and
- * the percent off in the sale blue. On a photo every part stays light, so it reads on any picture.
+ * the percent off in the sale red. On a photo every part stays light, so it reads on any picture.
  */
 export function Price({ paise, mrp, onPhoto = false, className }: Props) {
   const off = percentOff(paise, mrp);
