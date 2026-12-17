@@ -37,13 +37,13 @@ func (shelfStore) ListCatalogProducts(context.Context, dbq.ListCatalogProductsPa
 	}, nil
 }
 
-func (shelfStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.CatalogPublicVariantsV2, error) {
-	v := func(pid pgtype.UUID, size, colour string, price int64, avail int32) dbq.CatalogPublicVariantsV2 {
-		return dbq.CatalogPublicVariantsV2{ID: uid(99), ProductID: pid, Sku: sp("S"), Size: sp(size), Colour: sp(colour), PricePaise: &price, Available: &avail, LowStockThreshold: ip(1)}
+func (shelfStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.CatalogPublicVariantsV3, error) {
+	v := func(pid pgtype.UUID, size, colour string, price int64, avail int32) dbq.CatalogPublicVariantsV3 {
+		return dbq.CatalogPublicVariantsV3{ID: uid(99), ProductID: pid, Sku: sp("S"), Size: sp(size), Colour: sp(colour), PricePaise: &price, Available: &avail, LowStockThreshold: ip(1)}
 	}
 	sale, mrp := v(chelsea, "UK 8", "Black", 450000, 5), int64(500000)
 	sale.MrpPaise = &mrp
-	return []dbq.CatalogPublicVariantsV2{
+	return []dbq.CatalogPublicVariantsV3{
 		sale, v(chelsea, "UK 9", "Black", 450000, 0),
 		v(cowboy, "UK 9", "Brown", 520000, 3),
 		v(rodeo, "UK 9", "Tan", 390000, 0),

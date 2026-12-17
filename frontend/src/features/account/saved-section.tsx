@@ -10,15 +10,18 @@ import type { SavedPiece } from "@/lib/api/account";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
-import { stockLabel, stockToShow } from "../products/stock-label";
+import { FRAME_WORDS } from "@/lib/frame-words";
+
+import { useNoteWords } from "../products/piece-note";
+import { type NoteWords, stockLabel, stockToShow } from "../products/stock-label";
 import { SaveHeart } from "./save-heart";
 import { useSaved } from "./use-saved";
 
 /** One line on where a saved piece stands today, or nothing when it can be bought now. */
-export function savedLine(p: Pick<SavedPiece, "sell_state" | "stock">): string {
+export function savedLine(p: Pick<SavedPiece, "sell_state" | "stock">, words: NoteWords = FRAME_WORDS): string {
   if (p.sell_state === "notify") return "Next batch opens soon";
   if (p.sell_state === "preorder") return "Pre-order";
-  return stockLabel(stockToShow(p.sell_state, p.stock)) ?? "";
+  return stockLabel(stockToShow(p.sell_state, p.stock), null, words) ?? "";
 }
 
 /**
@@ -48,7 +51,7 @@ export function SavedSection() {
 }
 
 const SavedRow = memo(function SavedRow({ piece }: { piece: SavedPiece }) {
-  const line = savedLine(piece);
+  const line = savedLine(piece, useNoteWords());
   return (
     <li className="flex items-center gap-4 py-4">
       <Link href={`/products/${piece.slug}`} className="flex min-w-0 flex-1 items-center gap-4 underline-offset-4 hover:[&_.name]:underline">

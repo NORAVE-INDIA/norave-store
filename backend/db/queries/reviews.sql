@@ -10,7 +10,7 @@ SELECT ol.id, ol.variant_id, v.product_id, (o.status = 'delivered')::boolean AS 
        (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id)::integer AS photos
 FROM commerce.order_lines ol
 JOIN commerce.orders o ON o.id = ol.order_id
-LEFT JOIN catalog_public.variants_v2 v ON v.id = ol.variant_id
+LEFT JOIN catalog_public.variants_v3 v ON v.id = ol.variant_id
 LEFT JOIN commerce.reviews r ON r.order_line_id = ol.id
 WHERE ol.order_id = sqlc.arg(order_id)::uuid
 ORDER BY ol.id;
@@ -60,7 +60,7 @@ WHERE r.customer_id = sqlc.arg(customer_id)::uuid AND r.product_id = sqlc.arg(pr
 SELECT o.number
 FROM commerce.order_lines ol
 JOIN commerce.orders o ON o.id = ol.order_id
-JOIN catalog_public.variants_v2 v ON v.id = ol.variant_id
+JOIN catalog_public.variants_v3 v ON v.id = ol.variant_id
 WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND v.product_id = sqlc.arg(product_id)::uuid AND o.status = 'delivered'
   AND NOT commerce.line_went_back(ol.id)
 ORDER BY o.created_at DESC

@@ -4,7 +4,7 @@
 SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state, updated_at
 FROM catalog_public.products_v1
 WHERE (name, id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::uuid)
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id)
 ORDER BY name, id
 LIMIT sqlc.arg(page_size)::int;
 
@@ -23,11 +23,11 @@ LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
 LEFT JOIN catalog_public.product_story_v1 st ON st.id = p.id
 LEFT JOIN catalog_public.product_fit_v1 f ON f.id = p.id
 WHERE p.slug = $1
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id);
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id);
 
 -- name: ListCatalogVariants :many
-SELECT id, product_id, sku, size, colour, price_paise, mrp_paise, position, available, low_stock_threshold
-FROM catalog_public.variants_v2
+SELECT id, product_id, sku, size, colour, price_paise, mrp_paise, position, available, low_stock_threshold, offer_ends_at
+FROM catalog_public.variants_v3
 WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
 ORDER BY product_id, position, id;
 
@@ -57,7 +57,7 @@ ORDER BY position, id;
 SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE id = ANY(sqlc.arg(ids)::uuid[])
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id);
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id);
 
 -- name: GetTrendingRail :one
 -- The trending rail's switch, words and style (one row).

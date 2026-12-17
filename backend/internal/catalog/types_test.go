@@ -3,6 +3,7 @@ package catalog
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func p64(n int64) *int64 { return &n }
@@ -77,6 +78,30 @@ func TestStartingPrice(t *testing.T) {
 		price, mrp := startingPrice(c.in)
 		if price != c.wantPrice || (mrp == nil) != (c.wantMRP == nil) || (mrp != nil && *mrp != *c.wantMRP) {
 			t.Errorf("%s: got %d %v, want %d %v", c.name, price, mrp, c.wantPrice, c.wantMRP)
+		}
+	}
+}
+
+func TestOfferEnd(t *testing.T) {
+	soon := time.Date(2026, 12, 24, 18, 30, 0, 0, time.UTC)
+	later := soon.Add(48 * time.Hour)
+	cases := []struct {
+		name string
+		in   []Variant
+		want *time.Time
+	}{
+		{"no offer", []Variant{{PricePaise: 49900, MRPPaise: p64(69900)}}, nil},
+		{"the offer on the price shown", []Variant{{PricePaise: 49900, MRPPaise: p64(69900), OfferEndsAt: &soon}}, &soon},
+		{"a dearer size's offer is not the card's", []Variant{{PricePaise: 80000, MRPPaise: p64(99900), OfferEndsAt: &soon}, {PricePaise: 60000}}, nil},
+		{"the earliest end of the sizes at the price", []Variant{
+			{PricePaise: 60000, MRPPaise: p64(70000), OfferEndsAt: &later}, {PricePaise: 60000, MRPPaise: p64(70000), OfferEndsAt: &soon}}, &soon},
+		{"no deadline when a size at the price is not on sale", []Variant{
+			{PricePaise: 60000, MRPPaise: p64(70000), OfferEndsAt: &soon}, {PricePaise: 60000}}, nil},
+	}
+	for _, c := range cases {
+		got := offerEnd(c.in)
+		if (got == nil) != (c.want == nil) || (got != nil && !got.Equal(*c.want)) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
 }

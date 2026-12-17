@@ -14,7 +14,7 @@ import (
 const countCollectionProducts = `-- name: CountCollectionProducts :many
 SELECT cp.collection_id, count(*)::int AS products
 FROM catalog_public.collection_products_v1 cp
-WHERE EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = cp.product_id)
+WHERE EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = cp.product_id)
 GROUP BY cp.collection_id
 `
 
@@ -148,7 +148,7 @@ SELECT p.id, p.slug, p.name, coalesce(p.sell_state, 'notify')::text AS sell_stat
 FROM catalog_public.collection_products_v1 cp
 JOIN catalog_public.products_v1 p ON p.id = cp.product_id
 WHERE cp.collection_id = $1::uuid
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id)
 ORDER BY cp.position, p.id
 LIMIT 500
 `
@@ -311,7 +311,7 @@ const searchProducts = `-- name: SearchProducts :many
 SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE name ILIKE $1::text ESCAPE '\'
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id)
 ORDER BY (name ILIKE $2::text ESCAPE '\') DESC, name, id
 LIMIT 200
 `

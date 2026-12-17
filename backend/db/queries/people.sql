@@ -5,7 +5,7 @@ SELECT p.id, coalesce(p.sell_state, 'notify')::text AS sell_state,
        coalesce((SELECT b.taking FROM catalog_public.batches_v1 b WHERE b.product_id = p.id), false)::boolean AS taking
 FROM catalog_public.products_v1 p
 WHERE p.slug = sqlc.arg(slug)::text
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id);
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id);
 
 -- name: FindJoinableCollection :one
 -- A live collection and whether its own list is open: it is open while no product in it that has something to buy
@@ -17,7 +17,7 @@ SELECT c.id,
            JOIN catalog_public.products_v1 p ON p.id = cp.product_id
            WHERE cp.collection_id = c.id
              AND p.sell_state IN ('preorder', 'ready')
-             AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id)
+             AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id)
        ) AS open
 FROM catalog_public.collections_v1 c
 WHERE c.slug = sqlc.arg(slug)::text;

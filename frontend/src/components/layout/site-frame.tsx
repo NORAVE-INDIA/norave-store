@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Analytics } from "@/components/analytics/analytics";
 import { BagDrawer } from "@/features/bag/bag-drawer";
 import { BagProvider } from "@/features/bag/bag-provider";
+import { NoteWordsProvider } from "@/features/products/piece-note";
 import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
@@ -66,7 +67,10 @@ export function SiteFrame({
       {v2 ? <V2Header site={site} signInOn={signInOn} /> : <SiteHeader site={site} signInOn={signInOn} />}
       {/* data-store: the mark v2CSS waits for, so the new colours reach only the new store's pages. */}
       <main id="main" data-store={v2 ? "v2" : undefined} className="flex flex-1 flex-col">
-        {children}
+        {/* The words on each piece's note, as Mission Control wrote them (store issue #2). */}
+        <NoteWordsProvider words={{ stock_low: site.frame.stock_low, stock_left: site.frame.stock_left, offer_ends: site.frame.offer_ends }}>
+          {children}
+        </NoteWordsProvider>
       </main>
       <FooterForPage checkout={<CheckoutFooter note={site.footer.note} />}>
         {v2 ? <V2Footer site={site} /> : <SiteFooter site={site} />}

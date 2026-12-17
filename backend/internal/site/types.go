@@ -81,6 +81,11 @@ type Frame struct {
 	Delivery4         string `json:"delivery_4"`
 	DeliveryRead      string `json:"delivery_read"`
 	CodeArrived       string `json:"code_arrived"`
+	// The note on a piece, read by both stores (store issue #2): few left, how many left ({count}) and when a dated
+	// sale ends ({date}).
+	StockLow  string `json:"stock_low"`
+	StockLeft string `json:"stock_left"`
+	OfferEnds string `json:"offer_ends"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines

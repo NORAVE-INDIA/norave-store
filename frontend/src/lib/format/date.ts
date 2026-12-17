@@ -45,3 +45,17 @@ export function formatWeekday(iso: string): string {
   if (Number.isNaN(t)) return "";
   return WEEKDAY_IST.format(t).replace(",", "");
 }
+
+const OFFER_DAY_IST = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const HOUR_MINUTE_IST = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" });
+
+/**
+ * When an offer ends, in IST: 24 Dec, 6:00 PM. An offer that ends at midnight reads as its last whole day, 24 Dec,
+ * since that is the day a shopper can still buy at its price. Empty when not a time.
+ */
+export function formatOfferEnd(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  if (HOUR_MINUTE_IST.format(t) === "00:00") return OFFER_DAY_IST.format(t - 1).replace("Sept", "Sep");
+  return `${OFFER_DAY_IST.format(t).replace("Sept", "Sep")}, ${TIME_IST.format(t).replace(/\s?(am|pm)$/i, (m) => ` ${m.trim().toUpperCase()}`)}`;
+}

@@ -195,6 +195,20 @@ CREATE TABLE catalog_public.variants_v2 (
   low_stock_threshold integer
 );
 
+CREATE TABLE catalog_public.variants_v3 (
+  id uuid,
+  product_id uuid,
+  sku text,
+  size text,
+  colour text,
+  price_paise bigint,
+  mrp_paise bigint,
+  position integer,
+  available integer,
+  low_stock_threshold integer,
+  offer_ends_at timestamp with time zone
+);
+
 CREATE TABLE content_public.delivery_v1 (
   version integer,
   ready_min_days integer,

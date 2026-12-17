@@ -55,13 +55,13 @@ func (fakeStore) GetCatalogProductBySlug(_ context.Context, slug *string) (dbq.G
 	return dbq.GetCatalogProductBySlugRow{}, pgx.ErrNoRows
 }
 
-func (fakeStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.CatalogPublicVariantsV2, error) {
-	v := func(pid pgtype.UUID, avail int32, price int64) dbq.CatalogPublicVariantsV2 {
+func (fakeStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.CatalogPublicVariantsV3, error) {
+	v := func(pid pgtype.UUID, avail int32, price int64) dbq.CatalogPublicVariantsV3 {
 		p := price
 		m := price + 10000
-		return dbq.CatalogPublicVariantsV2{ID: uid(9), ProductID: pid, Sku: sp("S"), Size: sp("M"), PricePaise: &p, MrpPaise: &m, Available: &avail, LowStockThreshold: ip(3)}
+		return dbq.CatalogPublicVariantsV3{ID: uid(9), ProductID: pid, Sku: sp("S"), Size: sp("M"), PricePaise: &p, MrpPaise: &m, Available: &avail, LowStockThreshold: ip(3)}
 	}
-	return []dbq.CatalogPublicVariantsV2{v(uid(1), 2, 50000), v(uid(2), 40, 60000), v(uid(3), 0, 70000)}, nil
+	return []dbq.CatalogPublicVariantsV3{v(uid(1), 2, 50000), v(uid(2), 40, 60000), v(uid(3), 0, 70000)}, nil
 }
 
 func (fakeStore) ListCatalogImages(context.Context, []pgtype.UUID) ([]dbq.ListCatalogImagesRow, error) {
