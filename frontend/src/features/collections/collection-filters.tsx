@@ -1,13 +1,21 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
+import { animate, AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { type CollectionQuery, filterCount, type Sort, SORT_OPTIONS, toggle } from "@/lib/api/collection-query";
+import type { CollectionPage } from "@/lib/api/collections";
+import type { SellState } from "@/lib/api/products";
+import { RISE } from "@/features/products/product-card";
+import { duration, ease, springPop } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-/** Every size and colour in the collection, as the store API lists them. */
-export type Facets = { sizes: string[]; colours: string[] };
+import { PriceRange } from "./price-range";
+
+/** What the whole list holds (sizes, colours, price span, sell states, discount steps), as the store API lists it. */
+export type Facets = Pick<CollectionPage, "sizes" | "colours" | "price_min_paise" | "price_max_paise" | "states" | "discounts">;
 
 type PanelProps = {
   facets: Facets;
@@ -58,38 +66,154 @@ export const TODAY_PANEL: PanelDress = {
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-/** The filters, the same in the desktop column and the phone sheet. Each tap changes the page address at once. */
+/** The words for each sell state in the Availability section. */
+const STATE_WORDS: Record<SellState, string> = { ready: "Ready to ship", preorder: "Pre-order", notify: "Coming soon" };
+/** Sizes shown before "Show all", so a long list of sizes never fills the column. */
+const SIZES_SHOWN = 8;
+
+/**
+ * The filters, the same in the desktop column and the phone sheet: each kind in its own section that folds open, closed
+ * until the shopper opens it or has a pick in it. Each tap changes the page address at once; the price slider when let go.
+ */
 export function FilterPanel({ facets, query, onChange, onClear, showInStock = true, dress = TODAY_PANEL, sort, picked = filterCount(query) }: PanelProps) {
+  const states = facets.states.length > 1 ? facets.states : [];
+  const pickedStates = query.states.length + (query.available ? 1 : 0);
+  const priced = query.minPrice !== null || query.maxPrice !== null;
   return (
-    <div className="flex flex-col gap-9">
-      {sort ? <SortChips dress={dress} value={sort.value} onChange={sort.onChange} /> : null}
-      {facets.sizes.length > 0 ? (
-        <Chips dress={dress} legend="Size" values={facets.sizes} picked={query.sizes} onToggle={(v) => onChange({ ...query, sizes: toggle(query.sizes, v) })} />
-      ) : null}
-      {facets.colours.length > 0 ? (
-        <Chips dress={dress} legend="Colour" values={facets.colours} picked={query.colours} onToggle={(v) => onChange({ ...query, colours: toggle(query.colours, v) })} />
-      ) : null}
-      {showInStock ? <InStock box={dress.box} on={query.available} onToggle={() => onChange({ ...query, available: !query.available })} /> : null}
-      {picked > 0 ? (
+    <LazyMotion features={domAnimation}>
+      <div className="flex flex-col">
+        {sort ? <SortChips dress={dress} value={sort.value} onChange={sort.onChange} /> : null}
+        {facets.price_max_paise > facets.price_min_paise ? (
+          <Section dress={dress} title="Price" picked={priced ? 1 : 0}>
+            <PriceRange
+              key={`${query.minPrice}-${query.maxPrice}`}
+              minPaise={facets.price_min_paise}
+              maxPaise={facets.price_max_paise}
+              minPrice={query.minPrice}
+              maxPrice={query.maxPrice}
+              onCommit={(minPrice, maxPrice) => onChange({ ...query, minPrice, maxPrice })}
+            />
+          </Section>
+        ) : null}
+        {states.length > 0 || showInStock ? (
+          <Section dress={dress} title="Availability" picked={pickedStates}>
+            <div className="flex flex-col">
+              {states.map((st) => (
+                <Tick key={st} box={dress.box} on={query.states.includes(st)} onToggle={() => onChange({ ...query, states: toggle(query.states, st) as SellState[] })}>
+                  {STATE_WORDS[st]}
+                </Tick>
+              ))}
+              {showInStock ? (
+                <Tick box={dress.box} on={query.available} onToggle={() => onChange({ ...query, available: !query.available })}>
+                  In stock only
+                </Tick>
+              ) : null}
+            </div>
+          </Section>
+        ) : null}
+        {facets.discounts.length > 0 ? (
+          <Section dress={dress} title="Discount" picked={query.discount > 0 || query.offers ? 1 : 0}>
+            {/* One choice at most, and tapping it again lets it go, so nothing reads as picked while every piece shows. */}
+            <div role="group" aria-label="Discount" className="flex flex-col">
+              <Tick box={cn(dress.box, "rounded-full")} round on={query.offers && query.discount === 0} onToggle={() => onChange({ ...query, offers: !(query.offers && query.discount === 0), discount: 0 })}>
+                Any deal
+              </Tick>
+              {facets.discounts.map((d) => (
+                <Tick key={d} box={cn(dress.box, "rounded-full")} round on={query.discount === d} onToggle={() => onChange({ ...query, discount: query.discount === d ? 0 : d })}>
+                  {d}% off or more
+                </Tick>
+              ))}
+            </div>
+          </Section>
+        ) : null}
+        {facets.sizes.length > 0 ? (
+          <Section dress={dress} title="Size" picked={query.sizes.length}>
+            <Chips dress={dress} legend="Size" values={facets.sizes} picked={query.sizes} onToggle={(v) => onChange({ ...query, sizes: toggle(query.sizes, v) })} />
+          </Section>
+        ) : null}
+        {facets.colours.length > 0 ? (
+          <Section dress={dress} title="Colour" picked={query.colours.length}>
+            <Chips dress={dress} legend="Colour" values={facets.colours} picked={query.colours} onToggle={(v) => onChange({ ...query, colours: toggle(query.colours, v) })} />
+          </Section>
+        ) : null}
+        <AnimatePresence initial={false}>
+          {picked > 0 ? (
+            <m.button
+              key="clear"
+              type="button"
+              onClick={onClear}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: duration.fast, ease }}
+              className={cn(
+                "tracking-label mt-5 inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
+                FOCUS,
+              )}
+            >
+              Clear all
+            </m.button>
+          ) : null}
+        </AnimatePresence>
+      </div>
+    </LazyMotion>
+  );
+}
+
+type SectionProps = { dress: PanelDress; title: string; picked: number; children: React.ReactNode };
+
+/** One kind of filter under a hairline: its name and how many are on, and the choices folding open below. */
+function Section({ dress, title, picked, children }: SectionProps) {
+  // Open from the start only when the shopper already has a pick in it (a shared link, or after a Back).
+  const [open, setOpen] = useState(picked > 0);
+  const still = useReducedMotion() ?? false;
+  const id = useId();
+  return (
+    <section className="border-b border-border">
+      <h3>
         <button
           type="button"
-          onClick={onClear}
-          className={cn(
-            "tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
-            FOCUS,
-          )}
+          aria-expanded={open}
+          aria-controls={id}
+          aria-label={picked > 0 ? `${title}, ${picked} on` : undefined}
+          onClick={() => setOpen((o) => !o)}
+          className={cn("flex min-h-13 w-full items-center justify-between gap-3 py-3 text-left", FOCUS)}
         >
-          Clear all
+          <span className={cn(dress.legend, "mb-0")}>
+            {title}
+            {picked > 0 ? (
+              <m.span key={picked} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.fast, ease }} className="inline-block text-foreground tabular-nums">
+                &nbsp;({picked})
+              </m.span>
+            ) : null}
+          </span>
+          <ChevronDown aria-hidden strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-base) motion-reduce:transition-none", open && "rotate-180")} />
         </button>
-      ) : null}
-    </div>
+      </h3>
+      <AnimatePresence initial={false}>
+        {open ? (
+          <m.div
+            key="choices"
+            id={id}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: still ? 0 : duration.menu, ease }}
+            className="overflow-hidden"
+          >
+            {/* Room on every side for the focus rings, which the fold would otherwise cut. */}
+            <div className="px-1 pt-1 pb-5">{children}</div>
+          </m.div>
+        ) : null}
+      </AnimatePresence>
+    </section>
   );
 }
 
 /** The order as one pick of chips, for the sheet that holds the sort too. */
 function SortChips({ dress, value, onChange }: { dress: PanelDress; value: Sort; onChange: (sort: Sort) => void }) {
   return (
-    <div role="radiogroup" aria-labelledby="sort-chips-legend">
+    <div role="radiogroup" aria-labelledby="sort-chips-legend" className="pb-6">
       <p id="sort-chips-legend" className={dress.legend}>
         Sort by
       </p>
@@ -113,12 +237,36 @@ function SortChips({ dress, value, onChange }: { dress: PanelDress; value: Sort;
 
 type ChipsProps = { dress: PanelDress; legend: string; values: string[]; picked: string[]; onToggle: (value: string) => void };
 
+/** The chips of one kind; past eight, the rest wait behind "Show all", unless one of them is picked. */
 function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
+  const [all, setAll] = useState(() => values.slice(SIZES_SHOWN).some((v) => picked.includes(v)));
+  const shown = all ? values : values.slice(0, SIZES_SHOWN);
+  const box = useRef<HTMLDivElement>(null);
+  const from = useRef(0);
+  const still = useReducedMotion() ?? false;
+  useLayoutEffect(() => {
+    const el = box.current;
+    const was = from.current;
+    from.current = 0;
+    if (!el || !was || still) return;
+    const to = el.offsetHeight;
+    // Held at the old height before the first paint, so it never flashes at the new one.
+    el.style.overflow = "hidden";
+    el.style.height = `${was}px`;
+    animate(el, { height: [was, to] }, { duration: duration.base, ease }).then(() => {
+      el.style.height = "";
+      el.style.overflow = "";
+    });
+  }, [all, still]);
+  const flip = () => {
+    from.current = box.current?.offsetHeight ?? 0;
+    setAll((a) => !a);
+  };
   return (
-    <fieldset>
-      <legend className={dress.legend}>{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {values.map((value) => {
+    <div className="flex flex-col items-start gap-3">
+      {/* Room around the chips for their focus rings while the box is held to its height. */}
+      <div ref={box} role="group" aria-label={legend} className="-m-1 flex flex-wrap gap-2 p-1">
+        {shown.map((value, i) => {
           const on = picked.includes(value);
           return (
             <button
@@ -131,6 +279,8 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
                 "transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none",
                 FOCUS,
                 on ? dress.chipOn : dress.chipOff,
+                // The chips behind Show all rise in when they appear.
+                i >= SIZES_SHOWN && RISE,
               )}
             >
               {value}
@@ -138,24 +288,56 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
           );
         })}
       </div>
-    </fieldset>
+      {values.length > SIZES_SHOWN ? (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={flip}
+          className={cn("inline-flex min-h-11 items-center text-sm text-foreground underline underline-offset-4", FOCUS)}
+        >
+          {all ? "Show fewer" : `Show all ${values.length}`}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
-function InStock({ box, on, onToggle }: { box: string; on: boolean; onToggle: () => void }) {
+type TickProps = { box: string; on: boolean; onToggle: () => void; round?: boolean; children: React.ReactNode };
+
+/** One row with a tick box (or a round mark, for one choice that a second tap lets go) and its words. */
+function Tick({ box, on, onToggle, round = false, children }: TickProps) {
+  const still = useReducedMotion() ?? false;
   return (
-    <button type="button" role="checkbox" aria-checked={on} onClick={onToggle} className={cn("group inline-flex min-h-11 items-center gap-3 self-start text-sm text-foreground", FOCUS)}>
+    <button
+      type="button"
+      {...(round ? { "aria-pressed": on } : { role: "checkbox", "aria-checked": on })}
+      onClick={onToggle}
+      className={cn("group inline-flex min-h-11 items-center gap-3 self-start text-sm text-foreground", FOCUS)}
+    >
       <span
         aria-hidden
         className={cn(
           box,
-          "inline-flex items-center justify-center transition-colors duration-(--duration-fast)",
+          "inline-flex shrink-0 items-center justify-center transition-colors duration-(--duration-fast)",
           on ? "border-foreground bg-foreground text-background" : "border-border-strong group-hover:border-foreground",
         )}
       >
-        {on ? <Check className="size-3.5" strokeWidth={2} /> : null}
+        <AnimatePresence initial={false}>
+          {on ? (
+            <m.span
+              key="mark"
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.4, opacity: 0 }}
+              transition={still ? { duration: 0 } : springPop}
+              className="inline-flex"
+            >
+              {round ? <span className="size-2 rounded-full bg-background" /> : <Check className="size-3.5" strokeWidth={2} />}
+            </m.span>
+          ) : null}
+        </AnimatePresence>
       </span>
-      In stock only
+      {children}
     </button>
   );
 }
@@ -186,7 +368,11 @@ export function FilterSheet({ open, onOpenChange, total, pending, returnFocus, .
         </div>
         <div className="shrink-0 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <SheetClose className={dress.sheetButton}>
-            {pending ? "Updating" : `Show ${total} ${total === 1 ? "piece" : "pieces"}`}
+            <LazyMotion features={domAnimation}>
+              <m.span key={pending ? "updating" : total} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.fast, ease }} className="inline-block">
+                {pending ? "Updating" : `Show ${total} ${total === 1 ? "piece" : "pieces"}`}
+              </m.span>
+            </LazyMotion>
           </SheetClose>
         </div>
       </SheetContent>
