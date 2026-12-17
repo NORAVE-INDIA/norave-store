@@ -232,7 +232,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
             if (e.pointerType === "mouse" && pointer.current.id < 0 && !state.current.layout.carousel) choose(null);
           }}
           className={cn(
-            "relative h-[clamp(30rem,68vw,52rem)] w-full cursor-pointer touch-pan-y select-none outline-none",
+            "relative h-[clamp(30rem,68vw,52rem)] w-full md:h-[clamp(22rem,40vw,50rem)] cursor-pointer touch-pan-y select-none outline-none",
             "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground",
           )}
         >
@@ -246,16 +246,16 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
       {carousel && count > 1 ? (
         <RailDots names={items.map((it) => it.name)} current={active ?? centre} onPick={(i) => { stop(); choose(i); }} dress={dress} className="mt-2" />
       ) : null}
-      <div id="trending-caption" aria-live="polite" className="mt-4 flex min-h-12 flex-col items-center gap-1 text-center">
+      {/* Read aloud only: each board carries its name and tag its price, so nothing waits below the rail, out of sight
+          while a phone swipes (owner, 17 Dec 2026). */}
+      <div id="trending-caption" aria-live="polite" className="sr-only">
         {current ? (
           <>
-            <p className="text-sm text-foreground">{current.name}</p>
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {formatPrice(current.price_paise)} · {active! + 1} of {count}
-            </p>
+            <p>{current.name}</p>
+            <p>{formatPrice(current.price_paise)}</p>
           </>
         ) : show3D ? (
-          <p className="text-sm text-muted-foreground">Point at a piece to turn it, then open it to see it closer.</p>
+          <p>Point at a piece to turn it, then open it to see it closer.</p>
         ) : null}
       </div>
       {/* Every piece as a plain link too, for screen readers and anyone without the 3D view. */}

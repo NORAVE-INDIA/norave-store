@@ -28,6 +28,32 @@ export function priceTag(text: string, paper: string, ink: string): CanvasTextur
   return tex;
 }
 
+/**
+ * The piece's name stamped into the board's foot: spaced capitals in the display face, like the wordmark, shrunk to
+ * fit a long name. Drawn on clear ground, so the leather shows around the letters.
+ */
+export function nameStamp(text: string, ink: string): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 144;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = ink;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const words = text.toUpperCase();
+  let size = 64;
+  for (; size > 28; size -= 2) {
+    ctx.font = `500 ${size}px ${displayFontFamily()}`;
+    ctx.letterSpacing = `${Math.round(size * 0.18)}px`;
+    if (ctx.measureText(words).width <= 960) break;
+  }
+  ctx.fillText(words, 512, 76, 960); // A name too long even at the smallest size is narrowed rather than cut off.
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 /** A clothing rail 3D model's address through the store's own media route, for the same reason as photos. */
 export function modelURL(url: string | null | undefined): string | null {
   if (!url) return null;
