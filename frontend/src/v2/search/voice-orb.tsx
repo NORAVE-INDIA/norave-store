@@ -15,8 +15,8 @@ const FALL = 0.08;
 
 /**
  * The Siri orb in the mic's place while it listens (owner, 11 Dec 2026), moving like a HomePod mini's light: it turns
- * slowly while quiet, and as the shopper speaks it grows and spins faster, louder for louder; while the words are
- * found it keeps a quick turn. Read from the mic every frame and written straight to the orb, so a voice never
+ * slowly while quiet, and as the shopper speaks it grows, louder for larger, turning only a little quicker; while the
+ * words are found it keeps an easy turn. Read from the mic every frame and written straight to the orb, so a voice never
  * re-renders the page. With reduced motion it stands still.
  */
 export function VoiceOrb({ phase, ear, layoutId }: { phase: VoicePhase; ear: AnalyserNode | null; layoutId?: string }) {
@@ -35,7 +35,8 @@ export function VoiceOrb({ phase, ear, layoutId }: { phase: VoicePhase; ear: Ana
       want = loudness(bins.current);
     }
     loud.current += (want - loud.current) * (want > loud.current ? RISE : FALL);
-    pace.current = phase === "hearing" ? 5 : 1 + 9 * loud.current;
+    // The voice shows in the size; the turn stays slow, so the orb never spins like a wheel (owner, 17 Dec 2026).
+    pace.current = phase === "hearing" ? 2 : 1 + 1.5 * loud.current;
     grow.current.style.transform = `scale(${0.82 + 0.4 * loud.current})`;
   });
 
