@@ -375,6 +375,17 @@
         ],
         "createdAt": "2026-12-10T19:08:49.893Z",
         "reason": "Owner asked (11 Dec 2026) for a 21st.dev search loading animation; this is the animated shimmer on the loading line (Kokonut AI Text Loading), not static gradient text"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/features/account/sign-in-body.tsx",
+          "src/components/shared/solid-button.ts",
+          "src/features/orders/order-help.tsx"
+        ],
+        "createdAt": "2026-12-17T17:00:00.000Z",
+        "reason": "intentional: a thin ink rule on the old store (sign in notice, the NOTE style, the team's reply on order help), and v2 already drops it for a soft panel with v2:border-l-0"
       }
     ]
   }

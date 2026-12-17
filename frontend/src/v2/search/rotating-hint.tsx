@@ -8,25 +8,24 @@ import { cn } from "@/lib/utils";
 import { ease } from "../motion";
 
 /**
- * The empty search field's lines (owner, 17 Dec 2026): the house speaking, never a list of things or a question. Each
- * fits the field on a 360 wide phone, the narrowest the store is made for.
+ * The empty search field's lines (owner, 17 Dec 2026): the house of NORAVÉ welcoming the shopper and showing how to ask,
+ * by voice, by name or by mood, never plain words. Each fits the field on a 360 wide phone, the narrowest the store is
+ * made for. The first one is the welcome, and the one held still for less motion.
  */
 export const HINTS = [
-  "Leather with a memory",
-  "Begin with a mood",
-  "Made to be kept",
-  "Describe the night ahead",
-  "The finest hides await",
-  "For quiet entrances",
-  "From saddle to city",
-  "Brims shaped by hand",
-  "Every stitch, a story",
-  "Heritage, cut anew",
+  "NORAVÉ welcomes you",
   "Speak, the house listens",
-  "For the long way home",
-  "The piece that finds you",
-  "Couture for the frontier",
-  "Crafted for the horizon",
+  "Ask NORAVÉ anything",
+  "Describe your evening",
+  "A boot, a brim, a belt",
+  "Name a leather or a mood",
+  "Tap the mic and speak",
+  "NORAVÉ awaits you",
+  "Say it as you dream it",
+  "The house will find it",
+  "NORAVÉ is listening",
+  "Begin with a feeling",
+  "At your service, always",
 ];
 const EVERY_MS = 2800;
 
@@ -59,7 +58,8 @@ export function RotatingHint({ className }: { className?: string }) {
       <AnimatePresence initial={false}>
         <motion.span key={at} variants={LINE} initial="hidden" animate="shown" exit="gone" className="absolute inset-0 flex items-center whitespace-pre">
           {HINTS[at].split(" ").map((word, i) => (
-            <motion.span key={i} variants={WORD} className="inline-block will-change-[transform,filter]">
+            // The house's name in its own serif capitals, as the wordmark writes it.
+            <motion.span key={i} variants={WORD} className={cn("inline-block", word === "NORAVÉ" && "font-display tracking-[0.12em]")}>
               {i > 0 ? ` ${word}` : word}
             </motion.span>
           ))}

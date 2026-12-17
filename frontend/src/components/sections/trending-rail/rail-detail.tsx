@@ -19,7 +19,7 @@ import { duration, ease } from "@/v2/motion";
 // The piece's story and purchase block (with the Markdown they need) load when a piece is opened, never with the page.
 const QuickPiece = dynamic(() => import("@/v2/kit/quick-piece").then((m) => m.QuickPiece), { loading: () => <QuickPieceSkeleton /> });
 
-type Props = { item: TrendingItem | null; index: number; total: number; side: "right" | "bottom"; onClose: () => void;
+type Props = { item: TrendingItem | null; side: "right" | "bottom"; onClose: () => void;
   /** Where focus goes back to when the piece is put back: the rail. */
   returnFocus: React.RefObject<HTMLElement | null> };
 
@@ -36,7 +36,7 @@ const STILL = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { durat
  * sheet is a rounded card with round controls, and it opens with motion (a plain
  * fade for a shopper who asks for less motion); today's store keeps it still.
  */
-export function RailDetail({ item, index, total, side, onClose, returnFocus }: Props) {
+export function RailDetail({ item, side, onClose, returnFocus }: Props) {
   const saving = item ? formatSaving(item.price_paise, item.mrp_paise) : null;
   const label = item ? stockLabel(stockToShow(item.sell_state, item.stock)) : null;
   const reduce = useReducedMotion();
@@ -115,9 +115,6 @@ export function RailDetail({ item, index, total, side, onClose, returnFocus }: P
               ) : null}
             </div>
             <motion.div variants={moving ? WORDS : undefined} className="flex flex-col gap-4 px-6 pt-6 pb-8 v2:md:px-8">
-              <motion.p variants={line} className={`tracking-label text-[0.65rem] tabular-nums uppercase text-muted-foreground ${V2_LABEL}`}>
-                {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
-              </motion.p>
               <motion.div variants={line}>
                 <SheetTitle className="font-display text-3xl leading-tight text-balance text-ink">{item.name}</SheetTitle>
               </motion.div>

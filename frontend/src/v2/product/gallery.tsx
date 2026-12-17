@@ -51,14 +51,16 @@ function ShareButton({ name }: { name: string }) {
 export function V2Gallery({ images, name, slug, start = 0 }: { images: ProductImage[]; name: string; slug: string; start?: number }) {
   // Come from a card, the photo flies over the heart and Share: they fade in as it lands, never pop. With reduced
   // motion the photo does not fly, so they are simply there.
-  const landed = useLanded(slug);
+  const from = useLanded(slug);
   const still = useReducedMotion() ?? false;
-  const flew = landed && images.length > 0 && !still;
+  const flew = from !== null && images.length > 0 && !still;
   return (
     <ProductGallery
       images={images}
       name={name}
-      start={start}
+      // Grown from a card, it opens on the photo the card showed, with the card's file under it until its own is in.
+      start={from !== null && from.photo < images.length ? from.photo : start}
+      ready={from?.src || undefined}
       photo="rounded-card bg-surface"
       slide="w-full"
       dots

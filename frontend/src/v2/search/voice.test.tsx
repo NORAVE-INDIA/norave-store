@@ -55,6 +55,15 @@ function Harness({ onDone, words = "" }: { onDone: (t: string) => void; words?: 
     <>
       <input ref={field} aria-label="Search the store" placeholder={voice.hint} value={text} readOnly />
       <MicButton voice={voice} />
+      <button
+        type="button"
+        onClick={() => {
+          voice.cancel();
+          setText("");
+        }}
+      >
+        Clear
+      </button>
     </>
   );
 }
@@ -216,6 +225,75 @@ describe("search by voice, recorded and heard by the store", () => {
     expect(recorders).toHaveLength(1);
   });
 
+  it("cleared while the browser listens: the mic stops and the words heard never come back", async () => {
+    // A browser that cannot record listens by itself, filling the field as words come.
+    vi.stubGlobal("MediaRecorder", undefined);
+    let heard: ((e: { results: unknown }) => void) | null = null;
+    let ended: (() => void) | null = null;
+    const aborted = vi.fn();
+    Object.assign(window, {
+      webkitSpeechRecognition: class {
+        set onresult(f: typeof heard) {
+          heard = f;
+        }
+        set onend(f: typeof ended) {
+          ended = f;
+        }
+        start() {}
+        stop() {}
+        abort() {
+          aborted();
+        }
+      },
+    });
+    const onDone = await start();
+    const say = (words: string) => act(() => heard?.({ results: { length: 1, 0: { isFinal: false, 0: { transcript: words } } } }));
+    say("hello how are you");
+    expect(field()).toHaveValue("hello how are you");
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(aborted).toHaveBeenCalled();
+    // The browser may still hand over a last result, and then end.
+    say("hello how are you");
+    act(() => ended?.());
+    tick(3000);
+    expect(field()).toHaveValue("");
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Search by voice" })).toBeInTheDocument();
+  });
+
+  it("cleared while the browser asks to allow the mic: once allowed, it does not record", async () => {
+    type Stream = { getTracks: () => { stop: typeof stopped }[] };
+    let allow: (s: Stream) => void = () => undefined;
+    getUserMedia.mockImplementationOnce(() => new Promise<Stream>((r) => (allow = r)));
+    await start();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await act(async () => allow({ getTracks: () => [{ stop: stopped }] }));
+    expect(stopped).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Search by voice" })).toBeInTheDocument();
+    tick(3000);
+    expect(posts).toHaveLength(0);
+  });
+
+  it("cleared while recording or while the store reads the words: nothing is searched", async () => {
+    const onDone = await start();
+    tick(600);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await act(async () => {});
+    expect(stopped).toHaveBeenCalled();
+    expect(posts).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Search by voice" })).toBeInTheDocument();
+    // Again, this time cleared once the recording is on its way to the store.
+    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+    await act(async () => {});
+    tick(600);
+    fireEvent.click(screen.getByRole("button", { name: "Stop listening" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await act(async () => {});
+    expect(onDone).not.toHaveBeenCalled();
+    expect(field()).toHaveValue("");
+    expect(field()).toHaveAttribute("placeholder", "");
+  });
+
   it("Groq down a moment: asks to try again, and the next tap records again", async () => {
     answer = { status: 503, body: { error: { code: "UNAVAILABLE", message: "no" } } };
     await start();
@@ -236,7 +314,7 @@ describe("how loud the voice is", () => {
 });
 
 describe("the orb over the search button", () => {
-  const voiceIn = (phase: VoicePhase): Voice => ({ phase, hint: "", ear: null, toggle: vi.fn() });
+  const voiceIn = (phase: VoicePhase): Voice => ({ phase, hint: "", ear: null, toggle: vi.fn(), cancel: vi.fn() });
   const End = ({ voice }: { voice: Voice }) => (
     <VoiceEnd voice={voice}>
       <button type="submit" aria-label="Search" />

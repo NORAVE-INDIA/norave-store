@@ -83,7 +83,11 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
             ref={input}
             type="search"
             value={text}
-            onChange={(e) => onText(e.target.value)}
+            onChange={(e) => {
+              // Typing takes over from the mic, so its words never land on top of what is typed.
+              if (listening) voice.cancel();
+              onText(e.target.value);
+            }}
             aria-label={placeholder}
             placeholder={voice.hint}
             enterKeyHint="search"
@@ -102,6 +106,8 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
             type="button"
             aria-label="Clear the search"
             onClick={() => {
+              // A mic still listening would put its words back, so it stops and forgets them.
+              voice.cancel();
               onText("");
               input.current?.focus();
             }}
