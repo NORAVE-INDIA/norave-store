@@ -120,15 +120,15 @@ func (richStore) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.Lis
 	}, nil
 }
 
-func (richStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.CatalogPublicVariantsV2, error) {
-	v := func(pid pgtype.UUID, size, colour string, price int64, avail int32) dbq.CatalogPublicVariantsV2 {
-		return dbq.CatalogPublicVariantsV2{ID: uid(99), ProductID: pid, Sku: sp("S"), Size: sp(size), Colour: sp(colour), PricePaise: &price, Available: &avail, LowStockThreshold: ip(1)}
+func (richStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.CatalogPublicVariantsV3, error) {
+	v := func(pid pgtype.UUID, size, colour string, price int64, avail int32) dbq.CatalogPublicVariantsV3 {
+		return dbq.CatalogPublicVariantsV3{ID: uid(99), ProductID: pid, Sku: sp("S"), Size: sp(size), Colour: sp(colour), PricePaise: &price, Available: &avail, LowStockThreshold: ip(1)}
 	}
 	// Charlie is on sale (MRP above its price); Alpha's MRP equals its price, which is no offer.
 	alpha, charlie := v(uid(12), "36", "black", 20000, 0), v(uid(13), "30", "tan", 20000, 5)
 	same, higher := int64(20000), int64(25000)
 	alpha.MrpPaise, charlie.MrpPaise = &same, &higher
-	return []dbq.CatalogPublicVariantsV2{
+	return []dbq.CatalogPublicVariantsV3{
 		v(uid(11), "32", "black", 30000, 5), v(uid(11), "34", "tan", 30000, 0),
 		alpha,
 		charlie,

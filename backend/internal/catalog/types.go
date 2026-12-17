@@ -63,6 +63,8 @@ type Card struct {
 	Stock      string `json:"stock"`
 	// SellState is notify (Notify me, not open yet), preorder or ready (ready to ship).
 	SellState string `json:"sell_state"`
+	// OfferEndsAt is when the sale on the price shown ends, null when no dated sale runs (store issue #2).
+	OfferEndsAt *time.Time `json:"offer_ends_at"`
 	// UpdatedAt is when the product last changed, for the sitemap; only the product list sends it.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
@@ -78,6 +80,8 @@ type Variant struct {
 	Stock      string  `json:"stock"`
 	// Left is the remaining count, shown only when stock is low.
 	Left *int `json:"left"`
+	// OfferEndsAt is when this size's sale ends, null when no dated sale runs on it.
+	OfferEndsAt *time.Time `json:"offer_ends_at"`
 }
 
 // Piece is a product tagged in a look, with its price and where its pin sits on the photo: X across (0 left, 1 right)
@@ -124,7 +128,9 @@ type Product struct {
 	Variants    []Variant       `json:"variants"`
 	PricePaise  int64           `json:"price_paise"`
 	MRPPaise    *int64          `json:"mrp_paise"`
-	Stock       string          `json:"stock"`
+	// OfferEndsAt is when the sale on the starting price ends, null when no dated sale runs.
+	OfferEndsAt *time.Time `json:"offer_ends_at"`
+	Stock       string     `json:"stock"`
 	// SellState is notify (Notify me, not open yet), preorder or ready (ready to ship).
 	SellState string `json:"sell_state"`
 	// Batch is the latest batch that has opened (S8c), or null. The live count comes from GET .../batch.
@@ -222,6 +228,22 @@ func startingPrice(variants []Variant) (price int64, mrp *int64) {
 		}
 	}
 	return price, mrp
+}
+
+// offerEnd is when the sale on the starting price ends: the earliest end among the sizes at that price, so the
+// line never promises the offer longer than any of them keeps it. Nil when none of them is on a dated sale.
+func offerEnd(variants []Variant) *time.Time {
+	if len(variants) == 0 {
+		return nil
+	}
+	price, _ := startingPrice(variants)
+	var end *time.Time
+	for _, v := range variants {
+		if v.PricePaise == price && v.OfferEndsAt != nil && (end == nil || v.OfferEndsAt.Before(*end)) {
+			end = v.OfferEndsAt
+		}
+	}
+	return end
 }
 
 // publishedSize mirrors one entry of the product_images_v1.variants list.

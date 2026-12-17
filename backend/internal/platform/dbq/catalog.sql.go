@@ -23,7 +23,7 @@ LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
 LEFT JOIN catalog_public.product_story_v1 st ON st.id = p.id
 LEFT JOIN catalog_public.product_fit_v1 f ON f.id = p.id
 WHERE p.slug = $1
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id)
 `
 
 type GetCatalogProductBySlugRow struct {
@@ -213,7 +213,7 @@ const listCatalogProducts = `-- name: ListCatalogProducts :many
 SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state, updated_at
 FROM catalog_public.products_v1
 WHERE (name, id) > ($1::text, $2::uuid)
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id)
 ORDER BY name, id
 LIMIT $3::int
 `
@@ -266,7 +266,7 @@ const listCatalogProductsByIDs = `-- name: ListCatalogProductsByIDs :many
 SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE id = ANY($1::uuid[])
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id)
 `
 
 type ListCatalogProductsByIDsRow struct {
@@ -303,21 +303,21 @@ func (q *Queries) ListCatalogProductsByIDs(ctx context.Context, ids []pgtype.UUI
 }
 
 const listCatalogVariants = `-- name: ListCatalogVariants :many
-SELECT id, product_id, sku, size, colour, price_paise, mrp_paise, position, available, low_stock_threshold
-FROM catalog_public.variants_v2
+SELECT id, product_id, sku, size, colour, price_paise, mrp_paise, position, available, low_stock_threshold, offer_ends_at
+FROM catalog_public.variants_v3
 WHERE product_id = ANY($1::uuid[])
 ORDER BY product_id, position, id
 `
 
-func (q *Queries) ListCatalogVariants(ctx context.Context, productIds []pgtype.UUID) ([]CatalogPublicVariantsV2, error) {
+func (q *Queries) ListCatalogVariants(ctx context.Context, productIds []pgtype.UUID) ([]CatalogPublicVariantsV3, error) {
 	rows, err := q.db.Query(ctx, listCatalogVariants, productIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CatalogPublicVariantsV2{}
+	items := []CatalogPublicVariantsV3{}
 	for rows.Next() {
-		var i CatalogPublicVariantsV2
+		var i CatalogPublicVariantsV3
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProductID,
@@ -329,6 +329,7 @@ func (q *Queries) ListCatalogVariants(ctx context.Context, productIds []pgtype.U
 			&i.Position,
 			&i.Available,
 			&i.LowStockThreshold,
+			&i.OfferEndsAt,
 		); err != nil {
 			return nil, err
 		}
