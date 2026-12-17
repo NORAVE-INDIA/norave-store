@@ -30,6 +30,9 @@ const MAX_WAIT_MS = 2 ** 31 - 1;
  * Whether a dated offer still runs on this page, and whether it is fading out. The server only sends a live offer,
  * so it starts on; at its end it fades, then goes, without a reload. A page served from cache after the end turns
  * it off at once.
+ * shortcut: the price beside it comes from cached pages and can show the sale price for about 90 seconds after the
+ * end (API cache 30s plus page cache 60s), while the bag and checkout already charge the regular price; tie the page
+ * caches to the sale's end if shoppers ever notice.
  */
 export function useOfferOn(endsAt: string | null | undefined): { on: boolean; leaving: boolean } {
   const reduced = useReducedMotion();

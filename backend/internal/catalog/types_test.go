@@ -95,6 +95,8 @@ func TestOfferEnd(t *testing.T) {
 		{"a dearer size's offer is not the card's", []Variant{{PricePaise: 80000, MRPPaise: p64(99900), OfferEndsAt: &soon}, {PricePaise: 60000}}, nil},
 		{"the earliest end of the sizes at the price", []Variant{
 			{PricePaise: 60000, MRPPaise: p64(70000), OfferEndsAt: &later}, {PricePaise: 60000, MRPPaise: p64(70000), OfferEndsAt: &soon}}, &soon},
+		{"no deadline when a size at the price is not on sale", []Variant{
+			{PricePaise: 60000, MRPPaise: p64(70000), OfferEndsAt: &soon}, {PricePaise: 60000}}, nil},
 	}
 	for _, c := range cases {
 		got := offerEnd(c.in)

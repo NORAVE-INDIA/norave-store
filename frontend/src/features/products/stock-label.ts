@@ -7,7 +7,7 @@ export type NoteWords = Pick<FrameWords, "stock_low" | "stock_left" | "offer_end
 
 /** A published line with its blank filled in; the store's own line when the published one lost its blank. */
 function fill(line: string, blank: string, value: string, fallback: string): string {
-  return (line.includes(blank) ? line : fallback).replace(blank, value);
+  return (line.includes(blank) ? line : fallback).replaceAll(blank, value);
 }
 
 /** Quiet words for a stock state, or null when there is nothing to say. Never colour alone. */

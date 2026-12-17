@@ -231,7 +231,8 @@ func startingPrice(variants []Variant) (price int64, mrp *int64) {
 }
 
 // offerEnd is when the sale on the starting price ends: the earliest end among the sizes at that price, so the
-// line never promises the offer longer than any of them keeps it. Nil when none of them is on a dated sale.
+// line never promises the offer longer than any of them keeps it. Nil when a size at that price is not on a dated
+// sale, as that price then stays after the end and the line would be a false deadline.
 func offerEnd(variants []Variant) *time.Time {
 	if len(variants) == 0 {
 		return nil
@@ -239,7 +240,13 @@ func offerEnd(variants []Variant) *time.Time {
 	price, _ := startingPrice(variants)
 	var end *time.Time
 	for _, v := range variants {
-		if v.PricePaise == price && v.OfferEndsAt != nil && (end == nil || v.OfferEndsAt.Before(*end)) {
+		if v.PricePaise != price {
+			continue
+		}
+		if v.OfferEndsAt == nil {
+			return nil
+		}
+		if end == nil || v.OfferEndsAt.Before(*end) {
 			end = v.OfferEndsAt
 		}
 	}
