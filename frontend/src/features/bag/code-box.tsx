@@ -8,6 +8,7 @@ import { duration, ease, spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { useBagActions } from "./bag-provider";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const TRY_AGAIN = "The code could not be checked just now. Please try again.";
 
@@ -118,6 +119,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
                     aria-label={`Remove the code ${shown}`}
                     className={cn(TEXT_BUTTON, "tracking-label shrink-0 text-[0.7rem] uppercase")}
                   >
+                    <ButtonIcon label="Remove" />
                     Remove
                   </button>
                 </div>
@@ -136,6 +138,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
                   }}
                   className={cn(TEXT_BUTTON, "self-start")}
                 >
+                  <ButtonIcon label="Have a code?" />
                   Have a code?
                 </button>
                 {open ? (
@@ -165,6 +168,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
                         className={cn(FIELD, "min-w-0 flex-1 uppercase")}
                       />
                       <button type="submit" disabled={busy} aria-busy={busy} className={cn(OUTLINE_BUTTON, "w-auto shrink-0 px-5")}>
+                        <ButtonIcon label={busy ? "Applying" : "Apply"} />
                         {busy ? "Applying" : "Apply"}
                       </button>
                     </div>

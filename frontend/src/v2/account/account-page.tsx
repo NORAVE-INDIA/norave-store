@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 
 import { LABEL, PILL } from "../look";
 import { AccountTabs } from "./account-tabs";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const TITLE = "font-luxe font-light text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.02] text-foreground";
 /** Each part of a tab as its own rounded card. */
@@ -168,6 +169,7 @@ function OrdersRoom({ orders, now }: { orders: OrderLine[] | null; now: number }
         <p className={cn(LABEL, "text-muted-foreground")}>Your orders</p>
         <p className="font-luxe text-2xl text-foreground">No orders yet.</p>
         <Link href="/" className={PILL}>
+          <ButtonIcon label="Explore the store" />
           Explore the store
         </Link>
       </div>
@@ -194,6 +196,7 @@ function OrdersRoom({ orders, now }: { orders: OrderLine[] | null; now: number }
           </ul>
           {orders.length > earlier.length + (lead ? 1 : 0) ? (
             <Link href="/account/orders" className={cn(TEXT_BUTTON, "mt-2 self-start")}>
+              <ButtonIcon label="All your orders" />
               All your orders ({orders.length})
             </Link>
           ) : null}

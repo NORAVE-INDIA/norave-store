@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -72,8 +72,8 @@ describe("the new store's photos", () => {
   it("puts the heart and Share on the photo and a dot for each photo", () => {
     const { container } = renderBag(<V2Gallery slug="test-belt" name="Test Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
     expect(screen.getAllByRole("button", { name: "Share Test Belt" }).length).toBeGreaterThan(0);
-    // One dot row on a phone, a dot per photo.
-    expect(container.querySelectorAll("[aria-hidden] > span.rounded-full")).toHaveLength(2);
+    // One dot row on a phone, a dot per photo, each in a slot a finger can slide along.
+    expect(container.querySelectorAll(".touch-pan-y[aria-hidden] > span > span.rounded-full")).toHaveLength(2);
   });
 
   it("opens on the photo the page address names", () => {
@@ -91,6 +91,40 @@ describe("the new store's photos", () => {
     expect(set).toHaveBeenCalledWith(616);
     width.mockRestore();
     scroll.mockRestore();
+  });
+
+  it("follows a finger slid along the dots, and holds the dot while the photos glide there", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300);
+    const { container } = renderBag(<V2Gallery slug="test-belt" name="Test Belt" images={[fixtureImage(), fixtureImage(), fixtureImage()]} />);
+    const row = container.querySelector<HTMLElement>(".touch-pan-y[aria-hidden]")!;
+    const list = screen.getAllByRole("list", { name: "Test Belt photos" })[0];
+    // jsdom lays nothing out: each dot's slot is 28 wide from 0, and the photos' scroll is held by hand.
+    [...row.children].forEach((d, i) => ((d as HTMLElement).getBoundingClientRect = () => ({ left: i * 28, width: 28 }) as DOMRect));
+    let held = false;
+    Object.assign(row, { setPointerCapture: () => (held = true), releasePointerCapture: () => (held = false), hasPointerCapture: () => held });
+    const scrollTo = vi.fn();
+    list.scrollTo = scrollTo as unknown as typeof list.scrollTo;
+    const at = (left: number) => Object.defineProperty(list, "scrollLeft", { value: left, configurable: true });
+    const lit = () => [...row.querySelectorAll("span.rounded-full")].findIndex((d) => d.className.includes("w-5"));
+    const frame = () => act(() => new Promise((r) => setTimeout(r, 40)));
+
+    fireEvent.pointerDown(row, { pointerId: 1, button: 0, clientX: 10 });
+    fireEvent.pointerMove(row, { pointerId: 1, clientX: 70 });
+    fireEvent.pointerUp(row, { pointerId: 1 });
+    // The last photo: two along, 300 wide with 8 between.
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ left: 616 }));
+    expect(lit()).toBe(2);
+    // Halfway through the glide the photos pass the middle one; the dot stays where the finger left it.
+    at(308);
+    fireEvent.scroll(list);
+    await frame();
+    expect(lit()).toBe(2);
+    // A finger on the photos takes over: the dot follows the photos again.
+    fireEvent.pointerDown(list);
+    fireEvent.scroll(list);
+    await frame();
+    expect(lit()).toBe(1);
+    width.mockRestore();
   });
 
   it("copies the link where the phone has no share sheet, and says so", async () => {

@@ -14,12 +14,14 @@ import { cn } from "@/lib/utils";
 import { SizeFigure } from "./size-figure";
 import { figurePoints } from "./size-figures";
 import { type Chart, findFit, readCell, type Fit, inputMeasure, pairedUnits, readTyped, shownColumns, type Unit } from "./size-chart";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const QUIET_LINK =
-  "tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground";
+  "tracking-label inline-flex min-h-11 items-center gap-1.5 self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground";
 const LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
 const SQUARE =
-  "min-h-11 min-w-11 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type Props = {
   product: Pick<Product, "slug" | "name" | "fit_note" | "size_chart">;
@@ -60,6 +62,7 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
         }}
         className={QUIET_LINK}
       >
+        <ButtonIcon label="Size guide" />
         Size guide
       </button>
       <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 p-0", wide ? "w-full sm:max-w-lg" : "max-h-[88dvh]")}>
@@ -127,91 +130,93 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
     setUnit(next);
   };
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-6 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      {fitNote ? (
-        <p className="flex flex-col gap-1.5 text-base text-foreground">
-          <span className={LABEL}>Fit</span>
-          {fitNote}
-        </p>
-      ) : null}
+    <ScrollArea className="flex-1">
+      <div className="flex flex-col gap-7 px-6 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        {fitNote ? (
+          <p className="flex flex-col gap-1.5 text-base text-foreground">
+            <span className={LABEL}>Fit</span>
+            {fitNote}
+          </p>
+        ) : null}
 
-      {points.length ? (
+        {points.length ? (
+          <div className="flex flex-col gap-3">
+            <span className={LABEL}>How to measure</span>
+            <SizeFigure kind={chart.kind} points={points} active={active} onActive={setActive} />
+          </div>
+        ) : null}
+
+        {measure ? (
+          <FindSize
+            measure={measure.name}
+            unit={measure.unit}
+            example={exampleOf(chart, measure.index)}
+            typed={typed}
+            onType={setTyped}
+            fit={fit}
+            size={fitSize}
+            chosen={chosen}
+            canPick={canPick(fitSize)}
+            onPick={onPick}
+            yourSize={yourSize}
+            onKeep={onKeep}
+            keeping={keeping}
+            keepError={keepError}
+          />
+        ) : null}
+
         <div className="flex flex-col gap-3">
-          <span className={LABEL}>How to measure</span>
-          <SizeFigure kind={chart.kind} points={points} active={active} onActive={setActive} />
-        </div>
-      ) : null}
-
-      {measure ? (
-        <FindSize
-          measure={measure.name}
-          unit={measure.unit}
-          example={exampleOf(chart, measure.index)}
-          typed={typed}
-          onType={setTyped}
-          fit={fit}
-          size={fitSize}
-          chosen={chosen}
-          canPick={canPick(fitSize)}
-          onPick={onPick}
-          yourSize={yourSize}
-          onKeep={onKeep}
-          keeping={keeping}
-          keepError={keepError}
-        />
-      ) : null}
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-end justify-between gap-4">
-          <span className={LABEL}>The chart</span>
-          {units.length ? <UnitSwitch value={unit ?? "cm"} onChange={switchUnit} /> : null}
-        </div>
-        <div className="relative overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-foreground">
-                {columns.map((ci) => (
-                  <th
-                    key={ci}
-                    scope="col"
-                    onPointerEnter={(e) => e.pointerType === "mouse" && pointOf(ci) && setActive(pointOf(ci))}
-                    onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
-                    className={cn(
-                      LABEL,
-                      "py-3 pr-5 text-left font-normal whitespace-nowrap transition-colors duration-(--duration-base)",
-                      ci === 0 && "sticky left-0 z-10 bg-popover",
-                      lit.has(ci) && "text-foreground",
-                    )}
-                  >
-                    {chart.columns[ci]}
-                  </th>
+          <div className="flex items-end justify-between gap-4">
+            <span className={LABEL}>The chart</span>
+            {units.length ? <UnitSwitch value={unit ?? "cm"} onChange={switchUnit} /> : null}
+          </div>
+          <div className="relative overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-foreground">
+                  {columns.map((ci) => (
+                    <th
+                      key={ci}
+                      scope="col"
+                      onPointerEnter={(e) => e.pointerType === "mouse" && pointOf(ci) && setActive(pointOf(ci))}
+                      onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
+                      className={cn(
+                        LABEL,
+                        "py-3 pr-5 text-left font-normal whitespace-nowrap transition-colors duration-(--duration-base)",
+                        ci === 0 && "sticky left-0 z-10 bg-popover",
+                        lit.has(ci) && "text-foreground",
+                      )}
+                    >
+                      {chart.columns[ci]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {chart.rows.map((r, ri) => (
+                  <ChartRow
+                    key={ri}
+                    cells={columns.map((ci) => r[ci] ?? "")}
+                    lit={columns.map((ci) => lit.has(ci))}
+                    fits={fit?.row === ri}
+                    chosen={r[0] === chosen}
+                    yours={yourSize !== "" && r[0] === yourSize}
+                    pick={canPick(r[0]) ? () => onPick?.(r[0]) : undefined}
+                  />
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {chart.rows.map((r, ri) => (
-                <ChartRow
-                  key={ri}
-                  cells={columns.map((ci) => r[ci] ?? "")}
-                  lit={columns.map((ci) => lit.has(ci))}
-                  fits={fit?.row === ri}
-                  chosen={r[0] === chosen}
-                  yours={yourSize !== "" && r[0] === yourSize}
-                  pick={canPick(r[0]) ? () => onPick?.(r[0]) : undefined}
-                />
-              ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
+          {chart.note ? <p className="text-sm text-muted-foreground">{chart.note}</p> : null}
         </div>
-        {chart.note ? <p className="text-sm text-muted-foreground">{chart.note}</p> : null}
-      </div>
 
-      {guidePage ? (
-        <Link href="/pages/size-guide" onClick={onLeave} className={QUIET_LINK}>
-          The full size guide
-        </Link>
-      ) : null}
-    </div>
+        {guidePage ? (
+          <Link href="/pages/size-guide" onClick={onLeave} className={QUIET_LINK}>
+            The full size guide
+          </Link>
+        ) : null}
+      </div>
+    </ScrollArea>
   );
 }
 
@@ -279,6 +284,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
             </p>
             {canPick && size !== chosen ? (
               <button type="button" onClick={() => onPick?.(size)} className={cn(SQUARE, "border-foreground bg-foreground text-background hover:opacity-90")}>
+                <ButtonIcon label="Choose" />
                 {`Choose ${size}`}
               </button>
             ) : size === chosen ? (
@@ -288,6 +294,7 @@ function FindSize({ measure, unit, typed, onType, fit, size, chosen, canPick, on
               <span className={LABEL}>Your size</span>
             ) : onKeep ? (
               <button type="button" disabled={keeping} onClick={() => onKeep(size)} className={QUIET_LINK}>
+                <ButtonIcon label={keeping ? "Keeping" : "Keep as my size"} />
                 {keeping ? "Keeping" : "Keep as my size"}
               </button>
             ) : null}

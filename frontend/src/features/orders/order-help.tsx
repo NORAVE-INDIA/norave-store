@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { MAX_TICKET_WORDS, type OrderPage, TICKET_TOPIC_WORDS, TICKET_TOPICS, type TicketTopic, orderPageSchema } from "@/lib/api/checkout";
 import { formatInstant, formatInstantDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Ticket = OrderPage["tickets"][number];
 
@@ -111,6 +112,7 @@ function TicketBlock({ number, ticket: t }: { number: string; ticket: Ticket }) 
             </p>
           ) : null}
           <button type="button" onClick={answer} disabled={busy || body.trim() === ""} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
+            <ButtonIcon label={busy ? "Sending" : "Send"} />
             {busy ? "Sending" : "Send"}
           </button>
         </div>
@@ -163,6 +165,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
         <TicketBlock key={t.number} number={order.number} ticket={t} />
       ))}
       <button type="button" onClick={() => setOpen(true)} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
+        <ButtonIcon label={order.tickets.length > 0 ? "Ask about something else" : "Ask for help"} />
         {order.tickets.length > 0 ? "Ask about something else" : "Ask for help"}
       </button>
       {helpEmail ? (
@@ -208,6 +211,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
             </p>
           ) : null}
           <button type="button" onClick={submit} disabled={busy || !topic || body.trim() === ""} className={SOLID_BUTTON}>
+            <ButtonIcon label={busy ? "Sending" : "Send"} />
             {busy ? "Sending" : "Send"}
           </button>
         </SheetContent>

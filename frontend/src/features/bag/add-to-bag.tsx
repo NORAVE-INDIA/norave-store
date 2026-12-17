@@ -3,6 +3,7 @@
 import { SOLID_BUTTON } from "@/components/shared/solid-button";
 
 import { useBagActions } from "./bag-provider";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Props = {
   /** The chosen size, or null while none is chosen. */
@@ -30,6 +31,7 @@ export function AddToBag({ variantId, soldOut, label: words = "Add to bag", pend
         onClick={() => variantId && add.mutate({ variant: variantId, quantity: 1 })}
         className={SOLID_BUTTON}
       >
+        <ButtonIcon label={label} />
         {label}
       </button>
       {add.isError ? (

@@ -9,6 +9,7 @@ import { duration, ease } from "@/lib/motion";
 import { CodeForm, type CodeDone } from "./code-form";
 import { PasswordField, PasswordForm } from "./password-form";
 import { goTo, sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Step = "email" | "password" | "code" | "offer";
 
@@ -125,6 +126,7 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
             </p>
           ) : null}
           <button type="submit" className={lead ? SOLID_BUTTON : OUTLINE_BUTTON}>
+            <ButtonIcon label="Continue with email" />
             Continue with email
           </button>
         </form>
@@ -141,6 +143,7 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
           <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm text-muted-foreground">
             <span className="break-words text-foreground">{email.trim()}</span>
             <button type="button" onClick={() => setStep("email")} className={TEXT_BUTTON}>
+              <ButtonIcon label="Change" />
               Change
             </button>
           </p>
@@ -169,9 +172,11 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
             </p>
           ) : null}
           <button type="submit" disabled={pending} aria-busy={pending} className={SOLID_BUTTON}>
+            <ButtonIcon label={pending ? "Signing in" : "Sign in"} />
             {pending ? "Signing in" : "Sign in"}
           </button>
           <button type="button" disabled={pending} onClick={() => void toCode()} className={OUTLINE_BUTTON}>
+            <ButtonIcon label="Email me a code instead" />
             Email me a code instead
           </button>
           <p className="text-xs text-pretty text-muted-foreground">New here, or never set a password? Choose the code. It signs you in, or makes your account.</p>

@@ -21,6 +21,7 @@ import { AddressBook } from "@/features/checkout/address-book";
 import { orderState, orderTotalWords } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -121,6 +122,7 @@ async function AccountBody() {
             )}
             {orders.length > 0 ? (
               <Link href="/account/orders" className={cn(TEXT_BUTTON, "mt-2")}>
+                <ButtonIcon label={orders.length > 3 ? `All your orders (${orders.length})` : "All your orders"} />
                 {orders.length > 3 ? `All your orders (${orders.length})` : "All your orders"}
               </Link>
             ) : null}

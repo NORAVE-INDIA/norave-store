@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 import { PanelResults, RecentList } from "./search-results";
 import { useSearchPanel } from "./use-search-panel";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const ICON_BUTTON = "inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -72,7 +73,7 @@ function SearchPanel({ input, text, onText, onClose }: PanelProps) {
           <X aria-hidden className="size-5" strokeWidth={1.5} />
         </SheetClose>
       </form>
-      <div className="max-h-[min(70dvh,40rem)] overflow-y-auto overscroll-contain border-t border-border">
+      <ScrollArea className="border-t border-border" viewportClassName="max-h-[min(70dvh,40rem)]">
         <div className="container-page py-6 md:py-8">
           {ready ? (
             <PanelResults search={search} query={term} onOpen={opened} onSeeAll={seeAll} />
@@ -80,7 +81,7 @@ function SearchPanel({ input, text, onText, onClose }: PanelProps) {
             <RecentList items={recent} onPick={onText} onForget={forget} />
           )}
         </div>
-      </div>
+      </ScrollArea>
     </>
   );
 }

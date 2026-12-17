@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { V2_OUTLINE } from "@/components/shared/solid-button";
 import { COOKIE } from "@/lib/analytics/ids";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 export const metadata: Metadata = { title: "This device", robots: { index: false, follow: false }, openGraph: null, twitter: null };
 
@@ -29,8 +30,9 @@ export default async function TeamDevicePage({ searchParams }: PageProps<"/team-
       <p className="max-w-md text-pretty text-muted-foreground">{words.line}</p>
       <Link
         href="/"
-        className={`tracking-label mt-4 inline-flex min-h-12 items-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] ${V2_OUTLINE}`}
+        className={`tracking-label mt-4 inline-flex min-h-12 items-center gap-2 border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] ${V2_OUTLINE}`}
       >
+        <ButtonIcon label="Back to the home page" />
         Back to the home page
       </Link>
     </section>

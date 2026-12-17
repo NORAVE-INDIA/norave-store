@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { History, X } from "lucide-react";
 import Link from "next/link";
 import { memo } from "react";
 
@@ -11,6 +11,7 @@ import type { CollectionLink, SearchResult } from "@/lib/api/collections";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
@@ -87,7 +88,8 @@ export function PanelResults({ search, query, onOpen, onSeeAll }: PanelProps) {
         </ul>
       ) : null}
       {result.total > result.products.length ? (
-        <button type="button" onClick={onSeeAll} className="tracking-label inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-foreground underline underline-offset-4">
+        <button type="button" onClick={onSeeAll} className="tracking-label inline-flex min-h-11 items-center gap-1.5 self-start text-[0.7rem] uppercase text-foreground underline underline-offset-4">
+          <ButtonIcon label="See all" />
           See all {pieces(result.total)}
         </button>
       ) : null}
@@ -124,7 +126,8 @@ export function RecentList({ items, onPick, onForget }: RecentProps) {
       <ul className="flex list-none flex-col">
         {items.map((term) => (
           <li key={term} className="flex items-center justify-between gap-2 border-b border-border">
-            <button type="button" onClick={() => onPick(term)} className="flex min-h-12 flex-1 items-center text-left text-base text-foreground transition-colors hover:text-muted-foreground">
+            <button type="button" onClick={() => onPick(term)} className="flex min-h-12 flex-1 items-center gap-3 text-left text-base text-foreground transition-colors hover:text-muted-foreground">
+              <History aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
               {term}
             </button>
             <button

@@ -6,6 +6,7 @@ import { PxSelect } from "@/components/shared/px-select";
 import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON, V2_SELECT } from "@/components/shared/solid-button";
 import { goSignInAgain, sendAccount } from "@/features/account/send";
 import { type Address, type AddressList, addressListSchema, type State } from "@/lib/api/checkout";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Values = Omit<Address, "id" | "is_default"> & { make_default: boolean };
 type TextName = Exclude<keyof Values, "make_default">;
@@ -276,10 +277,12 @@ export function AddressForm({
       ) : null}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:col-span-2">
         <button type="submit" disabled={pending} aria-busy={pending} className={`${SOLID_BUTTON} sm:w-auto`}>
+          <ButtonIcon label={pending ? "Saving" : saveLabel} />
           {pending ? "Saving" : saveLabel}
         </button>
         {onCancel ? (
           <button type="button" onClick={onCancel} disabled={pending} className={TEXT_BUTTON}>
+            <ButtonIcon label="Cancel" />
             Cancel
           </button>
         ) : null}

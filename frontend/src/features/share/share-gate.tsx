@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { FIELD, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
 import { CodeForm } from "@/features/account/code-form";
 import { sendAccount } from "@/features/account/send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /**
  * The way into a share link (Phase 17b). With a gate: the email, then the six digit code sent to it (the sign in code
@@ -116,6 +117,7 @@ export function ShareGate({ shareKey, gate }: { shareKey: string; gate: boolean 
         </p>
       ) : null}
       <button type="submit" disabled={pending} aria-busy={pending} className={SOLID_BUTTON}>
+        <ButtonIcon label={pending ? "Sending" : "Send me a code"} />
         {pending ? "Sending" : "Send me a code"}
       </button>
     </form>

@@ -384,6 +384,15 @@
         ],
         "createdAt": "2026-12-10T19:12:16.991Z",
         "reason": "Owner asked (11 Dec 2026) for a 21st.dev search loading animation; this is the animated shimmer on the loading line (Kokonut AI Text Loading), not static gradient text"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/src/components/shared/solid-button.ts"
+        ],
+        "createdAt": "2026-12-17T16:37:06.577Z",
+        "reason": "intentional: NOTE is a thin ink rule on the old store, documented at L15-18, and v2 already drops it for a soft panel"
       }
     ]
   }

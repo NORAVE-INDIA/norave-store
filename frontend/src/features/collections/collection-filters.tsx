@@ -13,6 +13,9 @@ import { duration, ease, springPop } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { PriceRange } from "./price-range";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ButtonIcon } from "@/components/shared/button-icon";
+import { ChoiceMark } from "@/components/shared/choice-mark";
 
 /** What the whole list holds (sizes, colours, price span, sell states, discount steps), as the store API lists it. */
 export type Facets = Pick<CollectionPage, "sizes" | "colours" | "price_min_paise" | "price_max_paise" | "states" | "discounts">;
@@ -61,7 +64,7 @@ export const TODAY_PANEL: PanelDress = {
   sheet: "",
   title: "tracking-label text-[0.7rem] uppercase text-foreground",
   close: "",
-  sheetButton: "tracking-label flex min-h-12 w-full items-center justify-center bg-foreground text-xs uppercase text-background transition-[scale,opacity] duration-(--duration-fast) active:scale-[0.98]",
+  sheetButton: "tracking-label flex min-h-12 w-full items-center justify-center gap-2 bg-foreground text-xs uppercase text-background transition-[scale,opacity] duration-(--duration-fast) active:scale-[0.98]",
 };
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -82,7 +85,7 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
   return (
     <LazyMotion features={domAnimation}>
       <div className="flex flex-col">
-        {sort ? <SortChips dress={dress} value={sort.value} onChange={sort.onChange} /> : null}
+        {sort ? <SortRows dress={dress} value={sort.value} onChange={sort.onChange} /> : null}
         {facets.price_max_paise > facets.price_min_paise ? (
           <Section dress={dress} title="Price" picked={priced ? 1 : 0}>
             <PriceRange
@@ -115,11 +118,11 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
           <Section dress={dress} title="Discount" picked={query.discount > 0 || query.offers ? 1 : 0}>
             {/* One choice at most, and tapping it again lets it go, so nothing reads as picked while every piece shows. */}
             <div role="group" aria-label="Discount" className="flex flex-col">
-              <Tick box={cn(dress.box, "rounded-full")} round on={query.offers && query.discount === 0} onToggle={() => onChange({ ...query, offers: !(query.offers && query.discount === 0), discount: 0 })}>
+              <Tick box={cn(dress.box, "rounded-full")} kind="toggle" on={query.offers && query.discount === 0} onToggle={() => onChange({ ...query, offers: !(query.offers && query.discount === 0), discount: 0 })}>
                 Any deal
               </Tick>
               {facets.discounts.map((d) => (
-                <Tick key={d} box={cn(dress.box, "rounded-full")} round on={query.discount === d} onToggle={() => onChange({ ...query, discount: query.discount === d ? 0 : d })}>
+                <Tick key={d} box={cn(dress.box, "rounded-full")} kind="toggle" on={query.discount === d} onToggle={() => onChange({ ...query, discount: query.discount === d ? 0 : d })}>
                   {d}% off or more
                 </Tick>
               ))}
@@ -147,10 +150,11 @@ export function FilterPanel({ facets, query, onChange, onClear, showInStock = tr
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: duration.fast, ease }}
               className={cn(
-                "tracking-label mt-5 inline-flex min-h-11 items-center self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
+                "tracking-label mt-5 inline-flex min-h-11 items-center gap-1.5 self-start text-[0.7rem] uppercase text-muted-foreground underline underline-offset-4 transition-colors duration-(--duration-base) hover:text-foreground",
                 FOCUS,
               )}
             >
+              <X aria-hidden strokeWidth={1.5} className="size-4" />
               Clear all
             </m.button>
           ) : null}
@@ -210,25 +214,18 @@ function Section({ dress, title, picked, children }: SectionProps) {
   );
 }
 
-/** The order as one pick of chips, for the sheet that holds the sort too. */
-function SortChips({ dress, value, onChange }: { dress: PanelDress; value: Sort; onChange: (sort: Sort) => void }) {
+/** The order as one pick of rows, like the filters below it, for the sheet that holds the sort too. */
+function SortRows({ dress, value, onChange }: { dress: PanelDress; value: Sort; onChange: (sort: Sort) => void }) {
   return (
-    <div role="radiogroup" aria-labelledby="sort-chips-legend" className="pb-6">
-      <p id="sort-chips-legend" className={dress.legend}>
+    <div role="radiogroup" aria-labelledby="sort-rows-legend" className="border-b border-border px-1 pb-4">
+      <p id="sort-rows-legend" className={cn(dress.legend, "-mx-1 mb-1")}>
         Sort by
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col">
         {SORT_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={o.value === value}
-            onClick={() => onChange(o.value)}
-            className={cn(dress.chip, "transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none", FOCUS, o.value === value ? dress.chipOn : dress.chipOff)}
-          >
+          <Tick key={o.value} box={cn(dress.box, "rounded-full")} kind="radio" on={o.value === value} onToggle={() => onChange(o.value)}>
             {o.label}
-          </button>
+          </Tick>
         ))}
       </div>
     </div>
@@ -276,13 +273,14 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
               onClick={() => onToggle(value)}
               className={cn(
                 dress.chip,
-                "transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none",
+                "inline-flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,scale] duration-(--duration-fast) active:scale-[0.97] motion-reduce:transition-none",
                 FOCUS,
                 on ? dress.chipOn : dress.chipOff,
                 // The chips behind Show all rise in when they appear.
                 i >= SIZES_SHOWN && RISE,
               )}
             >
+              <ChoiceMark on={on} />
               {value}
             </button>
           );
@@ -293,8 +291,9 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
           type="button"
           aria-expanded={all}
           onClick={flip}
-          className={cn("inline-flex min-h-11 items-center text-sm text-foreground underline underline-offset-4", FOCUS)}
+          className={cn("inline-flex min-h-11 items-center gap-1.5 text-sm text-foreground underline underline-offset-4", FOCUS)}
         >
+          <ChevronDown aria-hidden strokeWidth={1.5} className={cn("size-4 transition-transform duration-(--duration-base) motion-reduce:transition-none", all && "rotate-180")} />
           {all ? "Show fewer" : `Show all ${values.length}`}
         </button>
       ) : null}
@@ -302,15 +301,21 @@ function Chips({ dress, legend, values, picked, onToggle }: ChipsProps) {
   );
 }
 
-type TickProps = { box: string; on: boolean; onToggle: () => void; round?: boolean; children: React.ReactNode };
+/** A tick box; a round mark for one choice that a second tap lets go (toggle), or one of a set always picked (radio). */
+type TickKind = "check" | "toggle" | "radio";
+type TickProps = { box: string; on: boolean; onToggle: () => void; kind?: TickKind; children: React.ReactNode };
 
-/** One row with a tick box (or a round mark, for one choice that a second tap lets go) and its words. */
-function Tick({ box, on, onToggle, round = false, children }: TickProps) {
+const TICK_ROLE: Record<TickKind, object> = { check: { role: "checkbox" }, toggle: {}, radio: { role: "radio" } };
+
+/** One row with its mark and its words. */
+function Tick({ box, on, onToggle, kind = "check", children }: TickProps) {
+  const round = kind !== "check";
   const still = useReducedMotion() ?? false;
   return (
     <button
       type="button"
-      {...(round ? { "aria-pressed": on } : { role: "checkbox", "aria-checked": on })}
+      {...TICK_ROLE[kind]}
+      {...(kind === "toggle" ? { "aria-pressed": on } : { "aria-checked": on })}
       onClick={onToggle}
       className={cn("group inline-flex min-h-11 items-center gap-3 self-start text-sm text-foreground", FOCUS)}
     >
@@ -363,11 +368,12 @@ export function FilterSheet({ open, onOpenChange, total, pending, returnFocus, .
             <X aria-hidden className="size-5" strokeWidth={1.5} />
           </SheetClose>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y border-border px-5 py-6">
+        <ScrollArea className="flex-1 border-y border-border" viewportClassName="px-5 py-6">
           <FilterPanel {...panel} />
-        </div>
+        </ScrollArea>
         <div className="shrink-0 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <SheetClose className={dress.sheetButton}>
+            <ButtonIcon label={pending ? "Updating" : "Show"} />
             <LazyMotion features={domAnimation}>
               <m.span key={pending ? "updating" : total} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.fast, ease }} className="inline-block">
                 {pending ? "Updating" : `Show ${total} ${total === 1 ? "piece" : "pieces"}`}

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 import { PiecePhoto } from "./order-steps";
 import { ledgerLine } from "./order-words";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const ACTION = cn(OUTLINE_BUTTON, "min-h-11 md:w-48");
 
@@ -55,15 +56,18 @@ export function LedgerOrder({ order: o }: { order: OrderLine }) {
         </ul>
         <div className="flex flex-col gap-2">
           <Link href={`/orders/${o.number}`} className={ACTION}>
+            <ButtonIcon label={o.status === "shipped" ? "Track your order" : "See your order"} />
             {o.status === "shipped" ? "Track your order" : "See your order"}
           </Link>
           {o.invoice_number ? (
             // A file to save, so a plain link and not a page change.
             <a href={`/orders/${o.number}/invoice`} download className={ACTION}>
+              <ButtonIcon label="Download invoice" />
               Download invoice
             </a>
           ) : null}
           <Link href={`/orders/${o.number}#buy-again`} className={ACTION}>
+            <ButtonIcon label="Buy again" />
             Buy again
           </Link>
         </div>

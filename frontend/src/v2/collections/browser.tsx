@@ -28,7 +28,7 @@ export const V2_BROWSER: BrowserDress = {
   // Under the taller header (the wordmark and the menu words below it).
   aside: cn("top-40 max-h-[calc(100dvh-11rem)]", ASIDE),
   lineButton:
-    "inline-flex min-h-12 items-center justify-center rounded-full border border-foreground px-7 text-sm font-medium text-foreground transition-[color,background-color,scale] duration-120 ease-snap hover:bg-foreground hover:text-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-foreground px-7 text-sm font-medium text-foreground transition-[color,background-color,scale] duration-120 ease-snap hover:bg-foreground hover:text-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
   empty: "font-luxe text-3xl leading-tight text-balance text-foreground md:text-4xl",
   panel: {
     legend: cn(LABEL, "mb-4 text-muted-foreground"),

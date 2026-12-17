@@ -8,6 +8,7 @@ import { OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { CodeForm } from "./code-form";
 import { PasswordForm } from "./password-form";
 import { goSignInAgain, sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type View = "rest" | "confirm" | "code" | "form" | "done";
 
@@ -50,6 +51,7 @@ export function PasswordSection({ email, hasPassword, canSet }: { email: string;
       </p>
       {view === "rest" ? (
         <button type="button" onClick={() => setView(canSet ? "form" : "confirm")} className={`${OUTLINE_BUTTON} sm:w-auto sm:self-start`}>
+          <ButtonIcon label={label} />
           {label}
         </button>
       ) : null}
@@ -63,9 +65,11 @@ export function PasswordSection({ email, hasPassword, canSet }: { email: string;
           ) : null}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <button type="button" disabled={pending} aria-busy={pending} onClick={() => void sendConfirm()} className={`${OUTLINE_BUTTON} sm:w-auto`}>
+              <ButtonIcon label={pending ? "Sending" : "Email me a code"} />
               {pending ? "Sending" : "Email me a code"}
             </button>
             <button type="button" disabled={pending} onClick={() => setView("rest")} className={TEXT_BUTTON}>
+              <ButtonIcon label="Not now" />
               Not now
             </button>
           </div>

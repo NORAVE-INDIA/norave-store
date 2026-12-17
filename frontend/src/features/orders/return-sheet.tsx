@@ -12,6 +12,7 @@ import type { ProductVariant } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Line = OrderPage["lines"][number];
 /** What the shopper chose for one piece: why, and for another size the size. */
@@ -174,6 +175,7 @@ export function ReturnSheet({ order, open, onOpenChange, onSent }: { order: Orde
           </p>
         ) : null}
         <button type="button" onClick={send} disabled={busy || reading || !request} className={SOLID_BUTTON}>
+          <ButtonIcon label={busy ? "Sending" : "Send request"} />
           {busy ? "Sending" : "Send request"}
         </button>
       </SheetContent>

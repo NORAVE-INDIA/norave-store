@@ -12,6 +12,7 @@ import { UnsubscribeForm } from "@/features/unsubscribe/unsubscribe-form";
 import { ApiError, apiGet } from "@/lib/api/client";
 import { loadSite } from "@/lib/api/site";
 import { channelLine, UNSUB_TOKEN, unsubSchema, UNSUBSCRIBE_WORDS } from "@/lib/unsubscribe";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 // The link's token is in the address, so it is never indexed and never passed on to another site.
 export const metadata: Metadata = { title: "Your emails", robots: { index: false, follow: false }, referrer: "no-referrer", openGraph: null, twitter: null };
@@ -42,6 +43,7 @@ async function Unsubscribe({ params, searchParams }: Props) {
   const style = ready ? siteStyleCSS(ready) : null;
   const back = (
     <Link href="/" className={`${OUTLINE_BUTTON} w-auto px-8`}>
+      <ButtonIcon label={words.back} />
       {words.back}
     </Link>
   );

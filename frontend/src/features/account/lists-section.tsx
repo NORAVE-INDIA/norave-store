@@ -6,6 +6,7 @@ import { useState } from "react";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
 
 import { goSignInAgain, sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** A Notify me list as the page shows it, with its day already written in words by the server. */
 export type ListLine = { id: string; href: string | null; name: string; joined: string };
@@ -64,6 +65,7 @@ export function ListsSection({ lists: start }: { lists: ListLine[] | null }) {
                 onClick={() => void leave(l)}
                 className={TEXT_BUTTON}
               >
+                <ButtonIcon label={busy === l.id ? "Leaving" : "Leave"} />
                 {busy === l.id ? "Leaving" : "Leave"}
               </button>
             </li>
