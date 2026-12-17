@@ -268,7 +268,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
           </li>
         ))}
       </ul>
-      <RailDetail item={open === null ? null : (items[open] ?? null)} index={open ?? 0} total={count} side={side} returnFocus={stage} onClose={() => setOpen(null)} />
+      <RailDetail item={open === null ? null : (items[open] ?? null)} side={side} returnFocus={stage} onClose={() => setOpen(null)} />
     </section>
   );
 }

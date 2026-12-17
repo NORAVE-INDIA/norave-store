@@ -358,8 +358,6 @@ export function ClothingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
       </ul>
       <RailDetail
         item={open === null ? null : (items[open] ?? null)}
-        index={open ?? 0}
-        total={count}
         side={sheetSide}
         returnFocus={stage}
         onClose={() => {
