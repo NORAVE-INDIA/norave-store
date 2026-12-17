@@ -4,6 +4,7 @@ import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { Wordmark } from "@/components/shared/wordmark";
 import { AccountButton } from "@/features/account/account-button";
 import { BagButton } from "@/features/bag/bag-drawer";
+import { menuWithShop } from "@/lib/api/collection-query";
 import type { Site } from "@/lib/api/site";
 
 import { ROUND } from "../look";
@@ -40,7 +41,7 @@ export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: bo
           </div>
         </div>
       </div>
-      <Categories nav={site.nav} />
+      <Categories nav={menuWithShop(site)} />
     </header>
   );
 }
