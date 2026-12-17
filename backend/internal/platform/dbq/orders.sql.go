@@ -308,7 +308,7 @@ SELECT l.product_name, l.size, l.colour, l.quantity, l.unit_price_paise, l.line_
        img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.order_lines l
 LEFT JOIN catalog_public.batches_v1 b ON b.id = l.batch_id
-LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
+LEFT JOIN catalog_public.variants_v3 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
 LEFT JOIN catalog_public.batches_v1 nb ON nb.product_id = p.id
 LEFT JOIN LATERAL (
@@ -492,7 +492,7 @@ SELECT o.number, l.product_name, l.size, l.colour, l.quantity,
        img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.orders o
 JOIN commerce.order_lines l ON l.order_id = o.id
-LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
+LEFT JOIN catalog_public.variants_v3 v ON v.id = l.variant_id
 LEFT JOIN LATERAL (
     SELECT i.alt_text, i.width, i.height, i.variants
     FROM catalog_public.product_images_v1 i

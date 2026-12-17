@@ -39,6 +39,11 @@ func mcPublicColumns() []Column {
 		"id", "uuid", "product_id", "uuid", "sku", "text", "size", "text", "colour", "text",
 		"price_paise", "bigint", "mrp_paise", "bigint", "position", "integer", "available", "integer",
 		"low_stock_threshold", "integer")
+	// Store issue #2: the price in force when read, and the end of a live sale.
+	add("catalog_public", "variants_v3",
+		"id", "uuid", "product_id", "uuid", "sku", "text", "size", "text", "colour", "text",
+		"price_paise", "bigint", "mrp_paise", "bigint", "position", "integer", "available", "integer",
+		"low_stock_threshold", "integer", "offer_ends_at", "timestamp with time zone")
 	add("catalog_public", "product_images_v1",
 		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb")

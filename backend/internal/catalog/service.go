@@ -25,7 +25,7 @@ const queryTimeout = 5 * time.Second
 type Store interface {
 	ListCatalogProducts(ctx context.Context, arg dbq.ListCatalogProductsParams) ([]dbq.ListCatalogProductsRow, error)
 	GetCatalogProductBySlug(ctx context.Context, slug *string) (dbq.GetCatalogProductBySlugRow, error)
-	ListCatalogVariants(ctx context.Context, productIds []pgtype.UUID) ([]dbq.CatalogPublicVariantsV2, error)
+	ListCatalogVariants(ctx context.Context, productIds []pgtype.UUID) ([]dbq.CatalogPublicVariantsV3, error)
 	ListCatalogImages(ctx context.Context, productIds []pgtype.UUID) ([]dbq.ListCatalogImagesRow, error)
 	ListLooks(ctx context.Context) ([]dbq.CatalogPublicLooksV1, error)
 	ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.CatalogPublicLooksV1, error)
@@ -204,7 +204,7 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	return cached{id: uuidString(row.ID), product: Product{
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
-		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs),
+		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, OfferEndsAt: offerEnd(vs), Stock: productStock(vs),
 		SellState: sellState(row.SellState), Batch: batch,
 		Details: jsonList[Detail](row.Details), Questions: jsonList[Question](row.Questions),
 		FitNote: row.FitNote, SizeChart: sizeChartOf(row.ChartKind, row.ChartColumns, row.ChartRows, row.ChartNote),
@@ -226,7 +226,7 @@ func sizeChartOf(kind string, columns, rows []byte, note string) *SizeChart {
 // buildCard is one product in a list: the starting price over all its variants and its first two pictures.
 func buildCard(slug, name, state string, vs []Variant, imgs []Image) Card {
 	price, mrp := startingPrice(vs)
-	c := Card{Slug: slug, Name: name, PricePaise: price, MRPPaise: mrp, Stock: productStock(vs), SellState: sellState(state)}
+	c := Card{Slug: slug, Name: name, PricePaise: price, MRPPaise: mrp, OfferEndsAt: offerEnd(vs), Stock: productStock(vs), SellState: sellState(state)}
 	if len(imgs) > 0 {
 		c.Image = &imgs[0]
 		if len(imgs) > 1 {
@@ -261,6 +261,10 @@ func (s *Service) load(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]
 		if v.Stock == Low {
 			left := avail
 			v.Left = &left
+		}
+		if r.OfferEndsAt.Valid && v.MRPPaise != nil {
+			end := r.OfferEndsAt.Time
+			v.OfferEndsAt = &end
 		}
 		variants[r.ProductID] = append(variants[r.ProductID], v)
 	}

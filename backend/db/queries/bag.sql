@@ -64,7 +64,7 @@ SELECT v.id, coalesce(p.slug, '')::text AS slug, coalesce(v.size, '')::text AS s
             WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) AND b.held >= b.pieces THEN 'batch_full'
             WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) THEN 'batch_closed'
             ELSE coalesce(p.sell_state, 'notify') END::text AS sell_state
-FROM catalog_public.variants_v2 v
+FROM catalog_public.variants_v3 v
 JOIN catalog_public.products_v1 p ON p.id = v.product_id
 LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
 WHERE v.id = sqlc.arg(variant_id)::uuid;
@@ -94,7 +94,7 @@ SELECT l.id, l.variant_id, l.quantity, coalesce(p.slug, '')::text AS slug, coale
             WHEN p.sell_state = 'preorder' AND NOT coalesce(b.taking, false) THEN 'batch_closed'
             ELSE coalesce(p.sell_state, 'gone') END::text AS sell_state, coalesce(v.available, 0)::int AS available
 FROM commerce.bag_lines l
-LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
+LEFT JOIN catalog_public.variants_v3 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
 LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
 WHERE l.id = sqlc.arg(id) AND l.bag_id = sqlc.arg(bag_id);
@@ -121,7 +121,7 @@ SELECT l.id, l.variant_id, l.quantity, l.price_paise_added, coalesce(p.id::text,
        coalesce(v.price_paise, 0)::bigint AS price_paise, v.mrp_paise, coalesce(v.available, 0)::int AS available,
        img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.bag_lines l
-LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
+LEFT JOIN catalog_public.variants_v3 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
 LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
 LEFT JOIN LATERAL (

@@ -11,7 +11,7 @@ vi.mock("motion/react", () => ({
 }));
 
 const IMAGE = { alt: "", width: 800, height: 1000, sources: [{ width: 800, src: "https://cdn.example/a.webp" }] };
-const piece = (slug: string, name: string): StoryPiece => ({ slug, name, image: IMAGE, price_paise: 149900, mrp_paise: null, label: null, button: "View the piece" });
+const piece = (slug: string, name: string): StoryPiece => ({ slug, name, image: IMAGE, price_paise: 149900, mrp_paise: null, stock: "in_stock", sell_state: "ready", button: "View the piece" });
 const PIECES = [piece("hat", "Ranch Hat"), piece("belt", "Classic Belt"), piece("boot", "Cognac Boot")];
 
 const shown = () => screen.getAllByRole("group", { hidden: true }).find((g) => !g.hasAttribute("inert"));

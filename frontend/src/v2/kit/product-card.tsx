@@ -5,7 +5,8 @@ import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { SaveHeart } from "@/features/account/save-heart";
 import { CARD_SIZES, RISE } from "@/features/products/product-card";
-import { stockLabel, stockToShow } from "@/features/products/stock-label";
+import { PieceNote } from "@/features/products/piece-note";
+import { stockToShow } from "@/features/products/stock-label";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,6 @@ import { QuickAdd } from "./quick-add";
  */
 function ProductCardView({ card, priority, rising }: { card: Card; priority?: boolean; rising?: boolean }) {
   const stock = stockToShow(card.sell_state, card.stock);
-  const label = stockLabel(stock);
   const photo = (
     <div className="relative aspect-[4/5] overflow-hidden rounded-card bg-surface">
       {card.image ? (
@@ -52,7 +52,12 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
           )}
         />
       ) : null}
-      {label ? <span className={cn(LABEL, "absolute bottom-2.5 left-2.5 rounded-full bg-card/85 px-2.5 py-1 text-foreground backdrop-blur-md")}>{label}</span> : null}
+      <PieceNote
+        stock={stock}
+        offerEndsAt={card.offer_ends_at}
+        sellState={card.sell_state}
+        className={cn(LABEL, "absolute bottom-2.5 left-2.5 rounded-full bg-card/85 px-2.5 py-1 text-foreground backdrop-blur-md")}
+      />
     </div>
   );
   return (

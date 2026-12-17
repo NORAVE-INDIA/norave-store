@@ -8,7 +8,8 @@ import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 
-import { stockLabel, stockToShow } from "../products/stock-label";
+import { PieceNote } from "../products/piece-note";
+import { stockToShow } from "../products/stock-label";
 
 export const FEATURED_SIZES = "(min-width: 1024px) 55vw, 100vw";
 /** The button's words when Mission Control sets none. */
@@ -20,7 +21,6 @@ export const FEATURED_BUTTON = "View the piece";
  */
 export function FeaturedProduct({ card, headingId = "featured-heading", button = FEATURED_BUTTON }: { card: Card; headingId?: string; button?: string }) {
   if (!card.image) return null;
-  const label = stockLabel(stockToShow(card.sell_state, card.stock));
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
     <section aria-labelledby={headingId} className="container-page py-16 md:py-28">
@@ -36,7 +36,7 @@ export function FeaturedProduct({ card, headingId = "featured-heading", button =
           ) : null}
         </div>
         <div className="flex flex-col items-start gap-6 lg:pl-4">
-          {label ? <p className="tracking-label text-[0.65rem] uppercase text-muted-foreground">{label}</p> : null}
+          <PieceNote as="p" stock={stockToShow(card.sell_state, card.stock)} offerEndsAt={card.offer_ends_at} sellState={card.sell_state} className="tracking-label text-[0.65rem] uppercase text-muted-foreground" />
           <HeadingRise as="h2" id={headingId} text={card.name} className="font-luxe text-[clamp(2.5rem,5.6vw,5.25rem)] leading-[0.98] font-light text-balance text-ink" />
           <div aria-hidden className="h-px w-16 bg-border-strong" />
           <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-lg tabular-nums text-foreground">

@@ -54,7 +54,7 @@ SELECT l.id, l.variant_id, l.quantity, coalesce(p.id::text, '')::text AS product
        img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.bags g
 JOIN commerce.bag_lines l ON l.bag_id = g.id
-LEFT JOIN catalog_public.variants_v2 v ON v.id = l.variant_id
+LEFT JOIN catalog_public.variants_v3 v ON v.id = l.variant_id
 LEFT JOIN catalog_public.products_v1 p ON p.id = v.product_id
 LEFT JOIN catalog_public.batches_v1 b ON b.product_id = p.id
 LEFT JOIN LATERAL (

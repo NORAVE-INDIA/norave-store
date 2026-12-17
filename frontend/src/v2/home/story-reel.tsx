@@ -6,7 +6,9 @@ import Link from "next/link";
 import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { ProductImage } from "@/components/shared/product-image";
-import type { ProductImage as ProductImageData } from "@/lib/api/products";
+import { PieceNote } from "@/features/products/piece-note";
+import { stockToShow } from "@/features/products/stock-label";
+import type { ProductImage as ProductImageData, SellState, Stock } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";
@@ -20,8 +22,10 @@ export type StoryPiece = {
   image: ProductImageData;
   price_paise: number;
   mrp_paise: number | null;
-  /** The stock word (for example Ready to ship), or null. */
-  label: string | null;
+  /** What the piece's note is drawn from: its stock, selling state and a live offer's end. */
+  stock: Stock;
+  sell_state: SellState;
+  offer_ends_at?: string | null;
   /** The button's words, Mission Control's or the store's own. */
   button: string;
 };
@@ -43,7 +47,7 @@ function Slide({ piece, shown, first, index, count }: { piece: StoryPiece; shown
       <ProductImage image={{ ...piece.image, alt: piece.image.alt || piece.name }} sizes="(min-width: 768px) 28rem, 100vw" priority={first} className="size-full object-cover" />
       <div aria-hidden className="photo-scrim absolute inset-x-0 bottom-0 h-3/5" />
       <div className="pointer-events-none absolute inset-x-5 bottom-5 z-20 grid justify-items-start gap-2">
-        {piece.label ? <span className={LABEL}>{piece.label}</span> : null}
+        <PieceNote stock={stockToShow(piece.sell_state, piece.stock)} offerEndsAt={piece.offer_ends_at} sellState={piece.sell_state} className={LABEL} />
         <h2 className="font-luxe font-light text-[clamp(1.9rem,7vw,2.6rem)] leading-none text-balance">{piece.name}</h2>
         <Price paise={piece.price_paise} mrp={piece.mrp_paise} onPhoto className="text-[0.95rem]" />
         <Link

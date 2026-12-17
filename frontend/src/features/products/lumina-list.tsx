@@ -12,7 +12,8 @@ import { formatPrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-import { stockLabel, stockToShow } from "./stock-label";
+import { PieceNote } from "./piece-note";
+import { stockToShow } from "./stock-label";
 
 const SIZES = "(min-width: 768px) 45vw, 100vw";
 
@@ -89,7 +90,7 @@ export function LuminaList({ products, heading, headingId, more }: { products: P
                     </span>
                     <span className="flex flex-col items-end gap-0.5 text-sm tabular-nums">
                       <span className={on ? "text-foreground" : "text-muted-foreground"}>{formatPrice(p.price_paise)}</span>
-                      <span className="text-xs text-muted-foreground">{stockLabel(stockToShow(p.sell_state, p.stock))}</span>
+                      <PieceNote stock={stockToShow(p.sell_state, p.stock)} offerEndsAt={p.offer_ends_at} sellState={p.sell_state} className="text-xs text-muted-foreground" />
                     </span>
                   </Link>
                 </li>
