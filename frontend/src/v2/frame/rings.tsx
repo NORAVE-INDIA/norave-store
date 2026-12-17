@@ -33,7 +33,7 @@ export function CategoryRings({ collections }: { collections: Pick<CollectionCar
   const items = [{ href: "/shop", name: "All", cover: null }, ...collections.map((c) => ({ href: `/collections/${c.slug}`, name: c.name, cover: c.cover }))];
   return (
     <nav aria-label="Collections">
-      <ul className="container-page flex list-none gap-4 overflow-x-auto pt-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul className="-mx-(--gutter) flex list-none gap-4 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((item) => {
           const here = !offers && isHere(path, item.href);
           return (
@@ -67,7 +67,7 @@ export function CategoryRingsSkeleton() {
   const path = usePathname() ?? "/";
   if (!onBrowsingPage(path)) return null;
   return (
-    <div aria-hidden className="container-page flex gap-4 overflow-hidden pt-4 pb-1">
+    <div aria-hidden className="flex gap-4 overflow-hidden py-1">
       {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} className="flex w-16 flex-none flex-col items-center gap-2">
           <Skeleton className="size-16 rounded-full" />

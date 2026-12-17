@@ -1,10 +1,15 @@
 import type { CollectionDress } from "@/features/collections/collection-view";
 
 import { ProductCardSkeleton } from "../kit/product-card";
+import { CategoryRingsSkeleton } from "../frame/rings";
 import { V2CollectionBrowser } from "./browser";
 import { V2_COLLECTION_GRID } from "./grid";
+import { PageRings } from "./rings";
 
-/** The shop and collection pages in the new store (Phase 19e2): the name in the display face over a rounded cover. */
+/**
+ * The shop and collection pages in the new store (Phase 19e2): the name in the display face over a rounded cover, and the
+ * category rings under the name (owner, 17 Dec 2026).
+ */
 export const V2_COLLECTION: CollectionDress = {
   head: "container-page grid gap-6 pt-4 pb-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end lg:gap-14 lg:pb-12",
   cover: "relative order-first aspect-[3/2] overflow-hidden rounded-card bg-surface lg:order-none lg:aspect-[5/4]",
@@ -14,4 +19,6 @@ export const V2_COLLECTION: CollectionDress = {
   Browser: V2CollectionBrowser,
   grid: V2_COLLECTION_GRID,
   Placeholder: ProductCardSkeleton,
+  Rings: PageRings,
+  RingsSkeleton: CategoryRingsSkeleton,
 };

@@ -32,6 +32,9 @@ export type CollectionDress = {
   /** The grid and a card's placeholder, for the loading page. */
   grid: string;
   Placeholder: ComponentType<{ index?: number }>;
+  /** Shown under the name, and its placeholder on the loading page: the new store's category rings. */
+  Rings?: ComponentType;
+  RingsSkeleton?: ComponentType;
 };
 export const TODAY_COLLECTION: CollectionDress = {
   head: "container-page grid gap-8 pt-6 pb-10 md:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end lg:gap-16 lg:pb-14",
@@ -66,6 +69,7 @@ export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEF
         <div className="flex flex-col gap-6">
           <Breadcrumb trail={[{ label: "Home", href: "/" }, ...trail]} />
           <HeadingRise as="h1" text={collection.name} immediate className={dress.title} />
+          {dress.Rings ? <dress.Rings /> : null}
           {collection.description ? (
             <Markdown text={collection.description} className="max-w-prose text-base leading-relaxed text-pretty text-muted-foreground" />
           ) : null}
@@ -101,6 +105,7 @@ export function CollectionSkeleton({ dress = TODAY_COLLECTION }: { dress?: Colle
         <div className="flex flex-col gap-6">
           <Skeleton className="h-3 w-40" />
           <Skeleton className={cn("h-16", skeletonWidth(1))} />
+          {dress.RingsSkeleton ? <dress.RingsSkeleton /> : null}
           <Skeleton className={cn("h-4", skeletonWidth(3))} />
           <Skeleton className={cn("h-4", skeletonWidth(5))} />
         </div>
