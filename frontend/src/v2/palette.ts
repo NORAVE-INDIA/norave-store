@@ -17,7 +17,7 @@ export type Colours = {
   /** the highlight as a fill (the buy button), and the words on it */
   highlightFill: string;
   onHighlight: string;
-  /** a saving and the sale badge: always red, whichever highlight Mission Control picks */
+  /** a saving and the sale badge: always blue (owner, 17 Dec 2026), whichever highlight Mission Control picks */
   sale: string;
   /** Ready to ship */
   ready: string;
@@ -31,7 +31,7 @@ export const PALETTE: { light: Colours; dark: Colours } = {
     highlight: "#b3261e",
     highlightFill: "#b3261e",
     onHighlight: "#ffffff",
-    sale: "#b3261e",
+    sale: "#1d4ed8",
     ready: "#2c7a55",
   },
   dark: {
@@ -41,7 +41,7 @@ export const PALETTE: { light: Colours; dark: Colours } = {
     highlight: "#f0605f",
     highlightFill: "#c62828",
     onHighlight: "#ffffff",
-    sale: "#f0605f",
+    sale: "#7aa7ff",
     ready: "#7fc8a0",
   },
 };
