@@ -3,7 +3,7 @@
  * Control shows faintly in its card). Only the new store reads them: the spoken names of the dock's Home, Offers and
  * bag buttons, the spoken name of the search button (dock and header), the search bar's placeholder, and the three
  * promise lines shown under the home page's opening (19d). Kept in a plain file, not a client one, so the server can
- * read them too.
+ * read them too. Both stores read the piece note words (stock_low, stock_left, offer_ends).
  */
 export const FRAME_WORDS = {
   dock_home: "Home",
@@ -26,6 +26,11 @@ export const FRAME_WORDS = {
   // The line after the code when a shopper arrives with a link that carries one (7a, 9 Dec 2026): "WALK10 is with you,
   // and comes off at checkout".
   code_arrived: "is with you, and comes off at checkout",
+  // The note on a piece (store issue #2, owner 18 Dec 2026): the stock line while few are left, and the line while a
+  // dated sale runs. {count} and {date} are filled in by the store; Mission Control keeps them in the words.
+  stock_low: "Only a few left",
+  stock_left: "Only {count} left",
+  offer_ends: "Offer ends {date}",
 } as const;
 
 export type FrameWords = Record<keyof typeof FRAME_WORDS, string>;

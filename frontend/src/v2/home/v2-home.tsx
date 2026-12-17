@@ -1,6 +1,5 @@
 import { featuredCards, SectionList } from "@/components/sections/section-list";
 import { FEATURED_BUTTON } from "@/features/home/featured-product";
-import { stockLabel, stockToShow } from "@/features/products/stock-label";
 import { loadProducts } from "@/lib/api/products-load";
 import type { Section } from "@/lib/api/sections";
 import type { Site } from "@/lib/api/site";
@@ -21,8 +20,19 @@ async function storyPieces(reel: Reel): Promise<StoryPiece[]> {
     const c = cards.get(f.product_slug);
     if (!c?.image || seen.has(c.slug)) return [];
     seen.add(c.slug);
-    const label = stockLabel(stockToShow(c.sell_state, c.stock));
-    return [{ slug: c.slug, name: c.name, image: c.image, price_paise: c.price_paise, mrp_paise: c.mrp_paise, label, button: f.button_label || FEATURED_BUTTON }];
+    return [
+      {
+        slug: c.slug,
+        name: c.name,
+        image: c.image,
+        price_paise: c.price_paise,
+        mrp_paise: c.mrp_paise,
+        stock: c.stock,
+        sell_state: c.sell_state,
+        offer_ends_at: c.offer_ends_at,
+        button: f.button_label || FEATURED_BUTTON,
+      },
+    ];
   });
 }
 

@@ -15,7 +15,7 @@ SELECT p.id, p.slug, p.name, coalesce(p.sell_state, 'notify')::text AS sell_stat
 FROM catalog_public.collection_products_v1 cp
 JOIN catalog_public.products_v1 p ON p.id = cp.product_id
 WHERE cp.collection_id = sqlc.arg(collection_id)::uuid
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = p.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id)
 ORDER BY cp.position, p.id
 LIMIT 500;
 
@@ -23,7 +23,7 @@ LIMIT 500;
 -- How many buyable live products each collection holds (collections with none are absent).
 SELECT cp.collection_id, count(*)::int AS products
 FROM catalog_public.collection_products_v1 cp
-WHERE EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = cp.product_id)
+WHERE EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = cp.product_id)
 GROUP BY cp.collection_id;
 
 -- name: SearchProducts :many
@@ -32,7 +32,7 @@ GROUP BY cp.collection_id;
 SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
 FROM catalog_public.products_v1
 WHERE name ILIKE sqlc.arg(pattern)::text ESCAPE '\'
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v2 v WHERE v.product_id = catalog_public.products_v1.id)
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id)
 ORDER BY (name ILIKE sqlc.arg(prefix_pattern)::text ESCAPE '\') DESC, name, id
 LIMIT 200;
 

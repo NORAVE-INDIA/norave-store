@@ -65,6 +65,14 @@ describe("productJsonLd selling state", () => {
     const ld = productJsonLd(product({ sell_state: "preorder", batch: open }), { brand: "NORAVE", siteUrl: SITE }) as { offers: { availabilityStarts?: string } };
     expect(ld.offers.availabilityStarts).toBe("2027-01-15");
   });
+  it("gives a dated sale's last day in IST, and nothing when no sale runs", () => {
+    const until = (over: Partial<Product>) =>
+      (productJsonLd(product(over), { brand: "NORAVE", siteUrl: SITE }) as { offers: { priceValidUntil?: string } }).offers.priceValidUntil;
+    expect(until({ variants: [variant({ offer_ends_at: "2026-12-24T12:30:00Z" })] })).toBe("2026-12-24");
+    // A sale ending at midnight IST holds through the day before.
+    expect(until({ variants: [variant({ offer_ends_at: "2026-12-24T18:30:00Z" })] })).toBe("2026-12-24");
+    expect(until({})).toBeUndefined();
+  });
 });
 
 describe("productJsonLd", () => {

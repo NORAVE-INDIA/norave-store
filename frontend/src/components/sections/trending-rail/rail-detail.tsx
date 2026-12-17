@@ -10,7 +10,8 @@ import { ProductImage } from "@/components/shared/product-image";
 import { V2_LABEL, V2_PILL } from "@/components/shared/solid-button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { TrendingItem } from "@/lib/api/trending";
-import { stockLabel, stockToShow } from "@/features/products/stock-label";
+import { PieceNote } from "@/features/products/piece-note";
+import { stockToShow } from "@/features/products/stock-label";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 import { QuickPieceSkeleton } from "@/v2/kit/quick-piece-skeleton";
 import { inV2Store } from "@/v2/look";
@@ -38,7 +39,6 @@ const STILL = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { durat
  */
 export function RailDetail({ item, side, onClose, returnFocus }: Props) {
   const saving = item ? formatSaving(item.price_paise, item.mrp_paise) : null;
-  const label = item ? stockLabel(stockToShow(item.sell_state, item.stock)) : null;
   const reduce = useReducedMotion();
   // Read only once a piece is open (after a tap), so the server never draws it.
   const moving = item !== null && inV2Store();
@@ -67,7 +67,15 @@ export function RailDetail({ item, side, onClose, returnFocus }: Props) {
   const basic = item ? (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base text-foreground">{priceLine}</div>
-      {label ? <p className={`tracking-label text-[0.65rem] uppercase text-muted-foreground ${V2_LABEL}`}>{label}</p> : null}
+      {item ? (
+        <PieceNote
+          as="p"
+          stock={stockToShow(item.sell_state, item.stock)}
+          offerEndsAt={item.offer_ends_at}
+          sellState={item.sell_state}
+          className={`tracking-label text-[0.65rem] uppercase text-muted-foreground ${V2_LABEL}`}
+        />
+      ) : null}
       {item.sizes.length > 0 ? (
         <ul aria-label="Sizes" className="flex list-none flex-wrap gap-2">
           {item.sizes.map((s) => (

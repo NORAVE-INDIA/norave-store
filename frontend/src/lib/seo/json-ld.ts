@@ -41,7 +41,7 @@ function imageUrls(images: ProductImage[]): string[] {
   return images.map((i) => [...i.sources].sort((a, b) => b.width - a.width)[0]?.src).filter((s): s is string => !!s);
 }
 
-type Offer = { price_paise: number; stock: Stock; sku: string };
+type Offer = { price_paise: number; stock: Stock; sku: string; ends?: string | null };
 
 /**
  * The reviews the page shows (Phase 8c): each as a Review by its writer ("Aarav S."), and the average stars only from three
@@ -63,6 +63,14 @@ function reviewsJsonLd(page: ReviewsPage | null | undefined): Json {
   };
 }
 
+const DAY_ISO_IST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** The last day (IST, YYYY-MM-DD) a sale ending at this moment still holds; empty when not a time. */
+function validUntil(iso: string): string {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? "" : DAY_ISO_IST.format(t - 1);
+}
+
 /**
  * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
  * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
@@ -81,6 +89,8 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     ...(taking && product.batch ? { availabilityStarts: product.batch.dispatch_by } : {}),
     itemCondition: "https://schema.org/NewCondition",
     ...(o.sku ? { sku: o.sku } : {}),
+    // A dated sale's last day (store issue #2), so search shows the price only as long as it holds.
+    ...(o.ends && validUntil(o.ends) ? { priceValidUntil: validUntil(o.ends) } : {}),
   });
   const description = plainDescription(product.description, DESCRIPTION_MAX);
   const images = imageUrls(product.images);
@@ -96,8 +106,8 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     ...reviewsJsonLd(opts.reviews),
   };
   const rows: Offer[] = product.variants.length
-    ? product.variants.map((v) => ({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }))
-    : [{ price_paise: product.price_paise, stock: product.stock, sku: "" }];
+    ? product.variants.map((v) => ({ price_paise: v.price_paise, stock: v.stock, sku: v.sku, ends: v.offer_ends_at }))
+    : [{ price_paise: product.price_paise, stock: product.stock, sku: "", ends: product.offer_ends_at }];
   // The price range across the sizes, for readers that look only at the main item.
   const prices = rows.map((r) => r.price_paise);
   const low = Math.min(...prices);
