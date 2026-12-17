@@ -6,6 +6,7 @@ import { useCallback, useRef, useState } from "react";
 import { OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 
 import { goSignInAgain, leaveForHome, sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** A device signed in to the account, with its days already written in words by the server. */
 export type DeviceLine = { id: string; name: string; since: string; lastUsed: string; current: boolean };
@@ -64,6 +65,7 @@ export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
       {devices.length === 0 ? (
         // The list could not be read just now: this browser can still sign out.
         <button type="button" disabled={busy !== null} aria-busy={busy === THIS.id} onClick={() => void signOut(THIS)} className={`${OUTLINE_BUTTON} sm:w-auto sm:self-start`}>
+          <ButtonIcon label={busy === THIS.id ? "Signing out" : "Sign out"} />
           {busy === THIS.id ? "Signing out" : "Sign out"}
         </button>
       ) : null}
@@ -88,6 +90,7 @@ export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
               onClick={() => void signOut(d)}
               className={TEXT_BUTTON}
             >
+              <ButtonIcon label={busy === d.id ? "Signing out" : "Sign out"} />
               {busy === d.id ? "Signing out" : "Sign out"}
             </button>
           </li>
@@ -104,15 +107,18 @@ export function DevicesList({ devices: start }: { devices: DeviceLine[] }) {
             <p ref={focusOnMount} tabIndex={-1} className="text-sm text-pretty text-foreground outline-none">Sign out of every device, this one too? You can sign in again at any time.</p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <button type="button" disabled={busy !== null} aria-busy={busy === "everywhere"} onClick={() => void signOut("everywhere")} className={`${OUTLINE_BUTTON} sm:w-auto`}>
+                <ButtonIcon label={busy === "everywhere" ? "Signing out" : "Yes, sign out everywhere"} />
                 {busy === "everywhere" ? "Signing out" : "Yes, sign out everywhere"}
               </button>
               <button type="button" disabled={busy !== null} onClick={() => ask(false)} className={TEXT_BUTTON}>
+                <ButtonIcon label="Keep me signed in" />
                 Keep me signed in
               </button>
             </div>
           </div>
         ) : (
           <button ref={focusOnMount} type="button" disabled={busy !== null} onClick={() => ask(true)} className={`${OUTLINE_BUTTON} sm:w-auto sm:self-start`}>
+            <ButtonIcon label="Sign out everywhere" />
             Sign out everywhere
           </button>
         )

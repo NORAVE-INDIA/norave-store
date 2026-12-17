@@ -14,6 +14,7 @@ import { loadCollection } from "@/lib/api/collections-load";
 import { getLooks } from "@/lib/api/looks";
 import { loadSite } from "@/lib/api/site";
 import { loadShare } from "@/lib/share-server";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The route's own props, plus the dress of what is shared: today's look when left out, the new store's when given. */
 type Props = {
@@ -70,6 +71,7 @@ async function ShareBody({ params, searchParams, collection: collectionDress, lo
       <Note title="This link has ended">
         <p className="text-sm text-pretty text-muted-foreground">Ask the person who sent it for a new one.</p>
         <Link href="/" className={TEXT_BUTTON}>
+          <ButtonIcon label="Go to the store" />
           Go to the store
         </Link>
       </Note>

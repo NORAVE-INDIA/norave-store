@@ -11,6 +11,7 @@ import { formatShortDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
 import { PILL } from "../look";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The pin code last checked and its town, kept on this device only so the next product page shows them again. */
 const KEY = "norave.pin";
@@ -190,6 +191,8 @@ function Dates({ arrival }: { arrival: Arrival }) {
             </span>
           ) : null}
           <button ref={opener} type="button" onClick={open} className={TEXT_BUTTON}>
+            {/* The row's pin already marks "Check your pin code"; Change gets its pencil. */}
+            {place ? <ButtonIcon label="Change" /> : null}
             {place ? "Change" : "Check your pin code"}
           </button>
         </p>

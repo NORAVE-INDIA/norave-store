@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { Ornament } from "@/components/shared/ornament";
 import { V2_LABEL, V2_PILL, V2_TITLE } from "@/components/shared/solid-button";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   const digest = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
@@ -19,11 +20,13 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         <button
           type="button"
           onClick={() => retry()}
-          className={`tracking-label inline-flex min-h-12 items-center border border-foreground bg-foreground px-8 text-xs uppercase text-background transition-[opacity,scale] duration-(--duration-base) hover:opacity-85 ${V2_PILL}`}
+          className={`tracking-label inline-flex min-h-12 items-center gap-2 border border-foreground bg-foreground px-8 text-xs uppercase text-background transition-[opacity,scale] duration-(--duration-base) hover:opacity-85 ${V2_PILL}`}
         >
+          <ButtonIcon label="Try again" />
           Try again
         </button>
-        <Link href="/" className={`tracking-label inline-flex min-h-12 items-center px-6 text-xs uppercase text-foreground underline-offset-4 hover:underline ${V2_PILL}`}>
+        <Link href="/" className={`tracking-label inline-flex min-h-12 items-center gap-2 px-6 text-xs uppercase text-foreground underline-offset-4 hover:underline ${V2_PILL}`}>
+          <ButtonIcon label="Home page" />
           Home page
         </Link>
       </div>

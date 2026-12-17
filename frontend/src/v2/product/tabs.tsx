@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 
 import { LABEL } from "../look";
 
-export type Tab = { value: string; label: string; content: ReactNode };
+/** Every tab carries an icon beside its words, like every button in the store. Drawn on the server, so passed as an element. */
+export type Tab = { value: string; label: string; icon: ReactNode; content: ReactNode };
 
 /**
  * The product's further reading as tabs with a sliding underline (Phase 19f2). Every panel stays in the page, hidden,
@@ -24,13 +25,14 @@ export function ProductTabs({ tabs }: { tabs: Tab[] }) {
   }
   return (
     <Tabs.Root defaultValue={tabs[0].value} className="flex flex-col gap-6">
-      <Tabs.List className="relative flex gap-6 border-b border-border">
+      <Tabs.List className="relative flex gap-4 overflow-x-auto border-b border-border [scrollbar-width:none] sm:gap-6 [&::-webkit-scrollbar]:hidden">
         {tabs.map((t) => (
           <Tabs.Tab
             key={t.value}
             value={t.value}
-            className="-mb-px min-h-12 text-sm text-muted-foreground outline-none transition-colors duration-120 hover:text-foreground focus-visible:text-foreground focus-visible:underline focus-visible:underline-offset-8 data-[active]:text-foreground motion-reduce:transition-none"
+            className="-mb-px inline-flex min-h-12 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none transition-colors duration-120 hover:text-foreground focus-visible:text-foreground focus-visible:underline focus-visible:underline-offset-8 data-[active]:text-foreground motion-reduce:transition-none"
           >
+            {t.icon}
             {t.label}
           </Tabs.Tab>
         ))}

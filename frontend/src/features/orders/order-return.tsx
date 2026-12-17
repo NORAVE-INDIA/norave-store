@@ -11,6 +11,7 @@ import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { lastDay, ReturnSheet } from "./return-sheet";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Request = OrderPage["returns"][number];
 
@@ -140,14 +141,17 @@ function RequestBlock({ number, request: r }: { number: string; request: Request
             <div className="flex flex-col gap-3 sm:flex-row">
               <p className="text-sm text-pretty text-foreground sm:self-center">Call off this request? Any size held for you goes back on sale.</p>
               <button type="button" onClick={callOff} disabled={busy} className={cn(OUTLINE_BUTTON, "sm:w-auto")}>
+                <ButtonIcon label={busy ? "Calling off" : "Yes, call it off"} />
                 {busy ? "Calling off" : "Yes, call it off"}
               </button>
               <button type="button" onClick={() => setSure(false)} disabled={busy} className={cn(TEXT_BUTTON, "sm:self-center")}>
+                <ButtonIcon label="Keep it" />
                 Keep it
               </button>
             </div>
           ) : (
             <button type="button" onClick={() => setSure(true)} className={cn(TEXT_BUTTON, "self-start")}>
+              <ButtonIcon label="Call off this request" />
               Call off this request
             </button>
           )}
@@ -187,6 +191,7 @@ export function OrderReturn({ order }: { order: OrderPage }) {
             .
           </p>
           <button type="button" onClick={() => setOpen(true)} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
+            <ButtonIcon label="Return or exchange" />
             Return or exchange
           </button>
           <ReturnSheet

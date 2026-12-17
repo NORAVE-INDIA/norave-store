@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { ease } from "../motion";
 import { useSheetHistory } from "../sheet-history";
 import { Recent, Results } from "./results";
+import { RotatingHint } from "./rotating-hint";
 import { MicButton, useVoice } from "./voice";
 import { VoiceGlow } from "./voice-ring";
 
@@ -76,13 +77,15 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
         <AnimatePresence>{listening ? <VoiceGlow key="glow" phase={voice.phase} ear={voice.ear} /> : null}</AnimatePresence>
         <span className="relative flex h-full min-w-0 flex-1 items-center">
           <AnimatePresence>{text === "" && !listening ? <WaitingCaret key="caret" /> : null}</AnimatePresence>
+          {/* The house's lines stand in for the placeholder until a word is typed or the mic has something to say. */}
+          {text === "" && !voice.hint ? <RotatingHint className="right-0 left-3 text-xl" /> : null}
           <input
             ref={input}
             type="search"
             value={text}
             onChange={(e) => onText(e.target.value)}
             aria-label={placeholder}
-            placeholder={voice.hint || placeholder}
+            placeholder={voice.hint}
             enterKeyHint="search"
             maxLength={SEARCH_MAX}
             autoComplete="off"
@@ -111,8 +114,9 @@ function Panel({ input, placeholder, text, onText, onClose }: PanelProps) {
         {/* Closes as Esc does, and says so: one X beside the field only ever clears the words. */}
         <Dialog.Close
           aria-label="Close search"
-          className="ml-1 grid h-8 shrink-0 place-items-center rounded-full border border-border px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase outline-none transition-[color,border-color,transform] duration-200 ease-snap hover:border-foreground/30 hover:text-foreground active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-1 inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-border px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase outline-none transition-[color,border-color,transform] duration-200 ease-snap hover:border-foreground/30 hover:text-foreground active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring"
         >
+          <X aria-hidden strokeWidth={1.75} className="size-3.5" />
           Esc
         </Dialog.Close>
       </form>

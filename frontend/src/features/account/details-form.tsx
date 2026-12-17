@@ -9,6 +9,7 @@ import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shar
 import { duration, ease } from "@/lib/motion";
 
 import { goSignInAgain, sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Props = {
   name: string;
@@ -176,6 +177,7 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
                     aria-label={saved.name ? "Edit your name" : "Add your name"}
                     className={`${TEXT_BUTTON} shrink-0`}
                   >
+                    <ButtonIcon label={saved.name ? "Edit" : "Add"} />
                     {saved.name ? "Edit" : "Add"}
                   </button>
                 </m.div>
@@ -201,9 +203,11 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
               >
                 <div className="flex flex-col gap-2 pt-6 pb-1 sm:max-w-xs">
                   <button type="submit" disabled={pending} aria-busy={pending} className={SOLID_BUTTON}>
+                    <ButtonIcon label={pending ? "Saving" : "Save"} />
                     {pending ? "Saving" : "Save"}
                   </button>
                   <button type="button" onClick={cancel} disabled={pending} className={`${TEXT_BUTTON} self-center`}>
+                    <ButtonIcon label="Cancel" />
                     Cancel
                   </button>
                 </div>
@@ -251,10 +255,12 @@ export function DetailsForm({ name: start, batchEmails: startBatch, mode }: Prop
       ) : null}
       <div className="flex flex-col gap-2 sm:max-w-xs">
         <button type="submit" disabled={pending} aria-busy={pending} className={SOLID_BUTTON}>
+          <ButtonIcon label={pending ? "Saving" : "Continue"} />
           {pending ? "Saving" : "Continue"}
         </button>
         {error ? (
           <button type="button" onClick={goOn} className={TEXT_BUTTON}>
+            <ButtonIcon label="Skip for now" />
             Skip for now
           </button>
         ) : null}

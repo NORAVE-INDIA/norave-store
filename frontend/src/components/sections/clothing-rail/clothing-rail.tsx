@@ -12,9 +12,10 @@ import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "../trending-rail/rail-detail";
-import { RailHead, railDot, type RailDress, TODAY_RAIL } from "../trending-rail/rail-head";
+import { RailHead, type RailDress, TODAY_RAIL } from "../trending-rail/rail-head";
 import type { SceneLive } from "./clothing-scene";
 import { aim, ASPECT, clamp, footprint, hit, measure, newSim, push, settle, SIDE_WIDTH, step, VB_H, type Layout } from "./clothing-physics";
+import { RailDots } from "../trending-rail/rail-dots";
 
 // WebGL only runs in the browser, and only after the page has painted.
 const ClothingScene = dynamic(() => import("./clothing-scene").then((m) => m.ClothingScene), {
@@ -332,13 +333,7 @@ export function ClothingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
         ))}
       </div>
       {layout.carousel && count > 1 ? (
-        <div className="mt-1 flex justify-center gap-1" role="group" aria-label="Pieces">
-          {items.map((it, i) => (
-            <button key={it.slug} type="button" tabIndex={-1} aria-label={it.name} aria-current={middle === i} onClick={() => { stop(); choose(i); }} className="flex size-11 items-center justify-center">
-              <span className={railDot(middle === i, dress)} />
-            </button>
-          ))}
-        </div>
+        <RailDots names={items.map((it) => it.name)} current={middle} onPick={(i) => { stop(); choose(i); }} dress={dress} className="mt-1" />
       ) : null}
       <div id={`${uid}-caption`} aria-live="polite" className="container-page mt-4 flex min-h-12 flex-col items-center gap-1 text-center">
         {current ? (

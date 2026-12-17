@@ -21,9 +21,11 @@ import { type Facets, FilterPanel, FilterSheet, type PanelDress, TODAY_PANEL } f
 import { OffersChip } from "./offers-chip";
 import { SortFilterBar } from "./sort-filter-bar";
 import { type MoreState, useMoreProducts } from "./use-more-products";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The filter column's hold and its own scroll; room on the sides for the focus rings. */
-export const ASIDE = "sticky -mx-2 overflow-y-auto overscroll-contain px-2 pb-6 [scrollbar-width:thin]";
+export const ASIDE = "sticky -mx-2";
 
 /**
  * The browser's dress: the new store passes its own cards, row, buttons and filters; the picks, the address and
@@ -68,7 +70,7 @@ export const TODAY_BROWSER: BrowserDress = {
   footBar: true,
   aside: cn("top-32 max-h-[calc(100dvh-9rem)]", ASIDE),
   lineButton:
-    "tracking-label inline-flex min-h-12 items-center justify-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+    "tracking-label inline-flex min-h-12 items-center justify-center gap-2 border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
   empty: "font-luxe text-3xl leading-tight text-balance text-ink md:text-4xl",
   panel: TODAY_PANEL,
 };
@@ -176,9 +178,9 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
       </div>
       <div className={layout.columns}>
         <aside aria-label="Filters" className="hidden lg:block">
-          <div className={dress.aside}>
+          <ScrollArea className={dress.aside} viewportClassName="px-2 pb-6">
             <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} showInStock={showInStock} dress={dress.panel} picked={picked} />
-          </div>
+          </ScrollArea>
         </aside>
         <div aria-busy={pending || more.loading} className={cn("transition-opacity duration-(--duration-base) motion-reduce:transition-none", pending && "opacity-50")}>
           {more.products.length === 0 ? (
@@ -244,10 +246,12 @@ function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () =>
       </p>
       {filtered ? (
         <button type="button" onClick={onClear} className={dress.lineButton}>
+          <ButtonIcon label="Clear all" />
           Clear all
         </button>
       ) : (
         <Link href="/collections" className={dress.lineButton}>
+          <ButtonIcon label="See every collection" />
           See every collection
         </Link>
       )}
@@ -269,6 +273,7 @@ function More({ cursor, loading, failed, sentinel, onMore, button }: MoreProps) 
         </p>
       ) : null}
       <button type="button" onClick={onMore} disabled={loading} className={button}>
+        <ButtonIcon label={loading ? "Loading" : failed ? "Try again" : "Show more"} />
         {loading ? "Loading" : failed ? "Try again" : "Show more"}
       </button>
     </div>

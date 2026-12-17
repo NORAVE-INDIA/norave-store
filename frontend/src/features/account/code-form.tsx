@@ -6,6 +6,7 @@ import { z } from "zod";
 import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 
 import { type SendResult, sendAccount } from "./send";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** How a code sign in ended: where to go, whether the account is new, and whether it has a password. */
 export type CodeDone = { next: string; isNew: boolean; hasPassword: boolean };
@@ -135,14 +136,17 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
         {notice}
       </p>
       <button type="submit" disabled={pending || code.length !== 6} aria-busy={pending} className={SOLID_BUTTON}>
+        <ButtonIcon label={pending ? "Checking" : "Continue"} />
         {pending ? "Checking" : "Continue"}
       </button>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <button type="button" disabled={wait > 0 || pending} onClick={() => void again()} className={TEXT_BUTTON}>
+          <ButtonIcon label={wait > 0 ? `Send a new code in ${wait} ${wait === 1 ? "second" : "seconds"}` : "Send a new code"} />
           {wait > 0 ? `Send a new code in ${wait} ${wait === 1 ? "second" : "seconds"}` : "Send a new code"}
         </button>
         {onOtherEmail ? (
           <button type="button" disabled={pending} onClick={onOtherEmail} className={TEXT_BUTTON}>
+            <ButtonIcon label="Use another email" />
             Use another email
           </button>
         ) : null}

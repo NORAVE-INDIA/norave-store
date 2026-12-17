@@ -3,6 +3,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 
 import { productSlugHere, track } from "@/lib/analytics/track";
+import { useScrub } from "@/lib/use-scrub";
 
 import { FloatingStage } from "@/components/shared/floating-stage";
 import { ProductImage } from "@/components/shared/product-image";
@@ -52,6 +53,17 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
     if (start > 0 && swipes.current && first instanceof HTMLElement) swipes.current.scrollLeft = start * (first.offsetWidth + 8);
   }, [start]);
   const frame = useRef(0);
+  const aim = useRef(-1);
+  // A finger slid along the dots (as along the rails' dots on the home page) takes the photos with it.
+  const scrub = useScrub<HTMLDivElement>((i) => {
+    const list = swipes.current;
+    const first = list?.firstElementChild;
+    if (!list || !(first instanceof HTMLElement)) return;
+    aim.current = i;
+    setSwiped(i);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.scrollTo({ left: i * (first.offsetWidth + 8), behavior: still ? "auto" : "smooth" });
+  });
   const saw = (i: number) => {
     if (i === shown.current) return;
     shown.current = i;
@@ -65,7 +77,13 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
       frame.current = 0;
       const first = list.firstElementChild;
       const step = first instanceof HTMLElement ? first.offsetWidth + 8 : list.clientWidth;
-      saw(Math.round(list.scrollLeft / Math.max(1, step)));
+      const at = Math.round(list.scrollLeft / Math.max(1, step));
+      // While the photos glide to a scrubbed dot, the dots stay on that dot instead of stepping back through the ones passed.
+      if (aim.current >= 0) {
+        if (at !== aim.current) return;
+        aim.current = -1;
+      }
+      saw(at);
     });
   };
   // The buttons over the photo (the new store's heart and Share), at its top corner.
@@ -81,6 +99,14 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           ref={swipes}
           aria-label={`${name} photos`}
           onScroll={onSwipe}
+          // A finger on the photos takes over from a glide the dots started.
+          onPointerDown={() => (aim.current = -1)}
+          // Wherever the glide stops (the last photo may not reach its spot), the dots follow the photos again.
+          onScrollEnd={(e) => {
+            if (aim.current < 0) return;
+            aim.current = -1;
+            onSwipe(e);
+          }}
           className={cn(
             "-mx-(--gutter) flex snap-x snap-mandatory list-none gap-2 overflow-x-auto px-(--gutter)",
             // With dots to show the place, the scroll bar is only a line under the photo.
@@ -101,9 +127,12 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         {over}
         {/* Which photo is in view: shown, not read aloud, as each photo already says its number. */}
         {dots && withAlt.length > 1 ? (
-          <div aria-hidden className="mt-3 flex justify-center gap-1.5">
+          <div {...scrub} aria-hidden className="mt-1 flex cursor-grab touch-pan-y justify-center select-none active:cursor-grabbing">
             {withAlt.map((_, i) => (
-              <span key={i} className={cn("h-1.5 rounded-full transition-[width,background-color] duration-(--duration-base) motion-reduce:transition-none", i === swiped ? "w-5 bg-foreground" : "w-1.5 bg-border-strong")} />
+              // A finger wide slot around each dot, so the row is easy to catch and slide along.
+              <span key={i} className="flex h-11 w-7 items-center justify-center">
+                <span className={cn("h-1.5 rounded-full transition-[width,background-color] duration-(--duration-base) motion-reduce:transition-none", i === swiped ? "w-5 bg-foreground" : "w-1.5 bg-border-strong")} />
+              </span>
             ))}
           </div>
         ) : null}

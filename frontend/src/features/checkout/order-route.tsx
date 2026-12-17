@@ -13,6 +13,7 @@ import { OrderLive } from "./order-live";
 import { OrderReceipt } from "./order-receipt";
 import { OrderStatus, OrderView } from "./order-view";
 import { CheckoutSkeleton } from "./skeletons";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 export type OrderRouteProps = { params: Promise<{ number: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 type Props = OrderRouteProps & { v2?: boolean };
@@ -79,6 +80,7 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
       <OrderLive number={o.number} />
       {v2 ? (
         <Link href="/account/orders" className={`${TEXT_BUTTON} mb-4`}>
+          <ButtonIcon label="All your orders" />
           All your orders
         </Link>
       ) : null}
@@ -117,10 +119,12 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
         {/* The new store already has it at the top of the page. */}
         {v2 ? null : (
           <Link href="/account/orders" className={TEXT_BUTTON}>
+            <ButtonIcon label="All your orders" />
             All your orders
           </Link>
         )}
         <Link href="/" className={TEXT_BUTTON}>
+          <ButtonIcon label="Keep shopping" />
           Keep shopping
         </Link>
       </div>

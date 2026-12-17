@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { CANCEL_REASON_WORDS, CANCEL_REASONS, type CancelReason, MAX_REASON_WORDS } from "@/lib/api/checkout";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const TRY_AGAIN = "That did not go through. Please try again in a moment.";
 
@@ -85,6 +86,7 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
             "min-h-0 align-baseline v2:relative v2:after:absolute v2:after:-inset-3 v2:after:content-['']",
           )}
         >
+          <ButtonIcon label="Cancel this order" />
           Cancel this order
         </button>
       </p>
@@ -134,9 +136,11 @@ export function CancelOrder({ number, totalPaise }: { number: string; totalPaise
           ) : null}
           <div className="flex flex-col gap-3">
             <button type="button" onClick={() => setOpen(false)} disabled={busy} className={SOLID_BUTTON}>
+              <ButtonIcon label="Keep my order" />
               Keep my order
             </button>
             <button type="button" onClick={ask} disabled={busy || needsWords} className={OUTLINE_BUTTON}>
+              <ButtonIcon label={busy ? "Asking" : "Ask to cancel"} />
               {busy ? "Asking" : "Ask to cancel"}
             </button>
           </div>
@@ -166,6 +170,7 @@ export function KeepOrder({ number }: { number: string }) {
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={keep} disabled={busy} className={cn(OUTLINE_BUTTON, "sm:w-auto")}>
+        <ButtonIcon label={busy ? "Keeping it" : "Keep my order"} />
         {busy ? "Keeping it" : "Keep my order"}
       </button>
       {error ? (

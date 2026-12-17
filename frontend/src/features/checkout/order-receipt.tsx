@@ -13,6 +13,7 @@ import { formatPrice } from "@/lib/format/price";
 import { duration, ease, spring } from "@/lib/motion";
 
 import { receiptFiles } from "./receipt-image";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 
@@ -98,9 +99,11 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
               <p className="text-sm text-pretty text-muted-foreground">A printed copy of this order, yours to keep or download.</p>
               <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
                 <button type="button" onClick={() => choose("print")} className={`${SOLID_BUTTON} sm:w-auto`}>
+                  <ButtonIcon label="Print my receipt" />
                   Print my receipt
                 </button>
                 <button type="button" onClick={() => choose("later")} className={TEXT_BUTTON}>
+                  <ButtonIcon label="Not now, thank you" />
                   Not now, thank you
                 </button>
               </div>
@@ -109,6 +112,7 @@ export function OrderReceipt({ order, brand, tagline }: { order: OrderPage; bran
             <div className={card}>
               <p className="text-sm text-pretty text-muted-foreground">Of course. Your receipt waits here whenever you would like it.</p>
               <button type="button" onClick={() => choose("print")} className={`${TEXT_BUTTON} self-start`}>
+                <ButtonIcon label="Print it now" />
                 Print it now
               </button>
             </div>
@@ -192,9 +196,10 @@ function ReceiptPrinter({ order, brand, tagline, startDelay }: { order: OrderPag
             </div>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <button type="button" className={SOLID_BUTTON} onClick={download} disabled={!image}>
+                <ButtonIcon label="Download receipt" />
                 Download receipt
               </button>
-              <Dialog.Close className={TEXT_BUTTON}>Close</Dialog.Close>
+              <Dialog.Close className={TEXT_BUTTON}><ButtonIcon label="Close" />Close</Dialog.Close>
             </div>
           </Dialog.Popup>
         </Dialog.Portal>

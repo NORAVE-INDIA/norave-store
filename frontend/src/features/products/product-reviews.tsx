@@ -10,6 +10,7 @@ import { type Review, reviewAvatarSrc, reviewPhotoSrc, type ReviewsPage, reviews
 import { cn } from "@/lib/utils";
 
 import { MyReview } from "./my-review";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -131,6 +132,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
           ) : null}
           {cursor ? (
             <button type="button" onClick={more} disabled={loading} aria-busy={loading} className={cn(OUTLINE_BUTTON, "sm:w-auto")}>
+              <ButtonIcon label={loading ? "Loading" : "Show more"} />
               {loading ? "Loading" : "Show more"}
             </button>
           ) : null}

@@ -2,6 +2,7 @@
 
 import type { ProductVariant } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
+import { ChoiceMark } from "@/components/shared/choice-mark";
 
 export function variantLabel(v: ProductVariant): string {
   return v.colour ? `${v.size}, ${v.colour}` : v.size;
@@ -41,7 +42,7 @@ export function SizePicker({ variants, selectedId, onSelect, label = "Size", ign
             disabled={soldOut}
             onClick={() => onSelect(v.id)}
             className={cn(
-              "relative min-h-11 min-w-11 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none",
+              "relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               // The new store: round chips on the card ground, the chosen one in ink.
               "v2:min-w-14 v2:rounded-full v2:px-5 v2:transition-[color,background-color,border-color,scale] v2:active:scale-[0.97]",
@@ -49,6 +50,7 @@ export function SizePicker({ variants, selectedId, onSelect, label = "Size", ign
               soldOut && "cursor-not-allowed text-muted-foreground line-through opacity-60 hover:border-border-strong",
             )}
           >
+            <ChoiceMark on={selected} one />
             {v.colour ? `${v.size} ${v.colour}` : v.size}
             {/* Your size: the house diamond on the corner, the words for a screen reader are in the label. */}
             {yours ? <span aria-hidden className={cn("absolute -top-[3px] -right-[3px] size-1.5 rotate-45", selected ? "bg-background ring-1 ring-foreground" : "bg-ink")} /> : null}

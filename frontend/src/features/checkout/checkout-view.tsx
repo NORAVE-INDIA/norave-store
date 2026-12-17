@@ -23,6 +23,7 @@ import { openRazorpay } from "./pay-window";
 import { minutesAndSeconds, usePayAgain } from "./use-pay-again";
 import { TestWindow } from "./test-window";
 import { useCheckoutSteps } from "./use-checkout-steps";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 const NOTHING_CHARGED = "Nothing was charged, so you can try again.";
 
@@ -244,11 +245,13 @@ export function CheckoutView({
       aria-busy={pending || repricing}
       className={SOLID_BUTTON}
     >
+      <ButtonIcon label={pending ? "Opening payment" : `Pay ${formatPrice(plan.total_paise)}`} />
       {pending ? "Opening payment" : `Pay ${formatPrice(plan.total_paise)}`}
     </button>
   );
   const continueButton = (
     <button type="button" onClick={() => go(stage === "you" ? "address" : "pay")} disabled={formOpen} className={SOLID_BUTTON}>
+      <ButtonIcon label="Continue" />
       Continue
     </button>
   );
@@ -330,6 +333,7 @@ export function CheckoutView({
                       aria-expanded={false}
                       onClick={() => setLeaving(true)}
                     >
+                      <ButtonIcon label="Not you?" />
                       Not you?
                     </button>
                   )}
@@ -429,6 +433,7 @@ export function CheckoutView({
                           Delivering to <span className="text-foreground">{chosenAddress.full_name}</span>, {chosenAddress.city} {chosenAddress.pincode}
                         </p>
                         <button type="button" className={TEXT_BUTTON} aria-label="Change the address" disabled={busy} onClick={() => go("address")}>
+                          <ButtonIcon label="Change" />
                           Change
                         </button>
                       </div>

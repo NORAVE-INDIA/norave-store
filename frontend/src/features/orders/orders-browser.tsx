@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 import { JourneyCard } from "./journey-card";
 import { LedgerOrder } from "./ledger-order";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Tab = "all" | "open" | "cancelled";
 
@@ -49,7 +50,7 @@ export function OrdersBrowser({ orders, now }: { orders: OrderLine[]; now: numbe
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-4 border-b border-border md:flex-row md:items-end md:justify-between md:gap-10">
-        <nav aria-label="Your orders by state" className="-mb-px flex gap-7 overflow-x-auto [scrollbar-width:none]">
+        <nav aria-label="Your orders by state" className="-mb-px flex gap-7 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TABS.map((t) => (
             <Link
               key={t.key}
@@ -89,14 +90,17 @@ export function OrdersBrowser({ orders, now }: { orders: OrderLine[]; now: numbe
           <p className="text-base text-foreground">{needle ? `No orders match "${q.trim()}".` : current.empty}</p>
           {needle && tab !== "all" && orders.some((o) => matches(o, needle)) ? (
             <Link href="?" scroll={false} replace className={TEXT_BUTTON}>
+              <ButtonIcon label="Search all your orders" />
               Search all your orders
             </Link>
           ) : needle ? (
             <button type="button" onClick={() => setQ("")} className={TEXT_BUTTON}>
+              <ButtonIcon label="Clear the search" />
               Clear the search
             </button>
           ) : orders.length === 0 ? (
             <Link href="/" className={TEXT_BUTTON}>
+              <ButtonIcon label="Explore the store" />
               Explore the store
             </Link>
           ) : null}

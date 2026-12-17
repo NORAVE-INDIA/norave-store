@@ -9,6 +9,7 @@ import type { LineReview as Review, OrderPage, ReviewState } from "@/lib/api/che
 import { cn } from "@/lib/utils";
 
 import { type ReviewPiece, ReviewSheet } from "./review-sheet";
+import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Line = OrderPage["lines"][number];
 
@@ -135,9 +136,11 @@ export function OwnReview({
             <div className="flex flex-col gap-3 sm:flex-row">
               <p className="text-sm text-pretty text-foreground sm:self-center">Remove your review? It leaves the piece&apos;s page at once.</p>
               <button type="button" onClick={remove} disabled={busy} className={cn(OUTLINE_BUTTON, "sm:w-auto")}>
+                <ButtonIcon label={busy ? "Removing" : "Yes, remove it"} />
                 {busy ? "Removing" : "Yes, remove it"}
               </button>
               <button type="button" onClick={() => setSure(false)} disabled={busy} className={cn(TEXT_BUTTON, "sm:self-center")}>
+                <ButtonIcon label="Keep it" />
                 Keep it
               </button>
             </div>
@@ -145,10 +148,12 @@ export function OwnReview({
             <div className="flex flex-wrap gap-x-6">
               {canWrite ? (
                 <button type="button" onClick={openSheet} className={TEXT_BUTTON}>
+                  <ButtonIcon label="Change your review" />
                   Change your review
                 </button>
               ) : null}
               <button type="button" onClick={() => setSure(true)} className={TEXT_BUTTON}>
+                <ButtonIcon label="Remove" />
                 Remove
               </button>
             </div>
@@ -156,6 +161,7 @@ export function OwnReview({
         </div>
       ) : (
         <button type="button" onClick={openSheet} className={cn(OUTLINE_BUTTON, "sm:w-auto sm:self-start")}>
+          <ButtonIcon label="Write a review" />
           Write a review
         </button>
       )}
