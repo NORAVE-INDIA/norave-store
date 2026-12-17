@@ -101,6 +101,30 @@
       background-color var(--duration-base) var(--ease-soft),
       color var(--duration-base) var(--ease-soft);
   }
+  /* A slim scroll bar in the theme's own greys, on the page and every inner scroller. Rows that hide theirs
+     ([scrollbar-width:none]) still do, since utilities win over this layer. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  /* Safari before scrollbar-color: the same slim bar drawn the older way, darker under the pointer. */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 9999px;
+      background: var(--border-strong) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--muted-foreground) padding-box;
+    }
+  }
   ::selection {
     background: var(--foreground);
     color: var(--background);

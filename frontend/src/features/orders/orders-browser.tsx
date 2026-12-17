@@ -49,7 +49,7 @@ export function OrdersBrowser({ orders, now }: { orders: OrderLine[]; now: numbe
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-4 border-b border-border md:flex-row md:items-end md:justify-between md:gap-10">
-        <nav aria-label="Your orders by state" className="-mb-px flex gap-7 overflow-x-auto [scrollbar-width:none]">
+        <nav aria-label="Your orders by state" className="-mb-px flex gap-7 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TABS.map((t) => (
             <Link
               key={t.key}

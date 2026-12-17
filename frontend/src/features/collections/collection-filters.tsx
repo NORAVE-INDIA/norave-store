@@ -13,6 +13,7 @@ import { duration, ease, springPop } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { PriceRange } from "./price-range";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 /** What the whole list holds (sizes, colours, price span, sell states, discount steps), as the store API lists it. */
 export type Facets = Pick<CollectionPage, "sizes" | "colours" | "price_min_paise" | "price_max_paise" | "states" | "discounts">;
@@ -362,9 +363,9 @@ export function FilterSheet({ open, onOpenChange, total, pending, returnFocus, .
             <X aria-hidden className="size-5" strokeWidth={1.5} />
           </SheetClose>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y border-border px-5 py-6">
+        <ScrollArea className="flex-1 border-y border-border" viewportClassName="px-5 py-6">
           <FilterPanel {...panel} />
-        </div>
+        </ScrollArea>
         <div className="shrink-0 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <SheetClose className={dress.sheetButton}>
             <LazyMotion features={domAnimation}>

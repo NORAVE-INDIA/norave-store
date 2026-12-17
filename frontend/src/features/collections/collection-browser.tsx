@@ -21,9 +21,10 @@ import { type Facets, FilterPanel, FilterSheet, type PanelDress, TODAY_PANEL } f
 import { OffersChip } from "./offers-chip";
 import { SortFilterBar } from "./sort-filter-bar";
 import { type MoreState, useMoreProducts } from "./use-more-products";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 /** The filter column's hold and its own scroll; room on the sides for the focus rings. */
-export const ASIDE = "sticky -mx-2 overflow-y-auto overscroll-contain px-2 pb-6 [scrollbar-width:thin]";
+export const ASIDE = "sticky -mx-2";
 
 /**
  * The browser's dress: the new store passes its own cards, row, buttons and filters; the picks, the address and
@@ -176,9 +177,9 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
       </div>
       <div className={layout.columns}>
         <aside aria-label="Filters" className="hidden lg:block">
-          <div className={dress.aside}>
+          <ScrollArea className={dress.aside} viewportClassName="px-2 pb-6">
             <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} showInStock={showInStock} dress={dress.panel} picked={picked} />
-          </div>
+          </ScrollArea>
         </aside>
         <div aria-busy={pending || more.loading} className={cn("transition-opacity duration-(--duration-base) motion-reduce:transition-none", pending && "opacity-50")}>
           {more.products.length === 0 ? (

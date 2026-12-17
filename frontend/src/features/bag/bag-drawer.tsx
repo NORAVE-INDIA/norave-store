@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useSignedIn } from "../account/use-signed-in";
 import { MERGE_FULL, MERGE_FULL_NOTE, useBag, useBagActions, useBagUi } from "./bag-provider";
 import { CodeBox } from "./code-box";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -115,11 +116,13 @@ function BagPanel({ signInOn, v2 }: { signInOn: boolean; v2: boolean }) {
       ) : lines.length === 0 ? (
         <p className="px-6 py-10 text-base text-muted-foreground">Your bag is empty.</p>
       ) : (
-        <ul className="min-h-0 flex-1 list-none divide-y divide-border overflow-y-auto px-6">
-          {lines.map((l) => (
-            <BagRow key={l.id} line={l} still={lines.length >= 10} v2={v2} />
-          ))}
-        </ul>
+        <ScrollArea className="flex-1">
+          <ul className="list-none divide-y divide-border px-6">
+            {lines.map((l) => (
+              <BagRow key={l.id} line={l} still={lines.length >= 10} v2={v2} />
+            ))}
+          </ul>
+        </ScrollArea>
       )}
       {lines.length > 0 ? (
         <div className="border-t border-border px-6 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
