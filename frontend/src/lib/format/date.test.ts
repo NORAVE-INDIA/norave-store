@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDay, formatInstantDay, formatShortDay } from "./date";
+import { formatDay, formatInstantDay, formatOfferEnd, formatShortDay } from "./date";
 
 describe("formatDay", () => {
   it("writes a day in words", () => {
@@ -33,5 +33,18 @@ describe("formatShortDay", () => {
   });
   it("leaves anything else as it was", () => {
     expect(formatShortDay("2026-13-02")).toBe("2026-13-02");
+  });
+});
+
+describe("formatOfferEnd", () => {
+  it("writes the day and the 12 hour time in IST", () => {
+    expect(formatOfferEnd("2026-12-24T12:30:00Z")).toBe("24 Dec, 6:00 PM");
+    expect(formatOfferEnd("2026-09-03T03:45:00Z")).toBe("3 Sep, 9:15 AM");
+  });
+  it("reads an end at midnight as the last whole day, with no time", () => {
+    expect(formatOfferEnd("2026-12-24T18:30:00Z")).toBe("24 Dec");
+  });
+  it("is empty for anything that is not a time", () => {
+    expect(formatOfferEnd("soon")).toBe("");
   });
 });

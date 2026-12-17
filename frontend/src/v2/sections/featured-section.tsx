@@ -4,7 +4,8 @@ import Link from "next/link";
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { ProductImage } from "@/components/shared/product-image";
 import { FEATURED_BUTTON } from "@/features/home/featured-product";
-import { stockLabel, stockToShow } from "@/features/products/stock-label";
+import { PieceNote } from "@/features/products/piece-note";
+import { stockToShow } from "@/features/products/stock-label";
 import type { ProductCard, ProductImage as Photo } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,6 @@ export function FeaturedSection({ card, id, button, grid = [] }: { card: Product
   if (!card?.image) return null;
   const headingId = `${id}-featured`;
   const lens = grid.length >= 3;
-  const label = stockLabel(stockToShow(card.sell_state, card.stock));
   return (
     <section aria-labelledby={headingId} className="container-page py-12 md:py-20">
       <Link
@@ -40,7 +40,7 @@ export function FeaturedSection({ card, id, button, grid = [] }: { card: Product
           {lens ? <FocusGrid photos={grid} href={`/products/${card.slug}`} columns={3} rows={grid.length / 3} className="absolute inset-0 hidden bg-background md:block" /> : null}
         </div>
         <div className="flex flex-col items-start gap-4 md:gap-5">
-          {label ? <p className={cn(LABEL, "text-muted-foreground")}>{label}</p> : null}
+          <PieceNote as="p" stock={stockToShow(card.sell_state, card.stock)} offerEndsAt={card.offer_ends_at} sellState={card.sell_state} className={cn(LABEL, "text-muted-foreground")} />
           <HeadingRise as="h2" id={headingId} text={card.name} className="text-[clamp(2.25rem,5vw,4.5rem)] font-luxe font-light leading-[0.98] text-balance text-foreground" />
           <Price paise={card.price_paise} mrp={card.mrp_paise} className="text-lg" />
           <span className={cn(PILL, "mt-2")}>

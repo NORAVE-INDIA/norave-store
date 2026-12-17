@@ -15,6 +15,7 @@ import { formatPrice, formatSaving } from "@/lib/format/price";
 import { BatchBlock, batchPause } from "./batch-block";
 import { SizeGuideSheet } from "./size-guide-sheet";
 import { hasChoice, SizePicker } from "./size-picker";
+import { PieceNote, useNoteWords } from "./piece-note";
 import { stockLabel } from "./stock-label";
 import { useLiveBatch } from "./use-live-batch";
 import { addressWith, startVariant } from "./variant-address";
@@ -108,7 +109,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
   const withCode = useCodePrices(product.slug);
   const codePrice = selected ? withCode.prices[selected.id] : lowest(Object.values(withCode.prices));
   const stock = selected?.stock ?? product.stock;
-  const line = stockLabel(stock, selected?.left) ?? "In stock";
+  const line = stockLabel(stock, selected?.left, useNoteWords()) ?? "In stock";
   const state = product.sell_state;
   const sized = product.variants.some((v) => v.size !== "");
   // Your size for this kind (Phase 4): read for a signed in shopper only, outside the shared page.
@@ -133,6 +134,14 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         <dress.Price paise={price} mrp={mrp} />
         {dress.heart ? <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" /> : null}
       </div>
+      {/* A dated sale's end, for the chosen size (or the starting price before one is chosen); gone at its end. */}
+      <PieceNote
+        as="p"
+        stock="in_stock"
+        offerEndsAt={selected ? selected.offer_ends_at : product.offer_ends_at}
+        sellState={state}
+        className="-mt-5 tracking-label text-[0.7rem] uppercase text-foreground"
+      />
       {codePrice !== undefined && withCode.code ? (
         <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} />
       ) : withCode.code && selected ? (

@@ -19,6 +19,9 @@ export const imageSchema = z.object({
 });
 export type ProductImage = z.infer<typeof imageSchema>;
 
+/** When a dated sale on this price ends (store issue #2), as an ISO time; missing or null when none runs. */
+const offerEndsAt = z.string().nullish();
+
 export const cardSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
@@ -28,6 +31,7 @@ export const cardSchema = z.object({
   hover_image: imageSchema.nullable(),
   stock: stockSchema,
   sell_state: sellStateSchema,
+  offer_ends_at: offerEndsAt,
   /** When the product last changed; only the product list sends it (for the sitemap). */
   updated_at: z.string().optional(),
 });
@@ -43,6 +47,7 @@ export const variantSchema = z.object({
   stock: stockSchema,
   // Only set when stock is low.
   left: z.number().int().nonnegative().nullable(),
+  offer_ends_at: offerEndsAt,
 });
 export type ProductVariant = z.infer<typeof variantSchema>;
 
@@ -112,6 +117,7 @@ export const productSchema = z.object({
   variants: z.array(variantSchema),
   price_paise: z.number().int().nonnegative(),
   mrp_paise: z.number().int().positive().nullable(),
+  offer_ends_at: offerEndsAt,
   stock: stockSchema,
   sell_state: sellStateSchema,
   // The legal facts. Null on older data, or when they do not parse.

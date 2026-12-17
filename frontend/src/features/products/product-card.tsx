@@ -9,7 +9,8 @@ import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
-import { stockLabel, stockToShow } from "./stock-label";
+import { PieceNote } from "./piece-note";
+import { stockToShow } from "./stock-label";
 
 export const CARD_SIZES =
   "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
@@ -33,7 +34,6 @@ function ProductCardView({
   rising?: boolean;
 }) {
   const stock = stockToShow(card.sell_state, card.stock);
-  const label = stockLabel(stock);
   const saving = formatSaving(card.price_paise, card.mrp_paise);
   return (
     <li className={cn("relative", rising && RISE)}>
@@ -84,11 +84,7 @@ function ProductCardView({
                 </>
               ) : null}
             </p>
-            {label ? (
-              <p className="tracking-label text-xs uppercase text-muted-foreground">
-                {label}
-              </p>
-            ) : null}
+            <PieceNote as="p" stock={stock} offerEndsAt={card.offer_ends_at} sellState={card.sell_state} className="tracking-label text-xs uppercase text-muted-foreground" />
           </div>
         </Link>
         {/* The heart sits over the photo beside the link, never inside it, with its own 44 px target. */}
