@@ -44,6 +44,7 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
         <ProductImage
           image={{ ...card.hover_image, alt: "" }}
           sizes={CARD_SIZES}
+          second
           // A sold-out piece stays dimmed on its second photo too.
           className={cn(
             "absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 ease-out motion-reduce:transition-none",

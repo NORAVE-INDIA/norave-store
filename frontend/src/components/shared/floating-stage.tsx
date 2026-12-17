@@ -38,13 +38,15 @@ type Props = {
   className?: string;
   /** Turn the loupe off, for example where the photo is a link. */
   loupe?: boolean;
+  /** A file of this photo already in the browser, shown until its own is in (ProductImage). */
+  ready?: string;
 };
 
 /**
  * A product photo that floats above the page on a soft shadow, with a faint reflection under it. Hold it (press,
  * or point with a mouse) and a round loupe follows the finger or cursor, showing the leather close up.
  */
-export function FloatingStage({ image, sizes, priority, className, loupe = true }: Props) {
+export function FloatingStage({ image, sizes, priority, className, loupe = true, ready }: Props) {
   const still = useReducedMotion() ?? false;
   const box = useRef<HTMLDivElement>(null);
   const [lens, setLens] = useState<LoupeView | null>(null);
@@ -52,11 +54,20 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
   // Read through the store's own address when it can, so the loupe's upscaler may read the photo's pixels.
   const src = best ? (throughStore(best.src) ?? best.src) : null;
   const inView = useInView(box);
+  // The large photo once decoded: the loupe opens only then, so it is never an empty circle over the photo (owner,
+  // 17 Dec 2026: opened from the home page, a dark circle sat on the photo while the large file came in).
+  const [sharp, setSharp] = useState<string | null>(null);
 
   // The large photo is fetched and decoded as soon as the stage is on screen, so the first loupe is never blank.
   useEffect(() => {
     if (!src || !inView) return;
-    preloadLoupePhoto(src).catch(() => {});
+    let live = true;
+    preloadLoupePhoto(src)
+      .then(() => live && setSharp(src))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [src, inView]);
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
@@ -74,7 +85,7 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
         <m.div className="relative" animate={still || !inView ? undefined : { y: [0, -10, 0] }} transition={still || !inView ? undefined : { duration: 6, ease: "easeInOut", repeat: Infinity }}>
           <div
             ref={box}
-            onPointerEnter={(e) => e.pointerType === "mouse" && move(e)}
+            // A move opens it, not the mouse simply being there, as it is when a click on another page opened this one.
             onPointerMove={(e) => (e.pointerType === "mouse" || lens) && move(e)}
             onPointerLeave={(e) => e.pointerType === "mouse" && end()}
             onPointerDown={(e) => {
@@ -89,9 +100,9 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true 
               src && "touch-pan-y [@media(pointer:fine)]:cursor-zoom-in",
             )}
           >
-            <ProductImage image={image} sizes={sizes} priority={priority} className="size-full object-cover" />
+            <ProductImage image={image} sizes={sizes} priority={priority} ready={ready} className="size-full object-cover" />
             <AnimatePresence>
-              {lens && src ? (
+              {lens && src && sharp === src ? (
                 <m.span
                   aria-hidden
                   initial={{ opacity: 0, scale: 0.6 }}

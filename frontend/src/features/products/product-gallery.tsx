@@ -26,12 +26,14 @@ type Props = {
   morph?: string;
   /** The photo to open on, from 0. */
   start?: number;
+  /** A file of that photo already in the browser (the card's), shown under it until its own file is in. */
+  ready?: string;
 };
 
 /** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
-export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph, start = 0 }: Props) {
+export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph, start = 0, ready }: Props) {
   const [active, setActive] = useState(start);
-  // One photo only carries the name, the one on screen: the first swipe on a phone, the first stage on a computer.
+  // One photo only carries the name, the one it opened on: that swipe on a phone, that stage on a computer.
   // None until the page wakes, so the name is never moved from one photo to the other.
   const large = useLarge();
   const lead = (node: ReactNode, here: boolean) =>
@@ -117,9 +119,9 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
             <li key={i} className={cn("shrink-0 snap-center", slide)}>
               {lead(
                 <div className={cn("aspect-[4/5] overflow-hidden", photo)}>
-                  <ProductImage image={img} sizes={MAIN} eager={i === 0} className="size-full object-cover" />
+                  <ProductImage image={img} sizes={MAIN} eager={i === start} ready={i === start ? ready : undefined} className="size-full object-cover" />
                 </div>,
-                i === 0 && large === false,
+                i === start && large === false,
               )}
             </li>
           ))}
@@ -138,7 +140,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         ) : null}
       </div>
       <div className="relative hidden lg:block">
-        {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === 0} />, active === 0 && large === true)}
+        {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === start} ready={active === start ? ready : undefined} />, active === start && large === true)}
         {over}
         {withAlt.length > 1 ? (
           <ul className="mt-3 flex list-none flex-wrap gap-3">
