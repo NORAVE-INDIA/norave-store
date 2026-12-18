@@ -9,7 +9,10 @@ import type { ApiAnswer } from "@/lib/seo/missing-page";
  */
 const NAME_FREE = /^\/(?:account\/welcome|sign-in|page-not-found|unsubscribe)(?:\/|$)|^\/pages\//;
 
-/** Sign ins known to have a name. A name cannot be taken away, so a yes holds; a no is asked again each page. */
+/**
+ * Sign ins that need no welcome: known to have a name (a name cannot be taken away, so it holds), or refused by the
+ * store as signed out (a token never comes back to life). A missing name is asked again on each page.
+ */
 const named = new Map<string, number>();
 const NAMED_TTL_MS = 10 * 60_000;
 const NAMED_MAX = 5000;
@@ -34,8 +37,9 @@ export async function nameNeeded(token: string, ask: (path: string, headers: Rec
   const at = named.get(key);
   if (at !== undefined && Date.now() - at < NAMED_TTL_MS) return false;
   const res = await ask("/v1/account/me", { "x-norave-session": token });
-  if (res?.status !== 200 || res.body === null || typeof res.body !== "object") return false;
-  if ((res.body as { needs_name?: unknown }).needs_name === true) return true;
+  const ended = res?.status === 401;
+  if (!ended && (res?.status !== 200 || res.body === null || typeof res.body !== "object")) return false;
+  if (!ended && (res.body as { needs_name?: unknown }).needs_name === true) return true;
   // shortcut: emptied when full, fine for the shoppers one website server sees in ten minutes; a timed list if it grows.
   if (named.size >= NAMED_MAX) named.clear();
   named.set(key, Date.now());

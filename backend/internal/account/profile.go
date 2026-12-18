@@ -117,7 +117,8 @@ func profilePhoto(s string) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	for _, quality := range []int{85, 72, 60} {
+	// Down to 40, so a busy photo the page squeezed to fit still fits after it is saved again here.
+	for _, quality := range []int{85, 72, 60, 50, 40} {
 		var out bytes.Buffer
 		if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality}); err != nil {
 			return nil, false

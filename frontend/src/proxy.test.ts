@@ -334,6 +334,12 @@ describe("proxy and the name gate (onboarding O1)", () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("/v1/account/me"))).toHaveLength(1);
   });
 
+  it("asks once about a session the store has ended, not on every page", async () => {
+    account(null);
+    for (const path of ["/", "/shop", "/collections/hats"]) expect((await signedIn(path)).headers.get("location")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("/v1/account/me"))).toHaveLength(1);
+  });
+
   it("never blocks when signed out, with no session, or when the API cannot answer", async () => {
     account(null);
     expect((await signedIn("/shop")).headers.get("location")).toBeNull();

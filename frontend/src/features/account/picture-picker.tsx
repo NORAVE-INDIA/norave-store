@@ -143,6 +143,7 @@ export function PicturePicker({ me, mark, name, here, onSaved }: Props) {
             }}
           />
         </fieldset>
+        <p className="-mt-2 text-center text-xs text-pretty text-muted-foreground">Your picture also shows beside the reviews you write.</p>
         <p role="status" aria-live="polite" className={cn("min-h-5 text-sm", said?.bad ? "text-foreground" : "text-muted-foreground")}>
           {busy ? "Saving" : (said?.text ?? "")}
         </p>

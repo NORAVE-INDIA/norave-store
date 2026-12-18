@@ -15,7 +15,6 @@ import { AboutFields, type AboutValues, cleanAbout } from "./about-fields";
 import { PicturePicker } from "./picture-picker";
 import { goSignInAgain, leaveForHome, sendAccount } from "./send";
 import { SizesSection } from "./sizes-section";
-import { SIZE_KIND_LABELS } from "./use-my-sizes";
 
 type Step = "you" | "about" | "sizes" | "letters";
 
@@ -57,8 +56,8 @@ export function Onboarding({ me: start, mark, next }: Props) {
   const nameErrorId = useId();
   const here = next === "/" ? "/account/welcome" : `/account/welcome?next=${encodeURIComponent(next)}`;
 
-  // Sizes have a step only when our pieces have size charts; until that is known the step is counted.
-  const steps: Step[] = ["you", "about", ...(sizes && !Object.keys(SIZE_KIND_LABELS).some((k) => (sizes.choices[k] ?? []).length > 0) ? [] : ["sizes" as const]), "letters"];
+  // Always four steps, so the count never changes on the way; without size charts the sizes step says so in a line.
+  const steps: Step[] = ["you", "about", "sizes", "letters"];
   const at = steps.indexOf(step);
 
   // A new step takes the focus on its heading once it is on screen, so a keyboard or screen reader user starts at its

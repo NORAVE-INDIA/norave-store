@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Shopper, shopperSchema } from "@/lib/api/account";
 
-import { cleanAbout, daysIn } from "./about-fields";
+import { AboutFields, cleanAbout, daysIn } from "./about-fields";
 import { Onboarding } from "./onboarding";
 
 const render = (ui: React.ReactElement) => plain(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -116,7 +116,7 @@ describe("the four steps", () => {
     });
   });
 
-  it("takes a Google name as it is, saves About you, and leaves out sizes when no piece has a chart", async () => {
+  it("takes a Google name as it is, saves About you, and says so plainly when no piece has a size chart yet", async () => {
     const f = store({ "GET /api/account/sizes": { status: 200, body: NO_SIZES } });
     vi.stubGlobal("fetch", f);
     render(<Onboarding me={shopper({ name: "Simran", needs_name: false, photo: "https://lh3.googleusercontent.com/a/x" })} mark="" next="/" />);
@@ -128,9 +128,13 @@ describe("the four steps", () => {
     await userEvent.click(screen.getByRole("radio", { name: "25 to 34" }));
     await userEvent.click(screen.getByRole("radio", { name: "Rather not say" }));
     await press("Continue");
-    await screen.findByRole("heading", { name: "New batches" });
+    await screen.findByRole("heading", { name: "Your sizes" });
     expect(sent(f, "PUT", "/api/account/about")).toEqual([{ birth_day: 0, birth_month: 0, age_range: "25-34", gender: "rather_not_say" }]);
-    expect(screen.getByText("Step 3 of 3")).toBeInTheDocument();
+    expect(await screen.findByText(/once our pieces have size charts/)).toBeInTheDocument();
+    // The count never changes on the way.
+    expect(screen.getByText("Step 3 of 4")).toBeInTheDocument();
+    await press("Continue");
+    await screen.findByRole("heading", { name: "New batches" });
     // Nothing changed on the last step, so Done only goes on.
     await press("Done");
     expect(replace).toHaveBeenCalledWith("/");
@@ -157,6 +161,16 @@ describe("the four steps", () => {
 });
 
 describe("about you", () => {
+  it("says a half chosen birthday is left out until both parts are there", () => {
+    const none = { birth_day: 0, birth_month: 0, age_range: "", gender: "" };
+    const { rerender } = render(<AboutFields value={none} onChange={() => {}} />);
+    expect(screen.getByText("Only the day and month, for a note on your birthday.")).toBeInTheDocument();
+    rerender(<AboutFields value={{ ...none, birth_month: 3 }} onChange={() => {}} />);
+    expect(screen.getByText("Choose the day as well, or the birthday is left out.")).toBeInTheDocument();
+    rerender(<AboutFields value={{ ...none, birth_day: 9 }} onChange={() => {}} />);
+    expect(screen.getByText("Choose the month as well, or the birthday is left out.")).toBeInTheDocument();
+  });
+
   it("knows each month's days, with 29 for February", () => {
     expect([1, 2, 4, 12].map(daysIn)).toEqual([31, 29, 30, 31]);
   });

@@ -82,7 +82,11 @@ export function AboutFields({ value, onChange, disabled }: { value: AboutValues;
             onChange={(d) => onChange({ ...value, birth_day: Number(d) })}
           />
         </div>
-        <p className="text-xs text-pretty text-muted-foreground">Only the day and month, for a note on your birthday.</p>
+        <p className="text-xs text-pretty text-muted-foreground">
+          {(value.birth_day > 0) !== (value.birth_month > 0)
+            ? `Choose the ${value.birth_day ? "month" : "day"} as well, or the birthday is left out.`
+            : "Only the day and month, for a note on your birthday."}
+        </p>
       </fieldset>
       <Chips id={ids.age} title="Your age" items={AGE_RANGES} value={value.age_range} disabled={disabled} onPick={(age_range) => onChange({ ...value, age_range })} />
       <Chips id={ids.gender} title="You are" items={GENDERS} value={value.gender} disabled={disabled} onPick={(gender) => onChange({ ...value, gender })} />
