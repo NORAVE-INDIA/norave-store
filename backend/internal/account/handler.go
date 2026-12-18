@@ -283,7 +283,7 @@ func (h *Handler) saveAbout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.answerMe(w, r)(h.Service.SaveAbout(r.Context(), r.Header.Get(SessionHeader),
-		About{BirthDay: in.BirthDay, BirthMonth: in.BirthMonth, AgeRange: in.AgeRange, Gender: in.Gender}))
+		About(in)))
 }
 
 func (h *Handler) savePicture(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +331,7 @@ func (h *Handler) photo(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_, _ = w.Write(b)
+	_, _ = w.Write(b) //nolint:gosec // a JPEG the server itself re-encoded (profilePhoto), sent as image/jpeg with nosniff
 }
 
 func (h *Handler) devices(w http.ResponseWriter, r *http.Request) {

@@ -205,13 +205,13 @@ func (s *Service) Photo(ctx context.Context, token string) ([]byte, error) {
 	return s.Store.Photo(ctx, ses.CustomerID)
 }
 
-// HasName says whether the person has a name; errNoSuchPerson when they are gone.
+// HasName says whether the person has a real name (NameOK); errNoSuchPerson when they are gone.
 func (s PGStore) HasName(ctx context.Context, customerID string) (bool, error) {
-	ok, err := s.q().ShopperHasName(ctx, uid(customerID))
+	name, err := s.q().ShopperName(ctx, uid(customerID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, errNoSuchPerson
 	}
-	return ok, err
+	return NameOK(name), err
 }
 
 // Profile reads what the shopper told us; nothing told is the zero Profile.
@@ -234,7 +234,7 @@ func (s PGStore) Profile(ctx context.Context, customerID string) (Profile, error
 func (s PGStore) SaveAbout(ctx context.Context, customerID string, a About) error {
 	p := dbq.SaveShopperAboutParams{CustomerID: uid(customerID), AgeRange: orNil(a.AgeRange), Gender: orNil(a.Gender)}
 	if a.BirthDay != 0 {
-		d, m := int16(a.BirthDay), int16(a.BirthMonth)
+		d, m := int16(a.BirthDay), int16(a.BirthMonth) //nolint:gosec // checked 1 to 31 and 1 to 12 by About.check
 		p.BirthDay, p.BirthMonth = &d, &m
 	}
 	return s.q().SaveShopperAbout(ctx, p)

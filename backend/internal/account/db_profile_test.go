@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -36,7 +37,7 @@ func TestDBProfile(t *testing.T) {
 	if err := r.store.SavePicture(ctx, id, "set:hat"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.store.Photo(ctx, id); err != ErrNoPhoto {
+	if _, err := r.store.Photo(ctx, id); !errors.Is(err, ErrNoPhoto) {
 		t.Errorf("photo after a NORAVÉ picture = %v", err)
 	}
 	if err := r.store.SaveAbout(ctx, id, About{}); err != nil {
@@ -48,11 +49,11 @@ func TestDBProfile(t *testing.T) {
 
 	// The database refuses what the service would never send.
 	for name, q := range map[string]string{
-		"31 April":            `UPDATE commerce.customer_profiles SET birth_day = 31, birth_month = 4 WHERE customer_id = $1`,
-		"day without month":   `UPDATE commerce.customer_profiles SET birth_day = 3, birth_month = NULL WHERE customer_id = $1`,
+		"31 April":             `UPDATE commerce.customer_profiles SET birth_day = 31, birth_month = 4 WHERE customer_id = $1`,
+		"day without month":    `UPDATE commerce.customer_profiles SET birth_day = 3, birth_month = NULL WHERE customer_id = $1`,
 		"their photo, no file": `UPDATE commerce.customer_profiles SET picture = 'upload', photo = NULL WHERE customer_id = $1`,
 		"a picture by address": `UPDATE commerce.customer_profiles SET picture = 'https://x.com/a.jpg' WHERE customer_id = $1`,
-		"an under 18 range":   `UPDATE commerce.customer_profiles SET age_range = '13-17' WHERE customer_id = $1`,
+		"an under 18 range":    `UPDATE commerce.customer_profiles SET age_range = '13-17' WHERE customer_id = $1`,
 	} {
 		if _, err := r.pool.Exec(ctx, q, uid(id)); err == nil {
 			t.Errorf("%s was kept", name)

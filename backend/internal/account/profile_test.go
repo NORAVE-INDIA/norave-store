@@ -23,7 +23,7 @@ func (m *memStore) HasName(_ context.Context, id string) (bool, error) {
 	if !ok {
 		return false, errNoSuchPerson
 	}
-	return p.Name != "", nil
+	return NameOK(p.Name), nil
 }
 
 func (m *memStore) Profile(_ context.Context, id string) (Profile, error) {
@@ -193,11 +193,12 @@ func TestNameGate(t *testing.T) {
 		t.Errorf("about before the name = %v", err)
 	}
 	// An empty name is refused, so the gate cannot be lifted with spaces.
-	blank := "   "
-	if _, err := r.svc.Update(ctx, f.Token, &blank, Choice{}); !errors.Is(err, ErrBadRequest) {
-		t.Errorf("a blank name = %v", err)
+	for _, bad := range []string{"   ", ".", "- 1", "\u200f"} {
+		if _, err := r.svc.Update(ctx, f.Token, &bad, Choice{}); !errors.Is(err, ErrBadRequest) {
+			t.Errorf("name %q = %v, want refused", bad, err)
+		}
 	}
-	name := "Asha Kaur"
+	name := "Zoë" // letters beyond A to Z count
 	if me, err = r.svc.Update(ctx, f.Token, &name, Choice{}); err != nil || me.NeedsName {
 		t.Fatalf("after the name = %+v, %v", me, err)
 	}

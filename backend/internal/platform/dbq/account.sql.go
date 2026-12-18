@@ -420,21 +420,6 @@ func (q *Queries) ShopperDevices(ctx context.Context, tokenHash []byte) ([]Shopp
 	return items, nil
 }
 
-const shopperHasName = `-- name: ShopperHasName :one
-
-SELECT (coalesce(btrim(c.full_name), '') <> '')::boolean AS named
-FROM commerce.customers c WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
-`
-
-// Onboarding (O1 to O3, migration 00055): the shopper's profile beyond the name, every part optional.
-// Whether the person has a name, the one thing the welcome asks for before anything else works.
-func (q *Queries) ShopperHasName(ctx context.Context, id pgtype.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, shopperHasName, id)
-	var named bool
-	err := row.Scan(&named)
-	return named, err
-}
-
 const shopperLists = `-- name: ShopperLists :many
 SELECT j.id, j.list_kind, j.joined_at,
        coalesce(p.slug, c.slug, '')::text AS slug, coalesce(p.name, c.name, '')::text AS name
@@ -480,6 +465,21 @@ func (q *Queries) ShopperLists(ctx context.Context, customerID pgtype.UUID) ([]S
 		return nil, err
 	}
 	return items, nil
+}
+
+const shopperName = `-- name: ShopperName :one
+
+SELECT coalesce(c.full_name, '')::text AS full_name
+FROM commerce.customers c WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
+`
+
+// Onboarding (O1 to O3, migration 00055): the shopper's profile beyond the name, every part optional.
+// The person's name, the one thing the welcome asks for before anything else works.
+func (q *Queries) ShopperName(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, shopperName, id)
+	var full_name string
+	err := row.Scan(&full_name)
+	return full_name, err
 }
 
 const shopperPhoto = `-- name: ShopperPhoto :one

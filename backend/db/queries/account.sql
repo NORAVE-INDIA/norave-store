@@ -147,9 +147,9 @@ SELECT id FROM catalog_public.products_v1 WHERE slug = sqlc.arg(slug);
 
 -- Onboarding (O1 to O3, migration 00055): the shopper's profile beyond the name, every part optional.
 
--- name: ShopperHasName :one
--- Whether the person has a name, the one thing the welcome asks for before anything else works.
-SELECT (coalesce(btrim(c.full_name), '') <> '')::boolean AS named
+-- name: ShopperName :one
+-- The person's name, the one thing the welcome asks for before anything else works.
+SELECT coalesce(c.full_name, '')::text AS full_name
 FROM commerce.customers c WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
 
 -- name: ShopperProfile :one

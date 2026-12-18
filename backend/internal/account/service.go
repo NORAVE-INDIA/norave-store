@@ -467,7 +467,7 @@ func (s *Service) Me(ctx context.Context, token string) (Shopper, error) {
 		return Shopper{}, fmt.Errorf("read sign in state: %w", err)
 	}
 	me.HasPassword, me.CanSetPass = st.HasPassword, st.CanSetPassword
-	me.NeedsName = strings.TrimSpace(me.Name) == ""
+	me.NeedsName = !NameOK(me.Name)
 	if me.Profile, err = s.Store.Profile(ctx, ses.CustomerID); err != nil {
 		return Shopper{}, fmt.Errorf("read the profile: %w", err)
 	}
@@ -586,7 +586,7 @@ func (s *Service) Update(ctx context.Context, token string, name *string, choice
 	}
 	if name != nil {
 		clean := CleanName(*name)
-		if clean == "" {
+		if !NameOK(clean) {
 			return Shopper{}, ErrBadRequest
 		}
 		name = &clean
@@ -630,6 +630,11 @@ func (s *Service) Delete(ctx context.Context, token, email, visit string) error 
 	default:
 		return ErrSignedOut
 	}
+}
+
+// NameOK says whether a name is a name: at least one letter, so a dot or a dash never passes the welcome.
+func NameOK(name string) bool {
+	return strings.IndexFunc(name, unicode.IsLetter) >= 0
 }
 
 // CleanName tidies a name: spaces joined, control characters dropped, at most 80 characters. "" when nothing is
