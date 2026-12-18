@@ -203,7 +203,11 @@ func (s *Service) Photo(ctx context.Context, token string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.Store.Photo(ctx, ses.CustomerID)
+	b, err := s.Store.Photo(ctx, ses.CustomerID)
+	if err != nil && !errors.Is(err, ErrNoPhoto) {
+		return nil, fmt.Errorf("read the photo: %w", err)
+	}
+	return b, err
 }
 
 // HasName says whether the person has a real name (NameOK); errNoSuchPerson when they are gone.
