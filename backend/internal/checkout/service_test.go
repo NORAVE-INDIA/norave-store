@@ -550,4 +550,16 @@ func TestReviewNeedsName(t *testing.T) {
 	if _, err := b.WriteOpenReview(context.Background(), "nameless", "a-belt", w); !errors.Is(err, ErrNameNeeded) {
 		t.Errorf("open review without a name = %v, want ErrNameNeeded", err)
 	}
+	// From the order page: the order is theirs, and the write itself is never reached (it would panic here).
+	b.Records = ownedOrder{}
+	if _, err := b.WriteReview(context.Background(), "nameless", "NRV-1042", "11111111-1111-1111-1111-111111111111", w); !errors.Is(err, ErrNameNeeded) {
+		t.Errorf("order review without a name = %v, want ErrNameNeeded", err)
+	}
+}
+
+// ownedOrder says every order belongs to whoever asks; anything else it is asked panics.
+type ownedOrder struct{ Records }
+
+func (ownedOrder) OrderState(context.Context, string, string) (string, string, error) {
+	return "order-1", "delivered", nil
 }
