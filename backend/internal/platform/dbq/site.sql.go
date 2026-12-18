@@ -10,19 +10,27 @@ import (
 )
 
 const getDeliveryWindow = `-- name: GetDeliveryWindow :one
-SELECT ready_min_days, ready_max_days FROM content_public.delivery_v1
+SELECT ready_min_days, ready_max_days, courier_min_days, courier_max_days FROM content_public.delivery_v1
 `
 
 type GetDeliveryWindowRow struct {
-	ReadyMinDays *int32 `json:"ready_min_days"`
-	ReadyMaxDays *int32 `json:"ready_max_days"`
+	ReadyMinDays   *int32 `json:"ready_min_days"`
+	ReadyMaxDays   *int32 `json:"ready_max_days"`
+	CourierMinDays *int32 `json:"courier_min_days"`
+	CourierMaxDays *int32 `json:"courier_max_days"`
 }
 
-// How many working days a Ready to ship piece takes to leave us, from Mission Control's delivery settings (S9c).
+// How many working days a Ready to ship piece takes to leave us, and the courier after it (19f3), from Mission
+// Control's delivery settings (S9c).
 func (q *Queries) GetDeliveryWindow(ctx context.Context) (GetDeliveryWindowRow, error) {
 	row := q.db.QueryRow(ctx, getDeliveryWindow)
 	var i GetDeliveryWindowRow
-	err := row.Scan(&i.ReadyMinDays, &i.ReadyMaxDays)
+	err := row.Scan(
+		&i.ReadyMinDays,
+		&i.ReadyMaxDays,
+		&i.CourierMinDays,
+		&i.CourierMaxDays,
+	)
 	return i, err
 }
 
