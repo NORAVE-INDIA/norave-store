@@ -171,13 +171,22 @@ describe("about you", () => {
     expect(screen.getByText("Choose the month as well, or the birthday is left out.")).toBeInTheDocument();
   });
 
-  it("moves between the chips with the arrow keys without choosing one, wrapping round", async () => {
+  it("works the chips like radio buttons: one Tab stop each, arrows choose and wrap, Cmd or Alt arrows left to the browser", async () => {
     const onChange = vi.fn();
-    render(<AboutFields value={{ birth_day: 0, birth_month: 0, age_range: "", gender: "" }} onChange={onChange} />);
+    const none = { birth_day: 0, birth_month: 0, age_range: "", gender: "" };
+    render(<AboutFields value={{ ...none, gender: "man" }} onChange={onChange} />);
+    expect(screen.getByRole("radio", { name: "18 to 24" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("radio", { name: "25 to 34" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("radio", { name: "Man" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("radio", { name: "Woman" })).toHaveAttribute("tabindex", "-1");
     screen.getByRole("radio", { name: "18 to 24" }).focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(screen.getByRole("radio", { name: "25 to 34" })).toHaveFocus();
+    expect(onChange).toHaveBeenLastCalledWith({ ...none, gender: "man", age_range: "25-34" });
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(screen.getByRole("radio", { name: "55 and over" })).toHaveFocus();
+    onChange.mockClear();
+    await userEvent.keyboard("{Meta>}{ArrowLeft}{/Meta}{Alt>}{ArrowRight}{/Alt}");
     expect(screen.getByRole("radio", { name: "55 and over" })).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
   });

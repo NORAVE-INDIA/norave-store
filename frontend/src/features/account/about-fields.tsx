@@ -97,8 +97,8 @@ function Chips({ id, title, items, value, disabled, onPick }: { id: string; titl
       <p id={id} className={FIELD_LABEL}>
         {title}
       </p>
-      <div role="radiogroup" aria-labelledby={id} onKeyDown={arrowsMoveFocus} className="flex flex-wrap gap-2">
-        {items.map((it) => {
+      <div role="radiogroup" aria-labelledby={id} onKeyDown={(e) => arrowsMoveFocus(e, true)} className="flex flex-wrap gap-2">
+        {items.map((it, i) => {
           const on = value === it.value;
           return (
             <button
@@ -106,6 +106,8 @@ function Chips({ id, title, items, value, disabled, onPick }: { id: string; titl
               type="button"
               role="radio"
               aria-checked={on}
+              // One Tab stop for the group: the chosen chip, or the first while none is; the arrows move inside.
+              tabIndex={on || (!value && i === 0) ? 0 : -1}
               disabled={disabled}
               // Tapping the chosen chip again takes the answer back: every part stays optional.
               onClick={() => onPick(on ? "" : it.value)}

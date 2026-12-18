@@ -155,7 +155,7 @@ export function PicturePicker({ me, mark, name, here, onSaved }: Props) {
 
 function Choice({ label, on, onPick, children }: { label: string; on: boolean; onPick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" role="radio" aria-checked={on} aria-label={label} title={label} onClick={onPick} className={cn(CHOICE, on ? "ring-2 ring-foreground" : "ring-1 ring-border hover:ring-foreground/50")}>
+    <button type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} aria-label={label} title={label} onClick={onPick} className={cn(CHOICE, on ? "ring-2 ring-foreground" : "ring-1 ring-border hover:ring-foreground/50")}>
       {children}
     </button>
   );
