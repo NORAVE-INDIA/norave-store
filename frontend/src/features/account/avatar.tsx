@@ -6,7 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * The picture's version on this browser: the photo is kept by the browser for a day under its address, so a new
+ * The picture's version on this browser: the photo is kept by the browser for ten minutes under its address, so a new
  * choice (onboarding O3) changes the address and every picture on the page shows it at once.
  */
 const PICTURE_VERSION = "nv-pic";
@@ -39,6 +39,11 @@ export function pictureChanged() {
   window.dispatchEvent(new Event(PICTURE_EVENT));
 }
 
+/** The picture's version, which changes the moment the shopper chooses a new picture here or in another tab. */
+export function usePictureVersion(): string {
+  return useSyncExternalStore(onVersion, readVersion, () => "");
+}
+
 /** The first letter of a name, for the circle shown when there is no photo. */
 export function initialOf(name: string): string {
   const first = name.trim().match(/\p{L}|\p{N}/u)?.[0];
@@ -68,7 +73,7 @@ export function Avatar({
   onMissing?: () => void;
   className?: string;
 }) {
-  const version = useSyncExternalStore(onVersion, readVersion, () => "");
+  const version = usePictureVersion();
   // A failure is remembered against the address, so a new picture is tried again.
   const own = `/api/account/photo?s=${encodeURIComponent(mark)}${version ? `&v=${version}` : ""}`;
   const [failed, setFailed] = useState("");

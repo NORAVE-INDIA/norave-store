@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_MARK } from "@/lib/api/account";
 
 import { AccountButton, signInHref } from "./account-button";
+import { pictureChanged } from "./avatar";
 import { DeleteAccount, sameEmail } from "./delete-account";
 import { DetailsForm } from "./details-form";
 import { type DeviceLine, DevicesList } from "./devices-list";
@@ -246,6 +247,15 @@ describe("account in the header", () => {
     document.cookie = `${ACCOUNT_MARK}=xyz789; path=/`;
     const next = render(<AccountButton signInOn />);
     expect(next.container.querySelector("img")).toHaveAttribute("src", "/api/account/photo?s=xyz789");
+  });
+
+  it("asks for the photo again once a new picture is chosen, after none was found", async () => {
+    document.cookie = `${ACCOUNT_MARK}=pic123; path=/`;
+    const { container } = render(<AccountButton signInOn />);
+    fireEvent.error(container.querySelector("img")!);
+    await waitFor(() => expect(container.querySelector("img")).toBeNull());
+    act(() => pictureChanged());
+    await waitFor(() => expect(container.querySelector("img")?.getAttribute("src")).toMatch(/^\/api\/account\/photo\?s=pic123&v=\d+$/));
   });
 
   it("never comes back to the sign in routes", () => {

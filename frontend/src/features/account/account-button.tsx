@@ -8,17 +8,18 @@ import { useState } from "react";
 import { safeNext } from "@/lib/api/account";
 import { cn } from "@/lib/utils";
 
-import { Avatar } from "./avatar";
+import { Avatar, usePictureVersion } from "./avatar";
 import { useAccountMark, useSignedIn } from "./use-signed-in";
 
 /**
  * Remembers for this visit that this sign in has no photo, so each page does not ask again. Kept against the sign
- * in's mark, so the next sign in (another person on a shared device) asks afresh.
+ * in's mark and the picture's version, so the next sign in (another person on a shared device) or a newly chosen
+ * picture asks afresh.
  */
 const NO_PHOTO = "nv-no-photo";
 function noPhotoFor(mark: string): boolean {
   try {
-    return mark !== "" && sessionStorage.getItem(NO_PHOTO) === mark;
+    return sessionStorage.getItem(NO_PHOTO) === mark;
   } catch {
     return false;
   }
@@ -46,9 +47,10 @@ export function signInHref(pathname: string): string {
 export function AccountButton({ signInOn, className }: { signInOn: boolean; className?: string }) {
   const mark = useAccountMark();
   const signedIn = mark !== "";
-  // The mark this sign in had no photo for; a new sign in (a new mark) tries again.
+  const seen = `${mark}.${usePictureVersion()}`;
+  // The sign in and picture that had no photo; a new sign in or a new picture tries again.
   const [missing, setMissing] = useState("");
-  const photo = signedIn && missing !== mark && !noPhotoFor(mark);
+  const photo = signedIn && missing !== seen && !noPhotoFor(seen);
   const pathname = usePathname() ?? "/";
   if (!signedIn && !signInOn) return null;
   return (
@@ -57,8 +59,8 @@ export function AccountButton({ signInOn, className }: { signInOn: boolean; clas
         <Avatar
           mark={mark}
           onMissing={() => {
-            rememberNoPhoto(mark);
-            setMissing(mark);
+            rememberNoPhoto(seen);
+            setMissing(seen);
           }}
           className="size-7"
         />
