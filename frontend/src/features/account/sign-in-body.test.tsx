@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   account: { state: "signed_out" } as { state: string; me?: unknown },
 }));
 
-vi.mock("next/headers", () => ({ headers: async () => ({ get: () => state.ua }) }));
+vi.mock("next/headers", () => ({ headers: async () => ({ get: () => state.ua }), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`went to ${to}`);
@@ -94,6 +94,6 @@ describe("loadWelcome", () => {
     await expect(loadWelcome(params({ next: "/bag" }))).rejects.toThrow("went to /bag");
     const me = { name: "Test Shopper", batch_emails: false };
     state.account = { state: "ready", me };
-    expect(await loadWelcome(params({ next: "/bag" }))).toEqual({ next: "/bag", me });
+    expect(await loadWelcome(params({ next: "/bag" }))).toEqual({ next: "/bag", mark: "", me });
   });
 });

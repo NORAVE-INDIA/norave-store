@@ -11,5 +11,5 @@ export const ACCOUNT_WORDS = {
   inAppEmailLine: "Google does not allow signing in inside {app}'s own browser, so continue with your email here, or open this page in Chrome or Safari.",
   inAppLine: "Google does not let anyone sign in inside {app}'s own browser. Open this page in Chrome or Safari to sign in, or keep shopping without an account.",
   welcomeTitle: "Your account is ready",
-  welcomeLine: "Check your name, and choose whether we may email you when a new batch opens.",
+  welcomeLine: "A few short steps. Only your name is needed, and the rest may wait.",
 } as const;

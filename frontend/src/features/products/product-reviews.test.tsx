@@ -19,6 +19,7 @@ const review = (n: number, over: Partial<Review> = {}): Review => ({
   reply: "",
   name: "Aarav S.",
   avatar: false,
+  picture: "",
   verified: true,
   ...over,
 });
@@ -47,6 +48,11 @@ describe("reviews on the product page", () => {
     expect(container.querySelector(`img[src="/api/reviews/${review(1).id}/avatar"]`)).not.toBeNull();
     expect(container.querySelector(`img[src="/api/reviews/${review(2).id}/avatar"]`)).toBeNull();
     expect(screen.getByText("M")).toBeInTheDocument();
+  });
+
+  it("shows the NORAVÉ picture a writer chose for their account", () => {
+    const { container } = render(<ProductReviews slug="belt" name="Belt" first={page({ reviews: [review(1, { picture: "set:hat" })] })} />);
+    expect(container.querySelector(`img[src="/avatars/hat.webp"]`)).not.toBeNull();
   });
 
   it("shows no name line when the writer's name is not known", () => {

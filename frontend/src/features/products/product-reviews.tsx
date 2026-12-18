@@ -6,6 +6,7 @@ import { FIELD_LABEL, OUTLINE_BUTTON } from "@/components/shared/solid-button";
 import { Stars } from "@/components/shared/stars";
 import { Avatar } from "@/features/account/avatar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { pictureFile } from "@/lib/pictures";
 import { type Review, reviewAvatarSrc, reviewPhotoSrc, type ReviewsPage, reviewsPageSchema } from "@/lib/api/reviews";
 import { cn } from "@/lib/utils";
 
@@ -164,7 +165,7 @@ const ReviewItem = memo(function ReviewItem({ review: r, onPhoto }: { review: Re
       <Stars value={r.stars} />
       <blockquote className="font-luxe text-xl leading-snug font-light text-pretty whitespace-pre-line text-foreground md:text-2xl">{r.body}</blockquote>
       <div className="flex items-center gap-3">
-        <Avatar mark="" src={reviewAvatarSrc(r.id)} name={r.name} hasPhoto={r.avatar} className="size-10 shrink-0 text-base" />
+        <Avatar mark="" src={pictureFile(r.picture) ?? reviewAvatarSrc(r.id)} name={r.name} hasPhoto={r.avatar || pictureFile(r.picture) !== null} className="size-10 shrink-0 text-base" />
         <div className="flex min-w-0 flex-col gap-0.5">
           {r.name ? <p className="truncate text-sm text-foreground">{r.name}</p> : null}
           <p className={FIELD_LABEL}>{reviewByline(r)}</p>
