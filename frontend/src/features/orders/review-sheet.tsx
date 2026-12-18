@@ -7,6 +7,7 @@ import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/sol
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { track } from "@/lib/analytics/track";
 import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS, REVIEW_PHOTO_BYTES } from "@/lib/api/checkout";
+import { goWelcome } from "@/features/account/send";
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
@@ -77,7 +78,9 @@ export function ReviewSheet({
       });
       const json = (await res.json().catch(() => null)) as unknown;
       if (!res.ok) {
-        const error = (json as { error?: { message?: string } } | null)?.error;
+        const error = (json as { error?: { code?: string; message?: string } } | null)?.error;
+        // A page left open from before the welcome: the review shows the name, so the name comes first.
+        if (error?.code === "NAME_NEEDED") return goWelcome();
         setProblem(error?.message || "That did not go through. Please try again in a moment.");
         return;
       }

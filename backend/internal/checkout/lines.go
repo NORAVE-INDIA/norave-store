@@ -15,12 +15,14 @@ import (
 
 // Refusals a checkout meets. The handler turns each into a plain answer.
 var (
-	ErrSignedOut      = errors.New("checkout: not signed in")
-	ErrBadRequest     = errors.New("checkout: bad request")
-	ErrEmptyBag       = errors.New("checkout: nothing in the bag can be bought")
-	ErrBagChanged     = errors.New("checkout: the bag changed")
-	ErrNoAddress      = errors.New("checkout: that address is not saved")
-	ErrNotFound       = errors.New("checkout: not found")
+	ErrSignedOut  = errors.New("checkout: not signed in")
+	ErrBadRequest = errors.New("checkout: bad request")
+	ErrEmptyBag   = errors.New("checkout: nothing in the bag can be bought")
+	ErrBagChanged = errors.New("checkout: the bag changed")
+	ErrNoAddress  = errors.New("checkout: that address is not saved")
+	ErrNotFound   = errors.New("checkout: not found")
+	// ErrNameNeeded is an account without a name writing a review, which shows the name (onboarding O1).
+	ErrNameNeeded     = errors.New("checkout: the account needs a name first")
 	ErrUnavailable    = errors.New("checkout: payments are not available right now")
 	ErrNotPaid        = errors.New("checkout: the payment did not go through")
 	ErrWrongEngine    = errors.New("checkout: this order is not paid that way")

@@ -19,6 +19,7 @@ import (
 type Shopper struct {
 	CustomerID string
 	Email      string
+	Name       string
 }
 
 // Address is a saved delivery address.

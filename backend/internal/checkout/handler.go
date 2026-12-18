@@ -593,6 +593,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "ADDRESS_LIMIT", "You have 20 addresses saved. Please remove one first.", nil)
 	case errors.Is(err, ErrSignedOut):
 		httpapi.Error(w, r, http.StatusUnauthorized, "SIGNED_OUT", "Please sign in to place your order.", nil)
+	case errors.Is(err, ErrNameNeeded):
+		httpapi.Error(w, r, http.StatusForbidden, "NAME_NEEDED", "Please add your name to your account first.", nil)
 	case errors.Is(err, ErrBadRequest):
 		httpapi.Error(w, r, http.StatusBadRequest, "BAD_REQUEST", "Something in that was not right.", nil)
 	case errors.Is(err, ErrEmptyBag):

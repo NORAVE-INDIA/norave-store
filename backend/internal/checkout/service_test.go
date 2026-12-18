@@ -68,9 +68,11 @@ func newFake() *fakeStore {
 func (f *fakeStore) Shopper(_ context.Context, h []byte) (Shopper, error) {
 	switch string(h) {
 	case "alice":
-		return Shopper{CustomerID: alice, Email: "a@example.invalid"}, nil
+		return Shopper{CustomerID: alice, Email: "a@example.invalid", Name: "Alice"}, nil
 	case "bob":
-		return Shopper{CustomerID: bob, Email: "b@example.invalid"}, nil
+		return Shopper{CustomerID: bob, Email: "b@example.invalid", Name: "Bob"}, nil
+	case "nameless":
+		return Shopper{CustomerID: bob, Email: "n@example.invalid", Name: " - "}, nil
 	}
 	return Shopper{}, ErrSignedOut
 }
@@ -538,5 +540,14 @@ func TestSweep(t *testing.T) {
 	n, err := newService(f).Sweep(context.Background())
 	if err != nil || n != 2 || len(f.cancelled) != 2 {
 		t.Fatalf("%d %v %v", n, err, f.cancelled)
+	}
+}
+
+// A review shows the writer's name, so an account without one is sent to the welcome first, from either door.
+func TestReviewNeedsName(t *testing.T) {
+	b := &Book{Service: newService(newFake())}
+	w := ReviewWrite{Stars: 5, Body: "Lovely leather, sits well."}
+	if _, err := b.WriteOpenReview(context.Background(), "nameless", "a-belt", w); !errors.Is(err, ErrNameNeeded) {
+		t.Errorf("open review without a name = %v, want ErrNameNeeded", err)
 	}
 }
