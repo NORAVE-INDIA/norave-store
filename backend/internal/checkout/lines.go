@@ -35,12 +35,12 @@ var (
 	errDuplicateKey = errors.New("checkout: the order for this key was just made")
 )
 
-// DeliveryWindow is how many working days a Ready to ship piece takes to leave us, set in Mission Control's
-// delivery settings (S9c).
-type DeliveryWindow struct{ Min, Max int }
+// DeliveryWindow is how many working days a Ready to ship piece takes to leave us, and how many the courier takes
+// after that (19f3), set in Mission Control's delivery settings (S9c). Courier days of 0 read as DefaultCourier.
+type DeliveryWindow struct{ Min, Max, CourierMin, CourierMax int }
 
 // DefaultWindow is the window before Mission Control has saved one.
-var DefaultWindow = DeliveryWindow{Min: 2, Max: 4}
+var DefaultWindow = DeliveryWindow{Min: 2, Max: 4, CourierMin: DefaultCourier.Min, CourierMax: DefaultCourier.Max}
 
 // Promise is the window as the shopper reads it before paying, for example "Leaves us in 2 to 4 working days".
 func (w DeliveryWindow) Promise() string {
@@ -60,16 +60,19 @@ var ist = time.FixedZone("IST", 5*3600+30*60)
 // shortcut: public holidays are not skipped, add a holiday list in the delivery settings if a promise is missed.
 func (w DeliveryWindow) LeaveBy(now time.Time) time.Time { return workdaysAfter(now, w.Max) }
 
-// CourierDays is how many working days the courier takes once a piece leaves us (owner, 3 Dec 2026, as given to
-// Google Merchant Center: 2 to 4 days to leave plus 3 to 7 with the courier).
-// shortcut: fixed here until Mission Control's delivery settings hold it (STORE-V2-PLAN section 4), then read it
-// beside the window; a pin code's own courier days come with Shiprocket by API (5a).
-var CourierDays = DeliveryWindow{Min: 3, Max: 7}
+// DefaultCourier is the courier's working days before Mission Control has saved them (owner, 3 Dec 2026, as given
+// to Google Merchant Center: 2 to 4 days to leave plus 3 to 7 with the courier). A pin code's own courier days come
+// with Shiprocket by API (5a).
+var DefaultCourier = struct{ Min, Max int }{Min: 3, Max: 7}
 
 // Arrival is when a Ready to ship piece bought at now reaches the shopper: the soonest it can leave plus the
 // courier's quickest, to the last day it may leave plus the courier's slowest, counted like LeaveBy.
 func (w DeliveryWindow) Arrival(now time.Time) (from, by time.Time) {
-	return workdaysAfter(now, w.Min+CourierDays.Min), workdaysAfter(now, w.Max+CourierDays.Max)
+	cMin, cMax := w.CourierMin, w.CourierMax
+	if cMin < 1 || cMax < cMin {
+		cMin, cMax = DefaultCourier.Min, DefaultCourier.Max
+	}
+	return workdaysAfter(now, w.Min+cMin), workdaysAfter(now, w.Max+cMax)
 }
 
 // workdaysAfter is the day n working days (Monday to Saturday) after now's day in IST.

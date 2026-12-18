@@ -4,7 +4,7 @@ Only for a piece ready to ship; a pre-order shows its batch instead.
 
 ## The general days (19f3)
 
-`GET /v1/delivery` answers `arrive_from` and `arrive_by` from the Ready to ship days in Mission Control (Orders, Delivery) plus the usual courier days, counted in IST with Sundays skipped. The page shows "Arrives between Tue 15 Dec and Tue 22 Dec" and nothing when the store cannot say.
+`GET /v1/delivery` answers `arrive_from` and `arrive_by` from the Ready to ship days in Mission Control (Orders, Delivery) plus the courier's working days set beside them (19f3, 3 to 7 until changed, and 3 to 7 when they cannot be read), counted in IST with Sundays skipped. The page shows "Arrives between Tue 15 Dec and Tue 22 Dec" and nothing when the store cannot say.
 
 ## The day for the shopper's pin code (5a4)
 
