@@ -212,7 +212,9 @@ CREATE TABLE catalog_public.variants_v3 (
 CREATE TABLE content_public.delivery_v1 (
   version integer,
   ready_min_days integer,
-  ready_max_days integer
+  ready_max_days integer,
+  courier_min_days integer,
+  courier_max_days integer
 );
 
 CREATE TABLE content_public.order_invoices_v1 (

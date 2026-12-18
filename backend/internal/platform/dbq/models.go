@@ -793,9 +793,11 @@ type CommerceVoucherCounter struct {
 }
 
 type ContentPublicDeliveryV1 struct {
-	Version      *int32 `json:"version"`
-	ReadyMinDays *int32 `json:"ready_min_days"`
-	ReadyMaxDays *int32 `json:"ready_max_days"`
+	Version        *int32 `json:"version"`
+	ReadyMinDays   *int32 `json:"ready_min_days"`
+	ReadyMaxDays   *int32 `json:"ready_max_days"`
+	CourierMinDays *int32 `json:"courier_min_days"`
+	CourierMaxDays *int32 `json:"courier_max_days"`
 }
 
 type ContentPublicOrderInvoicesV1 struct {

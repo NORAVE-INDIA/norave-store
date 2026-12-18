@@ -65,7 +65,7 @@ func TestDeliveryWindow(t *testing.T) {
 	for _, tt := range []struct {
 		w    DeliveryWindow
 		want string
-	}{{DeliveryWindow{2, 4}, "Leaves us in 2 to 4 working days"}, {DeliveryWindow{3, 3}, "Leaves us in 3 working days"}, {DeliveryWindow{1, 1}, "Leaves us in 1 working day"}} {
+	}{{DeliveryWindow{Min: 2, Max: 4}, "Leaves us in 2 to 4 working days"}, {DeliveryWindow{Min: 3, Max: 3}, "Leaves us in 3 working days"}, {DeliveryWindow{Min: 1, Max: 1}, "Leaves us in 1 working day"}} {
 		if got := tt.w.Promise(); got != tt.want {
 			t.Errorf("%v: %q, want %q", tt.w, got, tt.want)
 		}
@@ -81,7 +81,7 @@ func TestDeliveryWindow(t *testing.T) {
 		{"2026-11-19T19:00:00Z", 1, "2026-11-21"},      // already Friday 12:30 AM in IST
 		{"2026-11-22T12:00:00+05:30", 2, "2026-11-24"}, // bought on a Sunday
 	} {
-		if got := (DeliveryWindow{1, tt.max}).LeaveBy(at(tt.now)).Format(time.DateOnly); got != tt.want {
+		if got := (DeliveryWindow{Min: 1, Max: tt.max}).LeaveBy(at(tt.now)).Format(time.DateOnly); got != tt.want {
 			t.Errorf("%s + %d: %s, want %s", tt.now, tt.max, got, tt.want)
 		}
 	}
@@ -91,8 +91,23 @@ func TestDeliveryWindow(t *testing.T) {
 // the same count Google Merchant Center was given.
 func TestArrival(t *testing.T) {
 	now, _ := time.Parse(time.RFC3339, "2026-11-19T12:00:00+05:30")
-	from, by := DeliveryWindow{2, 4}.Arrival(now)
+	from, by := DeliveryWindow{Min: 2, Max: 4}.Arrival(now)
 	if got := from.Format(time.DateOnly) + " " + by.Format(time.DateOnly); got != "2026-11-25 2026-12-02" {
 		t.Fatalf("arrival %s", got)
+	}
+}
+
+// The courier days saved in Mission Control (19f3) move the dates; none saved, or odd ones, read as 3 to 7.
+func TestArrivalCourierDays(t *testing.T) {
+	now, _ := time.Parse(time.RFC3339, "2026-11-19T12:00:00+05:30")
+	from, by := DeliveryWindow{Min: 2, Max: 4, CourierMin: 1, CourierMax: 2}.Arrival(now)
+	if got := from.Format(time.DateOnly) + " " + by.Format(time.DateOnly); got != "2026-11-23 2026-11-26" {
+		t.Fatalf("1 to 2 courier days: %s", got)
+	}
+	for _, odd := range []DeliveryWindow{{Min: 2, Max: 4}, {Min: 2, Max: 4, CourierMin: 5, CourierMax: 2}} {
+		f, b := odd.Arrival(now)
+		if got := f.Format(time.DateOnly) + " " + b.Format(time.DateOnly); got != "2026-11-25 2026-12-02" {
+			t.Errorf("%+v: %s, want the 3 to 7 default", odd, got)
+		}
 	}
 }

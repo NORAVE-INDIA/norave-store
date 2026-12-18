@@ -220,7 +220,7 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	}
 	// The window comes from Mission Control's delivery settings (S9c), and the order line keeps its leave-by day.
 	win, err := PGStore{Pool: r.pool}.DeliveryWindow(ctx)
-	if err != nil || win.Min < 1 || win.Max < win.Min {
+	if err != nil || win.Min < 1 || win.Max < win.Min || win.CourierMin < 1 || win.CourierMax < win.CourierMin {
 		t.Fatalf("delivery window %+v %v", win, err)
 	}
 	for _, l := range sum.Plan.Lines {

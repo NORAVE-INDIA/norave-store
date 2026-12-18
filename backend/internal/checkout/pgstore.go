@@ -123,7 +123,7 @@ func (s PGStore) MarkAddressUsed(ctx context.Context, tokenHash []byte, id strin
 	return err
 }
 
-// DeliveryWindow implements Store: the window from Mission Control, or the default when there is none or it cannot
+// DeliveryWindow implements Store: the window and courier days from Mission Control, or the default when there is none or it cannot
 // be read (for example while Mission Control's migration has not reached this database yet), so checkout never
 // stops over the promise's words.
 func (s PGStore) DeliveryWindow(ctx context.Context) (DeliveryWindow, error) {
@@ -134,7 +134,12 @@ func (s PGStore) DeliveryWindow(ctx context.Context) (DeliveryWindow, error) {
 	if err != nil || r.ReadyMinDays == nil || r.ReadyMaxDays == nil || *r.ReadyMinDays < 1 || *r.ReadyMaxDays < *r.ReadyMinDays {
 		return DefaultWindow, nil
 	}
-	return DeliveryWindow{Min: int(*r.ReadyMinDays), Max: int(*r.ReadyMaxDays)}, nil
+	w := DeliveryWindow{Min: int(*r.ReadyMinDays), Max: int(*r.ReadyMaxDays)}
+	// The courier days (19f3); missing or odd ones leave 0, which Arrival reads as the default 3 to 7.
+	if r.CourierMinDays != nil && r.CourierMaxDays != nil && *r.CourierMinDays >= 1 && *r.CourierMaxDays >= *r.CourierMinDays {
+		w.CourierMin, w.CourierMax = int(*r.CourierMinDays), int(*r.CourierMaxDays)
+	}
+	return w, nil
 }
 
 // BagLines implements Store.
