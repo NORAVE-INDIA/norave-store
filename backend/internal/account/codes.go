@@ -34,7 +34,7 @@ type KeptSaving struct {
 
 // KeptCodes answers the codes kept for the signed in shopper.
 func (s *Service) KeptCodes(ctx context.Context, token string) ([]KeptCode, error) {
-	ses, err := s.session(ctx, token)
+	ses, err := s.named(ctx, token)
 	if err != nil {
 		return nil, err
 	}

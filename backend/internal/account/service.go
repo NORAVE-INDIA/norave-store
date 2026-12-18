@@ -111,6 +111,9 @@ type Shopper struct {
 	Photo        string     `json:"photo"`        // Google's profile photo address, "" for none
 	HasPassword  bool       `json:"has_password"` // a password is set
 	CanSetPass   bool       `json:"can_set_password"`
+	// NeedsName: no name yet, so the welcome comes before anything else (onboarding).
+	NeedsName bool    `json:"needs_name"`
+	Profile   Profile `json:"profile"`
 }
 
 // CodeSignIn is what the database needs to sign in with an email code.
@@ -196,6 +199,13 @@ type Store interface {
 	LiveProductID(ctx context.Context, slug string) (pgtype.UUID, error)
 	// Codes kept for the shopper alone (Phase 7).
 	KeptCodes(ctx context.Context, customerID string) ([]dbq.CodesKeptForRow, error)
+	// The name and profile (onboarding, migration 00055). HasName is errNoSuchPerson for a person who is gone.
+	HasName(ctx context.Context, customerID string) (bool, error)
+	Profile(ctx context.Context, customerID string) (Profile, error)
+	SaveAbout(ctx context.Context, customerID string, a About) error
+	SavePicture(ctx context.Context, customerID, picture string) error
+	SavePhoto(ctx context.Context, customerID string, photo []byte) error
+	Photo(ctx context.Context, customerID string) ([]byte, error) // ErrNoPhoto when none
 }
 
 // KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.
@@ -457,6 +467,10 @@ func (s *Service) Me(ctx context.Context, token string) (Shopper, error) {
 		return Shopper{}, fmt.Errorf("read sign in state: %w", err)
 	}
 	me.HasPassword, me.CanSetPass = st.HasPassword, st.CanSetPassword
+	me.NeedsName = strings.TrimSpace(me.Name) == ""
+	if me.Profile, err = s.Store.Profile(ctx, ses.CustomerID); err != nil {
+		return Shopper{}, fmt.Errorf("read the profile: %w", err)
+	}
 	return me, nil
 }
 
@@ -478,7 +492,7 @@ func GooglePhoto(raw string) string {
 
 // Lists are the Notify me lists the signed in shopper is on.
 func (s *Service) Lists(ctx context.Context, token string) ([]ListJoin, error) {
-	ses, err := s.session(ctx, token)
+	ses, err := s.named(ctx, token)
 	if err != nil {
 		return nil, err
 	}
@@ -490,7 +504,7 @@ func (s *Service) Leave(ctx context.Context, token, joinID string) error {
 	if !uuidRe.MatchString(joinID) {
 		return ErrBadRequest
 	}
-	ses, err := s.session(ctx, token)
+	ses, err := s.named(ctx, token)
 	if err != nil {
 		return err
 	}

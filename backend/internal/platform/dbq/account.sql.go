@@ -236,6 +236,70 @@ func (q *Queries) SavePiece(ctx context.Context, arg SavePieceParams) error {
 	return err
 }
 
+const saveShopperAbout = `-- name: SaveShopperAbout :exec
+INSERT INTO commerce.customer_profiles (customer_id, birth_day, birth_month, age_range, gender)
+VALUES ($1::uuid, $2::smallint, $3::smallint,
+        $4::text, $5::text)
+ON CONFLICT (customer_id) DO UPDATE
+SET birth_day = EXCLUDED.birth_day, birth_month = EXCLUDED.birth_month, age_range = EXCLUDED.age_range,
+    gender = EXCLUDED.gender, updated_at = now()
+`
+
+type SaveShopperAboutParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	BirthDay   *int16      `json:"birth_day"`
+	BirthMonth *int16      `json:"birth_month"`
+	AgeRange   *string     `json:"age_range"`
+	Gender     *string     `json:"gender"`
+}
+
+// The About you step: the birthday (day and month), age range and gender, each empty when not given.
+func (q *Queries) SaveShopperAbout(ctx context.Context, arg SaveShopperAboutParams) error {
+	_, err := q.db.Exec(ctx, saveShopperAbout,
+		arg.CustomerID,
+		arg.BirthDay,
+		arg.BirthMonth,
+		arg.AgeRange,
+		arg.Gender,
+	)
+	return err
+}
+
+const saveShopperPhoto = `-- name: SaveShopperPhoto :exec
+INSERT INTO commerce.customer_profiles (customer_id, picture, photo)
+VALUES ($1::uuid, 'upload', $2::bytea)
+ON CONFLICT (customer_id) DO UPDATE SET picture = 'upload', photo = EXCLUDED.photo, updated_at = now()
+`
+
+type SaveShopperPhotoParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Photo      []byte      `json:"photo"`
+}
+
+// Their own photo, already saved again from its pixels, chosen at once.
+func (q *Queries) SaveShopperPhoto(ctx context.Context, arg SaveShopperPhotoParams) error {
+	_, err := q.db.Exec(ctx, saveShopperPhoto, arg.CustomerID, arg.Photo)
+	return err
+}
+
+const saveShopperPicture = `-- name: SaveShopperPicture :exec
+INSERT INTO commerce.customer_profiles (customer_id, picture)
+VALUES ($1::uuid, $2::text)
+ON CONFLICT (customer_id) DO UPDATE SET picture = EXCLUDED.picture, photo = NULL, updated_at = now()
+`
+
+type SaveShopperPictureParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	Picture    *string     `json:"picture"`
+}
+
+// A NORAVÉ picture, the initial, or back to Google's photo (NULL). Their own photo is forgotten then: only the
+// chosen picture is kept.
+func (q *Queries) SaveShopperPicture(ctx context.Context, arg SaveShopperPictureParams) error {
+	_, err := q.db.Exec(ctx, saveShopperPicture, arg.CustomerID, arg.Picture)
+	return err
+}
+
 const saveShopperSize = `-- name: SaveShopperSize :exec
 INSERT INTO commerce.customer_sizes (customer_id, kind, size)
 VALUES ($1::uuid, $2, $3)
@@ -356,6 +420,21 @@ func (q *Queries) ShopperDevices(ctx context.Context, tokenHash []byte) ([]Shopp
 	return items, nil
 }
 
+const shopperHasName = `-- name: ShopperHasName :one
+
+SELECT (coalesce(btrim(c.full_name), '') <> '')::boolean AS named
+FROM commerce.customers c WHERE c.id = $1::uuid AND c.anonymised_at IS NULL
+`
+
+// Onboarding (O1 to O3, migration 00055): the shopper's profile beyond the name, every part optional.
+// Whether the person has a name, the one thing the welcome asks for before anything else works.
+func (q *Queries) ShopperHasName(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, shopperHasName, id)
+	var named bool
+	err := row.Scan(&named)
+	return named, err
+}
+
 const shopperLists = `-- name: ShopperLists :many
 SELECT j.id, j.list_kind, j.joined_at,
        coalesce(p.slug, c.slug, '')::text AS slug, coalesce(p.name, c.name, '')::text AS name
@@ -401,6 +480,46 @@ func (q *Queries) ShopperLists(ctx context.Context, customerID pgtype.UUID) ([]S
 		return nil, err
 	}
 	return items, nil
+}
+
+const shopperPhoto = `-- name: ShopperPhoto :one
+SELECT p.photo::bytea AS photo FROM commerce.customer_profiles p
+WHERE p.customer_id = $1::uuid AND p.picture = 'upload' AND p.photo IS NOT NULL
+`
+
+func (q *Queries) ShopperPhoto(ctx context.Context, customerID pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, shopperPhoto, customerID)
+	var photo []byte
+	err := row.Scan(&photo)
+	return photo, err
+}
+
+const shopperProfile = `-- name: ShopperProfile :one
+SELECT p.birth_day, p.birth_month, p.age_range, p.gender, p.picture, (p.photo IS NOT NULL)::boolean AS has_photo
+FROM commerce.customer_profiles p WHERE p.customer_id = $1::uuid
+`
+
+type ShopperProfileRow struct {
+	BirthDay   *int16  `json:"birth_day"`
+	BirthMonth *int16  `json:"birth_month"`
+	AgeRange   *string `json:"age_range"`
+	Gender     *string `json:"gender"`
+	Picture    *string `json:"picture"`
+	HasPhoto   bool    `json:"has_photo"`
+}
+
+func (q *Queries) ShopperProfile(ctx context.Context, customerID pgtype.UUID) (ShopperProfileRow, error) {
+	row := q.db.QueryRow(ctx, shopperProfile, customerID)
+	var i ShopperProfileRow
+	err := row.Scan(
+		&i.BirthDay,
+		&i.BirthMonth,
+		&i.AgeRange,
+		&i.Gender,
+		&i.Picture,
+		&i.HasPhoto,
+	)
+	return i, err
 }
 
 const shopperSizes = `-- name: ShopperSizes :many

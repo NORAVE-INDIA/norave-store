@@ -35,7 +35,7 @@ type SavedPiece struct {
 
 // Saved answers the signed in shopper's saved pieces that are live, newest first.
 func (s *Service) Saved(ctx context.Context, token string) ([]SavedPiece, error) {
-	ses, err := s.session(ctx, token)
+	ses, err := s.named(ctx, token)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (s *Service) Save(ctx context.Context, token, slug string, on bool) error {
 	if slug == "" || len(slug) > 200 {
 		return ErrBadRequest
 	}
-	ses, err := s.session(ctx, token)
+	ses, err := s.named(ctx, token)
 	if err != nil {
 		return err
 	}
