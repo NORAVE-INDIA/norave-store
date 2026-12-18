@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera } from "lucide-react";
+import { Camera, UserRound } from "lucide-react";
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 
@@ -122,7 +122,7 @@ export function PicturePicker({ me, mark, name, here, onSaved }: Props) {
               </span>
             </Choice>
             <Choice label="Your initial" on={picture === "initial" || (picture === "" && !google)} onPick={() => void choose("initial")}>
-              <span className="grid size-full place-items-center bg-foreground font-display text-lg text-background">{initialOf(name) || "N"}</span>
+              <span className="grid size-full place-items-center bg-foreground font-display text-lg text-background">{initialOf(name) || <UserRound aria-hidden strokeWidth={1.5} className="size-5" />}</span>
             </Choice>
             {PICTURES.map((p) => (
               <Choice key={p.name} label={p.label} on={picture === `set:${p.name}`} onPick={() => void choose(`set:${p.name}`)}>
