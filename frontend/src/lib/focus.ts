@@ -9,3 +9,17 @@ export function keyboardFocus(el: Element): boolean {
     return true;
   }
 }
+
+/**
+ * Arrow keys inside a radio group move the focus to the next or previous choice (wrapping round), as a screen reader
+ * says they will. Moving never chooses: Enter or Space does, so passing over a choice never saves it.
+ */
+export function arrowsMoveFocus(e: { key: string; currentTarget: HTMLElement; preventDefault: () => void }) {
+  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  if (!step) return;
+  const radios = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)')];
+  const at = radios.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  radios[(at + step + radios.length) % radios.length]?.focus();
+}

@@ -5,6 +5,7 @@ import { useId } from "react";
 import { ChoiceMark } from "@/components/shared/choice-mark";
 import { PxSelect } from "@/components/shared/px-select";
 import { FIELD_LABEL, V2_SELECT } from "@/components/shared/solid-button";
+import { arrowsMoveFocus } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 
 /** What About you keeps (onboarding O2): the birthday as day and month only, an age range from 18 up, a gender. */
@@ -96,7 +97,7 @@ function Chips({ id, title, items, value, disabled, onPick }: { id: string; titl
       <p id={id} className={FIELD_LABEL}>
         {title}
       </p>
-      <div role="radiogroup" aria-labelledby={id} className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-labelledby={id} onKeyDown={arrowsMoveFocus} className="flex flex-wrap gap-2">
         {items.map((it) => {
           const on = value === it.value;
           return (

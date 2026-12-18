@@ -171,6 +171,17 @@ describe("about you", () => {
     expect(screen.getByText("Choose the month as well, or the birthday is left out.")).toBeInTheDocument();
   });
 
+  it("moves between the chips with the arrow keys without choosing one, wrapping round", async () => {
+    const onChange = vi.fn();
+    render(<AboutFields value={{ birth_day: 0, birth_month: 0, age_range: "", gender: "" }} onChange={onChange} />);
+    screen.getByRole("radio", { name: "18 to 24" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "25 to 34" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(screen.getByRole("radio", { name: "55 and over" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("knows each month's days, with 29 for February", () => {
     expect([1, 2, 4, 12].map(daysIn)).toEqual([31, 29, 30, 31]);
   });

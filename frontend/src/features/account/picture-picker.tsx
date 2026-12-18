@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { FIELD_LABEL } from "@/components/shared/solid-button";
 import { type Shopper, shopperSchema } from "@/lib/api/account";
+import { arrowsMoveFocus } from "@/lib/focus";
 import { duration, ease } from "@/lib/motion";
 import { PICTURES, pictureFile } from "@/lib/pictures";
 import { cn } from "@/lib/utils";
@@ -109,7 +110,7 @@ export function PicturePicker({ me, mark, name, here, onSaved }: Props) {
         </div>
         <fieldset className="flex w-full min-w-0 flex-col" disabled={busy}>
           <legend className={cn(FIELD_LABEL, "mb-3 w-full text-center")}>Your picture</legend>
-          <div role="radiogroup" aria-label="Your picture" className="flex flex-wrap justify-center gap-3">
+          <div role="radiogroup" aria-label="Your picture" onKeyDown={arrowsMoveFocus} className="flex flex-wrap justify-center gap-3">
             {google ? (
               <Choice label="Your Google photo" on={picture === ""} onPick={() => void choose("")}>
                 <Avatar mark={mark} src={`${own}&google=1`} hasPhoto name={name} className="size-12" />
