@@ -11,7 +11,7 @@ import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { NAME_MAX, nameOk, type Shopper, type Sizes, sizesSchema, tidyName } from "@/lib/api/account";
 import { duration, ease } from "@/lib/motion";
 
-import { AboutFields, type AboutValues, cleanAbout } from "./about-fields";
+import { AboutFields, type AboutValues, cleanAbout, sameAbout } from "./about-fields";
 import { PicturePicker } from "./picture-picker";
 import { goSignInAgain, leaveForHome, sendAccount } from "./send";
 import { SizesSection } from "./sizes-section";
@@ -112,8 +112,7 @@ export function Onboarding({ me: start, mark, next }: Props) {
 
   const submitAbout = async () => {
     const clean = cleanAbout(about);
-    const was = cleanAbout(me.profile);
-    if (JSON.stringify(clean) !== JSON.stringify(was)) {
+    if (!sameAbout(clean, me.profile)) {
       if (!(await send("PUT", "/api/account/about", clean))) return;
       setMe((m) => ({ ...m, profile: { ...m.profile, ...clean } }));
     }
@@ -145,7 +144,7 @@ export function Onboarding({ me: start, mark, next }: Props) {
     animate: { opacity: 1, x: 0, transition: { duration: duration.base, ease } },
     exit: still ? { opacity: 0, transition: { duration: duration.fast } } : { opacity: 0, x: dir * -12, transition: { duration: duration.fast, ease } },
   };
-  const main = step === "you" ? "Continue" : step === "letters" ? "Done" : "Continue";
+  const main = step === "letters" ? "Done" : "Continue";
 
   return (
     <LazyMotion features={domAnimation}>

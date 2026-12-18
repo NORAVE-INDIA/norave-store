@@ -9,11 +9,9 @@ import { SOLID_BUTTON } from "@/components/shared/solid-button";
 import type { Shopper } from "@/lib/api/account";
 import { duration, ease } from "@/lib/motion";
 
-import { AboutFields, type AboutValues, cleanAbout } from "./about-fields";
+import { AboutFields, type AboutValues, cleanAbout, sameAbout as same } from "./about-fields";
 import { PicturePicker } from "./picture-picker";
 import { goSignInAgain, sendAccount } from "./send";
-
-const same = (a: AboutValues, b: AboutValues) => JSON.stringify(cleanAbout(a)) === JSON.stringify(cleanAbout(b));
 
 /**
  * Your picture and About you on the account page (onboarding O2 and O3): the same picker and answers as the welcome.

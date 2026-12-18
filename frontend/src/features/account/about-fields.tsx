@@ -10,18 +10,16 @@ import { cn } from "@/lib/utils";
 /** What About you keeps (onboarding O2): the birthday as day and month only, an age range from 18 up, a gender. */
 export type AboutValues = { birth_day: number; birth_month: number; age_range: string; gender: string };
 
-export const NO_ABOUT: AboutValues = { birth_day: 0, birth_month: 0, age_range: "", gender: "" };
-
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTH_ITEMS = MONTHS.map((m, i) => ({ value: String(i + 1), label: m }));
-export const AGE_RANGES = [
+const AGE_RANGES = [
   { value: "18-24", label: "18 to 24" },
   { value: "25-34", label: "25 to 34" },
   { value: "35-44", label: "35 to 44" },
   { value: "45-54", label: "45 to 54" },
   { value: "55+", label: "55 and over" },
 ] as const;
-export const GENDERS = [
+const GENDERS = [
   { value: "woman", label: "Woman" },
   { value: "man", label: "Man" },
   { value: "another", label: "Another" },
@@ -33,16 +31,14 @@ export function daysIn(month: number): number {
   return month === 2 ? 29 : [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
 
-/** A birthday as words, "14 March", or "" when not given. */
-export function birthdayText(day: number, month: number): string {
-  return day && month ? `${day} ${MONTHS[month - 1]}` : "";
-}
-
 /** The answers as the store API takes them, and nothing else: a birthday only when both its parts are there and fit. */
 export function cleanAbout(v: AboutValues): AboutValues {
   const whole = v.birth_day > 0 && v.birth_month > 0 && v.birth_day <= daysIn(v.birth_month);
   return { birth_day: whole ? v.birth_day : 0, birth_month: whole ? v.birth_month : 0, age_range: v.age_range, gender: v.gender };
 }
+
+/** Whether two sets of answers keep the same thing once cleaned, so an unchanged form never saves. */
+export const sameAbout = (a: AboutValues, b: AboutValues) => JSON.stringify(cleanAbout(a)) === JSON.stringify(cleanAbout(b));
 
 const CHIP =
   "inline-flex min-h-11 items-center justify-center gap-1.5 border px-4 text-sm transition-colors duration-(--duration-base) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring v2:rounded-full v2:px-5 v2:transition-[color,background-color,border-color,scale] v2:active:scale-[0.97]";
