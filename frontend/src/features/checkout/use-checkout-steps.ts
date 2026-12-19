@@ -35,7 +35,7 @@ function cameFromSignIn(): boolean {
 }
 
 /**
- * Checkout one step at a time (the new store), the steps as tabs: You, Address and Pay, opening on Address (on You
+ * Checkout one step at a time (the new store), the steps as buttons in the header: You, Address and Pay, opening on Address (on You
  * just after signing in from checkout). You and Pay
  * each add an entry to the browser history over Address, so the browser Back, the Address tab and Change all return
  * to Address, and the step that opens takes the focus. `wait` is why Pay cannot open yet (no address chosen, or a form
@@ -102,17 +102,17 @@ export function useCheckoutSteps({
     };
   }, [stepped]);
 
-  // The tabs stay just where they were when tapped (walk, 10 Dec 2026); only Continue or Back from further down, with
-  // the tabs out of sight, brings them back to the top. The step takes the focus, so a keyboard and a screen reader
-  // start where the shopper now is.
+  // The steps sit in the header, always in sight; the page stays put when the open step's top is already in view
+  // (walk, 10 Dec 2026), and Continue or Back from further down brings the new step's top up under the header, so it
+  // is read from its start. The step takes the focus, so a keyboard and a screen reader start where the shopper now is.
   useEffect(() => {
     if (!moved.current) return;
-    const tabs = document.getElementById("checkout-steps");
-    if (tabs) {
-      const r = tabs.getBoundingClientRect();
+    const step = document.getElementById("checkout-step");
+    if (step) {
+      const r = step.getBoundingClientRect();
       const bar = document.querySelector("[data-pay-bar]")?.getBoundingClientRect();
-      const top = parseFloat(getComputedStyle(tabs).scrollMarginTop) || 0;
-      if (r.top < top || r.bottom > (bar?.height ? bar.top : window.innerHeight)) tabs.scrollIntoView({ block: "start" });
+      const top = parseFloat(getComputedStyle(step).scrollMarginTop) || 0;
+      if (r.top < top || r.top > (bar?.height ? bar.top : window.innerHeight)) step.scrollIntoView({ block: "start" });
     }
     document.getElementById(stage === "pay" ? "step-3" : stage === "you" ? "step-1" : "step-2")?.focus({ preventScroll: true });
   }, [stage]);
