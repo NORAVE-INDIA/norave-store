@@ -391,6 +391,10 @@ type OrderPage struct {
 	ReturnsClosed bool `json:"returns_closed"`
 	// ReturnNumber is the request a return email is about; for the emails only.
 	ReturnNumber string `json:"-"`
+	// Gift is a gift order (U7): Track your order then shows no prices, so its link can be passed on. GiftNote is the
+	// card's note, only for its owner.
+	Gift     bool   `json:"gift"`
+	GiftNote string `json:"gift_note,omitempty"`
 }
 
 // Parcel is a parcel's progress as a shopper sees it: our step, the day the courier expects to deliver, and each
@@ -479,8 +483,11 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
+	if err != nil {
+		return OrderPage{}, err
+	}
 	o.hidePrivate()
-	return o, err
+	return o, nil
 }
 
 // TrackByLink opens an order from the link in its On its way email: the number and the order's own random key.
@@ -491,8 +498,11 @@ func (b *Book) TrackByLink(ctx context.Context, number, key string) (OrderPage, 
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.OrderByLink(ctx, number, key)
+	if err != nil {
+		return OrderPage{}, err
+	}
 	o.hidePrivate()
-	return o, err
+	return o, nil
 }
 
 var trackKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]{32,64}$`)

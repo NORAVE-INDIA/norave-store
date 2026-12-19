@@ -44,7 +44,7 @@ ORDER BY o.created_at DESC, l.id;
 -- name: OrderForShopper :one
 -- One order by number, for its owner (customer_id) or for Track your order (the email it was placed with).
 SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_paise, o.is_test,
-       o.discount_paise, coalesce(o.code, '')::text AS code,
+       o.discount_paise, coalesce(o.code, '')::text AS code, o.gift, o.gift_note,
        coalesce((SELECT fo.number FROM commerce.return_requests x JOIN commerce.orders fo ON fo.id = x.order_id
                  WHERE x.exchange_order_id = o.id), '')::text AS exchange_of,
        coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,

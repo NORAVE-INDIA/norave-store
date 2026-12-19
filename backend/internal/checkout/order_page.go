@@ -32,7 +32,7 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 			Refund: o.Refund, Tracking: o.Awb, ShippedAt: timeOrNil(o.ShippedAt), DeliveredAt: timeOrNil(o.DeliveredAt), CancelledAt: timeOrNil(o.CancelledAt),
 			Invoice: o.InvoiceNumber, CanCancel: canCancel(o.Status, o.Refund, o.CancelRequestedAt.Valid) && o.ExchangeOf == "",
 			CancelRequestedAt: timeOrNil(o.CancelRequestedAt), Code: o.Code, Discount: o.DiscountPaise, ExchangeOf: o.ExchangeOf},
-		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, PayMethod: o.PayMethod,
+		Subtotal: o.SubtotalPaise, Delivery: o.ShippingPaise, PayMethod: o.PayMethod, Gift: o.Gift, GiftNote: o.GiftNote,
 		Address: &ShipTo{Name: o.ShipName, Line1: o.ShipLine1, Line2: o.ShipLine2, Landmark: o.ShipLandmark,
 			City: o.ShipCity, State: states[o.ShipStateCode], Pincode: o.ShipPincode, StateCode: o.ShipStateCode},
 	}
@@ -82,8 +82,14 @@ func (s PGStore) Order(ctx context.Context, number, customerID, email string) (O
 // hidePrivate leaves out what only the order's owner is shown, for Track your order and its emailed link.
 func (o *OrderPage) hidePrivate() {
 	o.Address, o.Invoice, o.Receipt, o.RefundVoucher, o.CanCancel, o.Tickets, o.PayMethod = nil, "", nil, nil, false, nil, ""
-	o.Returns, o.CanReturn, o.ReturnUntil, o.ReturnsClosed = nil, false, nil, false
+	o.Returns, o.CanReturn, o.ReturnUntil, o.ReturnsClosed, o.GiftNote = nil, false, nil, false, ""
 	for i := range o.Lines {
 		o.Lines[i].InReturn, o.Lines[i].Sizes, o.Lines[i].CanReview, o.Lines[i].Review = false, nil, false, nil
+	}
+	if o.Gift { // a gift's tracking link may be passed on, so it says no prices (U7)
+		o.Total, o.Subtotal, o.Delivery, o.Discount, o.Code = 0, 0, 0, 0, ""
+		for i := range o.Lines {
+			o.Lines[i].Price, o.Lines[i].Total, o.Lines[i].Discount = 0, 0, 0
+		}
 	}
 }

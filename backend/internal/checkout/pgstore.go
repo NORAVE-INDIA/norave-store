@@ -223,6 +223,7 @@ func (s PGStore) CreateOrder(ctx context.Context, o NewOrder) (OrderRef, error) 
 			ShipPincode: ptr(a.Pincode), ShipNote: ptr(a.Note), Gstin: ptr(a.GSTIN),
 			PayEngine: &engine, PayMode: &mode, IsTest: !o.Engine.Live(), IdempotencyKey: &o.Key,
 			HoldExpiresAt: pgtype.Timestamptz{Time: o.HoldUntil, Valid: true},
+			Gift:          o.Gift, GiftNote: o.GiftNote,
 		})
 		if err != nil {
 			var pg *pgconn.PgError
