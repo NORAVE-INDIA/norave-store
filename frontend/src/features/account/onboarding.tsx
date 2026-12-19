@@ -2,7 +2,7 @@
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useCallback, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useId, useRef, useState, useTransition } from "react";
 
 import { BatchEmailsBox } from "@/components/shared/batch-emails-box";
 import { ButtonIcon } from "@/components/shared/button-icon";
@@ -51,7 +51,10 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
   const [about, setAbout] = useState<AboutValues>(() => cleanAbout(start.profile));
   const [sizes, setSizes] = useState<Sizes | null | undefined>(undefined);
   const [batch, setBatch] = useState(start.batch_emails);
-  const [pending, setPending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Held while the next page opens, and let go again if it never does, so a second tap sends nothing twice.
+  const [leaving, startLeaving] = useTransition();
+  const pending = saving || leaving;
   const [error, setError] = useState("");
   const moved = useRef(false);
   const nameId = useId();
@@ -77,10 +80,10 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
   const forward = () => go(steps[at + 1] ?? "letters", true);
 
   const send = async (method: "PATCH" | "PUT", path: "/api/account" | "/api/account/about", body: Record<string, unknown>) => {
-    setPending(true);
+    setSaving(true);
     setError("");
     const res = await sendAccount(method, path, body);
-    setPending(false);
+    setSaving(false);
     if (!res.ok) {
       if (res.code === "SIGNED_OUT") goSignInAgain(here);
       else setError(res.message);
@@ -107,11 +110,7 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
       setMe((m) => ({ ...m, name: clean, needs_name: false }));
       setName(clean);
     }
-    if (checkout) {
-      // Held busy while checkout opens, so a second tap does not send the name again.
-      setPending(true);
-      return router.replace(next);
-    }
+    if (checkout) return startLeaving(() => router.replace(next));
     // The sizes open only once the account has its name.
     if (sizes === undefined) void loadSizes();
     forward();
@@ -128,11 +127,11 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
 
   const finish = async () => {
     if (batch !== me.batch_emails && !(await send("PATCH", "/api/account", { batch_emails: batch, place: "welcome", words: `${BOX_LABEL}. ${BOX_HINT}` }))) return;
-    router.replace(next);
+    startLeaving(() => router.replace(next));
   };
 
   const signOut = async () => {
-    setPending(true);
+    setSaving(true);
     await sendAccount("POST", "/api/account/sign-out", {});
     leaveForHome();
   };

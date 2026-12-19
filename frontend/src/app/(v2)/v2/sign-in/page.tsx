@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ButtonIcon } from "@/components/shared/button-icon";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
-import { loadSignIn, SignInWaysBlock } from "@/features/account/sign-in-body";
+import { isCheckoutNext, loadSignIn, SignInWaysBlock } from "@/features/account/sign-in-body";
 import { CheckoutStart } from "@/features/checkout/checkout-start";
 import { ACCOUNT_WORDS } from "@/lib/account-words";
 import { AccountSplit } from "@/v2/account/account-split";
@@ -17,7 +17,7 @@ export const instant = false;
  */
 export default async function SignInPage({ searchParams }: PageProps<"/v2/sign-in">) {
   const view = await loadSignIn(searchParams);
-  const checkout = /^\/checkout(?:\?|$)/.test(view.next);
+  const checkout = isCheckoutNext(view.next);
   return (
     <AccountSplit
       title={ACCOUNT_WORDS.signInTitle}
@@ -25,10 +25,16 @@ export default async function SignInPage({ searchParams }: PageProps<"/v2/sign-i
       above={checkout ? <CheckoutStart /> : undefined}
       foot={
         checkout ? (
-          <Link href="/bag" className={TEXT_BUTTON}>
-            <ButtonIcon label="Back to your bag" />
-            Back to your bag
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <Link href="/bag" className={TEXT_BUTTON}>
+              <ButtonIcon label="Back to your bag" />
+              Back to your bag
+            </Link>
+            <Link href="/" className={TEXT_BUTTON}>
+              <ButtonIcon label="Keep shopping" />
+              Keep shopping
+            </Link>
+          </div>
         ) : (
           <p className="border-t border-border pt-5 text-sm text-pretty text-muted-foreground">
             {ACCOUNT_WORDS.noAccountNeeded}{" "}

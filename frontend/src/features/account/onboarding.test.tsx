@@ -215,8 +215,6 @@ describe("the welcome on the way to checkout (U1)", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout"));
     expect(sent(f, "PATCH", "/api/account")).toEqual([{ name: "Asha Kaur" }]);
     expect(f.mock.calls.some(([p]) => p === "/api/account/sizes")).toBe(false);
-    // Held busy while checkout opens, so a second tap sends nothing more.
-    expect(screen.getByRole("button", { name: "Saving" })).toBeDisabled();
   });
 
   it("still refuses a name without a letter on the way to checkout", async () => {

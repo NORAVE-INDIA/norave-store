@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SignInWays } from "@/lib/api/account";
 
-import { loadSignIn, loadWelcome, SignInWaysBlock } from "./sign-in-body";
+import { isCheckoutNext, loadSignIn, loadWelcome, SignInWaysBlock } from "./sign-in-body";
 
 const state = vi.hoisted(() => ({
   ua: "",
@@ -45,6 +45,11 @@ describe("loadSignIn", () => {
     expect((await loadSignIn(params({ next: "/checkout" }))).back).toBe("/");
     expect((await loadSignIn(params({ next: "/orders/NRV-1042" }))).back).toBe("/");
     expect((await loadSignIn(params({ next: "/checkout-guide" }))).back).toBe("/checkout-guide");
+  });
+
+  it("knows when sign in is on the way to checkout (U1)", () => {
+    for (const yes of ["/checkout", "/checkout/", "/checkout?step=pay", "/checkout#pay"]) expect(isCheckoutNext(yes)).toBe(true);
+    for (const no of ["/", "/checkout-guide", "/bag", "/account?next=/checkout"]) expect(isCheckoutNext(no)).toBe(false);
   });
 
   it("sends a signed in shopper straight on, and forgets a session that ended", async () => {

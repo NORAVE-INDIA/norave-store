@@ -1,5 +1,5 @@
 import { Onboarding } from "@/features/account/onboarding";
-import { loadWelcome } from "@/features/account/sign-in-body";
+import { isCheckoutNext, loadWelcome } from "@/features/account/sign-in-body";
 import { CheckoutStart } from "@/features/checkout/checkout-start";
 import { ACCOUNT_WORDS } from "@/lib/account-words";
 import { AccountSplit } from "@/v2/account/account-split";
@@ -15,9 +15,13 @@ export const instant = false;
  */
 export default async function WelcomePage({ searchParams }: PageProps<"/v2/account/welcome">) {
   const { next, mark, me } = await loadWelcome(searchParams);
-  const checkout = /^\/checkout(?:\?|$)/.test(next);
+  const checkout = isCheckoutNext(next);
   return (
-    <AccountSplit title={ACCOUNT_WORDS.welcomeTitle} line={ACCOUNT_WORDS.welcomeLine} above={checkout ? <CheckoutStart /> : undefined}>
+    <AccountSplit
+      title={checkout ? ACCOUNT_WORDS.checkoutNameTitle : ACCOUNT_WORDS.welcomeTitle}
+      line={checkout ? ACCOUNT_WORDS.checkoutNameLine : ACCOUNT_WORDS.welcomeLine}
+      above={checkout ? <CheckoutStart /> : undefined}
+    >
       <Onboarding me={me} mark={mark} next={next} checkout={checkout} />
     </AccountSplit>
   );

@@ -12,4 +12,7 @@ export const ACCOUNT_WORDS = {
   inAppLine: "Google does not let anyone sign in inside {app}'s own browser. Open this page in Chrome or Safari to sign in, or keep shopping without an account.",
   welcomeTitle: "Your account is ready",
   welcomeLine: "A few short steps. Only your name is needed, and the rest may wait.",
+  // The welcome on the way to checkout (U1): the name alone.
+  checkoutNameTitle: "One last thing",
+  checkoutNameLine: "Your name goes on your order and its parcel. The rest can wait for your account.",
 } as const;

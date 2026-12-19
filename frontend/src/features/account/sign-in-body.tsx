@@ -33,6 +33,9 @@ export type SignInView = {
 /** Pages that open only signed in: your account, checkout and one order. */
 const SIGNED_IN_ONLY = /^\/(?:account|checkout|orders)(?:\/|\?|$)/;
 
+/** Whether sign in or the welcome is on the way to checkout (U1), so it shows as checkout's first step. */
+export const isCheckoutNext = (next: string) => /^\/checkout(?:\/|\?|#|$)/.test(next);
+
 /**
  * Reads where to go next and the session, and sends a signed in shopper on before anything shows; a session that
  * ended is forgotten first, so the header stops showing the account.
