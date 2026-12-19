@@ -84,11 +84,13 @@ type Props = {
   arrival?: Arrival | null;
   /** The piece's reviews, under the details. */
   reviews?: ReactNode;
+  /** What buyers say about the fit, from the reviews (U5), "" until enough said it. */
+  buyersFit?: string;
   dress?: ProductDress;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, dress = TODAY_PRODUCT }: Props) {
+export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, buyersFit = "", dress = TODAY_PRODUCT }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   const home = product.collections[0];
   return (
@@ -104,6 +106,7 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
         frame={frame}
         pages={pages}
         arrival={arrival}
+        buyersFit={buyersFit}
         dress={dress}
       />
       {reviews}
@@ -115,7 +118,7 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
   );
 }
 
-function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, buyersFit = "", dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
@@ -132,6 +135,7 @@ function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preord
           choice={choice}
           sizeGuide={sizeGuide}
           preorderGuide={preorderGuide}
+          buyersFit={buyersFit}
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}

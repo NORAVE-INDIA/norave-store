@@ -61,8 +61,9 @@ var allowed = map[string]map[string]propRule{
 	"notice":          {"choice": {kind: kindChoice, choices: []string{"all", "day"}}},
 	// A return or exchange was asked on an order (5b2): which kind and how many pieces, never the order or the piece.
 	"return_asked": {"exchange": boolProp, "pieces": intProp(10)},
-	// A buyer wrote or changed a review of a piece they kept (Phase 8): the piece and its stars, never the words.
-	"review_written": {"slug": slugProp, "stars": intProp(5)},
+	// A buyer wrote or changed a review of a piece they kept (Phase 8): the piece, its stars and how it fitted (U5),
+	// never the words.
+	"review_written": {"slug": slugProp, "stars": intProp(5), "fit": {kind: kindChoice, choices: []string{"small", "true", "large"}}},
 }
 
 // RawEvent is one event as the website sends it.

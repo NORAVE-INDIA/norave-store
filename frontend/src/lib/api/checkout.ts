@@ -147,6 +147,8 @@ export type ReviewState = (typeof REVIEW_STATES)[number];
 export const reviewSchema = z.object({
   stars: z.number().int().min(1).max(5),
   body: z.string(),
+  /** How it fitted (U5): small, true or large; "" for no answer. */
+  fit: z.enum(["", "small", "true", "large"]).catch(""),
   state: z.enum(REVIEW_STATES).catch("waiting"),
   reason: z.string().default(""),
   photos: z.number().default(0),

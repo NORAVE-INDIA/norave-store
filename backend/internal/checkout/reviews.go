@@ -43,6 +43,8 @@ var (
 	ErrCannotReview = errors.New("checkout: this piece cannot be reviewed")
 	// ErrPieceNotSold means the piece is no longer on the store, so a review of it has no page to show on.
 	ErrPieceNotSold = errors.New("checkout: the piece is no longer sold")
+	// ErrFitNotAsked means a fit answer came for a review that has none: not a buyer's, or a piece without sizes.
+	ErrFitNotAsked = errors.New("checkout: no fit answer for this review")
 	// ErrTooManyReviews means the hour's reviews are used up.
 	ErrTooManyReviews = errors.New("checkout: too many reviews this hour")
 )
@@ -55,12 +57,16 @@ type ReviewWrite struct {
 	// Five photos must fit the 1 MB a request may carry, so each is sent smaller than a return's (135 KB of JPEG).
 	Photos     []string `json:"photos" validate:"max=5,dive,max=184320"`
 	KeepPhotos bool     `json:"keep_photos"`
+	// Fit is how a piece with sizes fitted (U5): small, true (to size) or large; "" for no answer.
+	Fit string `json:"fit" validate:"max=10"`
 }
 
 // LineReview is a piece's review as its buyer sees it on the order page.
 type LineReview struct {
 	Stars int    `json:"stars"`
 	Body  string `json:"body"`
+	// Fit is how it fitted, "" for no answer (U5).
+	Fit string `json:"fit"`
 	// State is waiting, shown, hidden, or returned (the piece went back, so it is not shown whatever the team said).
 	State string `json:"state"`
 	// Reason is why it is not shown, in words the buyer reads.
@@ -143,9 +149,12 @@ func reviewPhoto(s string) ([]byte, bool) {
 	return nil, false
 }
 
+// fitAnswers are the fit answers a review may carry; "" is none.
+var fitAnswers = map[string]bool{"": true, "small": true, "true": true, "large": true}
+
 // checkReview checks a review before the order is read.
 func checkReview(w ReviewWrite) (int16, string, [][]byte, error) {
-	if w.Stars < 1 || w.Stars > 5 || len(w.Photos) > MaxReviewPhotos {
+	if w.Stars < 1 || w.Stars > 5 || len(w.Photos) > MaxReviewPhotos || !fitAnswers[w.Fit] {
 		return 0, "", nil, ErrBadRequest
 	}
 	body := cleanWords(w.Body)
@@ -180,10 +189,10 @@ func (b *Book) WriteReview(ctx context.Context, token, number, variant string, w
 	if !account.NameOK(sh.Name) {
 		return OrderPage{}, ErrNameNeeded
 	}
-	if err := b.Records.WriteReview(ctx, id, sh.CustomerID, variant, stars, body, photos, w.KeepPhotos); err != nil {
+	if err := b.Records.WriteReview(ctx, id, sh.CustomerID, variant, stars, body, w.Fit, photos, w.KeepPhotos); err != nil {
 		return OrderPage{}, err
 	}
-	slog.InfoContext(ctx, "A buyer wrote a review", "order", number, "stars", stars, "photos", len(photos))
+	slog.InfoContext(ctx, "A buyer wrote a review", "order", number, "stars", stars, "fit", w.Fit, "photos", len(photos))
 	if b.Changed != nil {
 		b.Changed(ctx, id)
 	}
@@ -249,7 +258,7 @@ func savePhotos(ctx context.Context, q *dbq.Queries, id pgtype.UUID, photos [][]
 
 // WriteReview implements Records: the hour's limit, a piece the shopper kept, then the review and its photos in one
 // transaction. A review the shopper wrote of the piece from its page before (00053) becomes this one.
-func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body string, photos [][]byte, keepPhotos bool) error {
+func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body, fit string, photos [][]byte, keepPhotos bool) error {
 	return s.inTx(ctx, func(q *dbq.Queries) error {
 		if err := underReviewLimit(ctx, q, customerID); err != nil {
 			return err
@@ -268,12 +277,15 @@ func (s PGStore) WriteReview(ctx context.Context, orderID, customerID, variant s
 		if !l.ProductID.Valid {
 			return ErrPieceNotSold
 		}
+		if fit != "" && l.Size == "" {
+			return ErrFitNotAsked
+		}
 		if err := q.AdoptOpenReview(ctx, dbq.AdoptOpenReviewParams{OrderLineID: l.ID, OrderID: uid(orderID), CustomerID: uid(customerID),
 			ProductID: l.ProductID}); err != nil {
 			return fmt.Errorf("take over earlier review: %w", err)
 		}
 		id, err := q.WriteReview(ctx, dbq.WriteReviewParams{OrderLineID: l.ID, OrderID: uid(orderID), CustomerID: uid(customerID),
-			ProductID: l.ProductID, Stars: stars, Body: body})
+			ProductID: l.ProductID, Stars: stars, Body: body, Fit: fit})
 		if errors.Is(err, pgx.ErrNoRows) { // the line's review is someone else's: never, as the order is the shopper's
 			return ErrNotFound
 		}
@@ -325,7 +337,7 @@ func (s PGStore) reviewsOf(ctx context.Context, orderID string, page *OrderPage)
 			continue
 		}
 		state, reason := reviewState(deref(l.State), deref(l.HideReason), wentBack)
-		p.Review = &LineReview{Stars: int(derefInt16(l.Stars)), Body: deref(l.Body), State: state, Reason: reason, Photos: int(l.Photos),
+		p.Review = &LineReview{Stars: int(derefInt16(l.Stars)), Body: deref(l.Body), Fit: deref(l.Fit), State: state, Reason: reason, Photos: int(l.Photos),
 			PhotosShown: l.PhotosShown == nil || *l.PhotosShown, WrittenAt: l.WrittenAt.Time}
 		if state == "shown" {
 			p.Review.Reply = deref(l.Reply)
