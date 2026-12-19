@@ -70,11 +70,16 @@ var DefaultCourier = struct{ Min, Max int }{Min: 3, Max: 7}
 // Arrival is when a Ready to ship piece bought at now reaches the shopper: the soonest it can leave plus the
 // courier's quickest, to the last day it may leave plus the courier's slowest, counted like LeaveBy.
 func (w DeliveryWindow) Arrival(now time.Time) (from, by time.Time) {
-	cMin, cMax := w.CourierMin, w.CourierMax
-	if cMin < 1 || cMax < cMin {
-		cMin, cMax = DefaultCourier.Min, DefaultCourier.Max
-	}
+	cMin, cMax := w.Courier()
 	return workdaysAfter(now, w.Min+cMin), workdaysAfter(now, w.Max+cMax)
+}
+
+// Courier is the courier's working days as saved, or DefaultCourier when none or odd ones were saved.
+func (w DeliveryWindow) Courier() (lo, hi int) {
+	if w.CourierMin < 1 || w.CourierMax < w.CourierMin {
+		return DefaultCourier.Min, DefaultCourier.Max
+	}
+	return w.CourierMin, w.CourierMax
 }
 
 // workdaysAfter is the day n working days (Monday to Saturday) after now's day in IST.

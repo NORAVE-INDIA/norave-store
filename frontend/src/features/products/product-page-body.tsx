@@ -10,7 +10,7 @@ import { loadProduct } from "@/lib/api/products-load";
 import { loadReviews } from "@/lib/api/reviews-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
-import { breadcrumbJsonLd, productJsonLd, questionsJsonLd } from "@/lib/seo/json-ld";
+import { breadcrumbJsonLd, productJsonLd, questionsJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
 
 import { type ProductDress, ProductDetail } from "./product-detail";
 import { ProductReviews } from "./product-reviews";
@@ -51,7 +51,8 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
     loadSite(),
     loadPageList(),
     dress?.More && home ? morePieces(home.slug, product.slug) : [],
-    dress?.Delivery ? loadArrival() : null,
+    // Read for every dress: the product data says how long delivery takes (U2).
+    loadArrival(),
     loadReviews(product.slug),
   ]);
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
@@ -64,7 +65,9 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   const faq = questionsJsonLd(product, siteUrl);
   return (
     <>
-      <JsonLd data={productJsonLd(product, { brand: ready?.brand.name ?? "", siteUrl, reviews })} />
+      <JsonLd
+        data={productJsonLd(product, { brand: ready?.brand.name ?? "", siteUrl, reviews, arrival, returns: pages.some((p) => p.slug === RETURNS_PAGE) })}
+      />
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
       {faq ? <JsonLd data={faq} /> : null}
       <ProductDetail
