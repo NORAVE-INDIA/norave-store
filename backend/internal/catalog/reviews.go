@@ -52,6 +52,8 @@ type Review struct {
 	Name string `json:"name"`
 	// Avatar says they have a photo, at /reviews/{id}/avatar.
 	Avatar bool `json:"avatar"`
+	// Picture is the NORAVÉ picture they chose ("set:hat"), "" for none (onboarding).
+	Picture string `json:"picture"`
 	// Verified says it was written from an order the writer kept; a review from the piece's page (00053) is not.
 	Verified bool `json:"verified"`
 	// Size is the size the buyer kept, "" for a piece without sizes or a review that is not a buyer's.
@@ -133,7 +135,7 @@ func reviewsOf(sum dbq.ProductReviewSummaryRow, rows []dbq.ProductReviewsRow) Re
 	}
 	for _, r := range rows {
 		out.Reviews = append(out.Reviews, Review{
-			ID: uuidString(r.ID), Stars: int(r.Stars), Body: r.Body, Name: shownName(r.FullName), Avatar: r.HasPhoto,
+			ID: uuidString(r.ID), Stars: int(r.Stars), Body: r.Body, Name: shownName(r.FullName), Avatar: r.HasPhoto, Picture: r.Picture,
 			Verified: r.Verified, Size: r.Size, Photos: int(r.Photos), Reply: r.Reply,
 			WrittenOn: r.WrittenAt.Time.In(storeDay).Format(time.DateOnly),
 		})
@@ -289,13 +291,18 @@ type avatar struct {
 func (s *Service) fetchAvatar(ctx context.Context, id pgtype.UUID) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	raw, err := s.store.PublicReviewAuthorPhoto(ctx, id)
+	row, err := s.store.PublicReviewAuthorPhoto(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", errNoPhoto
 	}
 	if err != nil {
 		return nil, "", fmt.Errorf("read review writer's photo: %w", err)
 	}
+	// Their own photo, kept by the store as a JPEG saved again from its pixels (onboarding).
+	if len(row.Photo) > 0 {
+		return row.Photo, "image/jpeg", nil
+	}
+	raw := row.PhotoUrl
 	if !googlePhoto(raw) {
 		return nil, "", errNoPhoto
 	}

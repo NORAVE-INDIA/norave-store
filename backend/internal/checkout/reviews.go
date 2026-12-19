@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
@@ -175,6 +176,9 @@ func (b *Book) WriteReview(ctx context.Context, token, number, variant string, w
 	sh, id, number, err := b.ownOrder(ctx, token, number)
 	if err != nil {
 		return OrderPage{}, err
+	}
+	if !account.NameOK(sh.Name) {
+		return OrderPage{}, ErrNameNeeded
 	}
 	if err := b.Records.WriteReview(ctx, id, sh.CustomerID, variant, stars, body, photos, w.KeepPhotos); err != nil {
 		return OrderPage{}, err

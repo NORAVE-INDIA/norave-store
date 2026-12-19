@@ -32,8 +32,8 @@ func (fakeStore) PublicReviewPhoto(context.Context, dbq.PublicReviewPhotoParams)
 	return nil, pgx.ErrNoRows
 }
 
-func (fakeStore) PublicReviewAuthorPhoto(context.Context, pgtype.UUID) (string, error) {
-	return "", pgx.ErrNoRows
+func (fakeStore) PublicReviewAuthorPhoto(context.Context, pgtype.UUID) (dbq.PublicReviewAuthorPhotoRow, error) {
+	return dbq.PublicReviewAuthorPhotoRow{}, pgx.ErrNoRows
 }
 
 // reviewStore gives Alpha seven shown reviews, one a day from 1 Dec 2026 at 8:00 PM UTC (the next day in IST), the
@@ -183,17 +183,19 @@ func TestGooglePhoto(t *testing.T) {
 	}
 }
 
-// photoStore names a Google photo for review 7 and a photo elsewhere for review 6.
+// photoStore names a Google photo for review 7, a photo elsewhere for review 6, and the writer's own photo for review 4.
 type photoStore struct{ reviewStore }
 
-func (photoStore) PublicReviewAuthorPhoto(_ context.Context, id pgtype.UUID) (string, error) {
+func (photoStore) PublicReviewAuthorPhoto(_ context.Context, id pgtype.UUID) (dbq.PublicReviewAuthorPhotoRow, error) {
 	switch id {
 	case uid(107):
-		return "https://lh3.googleusercontent.com/a/aarav=s96-c", nil
+		return dbq.PublicReviewAuthorPhotoRow{PhotoUrl: "https://lh3.googleusercontent.com/a/aarav=s96-c"}, nil
 	case uid(106):
-		return "https://example.test/me.jpg", nil
+		return dbq.PublicReviewAuthorPhotoRow{PhotoUrl: "https://example.test/me.jpg"}, nil
+	case uid(104):
+		return dbq.PublicReviewAuthorPhotoRow{Photo: []byte("own photo")}, nil
 	}
-	return "", pgx.ErrNoRows
+	return dbq.PublicReviewAuthorPhotoRow{}, pgx.ErrNoRows
 }
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -222,6 +224,11 @@ func TestReviewAvatar(t *testing.T) {
 	}
 	if len(asked) != 1 || asked[0] != "https://lh3.googleusercontent.com/a/aarav=s96-c" {
 		t.Errorf("asked %v", asked)
+	}
+	// Their own photo is the store's own, never fetched from anywhere.
+	asked = nil
+	if code, body := get(google("image/jpeg", 200), 104); code != http.StatusOK || body != "image/jpeg own photo" || len(asked) != 0 {
+		t.Errorf("own photo: %d %q, asked %v", code, body, asked)
 	}
 	for name, c := range map[string]struct {
 		client *http.Client

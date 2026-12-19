@@ -19,7 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   checkout: Lock, pay: CreditCard, paying: CreditCard, "opening payment": CreditCard, "fail the payment": CircleX,
   "have a code": Ticket, apply: Check, applying: Check,
   // Going on and going back
-  continue: ArrowRight, checking: ArrowRight, "skip for now": ArrowRight, "back to": ArrowLeft, "home page": House,
+  continue: ArrowRight, checking: ArrowRight, "skip for now": ArrowRight, skip: ArrowRight, back: ArrowLeft, "back to": ArrowLeft, done: Check, "home page": House,
   "your account": UserRound, "your saved pieces": Heart, publish: Globe,
   // Signing in and out
   "sign in": LogIn, "signing in": LogIn, "sign out": LogOut, "signing out": LogOut, "yes, sign out everywhere": LogOut,

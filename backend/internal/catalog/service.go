@@ -47,7 +47,7 @@ type Store interface {
 	ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (dbq.ProductReviewSummaryRow, error)
 	ProductReviews(ctx context.Context, arg dbq.ProductReviewsParams) ([]dbq.ProductReviewsRow, error)
 	PublicReviewPhoto(ctx context.Context, arg dbq.PublicReviewPhotoParams) ([]byte, error)
-	PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (string, error)
+	PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (dbq.PublicReviewAuthorPhotoRow, error)
 }
 
 // Service builds list and product payloads.

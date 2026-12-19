@@ -3,10 +3,11 @@
 import { useId, useState } from "react";
 
 import { StarPicker } from "@/components/shared/stars";
-import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { track } from "@/lib/analytics/track";
 import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS, REVIEW_PHOTO_BYTES } from "@/lib/api/checkout";
+import { goWelcome } from "@/features/account/send";
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
@@ -58,6 +59,8 @@ export function ReviewSheet({
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
+  // The account has no name yet (a page left open from before the welcome): the words stay until they choose to go.
+  const [nameFirst, setNameFirst] = useState(false);
   const words = useId();
   const count = useId();
   const letters = reviewLetters(body);
@@ -68,6 +71,7 @@ export function ReviewSheet({
     if (!ready) return;
     setBusy(true);
     setProblem("");
+    setNameFirst(false);
     try {
       const res = await fetch(endpoint, {
         method: "POST",
@@ -77,7 +81,8 @@ export function ReviewSheet({
       });
       const json = (await res.json().catch(() => null)) as unknown;
       if (!res.ok) {
-        const error = (json as { error?: { message?: string } } | null)?.error;
+        const error = (json as { error?: { code?: string; message?: string } } | null)?.error;
+        setNameFirst(error?.code === "NAME_NEEDED");
         setProblem(error?.message || "That did not go through. Please try again in a moment.");
         return;
       }
@@ -143,6 +148,12 @@ export function ReviewSheet({
           <p role="alert" className="text-sm text-destructive">
             {problem}
           </p>
+        ) : null}
+        {nameFirst ? (
+          <button type="button" onClick={goWelcome} className={TEXT_BUTTON}>
+            <ButtonIcon label="Add your name" />
+            Add your name
+          </button>
         ) : null}
         <button type="button" onClick={send} disabled={busy || reading || !ready} className={SOLID_BUTTON}>
           <ButtonIcon label={busy ? "Sending" : before ? "Send the change" : "Send review"} />

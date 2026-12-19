@@ -59,6 +59,8 @@ export const summarySchema = z.object({
   }),
   addresses: z.array(addressSchema),
   email: z.string(),
+  // The account's name, so the first address starts with it (U1).
+  name: z.string().default(""),
   states: z.array(stateSchema),
   test: z.boolean(),
 });

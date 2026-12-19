@@ -3,8 +3,9 @@
 -- functions. The payment row is the lock that keeps one paid step per payment.
 
 -- name: CheckoutShopper :one
--- The signed in shopper and the email their order is sent to. No row when the session is not live.
-SELECT s.customer_id::uuid AS customer_id, c.email::text AS email
+-- The signed in shopper, the email their order is sent to and their name (a review needs one, onboarding O1). No
+-- row when the session is not live.
+SELECT s.customer_id::uuid AS customer_id, c.email::text AS email, coalesce(c.full_name, '')::text AS full_name
 FROM commerce.session_shopper(sqlc.arg(token_hash)::bytea) AS s
 JOIN commerce.customers c ON c.id = s.customer_id;
 

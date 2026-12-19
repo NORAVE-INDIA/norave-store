@@ -10,6 +10,7 @@ import { loadAccountData } from "@/features/account/account-data";
 import { Avatar } from "@/features/account/avatar";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
+import { ProfileSection } from "@/features/account/profile-section";
 import { DevicesList } from "@/features/account/devices-list";
 import { CodesSection } from "@/features/account/codes-section";
 import { ListsSection } from "@/features/account/lists-section";
@@ -20,6 +21,7 @@ import { SizesSection } from "@/features/account/sizes-section";
 import { AddressBook } from "@/features/checkout/address-book";
 import { orderState, orderTotalWords } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
+import { hasPicture } from "@/lib/pictures";
 import { cn } from "@/lib/utils";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
@@ -76,7 +78,7 @@ async function AccountBody() {
   return (
     <section className="container-page flex-1 py-16 md:py-24">
       <div className="flex items-center gap-5">
-        <Avatar mark={mark} name={me.name || me.email} hasPhoto={me.photo !== ""} className="size-14 shrink-0 text-2xl md:size-16" />
+        <Avatar mark={mark} name={me.name || me.email} hasPhoto={hasPicture(me)} className="size-14 shrink-0 text-2xl md:size-16" />
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-luxe text-4xl text-balance text-ink md:text-5xl">Your account</h1>
           {since ? <p className="text-sm text-muted-foreground">With us since {since}</p> : null}
@@ -89,8 +91,11 @@ async function AccountBody() {
             <p className="text-sm text-muted-foreground">This is the email you sign in with and receive your codes at.</p>
           </div>
           <div className="mt-4">
-            <DetailsForm name={me.name} batchEmails={me.batch_emails} mode={{ kind: "account" }} />
+            <DetailsForm name={me.name} />
           </div>
+        </LabelledBlock>
+        <LabelledBlock id="profile" title="Picture and about you">
+          <ProfileSection me={me} mark={mark} />
         </LabelledBlock>
         <LabelledBlock id="messages" title="Message choices">
           <MessageChoices batchEmails={me.batch_emails} offersEmails={me.offers_emails} reviewEmails={me.review_emails} />

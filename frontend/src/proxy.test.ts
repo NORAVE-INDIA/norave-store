@@ -284,3 +284,68 @@ describe("proxy and links with a redeem code (Phase 7)", () => {
     expect(res.cookies.get("nv_rm")).toBeUndefined();
   });
 });
+
+describe("proxy and the name gate (onboarding O1)", () => {
+  const TOKEN = "a".repeat(43);
+  async function signedIn(path: string, token = TOKEN) {
+    const { proxy } = await import("./proxy");
+    const headers = new Headers({ "x-norave-origin": "s3cret", cookie: `nv_a=${token}` });
+    return proxy(new NextRequest(new URL(path, "https://store.example"), { headers }));
+  }
+  // The API answers the account (needs_name as given) for /v1/account/me and nothing special for the rest.
+  function account(needsName: boolean | null) {
+    fetchMock.mockImplementation(async (url: URL | string) => {
+      const u = String(url);
+      if (u.includes("/v1/account/me")) return needsName === null ? new Response("{}", { status: 401 }) : new Response(JSON.stringify({ needs_name: needsName }), { status: 200 });
+      return new Response(JSON.stringify({ redirects: [] }), { status: 200 });
+    });
+  }
+  beforeEach(async () => (await import("@/lib/name-gate")).forgetNamed());
+
+  it("sends an account without a name to the welcome, keeping where it was going", async () => {
+    account(true);
+    const res = await signedIn("/products/black-hat?colour=black");
+    expect(res.status).toBe(307);
+    const to = new URL(res.headers.get("location") ?? "");
+    expect(to.pathname).toBe("/account/welcome");
+    expect(to.searchParams.get("next")).toBe("/products/black-hat?colour=black");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const sent = fetchMock.mock.calls.find(([u]) => String(u).includes("/v1/account/me"));
+    expect(sent?.[1]?.headers["x-norave-session"]).toBe(TOKEN);
+  });
+
+  it("the home page and checkout are no way round it", async () => {
+    account(true);
+    expect(new URL((await signedIn("/")).headers.get("location") ?? "").pathname + "?").toBe("/account/welcome?");
+    expect((await signedIn("/checkout")).status).toBe(307);
+    expect((await signedIn("/account")).status).toBe(307);
+  });
+
+  it("lets the welcome, sign in, reading pages and the store's own files through", async () => {
+    account(true);
+    for (const path of ["/account/welcome", "/account/welcome?next=/shop", "/sign-in", "/pages/privacy", "/api/account", "/auth/google/callback", "/avatars/hat.webp"]) {
+      expect((await signedIn(path)).headers.get("location"), path).toBeNull();
+    }
+  });
+
+  it("opens every page for an account with a name, and asks only once", async () => {
+    account(false);
+    for (const path of ["/", "/shop", "/checkout"]) expect((await signedIn(path)).headers.get("location")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("/v1/account/me"))).toHaveLength(1);
+  });
+
+  it("asks once about a session the store has ended, not on every page", async () => {
+    account(null);
+    for (const path of ["/", "/shop", "/collections/hats"]) expect((await signedIn(path)).headers.get("location")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("/v1/account/me"))).toHaveLength(1);
+  });
+
+  it("never blocks when signed out, with no session, or when the API cannot answer", async () => {
+    account(null);
+    expect((await signedIn("/shop")).headers.get("location")).toBeNull();
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect((await signedIn("/shop", "b".repeat(43))).headers.get("location")).toBeNull();
+    expect((await signedIn("/shop", "not-a-token")).headers.get("location")).toBeNull();
+    expect((await run("/shop")).headers.get("location")).toBeNull();
+  });
+});

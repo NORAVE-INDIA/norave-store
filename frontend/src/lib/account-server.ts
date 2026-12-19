@@ -141,3 +141,19 @@ export async function startCode(email: string, next: string): Promise<AccountAns
   (await cookies()).set(CODE_COOKIE, started.data.flow, { ...cookieBase(), path: CODE_COOKIE_PATH, maxAge: FLOW_S });
   return { ok: true, status: 200, body: { sent: true } };
 }
+
+/** The signed in shopper's own photo from the store API (onboarding O3), or null when they have none or it cannot be read. */
+export async function accountPhoto(): Promise<ArrayBuffer | null> {
+  try {
+    const res = await fetch(new URL("/v1/account/me/photo", env.API_URL_INTERNAL), {
+      headers: await accountHeaders(),
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+    if (!res.ok || res.headers.get("content-type") !== "image/jpeg") return null;
+    const bytes = await res.arrayBuffer();
+    return bytes.byteLength > 0 ? bytes : null;
+  } catch {
+    return null;
+  }
+}

@@ -199,12 +199,15 @@ func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUI
 
 const productReviews = `-- name: ProductReviews :many
 SELECT r.id, r.stars, r.body, r.reply, r.written_at, coalesce(ol.size, '')::text AS size, coalesce(c.full_name, '')::text AS full_name,
-       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo, (r.order_line_id IS NOT NULL)::boolean AS verified,
+       (pr.picture = 'upload' OR (pr.picture IS NULL AND coalesce(c.photo_url, '') <> ''))::boolean AS has_photo,
+       (CASE WHEN pr.picture LIKE 'set:%' THEN pr.picture ELSE '' END)::text AS picture,
+       (r.order_line_id IS NOT NULL)::boolean AS verified,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
 FROM commerce.reviews r
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 LEFT JOIN commerce.order_lines ol ON ol.id = r.order_line_id
 JOIN commerce.customers c ON c.id = r.customer_id
+LEFT JOIN commerce.customer_profiles pr ON pr.customer_id = r.customer_id
 WHERE r.product_id = $1::uuid AND r.state = 'shown'
   AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
   AND ($2::timestamptz IS NULL OR (r.written_at, r.id) < ($2::timestamptz, $3::uuid))
@@ -228,13 +231,15 @@ type ProductReviewsRow struct {
 	Size      string             `json:"size"`
 	FullName  string             `json:"full_name"`
 	HasPhoto  bool               `json:"has_photo"`
+	Picture   string             `json:"picture"`
 	Verified  bool               `json:"verified"`
 	Photos    int32              `json:"photos"`
 }
 
 // One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
 // bought, the photos when the team showed them, and NORAVÉ's reply; who wrote it by their name (the page shows the
-// first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo.
+// first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo: their own, or
+// Google's when they chose no picture (onboarding, 00055). A NORAVÉ picture comes as its name; the initial is no photo.
 func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) ([]ProductReviewsRow, error) {
 	rows, err := q.db.Query(ctx, productReviews,
 		arg.ProductID,
@@ -258,6 +263,7 @@ func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) 
 			&i.Size,
 			&i.FullName,
 			&i.HasPhoto,
+			&i.Picture,
 			&i.Verified,
 			&i.Photos,
 		); err != nil {
@@ -272,20 +278,28 @@ func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) 
 }
 
 const publicReviewAuthorPhoto = `-- name: PublicReviewAuthorPhoto :one
-SELECT coalesce(c.photo_url, '')::text
+SELECT (CASE WHEN pr.picture IS NULL THEN coalesce(c.photo_url, '') ELSE '' END)::text AS photo_url,
+       (CASE WHEN pr.picture = 'upload' THEN pr.photo END)::bytea AS photo
 FROM commerce.reviews r
 JOIN commerce.customers c ON c.id = r.customer_id
+LEFT JOIN commerce.customer_profiles pr ON pr.customer_id = r.customer_id
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.id = $1::uuid AND r.state = 'shown'
   AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
 `
 
-// The photo address of who wrote a review the product page shows, for its small picture; nothing for any other.
-func (q *Queries) PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (string, error) {
+type PublicReviewAuthorPhotoRow struct {
+	PhotoUrl string `json:"photo_url"`
+	Photo    []byte `json:"photo"`
+}
+
+// The photo of who wrote a review the product page shows, for its small picture; nothing for any other: their own
+// photo when they chose it, else Google's address when they chose no picture.
+func (q *Queries) PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (PublicReviewAuthorPhotoRow, error) {
 	row := q.db.QueryRow(ctx, publicReviewAuthorPhoto, reviewID)
-	var column_1 string
-	err := row.Scan(&column_1)
-	return column_1, err
+	var i PublicReviewAuthorPhotoRow
+	err := row.Scan(&i.PhotoUrl, &i.Photo)
+	return i, err
 }
 
 const publicReviewPhoto = `-- name: PublicReviewPhoto :one
