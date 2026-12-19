@@ -319,3 +319,28 @@ describe("edge copies of public pages (Phase 14b)", () => {
     assert.match(res.headers.get("strict-transport-security"), /max-age=/);
   });
 });
+
+describe("closed at the edge", () => {
+  const closed = { ...env, CLOSED: "on" };
+  it("answers every page with Opening soon and never calls the servers", async () => {
+    for (const path of ["/", "/products/belt", "/checkout", "/api/warm"]) {
+      const res = await worker.fetch(new Request(`https://norave.in${path}`, { headers: { accept: "text/html" } }), closed, {});
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      assert.equal(res.headers.get("x-robots-tag"), "noindex");
+      const html = await res.text();
+      assert.match(html, /NORAVÉ/);
+      assert.match(html, /Opening soon/);
+    }
+    assert.equal(calls.length, 0);
+  });
+  it("still lets payment messages and health checks reach the API", async () => {
+    await worker.fetch(new Request("https://norave.in/hooks/v1/razorpay", { method: "POST", body: "{}" }), closed, {});
+    await worker.fetch(new Request("https://norave.in/health"), closed, {});
+    assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ["/hooks/v1/razorpay", "/health"]);
+  });
+  it("is open when CLOSED is anything but on", async () => {
+    await worker.fetch(new Request("https://norave.in/", { headers: { accept: "text/html" } }), { ...env, CLOSED: "" }, {});
+    assert.equal(calls.length, 1);
+  });
+});
