@@ -38,3 +38,6 @@ if (typeof globalThis.IntersectionObserver === "undefined") {
   }
   globalThis.IntersectionObserver = StillObserver as unknown as typeof IntersectionObserver;
 }
+
+// connection() needs a page request; tests call the server helpers without one. The rest of next/server stays real.
+vi.mock("next/server", async (real) => ({ ...(await real<typeof import("next/server")>()), connection: async () => undefined }));

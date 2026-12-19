@@ -1,5 +1,5 @@
 import { cookies, headers } from "next/headers";
-import { type NextRequest, NextResponse } from "next/server";
+import { connection, type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { COOKIE, cookieBase, VISIT_ID } from "@/lib/analytics/ids";
@@ -46,6 +46,7 @@ export async function joinGuestBag(): Promise<{ mergeFull: boolean; failed: bool
   const key = jar.get(BAG_COOKIE)?.value ?? "";
   const session = jar.get(ACCOUNT_COOKIE)?.value ?? "";
   if (!BAG_KEY.test(key) || !TOKEN.test(session)) return { mergeFull: false, failed: false };
+  await connection(); // a live call, as in callAccount
   try {
     const res = await fetch(new URL("/v1/bag", env.API_URL_INTERNAL), {
       headers: bagHeaders(await headers(), key, session),
