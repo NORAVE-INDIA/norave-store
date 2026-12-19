@@ -30,6 +30,9 @@ export type SignInView = {
   app: InAppBrowser | null;
 };
 
+/** Pages that open only signed in: your account, checkout and one order. */
+const SIGNED_IN_ONLY = /^\/(?:account|checkout|orders)(?:\/|\?|$)/;
+
 /**
  * Reads where to go next and the session, and sends a signed in shopper on before anything shows; a session that
  * ended is forgotten first, so the header stops showing the account.
@@ -46,7 +49,8 @@ export async function loadSignIn(searchParams: Params): Promise<SignInView> {
   const [ways, app] = await Promise.all([loadSignInWays(), headers().then((h) => inAppBrowser(h.get("user-agent") ?? ""))]);
   return {
     next,
-    back: /^\/account(\/|\?|$)/.test(next) ? "/" : next,
+    // Keep shopping never leads to a page that needs a sign in, which would only send the shopper straight back here.
+    back: SIGNED_IN_ONLY.test(next) ? "/" : next,
     problem,
     // While sign in is closed, that is the only thing worth saying; an earlier problem no longer matters.
     shown: ways.enabled ? problem : "off",

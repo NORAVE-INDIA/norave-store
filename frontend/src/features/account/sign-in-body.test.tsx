@@ -41,6 +41,10 @@ describe("loadSignIn", () => {
     const view = await loadSignIn(params({ next: "/account/orders" }));
     expect(view.next).toBe("/account/orders");
     expect(view.back).toBe("/");
+    // Checkout and an order page need a sign in too, so Keep shopping must not lead straight back here (U1).
+    expect((await loadSignIn(params({ next: "/checkout" }))).back).toBe("/");
+    expect((await loadSignIn(params({ next: "/orders/NRV-1042" }))).back).toBe("/");
+    expect((await loadSignIn(params({ next: "/checkout-guide" }))).back).toBe("/checkout-guide");
   });
 
   it("sends a signed in shopper straight on, and forgets a session that ended", async () => {
