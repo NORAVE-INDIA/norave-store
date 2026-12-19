@@ -139,4 +139,8 @@ func TestDeliveryDates(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"arrive_from":"2026-11-25"`) || !strings.Contains(w.Body.String(), `"arrive_by":"2026-12-02"`) {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
+	// The day counts behind the dates (U2), for the product data search engines read.
+	if !strings.Contains(w.Body.String(), `"handling_min":2,"handling_max":4,"transit_min":3,"transit_max":7`) {
+		t.Fatalf("day counts: %s", w.Body.String())
+	}
 }

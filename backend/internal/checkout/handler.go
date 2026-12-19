@@ -105,10 +105,15 @@ func Routes(r chi.Router, h *Handler) {
 	})
 }
 
-// deliveryAnswer is when a Ready to ship piece bought now reaches the shopper, as IST dates.
+// deliveryAnswer is when a Ready to ship piece bought now reaches the shopper, as IST dates, and the working days
+// behind them (to leave us, then with the courier) for the product data search engines read (U2).
 type deliveryAnswer struct {
-	ArriveFrom string `json:"arrive_from"`
-	ArriveBy   string `json:"arrive_by"`
+	ArriveFrom  string `json:"arrive_from"`
+	ArriveBy    string `json:"arrive_by"`
+	HandlingMin int    `json:"handling_min"`
+	HandlingMax int    `json:"handling_max"`
+	TransitMin  int    `json:"transit_min"`
+	TransitMax  int    `json:"transit_max"`
 }
 
 func (h *Handler) delivery(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +125,11 @@ func (h *Handler) delivery(w http.ResponseWriter, r *http.Request) {
 	from, by := win.Arrival(h.Service.now())
 	// The dates move at most once a day, so a few minutes of keeping is safe.
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	httpapi.JSON(w, http.StatusOK, deliveryAnswer{ArriveFrom: from.Format(time.DateOnly), ArriveBy: by.Format(time.DateOnly)})
+	cMin, cMax := win.Courier()
+	httpapi.JSON(w, http.StatusOK, deliveryAnswer{
+		ArriveFrom: from.Format(time.DateOnly), ArriveBy: by.Format(time.DateOnly),
+		HandlingMin: win.Min, HandlingMax: win.Max, TransitMin: cMin, TransitMax: cMax,
+	})
 }
 
 // pinCode is a six digit pin code, never starting with 0.

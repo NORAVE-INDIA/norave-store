@@ -4,8 +4,16 @@ import { z } from "zod";
 import { apiGet } from "./client";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const arrivalSchema = z.object({ arrive_from: day, arrive_by: day });
-/** When a Ready to ship piece bought now arrives, as YYYY-MM-DD days in IST. */
+const days = z.number().int().min(0).max(60).optional();
+const arrivalSchema = z.object({
+  arrive_from: day,
+  arrive_by: day,
+  handling_min: days,
+  handling_max: days,
+  transit_min: days,
+  transit_max: days,
+});
+/** When a Ready to ship piece bought now arrives, as YYYY-MM-DD days in IST, and the working days behind them (U2). */
 export type Arrival = z.infer<typeof arrivalSchema>;
 
 /**

@@ -283,3 +283,59 @@ describe("productJsonLd reviews", () => {
     expect(ld.review?.[1].author.name).toBe("Verified buyer");
   });
 });
+
+describe("delivery and returns in the product data (U2)", () => {
+  const arrival = { arrive_from: "2026-12-23", arrive_by: "2026-12-31", handling_min: 2, handling_max: 4, transit_min: 3, transit_max: 7 };
+  const free = { "@type": "MonetaryAmount", value: 0, currency: "INR" };
+  const days = (minValue: number, maxValue: number) => ({ "@type": "QuantitativeValue", minValue, maxValue, unitCode: "DAY" });
+  type Offer = { shippingDetails?: Record<string, unknown> & { deliveryTime: Record<string, unknown> }; hasMerchantReturnPolicy?: unknown };
+  const ld = (over: Partial<Product>, opts: { arrival?: typeof arrival | null; returns?: boolean } = { arrival, returns: true }) =>
+    productJsonLd(product(over), { brand: "NORAVE", siteUrl: `${SITE}/`, ...opts }) as { offers: Offer | { offers?: Offer[] }; hasVariant?: { offers: Offer }[] };
+
+  it("gives one size free delivery to India, the days to leave us and the courier's days, and names the one return policy", () => {
+    const offer = ld({}).offers as Offer;
+    expect(offer.shippingDetails).toEqual({
+      "@type": "OfferShippingDetails",
+      shippingRate: free,
+      shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" },
+      deliveryTime: { "@type": "ShippingDeliveryTime", handlingTime: days(2, 4), transitTime: days(3, 7) },
+    });
+    expect(offer.hasMerchantReturnPolicy).toEqual({ "@id": `${SITE}/#return-policy` });
+  });
+
+  it("puts them on every size of a group, and on a sold out size too", () => {
+    const sizes = [variant({ id: "a", size: "32" }), variant({ id: "b", size: "34", stock: "sold_out", sku: "SKU2" })];
+    const group = ld({ variants: sizes });
+    expect(group.hasVariant).toHaveLength(2);
+    for (const v of group.hasVariant!) {
+      expect(v.offers.shippingDetails?.deliveryTime).toMatchObject({ handlingTime: days(2, 4), transitTime: days(3, 7) });
+      expect(v.offers.hasMerchantReturnPolicy).toEqual({ "@id": `${SITE}/#return-policy` });
+    }
+  });
+
+  it("gives a pre-order the courier's days only, as it leaves on its batch's day", () => {
+    const batch = { label: "Batch 01", pieces: 30, reserved: 4, go_ahead: 20, closes_on: "2026-11-30", dispatch_by: "2027-01-15", new_date: false, state: "taking" as const };
+    const offer = ld({ sell_state: "preorder", batch }).offers as Offer & { availabilityStarts?: string };
+    expect(offer.availabilityStarts).toBe("2027-01-15");
+    expect(offer.shippingDetails?.deliveryTime).toEqual({ "@type": "ShippingDeliveryTime", transitTime: days(3, 7) });
+    expect(offer.shippingDetails?.shippingRate).toEqual(free);
+  });
+
+  it("says nothing of delivery when the days cannot be read, and names no policy without the returns page", () => {
+    const none = ld({}, { arrival: null, returns: false }).offers as Offer;
+    expect(none.shippingDetails).toBeUndefined();
+    expect(none.hasMerchantReturnPolicy).toBeUndefined();
+    // An answer from before the day counts gives dates only: no delivery data rather than a guess.
+    const old = ld({}, { arrival: { arrive_from: "2026-12-23", arrive_by: "2026-12-31" } as typeof arrival }).offers as Offer;
+    expect(old.shippingDetails).toBeUndefined();
+  });
+
+  it("writes the return policy out once, on the home page's Organization, as the published returns page", () => {
+    const [org] = (homeJsonLd(site(), SITE, true) as { "@graph": Record<string, unknown>[] })["@graph"];
+    expect(org.hasMerchantReturnPolicy).toEqual({ "@type": "MerchantReturnPolicy", "@id": `${SITE}/#return-policy`, merchantReturnLink: `${SITE}/pages/refunds` });
+    // Never Google's own return fields, which would also promise change of mind returns.
+    expect(JSON.stringify(org)).not.toMatch(/merchantReturnDays|returnPolicyCategory|refundType/);
+    const [without] = (homeJsonLd(site(), SITE) as { "@graph": Record<string, unknown>[] })["@graph"];
+    expect(without.hasMerchantReturnPolicy).toBeUndefined();
+  });
+});

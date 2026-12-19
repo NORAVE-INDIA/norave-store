@@ -5,6 +5,7 @@ import { QuestionList } from "@/features/products/product-questions";
 import type { Product } from "@/lib/api/products";
 import type { PageSummary } from "@/lib/api/sections";
 import { FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
+import { RETURNS_PAGE } from "@/lib/seo/json-ld";
 import { LABEL } from "@/v2/look";
 
 import { ProductTabs, type Tab } from "./tabs";
@@ -16,7 +17,7 @@ const ICON = { "aria-hidden": true, strokeWidth: 1.5, className: "size-4 shrink-
  * The reading pages that answer delivery and returns, in this order, when Mission Control has published them. How
  * pre-orders work is linked beside the batch already.
  */
-const DELIVERY_PAGES = ["shipping", "refunds"];
+const DELIVERY_PAGES = ["shipping", RETURNS_PAGE];
 
 /**
  * Below the purchase in the new store (Phase 19f2): Details, Delivery and returns and Questions as tabs. Each tab
