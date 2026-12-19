@@ -15,11 +15,18 @@ import { V2_GRID } from "../sections/products-section";
 import { SectionHead } from "../sections/section-head";
 import { clearViewed, forgetViewed, rememberViewed, subscribeViewed, viewedList, viewedSnapshot } from "./recent";
 
-/** The most pieces the row shows: two rows of four on a computer, two of three between, two of two on a phone. */
+/**
+ * The most pieces the row shows: two rows of four on a computer, two of three between, two of two on a phone. The
+ * last card waits when it would stand alone on its row, as in More from.
+ */
 const SHOWN = 8;
 /** The row shows only when at least this many pieces looked at before are still on the store. */
 const AT_LEAST = 2;
-const GRID = cn(V2_GRID, "max-md:[&>li:nth-child(n+5)]:hidden md:max-xl:[&>li:nth-child(n+7)]:hidden");
+const GRID = cn(
+  V2_GRID,
+  "max-md:[&>li:nth-child(n+5)]:hidden max-md:[&>li:nth-child(odd):last-child]:hidden",
+  "md:max-xl:[&>li:nth-child(n+7)]:hidden md:max-xl:[&>li:nth-child(3n+1):last-child]:hidden xl:[&>li:nth-child(4n+1):last-child]:hidden",
+);
 
 const answerSchema = z.object({ products: z.array(cardSchema) });
 
