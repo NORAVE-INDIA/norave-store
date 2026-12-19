@@ -20,7 +20,7 @@ import { AddressForm } from "./address-form";
 import { AddressPicker, NotYou, Step } from "./checkout-parts";
 import { useStepsInHeader } from "./header-steps";
 import { OrderBar, OrderCard, PlanSum } from "./order-card";
-import { giftNoteFits } from "./gift-choice";
+import { cleanGiftNote, giftNoteFits } from "./gift-choice";
 import { PayStep } from "./pay-step";
 import { openRazorpay } from "./pay-window";
 import { usePayAgain } from "./use-pay-again";
@@ -165,8 +165,9 @@ export function CheckoutView({
     }
     setPending(true);
     setProblem("");
-    // A changed gift choice is a new order too, so the first is never paid with the old choice.
-    const choice = `${chosen}|${plan.total_paise}|${gift}|${gift ? giftNote : ""}`;
+    // A changed gift choice is a new order too, so the first is never paid with the old choice. The note counts as the
+    // store keeps it, so a stray space never makes another order.
+    const choice = `${chosen}|${plan.total_paise}|${gift}|${gift ? cleanGiftNote(giftNote) : ""}`;
     if (key.current.for !== choice)
       key.current = { value: newKey(), for: choice };
     const res = await sendAccount("POST", "/api/checkout/pay", {

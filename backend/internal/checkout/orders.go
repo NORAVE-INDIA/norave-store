@@ -483,8 +483,11 @@ func (b *Book) Track(ctx context.Context, req TrackRequest) (OrderPage, error) {
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.Order(ctx, number, "", email)
+	if err != nil {
+		return OrderPage{}, err
+	}
 	o.hidePrivate()
-	return o, err
+	return o, nil
 }
 
 // TrackByLink opens an order from the link in its On its way email: the number and the order's own random key.
@@ -495,8 +498,11 @@ func (b *Book) TrackByLink(ctx context.Context, number, key string) (OrderPage, 
 		return OrderPage{}, ErrNotFound
 	}
 	o, err := b.Records.OrderByLink(ctx, number, key)
+	if err != nil {
+		return OrderPage{}, err
+	}
 	o.hidePrivate()
-	return o, err
+	return o, nil
 }
 
 var trackKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]{32,64}$`)

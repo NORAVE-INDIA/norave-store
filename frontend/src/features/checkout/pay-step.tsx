@@ -62,7 +62,7 @@ export function PayStep({
         </div>
       ) : null}
       <GiftChoice gift={gift.on} note={gift.note} line={words.gift_line} disabled={busy} onGift={gift.setOn} onNote={gift.setNote} />
-    {/* The new store shows the total once: on the Pay button, in the order card and, on a phone, in the bar. */}
+      {/* The new store shows the total once: on the Pay button, in the order card and, on a phone, in the bar. */}
       {stepped ? null : (
         <p className="flex items-baseline justify-between text-base text-foreground">
           <span>Total</span>

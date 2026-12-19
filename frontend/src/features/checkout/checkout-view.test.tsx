@@ -286,6 +286,23 @@ describe("a gift at Pay (U7)", () => {
     for (const b of screen.getAllByRole("button", { name: "Pay ₹3,499" })) expect(b).toBeDisabled();
   });
 
+  it("keeps the same Pay key when the note changes only by spaces, and a new one for new words", async () => {
+    vi.mocked(sendAccount).mockClear();
+    vi.mocked(sendAccount).mockResolvedValue({ ok: false, status: 409, code: "BAG_CHANGED", message: "Your bag changed.", fields: {} } as never);
+    render(withHeader(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} />));
+    fireEvent.click(screen.getByRole("switch", { name: "This is a gift" }));
+    const note = screen.getByLabelText("A note for the card, if you like");
+    const keys: string[] = [];
+    for (const value of ["For you", "For you  ", "For you, always"]) {
+      fireEvent.change(note, { target: { value } });
+      fireEvent.click(screen.getAllByRole("button", { name: "Pay ₹3,499" })[0]);
+      await waitFor(() => expect(sendAccount).toHaveBeenCalledTimes(keys.length + 1));
+      keys.push((vi.mocked(sendAccount).mock.calls.at(-1)?.[2] as { key: string }).key);
+    }
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
   it("sends no gift when the switch is off", async () => {
     vi.mocked(sendAccount).mockClear();
     vi.mocked(sendAccount).mockResolvedValue({ ok: false, status: 409, code: "BAG_CHANGED", message: "Your bag changed.", fields: {} } as never);

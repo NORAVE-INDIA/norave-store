@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 /** What the card holds, as the store API allows (U7). */
 export const GIFT_NOTE = { letters: 200, lines: 4 } as const;
 
-/** A note's letters and lines as the store counts them: spaces tidied, at most one empty line between paragraphs. */
-export function giftNoteSize(note: string): { letters: number; lines: number } {
-  const text = note
+/** A note as the store keeps it: spaces tidied, at most one empty line between paragraphs. */
+export function cleanGiftNote(note: string): string {
+  return note
     .replace(/\r\n?/g, "\n")
     .replace(/[^\P{Cc}\n\t]|\p{Cf}/gu, "")
     .split("\n")
@@ -21,6 +21,11 @@ export function giftNoteSize(note: string): { letters: number; lines: number } {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** A note's letters and lines as the store counts them. */
+export function giftNoteSize(note: string): { letters: number; lines: number } {
+  const text = cleanGiftNote(note);
   return { letters: [...text].length, lines: text ? text.split("\n").length : 0 };
 }
 
