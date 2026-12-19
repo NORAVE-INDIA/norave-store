@@ -43,6 +43,9 @@ func (b *Book) WriteOpenReview(ctx context.Context, token, slug string, w Review
 	if err != nil {
 		return OpenReviewPage{}, err
 	}
+	if w.Fit != "" { // only a buyer says how it fitted
+		return OpenReviewPage{}, ErrFitNotAsked
+	}
 	sh, _, err := b.shopper(ctx, token)
 	if err != nil {
 		return OpenReviewPage{}, err

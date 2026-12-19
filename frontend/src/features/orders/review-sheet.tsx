@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 
+import { ChoiceChips } from "@/components/shared/choice-chips";
 import { StarPicker } from "@/components/shared/stars";
 import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -12,6 +13,13 @@ import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
 import { ButtonIcon } from "@/components/shared/button-icon";
+
+/** How it fitted (U5), asked only of a piece with sizes. */
+const FITS = [
+  { value: "small", label: "Small" },
+  { value: "true", label: "True to size" },
+  { value: "large", label: "Large" },
+] as const;
 
 /** The piece reviewed, as the sheet names it: its slug for the review_written event. */
 export type ReviewPiece = { name: string; size: string; slug: string };
@@ -54,6 +62,7 @@ export function ReviewSheet({
 }) {
   const [stars, setStars] = useState(before?.stars ?? 0);
   const [body, setBody] = useState(before?.body ?? "");
+  const [fit, setFit] = useState<string>(before?.fit ?? "");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [keepPhotos, setKeepPhotos] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -63,6 +72,7 @@ export function ReviewSheet({
   const [nameFirst, setNameFirst] = useState(false);
   const words = useId();
   const count = useId();
+  const fitLabel = useId();
   const letters = reviewLetters(body);
   const ready = stars > 0 && letters >= REVIEW_LETTERS.min && letters <= REVIEW_LETTERS.max;
   const kept = before && before.photos > 0 && photos.length === 0 ? before.photos : 0;
@@ -76,7 +86,7 @@ export function ReviewSheet({
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...extra, stars, body, photos: photos.map((p) => p.data), keep_photos: photos.length === 0 && keepPhotos }),
+        body: JSON.stringify({ ...extra, stars, body, ...(piece.size ? { fit } : {}), photos: photos.map((p) => p.data), keep_photos: photos.length === 0 && keepPhotos }),
         credentials: "same-origin",
       });
       const json = (await res.json().catch(() => null)) as unknown;
@@ -87,7 +97,7 @@ export function ReviewSheet({
         return;
       }
       // Live in Mission Control shows the piece and its stars; the words never leave the order.
-      track("review_written", { slug: piece.slug, stars });
+      track("review_written", { slug: piece.slug, stars, ...(piece.size && fit ? { fit } : {}) });
       setPhotos([]);
       onSent(json);
     } catch {
@@ -113,6 +123,7 @@ export function ReviewSheet({
             <p className={FIELD_LABEL}>Your stars</p>
             <StarPicker value={stars} onChange={setStars} disabled={busy} />
           </div>
+          {piece.size ? <ChoiceChips id={fitLabel} title="How did it fit?" items={FITS} value={fit} disabled={busy} onPick={setFit} /> : null}
           <div className="flex flex-col gap-2">
             <label htmlFor={words} className={FIELD_LABEL}>
               Your words

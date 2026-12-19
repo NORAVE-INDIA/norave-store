@@ -25,6 +25,8 @@ const SQUARE =
 
 type Props = {
   product: Pick<Product, "slug" | "name" | "fit_note" | "size_chart">;
+  /** What buyers say about the fit (U5), under the fit note; "" for nothing. */
+  buyersFit?: string;
   /** A page called size-guide is published: the sheet ends with a link to it. */
   guidePage: boolean;
   /** The size picked on the page, marked in the chart. */
@@ -45,7 +47,7 @@ type Props = {
  * switches between cm and inches when the chart has both, and picks a size from the chart itself. It closes with Esc,
  * the close button or a tap outside.
  */
-export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [], onPick, yourSize = "", onKeep, keeping = false, keepError = "" }: Props) {
+export function SizeGuideSheet({ product, buyersFit = "", guidePage, chosen = null, pickable = [], onPick, yourSize = "", onKeep, keeping = false, keepError = "" }: Props) {
   const [open, setOpen] = useState(false);
   const wide = useWide();
   if (!product.size_chart) return null;
@@ -73,6 +75,7 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
         <GuideBody
           chart={product.size_chart}
           fitNote={product.fit_note}
+          buyersFit={buyersFit}
           guidePage={guidePage}
           chosen={chosen}
           pickable={pickable}
@@ -98,6 +101,7 @@ export function SizeGuideSheet({ product, guidePage, chosen = null, pickable = [
 type BodyProps = {
   chart: Chart & { note: string; kind: string };
   fitNote: string;
+  buyersFit: string;
   guidePage: boolean;
   chosen: string | null;
   pickable: readonly string[];
@@ -109,7 +113,7 @@ type BodyProps = {
   keepError: string;
 };
 
-function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeave, yourSize, onKeep, keeping, keepError }: BodyProps) {
+function GuideBody({ chart, fitNote, buyersFit, guidePage, chosen, pickable, onPick, onLeave, yourSize, onKeep, keeping, keepError }: BodyProps) {
   const units = pairedUnits(chart);
   const [unit, setUnit] = useState<Unit | null>(units[0] ?? null);
   const [typed, setTyped] = useState("");
@@ -132,11 +136,12 @@ function GuideBody({ chart, fitNote, guidePage, chosen, pickable, onPick, onLeav
   return (
     <ScrollArea className="flex-1">
       <div className="flex flex-col gap-7 px-6 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        {fitNote ? (
-          <p className="flex flex-col gap-1.5 text-base text-foreground">
+        {fitNote || buyersFit ? (
+          <div className="flex flex-col gap-1.5 text-base text-foreground">
             <span className={LABEL}>Fit</span>
-            {fitNote}
-          </p>
+            {fitNote ? <p>{fitNote}</p> : null}
+            {buyersFit ? <p className="text-sm text-muted-foreground">{buyersFit}</p> : null}
+          </div>
         ) : null}
 
         {points.length ? (

@@ -17,6 +17,8 @@ const body = z.union([
       body: z.string().min(1).max(REVIEW_LETTERS.max * 4),
       photos: z.array(PHOTO).max(MAX_REVIEW_PHOTOS),
       keep_photos: z.boolean(),
+      // How a piece with sizes fitted (U5); the store API refuses it for a piece without sizes.
+      fit: z.enum(["", "small", "true", "large"]).optional(),
     })
     .strict(),
   z.object({ variant_id: z.string().uuid(), remove: z.literal(true) }).strict(),
@@ -42,7 +44,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const res =
     "remove" in sent
       ? await callAccount("DELETE", path)
-      : await callAccount("PUT", path, { stars: sent.stars, body: sent.body, photos: sent.photos, keep_photos: sent.keep_photos });
+      : await callAccount("PUT", path, { stars: sent.stars, body: sent.body, photos: sent.photos, keep_photos: sent.keep_photos, fit: sent.fit ?? "" });
   if (!res.ok) return fail(res.status, res.code, res.message);
   const order = orderPageSchema.safeParse(res.body);
   if (!order.success) return fail(502, "BAD_ANSWER", "Your order could not be read just now. Please try again.");

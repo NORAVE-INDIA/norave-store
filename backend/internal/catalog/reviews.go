@@ -73,6 +73,15 @@ type ReviewsResponse struct {
 	Average    *float64 `json:"average"`
 	Reviews    []Review `json:"reviews"`
 	NextCursor string   `json:"next_cursor"`
+	// Fit is how the shown buyers' reviews say the piece fits (U5); the page words it once enough answered.
+	Fit FitCounts `json:"fit"`
+}
+
+// FitCounts counts the fit answers of a piece's shown reviews.
+type FitCounts struct {
+	Small int `json:"small"`
+	True  int `json:"true"`
+	Large int `json:"large"`
 }
 
 // productID is the id of the live product with this slug, from the same cached read as the product page.
@@ -123,7 +132,8 @@ func (s *Service) Reviews(ctx context.Context, slug, cursor string) (ReviewsResp
 
 // reviewsOf builds the page: the next cursor when there is one more, the average only from minRated reviews.
 func reviewsOf(sum dbq.ProductReviewSummaryRow, rows []dbq.ProductReviewsRow) ReviewsResponse {
-	out := ReviewsResponse{Count: int(sum.Count), Reviews: make([]Review, 0, min(len(rows), reviewsPage))}
+	out := ReviewsResponse{Count: int(sum.Count), Reviews: make([]Review, 0, min(len(rows), reviewsPage)),
+		Fit: FitCounts{Small: int(sum.FitSmall), True: int(sum.FitTrue), Large: int(sum.FitLarge)}}
 	if out.Count >= minRated {
 		avg := math.Round(sum.Average*10) / 10
 		out.Average = &avg

@@ -47,7 +47,7 @@ func (s reviewStore) ProductReviewSummary(_ context.Context, id pgtype.UUID) (db
 	if id != uid(1) {
 		return dbq.ProductReviewSummaryRow{}, nil
 	}
-	return dbq.ProductReviewSummaryRow{Count: int32(s.shown), Average: 4.4286}, nil //nolint:gosec // a test count
+	return dbq.ProductReviewSummaryRow{Count: int32(s.shown), Average: 4.4286, FitSmall: 1, FitTrue: 5}, nil //nolint:gosec // a test count
 }
 
 func (s reviewStore) ProductReviews(_ context.Context, a dbq.ProductReviewsParams) ([]dbq.ProductReviewsRow, error) {
@@ -91,6 +91,9 @@ func TestReviewsPages(t *testing.T) {
 	first := reviewsOfPage(t, h, "/v1/products/alpha/reviews")
 	if first.Count != 7 || first.Average == nil || *first.Average != 4.4 {
 		t.Fatalf("summary = %d, %v; want 7, 4.4", first.Count, first.Average)
+	}
+	if first.Fit != (FitCounts{Small: 1, True: 5}) {
+		t.Errorf("fit = %+v, want 1 small and 5 true to size", first.Fit)
 	}
 	if len(first.Reviews) != reviewsPage || first.NextCursor == "" {
 		t.Fatalf("first page = %d reviews, cursor %q; want 6 and a cursor", len(first.Reviews), first.NextCursor)

@@ -49,7 +49,7 @@ type Records interface {
 	// SettleReturn settles a request that is back and checked (5b5), or answers what was settled before.
 	SettleReturn(ctx context.Context, orderID, number, actor string, lines []SettleLine, reason string) (settleRecord, error)
 	// WriteReview and RemoveReview are the buyer's review of a piece they kept (reviews.go, Phase 8).
-	WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body string, photos [][]byte, keepPhotos bool) error
+	WriteReview(ctx context.Context, orderID, customerID, variant string, stars int16, body, fit string, photos [][]byte, keepPhotos bool) error
 	RemoveReview(ctx context.Context, orderID, customerID, variant string) error
 	// OpenReview, WriteOpenReview and RemoveOpenReview are a review of a piece from its page, without an order
 	// (reviews_open.go, 00053).

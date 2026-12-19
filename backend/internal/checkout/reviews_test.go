@@ -26,6 +26,10 @@ func TestCheckReview(t *testing.T) {
 		{"five photos", ReviewWrite{Stars: 5, Body: words, Photos: []string{testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100)}}, nil},
 		{"six photos", ReviewWrite{Stars: 5, Body: words, Photos: []string{testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100), testPhoto(t, 100, 100)}}, ErrBadRequest},
 		{"a photo that is not one", ReviewWrite{Stars: 5, Body: words, Photos: []string{"%%%"}}, ErrBadPhoto},
+		{"fits true to size", ReviewWrite{Stars: 5, Body: words, Fit: "true"}, nil},
+		{"runs small", ReviewWrite{Stars: 5, Body: words, Fit: "small"}, nil},
+		{"runs large", ReviewWrite{Stars: 5, Body: words, Fit: "large"}, nil},
+		{"a fit that is not an answer", ReviewWrite{Stars: 5, Body: words, Fit: "medium"}, ErrBadRequest},
 	}
 	for _, c := range cases {
 		_, _, _, err := checkReview(c.in)
