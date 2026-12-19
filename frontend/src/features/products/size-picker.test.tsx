@@ -71,6 +71,7 @@ describe("selling state in the purchase block", () => {
     expect(screen.getByText("New date")).toBeInTheDocument();
     expect(screen.getByRole("meter", { name: /12 of 30 pieces reserved/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reserve yours" })).toBeEnabled();
+    expect(screen.getByText(/every rupee comes back to you/)).toBeInTheDocument();
     expect(screen.queryByText("JOIN BLOCK")).toBeNull();
     expect(screen.queryByText("In stock")).toBeNull();
     // The count is read live and the block follows it.
@@ -84,6 +85,7 @@ describe("selling state in the purchase block", () => {
     expect(screen.getByText(/Batch 01 is full\. Every piece is reserved\./)).toBeInTheDocument();
     expect(screen.getByText("JOIN BLOCK")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reserve yours" })).toBeNull();
+    expect(screen.queryByText(/every rupee comes back to you/)).toBeNull();
     live.mockRestore();
   });
   it("Pre-order with no batch yet says reservations open soon and shows the join", () => {

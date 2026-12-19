@@ -2,14 +2,14 @@ import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
 import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
-import { FRAME_WORD_MAX, FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
+import { FRAME_WORDS, frameWordMax, type FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
 import { UNSUBSCRIBE_WORDS, type UnsubscribeWords } from "@/lib/unsubscribe";
 
 import { ApiError, apiGet } from "./client";
 
 /** A group of words from Mission Control: each missing, empty or odd one is the store's own default; max cuts a long one. */
-const wordsOr = <T extends Record<string, string>>(defaults: T, max = Infinity) =>
+const wordsOr = <T extends Record<string, string>>(defaults: T, max: (key: string) => number = () => Infinity) =>
   z
     .record(z.string(), z.unknown())
     .nullish()
@@ -17,7 +17,7 @@ const wordsOr = <T extends Record<string, string>>(defaults: T, max = Infinity) 
       Object.fromEntries(
         Object.entries(defaults).map(([k, d]) => {
           const v = c?.[k];
-          return [k, (typeof v === "string" ? v.trim().slice(0, max).trim() : "") || d];
+          return [k, (typeof v === "string" ? v.trim().slice(0, max(k)).trim() : "") || d];
         }),
       ) as T,
     );
@@ -73,7 +73,7 @@ export const siteSchema = z.object({
   unsubscribe: wordsOr<UnsubscribeWords>(UNSUBSCRIBE_WORDS),
   // The new store frame's words (Phase 19c): the dock's spoken names, the search button and bar, and the home page's
   // three promises (19d).
-  frame: wordsOr<FrameWords>(FRAME_WORDS, FRAME_WORD_MAX),
+  frame: wordsOr<FrameWords>(FRAME_WORDS, frameWordMax),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

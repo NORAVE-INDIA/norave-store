@@ -6,6 +6,10 @@ Only for a piece ready to ship; a pre-order shows its batch instead.
 
 `GET /v1/delivery` answers `arrive_from` and `arrive_by` from the Ready to ship days in Mission Control (Orders, Delivery) plus the courier's working days set beside them (19f3, 3 to 7 until changed, and 3 to 7 when they cannot be read), counted in IST with Sundays skipped. The page shows "Arrives between Tue 15 Dec and Tue 22 Dec" and nothing when the store cannot say.
 
+## In Google's product data (U2)
+
+`GET /v1/delivery` also answers the working days behind the dates: `handling_min` and `handling_max` (to leave us) and `transit_min` and `transit_max` (with the courier, 3 to 7 when none or odd ones are saved). `lib/seo/json-ld.ts` puts them on every offer as free delivery to India; a pre-order gives the courier's days only (it leaves on its batch's day), Notify me gives none, and an odd count leaves delivery out of the data while the page's dates still show. The return policy is a link: the home page's Organization holds one `MerchantReturnPolicy` pointing to the published Refunds page, and each offer names it by `@id`. Google's own return fields are left out on purpose, as they would also promise change of mind returns.
+
 ## The day for the shopper's pin code (5a4)
 
 - The shopper checks a pin code under Add to bag; it is kept on the device (`norave.pin`) for the next product page.
