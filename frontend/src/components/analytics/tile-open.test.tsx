@@ -51,3 +51,24 @@ describe("Recently viewed", () => {
     expect(track.mock.calls.filter((c) => c[0] === "recent_open")).toEqual([["recent_open", { slug: "black-belt" }]]);
   });
 });
+
+describe("Wear it with", () => {
+  it("counts a piece opened from Wear it with (U4)", () => {
+    render(
+      <>
+        <Analytics />
+        <ul data-track-from="pairs">
+          <li>
+            <Link href="/products/desert-hat">Desert hat</Link>
+          </li>
+        </ul>
+      </>,
+    );
+    const stop = (e: Event) => e.preventDefault();
+    document.addEventListener("click", stop);
+    track.mockClear();
+    fireEvent.click(screen.getByText("Desert hat"));
+    document.removeEventListener("click", stop);
+    expect(track.mock.calls.filter((c) => c[0] === "pair_open")).toEqual([["pair_open", { slug: "desert-hat" }]]);
+  });
+});

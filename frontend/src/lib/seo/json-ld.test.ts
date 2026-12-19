@@ -36,6 +36,7 @@ const product = (over: Partial<Product> = {}): Product => ({
   description: "A **full grain** belt.",
   images: [img(1), img(2)],
   lookbook: [],
+  pairs: [],
   variants: [variant()],
   price_paise: 149900,
   mrp_paise: null,

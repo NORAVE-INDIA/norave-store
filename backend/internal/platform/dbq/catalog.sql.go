@@ -485,6 +485,31 @@ func (q *Queries) ListLooksWithProduct(ctx context.Context, productID pgtype.UUI
 	return items, nil
 }
 
+const listProductPairs = `-- name: ListProductPairs :many
+SELECT pair_id FROM catalog_public.product_pairs_v1 WHERE product_id = $1::uuid ORDER BY position
+`
+
+// The pieces to wear with a product (U4), in the order the team chose.
+func (q *Queries) ListProductPairs(ctx context.Context, productID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listProductPairs, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var pair_id pgtype.UUID
+		if err := rows.Scan(&pair_id); err != nil {
+			return nil, err
+		}
+		items = append(items, pair_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTrendingIDs = `-- name: ListTrendingIDs :many
 SELECT product_id FROM catalog_public.trending_v1 ORDER BY position
 `

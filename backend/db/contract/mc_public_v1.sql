@@ -135,6 +135,12 @@ CREATE TABLE catalog_public.product_looks_v1 (
   piece_product_ids uuid[]
 );
 
+CREATE TABLE catalog_public.product_pairs_v1 (
+  product_id uuid,
+  pair_id uuid,
+  position integer
+);
+
 CREATE TABLE catalog_public.product_seo_v1 (
   id uuid,
   seo_title text,

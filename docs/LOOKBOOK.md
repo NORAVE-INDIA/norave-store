@@ -57,3 +57,7 @@ The site schema accepts the `lookbook` section and `products.layout` (`grid` or 
 - API: the response is cached in the read cache for 30 seconds under the key `looks`, tagged `looks` and `products`. HTTP `Cache-Control` is `public, max-age=5`.
 - Web: `getLooks()` is cached for 30 seconds with the tags `looks` and `products`. A failure is never kept.
 - Product pages carry the `looks` tag too, since their looks are part of them. When Mission Control changes a look it clears `looks`, `products` and the pages of the products tagged (`product:<id>`, `product:<slug>`), so a change shows within moments.
+
+## Wear it with (U4, 19 Dec 2026)
+
+The new store's product page shows up to four pieces the team picked in Mission Control to wear with it, in their order, after the looks and before More from, which then leaves those pieces out. The product answer carries them as `pairs` (cards, never null), read from `catalog_public.product_pairs_v1`, so only live picks of a live product appear. A page with picks carries the `products` cache tag as well, so a picked piece's price, stock or removal shows at once. A tap on one is logged as `pair_open` and Live says "opened X from Wear it with". Code: `backend/internal/catalog/cards.go` (`pairsOf`), `frontend/src/v2/product/pairs.tsx`.
