@@ -158,7 +158,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
                 <span>Gift</span>
                 <span className="text-right">No prices in the parcel</span>
               </p>
-              {order.gift_note ? <p className="font-display text-base whitespace-pre-line text-pretty text-foreground italic">{order.gift_note}</p> : null}
+              {order.gift_note ? <p dir="auto" className="font-display text-base whitespace-pre-line text-pretty text-foreground italic">{order.gift_note}</p> : null}
             </div>
           ) : null}
           {prices ? (

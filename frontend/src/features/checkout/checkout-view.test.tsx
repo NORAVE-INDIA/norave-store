@@ -278,11 +278,13 @@ describe("a gift at Pay (U7)", () => {
     expect(vi.mocked(sendAccount).mock.calls.at(-1)?.[2]).toMatchObject({ gift: true, gift_note: "Happy birthday, Riya." });
   });
 
-  it("holds Pay while the note is longer than the card", () => {
+  it("holds Pay while the note is longer than the card, and brings the reason into sight", () => {
     render(withHeader(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} />));
     fireEvent.click(screen.getByRole("switch", { name: "This is a gift" }));
+    scrolled.mockClear();
     fireEvent.change(screen.getByLabelText("A note for the card, if you like"), { target: { value: "a\nb\nc\nd\ne" } });
     expect(screen.getByText("5 lines, the card holds 4")).toBeInTheDocument();
+    expect(scrolled.mock.contexts.at(-1)).toHaveTextContent("5 lines, the card holds 4");
     for (const b of screen.getAllByRole("button", { name: "Pay ₹3,499" })) expect(b).toBeDisabled();
   });
 

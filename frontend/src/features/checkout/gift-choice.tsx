@@ -2,26 +2,18 @@
 
 import { Gift } from "lucide-react";
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { FIELD_LABEL } from "@/components/shared/solid-button";
+import { cleanWords } from "@/lib/clean-words";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /** What the card holds, as the store API allows (U7). */
 export const GIFT_NOTE = { letters: 200, lines: 4 } as const;
 
-/** A note as the store keeps it: spaces tidied, at most one empty line between paragraphs. */
-export function cleanGiftNote(note: string): string {
-  return note
-    .replace(/\r\n?/g, "\n")
-    .replace(/[^\P{Cc}\n\t]|\p{Cf}/gu, "")
-    .split("\n")
-    .map((l) => l.replace(/[ \t]+/g, " ").trim())
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
+/** A note as the store keeps it, so the counts and Pay's key match what the store saves. */
+export const cleanGiftNote = cleanWords;
 
 /** A note's letters and lines as the store counts them. */
 export function giftNoteSize(note: string): { letters: number; lines: number } {
@@ -60,6 +52,11 @@ export function GiftChoice({
   const count = useId();
   const size = giftNoteSize(note);
   const over = size.letters > GIFT_NOTE.letters || size.lines > GIFT_NOTE.lines;
+  // Pay waits while the note is too long, so the reason comes into sight (above a phone's Pay bar) the moment it is.
+  const reason = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (over) reason.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [over, still]);
   return (
     <LazyMotion features={domAnimation}>
       <div className="flex flex-col">
@@ -106,6 +103,7 @@ export function GiftChoice({
                 </label>
                 <textarea
                   id={field}
+                  dir="auto"
                   value={note}
                   onChange={(e) => onNote(e.target.value)}
                   disabled={disabled}
@@ -116,7 +114,7 @@ export function GiftChoice({
                   placeholder="Happy birthday. Wear it well."
                   className="min-h-24 w-full resize-y border border-border bg-transparent p-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-none v2:rounded-inner"
                 />
-                <p id={count} className={cn("text-sm tabular-nums", over ? "text-destructive" : "text-muted-foreground")}>
+                <p ref={reason} id={count} className={cn("scroll-mb-4 text-sm tabular-nums", over ? "text-destructive" : "text-muted-foreground")}>
                   {size.lines > GIFT_NOTE.lines
                     ? `${size.lines} lines, the card holds ${GIFT_NOTE.lines}`
                     : `${size.letters} of ${GIFT_NOTE.letters} letters`}

@@ -87,17 +87,22 @@ export function CheckoutView({
   const key = useRef({ value: "", for: "" });
   // When the address form closes, the focus goes to the chosen address, so it is never lost on the page.
   const backToPicker = useRef(false);
-  // The bar at the foot of a phone grows with the order; the page's foot keeps room for exactly its height.
+  // The bar at the foot of a phone grows with the order; the page's foot keeps room for exactly its height, and
+  // whatever the page brings into view (a field, the note's count) stops above it.
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = bar.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
-    const seen = new ResizeObserver(() => root.style.setProperty("--pay-bar", `${el.offsetHeight}px`));
+    const seen = new ResizeObserver(() => {
+      root.style.setProperty("--pay-bar", `${el.offsetHeight}px`);
+      root.style.scrollPaddingBottom = `${el.offsetHeight}px`;
+    });
     seen.observe(el);
     return () => {
       seen.disconnect();
       root.style.removeProperty("--pay-bar");
+      root.style.removeProperty("scroll-padding-bottom");
     };
   }, []);
   useEffect(() => {

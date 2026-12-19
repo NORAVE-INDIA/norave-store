@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
@@ -105,13 +106,16 @@ var (
 	newlinesRe = regexp.MustCompile(`\n{3,}`)
 )
 
-// cleanWords tidies what the buyer typed: plain text, one space between words, at most one empty line between
-// paragraphs, no invisible or control characters.
+// cleanWords tidies what the buyer typed, in any language: plain text, one space between words, at most one empty line
+// between paragraphs, no invisible or control characters except the joiners inside joined emoji and Indian letters.
+// The frontend mirrors it in lib/clean-words.ts.
 func cleanWords(s string) string {
+	// An accent typed as its own sign joins its letter (NFC), so the gift card prints it in place and both sides count alike.
+	s = norm.NFC.String(s)
 	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
 	s = strings.Map(func(r rune) rune {
 		switch {
-		case r == '\n' || r == '\t':
+		case r == '\n' || r == '\t', isJoiner(r):
 			return r
 		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
 			return -1
@@ -120,10 +124,14 @@ func cleanWords(s string) string {
 	}, s)
 	lines := strings.Split(s, "\n")
 	for i, l := range lines {
-		lines[i] = strings.TrimSpace(spacesRe.ReplaceAllString(l, " "))
+		lines[i] = strings.TrimFunc(spacesRe.ReplaceAllString(l, " "), func(r rune) bool { return unicode.IsSpace(r) || isJoiner(r) })
 	}
 	return strings.TrimSpace(newlinesRe.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
 }
+
+// isJoiner is the zero width joiner or non joiner: invisible, but it holds joined emoji (a family, a profession) and
+// some Indian letters together, so it stays inside words and goes only at a line's ends.
+func isJoiner(r rune) bool { return r == '\u200c' || r == '\u200d' }
 
 // reviewPhoto is one photo as kept: a JPEG that really decodes, saved again from its pixels so nothing hidden in the
 // file (the place it was taken, the phone) is kept, because once approved it is public.

@@ -615,6 +615,17 @@ func TestGiftNote(t *testing.T) {
 		{"201 letters do not", true, strings.Repeat("a", 201), "", ErrGiftNote},
 		{"four lines fit", true, "a\nb\nc\nd", "a\nb\nc\nd", nil},
 		{"five lines do not", true, "a\nb\nc\nd\ne", "", ErrGiftNote},
+		// Every language and emoji a shopper might write is kept as written (U7).
+		{"french", true, "Joyeux anniversaire, Élodie ! Ça te va à ravir.", "Joyeux anniversaire, Élodie ! Ça te va à ravir.", nil},
+		{"japanese", true, "お誕生日おめでとう。\nいつまでも元気でね。", "お誕生日おめでとう。\nいつまでも元気でね。", nil},
+		{"punjabi", true, "ਜਨਮਦਿਨ ਮੁਬਾਰਕ ਵੀਰ ਜੀ 🎂", "ਜਨਮਦਿਨ ਮੁਬਾਰਕ ਵੀਰ ਜੀ 🎂", nil},
+		{"arabic", true, "عيد ميلاد سعيد", "عيد ميلاد سعيد", nil},
+		{"emoji, flag and skin tone", true, "🤠🇮🇳👍🏽❤️", "🤠🇮🇳👍🏽❤️", nil},
+		{"joined emoji stay joined", true, "From all of us 👨\u200d👩\u200d👧", "From all of us 👨\u200d👩\u200d👧", nil},
+		{"a joiner inside a word stays", true, "क्\u200dष", "क्\u200dष", nil},
+		{"joiners alone are no note", true, " \u200d\u200c ", "", nil},
+		{"hidden direction and invisible signs go", true, "Love\u202e\u2066 you\u200b\u2060\ufeff", "Love you", nil},
+		{"an accent typed as a second sign joins its letter, so the card prints it in place", true, "Rene\u0301e, c\u0327a", "Renée, ça", nil},
 	}
 	for _, c := range cases {
 		got, err := giftNote(c.gift, c.in)
