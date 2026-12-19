@@ -9,7 +9,7 @@ import { CHECKOUT_STEPS, CheckoutStepPills } from "./checkout-steps";
 import { FinishProfile } from "./finish-profile";
 
 const bag = vi.hoisted(() => ({ data: undefined as unknown }));
-vi.mock("@/features/bag/bag-provider", () => ({ useBag: () => ({ data: bag.data }) }));
+vi.mock("@/features/bag/bag-provider", () => ({ useBag: () => ({ data: bag.data, isPending: bag.data === undefined }) }));
 const mark = vi.hoisted(() => ({ now: "m1" }));
 vi.mock("@/features/account/use-signed-in", () => ({ useAccountMark: () => mark.now }));
 
@@ -46,12 +46,14 @@ describe("the start of checkout above sign in (U1)", () => {
     expect(screen.getByText(/Your bag: 2 pieces,/)).toHaveTextContent("Your bag: 2 pieces, ₹5,998");
   });
 
-  it("says nothing of an empty bag or one still being read", () => {
-    const { rerender } = render(<CheckoutStart />);
+  it("holds the line's place while the bag is read, and says nothing of an empty bag", async () => {
+    const { container, rerender } = render(<CheckoutStart />);
     expect(screen.queryByText(/Your bag/)).toBeNull();
+    expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
     bag.data = EMPTY_BAG;
     rerender(<CheckoutStart />);
     expect(screen.queryByText(/Your bag/)).toBeNull();
+    await waitFor(() => expect(container.querySelector('[data-slot="skeleton"]')).toBeNull());
   });
 });
 
