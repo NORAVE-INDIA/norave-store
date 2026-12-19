@@ -129,6 +129,18 @@ func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) 
 	return out, nil
 }
 
+func (fakeStore) ListCatalogProductIDsBySlugs(_ context.Context, slugs []string) ([]pgtype.UUID, error) {
+	var out []pgtype.UUID
+	for _, p := range fakeProducts {
+		for _, s := range slugs {
+			if *p.Slug == s {
+				out = append(out, p.ID)
+			}
+		}
+	}
+	return out, nil
+}
+
 // The rail is on with Beta and a product the store no longer shows (not returned by id), in that order.
 // fakeRailStyle is the style the fake rail is saved with; a test may change it and put it back.
 var fakeRailStyle = "hanging"
@@ -418,5 +430,30 @@ func TestLooksTagClearsLookbookAndProductPages(t *testing.T) {
 	}
 	if n := cache.PurgeTags([]string{readcache.LooksTag}); n != 2 {
 		t.Errorf("purged %d entries, want 2 (lookbook and alpha)", n)
+	}
+}
+
+// Recently viewed (U3): the cards come back in the order asked, a piece the store no longer shows is left out, and
+// an odd list is refused.
+func TestProductsBySlugs(t *testing.T) {
+	rec := get(t, "/v1/products?slugs=gamma,gone,alpha,gamma")
+	if rec.Code != 200 {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	var res ListResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range res.Products {
+		got = append(got, c.Slug)
+	}
+	if strings.Join(got, ",") != "gamma,alpha" || res.Products[1].Image == nil {
+		t.Fatalf("got %v", res.Products)
+	}
+	for _, q := range []string{"", "alpha,,beta", "Alpha", strings.Repeat("a,", MaxSlugs) + "a"} {
+		if rec := get(t, "/v1/products?slugs="+q); rec.Code != http.StatusBadRequest {
+			t.Errorf("slugs=%q: status %d", q, rec.Code)
+		}
 	}
 }

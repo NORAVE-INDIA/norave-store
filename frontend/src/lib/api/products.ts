@@ -154,6 +154,16 @@ export async function listProducts(opts: { cursor?: string; limit?: number } = {
   return apiGet(`/v1/products?${q}`, productListSchema);
 }
 
+/** The most pieces Recently viewed reads at once (U3), as the API takes them. */
+export const RECENT_MAX = 12;
+
+/** Live pieces by slug as cards, in the order asked, for Recently viewed (U3); a piece gone from the store is left out. */
+export async function productsBySlugs(slugs: string[], headers?: Record<string, string>): Promise<ProductCard[]> {
+  const asked = slugs.filter((s) => SLUG.test(s)).slice(0, RECENT_MAX);
+  if (asked.length === 0) return [];
+  return (await apiGet(`/v1/products?slugs=${asked.join(",")}`, productListSchema, headers)).products;
+}
+
 /** One live product, or null when it does not exist. Throws ApiError on other failures. */
 export async function getProduct(slug: string): Promise<Product | null> {
   if (!SLUG.test(slug)) return null;

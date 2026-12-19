@@ -55,6 +55,7 @@ var allowed = map[string]map[string]propRule{
 	"photo_swipe":     {"slug": slugProp, "index": intProp(1000)},
 	"look_open":       {"look": textProp, "slug": slugProp},
 	"rail_open":       {"slug": slugProp},
+	"recent_open":     {"slug": slugProp}, // a piece opened from Recently viewed (U3)
 	"link_out":        {"host": textProp},
 	"notice":          {"choice": {kind: kindChoice, choices: []string{"all", "day"}}},
 	// A return or exchange was asked on an order (5b2): which kind and how many pieces, never the order or the piece.
