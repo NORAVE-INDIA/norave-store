@@ -210,6 +210,16 @@ describe("CheckoutView as today", () => {
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     expect(screen.getByText("We send the order and its updates to this email.")).toBeInTheDocument();
   });
+
+  it("gives the pre-order promise at Pay only when the bag holds a piece from a batch (U6)", () => {
+    const line = { name: "Classic Belt", size: "32", colour: "Black", quantity: 1, price_paise: 349900, total_paise: 349900, preorder: false, promise: "", discount_paise: 0, slug: "classic-belt", image: null };
+    const promise = /every rupee comes back to you/;
+    const { unmount } = render(<CheckoutView summary={{ ...summary, plan: { ...summary.plan, lines: [line] } }} brand="NORAVÉ" words={CHECKOUT_WORDS} />);
+    expect(screen.queryByText(promise)).toBeNull();
+    unmount();
+    render(<CheckoutView summary={{ ...summary, plan: { ...summary.plan, lines: [line, { ...line, preorder: true, batch_number: 1 }] } }} brand="NORAVÉ" words={CHECKOUT_WORDS} />);
+    expect(screen.getByText(promise)).toBeInTheDocument();
+  });
 });
 
 describe("the checkout key", () => {

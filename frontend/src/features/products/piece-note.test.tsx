@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NoteWordsProvider, PieceNote } from "./piece-note";
+import { PreorderPromise } from "./preorder-promise";
 import { offerLine, pieceNote, stockLabel } from "./stock-label";
 
 const END = "2026-12-24T12:30:00Z"; // 24 Dec, 6:00 PM IST
@@ -32,7 +33,7 @@ describe("PieceNote", () => {
 
   it("speaks in the words Mission Control published", () => {
     render(
-      <NoteWordsProvider words={{ stock_low: "A rare few remain", stock_left: "{count} remain", offer_ends: "Until {date}" }}>
+      <NoteWordsProvider words={{ stock_low: "A rare few remain", stock_left: "{count} remain", offer_ends: "Until {date}", preorder_promise: "" }}>
         <PieceNote stock="low" sellState="ready" />
       </NoteWordsProvider>,
     );
@@ -66,5 +67,24 @@ describe("PieceNote", () => {
     render(<PieceNote stock="sold_out" offerEndsAt={END} sellState="ready" />);
     act(() => vi.advanceTimersByTime(1_000));
     expect(screen.getByText("Sold out")).not.toHaveClass("opacity-0");
+  });
+});
+
+describe("PreorderPromise (U6)", () => {
+  const words = { stock_low: "", stock_left: "", offer_ends: "" };
+  it("gives the line Mission Control published, and nothing when it was cleared", () => {
+    const { unmount } = render(
+      <NoteWordsProvider words={{ ...words, preorder_promise: "Paid today, or every rupee back." }}>
+        <PreorderPromise />
+      </NoteWordsProvider>,
+    );
+    expect(screen.getByText("Paid today, or every rupee back.")).toBeInTheDocument();
+    unmount();
+    const { container } = render(
+      <NoteWordsProvider words={{ ...words, preorder_promise: "  " }}>
+        <PreorderPromise />
+      </NoteWordsProvider>,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

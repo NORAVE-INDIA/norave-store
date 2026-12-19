@@ -86,6 +86,8 @@ type Frame struct {
 	StockLow  string `json:"stock_low"`
 	StockLeft string `json:"stock_left"`
 	OfferEnds string `json:"offer_ends"`
+	// The pre-order promise (U6), read by both stores: under Reserve yours and in checkout's Pay step.
+	PreorderPromise string `json:"preorder_promise"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines

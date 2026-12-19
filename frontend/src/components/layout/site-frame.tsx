@@ -67,8 +67,10 @@ export function SiteFrame({
       {v2 ? <V2Header site={site} signInOn={signInOn} /> : <SiteHeader site={site} signInOn={signInOn} />}
       {/* data-store: the mark v2CSS waits for, so the new colours reach only the new store's pages. */}
       <main id="main" data-store={v2 ? "v2" : undefined} className="flex flex-1 flex-col">
-        {/* The words on each piece's note, as Mission Control wrote them (store issue #2). */}
-        <NoteWordsProvider words={{ stock_low: site.frame.stock_low, stock_left: site.frame.stock_left, offer_ends: site.frame.offer_ends }}>
+        {/* The words on each piece's note (store issue #2) and the pre-order promise (U6), as Mission Control wrote them. */}
+        <NoteWordsProvider
+          words={{ stock_low: site.frame.stock_low, stock_left: site.frame.stock_left, offer_ends: site.frame.offer_ends, preorder_promise: site.frame.preorder_promise }}
+        >
           {children}
         </NoteWordsProvider>
       </main>
