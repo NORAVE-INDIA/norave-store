@@ -283,7 +283,9 @@ type Summary struct {
 	Plan      Plan      `json:"plan"`
 	Addresses []Address `json:"addresses"`
 	Email     string    `json:"email"`
-	States    []State   `json:"states"`
+	// Name is the account's name, so the first address starts with it (U1).
+	Name   string  `json:"name"`
+	States []State `json:"states"`
 	// Test says the payment will not be real money, so the page shows a Test payment mark.
 	Test bool `json:"test"`
 }
@@ -361,7 +363,7 @@ func (s *Service) Start(ctx context.Context, token, visit, code string) (Summary
 		return Summary{}, ErrUnavailable
 	}
 	s.step(ctx, visit, StepCheckoutOpen, "", "")
-	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, States: States(), Test: !e.Live()}, nil
+	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, Name: sh.Name, States: States(), Test: !e.Live()}, nil
 }
 
 // PayRequest is a tap of Pay.

@@ -344,6 +344,7 @@ export function CheckoutView({
                     key={editing}
                     states={summary.states}
                     address={editingAddress}
+                    name={addresses.length === 0 ? summary.name : ""}
                     next="/checkout"
                     saveLabel="Deliver here"
                     onCancel={

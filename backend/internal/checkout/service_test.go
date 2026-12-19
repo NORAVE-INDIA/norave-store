@@ -351,6 +351,17 @@ func TestPay(t *testing.T) {
 	})
 }
 
+// Checkout carries the account's name, so the first address starts with the name just given in the welcome (U1).
+func TestStartCarriesTheName(t *testing.T) {
+	sum, err := newService(newFake()).Start(context.Background(), "alice", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Name != "Alice" || sum.Email != "a@example.invalid" {
+		t.Fatalf("name %q email %q", sum.Name, sum.Email)
+	}
+}
+
 // The Funnel's checkout steps (S9a-4c): checkout_open on each read, pay_start once, when Pay makes the order.
 func TestCheckoutSteps(t *testing.T) {
 	ctx := context.Background()

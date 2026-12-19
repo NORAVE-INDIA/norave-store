@@ -172,7 +172,8 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
                 <h2 ref={heading} tabIndex={-1} className="font-display text-2xl text-balance text-foreground outline-none">
                   {checkout ? "Your name" : TITLES[step]}
                 </h2>
-                <p className="text-sm text-pretty text-muted-foreground">{LINES[step]}</p>
+                {/* From checkout the page's own line already says why the name is needed. */}
+                {checkout ? null : <p className="text-sm text-pretty text-muted-foreground">{LINES[step]}</p>}
               </div>
               {step === "you" ? (
                 <>

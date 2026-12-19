@@ -210,6 +210,7 @@ describe("the welcome on the way to checkout (U1)", () => {
     expect(screen.getByRole("heading", { name: "Your name" })).toBeInTheDocument();
     expect(screen.queryByText(/Step 1 of/)).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByText(/the one thing we need/)).toBeNull();
     await userEvent.type(nameField(), "  Asha   Kaur ");
     await press("Continue to address");
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout"));
