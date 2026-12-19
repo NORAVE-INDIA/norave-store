@@ -129,6 +129,14 @@ func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) 
 	return out, nil
 }
 
+// Alpha is worn with gamma, a piece the store no longer shows, then beta, in that order (U4).
+func (fakeStore) ListProductPairs(_ context.Context, id pgtype.UUID) ([]pgtype.UUID, error) {
+	if id == uid(1) {
+		return []pgtype.UUID{uid(3), uid(8), uid(2)}, nil
+	}
+	return nil, nil
+}
+
 func (fakeStore) ListCatalogProductIDsBySlugs(_ context.Context, slugs []string) ([]pgtype.UUID, error) {
 	var out []pgtype.UUID
 	for _, p := range fakeProducts {
@@ -253,6 +261,13 @@ func TestProductDetail(t *testing.T) {
 	}
 	if !strings.Contains(get(t, "/v1/products/gamma").Body.String(), `"lookbook":[]`) {
 		t.Error("a product without a look must say an empty list, not null")
+	}
+	// Wear it with (U4): the picks in the team's order as cards, the one the store no longer shows left out.
+	if len(p.Pairs) != 2 || p.Pairs[0].Slug != "gamma" || p.Pairs[1].Slug != "beta" || p.Pairs[1].PricePaise != 60000 || p.Pairs[1].Image == nil {
+		t.Errorf("pairs: %+v", p.Pairs)
+	}
+	if !strings.Contains(get(t, "/v1/products/gamma").Body.String(), `"pairs":[]`) {
+		t.Error("a product with no picks must say an empty list, not null")
 	}
 	// Exact stock must never leak for a healthy variant.
 	if !strings.Contains(get(t, "/v1/products/beta").Body.String(), `"left":null`) {
@@ -430,6 +445,24 @@ func TestLooksTagClearsLookbookAndProductPages(t *testing.T) {
 	}
 	if n := cache.PurgeTags([]string{readcache.LooksTag}); n != 2 {
 		t.Errorf("purged %d entries, want 2 (lookbook and alpha)", n)
+	}
+}
+
+// A change to any piece ("products") clears a product page that shows Wear it with (U4), and only those.
+func TestProductsTagClearsPagesWithPairs(t *testing.T) {
+	cache := readcache.New(true, nil)
+	svc := NewService(fakeStore{}, "https://cdn.test").WithCache(cache)
+	ctx := context.Background()
+	for _, slug := range []string{"alpha", "gamma"} {
+		if _, err := svc.Get(ctx, slug); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := cache.PurgeTags([]string{readcache.ProductListTag}); n != 1 {
+		t.Errorf("purged %d entries, want 1 (alpha, which has picks)", n)
+	}
+	if _, ok := cache.Get(readcache.ProductKey("gamma")); !ok {
+		t.Error("gamma has no picks and should stay cached")
 	}
 }
 

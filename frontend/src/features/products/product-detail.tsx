@@ -36,6 +36,8 @@ export type ProductDress = {
   Extras: ComponentType<{ product: Product; pages: PageSummary[]; words?: FrameWords }>;
   /** The runway of the looks the piece is worn in. */
   lookbook?: LookbookDress;
+  /** The pieces the team picked to wear with this one (U4), under the looks and above More from. */
+  Pairs?: ComponentType<{ cards: ProductCard[] }>;
   /** More pieces from the piece's first collection, under the looks; when set, the page loads them. */
   More?: ComponentType<{ collection: CollectionLink; cards: ProductCard[] }>;
   /** The pieces looked at lately on this device (U3), under More from; it remembers this piece. */
@@ -106,6 +108,7 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
       />
       {reviews}
       <Lookbook looks={product.lookbook} name={product.name} dress={dress.lookbook} />
+      {dress.Pairs && product.pairs.length > 0 ? <dress.Pairs cards={product.pairs} /> : null}
       {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} /> : null}
       {dress.Recent ? <dress.Recent current={product.slug} /> : null}
     </>
