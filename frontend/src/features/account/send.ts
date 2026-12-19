@@ -80,6 +80,12 @@ export function goTo(path: string) {
   window.location.assign(path);
 }
 
+/** Out of sign in once signed in, the same full visit, but the sign in page leaves the history: Back from there would
+ * only send a signed in shopper on again, so Back could never leave checkout. */
+export function leaveSignIn(path: string) {
+  window.location.replace(path);
+}
+
 /** To the welcome, coming back to this page once the name is given. A full page visit, so the server checks again. */
 export function goWelcome() {
   const here = window.location.pathname + window.location.search;

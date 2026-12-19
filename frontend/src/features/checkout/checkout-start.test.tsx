@@ -3,12 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EMPTY_BAG } from "@/lib/api/bag";
+import { Categories } from "@/v2/frame/categories";
 
 import { CheckoutStart } from "./checkout-start";
-import { CHECKOUT_STEPS, CheckoutStepPills } from "./checkout-steps";
+import { HeaderStepRow } from "./header-steps";
 import { FinishProfile } from "./finish-profile";
 
 const bag = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/sign-in" }));
 vi.mock("@/features/bag/bag-provider", () => ({ useBag: () => ({ data: bag.data, isPending: bag.data === undefined }) }));
 const mark = vi.hoisted(() => ({ now: "m1" }));
 vi.mock("@/features/account/use-signed-in", () => ({ useAccountMark: () => mark.now }));
@@ -19,9 +21,9 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe("checkout's steps (U1)", () => {
-  it("only says where the shopper is outside checkout: You open, nothing to tap", () => {
-    render(<CheckoutStepPills steps={CHECKOUT_STEPS} current="you" />);
+describe("checkout's steps in the header (U1, owner 19 Dec 2026)", () => {
+  it("only say where the shopper is outside checkout: You lit, nothing to tap", () => {
+    render(<HeaderStepRow steps={{ stage: "you" }} />);
     const list = screen.getByRole("list", { name: "Checkout steps" });
     expect(list.textContent).toBe("01You02Address03Pay");
     expect(screen.queryAllByRole("button")).toEqual([]);
@@ -30,12 +32,28 @@ describe("checkout's steps (U1)", () => {
 
   it("are buttons inside checkout, and a busy checkout keeps only the open one", async () => {
     const go = vi.fn();
-    const { rerender } = render(<CheckoutStepPills steps={CHECKOUT_STEPS} current="address" onGo={go} />);
+    const { rerender } = render(<HeaderStepRow steps={{ stage: "address", go }} />);
     await userEvent.click(screen.getByRole("button", { name: /Pay/ }));
     expect(go).toHaveBeenCalledWith("pay");
-    rerender(<CheckoutStepPills steps={CHECKOUT_STEPS} current="address" onGo={go} busy />);
+    rerender(<HeaderStepRow steps={{ stage: "address", go, busy: true }} />);
     expect(screen.getByRole("button", { name: /You/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Address/ })).toBeEnabled();
+  });
+
+  it("take the menu's place while sign in from checkout is open, and give it back after", async () => {
+    const nav = [{ label: "Shop", href: "/shop" }];
+    const { rerender } = render(
+      <>
+        <Categories nav={nav} />
+        <CheckoutStart />
+      </>,
+    );
+    expect(await screen.findByRole("list", { name: "Checkout steps" })).toBeInTheDocument();
+    expect(screen.getByText("You").closest("[aria-current]")).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+    rerender(<Categories nav={nav} />);
+    expect(await screen.findByRole("navigation", { name: "Main" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Checkout steps" })).toBeNull());
   });
 });
 
@@ -54,6 +72,12 @@ describe("the start of checkout above sign in (U1)", () => {
     rerender(<CheckoutStart />);
     expect(screen.queryByText(/Your bag/)).toBeNull();
     await waitFor(() => expect(container.querySelector('[data-slot="skeleton"]')).toBeNull());
+  });
+
+  it("marks this tab so checkout opens on You once the shopper is signed in", () => {
+    sessionStorage.clear();
+    render(<CheckoutStart />);
+    expect(Number(sessionStorage.getItem("norave.checkout-from-sign-in"))).toBeGreaterThan(0);
   });
 });
 

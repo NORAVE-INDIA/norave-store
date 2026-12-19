@@ -150,7 +150,7 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
     animate: { opacity: 1, x: 0, transition: { duration: duration.base, ease } },
     exit: still ? { opacity: 0, transition: { duration: duration.fast } } : { opacity: 0, x: dir * -12, transition: { duration: duration.fast, ease } },
   };
-  const main = checkout ? "Continue to address" : step === "letters" ? "Done" : "Continue";
+  const main = checkout || step !== "letters" ? "Continue" : "Done";
 
   return (
     <LazyMotion features={domAnimation}>

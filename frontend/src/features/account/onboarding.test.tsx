@@ -213,7 +213,7 @@ describe("the welcome on the way to checkout (U1)", () => {
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByText(/the one thing we need/)).toBeNull();
     await userEvent.type(nameField(), "  Asha   Kaur ");
-    await press("Continue to address");
+    await press("Continue");
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout"));
     expect(sent(f, "PATCH", "/api/account")).toEqual([{ name: "Asha Kaur" }]);
     expect(f.mock.calls.some(([p]) => p === "/api/account/sizes")).toBe(false);
@@ -224,7 +224,7 @@ describe("the welcome on the way to checkout (U1)", () => {
     vi.stubGlobal("fetch", f);
     render(<Onboarding me={shopper()} mark="" next="/checkout" checkout />);
     await userEvent.type(nameField(), "- .");
-    await press("Continue to address");
+    await press("Continue");
     expect(await screen.findByRole("alert")).toHaveTextContent("Please write your name");
     expect(replace).not.toHaveBeenCalled();
     expect(sent(f, "PATCH", "/api/account")).toEqual([]);
@@ -234,7 +234,7 @@ describe("the welcome on the way to checkout (U1)", () => {
     const f = store({});
     vi.stubGlobal("fetch", f);
     render(<Onboarding me={shopper({ name: "Asha", needs_name: false })} mark="" next="/checkout" checkout />);
-    await press("Continue to address");
+    await press("Continue");
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout"));
     expect(sent(f, "PATCH", "/api/account")).toEqual([]);
   });

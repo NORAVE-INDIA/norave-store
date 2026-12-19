@@ -28,3 +28,26 @@ describe("category tiles", () => {
     expect(track.mock.calls.filter((c) => c[0] === "tile_open")).toEqual([["tile_open", { slug: "hats" }]]);
   });
 });
+
+describe("Recently viewed", () => {
+  it("counts a piece opened from Recently viewed (U3), and not the same piece opened elsewhere", () => {
+    render(
+      <>
+        <Analytics />
+        <ul data-track-from="recent">
+          <li>
+            <Link href="/products/black-belt">Black belt</Link>
+          </li>
+        </ul>
+        <Link href="/products/black-belt">Same belt</Link>
+      </>,
+    );
+    const stop = (e: Event) => e.preventDefault();
+    document.addEventListener("click", stop);
+    track.mockClear();
+    fireEvent.click(screen.getByText("Black belt"));
+    fireEvent.click(screen.getByText("Same belt"));
+    document.removeEventListener("click", stop);
+    expect(track.mock.calls.filter((c) => c[0] === "recent_open")).toEqual([["recent_open", { slug: "black-belt" }]]);
+  });
+});

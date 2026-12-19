@@ -19,7 +19,7 @@ import { formatPrice } from "@/lib/format/price";
 
 import { AddressForm } from "./address-form";
 import { AddressPicker, NotYou, Step } from "./checkout-parts";
-import { CheckoutStepPills } from "./checkout-steps";
+import { useStepsInHeader } from "./header-steps";
 import { OrderBar, OrderCard, PlanSum } from "./order-card";
 import { openRazorpay } from "./pay-window";
 import { minutesAndSeconds, usePayAgain } from "./use-pay-again";
@@ -123,6 +123,9 @@ export function CheckoutView({
         ? "Please choose a delivery address."
         : "";
   const { showYou, showAddress, showPay, stage, go } = useCheckoutSteps({ stepped, wait, busy, say: setProblem });
+  // The new store's steps sit in the header, in sight however far down the shopper is; each a tap away (owner, 19 Dec
+  // 2026). Step buttons, not ARIA tabs: each step is its own place in the browser history, like a page.
+  useStepsInHeader(stepped ? { stage, go, busy } : null);
   // An address form in sight: one step at a time keeps it open, out of sight, while You is looked at.
   const formOpen = editing !== null && (!stepped || stage === "address");
 
@@ -269,11 +272,7 @@ export function CheckoutView({
               text={words.lede}
               className="max-w-md font-display text-lg leading-relaxed text-pretty italic text-muted-foreground"
             />
-            {stepped ? (
-              // The new store's steps are buttons: one step open under them, any other a tap away (owner, 10 Dec 2026).
-              // Step buttons, not ARIA tabs: each step is its own place in the browser history, like a page.
-              <CheckoutStepPills id="checkout-steps" steps={steps} current={stage} busy={busy} onGo={go} />
-            ) : (
+            {stepped ? null : (
               <ol className={`tracking-label flex flex-wrap gap-x-7 gap-y-2 text-xs uppercase v2:gap-x-2 ${V2_LABEL}`}>
                 {steps.map((st, i) => {
                   const now = !st.done && (i === 0 || steps[i - 1].done);
@@ -301,7 +300,7 @@ export function CheckoutView({
           ) : null}
           {/* One step at a time: the open step and the order under it fill at least a screen, so a short step never
               leaves the page bare or shortens it and pulls the step buttons up. */}
-          <div className={stepped ? "flex min-h-[calc(100svh-8rem)] flex-col gap-10" : "contents"}>
+          <div id="checkout-step" className={stepped ? "flex min-h-[calc(100svh-8rem)] scroll-mt-40 flex-col gap-10 md:scroll-mt-48" : "contents"}>
             {showYou ? (
               <Step n={1} title="You" tab={stepped} focusable={stepped}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">

@@ -4,7 +4,9 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -28,6 +30,10 @@ func Routes(r chi.Router, svc *Service) {
 	batchRoute(r, svc)
 	reviewRoutes(r, svc)
 	r.Get("/products", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("slugs") {
+			productsBySlugs(w, r, svc)
+			return
+		}
 		limit := defaultLimit
 		if v := r.URL.Query().Get("limit"); v != "" {
 			n, err := strconv.Atoi(v)
@@ -97,4 +103,22 @@ func batchRoute(r chi.Router, svc *Service) {
 
 func notFound(w http.ResponseWriter, r *http.Request) {
 	httpapi.Error(w, r, http.StatusNotFound, "PRODUCT_NOT_FOUND", "We could not find that product.", nil)
+}
+
+// productsBySlugs answers GET /v1/products?slugs=a,b: the pieces a shopper looked at lately (U3), in that order.
+func productsBySlugs(w http.ResponseWriter, r *http.Request, svc *Service) {
+	slugs := strings.Split(r.URL.Query().Get("slugs"), ",")
+	if len(slugs) > MaxSlugs || slices.ContainsFunc(slugs, func(s string) bool { return !ValidSlug(s) }) {
+		httpapi.Error(w, r, http.StatusBadRequest, "BAD_REQUEST", "The request is not valid.",
+			map[string]string{"slugs": "Send from 1 to 12 product slugs, separated by commas."})
+		return
+	}
+	res, err := svc.BySlugs(r.Context(), slugs)
+	if err != nil {
+		httpapi.Internal(w, r, err)
+		return
+	}
+	slog.DebugContext(r.Context(), "recently viewed served", "asked", len(slugs), "count", len(res.Products))
+	w.Header().Set("Cache-Control", cacheControl)
+	httpapi.JSON(w, http.StatusOK, res)
 }
