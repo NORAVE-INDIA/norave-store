@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import Link from "next/link";
 import { type ComponentType, useState } from "react";
 
@@ -11,6 +12,7 @@ import type { Batch } from "@/lib/api/batch";
 import { track } from "@/lib/analytics/track";
 import type { Product } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
+import { duration, ease } from "@/lib/motion";
 
 import { BatchBlock, batchPause } from "./batch-block";
 import { SizeGuideSheet } from "./size-guide-sheet";
@@ -213,24 +215,37 @@ type PreOrderProps = {
  */
 function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
   const batch = useLiveBatch(slug, initial);
-  if (batch?.state === "taking") {
-    return (
-      <div className="flex flex-col gap-6">
-        <BatchBlock batch={batch} />
-        <div className="flex flex-col gap-3">
-          <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
-          <PreorderPromise />
-        </div>
-      </div>
-    );
-  }
+  const taking = batch?.state === "taking";
+  // A batch that fills or closes while the page is open trades Reserve yours for the reason with a fade, not a jump.
   return (
-    <div className="flex flex-col gap-4">
-      <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Pre-order</p>
-      <p aria-live="polite" className="text-sm text-foreground">
-        {batchPause(batch)} Leave your details to hear when the next batch opens.
-      </p>
-      {notifySlot}
-    </div>
+    <LazyMotion features={domAnimation}>
+      <AnimatePresence initial={false} mode="wait">
+        <m.div
+          key={taking ? "taking" : "paused"}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: duration.base, ease } }}
+          exit={{ opacity: 0, transition: { duration: duration.fast } }}
+          className={taking ? "flex flex-col gap-6" : "flex flex-col gap-4"}
+        >
+          {taking ? (
+            <>
+              <BatchBlock batch={batch} />
+              <div className="flex flex-col gap-3">
+                <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+                <PreorderPromise />
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="tracking-label text-[0.7rem] uppercase text-muted-foreground">Pre-order</p>
+              <p aria-live="polite" className="text-sm text-foreground">
+                {batchPause(batch)} Leave your details to hear when the next batch opens.
+              </p>
+              {notifySlot}
+            </>
+          )}
+        </m.div>
+      </AnimatePresence>
+    </LazyMotion>
   );
 }
