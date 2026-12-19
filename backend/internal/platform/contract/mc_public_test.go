@@ -53,6 +53,7 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "product_looks_v1",
 		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb", "piece_product_ids", "uuid[]")
+	add("catalog_public", "product_pairs_v1", "product_id", "uuid", "pair_id", "uuid", "position", "integer")
 	add("catalog_public", "product_seo_v1", "id", "uuid", "seo_title", "text", "seo_description", "text")
 	add("catalog_public", "product_story_v1", "id", "uuid", "details", "jsonb", "questions", "jsonb")
 	add("catalog_public", "product_fit_v1", "id", "uuid", "fit_note", "text", "chart_kind", "text", "chart_columns", "jsonb",

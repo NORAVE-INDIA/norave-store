@@ -135,7 +135,6 @@ CREATE TABLE catalog_public.product_looks_v1 (
   piece_product_ids uuid[]
 );
 
--- Wear it with (U4): a live product's live picks, in the order the team chose (position from 1).
 CREATE TABLE catalog_public.product_pairs_v1 (
   product_id uuid,
   pair_id uuid,
