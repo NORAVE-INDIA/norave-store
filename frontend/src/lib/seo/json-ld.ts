@@ -56,13 +56,13 @@ const counted = (min?: number, max?: number): min is number => min !== undefined
 /**
  * Delivery for search engines (U2): free to every pin code (owner decision, 18 Nov 2026, the checkout total is the
  * subtotal), the working days to leave us and then with the courier, as set in Mission Control. A pre-order leaves on
- * its batch's day, which availabilityStarts already says, so it gives the courier's days only. Nothing when the
- * store cannot say how long the courier takes.
+ * its batch's day, which availabilityStarts already says, so it gives the courier's days only. Nothing for Notify me
+ * (there is nothing to buy yet) or when the store cannot say how long the courier takes.
  */
-function shippingOf(arrival: Arrival | null | undefined, preorder: boolean): Json {
+function shippingOf(arrival: Arrival | null | undefined, state: SellState): Json {
   const { handling_min: hMin, handling_max: hMax, transit_min: tMin, transit_max: tMax } = arrival ?? {};
-  if (!counted(tMin, tMax)) return {};
-  const handling = !preorder && counted(hMin, hMax) ? { handlingTime: days(hMin, hMax!) } : {};
+  if (state === "notify" || !counted(tMin, tMax)) return {};
+  const handling = state === "ready" && counted(hMin, hMax) ? { handlingTime: days(hMin, hMax!) } : {};
   return {
     shippingDetails: {
       "@type": "OfferShippingDetails",
@@ -101,11 +101,6 @@ function validUntil(iso: string): string {
   return Number.isNaN(t) ? "" : DAY_ISO_IST.format(t - 1);
 }
 
-/**
- * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
- * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
- * way Google reads clothing and footwear sizes. The details from Mission Control go in as properties either way.
- */
 type ProductOpts = {
   brand: string;
   siteUrl: string;
@@ -116,11 +111,16 @@ type ProductOpts = {
   returns?: boolean;
 };
 
+/**
+ * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
+ * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
+ * way Google reads clothing and footwear sizes. The details from Mission Control go in as properties either way.
+ */
 export function productJsonLd(product: Product, opts: ProductOpts): Json {
   const url = `${trimSlash(opts.siteUrl)}/products/${product.slug}`;
   const taking = product.sell_state === "preorder" && product.batch?.state === "taking";
   const delivery: Json = {
-    ...shippingOf(opts.arrival, product.sell_state === "preorder"),
+    ...shippingOf(opts.arrival, product.sell_state),
     ...(opts.returns ? { hasMerchantReturnPolicy: { "@id": returnPolicyId(opts.siteUrl) } } : {}),
   };
   const offerOf = (o: Offer, at: string): Json => ({

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { apiGet } from "./client";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const days = z.number().int().min(0).max(60).optional();
+// An odd count only leaves delivery out of the product data; the dates above still show.
+const days = z.number().int().min(0).max(60).optional().catch(undefined);
 const arrivalSchema = z.object({
   arrive_from: day,
   arrive_by: day,

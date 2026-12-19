@@ -321,6 +321,10 @@ describe("delivery and returns in the product data (U2)", () => {
     expect(offer.shippingDetails?.shippingRate).toEqual(free);
   });
 
+  it("gives Notify me no delivery, as there is nothing to buy yet", () => {
+    expect((ld({ sell_state: "notify" }).offers as Offer).shippingDetails).toBeUndefined();
+  });
+
   it("says nothing of delivery when the days cannot be read, and names no policy without the returns page", () => {
     const none = ld({}, { arrival: null, returns: false }).offers as Offer;
     expect(none.shippingDetails).toBeUndefined();
