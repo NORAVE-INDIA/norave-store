@@ -9,8 +9,34 @@ const HASH: Record<Exclude<CheckoutStage, "address">, string> = { you: "#you", p
 /** A step's own entry; any other address mark (a skip link's) is not one. */
 const isStep = (hash: string) => hash === HASH.you || hash === HASH.pay;
 
+/** Set while sign in or the welcome stands as checkout's You step (U1), so checkout opens on You once signed in. */
+const FROM_SIGN_IN = "norave.checkout-from-sign-in";
+/** A mark older than this is from a sign in left long ago, not the one just done. */
+const FROM_SIGN_IN_MS = 30 * 60_000;
+
+/** Called by the sign in step of checkout: the next checkout in this tab opens on You. */
+export function markSignInFromCheckout() {
+  try {
+    sessionStorage.setItem(FROM_SIGN_IN, String(Date.now()));
+  } catch {
+    // Storage refused: checkout simply opens on Address.
+  }
+}
+
+/** Whether this checkout follows a sign in from checkout, read once: the mark is removed as it is read. */
+function cameFromSignIn(): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(FROM_SIGN_IN));
+    sessionStorage.removeItem(FROM_SIGN_IN);
+    return at > 0 && Date.now() - at < FROM_SIGN_IN_MS;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Checkout one step at a time (the new store), the steps as tabs: You, Address and Pay, opening on Address. You and Pay
+ * Checkout one step at a time (the new store), the steps as buttons in the header: You, Address and Pay, opening on Address (on You
+ * just after signing in from checkout). You and Pay
  * each add an entry to the browser history over Address, so the browser Back, the Address tab and Change all return
  * to Address, and the step that opens takes the focus. `wait` is why Pay cannot open yet (no address chosen, or a form
  * open), empty when it can; `busy` is a payment under way, when nothing moves. `say` shows or clears the checkout's one
@@ -60,6 +86,12 @@ export function useCheckoutSteps({
       setStage(to);
     };
     window.addEventListener("popstate", onBack);
+    // Just signed in from checkout (U1): open on You, the step the sign in stood for. It adds no history entry: the
+    // move here from sign in is still settling and would write over it, and Back from the first step leaves checkout.
+    if (cameFromSignIn()) {
+      moved.current = true;
+      setStage("you"); // eslint-disable-line react-hooks/set-state-in-effect -- the mark is in this tab's storage, read only in the browser
+    }
     // The tabs keep the page's place themselves; the browser's own memory of it would scroll away under the bar
     // at the foot.
     const restore = history.scrollRestoration;
@@ -70,17 +102,17 @@ export function useCheckoutSteps({
     };
   }, [stepped]);
 
-  // The tabs stay just where they were when tapped (walk, 10 Dec 2026); only Continue or Back from further down, with
-  // the tabs out of sight, brings them back to the top. The step takes the focus, so a keyboard and a screen reader
-  // start where the shopper now is.
+  // The steps sit in the header, always in sight; the page stays put when the open step's top is already in view
+  // (walk, 10 Dec 2026), and Continue or Back from further down brings the new step's top up under the header, so it
+  // is read from its start. The step takes the focus, so a keyboard and a screen reader start where the shopper now is.
   useEffect(() => {
     if (!moved.current) return;
-    const tabs = document.getElementById("checkout-steps");
-    if (tabs) {
-      const r = tabs.getBoundingClientRect();
+    const step = document.getElementById("checkout-step");
+    if (step) {
+      const r = step.getBoundingClientRect();
       const bar = document.querySelector("[data-pay-bar]")?.getBoundingClientRect();
-      const top = parseFloat(getComputedStyle(tabs).scrollMarginTop) || 0;
-      if (r.top < top || r.bottom > (bar?.height ? bar.top : window.innerHeight)) tabs.scrollIntoView({ block: "start" });
+      const top = parseFloat(getComputedStyle(step).scrollMarginTop) || 0;
+      if (r.top < top || r.top > (bar?.height ? bar.top : window.innerHeight)) step.scrollIntoView({ block: "start" });
     }
     document.getElementById(stage === "pay" ? "step-3" : stage === "you" ? "step-1" : "step-2")?.focus({ preventScroll: true });
   }, [stage]);

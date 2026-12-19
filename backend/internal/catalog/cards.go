@@ -29,3 +29,33 @@ func (s *Service) Cards(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID
 	}
 	return out, nil
 }
+
+// MaxSlugs is the most pieces one Recently viewed read asks for (U3).
+const MaxSlugs = 12
+
+// BySlugs reads live products by slug as cards, in the order asked, for the pieces a shopper looked at lately (U3).
+// A piece no longer on the store is left out, so the device list can drop it.
+func (s *Service) BySlugs(ctx context.Context, slugs []string) (ListResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	ids, err := s.store.ListCatalogProductIDsBySlugs(ctx, slugs)
+	if err != nil {
+		return ListResponse{}, fmt.Errorf("list products by slug: %w", err)
+	}
+	cards, err := s.Cards(ctx, ids)
+	if err != nil {
+		return ListResponse{}, err
+	}
+	bySlug := make(map[string]Card, len(cards))
+	for _, c := range cards {
+		bySlug[c.Slug] = c
+	}
+	out := ListResponse{Products: make([]Card, 0, len(cards))}
+	for _, slug := range slugs {
+		if c, ok := bySlug[slug]; ok {
+			out.Products = append(out.Products, c)
+			delete(bySlug, slug) // a slug asked twice shows once
+		}
+	}
+	return out, nil
+}

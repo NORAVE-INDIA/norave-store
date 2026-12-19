@@ -7,8 +7,8 @@ import { CodeForm } from "./code-form";
 import { EmailSignIn } from "./email-sign-in";
 import { PasswordForm } from "./password-form";
 
-const goTo = vi.fn();
-vi.mock("./send", async (importOriginal) => ({ ...(await importOriginal<typeof import("./send")>()), goTo: (p: string) => goTo(p) }));
+const leaveSignIn = vi.fn();
+vi.mock("./send", async (importOriginal) => ({ ...(await importOriginal<typeof import("./send")>()), leaveSignIn: (p: string) => leaveSignIn(p) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 
 type Reply = { status: number; body: unknown };
@@ -21,7 +21,7 @@ function replies(...list: Reply[]) {
 }
 const sent = (f: ReturnType<typeof vi.fn>, i: number) => ({ path: f.mock.calls[i][0] as string, body: JSON.parse(f.mock.calls[i][1].body as string) as unknown });
 
-beforeEach(() => goTo.mockReset());
+beforeEach(() => leaveSignIn.mockReset());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sign in with an email", () => {
@@ -45,7 +45,7 @@ describe("sign in with an email", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
     await userEvent.type(await screen.findByLabelText("Password"), "boots and a felt hat");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/collections/hats"));
+    await waitFor(() => expect(leaveSignIn).toHaveBeenCalledWith("/collections/hats"));
     expect(sent(f, 0)).toEqual({ path: "/api/account/password/sign-in", body: { email: "shopper@example.com", password: "boots and a felt hat", next: "/collections/hats" } });
   });
 
@@ -57,7 +57,7 @@ describe("sign in with an email", () => {
     await userEvent.type(await screen.findByLabelText("Password"), "wrong one here");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("don't match");
-    expect(goTo).not.toHaveBeenCalled();
+    expect(leaveSignIn).not.toHaveBeenCalled();
   });
 
   it("sends a code when the password is left empty, then offers a password to an account without one", async () => {
@@ -78,7 +78,7 @@ describe("sign in with an email", () => {
     expect(sent(f, 1)).toEqual({ path: "/api/account/email/finish", body: { code: "482913" } });
     await userEvent.type(screen.getByLabelText("New password"), "boots and a felt hat");
     await userEvent.click(screen.getByRole("button", { name: "Set a password" }));
-    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(leaveSignIn).toHaveBeenCalledWith("/"));
   });
 
   it("takes a new account to the welcome, keeping where it was going", async () => {
@@ -88,7 +88,7 @@ describe("sign in with an email", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
     await userEvent.click(await screen.findByRole("button", { name: "Email me a code instead" }));
     await userEvent.type(await screen.findByLabelText("Code"), "123456");
-    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/account/welcome?next=%2Fproducts%2Franch-hat"));
+    await waitFor(() => expect(leaveSignIn).toHaveBeenCalledWith("/account/welcome?next=%2Fproducts%2Franch-hat"));
   });
 });
 

@@ -38,6 +38,8 @@ export type ProductDress = {
   lookbook?: LookbookDress;
   /** More pieces from the piece's first collection, under the looks; when set, the page loads them. */
   More?: ComponentType<{ collection: CollectionLink; cards: ProductCard[] }>;
+  /** The pieces looked at lately on this device (U3), under More from; it remembers this piece. */
+  Recent?: ComponentType<{ current: string }>;
 };
 export const TODAY_PRODUCT: ProductDress = {
   layout: LAYOUT,
@@ -105,6 +107,7 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
       {reviews}
       <Lookbook looks={product.lookbook} name={product.name} dress={dress.lookbook} />
       {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} /> : null}
+      {dress.Recent ? <dress.Recent current={product.slug} /> : null}
     </>
   );
 }
