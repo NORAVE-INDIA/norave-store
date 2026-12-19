@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -274,9 +275,11 @@ func run() error {
 		},
 	})
 
+	// When a shopper last paid or changed an order: the five minute sweep runs only after one (see sweepWindow).
+	var lastCheckout atomic.Int64
 	srv := &http.Server{
 		Addr:              ":" + strconv.Itoa(cfg.Port),
-		Handler:           handler,
+		Handler:           watchCheckout(handler, &lastCheckout),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -288,7 +291,7 @@ func run() error {
 	defer stop()
 
 	if shop != nil {
-		logging.Go(ctx, "unpaid orders", func() { sweepUnpaid(ctx, shop, liveNotes) })
+		logging.Go(ctx, "unpaid orders", func() { sweepUnpaid(ctx, shop, liveNotes, &lastCheckout) })
 	}
 
 	errCh := make(chan error, 1)
@@ -319,15 +322,40 @@ func run() error {
 	return nil
 }
 
-// sweepUnpaid lets orders go that were never paid, every 5 minutes, so their held stock returns.
-func sweepUnpaid(ctx context.Context, shop *checkout.Service, notes *live.Notifier) {
+// sweepWindow is how long after the last payment or order change the five minute sweep keeps running: long enough
+// to let an unpaid order go. Sweeping with nobody shopping woke the database every 5 minutes, so it never slept and
+// production used up the free plan's hours (18 Dec 2026). Mission Control's hourly signal sweeps the rest.
+const sweepWindow = checkout.StaleAfter + 10*time.Minute
+
+// watchCheckout notes when a shopper or Mission Control last changed a payment or an order, the work the sweep waits for.
+func watchCheckout(next http.Handler, last *atomic.Int64) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if r.Method != http.MethodGet && r.Method != http.MethodHead &&
+			(strings.HasPrefix(p, "/v1/checkout/") || strings.HasPrefix(p, "/v1/orders/") || strings.HasPrefix(p, "/internal/v1/orders/")) {
+			last.Store(time.Now().Unix())
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// sweepDue is true while a payment or order change from the last sweepWindow may still need the sweep.
+func sweepDue(last int64, now time.Time) bool {
+	return last != 0 && now.Sub(time.Unix(last, 0)) <= sweepWindow
+}
+
+// sweepUnpaid lets orders go that were never paid, every 5 minutes while sweepDue, so their held stock returns.
+func sweepUnpaid(ctx context.Context, shop *checkout.Service, notes *live.Notifier, last *atomic.Int64) {
 	t := time.NewTicker(5 * time.Minute)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case now := <-t.C:
+			if !sweepDue(last.Load(), now) {
+				continue
+			}
 			logging.Tick("unpaid orders", func(jctx context.Context) {
 				n, err := shop.Sweep(jctx)
 				if err != nil {
