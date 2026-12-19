@@ -330,7 +330,7 @@ describe("closed at the edge", () => {
       assert.equal(res.headers.get("x-robots-tag"), "noindex");
       const html = await res.text();
       assert.match(html, /NORAVÉ/);
-      assert.match(html, /Opening soon/);
+      assert.match(html, /The doors open as the year turns/);
     }
     assert.equal(calls.length, 0);
   });

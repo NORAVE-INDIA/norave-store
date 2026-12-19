@@ -1,5 +1,5 @@
 /**
- * The closed store (owner, 20 Dec 2026): with CLOSED = "on" every store page answers this quiet Opening soon page
+ * The closed store (owner, 20 Dec 2026): with CLOSED = "on" every store page answers this quiet page saying the doors open as the year turns
  * from Cloudflare, needing neither the servers nor the database. It exists for a closed store while the database
  * cannot be reached, so Mission Control's own Opening soon setting cannot be switched. Once the database is back,
  * that setting is the way to close the store, and CLOSED goes back to "".
@@ -17,44 +17,50 @@ export const CLOSED_HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
-<title>NORAVÉ · Opening soon</title>
-<meta name="description" content="NORAVÉ opens soon. Western wear in leather: hats, belts, boots and wallets.">
+<title>NORAVÉ · The doors open as the year turns</title>
+<meta name="description" content="A house of western couture, taking shape in quiet. The doors open as the year turns.">
 <link rel="icon" href="${ICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital@0;1&family=Inter:wght@400;500&display=swap">
 <style>
-:root { --ink: #000; --paper: #fff; --muted: #7a7a7a; --ease: cubic-bezier(0.23, 1, 0.32, 1); }
-@media (prefers-color-scheme: dark) { :root { --ink: #f5f5f5; --paper: #000; --muted: #8f8f8f; } }
+/* The store's own colours (styles/tokens.css), so the door matches the house behind it. */
+:root { --ink: #111111; --paper: #ffffff; --muted: #6b6b6b; --line: #e5e5e5; --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-color-scheme: dark) { :root { --ink: #f2f2f2; --paper: #0a0a0a; --muted: #a3a3a3; --line: #262626; } }
 * { box-sizing: border-box; margin: 0; }
 html { background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--ink); color: var(--paper); }
 body { min-height: 100svh; display: grid; place-items: center; padding: 3rem 1.5rem; font: 400 0.95rem/1.65 Inter, system-ui, sans-serif; }
-main { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2.25rem; max-width: 34rem; }
+main { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 34rem; }
 .lockup { display: flex; flex-direction: column; align-items: center; gap: 1.1rem; }
 .mark { width: clamp(0.65rem, 1.4vw, 0.95rem); height: clamp(0.65rem, 1.4vw, 0.95rem); background: var(--ink); transform: rotate(45deg); }
 h1 { font: 400 clamp(2.1rem, 9vw, 4.25rem)/1 Gelasio, Georgia, serif; text-transform: uppercase; letter-spacing: 0.42em; margin-inline-end: -0.42em; }
-.label { display: flex; align-items: center; gap: 0.75rem; font-size: 0.68rem; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
-.label::before, .label::after { content: ""; width: 1.75rem; height: 1px; background: currentColor; }
-.lede { font: italic 400 clamp(1.2rem, 4vw, 1.55rem)/1.4 Gelasio, Georgia, serif; max-width: 26ch; text-wrap: balance; }
-.body { color: var(--muted); max-width: 36ch; text-wrap: balance; }
-a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 0.5em; text-decoration-thickness: 1px; transition: opacity 200ms ease; }
-@media (hover: hover) { a:hover { opacity: 0.6; } }
-a:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
-/* Arrives quietly, one line after another; no movement when the visitor asks for less. */
-.in { opacity: 1; transform: none; transition: opacity 900ms var(--ease), transform 900ms var(--ease); }
-@starting-style { .in { opacity: 0; transform: translateY(8px); } }
-.in:nth-child(2) { transition-delay: 120ms; } .in:nth-child(3) { transition-delay: 240ms; }
-.in:nth-child(4) { transition-delay: 360ms; } .in:nth-child(5) { transition-delay: 480ms; }
-@media (prefers-reduced-motion: reduce) { .in { transition: opacity 400ms ease; } @starting-style { .in { transform: none; } } }
+.estd { font-size: 0.62rem; font-weight: 500; letter-spacing: 0.32em; margin-inline-end: -0.32em; text-transform: uppercase; color: var(--muted); }
+.rule { width: 2.5rem; height: 1px; background: var(--line); margin: 2.75rem 0 2.5rem; }
+h2 { font: italic 400 clamp(1.45rem, 5vw, 2rem)/1.3 Gelasio, Georgia, serif; max-width: 20ch; text-wrap: balance; }
+.body { margin-top: 1.1rem; color: var(--muted); max-width: 34ch; text-wrap: balance; }
+/* The Instagram chip, as in the store's footer: a round outline, the glyph, the words and a small arrow. */
+.chip { margin-top: 2.25rem; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 1.1rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 0.875rem; text-decoration: none; transition: border-color 200ms var(--ease), transform 160ms var(--ease); }
+.chip svg { flex: none; }
+.chip .arrow { transition: transform 200ms var(--ease); }
+@media (hover: hover) { .chip:hover { border-color: color-mix(in srgb, var(--ink) 40%, transparent); } .chip:hover .arrow { transform: translate(2px, -2px); } }
+.chip:active { transform: scale(0.97); }
+.chip:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+/* One arrival: the lockup comes into focus, then the words settle in after it. */
+.lockup { opacity: 1; filter: none; transform: none; transition: opacity 1400ms var(--ease), filter 1400ms var(--ease), transform 1400ms var(--ease); }
+@starting-style { .lockup { opacity: 0; filter: blur(10px); transform: scale(0.985); } }
+.after { opacity: 1; transition: opacity 1000ms var(--ease) 700ms; }
+@starting-style { .after { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lockup { transition: opacity 400ms ease; } @starting-style { .lockup { filter: none; transform: none; } } .after { transition: opacity 400ms ease; } }
 </style>
 </head>
 <body>
 <main>
-<div class="lockup in"><span class="mark" aria-hidden="true"></span><h1>NORAVÉ</h1></div>
-<p class="label in">Opening soon</p>
-<p class="lede in">Western wear in leather, made to be kept.</p>
-<p class="body in">Hats, belts, boots and wallets. The doors open soon, and the first look comes on Instagram.</p>
-<a class="in" href="${INSTAGRAM}" rel="noopener">Follow @norave.india</a>
+<div class="lockup"><span class="mark" aria-hidden="true"></span><h1>NORAVÉ</h1><p class="estd">Estd 2026</p></div>
+<span class="rule after" aria-hidden="true"></span>
+<h2 class="after">The doors open as the year turns.</h2>
+<p class="body after">A house of western couture, taking shape in quiet. The first glimpses arrive on Instagram, before the doors do.</p>
+<a class="chip after" href="${INSTAGRAM}" target="_blank" rel="noopener noreferrer" aria-label="Follow on Instagram (opens in a new tab)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Follow on Instagram<svg class="arrow" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
 </main>
 </body>
 </html>`;
