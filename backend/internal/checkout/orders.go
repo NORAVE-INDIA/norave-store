@@ -391,6 +391,10 @@ type OrderPage struct {
 	ReturnsClosed bool `json:"returns_closed"`
 	// ReturnNumber is the request a return email is about; for the emails only.
 	ReturnNumber string `json:"-"`
+	// Gift is a gift order (U7): Track your order then shows no prices, so its link can be passed on. GiftNote is the
+	// card's note, only for its owner.
+	Gift     bool   `json:"gift"`
+	GiftNote string `json:"gift_note,omitempty"`
 }
 
 // Parcel is a parcel's progress as a shopper sees it: our step, the day the courier expects to deliver, and each
