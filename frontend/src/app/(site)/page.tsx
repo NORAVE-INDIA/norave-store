@@ -4,16 +4,16 @@ import { SectionList } from "@/components/sections/section-list";
 import { JsonLd } from "@/components/shared/json-ld";
 import { env } from "@/lib/env";
 import { loadSite } from "@/lib/api/site";
-import { loadHome } from "@/lib/api/pages-load";
+import { loadHome, loadPageList } from "@/lib/api/pages-load";
 import { loadProducts } from "@/lib/api/products-load";
 import { legacyHomeSections } from "@/lib/sections/legacy";
-import { homeJsonLd } from "@/lib/seo/json-ld";
+import { homeJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
 
 // Set per page: a canonical in the layout would be inherited by every route.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
-  const [result, published] = await Promise.all([loadSite(), loadHome()]);
+  const [result, published, pages] = await Promise.all([loadSite(), loadHome(), loadPageList()]);
   if (result.state !== "ready") return null; // the shell shows the right message
   // No sections published: the home page is the old home, built from the old home fields.
   let sections = published;
@@ -23,7 +23,7 @@ export default async function HomePage() {
   }
   return (
     <>
-      <JsonLd data={homeJsonLd(result.site, env.NEXT_PUBLIC_SITE_URL)} />
+      <JsonLd data={homeJsonLd(result.site, env.NEXT_PUBLIC_SITE_URL, pages.some((p) => p.slug === RETURNS_PAGE))} />
       <SectionList sections={sections} page="home" notify={result.site.notify} />
     </>
   );

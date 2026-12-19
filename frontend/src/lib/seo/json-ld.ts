@@ -1,4 +1,5 @@
 import type { CollectionPage } from "@/lib/api/collections";
+import type { Arrival } from "@/lib/api/delivery-load";
 import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products";
 import type { ReviewsPage } from "@/lib/api/reviews";
 import type { Site } from "@/lib/api/site";
@@ -43,6 +44,35 @@ function imageUrls(images: ProductImage[]): string[] {
 
 type Offer = { price_paise: number; stock: Stock; sku: string; ends?: string | null };
 
+/** The reading page that tells how returns and refunds work, published from Mission Control (U2). */
+export const RETURNS_PAGE = "refunds";
+
+/** The one return policy, written out on the home page and named from every offer by this address. */
+const returnPolicyId = (siteUrl: string) => `${trimSlash(siteUrl)}/#return-policy`;
+
+const days = (min: number, max: number) => ({ "@type": "QuantitativeValue", minValue: min, maxValue: max, unitCode: "DAY" });
+const counted = (min?: number, max?: number): min is number => min !== undefined && max !== undefined && min >= 0 && max >= min;
+
+/**
+ * Delivery for search engines (U2): free to every pin code (owner decision, 18 Nov 2026, the checkout total is the
+ * subtotal), the working days to leave us and then with the courier, as set in Mission Control. A pre-order leaves on
+ * its batch's day, which availabilityStarts already says, so it gives the courier's days only. Nothing for Notify me
+ * (there is nothing to buy yet) or when the store cannot say how long the courier takes.
+ */
+function shippingOf(arrival: Arrival | null | undefined, state: SellState): Json {
+  const { handling_min: hMin, handling_max: hMax, transit_min: tMin, transit_max: tMax } = arrival ?? {};
+  if (state === "notify" || !counted(tMin, tMax)) return {};
+  const handling = state === "ready" && counted(hMin, hMax) ? { handlingTime: days(hMin, hMax!) } : {};
+  return {
+    shippingDetails: {
+      "@type": "OfferShippingDetails",
+      shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "INR" },
+      shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" },
+      deliveryTime: { "@type": "ShippingDeliveryTime", ...handling, transitTime: days(tMin, tMax!) },
+    },
+  };
+}
+
 /**
  * The reviews the page shows (Phase 8c): each as a Review by its writer ("Aarav S."), and the average stars only from three
  * reviews, as the page shows it. Nothing when none show.
@@ -71,14 +101,28 @@ function validUntil(iso: string): string {
   return Number.isNaN(t) ? "" : DAY_ISO_IST.format(t - 1);
 }
 
+type ProductOpts = {
+  brand: string;
+  siteUrl: string;
+  reviews?: ReviewsPage | null;
+  /** The delivery days; none leaves delivery out. */
+  arrival?: Arrival | null;
+  /** Whether the returns page is published, so each offer can name the return policy on the home page. */
+  returns?: boolean;
+};
+
 /**
  * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
  * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
  * way Google reads clothing and footwear sizes. The details from Mission Control go in as properties either way.
  */
-export function productJsonLd(product: Product, opts: { brand: string; siteUrl: string; reviews?: ReviewsPage | null }): Json {
+export function productJsonLd(product: Product, opts: ProductOpts): Json {
   const url = `${trimSlash(opts.siteUrl)}/products/${product.slug}`;
   const taking = product.sell_state === "preorder" && product.batch?.state === "taking";
+  const delivery: Json = {
+    ...shippingOf(opts.arrival, product.sell_state),
+    ...(opts.returns ? { hasMerchantReturnPolicy: { "@id": returnPolicyId(opts.siteUrl) } } : {}),
+  };
   const offerOf = (o: Offer, at: string): Json => ({
     "@type": "Offer",
     url: at,
@@ -91,6 +135,7 @@ export function productJsonLd(product: Product, opts: { brand: string; siteUrl: 
     ...(o.sku ? { sku: o.sku } : {}),
     // A dated sale's last day (store issue #2), so search shows the price only as long as it holds.
     ...(o.ends && validUntil(o.ends) ? { priceValidUntil: validUntil(o.ends) } : {}),
+    ...delivery,
   });
   const description = plainDescription(product.description, DESCRIPTION_MAX);
   const images = imageUrls(product.images);
@@ -182,9 +227,10 @@ export function brandAlternates(name: string): string[] {
 
 /**
  * Organization and WebSite for the home page. The logo is the store's own app icon (the diamond mark, square and
- * larger than the 112 pixels Google asks for), so search results show the brand mark beside the name.
+ * larger than the 112 pixels Google asks for), so search results show the brand mark beside the name. With the returns
+ * page published, the one return policy every product names.
  */
-export function homeJsonLd(site: Site, siteUrl: string): Json {
+export function homeJsonLd(site: Site, siteUrl: string, returns = false): Json {
   const home = `${trimSlash(siteUrl)}/`;
   const alternateName = brandAlternates(site.brand.name);
   const description = site.seo.description.trim();
@@ -205,6 +251,11 @@ export function homeJsonLd(site: Site, siteUrl: string): Json {
         logo: `${home}apple-icon.png`,
         ...(sameAs.length ? { sameAs } : {}),
         ...(contactPoint ? { contactPoint } : {}),
+        // The return policy is the published page itself (U2): Google's own fields would also promise change of mind
+        // returns, which the store does not take, so they stay out and Merchant Center keeps the full terms.
+        ...(returns
+          ? { hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", "@id": returnPolicyId(siteUrl), merchantReturnLink: `${home}pages/${RETURNS_PAGE}` } }
+          : {}),
       },
       {
         "@type": "WebSite",
