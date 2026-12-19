@@ -65,7 +65,8 @@ describe("when the piece arrives", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Please try again"));
     await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "Check your pin code" })).toBeInTheDocument();
+    // The field closes with its leaving motion first, so wait for the button to come back.
+    expect(await screen.findByRole("button", { name: "Check your pin code" })).toBeInTheDocument();
   });
 
   it("shows the pin code checked before on this device", async () => {
