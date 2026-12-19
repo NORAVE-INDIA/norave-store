@@ -448,6 +448,24 @@ func TestLooksTagClearsLookbookAndProductPages(t *testing.T) {
 	}
 }
 
+// A change to any piece ("products") clears a product page that shows Wear it with (U4), and only those.
+func TestProductsTagClearsPagesWithPairs(t *testing.T) {
+	cache := readcache.New(true, nil)
+	svc := NewService(fakeStore{}, "https://cdn.test").WithCache(cache)
+	ctx := context.Background()
+	for _, slug := range []string{"alpha", "gamma"} {
+		if _, err := svc.Get(ctx, slug); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := cache.PurgeTags([]string{readcache.ProductListTag}); n != 1 {
+		t.Errorf("purged %d entries, want 1 (alpha, which has picks)", n)
+	}
+	if _, ok := cache.Get(readcache.ProductKey("gamma")); !ok {
+		t.Error("gamma has no picks and should stay cached")
+	}
+}
+
 // Recently viewed (U3): the cards come back in the order asked, a piece the store no longer shows is left out, and
 // an odd list is refused.
 func TestProductsBySlugs(t *testing.T) {

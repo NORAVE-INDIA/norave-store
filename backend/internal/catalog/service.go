@@ -95,7 +95,13 @@ func (s *Service) Get(ctx context.Context, slug string) (Product, error) {
 // getCached is the product with its id, from the cache when it can.
 func (s *Service) getCached(ctx context.Context, slug string) (cached, error) {
 	return readcache.Load(ctx, s.cache, readcache.ProductKey(slug), func(c cached) []string {
-		return append(readcache.ProductTags(slug, c.id), readcache.LooksTag, readcache.CollectionsTag)
+		tags := append(readcache.ProductTags(slug, c.id), readcache.LooksTag, readcache.CollectionsTag)
+		if len(c.product.Pairs) > 0 {
+			// Wear it with shows other pieces' price and stock, and Mission Control sends "products" for every change
+			// to a piece, so a picked piece's change clears this page too (U4).
+			tags = append(tags, readcache.ProductListTag)
+		}
+		return tags
 	},
 		readcache.DefaultTTL, func(ctx context.Context) (cached, error) { return s.get(ctx, slug) })
 }
