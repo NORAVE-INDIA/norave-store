@@ -174,7 +174,10 @@ func (q *Queries) OpenReview(ctx context.Context, arg OpenReviewParams) (OpenRev
 
 const productReviewSummary = `-- name: ProductReviewSummary :one
 
-SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average
+SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average,
+       count(*) FILTER (WHERE r.fit = 'small')::integer AS fit_small,
+       count(*) FILTER (WHERE r.fit = 'true')::integer AS fit_true,
+       count(*) FILTER (WHERE r.fit = 'large')::integer AS fit_large
 FROM commerce.reviews r
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.product_id = $1::uuid AND r.state = 'shown'
@@ -182,29 +185,42 @@ WHERE r.product_id = $1::uuid AND r.state = 'shown'
 `
 
 type ProductReviewSummaryRow struct {
-	Count   int32   `json:"count"`
-	Average float64 `json:"average"`
+	Count    int32   `json:"count"`
+	Average  float64 `json:"average"`
+	FitSmall int32   `json:"fit_small"`
+	FitTrue  int32   `json:"fit_true"`
+	FitLarge int32   `json:"fit_large"`
 }
 
 // The product page (8c). A review shows while the team shows it and, for a buyer's review, its order is delivered and
 // its piece never went back (commerce.line_went_back, 00051): the same kept rule as the order page. A review written
 // without an order (00053) has no such rule; verified says which kind it is.
-// How many reviews the piece shows, and their average stars.
+// How many reviews the piece shows, and their average stars; and how the shown buyers' reviews say it fits (U5): a
+// review from the piece's page has no fit answer.
 func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (ProductReviewSummaryRow, error) {
 	row := q.db.QueryRow(ctx, productReviewSummary, productID)
 	var i ProductReviewSummaryRow
-	err := row.Scan(&i.Count, &i.Average)
+	err := row.Scan(
+		&i.Count,
+		&i.Average,
+		&i.FitSmall,
+		&i.FitTrue,
+		&i.FitLarge,
+	)
 	return i, err
 }
 
 const productReviews = `-- name: ProductReviews :many
 SELECT r.id, r.stars, r.body, r.reply, r.written_at, coalesce(ol.size, '')::text AS size, coalesce(c.full_name, '')::text AS full_name,
-       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo, (r.order_line_id IS NOT NULL)::boolean AS verified,
+       (pr.picture = 'upload' OR (pr.picture IS NULL AND coalesce(c.photo_url, '') <> ''))::boolean AS has_photo,
+       (CASE WHEN pr.picture LIKE 'set:%' THEN pr.picture ELSE '' END)::text AS picture,
+       (r.order_line_id IS NOT NULL)::boolean AS verified,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
 FROM commerce.reviews r
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 LEFT JOIN commerce.order_lines ol ON ol.id = r.order_line_id
 JOIN commerce.customers c ON c.id = r.customer_id
+LEFT JOIN commerce.customer_profiles pr ON pr.customer_id = r.customer_id
 WHERE r.product_id = $1::uuid AND r.state = 'shown'
   AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
   AND ($2::timestamptz IS NULL OR (r.written_at, r.id) < ($2::timestamptz, $3::uuid))
@@ -228,13 +244,15 @@ type ProductReviewsRow struct {
 	Size      string             `json:"size"`
 	FullName  string             `json:"full_name"`
 	HasPhoto  bool               `json:"has_photo"`
+	Picture   string             `json:"picture"`
 	Verified  bool               `json:"verified"`
 	Photos    int32              `json:"photos"`
 }
 
 // One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
 // bought, the photos when the team showed them, and NORAVÉ's reply; who wrote it by their name (the page shows the
-// first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo.
+// first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo: their own, or
+// Google's when they chose no picture (onboarding, 00055). A NORAVÉ picture comes as its name; the initial is no photo.
 func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) ([]ProductReviewsRow, error) {
 	rows, err := q.db.Query(ctx, productReviews,
 		arg.ProductID,
@@ -258,6 +276,7 @@ func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) 
 			&i.Size,
 			&i.FullName,
 			&i.HasPhoto,
+			&i.Picture,
 			&i.Verified,
 			&i.Photos,
 		); err != nil {
@@ -272,20 +291,28 @@ func (q *Queries) ProductReviews(ctx context.Context, arg ProductReviewsParams) 
 }
 
 const publicReviewAuthorPhoto = `-- name: PublicReviewAuthorPhoto :one
-SELECT coalesce(c.photo_url, '')::text
+SELECT (CASE WHEN pr.picture IS NULL THEN coalesce(c.photo_url, '') ELSE '' END)::text AS photo_url,
+       (CASE WHEN pr.picture = 'upload' THEN pr.photo END)::bytea AS photo
 FROM commerce.reviews r
 JOIN commerce.customers c ON c.id = r.customer_id
+LEFT JOIN commerce.customer_profiles pr ON pr.customer_id = r.customer_id
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.id = $1::uuid AND r.state = 'shown'
   AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
 `
 
-// The photo address of who wrote a review the product page shows, for its small picture; nothing for any other.
-func (q *Queries) PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (string, error) {
+type PublicReviewAuthorPhotoRow struct {
+	PhotoUrl string `json:"photo_url"`
+	Photo    []byte `json:"photo"`
+}
+
+// The photo of who wrote a review the product page shows, for its small picture; nothing for any other: their own
+// photo when they chose it, else Google's address when they chose no picture.
+func (q *Queries) PublicReviewAuthorPhoto(ctx context.Context, reviewID pgtype.UUID) (PublicReviewAuthorPhotoRow, error) {
 	row := q.db.QueryRow(ctx, publicReviewAuthorPhoto, reviewID)
-	var column_1 string
-	err := row.Scan(&column_1)
-	return column_1, err
+	var i PublicReviewAuthorPhotoRow
+	err := row.Scan(&i.PhotoUrl, &i.Photo)
+	return i, err
 }
 
 const publicReviewPhoto = `-- name: PublicReviewPhoto :one
@@ -387,8 +414,8 @@ func (q *Queries) ReviewForTeam(ctx context.Context, id pgtype.UUID) (ReviewForT
 const reviewLines = `-- name: ReviewLines :many
 
 SELECT ol.id, ol.variant_id, v.product_id, (o.status = 'delivered')::boolean AS delivered,
-       commerce.line_went_back(ol.id)::boolean AS in_return,
-       r.id AS review_id, r.stars, r.body, r.state, r.hide_reason, r.photos_shown, r.reply, r.written_at,
+       commerce.line_went_back(ol.id)::boolean AS in_return, ol.size,
+       r.id AS review_id, r.stars, r.body, r.fit, r.state, r.hide_reason, r.photos_shown, r.reply, r.written_at,
        (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id)::integer AS photos
 FROM commerce.order_lines ol
 JOIN commerce.orders o ON o.id = ol.order_id
@@ -404,9 +431,11 @@ type ReviewLinesRow struct {
 	ProductID   pgtype.UUID        `json:"product_id"`
 	Delivered   bool               `json:"delivered"`
 	InReturn    bool               `json:"in_return"`
+	Size        string             `json:"size"`
 	ReviewID    pgtype.UUID        `json:"review_id"`
 	Stars       *int16             `json:"stars"`
 	Body        *string            `json:"body"`
+	Fit         *string            `json:"fit"`
 	State       *string            `json:"state"`
 	HideReason  *string            `json:"hide_reason"`
 	PhotosShown *bool              `json:"photos_shown"`
@@ -434,9 +463,11 @@ func (q *Queries) ReviewLines(ctx context.Context, orderID pgtype.UUID) ([]Revie
 			&i.ProductID,
 			&i.Delivered,
 			&i.InReturn,
+			&i.Size,
 			&i.ReviewID,
 			&i.Stars,
 			&i.Body,
+			&i.Fit,
 			&i.State,
 			&i.HideReason,
 			&i.PhotosShown,
@@ -496,11 +527,11 @@ func (q *Queries) WriteOpenReview(ctx context.Context, arg WriteOpenReviewParams
 }
 
 const writeReview = `-- name: WriteReview :one
-INSERT INTO commerce.reviews (order_line_id, order_id, customer_id, product_id, stars, body)
+INSERT INTO commerce.reviews (order_line_id, order_id, customer_id, product_id, stars, body, fit)
 VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid,
-        $5::smallint, $6::text)
+        $5::smallint, $6::text, $7::text)
 ON CONFLICT (order_line_id) DO UPDATE
-SET stars = excluded.stars, body = excluded.body, state = 'waiting', hide_reason = '', photos_shown = true, updated_at = now()
+SET stars = excluded.stars, body = excluded.body, fit = excluded.fit, state = 'waiting', hide_reason = '', photos_shown = true, updated_at = now()
 WHERE commerce.reviews.customer_id = excluded.customer_id
 RETURNING id
 `
@@ -512,10 +543,11 @@ type WriteReviewParams struct {
 	ProductID   pgtype.UUID `json:"product_id"`
 	Stars       int16       `json:"stars"`
 	Body        string      `json:"body"`
+	Fit         string      `json:"fit"`
 }
 
 // Writes the piece's review, or changes the buyer's own: a change waits for the team again, and is shown with its
-// photos once approved. The team's answer stays.
+// photos once approved. The team's answer stays. fit is how it fitted (U5), ” for no answer.
 func (q *Queries) WriteReview(ctx context.Context, arg WriteReviewParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, writeReview,
 		arg.OrderLineID,
@@ -524,6 +556,7 @@ func (q *Queries) WriteReview(ctx context.Context, arg WriteReviewParams) (pgtyp
 		arg.ProductID,
 		arg.Stars,
 		arg.Body,
+		arg.Fit,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)

@@ -9,6 +9,8 @@ import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ORDER_NUMBER, orderPageSchema } from "@/lib/api/checkout";
 import { loadSite } from "@/lib/api/site";
 
+import { FinishProfile } from "./finish-profile";
+import { profileEmpty } from "./profile-empty";
 import { OrderLive } from "./order-live";
 import { OrderReceipt } from "./order-receipt";
 import { OrderStatus, OrderView } from "./order-view";
@@ -69,7 +71,8 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
   const o = order.data;
   const confirmed = placed && !o.refund;
   // The brand's name for Order confirmed's receipt, and the contact email for Help with this order, from Mission Control.
-  const site = await loadSite();
+  // Order confirmed in the new store also asks whether the profile is still empty (U1), read beside the site.
+  const [site, offerProfile] = await Promise.all([loadSite(), v2 && confirmed ? profileEmpty() : false]);
   const brand = confirmed && site.state === "ready" ? site.site.brand.name.trim() : "";
   const helpEmail = site.state === "ready" ? (site.site.contact.email ?? "") : "";
   const tagline = site.state === "ready" ? site.site.brand.tagline : "";
@@ -99,6 +102,7 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
           </p>
         ) : null}
       </div>
+      {offerProfile ? <FinishProfile /> : null}
       {confirmed && brand ? (
         // Order confirmed on a wide screen: where the order is on the left, the receipt printer on the right, so both
         // sides are used. Narrower, the receipt comes first, so its question is in sight the moment the page opens and

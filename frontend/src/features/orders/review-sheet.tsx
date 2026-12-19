@@ -2,30 +2,32 @@
 
 import { useId, useState } from "react";
 
+import { ChoiceChips } from "@/components/shared/choice-chips";
 import { StarPicker } from "@/components/shared/stars";
-import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { track } from "@/lib/analytics/track";
 import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS, REVIEW_PHOTO_BYTES } from "@/lib/api/checkout";
+import { goWelcome } from "@/features/account/send";
+import { cleanWords } from "@/lib/clean-words";
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
+/** How it fitted (U5), asked only of a piece with sizes. */
+const FITS = [
+  { value: "small", label: "Small" },
+  { value: "true", label: "True to size" },
+  { value: "large", label: "Large" },
+] as const;
+
 /** The piece reviewed, as the sheet names it: its slug for the review_written event. */
 export type ReviewPiece = { name: string; size: string; slug: string };
 
-/**
- * The letters a review's words count, as the store API counts them (cleanWords): invisible and control characters
- * dropped, each line with one space between words and its ends trimmed, at most one empty line between paragraphs.
- */
+/** The letters a review's words count, as the store API counts them (cleanWords). */
 export function reviewLetters(body: string): number {
-  const lines = body
-    .replace(/\r\n?/g, "\n")
-    .replace(/[^\P{Cc}\n\t]|\p{Cf}/gu, "")
-    .split("\n")
-    .map((l) => l.replace(/[ \t]+/g, " ").trim());
-  return [...lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()].length;
+  return [...cleanWords(body)].length;
 }
 
 /**
@@ -53,13 +55,17 @@ export function ReviewSheet({
 }) {
   const [stars, setStars] = useState(before?.stars ?? 0);
   const [body, setBody] = useState(before?.body ?? "");
+  const [fit, setFit] = useState<string>(before?.fit ?? "");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [keepPhotos, setKeepPhotos] = useState(true);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
+  // The account has no name yet (a page left open from before the welcome): the words stay until they choose to go.
+  const [nameFirst, setNameFirst] = useState(false);
   const words = useId();
   const count = useId();
+  const fitLabel = useId();
   const letters = reviewLetters(body);
   const ready = stars > 0 && letters >= REVIEW_LETTERS.min && letters <= REVIEW_LETTERS.max;
   const kept = before && before.photos > 0 && photos.length === 0 ? before.photos : 0;
@@ -68,21 +74,23 @@ export function ReviewSheet({
     if (!ready) return;
     setBusy(true);
     setProblem("");
+    setNameFirst(false);
     try {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...extra, stars, body, photos: photos.map((p) => p.data), keep_photos: photos.length === 0 && keepPhotos }),
+        body: JSON.stringify({ ...extra, stars, body, ...(piece.size ? { fit } : {}), photos: photos.map((p) => p.data), keep_photos: photos.length === 0 && keepPhotos }),
         credentials: "same-origin",
       });
       const json = (await res.json().catch(() => null)) as unknown;
       if (!res.ok) {
-        const error = (json as { error?: { message?: string } } | null)?.error;
+        const error = (json as { error?: { code?: string; message?: string } } | null)?.error;
+        setNameFirst(error?.code === "NAME_NEEDED");
         setProblem(error?.message || "That did not go through. Please try again in a moment.");
         return;
       }
       // Live in Mission Control shows the piece and its stars; the words never leave the order.
-      track("review_written", { slug: piece.slug, stars });
+      track("review_written", { slug: piece.slug, stars, ...(piece.size && fit ? { fit } : {}) });
       setPhotos([]);
       onSent(json);
     } catch {
@@ -108,6 +116,7 @@ export function ReviewSheet({
             <p className={FIELD_LABEL}>Your stars</p>
             <StarPicker value={stars} onChange={setStars} disabled={busy} />
           </div>
+          {piece.size ? <ChoiceChips id={fitLabel} title="How did it fit?" items={FITS} value={fit} disabled={busy} onPick={setFit} /> : null}
           <div className="flex flex-col gap-2">
             <label htmlFor={words} className={FIELD_LABEL}>
               Your words
@@ -143,6 +152,12 @@ export function ReviewSheet({
           <p role="alert" className="text-sm text-destructive">
             {problem}
           </p>
+        ) : null}
+        {nameFirst ? (
+          <button type="button" onClick={goWelcome} className={TEXT_BUTTON}>
+            <ButtonIcon label="Add your name" />
+            Add your name
+          </button>
         ) : null}
         <button type="button" onClick={send} disabled={busy || reading || !ready} className={SOLID_BUTTON}>
           <ButtonIcon label={busy ? "Sending" : before ? "Send the change" : "Send review"} />

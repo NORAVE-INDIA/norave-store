@@ -59,6 +59,17 @@ FROM catalog_public.products_v1
 WHERE id = ANY(sqlc.arg(ids)::uuid[])
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id);
 
+-- name: ListProductPairs :many
+-- The pieces to wear with a product (U4), in the order the team chose.
+SELECT pair_id FROM catalog_public.product_pairs_v1 WHERE product_id = sqlc.arg(product_id)::uuid ORDER BY position;
+
+-- name: ListCatalogProductIDsBySlugs :many
+-- Live products by slug, for the pieces a shopper looked at lately (U3); the caller keeps the order asked for.
+SELECT id
+FROM catalog_public.products_v1
+WHERE slug = ANY(sqlc.arg(slugs)::text[])
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id);
+
 -- name: GetTrendingRail :one
 -- The trending rail's switch, words and style (one row).
 SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2;

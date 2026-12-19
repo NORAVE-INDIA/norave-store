@@ -86,6 +86,8 @@ type Frame struct {
 	StockLow  string `json:"stock_low"`
 	StockLeft string `json:"stock_left"`
 	OfferEnds string `json:"offer_ends"`
+	// The pre-order promise (U6), read by both stores: under Reserve yours and in checkout's Pay step.
+	PreorderPromise string `json:"preorder_promise"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
@@ -101,6 +103,8 @@ type Checkout struct {
 	Note3Line  string `json:"note3_line"`
 	PayLine    string `json:"pay_line"`
 	Closing    string `json:"closing"`
+	// GiftLine is the line under This is a gift in the Pay step (U7).
+	GiftLine string `json:"gift_line"`
 }
 
 // Announcement is the thin bar above the header. Its text is a Markdown line (bold and italic). Hidden marks a bar

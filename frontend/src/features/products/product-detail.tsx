@@ -36,8 +36,12 @@ export type ProductDress = {
   Extras: ComponentType<{ product: Product; pages: PageSummary[]; words?: FrameWords }>;
   /** The runway of the looks the piece is worn in. */
   lookbook?: LookbookDress;
+  /** The pieces the team picked to wear with this one (U4), under the looks and above More from. */
+  Pairs?: ComponentType<{ cards: ProductCard[] }>;
   /** More pieces from the piece's first collection, under the looks; when set, the page loads them. */
   More?: ComponentType<{ collection: CollectionLink; cards: ProductCard[] }>;
+  /** The pieces looked at lately on this device (U3), under More from; it remembers this piece. */
+  Recent?: ComponentType<{ current: string }>;
 };
 export const TODAY_PRODUCT: ProductDress = {
   layout: LAYOUT,
@@ -80,11 +84,13 @@ type Props = {
   arrival?: Arrival | null;
   /** The piece's reviews, under the details. */
   reviews?: ReactNode;
+  /** What buyers say about the fit, from the reviews (U5), "" until enough said it. */
+  buyersFit?: string;
   dress?: ProductDress;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, dress = TODAY_PRODUCT }: Props) {
+export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, buyersFit = "", dress = TODAY_PRODUCT }: Props) {
   const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   const home = product.collections[0];
   return (
@@ -100,16 +106,19 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
         frame={frame}
         pages={pages}
         arrival={arrival}
+        buyersFit={buyersFit}
         dress={dress}
       />
       {reviews}
       <Lookbook looks={product.lookbook} name={product.name} dress={dress.lookbook} />
+      {dress.Pairs && product.pairs.length > 0 ? <dress.Pairs cards={product.pairs} /> : null}
       {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} /> : null}
+      {dress.Recent ? <dress.Recent current={product.slug} /> : null}
     </>
   );
 }
 
-function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, buyersFit = "", dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
@@ -126,6 +135,7 @@ function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preord
           choice={choice}
           sizeGuide={sizeGuide}
           preorderGuide={preorderGuide}
+          buyersFit={buyersFit}
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}

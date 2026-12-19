@@ -59,6 +59,8 @@ export const summarySchema = z.object({
   }),
   addresses: z.array(addressSchema),
   email: z.string(),
+  // The account's name, so the first address starts with it (U1).
+  name: z.string().default(""),
   states: z.array(stateSchema),
   test: z.boolean(),
 });
@@ -145,6 +147,8 @@ export type ReviewState = (typeof REVIEW_STATES)[number];
 export const reviewSchema = z.object({
   stars: z.number().int().min(1).max(5),
   body: z.string(),
+  /** How it fitted (U5): small, true or large; "" for no answer. */
+  fit: z.enum(["", "small", "true", "large"]).catch(""),
   state: z.enum(REVIEW_STATES).catch("waiting"),
   reason: z.string().default(""),
   photos: z.number().default(0),
@@ -164,6 +168,9 @@ export type OpenReview = z.infer<typeof openReviewSchema>;
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
   delivery_paise: z.number(),
+  // A gift (U7): Track your order then carries no prices. The note for the card comes only to its owner.
+  gift: z.boolean().default(false),
+  gift_note: z.string().default(""),
   // How it was paid, as the payment engine names it (upi, card, netbanking...); only its owner is told.
   payment_method: z.string().default(""),
   lines: z.array(

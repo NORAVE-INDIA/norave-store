@@ -8,7 +8,6 @@ import (
 	"math"
 	"mime"
 	"net/http"
-	"regexp"
 	"strconv"
 	"time"
 
@@ -103,64 +102,6 @@ func Routes(r chi.Router, h *Handler) {
 		// The link in the On its way email: the order's own random key opens its progress without signing in.
 		r.With(httpapi.RateLimitNetwork(tracksPerMinute)).Get("/track/{number}", h.trackByLink)
 	})
-}
-
-// deliveryAnswer is when a Ready to ship piece bought now reaches the shopper, as IST dates.
-type deliveryAnswer struct {
-	ArriveFrom string `json:"arrive_from"`
-	ArriveBy   string `json:"arrive_by"`
-}
-
-func (h *Handler) delivery(w http.ResponseWriter, r *http.Request) {
-	win, err := h.Service.Store.DeliveryWindow(r.Context())
-	if err != nil {
-		httpapi.Internal(w, r, err)
-		return
-	}
-	from, by := win.Arrival(h.Service.now())
-	// The dates move at most once a day, so a few minutes of keeping is safe.
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	httpapi.JSON(w, http.StatusOK, deliveryAnswer{ArriveFrom: from.Format(time.DateOnly), ArriveBy: by.Format(time.DateOnly)})
-}
-
-// pinCode is a six digit pin code, never starting with 0.
-var pinCode = regexp.MustCompile(`^[1-9][0-9]{5}$`)
-
-// arrivalTo is the day a ready piece reaches one pin code, or that no courier reaches it.
-type arrivalTo struct {
-	Reaches  bool   `json:"reaches"`
-	ArriveBy string `json:"arrive_by,omitempty"`
-}
-
-// deliveryTo answers the arrival day for a pin code: the last day the piece may leave plus the days of Shiprocket's
-// pick of courier, counted like the window. 204 when the store cannot say (or the courier gave no days), so the page
-// keeps the general window.
-func (h *Handler) deliveryTo(w http.ResponseWriter, r *http.Request) {
-	pin := chi.URLParam(r, "pin")
-	if !pinCode.MatchString(pin) {
-		httpapi.Error(w, r, http.StatusNotFound, "NOT_FOUND", "Please enter the six digits of your pin code.", nil)
-		return
-	}
-	if h.CourierDays == nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	days, reaches, ok := h.CourierDays(r.Context(), pin)
-	if !ok || (reaches && days < 1) {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	if !reaches {
-		httpapi.JSON(w, http.StatusOK, arrivalTo{})
-		return
-	}
-	win, err := h.Service.Store.DeliveryWindow(r.Context())
-	if err != nil {
-		httpapi.Internal(w, r, err)
-		return
-	}
-	httpapi.JSON(w, http.StatusOK, arrivalTo{Reaches: true, ArriveBy: workdaysAfter(h.Service.now(), win.Max+days).Format(time.DateOnly)})
 }
 
 func (h *Handler) addresses(w http.ResponseWriter, r *http.Request) {
@@ -593,6 +534,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusConflict, "ADDRESS_LIMIT", "You have 20 addresses saved. Please remove one first.", nil)
 	case errors.Is(err, ErrSignedOut):
 		httpapi.Error(w, r, http.StatusUnauthorized, "SIGNED_OUT", "Please sign in to place your order.", nil)
+	case errors.Is(err, ErrNameNeeded):
+		httpapi.Error(w, r, http.StatusForbidden, "NAME_NEEDED", "Please add your name to your account first.", nil)
 	case errors.Is(err, ErrBadRequest):
 		httpapi.Error(w, r, http.StatusBadRequest, "BAD_REQUEST", "Something in that was not right.", nil)
 	case errors.Is(err, ErrEmptyBag):
@@ -611,6 +554,9 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusPaymentRequired, "NOT_PAID", "The payment did not go through. Nothing was charged, so you can try again.", nil)
 	case errors.Is(err, ErrUnavailable):
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "PAYMENTS_UNAVAILABLE", "Payments are not available for a moment. Please try again shortly.", nil)
+	case errors.Is(err, ErrGiftNote):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "GIFT_NOTE", "The gift note holds up to 200 letters on 4 lines.",
+			map[string]string{"gift_note": "Up to 200 letters on 4 lines, please."})
 	case errors.Is(err, ErrStartOver):
 		httpapi.Error(w, r, http.StatusConflict, "START_OVER", "This checkout ran out of time. Please check your bag and pay again.", nil)
 	case errors.Is(err, ErrTooManyOpen):
@@ -633,6 +579,9 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrReviewWords):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write a few words about the piece, up to 1,000 letters.",
 			map[string]string{"body": "A few words, up to 1,000 letters, please."})
+	case errors.Is(err, ErrFitNotAsked):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "FIT_NOT_ASKED", "How it fits is asked only of a buyer of a piece with sizes.",
+			map[string]string{"fit": "Leave how it fits out for this piece."})
 	case errors.Is(err, ErrCannotReview):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
 	case errors.Is(err, ErrPieceNotSold):

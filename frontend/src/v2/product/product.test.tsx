@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -180,5 +180,27 @@ describe("more from the piece's collection", () => {
     unmount();
     renderBag(<ProductDetail product={inBoots} more={more} />);
     expect(screen.queryByRole("heading", { name: /More from/ })).toBeNull();
+  });
+});
+
+describe("wear it with (U4)", () => {
+  const withPairs = fixtureProduct({ collections: [{ slug: "boots", name: "Boots" }], pairs: [fixtureCard({ slug: "desert-hat", name: "Desert Hat" }), fixtureCard({ slug: "croc-belt", name: "Croc Belt" })] });
+
+  it("shows the picked pieces in their order, above More from", () => {
+    renderBag(<ProductDetail product={withPairs} more={[fixtureCard({ slug: "other-boot", name: "Other Boot" })]} dress={V2_PRODUCT} />);
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf("Wear it with")).toBeGreaterThan(-1);
+    expect(headings.indexOf("Wear it with")).toBeLessThan(headings.indexOf("More from Boots"));
+    const section = screen.getByRole("region", { name: "Wear it with" });
+    const hrefs = within(section).getAllByRole("link").map((l) => l.getAttribute("href"));
+    expect(hrefs.filter((h) => h?.startsWith("/products/"))).toEqual(["/products/desert-hat", "/products/croc-belt"]);
+  });
+
+  it("shows nothing with no picks, and never in today's store", () => {
+    const { unmount } = renderBag(<ProductDetail product={fixtureProduct()} dress={V2_PRODUCT} />);
+    expect(screen.queryByRole("heading", { name: "Wear it with" })).toBeNull();
+    unmount();
+    renderBag(<ProductDetail product={withPairs} />);
+    expect(screen.queryByRole("heading", { name: "Wear it with" })).toBeNull();
   });
 });

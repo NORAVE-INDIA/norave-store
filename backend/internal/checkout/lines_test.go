@@ -109,5 +109,11 @@ func TestArrivalCourierDays(t *testing.T) {
 		if got := f.Format(time.DateOnly) + " " + b.Format(time.DateOnly); got != "2026-11-25 2026-12-02" {
 			t.Errorf("%+v: %s, want the 3 to 7 default", odd, got)
 		}
+		if lo, hi := odd.Courier(); lo != 3 || hi != 7 {
+			t.Errorf("%+v: courier %d to %d, want 3 to 7", odd, lo, hi)
+		}
+	}
+	if lo, hi := (DeliveryWindow{CourierMin: 1, CourierMax: 2}).Courier(); lo != 1 || hi != 2 {
+		t.Errorf("saved courier days: %d to %d", lo, hi)
 	}
 }

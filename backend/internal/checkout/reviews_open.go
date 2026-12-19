@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/account"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 )
 
@@ -42,9 +43,15 @@ func (b *Book) WriteOpenReview(ctx context.Context, token, slug string, w Review
 	if err != nil {
 		return OpenReviewPage{}, err
 	}
+	if w.Fit != "" { // only a buyer says how it fitted
+		return OpenReviewPage{}, ErrFitNotAsked
+	}
 	sh, _, err := b.shopper(ctx, token)
 	if err != nil {
 		return OpenReviewPage{}, err
+	}
+	if !account.NameOK(sh.Name) {
+		return OpenReviewPage{}, ErrNameNeeded
 	}
 	if err := b.Records.WriteOpenReview(ctx, sh.CustomerID, slug, stars, body, photos, w.KeepPhotos); err != nil {
 		return OpenReviewPage{}, err

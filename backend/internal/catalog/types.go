@@ -121,6 +121,8 @@ type Product struct {
 	Images         []Image `json:"images"`
 	// Lookbook holds the visible looks this product is tagged in, in runway order. It is empty when there are none.
 	Lookbook []Look `json:"lookbook"`
+	// Pairs are the pieces the team picked to wear with this one (U4), in their order; empty when none.
+	Pairs []Card `json:"pairs"`
 	// Legal holds the facts the Legal Metrology rules ask a listing to show; null when none are filled in.
 	Legal *Legal `json:"legal"`
 	// Collections are the live collections that hold this product, in the owner's order. Never null.

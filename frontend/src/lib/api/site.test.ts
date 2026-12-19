@@ -49,6 +49,12 @@ describe("siteSchema frame words", () => {
     expect(r.frame).toEqual({ ...FRAME_WORDS, dock_bag: "Basket" });
     expect(siteSchema.parse({ ...base, home, frame: { search_placeholder: "a".repeat(90) } }).frame.search_placeholder).toHaveLength(FRAME_WORD_MAX);
   });
+  it("lets the pre-order promise run to 120 characters while the other words keep their short limit (U6)", () => {
+    const parse = (preorder_promise: string) => siteSchema.parse({ ...base, home, frame: { preorder_promise } }).frame.preorder_promise;
+    expect(parse("a".repeat(120))).toHaveLength(120);
+    expect(parse("a".repeat(150))).toHaveLength(120);
+    expect(parse(" ")).toBe(FRAME_WORDS.preorder_promise);
+  });
 });
 
 describe("siteSchema notify words", () => {

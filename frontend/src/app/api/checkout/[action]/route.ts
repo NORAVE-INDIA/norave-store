@@ -8,7 +8,16 @@ const ID = z.string().min(1).max(80);
 
 /** What each checkout step may carry. The store API checks it all again; this only keeps junk from going further. */
 const bodies = {
-  pay: z.object({ address_id: z.string().uuid(), key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/), total_paise: z.number().int().positive() }).strict(),
+  pay: z
+    .object({
+      address_id: z.string().uuid(),
+      key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+      total_paise: z.number().int().positive(),
+      // A gift (U7): the note is checked again by the store API, up to 200 letters on 4 lines.
+      gift: z.boolean().optional(),
+      gift_note: z.string().max(1000).optional(),
+    })
+    .strict(),
   confirm: z.object({ razorpay_order_id: ID, razorpay_payment_id: ID, razorpay_signature: ID }).strict(),
   simulate: z.object({ provider_order_id: ID, outcome: z.enum(["paid", "failed"]) }).strict(),
 } as const;

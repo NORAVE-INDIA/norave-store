@@ -36,3 +36,7 @@ Mission Control answers through the signed call `POST /internal/v1/reviews/{id}/
 ## The review rules
 
 The hide reasons (abuse or hate, personal details, not about the piece, advertising) and the photo rule are written for shoppers on the store's review rules page, made in the page builder (draft 8e, published on the owner's yes).
+
+## How it fits, from buyers (U5, 19 Dec 2026)
+
+A buyer reviewing a piece with sizes from their order is asked "How did it fit?": Small, True to size or Large, optional, chosen again to take it back. It is kept in `commerce.reviews.fit` (00056: `''`, `small`, `true`, `large`). The store refuses an answer on a review from the piece's page or on a piece without sizes (`FIT_NOT_ASKED`, on the `fit` field). The reviews answer of `GET /v1/products/{slug}/reviews` carries `fit` (how many shown reviews said each), so hiding a review moves it exactly as it moves the count. The product page and its size guide say "Most buyers say it fits true to size, 5 of 7." (or runs small, or runs large) once at least 3 answered and one answer holds 60 percent or more, after Mission Control's fit note. The `review_written` event carries `fit`.

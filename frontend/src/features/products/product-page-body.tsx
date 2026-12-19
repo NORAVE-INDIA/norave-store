@@ -7,10 +7,11 @@ import { loadArrival } from "@/lib/api/delivery-load";
 import { loadPageList } from "@/lib/api/pages-load";
 import type { ProductCard } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
+import { buyersFit } from "@/lib/api/reviews";
 import { loadReviews } from "@/lib/api/reviews-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
-import { breadcrumbJsonLd, productJsonLd, questionsJsonLd } from "@/lib/seo/json-ld";
+import { breadcrumbJsonLd, productJsonLd, questionsJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
 
 import { type ProductDress, ProductDetail } from "./product-detail";
 import { ProductReviews } from "./product-reviews";
@@ -21,10 +22,13 @@ const named = (v: string | string[] | undefined) => (typeof v === "string" && v.
 /** How many other pieces of its collection a product page shows. */
 const MORE = 4;
 
-/** Up to four other pieces of the collection, from its first page as the collection shows it; none when it cannot load. */
-async function morePieces(collection: string, slug: string): Promise<ProductCard[]> {
+/**
+ * Up to four other pieces of the collection, from its first page as the collection shows it; none when it cannot load.
+ * The pieces already shown under Wear it with (U4) are left out, so no piece is offered twice.
+ */
+async function morePieces(collection: string, skip: ReadonlySet<string>): Promise<ProductCard[]> {
   const result = await loadCollection(collection, "");
-  return result.state === "ready" ? result.page.products.filter((p) => p.slug !== slug).slice(0, MORE) : [];
+  return result.state === "ready" ? result.page.products.filter((p) => !skip.has(p.slug)).slice(0, MORE) : [];
 }
 
 /** The photo named in the address as ?photo=3 (counted from 1), from 0; the first for anything else. */
@@ -50,8 +54,9 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   const [site, pages, more, arrival, reviews] = await Promise.all([
     loadSite(),
     loadPageList(),
-    dress?.More && home ? morePieces(home.slug, product.slug) : [],
-    dress?.Delivery ? loadArrival() : null,
+    dress?.More && home ? morePieces(home.slug, new Set([product.slug, ...product.pairs.map((p) => p.slug)])) : [],
+    // Read for every dress: the product data says how long delivery takes (U2).
+    loadArrival(),
     loadReviews(product.slug),
   ]);
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
@@ -64,7 +69,9 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   const faq = questionsJsonLd(product, siteUrl);
   return (
     <>
-      <JsonLd data={productJsonLd(product, { brand: ready?.brand.name ?? "", siteUrl, reviews })} />
+      <JsonLd
+        data={productJsonLd(product, { brand: ready?.brand.name ?? "", siteUrl, reviews, arrival, returns: pages.some((p) => p.slug === RETURNS_PAGE) })}
+      />
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
       {faq ? <JsonLd data={faq} /> : null}
       <ProductDetail
@@ -78,6 +85,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         pages={pages}
         more={more}
         arrival={arrival}
+        buyersFit={reviews ? buyersFit(reviews.fit) : ""}
         reviews={reviews ? <ProductReviews key={product.slug} slug={product.slug} name={product.name} first={reviews} /> : null}
         dress={dress}
       />

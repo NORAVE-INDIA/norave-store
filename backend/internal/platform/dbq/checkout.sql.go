@@ -137,7 +137,7 @@ func (q *Queries) CheckoutLines(ctx context.Context, customerID pgtype.UUID) ([]
 
 const checkoutShopper = `-- name: CheckoutShopper :one
 
-SELECT s.customer_id::uuid AS customer_id, c.email::text AS email
+SELECT s.customer_id::uuid AS customer_id, c.email::text AS email, coalesce(c.full_name, '')::text AS full_name
 FROM commerce.session_shopper($1::bytea) AS s
 JOIN commerce.customers c ON c.id = s.customer_id
 `
@@ -145,16 +145,18 @@ JOIN commerce.customers c ON c.id = s.customer_id
 type CheckoutShopperRow struct {
 	CustomerID pgtype.UUID `json:"customer_id"`
 	Email      string      `json:"email"`
+	FullName   string      `json:"full_name"`
 }
 
 // S9a Checkout and payment. Orders are made by the store's login; a status changes only through
 // commerce.transition_order, piece numbers only through catalog.reserve_batch_pieces, stock only through the stock
 // functions. The payment row is the lock that keeps one paid step per payment.
-// The signed in shopper and the email their order is sent to. No row when the session is not live.
+// The signed in shopper, the email their order is sent to and their name (a review needs one, onboarding O1). No
+// row when the session is not live.
 func (q *Queries) CheckoutShopper(ctx context.Context, tokenHash []byte) (CheckoutShopperRow, error) {
 	row := q.db.QueryRow(ctx, checkoutShopper, tokenHash)
 	var i CheckoutShopperRow
-	err := row.Scan(&i.CustomerID, &i.Email)
+	err := row.Scan(&i.CustomerID, &i.Email, &i.FullName)
 	return i, err
 }
 
@@ -181,14 +183,14 @@ const insertOrder = `-- name: InsertOrder :one
 INSERT INTO commerce.orders (
     customer_id, email, subtotal_paise, shipping_paise, discount_paise, total_paise, code_id, code,
     ship_name, ship_phone, ship_line1, ship_line2, ship_landmark, ship_city, ship_state_code, ship_pincode, ship_note,
-    gstin, pay_engine, pay_mode, is_test, idempotency_key, hold_expires_at)
+    gstin, pay_engine, pay_mode, is_test, idempotency_key, hold_expires_at, gift, gift_note)
 VALUES (
     $1::uuid, $2::text, $3, 0, $4, $5,
     $6::uuid, $7::text,
     $8, $9, $10, $11, $12,
     $13, $14, $15, $16,
     $17, $18, $19, $20, $21,
-    $22)
+    $22, $23::boolean, $24::text)
 RETURNING id, number
 `
 
@@ -215,6 +217,8 @@ type InsertOrderParams struct {
 	IsTest         bool               `json:"is_test"`
 	IdempotencyKey *string            `json:"idempotency_key"`
 	HoldExpiresAt  pgtype.Timestamptz `json:"hold_expires_at"`
+	Gift           bool               `json:"gift"`
+	GiftNote       string             `json:"gift_note"`
 }
 
 type InsertOrderRow struct {
@@ -246,6 +250,8 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Inser
 		arg.IsTest,
 		arg.IdempotencyKey,
 		arg.HoldExpiresAt,
+		arg.Gift,
+		arg.GiftNote,
 	)
 	var i InsertOrderRow
 	err := row.Scan(&i.ID, &i.Number)
@@ -575,10 +581,11 @@ func (q *Queries) OpenPaymentForOrder(ctx context.Context, orderID pgtype.UUID) 
 const orderByIdempotencyKey = `-- name: OrderByIdempotencyKey :one
 SELECT o.id, o.number, o.status, o.total_paise, o.hold_expires_at,
        coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode,
-       -- The address copy as one line, so a second tap for another address is told apart (shipToKey in Go).
+       -- The address copy and the gift choice as one line, so a second tap for another address or another gift choice
+       -- is told apart (shipToKey in Go).
        concat_ws('|', coalesce(o.ship_name, ''), coalesce(o.ship_phone, ''), coalesce(o.ship_line1, ''), coalesce(o.ship_line2, ''),
                  coalesce(o.ship_landmark, ''), coalesce(o.ship_city, ''), coalesce(o.ship_state_code, ''),
-                 coalesce(o.ship_pincode, ''), coalesce(o.ship_note, ''), coalesce(o.gstin, ''))::text AS ship_to
+                 coalesce(o.ship_pincode, ''), coalesce(o.ship_note, ''), coalesce(o.gstin, ''), o.gift::text, o.gift_note)::text AS ship_to
 FROM commerce.orders o
 WHERE o.customer_id = $1::uuid AND o.idempotency_key = $2
 `

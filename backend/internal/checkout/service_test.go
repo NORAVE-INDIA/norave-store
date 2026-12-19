@@ -68,9 +68,11 @@ func newFake() *fakeStore {
 func (f *fakeStore) Shopper(_ context.Context, h []byte) (Shopper, error) {
 	switch string(h) {
 	case "alice":
-		return Shopper{CustomerID: alice, Email: "a@example.invalid"}, nil
+		return Shopper{CustomerID: alice, Email: "a@example.invalid", Name: "Alice"}, nil
 	case "bob":
-		return Shopper{CustomerID: bob, Email: "b@example.invalid"}, nil
+		return Shopper{CustomerID: bob, Email: "b@example.invalid", Name: "Bob"}, nil
+	case "nameless":
+		return Shopper{CustomerID: bob, Email: "n@example.invalid", Name: " - "}, nil
 	}
 	return Shopper{}, ErrSignedOut
 }
@@ -101,7 +103,7 @@ func (f *fakeStore) OrderByKey(_ context.Context, _ string, key string) (OrderRe
 }
 func (f *fakeStore) CreateOrder(_ context.Context, o NewOrder) (OrderRef, error) {
 	ref := OrderRef{ID: orderID, Number: "NRV-1001", Status: "pending_payment", Total: o.Plan.TotalPaise,
-		HoldUntil: o.HoldUntil, Engine: o.Engine.Name, Mode: o.Engine.Mode, ShipTo: shipToKey(o.Address)}
+		HoldUntil: o.HoldUntil, Engine: o.Engine.Name, Mode: o.Engine.Mode, ShipTo: shipToKey(o.Address, o.Gift, o.GiftNote)}
 	f.orders[o.Key] = ref
 	return ref, nil
 }
@@ -324,6 +326,31 @@ func TestPay(t *testing.T) {
 			t.Fatalf("the first order must be let go and no new payment opened: cancelled %v, payments %d", f.cancelled, len(f.payments))
 		}
 	})
+	t.Run("the same key for a changed gift starts over and lets the first order go (U7)", func(t *testing.T) {
+		f := newFake()
+		s := newService(f)
+		gift := good
+		gift.Gift, gift.GiftNote = true, "Happy birthday, Riya."
+		if _, err := s.Pay(ctx, "alice", gift); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Pay(ctx, "alice", gift); err != nil || len(f.cancelled) != 0 {
+			t.Fatalf("the same gift again must find the same order: %v, cancelled %v", err, f.cancelled)
+		}
+		changed := gift
+		changed.GiftNote = "Happy anniversary."
+		if _, err := s.Pay(ctx, "alice", changed); !errors.Is(err, ErrStartOver) || len(f.cancelled) != 1 {
+			t.Fatalf("a changed note must start over: %v, cancelled %v", err, f.cancelled)
+		}
+	})
+	t.Run("a gift note longer than the card is refused before any order", func(t *testing.T) {
+		f := newFake()
+		r := good
+		r.Gift, r.GiftNote = true, strings.Repeat("a", 201)
+		if _, err := newService(f).Pay(ctx, "alice", r); !errors.Is(err, ErrGiftNote) || len(f.orders) != 0 {
+			t.Fatalf("%v, orders %d", err, len(f.orders))
+		}
+	})
 	t.Run("simulator order, then a double tap finds it", func(t *testing.T) {
 		f := newFake()
 		s := newService(f)
@@ -347,6 +374,17 @@ func TestPay(t *testing.T) {
 			t.Fatalf("after a failed try a new payment opens: %+v %v", retry, err)
 		}
 	})
+}
+
+// Checkout carries the account's name, so the first address starts with the name just given in the welcome (U1).
+func TestStartCarriesTheName(t *testing.T) {
+	sum, err := newService(newFake()).Start(context.Background(), "alice", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Name != "Alice" || sum.Email != "a@example.invalid" {
+		t.Fatalf("name %q email %q", sum.Name, sum.Email)
+	}
 }
 
 // The Funnel's checkout steps (S9a-4c): checkout_open on each read, pay_start once, when Pay makes the order.
@@ -538,5 +576,78 @@ func TestSweep(t *testing.T) {
 	n, err := newService(f).Sweep(context.Background())
 	if err != nil || n != 2 || len(f.cancelled) != 2 {
 		t.Fatalf("%d %v %v", n, err, f.cancelled)
+	}
+}
+
+// A review shows the writer's name, so an account without one is sent to the welcome first, from either door.
+func TestReviewNeedsName(t *testing.T) {
+	b := &Book{Service: newService(newFake())}
+	w := ReviewWrite{Stars: 5, Body: "Lovely leather, sits well."}
+	if _, err := b.WriteOpenReview(context.Background(), "nameless", "a-belt", w); !errors.Is(err, ErrNameNeeded) {
+		t.Errorf("open review without a name = %v, want ErrNameNeeded", err)
+	}
+	// From the order page: the order is theirs, and the write itself is never reached (it would panic here).
+	b.Records = ownedOrder{}
+	if _, err := b.WriteReview(context.Background(), "nameless", "NRV-1042", "11111111-1111-1111-1111-111111111111", w); !errors.Is(err, ErrNameNeeded) {
+		t.Errorf("order review without a name = %v, want ErrNameNeeded", err)
+	}
+}
+
+// ownedOrder says every order belongs to whoever asks; anything else it is asked panics.
+type ownedOrder struct{ Records }
+
+func (ownedOrder) OrderState(context.Context, string, string) (string, string, error) {
+	return "order-1", "delivered", nil
+}
+
+func TestGiftNote(t *testing.T) {
+	cases := []struct {
+		name string
+		gift bool
+		in   string
+		want string
+		err  error
+	}{
+		{"not a gift keeps no note", false, "Hello", "", nil},
+		{"a gift without a note", true, "", "", nil},
+		{"tidied like review words", true, "  For you,\x00 Riya.\u200b \r\n\r\n\r\nLove, A. ", "For you, Riya.\n\nLove, A.", nil},
+		{"200 letters fit", true, strings.Repeat("é", 200), strings.Repeat("é", 200), nil},
+		{"201 letters do not", true, strings.Repeat("a", 201), "", ErrGiftNote},
+		{"four lines fit", true, "a\nb\nc\nd", "a\nb\nc\nd", nil},
+		{"five lines do not", true, "a\nb\nc\nd\ne", "", ErrGiftNote},
+		// Every language and emoji a shopper might write is kept as written (U7).
+		{"french", true, "Joyeux anniversaire, Élodie ! Ça te va à ravir.", "Joyeux anniversaire, Élodie ! Ça te va à ravir.", nil},
+		{"japanese", true, "お誕生日おめでとう。\nいつまでも元気でね。", "お誕生日おめでとう。\nいつまでも元気でね。", nil},
+		{"punjabi", true, "ਜਨਮਦਿਨ ਮੁਬਾਰਕ ਵੀਰ ਜੀ 🎂", "ਜਨਮਦਿਨ ਮੁਬਾਰਕ ਵੀਰ ਜੀ 🎂", nil},
+		{"arabic", true, "عيد ميلاد سعيد", "عيد ميلاد سعيد", nil},
+		{"emoji, flag and skin tone", true, "🤠🇮🇳👍🏽❤️", "🤠🇮🇳👍🏽❤️", nil},
+		{"joined emoji stay joined", true, "From all of us 👨\u200d👩\u200d👧", "From all of us 👨\u200d👩\u200d👧", nil},
+		{"a joiner inside a word stays", true, "क्\u200dष", "क्\u200dष", nil},
+		{"joiners alone are no note", true, " \u200d\u200c ", "", nil},
+		{"hidden direction and invisible signs go", true, "Love\u202e\u2066 you\u200b\u2060\ufeff", "Love you", nil},
+		{"an accent typed as a second sign joins its letter, so the card prints it in place", true, "Rene\u0301e, c\u0327a", "Renée, ça", nil},
+	}
+	for _, c := range cases {
+		got, err := giftNote(c.gift, c.in)
+		if got != c.want || !errors.Is(err, c.err) {
+			t.Errorf("%s: %q %v, want %q %v", c.name, got, err, c.want, c.err)
+		}
+	}
+}
+
+func TestTrackHidesAGiftsPrices(t *testing.T) {
+	o := OrderPage{OrderLine: OrderLine{Total: 149900, Discount: 100, Code: "RIYA10"}, Subtotal: 150000, Delivery: 0, Gift: true, GiftNote: "For you.",
+		Lines: []OrderPiece{{Name: "Belt", Price: 150000, Total: 150000, Discount: 100}}}
+	o.hidePrivate()
+	if o.Total != 0 || o.Subtotal != 0 || o.Discount != 0 || o.Code != "" || o.Lines[0].Price != 0 || o.Lines[0].Total != 0 || o.Lines[0].Discount != 0 {
+		t.Fatalf("a gift's tracking still shows prices: %+v", o)
+	}
+	if !o.Gift || o.GiftNote != "" || o.Lines[0].Name != "Belt" {
+		t.Fatalf("gift %v, note %q, piece %q", o.Gift, o.GiftNote, o.Lines[0].Name)
+	}
+	plain := OrderPage{OrderLine: OrderLine{Total: 149900}, Lines: []OrderPiece{{Price: 149900}}}
+	plain.hidePrivate()
+	if plain.Total != 149900 || plain.Lines[0].Price != 149900 {
+		t.Fatal("an order that is not a gift keeps its prices on Track your order")
 	}
 }

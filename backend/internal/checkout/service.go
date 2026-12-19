@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/codes"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/payments"
@@ -19,6 +21,7 @@ import (
 type Shopper struct {
 	CustomerID string
 	Email      string
+	Name       string
 }
 
 // Address is a saved delivery address.
@@ -46,6 +49,9 @@ type NewOrder struct {
 	Key        string
 	HoldUntil  time.Time
 	SessionKey string
+	// Gift and GiftNote are the gift choice (U7): no prices in the parcel, the note printed on a card.
+	Gift     bool
+	GiftNote string
 }
 
 // OrderRef names an order. HoldUntil is when its held Ready to ship pieces are let go.
@@ -62,9 +68,31 @@ type OrderRef struct {
 	ShipTo string
 }
 
-// shipToKey is an address as one line, the same way OrderByIdempotencyKey reads an order's copy.
-func shipToKey(a Address) string {
-	return strings.Join([]string{a.FullName, a.Phone, a.Line1, a.Line2, a.Landmark, a.City, a.StateCode, a.Pincode, a.Note, a.GSTIN}, "|")
+// shipToKey is an address and the gift choice as one line, the same way OrderByIdempotencyKey reads an order's copy.
+func shipToKey(a Address, gift bool, note string) string {
+	return strings.Join([]string{a.FullName, a.Phone, a.Line1, a.Line2, a.Landmark, a.City, a.StateCode, a.Pincode, a.Note, a.GSTIN,
+		strconv.FormatBool(gift), note}, "|")
+}
+
+const (
+	// maxGiftNote and maxGiftLines bound a gift note: what fits on the card.
+	maxGiftNote  = 200
+	maxGiftLines = 4
+)
+
+// ErrGiftNote means the gift note is longer than the card holds.
+var ErrGiftNote = errors.New("checkout: gift note too long")
+
+// giftNote is the note as kept: plain text tidied like a review's words, none when the order is not a gift.
+func giftNote(gift bool, note string) (string, error) {
+	if !gift {
+		return "", nil
+	}
+	note = cleanWords(note)
+	if utf8.RuneCountInString(note) > maxGiftNote || strings.Count(note, "\n") >= maxGiftLines {
+		return "", ErrGiftNote
+	}
+	return note, nil
 }
 
 // OpenPayment is a payment still waiting for the shopper.
@@ -282,7 +310,9 @@ type Summary struct {
 	Plan      Plan      `json:"plan"`
 	Addresses []Address `json:"addresses"`
 	Email     string    `json:"email"`
-	States    []State   `json:"states"`
+	// Name is the account's name, so the first address starts with it (U1).
+	Name   string  `json:"name"`
+	States []State `json:"states"`
 	// Test says the payment will not be real money, so the page shows a Test payment mark.
 	Test bool `json:"test"`
 }
@@ -360,7 +390,7 @@ func (s *Service) Start(ctx context.Context, token, visit, code string) (Summary
 		return Summary{}, ErrUnavailable
 	}
 	s.step(ctx, visit, StepCheckoutOpen, "", "")
-	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, States: States(), Test: !e.Live()}, nil
+	return Summary{Plan: plan, Addresses: addrs, Email: sh.Email, Name: sh.Name, States: States(), Test: !e.Live()}, nil
 }
 
 // PayRequest is a tap of Pay.
@@ -374,6 +404,9 @@ type PayRequest struct {
 	Visit string `json:"visit"`
 	// Code is the shopper's redeem code, from the website's server (CodeHeader), never the body.
 	Code string `json:"-"`
+	// Gift marks the order as a gift (U7); GiftNote is printed on its card, up to 200 letters on 4 lines.
+	Gift     bool   `json:"gift"`
+	GiftNote string `json:"gift_note" validate:"max=1000"`
 }
 
 // Window is what the page needs to open the payment window.
@@ -398,6 +431,10 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	if !keyRe.MatchString(req.Key) || !uuidRe.MatchString(req.AddressID) || req.Total <= 0 {
 		return Window{}, ErrBadRequest
 	}
+	note, err := giftNote(req.Gift, req.GiftNote)
+	if err != nil {
+		return Window{}, err
+	}
 	sh, hash, err := s.shopper(ctx, token)
 	if err != nil {
 		return Window{}, err
@@ -420,9 +457,9 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 	if prior, ok, err := s.Store.OrderByKey(ctx, sh.CustomerID, req.Key); err != nil {
 		return Window{}, err
 	} else if ok {
-		if prior.Status == "pending_payment" && (prior.Total != req.Total || prior.ShipTo != shipToKey(*addr)) {
-			// The same Pay key for another address or another total: never pay the first order for the new choice.
-			if _, err := s.Store.CancelUnpaid(ctx, prior.ID, "The shopper changed the address or the bag"); err != nil {
+		if prior.Status == "pending_payment" && (prior.Total != req.Total || prior.ShipTo != shipToKey(*addr, req.Gift, note)) {
+			// The same Pay key for another address, gift choice or total: never pay the first order for the new choice.
+			if _, err := s.Store.CancelUnpaid(ctx, prior.ID, "The shopper changed the address, the gift or the bag"); err != nil {
 				slog.WarnContext(ctx, "Could not let a changed checkout go", "order", prior.Number, "error", err)
 			}
 			return Window{}, ErrStartOver
@@ -460,6 +497,7 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		Shopper: sh, Address: *addr, Plan: plan, Engine: engine, Key: req.Key,
 		// Holds are counted per shopper, so one account can never hold more than 20 sizes at once.
 		HoldUntil: s.now().Add(HoldFor), SessionKey: "shopper:" + sh.CustomerID,
+		Gift: req.Gift, GiftNote: note,
 	})
 	if errors.Is(err, errDuplicateKey) {
 		// The other tap made the order a moment ago: answer with it.
@@ -483,7 +521,8 @@ func (s *Service) Pay(ctx context.Context, token string, req PayRequest) (Window
 		return Window{}, ErrUnavailable
 	}
 	s.step(ctx, req.Visit, StepPayStart, order.Number, plan.Code)
-	slog.InfoContext(ctx, "Order placed, waiting for payment", "order", order.Number, "amount_paise", order.Total, "engine", engine.Name, "mode", engine.Mode)
+	// The note is never logged: it is personal.
+	slog.InfoContext(ctx, "Order placed, waiting for payment", "order", order.Number, "amount_paise", order.Total, "engine", engine.Name, "mode", engine.Mode, "gift", req.Gift)
 	w.OrderNumber, w.Engine, w.Test, w.ProviderOrderID, w.AmountPaise = order.Number, engine.Name, !engine.Live(), provider, order.Total
 	if engine.Razorpay != nil {
 		w.KeyID = engine.Razorpay.KeyID

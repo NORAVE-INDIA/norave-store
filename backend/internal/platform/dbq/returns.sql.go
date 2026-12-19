@@ -269,10 +269,10 @@ func (q *Queries) InsertExchangeLine(ctx context.Context, arg InsertExchangeLine
 const insertExchangeOrder = `-- name: InsertExchangeOrder :one
 INSERT INTO commerce.orders (id, customer_id, email, subtotal_paise, shipping_paise, discount_paise, total_paise,
     ship_name, ship_phone, ship_line1, ship_line2, ship_landmark, ship_city, ship_state_code, ship_pincode, ship_note,
-    gstin, is_test)
+    gstin, is_test, gift)
 SELECT $1::uuid, o.customer_id, o.email, $2::bigint, 0, $2::bigint, 0,
        o.ship_name, o.ship_phone, o.ship_line1, o.ship_line2, o.ship_landmark, o.ship_city, o.ship_state_code, o.ship_pincode, o.ship_note,
-       o.gstin, o.is_test
+       o.gstin, o.is_test, o.gift
 FROM commerce.orders o WHERE o.id = $3::uuid
 RETURNING number
 `
@@ -284,7 +284,8 @@ type InsertExchangeOrderParams struct {
 }
 
 // The exchange order (5b5), under the id its sizes are held for: the first order's shopper and address, nothing to pay
-// (the returned piece paid for it), so its saving is the whole of its pieces.
+// (the returned piece paid for it), so its saving is the whole of its pieces. A gift's exchange goes to the same person,
+// so it is a gift too (U7): no prices in its box. The note stays with the first order, whose card already went.
 func (q *Queries) InsertExchangeOrder(ctx context.Context, arg InsertExchangeOrderParams) (string, error) {
 	row := q.db.QueryRow(ctx, insertExchangeOrder, arg.ID, arg.SubtotalPaise, arg.FirstOrderID)
 	var number string

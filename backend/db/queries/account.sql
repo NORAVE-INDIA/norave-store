@@ -144,3 +144,40 @@ DELETE FROM commerce.saved_pieces WHERE customer_id = sqlc.arg(customer_id)::uui
 -- name: LiveProductIDBySlug :one
 -- A live product's id by its web address; only a live piece can be saved.
 SELECT id FROM catalog_public.products_v1 WHERE slug = sqlc.arg(slug);
+
+-- Onboarding (O1 to O3, migration 00055): the shopper's profile beyond the name, every part optional.
+
+-- name: ShopperName :one
+-- The person's name, the one thing the welcome asks for before anything else works.
+SELECT coalesce(c.full_name, '')::text AS full_name
+FROM commerce.customers c WHERE c.id = sqlc.arg(id)::uuid AND c.anonymised_at IS NULL;
+
+-- name: ShopperProfile :one
+SELECT p.birth_day, p.birth_month, p.age_range, p.gender, p.picture, (p.photo IS NOT NULL)::boolean AS has_photo
+FROM commerce.customer_profiles p WHERE p.customer_id = sqlc.arg(customer_id)::uuid;
+
+-- name: SaveShopperAbout :exec
+-- The About you step: the birthday (day and month), age range and gender, each empty when not given.
+INSERT INTO commerce.customer_profiles (customer_id, birth_day, birth_month, age_range, gender)
+VALUES (sqlc.arg(customer_id)::uuid, sqlc.narg(birth_day)::smallint, sqlc.narg(birth_month)::smallint,
+        sqlc.narg(age_range)::text, sqlc.narg(gender)::text)
+ON CONFLICT (customer_id) DO UPDATE
+SET birth_day = EXCLUDED.birth_day, birth_month = EXCLUDED.birth_month, age_range = EXCLUDED.age_range,
+    gender = EXCLUDED.gender, updated_at = now();
+
+-- name: SaveShopperPicture :exec
+-- A NORAVÉ picture, the initial, or back to Google's photo (NULL). Their own photo is forgotten then: only the
+-- chosen picture is kept.
+INSERT INTO commerce.customer_profiles (customer_id, picture)
+VALUES (sqlc.arg(customer_id)::uuid, sqlc.narg(picture)::text)
+ON CONFLICT (customer_id) DO UPDATE SET picture = EXCLUDED.picture, photo = NULL, updated_at = now();
+
+-- name: SaveShopperPhoto :exec
+-- Their own photo, already saved again from its pixels, chosen at once.
+INSERT INTO commerce.customer_profiles (customer_id, picture, photo)
+VALUES (sqlc.arg(customer_id)::uuid, 'upload', sqlc.arg(photo)::bytea)
+ON CONFLICT (customer_id) DO UPDATE SET picture = 'upload', photo = EXCLUDED.photo, updated_at = now();
+
+-- name: ShopperPhoto :one
+SELECT p.photo::bytea AS photo FROM commerce.customer_profiles p
+WHERE p.customer_id = sqlc.arg(customer_id)::uuid AND p.picture = 'upload' AND p.photo IS NOT NULL;

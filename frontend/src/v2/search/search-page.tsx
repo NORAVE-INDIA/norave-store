@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
 import { LABEL } from "../look";
+import { RecentlyViewed } from "../product/recently-viewed";
 import { ForYou } from "./for-you";
 import { SEARCH_GRID, SEARCH_ROW } from "./layout";
 import { Chips, nothingLine } from "./results";
@@ -41,6 +42,7 @@ export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; 
         {!q ? (
           <>
             <ForYou />
+            <RecentlyViewed id="search-viewed" className="mt-12 md:mt-16" />
             <Picks trending={trending} />
           </>
         ) : null}

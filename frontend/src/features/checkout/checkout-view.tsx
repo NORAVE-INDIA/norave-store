@@ -18,9 +18,12 @@ import { formatPrice } from "@/lib/format/price";
 
 import { AddressForm } from "./address-form";
 import { AddressPicker, NotYou, Step } from "./checkout-parts";
+import { useStepsInHeader } from "./header-steps";
 import { OrderBar, OrderCard, PlanSum } from "./order-card";
+import { cleanGiftNote, giftNoteFits } from "./gift-choice";
+import { PayStep } from "./pay-step";
 import { openRazorpay } from "./pay-window";
-import { minutesAndSeconds, usePayAgain } from "./use-pay-again";
+import { usePayAgain } from "./use-pay-again";
 import { TestWindow } from "./test-window";
 import { useCheckoutSteps } from "./use-checkout-steps";
 import { ButtonIcon } from "@/components/shared/button-icon";
@@ -74,6 +77,9 @@ export function CheckoutView({
     amount: number;
   } | null>(null);
   const [choosing, setChoosing] = useState(false);
+  // This is a gift (U7): the parcel goes without prices and the note is printed on a card.
+  const [gift, setGift] = useState(false);
+  const [giftNote, setGiftNote] = useState("");
   // A code was added or taken away: the order is read again, and Pay waits for the new total.
   const [repricing, reprice] = useTransition();
   const onCode = () => reprice(() => router.refresh());
@@ -81,17 +87,22 @@ export function CheckoutView({
   const key = useRef({ value: "", for: "" });
   // When the address form closes, the focus goes to the chosen address, so it is never lost on the page.
   const backToPicker = useRef(false);
-  // The bar at the foot of a phone grows with the order; the page's foot keeps room for exactly its height.
+  // The bar at the foot of a phone grows with the order; the page's foot keeps room for exactly its height, and
+  // whatever the page brings into view (a field, the note's count) stops above it.
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = bar.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
-    const seen = new ResizeObserver(() => root.style.setProperty("--pay-bar", `${el.offsetHeight}px`));
+    const seen = new ResizeObserver(() => {
+      root.style.setProperty("--pay-bar", `${el.offsetHeight}px`);
+      root.style.scrollPaddingBottom = `${el.offsetHeight}px`;
+    });
     seen.observe(el);
     return () => {
       seen.disconnect();
       root.style.removeProperty("--pay-bar");
+      root.style.removeProperty("scroll-padding-bottom");
     };
   }, []);
   useEffect(() => {
@@ -121,6 +132,9 @@ export function CheckoutView({
         ? "Please choose a delivery address."
         : "";
   const { showYou, showAddress, showPay, stage, go } = useCheckoutSteps({ stepped, wait, busy, say: setProblem });
+  // The new store's steps sit in the header, in sight however far down the shopper is; each a tap away (owner, 19 Dec
+  // 2026). Step buttons, not ARIA tabs: each step is its own place in the browser history, like a page.
+  useStepsInHeader(stepped ? { stage, go, busy } : null);
   // An address form in sight: one step at a time keeps it open, out of sight, while You is looked at.
   const formOpen = editing !== null && (!stepped || stage === "address");
 
@@ -156,13 +170,16 @@ export function CheckoutView({
     }
     setPending(true);
     setProblem("");
-    const choice = `${chosen}|${plan.total_paise}`;
+    // A changed gift choice is a new order too, so the first is never paid with the old choice. The note counts as the
+    // store keeps it, so a stray space never makes another order.
+    const choice = `${chosen}|${plan.total_paise}|${gift}|${gift ? cleanGiftNote(giftNote) : ""}`;
     if (key.current.for !== choice)
       key.current = { value: newKey(), for: choice };
     const res = await sendAccount("POST", "/api/checkout/pay", {
       address_id: chosen,
       key: key.current.value,
       total_paise: plan.total_paise,
+      ...(gift ? { gift: true, gift_note: giftNote } : {}),
     });
     if (!res.ok) {
       setPending(false);
@@ -241,7 +258,7 @@ export function CheckoutView({
     <button
       type="button"
       onClick={() => void pay()}
-      disabled={pending || repricing || editing !== null}
+      disabled={pending || repricing || editing !== null || (gift && !giftNoteFits(giftNote))}
       aria-busy={pending || repricing}
       className={SOLID_BUTTON}
     >
@@ -267,31 +284,7 @@ export function CheckoutView({
               text={words.lede}
               className="max-w-md font-display text-lg leading-relaxed text-pretty italic text-muted-foreground"
             />
-            {stepped ? (
-              // The new store's steps are buttons: one step open under them, any other a tap away (owner, 10 Dec 2026).
-              // Step buttons, not ARIA tabs: each step is its own place in the browser history, like a page.
-              <ol id="checkout-steps" aria-label="Checkout steps" className={`tracking-label flex scroll-mt-32 flex-wrap gap-2 text-xs uppercase ${V2_LABEL}`}>
-                {steps.map((st, i) => {
-                  const now = stage === st.id;
-                  return (
-                    <li key={st.id}>
-                      <button
-                        type="button"
-                        aria-current={now ? "step" : undefined}
-                        disabled={busy && !now}
-                        onClick={() => go(st.id)}
-                        className={`inline-flex min-h-11 items-center rounded-full border px-4 uppercase transition-colors duration-(--duration-base) disabled:opacity-50 ${
-                          now ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:border-foreground"
-                        }`}
-                      >
-                        <span className="mr-2 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                        {st.title}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            ) : (
+            {stepped ? null : (
               <ol className={`tracking-label flex flex-wrap gap-x-7 gap-y-2 text-xs uppercase v2:gap-x-2 ${V2_LABEL}`}>
                 {steps.map((st, i) => {
                   const now = !st.done && (i === 0 || steps[i - 1].done);
@@ -319,7 +312,7 @@ export function CheckoutView({
           ) : null}
           {/* One step at a time: the open step and the order under it fill at least a screen, so a short step never
               leaves the page bare or shortens it and pulls the step buttons up. */}
-          <div className={stepped ? "flex min-h-[calc(100svh-8rem)] flex-col gap-10" : "contents"}>
+          <div id="checkout-step" className={stepped ? "flex min-h-[calc(100svh-8rem)] scroll-mt-40 flex-col gap-10 md:scroll-mt-48" : "contents"}>
             {showYou ? (
               <Step n={1} title="You" tab={stepped} focusable={stepped}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -363,6 +356,7 @@ export function CheckoutView({
                     key={editing}
                     states={summary.states}
                     address={editingAddress}
+                    name={addresses.length === 0 ? summary.name : ""}
                     next="/checkout"
                     saveLabel="Deliver here"
                     onCancel={
@@ -425,73 +419,20 @@ export function CheckoutView({
                   ) : null
                 }
               >
-                  <>
-                    {/* Where it goes, in one line, so the address is looked over once more before paying. */}
-                    {stepped && chosenAddress ? (
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                        <p className="text-sm text-pretty text-muted-foreground">
-                          Delivering to <span className="text-foreground">{chosenAddress.full_name}</span>, {chosenAddress.city} {chosenAddress.pincode}
-                        </p>
-                        <button type="button" className={TEXT_BUTTON} aria-label="Change the address" disabled={busy} onClick={() => go("address")}>
-                          <ButtonIcon label="Change" />
-                          Change
-                        </button>
-                      </div>
-                    ) : null}
-                    {/* The new store shows the total once: on the Pay button, in the order card and, on a phone, in the bar. */}
-                    {stepped ? null : (
-                      <p className="flex items-baseline justify-between text-base text-foreground">
-                        <span>Total</span>
-                        <span className="font-display text-4xl tabular-nums">
-                          {formatPrice(plan.total_paise)}
-                        </span>
-                      </p>
-                    )}
-                    {waitLeft > 0 ? (
-                      <p
-                        role="status"
-                        className={`${NOTE} text-sm text-pretty text-foreground`}
-                      >
-                        You have checkouts still open. You can pay again in{" "}
-                        <span aria-live="off" className="tabular-nums">
-                          {minutesAndSeconds(waitLeft)}
-                        </span>
-                        .
-                      </p>
-                    ) : null}
-                    {problem ? (
-                      <p
-                        role="alert"
-                        className={`${NOTE} text-sm text-pretty text-foreground`}
-                      >
-                        {problem}
-                      </p>
-                    ) : null}
-                    <div className="hidden flex-col gap-3 md:flex">
-                      {payButton}
-                      <p className="text-center text-sm text-muted-foreground">
-                        {words.pay_line}
-                      </p>
-                    </div>
-                    {editing !== null && addresses.length > 0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        Save or cancel the address first.
-                      </p>
-                    ) : null}
-                    <ul className="grid list-none gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-1 xl:grid-cols-3">
-                      {([1, 2, 3] as const).map((n) => (
-                        <li
-                          key={n}
-                          className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground"
-                        >
-                          <p className="mb-1 font-medium text-foreground">
-                            {words[`note${n}_title`]}
-                          </p>
-                          <Markdown text={words[`note${n}_line`]} />
-                        </li>
-                      ))}
-                    </ul>
-                  </>
+                <PayStep
+                  stepped={stepped}
+                  chosenAddress={chosenAddress}
+                  busy={busy}
+                  onChangeAddress={() => go("address")}
+                  total={plan.total_paise}
+                  waitLeft={waitLeft}
+                  problem={problem}
+                  preorder={plan.lines.some((l) => l.preorder)}
+                  payButton={payButton}
+                  saveFirst={editing !== null && addresses.length > 0}
+                  words={words}
+                  gift={{ on: gift, note: giftNote, setOn: setGift, setNote: setGiftNote }}
+                />
               </Step>
             ) : null}
             {/* On a phone the order sits under the open step, with its code box; beside the steps from a tablet up. */}

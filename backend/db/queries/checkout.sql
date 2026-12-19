@@ -3,8 +3,9 @@
 -- functions. The payment row is the lock that keeps one paid step per payment.
 
 -- name: CheckoutShopper :one
--- The signed in shopper and the email their order is sent to. No row when the session is not live.
-SELECT s.customer_id::uuid AS customer_id, c.email::text AS email
+-- The signed in shopper, the email their order is sent to and their name (a review needs one, onboarding O1). No
+-- row when the session is not live.
+SELECT s.customer_id::uuid AS customer_id, c.email::text AS email, coalesce(c.full_name, '')::text AS full_name
 FROM commerce.session_shopper(sqlc.arg(token_hash)::bytea) AS s
 JOIN commerce.customers c ON c.id = s.customer_id;
 
@@ -40,10 +41,11 @@ ORDER BY l.added_at, l.id;
 -- A second tap of the same Pay finds the order the first one made, with when its held stock runs out.
 SELECT o.id, o.number, o.status, o.total_paise, o.hold_expires_at,
        coalesce(o.pay_engine, '')::text AS pay_engine, coalesce(o.pay_mode, '')::text AS pay_mode,
-       -- The address copy as one line, so a second tap for another address is told apart (shipToKey in Go).
+       -- The address copy and the gift choice as one line, so a second tap for another address or another gift choice
+       -- is told apart (shipToKey in Go).
        concat_ws('|', coalesce(o.ship_name, ''), coalesce(o.ship_phone, ''), coalesce(o.ship_line1, ''), coalesce(o.ship_line2, ''),
                  coalesce(o.ship_landmark, ''), coalesce(o.ship_city, ''), coalesce(o.ship_state_code, ''),
-                 coalesce(o.ship_pincode, ''), coalesce(o.ship_note, ''), coalesce(o.gstin, ''))::text AS ship_to
+                 coalesce(o.ship_pincode, ''), coalesce(o.ship_note, ''), coalesce(o.gstin, ''), o.gift::text, o.gift_note)::text AS ship_to
 FROM commerce.orders o
 WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.idempotency_key = sqlc.arg(idempotency_key);
 
@@ -51,14 +53,14 @@ WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.idempotency_key = sqlc.a
 INSERT INTO commerce.orders (
     customer_id, email, subtotal_paise, shipping_paise, discount_paise, total_paise, code_id, code,
     ship_name, ship_phone, ship_line1, ship_line2, ship_landmark, ship_city, ship_state_code, ship_pincode, ship_note,
-    gstin, pay_engine, pay_mode, is_test, idempotency_key, hold_expires_at)
+    gstin, pay_engine, pay_mode, is_test, idempotency_key, hold_expires_at, gift, gift_note)
 VALUES (
     sqlc.arg(customer_id)::uuid, sqlc.arg(email)::text, sqlc.arg(subtotal_paise), 0, sqlc.arg(discount_paise), sqlc.arg(total_paise),
     sqlc.narg(code_id)::uuid, sqlc.narg(code)::text,
     sqlc.arg(ship_name), sqlc.arg(ship_phone), sqlc.arg(ship_line1), sqlc.narg(ship_line2), sqlc.narg(ship_landmark),
     sqlc.arg(ship_city), sqlc.arg(ship_state_code), sqlc.arg(ship_pincode), sqlc.narg(ship_note),
     sqlc.narg(gstin), sqlc.arg(pay_engine), sqlc.arg(pay_mode), sqlc.arg(is_test), sqlc.arg(idempotency_key),
-    sqlc.arg(hold_expires_at))
+    sqlc.arg(hold_expires_at), sqlc.arg(gift)::boolean, sqlc.arg(gift_note)::text)
 RETURNING id, number;
 
 -- name: InsertOrderLine :one

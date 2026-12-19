@@ -114,6 +114,8 @@ export const productSchema = z.object({
   images: z.array(imageSchema),
   // The visible looks this product is tagged in, in runway order. Empty when there are none.
   lookbook: z.array(lookSchema).default([]),
+  // The pieces the team picked to wear with this one (U4), in their order. Empty when none.
+  pairs: z.array(cardSchema).default([]),
   variants: z.array(variantSchema),
   price_paise: z.number().int().nonnegative(),
   mrp_paise: z.number().int().positive().nullable(),
@@ -152,6 +154,16 @@ export async function listProducts(opts: { cursor?: string; limit?: number } = {
   const q = new URLSearchParams({ limit: String(opts.limit ?? PRODUCTS_PAGE) });
   if (opts.cursor) q.set("cursor", opts.cursor);
   return apiGet(`/v1/products?${q}`, productListSchema);
+}
+
+/** The most pieces Recently viewed reads at once (U3), as the API takes them. */
+export const RECENT_MAX = 12;
+
+/** Live pieces by slug as cards, in the order asked, for Recently viewed (U3); a piece gone from the store is left out. */
+export async function productsBySlugs(slugs: string[], headers?: Record<string, string>): Promise<ProductCard[]> {
+  const asked = slugs.filter((s) => SLUG.test(s)).slice(0, RECENT_MAX);
+  if (asked.length === 0) return [];
+  return (await apiGet(`/v1/products?slugs=${asked.join(",")}`, productListSchema, headers)).products;
 }
 
 /** One live product, or null when it does not exist. Throws ApiError on other failures. */

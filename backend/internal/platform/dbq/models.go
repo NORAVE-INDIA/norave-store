@@ -188,6 +188,12 @@ type CatalogPublicProductLooksV1 struct {
 	PieceProductIds []pgtype.UUID `json:"piece_product_ids"`
 }
 
+type CatalogPublicProductPairsV1 struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	PairID    pgtype.UUID `json:"pair_id"`
+	Position  *int32      `json:"position"`
+}
+
 type CatalogPublicProductSeoV1 struct {
 	ID             pgtype.UUID `json:"id"`
 	SeoTitle       *string     `json:"seo_title"`
@@ -406,6 +412,17 @@ type CommerceCustomerPassword struct {
 	SetAt      pgtype.Timestamptz `json:"set_at"`
 }
 
+type CommerceCustomerProfile struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	BirthDay   *int16             `json:"birth_day"`
+	BirthMonth *int16             `json:"birth_month"`
+	AgeRange   *string            `json:"age_range"`
+	Gender     *string            `json:"gender"`
+	Picture    *string            `json:"picture"`
+	Photo      []byte             `json:"photo"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CommerceCustomerSize struct {
 	CustomerID pgtype.UUID        `json:"customer_id"`
 	Kind       string             `json:"kind"`
@@ -522,6 +539,8 @@ type CommerceOrder struct {
 	TrackUrl       *string            `json:"track_url"`
 	CodeID         pgtype.UUID        `json:"code_id"`
 	Code           *string            `json:"code"`
+	Gift           bool               `json:"gift"`
+	GiftNote       string             `json:"gift_note"`
 }
 
 type CommerceOrderEmail struct {
@@ -696,6 +715,7 @@ type CommerceReview struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 	DecidedAt   pgtype.Timestamptz `json:"decided_at"`
 	DecidedBy   string             `json:"decided_by"`
+	Fit         string             `json:"fit"`
 }
 
 type CommerceReviewPhoto struct {

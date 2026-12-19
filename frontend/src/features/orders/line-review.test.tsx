@@ -63,7 +63,59 @@ describe("A review on a piece of the order", () => {
     await userEvent.click(send);
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Thank you. Your review is with our team."));
     expect(fetchMock.mock.calls[0][0]).toBe("/api/orders/NRV-1001/reviews");
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ variant_id: BELT, stars: 4, body: WORDS, photos: [], keep_photos: true });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ variant_id: BELT, stars: 4, body: WORDS, fit: "", photos: [], keep_photos: true });
+  });
+
+  it("asks how a piece with sizes fitted, the arrows choose and a second tap takes it back (U5)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LineReview number="NRV-1001" line={line()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Write a review" }));
+    const fits = await screen.findByRole("radiogroup", { name: "How did it fit?" });
+    const small = screen.getByRole("radio", { name: "Small" });
+    await userEvent.click(small);
+    await userEvent.click(small);
+    expect(small).not.toBeChecked();
+    small.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "True to size" })).toBeChecked();
+    expect(fits).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "5 stars, excellent" }));
+    await userEvent.type(screen.getByLabelText("Your words"), WORDS);
+    await userEvent.click(screen.getByRole("button", { name: "Send review" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toMatchObject({ stars: 5, fit: "true" });
+  });
+
+  it("never asks how a piece without sizes fitted", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LineReview number="NRV-1001" line={line({ size: "" })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Write a review" }));
+    await screen.findByRole("button", { name: "Send review" });
+    expect(screen.queryByRole("radiogroup", { name: "How did it fit?" })).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "5 stars, excellent" }));
+    await userEvent.type(screen.getByLabelText("Your words"), WORDS);
+    await userEvent.click(screen.getByRole("button", { name: "Send review" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).not.toHaveProperty("fit");
+  });
+
+  it("keeps the words when the account has no name yet, and offers to add it", async () => {
+    const refusal = { error: { code: "NAME_NEEDED", message: "Please add your name to your account first." } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(refusal), { status: 403 })));
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, pathname: "/orders/NRV-1001", search: "", assign });
+    render(<LineReview number="NRV-1001" line={line()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Write a review" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "4 stars, very good" }));
+    await userEvent.type(screen.getByLabelText("Your words"), WORDS);
+    await userEvent.click(screen.getByRole("button", { name: "Send review" }));
+    expect(await screen.findByText("Please add your name to your account first.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your words")).toHaveValue(WORDS);
+    expect(assign).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Add your name" }));
+    expect(assign).toHaveBeenCalledWith("/account/welcome?next=%2Forders%2FNRV-1001");
   });
 
   it("shows where a review stands, why it is not shown, and our reply once it shows", () => {

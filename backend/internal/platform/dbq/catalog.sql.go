@@ -209,6 +209,34 @@ func (q *Queries) ListCatalogImages(ctx context.Context, productIds []pgtype.UUI
 	return items, nil
 }
 
+const listCatalogProductIDsBySlugs = `-- name: ListCatalogProductIDsBySlugs :many
+SELECT id
+FROM catalog_public.products_v1
+WHERE slug = ANY($1::text[])
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id)
+`
+
+// Live products by slug, for the pieces a shopper looked at lately (U3); the caller keeps the order asked for.
+func (q *Queries) ListCatalogProductIDsBySlugs(ctx context.Context, slugs []string) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listCatalogProductIDsBySlugs, slugs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCatalogProducts = `-- name: ListCatalogProducts :many
 SELECT id, slug, name, description, coalesce(sell_state, 'notify')::text AS sell_state, updated_at
 FROM catalog_public.products_v1
@@ -450,6 +478,31 @@ func (q *Queries) ListLooksWithProduct(ctx context.Context, productID pgtype.UUI
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductPairs = `-- name: ListProductPairs :many
+SELECT pair_id FROM catalog_public.product_pairs_v1 WHERE product_id = $1::uuid ORDER BY position
+`
+
+// The pieces to wear with a product (U4), in the order the team chose.
+func (q *Queries) ListProductPairs(ctx context.Context, productID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listProductPairs, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var pair_id pgtype.UUID
+		if err := rows.Scan(&pair_id); err != nil {
+			return nil, err
+		}
+		items = append(items, pair_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
