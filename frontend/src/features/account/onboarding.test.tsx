@@ -35,7 +35,7 @@ function store(answers: Record<string, Answer>) {
 const sent = (f: ReturnType<typeof store>, method: string, path: string) =>
   f.mock.calls.filter(([p, i]) => p === path && (i?.method ?? "GET") === method).map(([, i]) => JSON.parse(String(i?.body)) as Record<string, unknown>);
 
-const nameField = () => screen.getByLabelText("Your name");
+const nameField = () => screen.getByLabelText(/^(Your|Full) name$/);
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
@@ -208,6 +208,7 @@ describe("the welcome on the way to checkout (U1)", () => {
     vi.stubGlobal("fetch", f);
     render(<Onboarding me={shopper()} mark="" next="/checkout" checkout />);
     expect(screen.getByRole("heading", { name: "Your name" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Full name")).toBeInTheDocument();
     expect(screen.queryByText(/Step 1 of/)).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByText(/the one thing we need/)).toBeNull();

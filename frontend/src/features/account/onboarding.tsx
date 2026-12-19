@@ -180,7 +180,8 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
                   {checkout ? null : <PicturePicker me={me} mark={mark} name={name} here={here} onSaved={setMe} />}
                   <div className="flex flex-col gap-3">
                     <label htmlFor={nameId} className={FIELD_LABEL}>
-                      Your name
+                      {/* From checkout this name starts the address too, so it asks for the full name. */}
+                      {checkout ? "Full name" : "Your name"}
                     </label>
                     <input
                       id={nameId}
