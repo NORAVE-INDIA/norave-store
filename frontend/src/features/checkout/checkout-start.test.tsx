@@ -55,6 +55,12 @@ describe("the start of checkout above sign in (U1)", () => {
     expect(screen.queryByText(/Your bag/)).toBeNull();
     await waitFor(() => expect(container.querySelector('[data-slot="skeleton"]')).toBeNull());
   });
+
+  it("marks this tab so checkout opens on You once the shopper is signed in", () => {
+    sessionStorage.clear();
+    render(<CheckoutStart />);
+    expect(Number(sessionStorage.getItem("norave.checkout-from-sign-in"))).toBeGreaterThan(0);
+  });
 });
 
 describe("Finish your profile on Order confirmed (U1)", () => {

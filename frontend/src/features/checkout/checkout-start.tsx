@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { piecesWord } from "@/features/bag/bag-drawer";
 import { useBag } from "@/features/bag/bag-provider";
@@ -10,6 +10,7 @@ import { formatPrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
 
 import { CHECKOUT_STEPS, CheckoutStepPills } from "./checkout-steps";
+import { markSignInFromCheckout } from "./use-checkout-steps";
 
 const noChange = () => () => {};
 
@@ -22,6 +23,8 @@ const noChange = () => () => {};
  */
 export function CheckoutStart() {
   const read = useBag();
+  // This page is checkout's You step, so checkout opens on You once the shopper is signed in.
+  useEffect(markSignInFromCheckout, []);
   const here = useSyncExternalStore(noChange, () => true, () => false);
   const bag = here ? read.data : undefined;
   const still = useReducedMotion();

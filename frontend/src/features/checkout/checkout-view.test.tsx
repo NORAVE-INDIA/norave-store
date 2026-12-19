@@ -6,6 +6,7 @@ import type { Summary } from "@/lib/api/checkout";
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
 
 import { CheckoutView, newKey } from "./checkout-view";
+import { markSignInFromCheckout } from "./use-checkout-steps";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/account/send", () => ({ goSignInAgain: vi.fn(), goTo: vi.fn(), sendAccount: vi.fn() }));
@@ -140,6 +141,34 @@ describe("CheckoutView one step at a time (the new store)", () => {
     render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
     expect(current()).toContain("Address");
     expect(window.location.hash).toBe("");
+  });
+
+  it("opens on You just after signing in from checkout, once, and Continue goes on to Address (U1)", async () => {
+    history.replaceState(null, "", "/checkout");
+    markSignInFromCheckout();
+    const { unmount } = render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    expect(current()).toContain("You");
+    expect(window.location.hash).toBe("");
+    expect(screen.getByText("asha@example.invalid")).toBeInTheDocument();
+    expect(document.activeElement?.id).toBe("step-1");
+    const entries = history.length;
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]);
+    expect(current()).toContain("Address");
+    // Address is the page itself: going on from You adds nothing to Back.
+    expect(history.length).toBe(entries);
+    unmount();
+    // The mark is spent: the next checkout opens on Address as usual.
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    expect(current()).toContain("Address");
+  });
+
+  it("opens on Address when the sign in from checkout was left long ago (U1)", () => {
+    history.replaceState(null, "", "/checkout");
+    sessionStorage.setItem("norave.checkout-from-sign-in", String(Date.now() - 31 * 60_000));
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    expect(current()).toContain("Address");
+    expect(window.location.hash).toBe("");
+    expect(sessionStorage.getItem("norave.checkout-from-sign-in")).toBeNull();
   });
 
   it("opens Address with the reason when the Pay tab is tapped before an address is chosen", async () => {

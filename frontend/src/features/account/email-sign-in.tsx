@@ -8,7 +8,7 @@ import { duration, ease } from "@/lib/motion";
 
 import { CodeForm, type CodeDone } from "./code-form";
 import { PasswordField, PasswordForm } from "./password-form";
-import { goTo, sendAccount } from "./send";
+import { leaveSignIn, sendAccount } from "./send";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Step = "email" | "password" | "code" | "offer";
@@ -16,10 +16,10 @@ type Step = "email" | "password" | "code" | "offer";
 /** Where a finished sign in goes: a new account sees the welcome first, then the page it came from. */
 function afterSignIn(done: CodeDone) {
   if (done.isNew) {
-    goTo(done.next === "/" ? "/account/welcome" : `/account/welcome?next=${encodeURIComponent(done.next)}`);
+    leaveSignIn(done.next === "/" ? "/account/welcome" : `/account/welcome?next=${encodeURIComponent(done.next)}`);
     return;
   }
-  goTo(done.next);
+  leaveSignIn(done.next);
 }
 
 /**
@@ -68,7 +68,7 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
     setError("");
     const res = await sendAccount("POST", "/api/account/password/sign-in", { email: email.trim(), password, next });
     setPending(false);
-    if (res.ok) return goTo(next);
+    if (res.ok) return leaveSignIn(next);
     setError(res.message);
   };
 

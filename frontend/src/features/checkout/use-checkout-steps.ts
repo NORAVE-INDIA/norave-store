@@ -9,8 +9,34 @@ const HASH: Record<Exclude<CheckoutStage, "address">, string> = { you: "#you", p
 /** A step's own entry; any other address mark (a skip link's) is not one. */
 const isStep = (hash: string) => hash === HASH.you || hash === HASH.pay;
 
+/** Set while sign in or the welcome stands as checkout's You step (U1), so checkout opens on You once signed in. */
+const FROM_SIGN_IN = "norave.checkout-from-sign-in";
+/** A mark older than this is from a sign in left long ago, not the one just done. */
+const FROM_SIGN_IN_MS = 30 * 60_000;
+
+/** Called by the sign in step of checkout: the next checkout in this tab opens on You. */
+export function markSignInFromCheckout() {
+  try {
+    sessionStorage.setItem(FROM_SIGN_IN, String(Date.now()));
+  } catch {
+    // Storage refused: checkout simply opens on Address.
+  }
+}
+
+/** Whether this checkout follows a sign in from checkout, read once: the mark is removed as it is read. */
+function cameFromSignIn(): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(FROM_SIGN_IN));
+    sessionStorage.removeItem(FROM_SIGN_IN);
+    return at > 0 && Date.now() - at < FROM_SIGN_IN_MS;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Checkout one step at a time (the new store), the steps as tabs: You, Address and Pay, opening on Address. You and Pay
+ * Checkout one step at a time (the new store), the steps as tabs: You, Address and Pay, opening on Address (on You
+ * just after signing in from checkout). You and Pay
  * each add an entry to the browser history over Address, so the browser Back, the Address tab and Change all return
  * to Address, and the step that opens takes the focus. `wait` is why Pay cannot open yet (no address chosen, or a form
  * open), empty when it can; `busy` is a payment under way, when nothing moves. `say` shows or clears the checkout's one
@@ -60,6 +86,12 @@ export function useCheckoutSteps({
       setStage(to);
     };
     window.addEventListener("popstate", onBack);
+    // Just signed in from checkout (U1): open on You, the step the sign in stood for. It adds no history entry: the
+    // move here from sign in is still settling and would write over it, and Back from the first step leaves checkout.
+    if (cameFromSignIn()) {
+      moved.current = true;
+      setStage("you"); // eslint-disable-line react-hooks/set-state-in-effect -- the mark is in this tab's storage, read only in the browser
+    }
     // The tabs keep the page's place themselves; the browser's own memory of it would scroll away under the bar
     // at the foot.
     const restore = history.scrollRestoration;
