@@ -7,6 +7,7 @@ import { Markdown } from "@/components/shared/markdown";
 import { NOTE, SOLID_BUTTON, TEXT_BUTTON, V2_LABEL } from "@/components/shared/solid-button";
 import { goSignInAgain, goTo, sendAccount } from "@/features/account/send";
 import { MERGE_FULL_NOTE } from "@/features/bag/bag-provider";
+import { PreorderPromise } from "@/features/products/preorder-promise";
 import {
   type Address,
   doneSchema,
@@ -449,6 +450,8 @@ export function CheckoutView({
                         {problem}
                       </p>
                     ) : null}
+                    {/* The pre-order promise (U6), when the bag holds a piece from a batch. */}
+                    {plan.lines.some((l) => l.preorder) ? <PreorderPromise /> : null}
                     <div className="hidden flex-col gap-3 md:flex">
                       {payButton}
                       <p className="text-center text-sm text-muted-foreground">

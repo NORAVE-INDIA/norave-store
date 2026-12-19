@@ -4,20 +4,23 @@ import { useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import type { SellState, Stock } from "@/lib/api/products";
-import { FRAME_WORDS } from "@/lib/frame-words";
+import { FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
 import { cn } from "@/lib/utils";
 
 import { type NoteWords, pieceNote } from "./stock-label";
 
-const Words = createContext<NoteWords>(FRAME_WORDS);
+/** The words on every piece: its notes, and the pre-order promise under Reserve yours and at Pay (U6). */
+export type PieceWords = NoteWords & Pick<FrameWords, "preorder_promise">;
 
-/** The note words Mission Control published, for every piece on the page (the site frame holds it). */
-export function NoteWordsProvider({ words, children }: { words: NoteWords; children: React.ReactNode }) {
+const Words = createContext<PieceWords>(FRAME_WORDS);
+
+/** The piece words Mission Control published, for every piece on the page (the site frame holds it). */
+export function NoteWordsProvider({ words, children }: { words: PieceWords; children: React.ReactNode }) {
   return <Words value={words}>{children}</Words>;
 }
 
-/** The note words in use: Mission Control's, or the store's own outside the site frame. */
-export function useNoteWords(): NoteWords {
+/** The piece words in use: Mission Control's, or the store's own outside the site frame. */
+export function useNoteWords(): PieceWords {
   return useContext(Words);
 }
 

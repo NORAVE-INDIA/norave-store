@@ -16,6 +16,7 @@ import { BatchBlock, batchPause } from "./batch-block";
 import { SizeGuideSheet } from "./size-guide-sheet";
 import { hasChoice, SizePicker } from "./size-picker";
 import { PieceNote, useNoteWords } from "./piece-note";
+import { PreorderPromise } from "./preorder-promise";
 import { stockLabel } from "./stock-label";
 import { useLiveBatch } from "./use-live-batch";
 import { addressWith, startVariant } from "./variant-address";
@@ -216,7 +217,10 @@ function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
     return (
       <div className="flex flex-col gap-6">
         <BatchBlock batch={batch} />
-        <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+        <div className="flex flex-col gap-3">
+          <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+          <PreorderPromise />
+        </div>
       </div>
     );
   }
