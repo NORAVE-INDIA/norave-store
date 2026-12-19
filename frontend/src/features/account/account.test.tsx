@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_MARK } from "@/lib/api/account";
 
 import { AccountButton, signInHref } from "./account-button";
+import { pictureChanged } from "./avatar";
 import { DeleteAccount, sameEmail } from "./delete-account";
 import { DetailsForm } from "./details-form";
 import { type DeviceLine, DevicesList } from "./devices-list";
@@ -35,64 +36,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("welcome", () => {
-  it("goes straight on when nothing was changed, without saving", async () => {
-    const fetchMock = answer(200, {});
-    vi.stubGlobal("fetch", fetchMock);
-    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "welcome", next: "/products/ranch-hat" }} />);
-    expect(screen.getByRole("checkbox", { name: /Email me when a new batch opens/ })).not.toBeChecked();
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(replace).toHaveBeenCalledWith("/products/ranch-hat");
-  });
-
-  it("saves only what changed, then goes back to the page the shopper came from", async () => {
-    const fetchMock = answer(200, {});
-    vi.stubGlobal("fetch", fetchMock);
-    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "welcome", next: "/collections/hats" }} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: /Email me when a new batch opens/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/collections/hats"));
-    // The yes goes with where it was made and the words beside the box, for the choice record.
-    expect(call(fetchMock)).toEqual({
-      path: "/api/account",
-      method: "PATCH",
-      body: {
-        batch_emails: true,
-        place: "welcome",
-        words: "Email me when a new batch opens. Only about new batches, never anything else. You can turn it off in your account at any time.",
-      },
-    });
-  });
-
-  it("lets an account made by email code go on without a name", async () => {
-    const fetchMock = answer(200, {});
-    vi.stubGlobal("fetch", fetchMock);
-    render(<DetailsForm name="" batchEmails={false} mode={{ kind: "welcome", next: "/" }} />);
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(replace).toHaveBeenCalledWith("/");
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("offers Skip for now when saving failed", async () => {
-    vi.stubGlobal("fetch", answer(503, { error: { code: "UNAVAILABLE", message: "Your account could not be reached just now. Please try again." } }));
-    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "welcome", next: "/" }} />);
-    await userEvent.clear(screen.getByLabelText("Your name"));
-    await userEvent.type(screen.getByLabelText("Your name"), "Simran D");
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("could not be reached");
-    await userEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    expect(replace).toHaveBeenCalledWith("/");
-  });
-});
-
 describe("your details on the account page", () => {
   const openName = () => userEvent.click(screen.getByRole("button", { name: "Edit your name" }));
 
   it("shows the name as text with Edit, and closes without saving when nothing changed", async () => {
     const fetchMock = answer(200, {});
     vi.stubGlobal("fetch", fetchMock);
-    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    render(<DetailsForm name="Simran" />);
     expect(screen.getByText("Simran")).toBeInTheDocument();
     expect(screen.queryByLabelText("Your name")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
@@ -105,7 +55,7 @@ describe("your details on the account page", () => {
   });
 
   it("puts the old name back on Cancel and on Esc", async () => {
-    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    render(<DetailsForm name="Simran" />);
     await openName();
     await userEvent.type(screen.getByLabelText("Your name"), " K");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -117,7 +67,7 @@ describe("your details on the account page", () => {
   });
 
   it("offers Add when the account has no name yet", async () => {
-    render(<DetailsForm name="" batchEmails mode={{ kind: "account" }} />);
+    render(<DetailsForm name="" />);
     expect(screen.getByText("No name yet")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add your name" }));
     expect(screen.getByLabelText("Your name")).toHaveFocus();
@@ -126,7 +76,7 @@ describe("your details on the account page", () => {
   it("refuses an empty name before asking the store", async () => {
     const fetchMock = answer(200, {});
     vi.stubGlobal("fetch", fetchMock);
-    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    render(<DetailsForm name="Simran" />);
     await openName();
     await userEvent.clear(screen.getByLabelText("Your name"));
     await userEvent.type(screen.getByLabelText("Your name"), "   ");
@@ -139,7 +89,7 @@ describe("your details on the account page", () => {
   it("saves the tidied name, closes the field and says so", async () => {
     const fetchMock = answer(200, {});
     vi.stubGlobal("fetch", fetchMock);
-    render(<DetailsForm name="Simran" batchEmails mode={{ kind: "account" }} />);
+    render(<DetailsForm name="Simran" />);
     await openName();
     await userEvent.clear(screen.getByLabelText("Your name"));
     await userEvent.type(screen.getByLabelText("Your name"), "  Simran   Dhindsa ");
@@ -152,9 +102,7 @@ describe("your details on the account page", () => {
 
   it("sends the shopper to sign in again when the session has ended", async () => {
     vi.stubGlobal("fetch", answer(401, { error: { code: "SIGNED_OUT", message: "You are signed out." } }));
-    render(<DetailsForm name="Simran" batchEmails={false} mode={{ kind: "account" }} />);
-    // On the account page the batch box lives in Message choices, not here.
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    render(<DetailsForm name="Simran" />);
     await openName();
     await userEvent.type(screen.getByLabelText("Your name"), " K");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -299,6 +247,15 @@ describe("account in the header", () => {
     document.cookie = `${ACCOUNT_MARK}=xyz789; path=/`;
     const next = render(<AccountButton signInOn />);
     expect(next.container.querySelector("img")).toHaveAttribute("src", "/api/account/photo?s=xyz789");
+  });
+
+  it("asks for the photo again once a new picture is chosen, after none was found", async () => {
+    document.cookie = `${ACCOUNT_MARK}=pic123; path=/`;
+    const { container } = render(<AccountButton signInOn />);
+    fireEvent.error(container.querySelector("img")!);
+    await waitFor(() => expect(container.querySelector("img")).toBeNull());
+    act(() => pictureChanged());
+    await waitFor(() => expect(container.querySelector("img")?.getAttribute("src")).toMatch(/^\/api\/account\/photo\?s=pic123&v=\d+$/));
   });
 
   it("never comes back to the sign in routes", () => {

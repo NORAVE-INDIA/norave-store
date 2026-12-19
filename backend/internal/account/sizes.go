@@ -28,7 +28,7 @@ type Sizes struct {
 
 // Sizes answers the signed in shopper's sizes and the choices.
 func (s *Service) Sizes(ctx context.Context, token string) (Sizes, error) {
-	ses, err := s.session(ctx, token)
+	ses, err := s.named(ctx, token)
 	if err != nil {
 		return Sizes{}, err
 	}
@@ -50,7 +50,7 @@ func (s *Service) SaveSize(ctx context.Context, token, kind, size string) (Sizes
 	if !knownKind(kind) || len(size) > 40 {
 		return Sizes{}, ErrBadRequest
 	}
-	ses, err := s.session(ctx, token)
+	ses, err := s.named(ctx, token)
 	if err != nil {
 		return Sizes{}, err
 	}

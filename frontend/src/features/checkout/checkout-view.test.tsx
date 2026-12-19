@@ -30,6 +30,7 @@ const summary: Summary = {
     },
   ],
   email: "asha@example.invalid",
+  name: "Asha Rao",
   states: [{ code: "MH", name: "Maharashtra" }],
   test: false,
 };
@@ -44,6 +45,15 @@ const scrolled = vi.fn();
 Element.prototype.scrollIntoView = scrolled;
 
 describe("CheckoutView one step at a time (the new store)", () => {
+  it("starts the first address with the account's name, and opens on the saved ones when there are some (U1)", () => {
+    history.replaceState(null, "", "/checkout");
+    const { unmount } = render(<CheckoutView summary={{ ...summary, addresses: [] }} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    expect(screen.getByLabelText("Full name")).toHaveValue("Asha Rao");
+    unmount();
+    render(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} stepped />);
+    expect(screen.queryByLabelText("Full name")).toBeNull();
+  });
+
   it("opens on Address, then Continue opens Pay with the address in one line, and Change or Back returns", async () => {
     history.replaceState(null, "", "/checkout");
     scrolled.mockClear();

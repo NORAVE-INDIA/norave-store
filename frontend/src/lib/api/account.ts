@@ -39,7 +39,31 @@ export const shopperSchema = z.object({
   photo: z.string().default(""),
   has_password: z.boolean().default(false),
   can_set_password: z.boolean().default(false),
+  // Onboarding (O1): no name yet, so the welcome comes first; and what the shopper told us beyond the name.
+  needs_name: z.boolean().default(false),
+  profile: z
+    .object({
+      birth_day: z.number().int().default(0),
+      birth_month: z.number().int().default(0),
+      age_range: z.string().default(""),
+      gender: z.string().default(""),
+      picture: z.string().default(""),
+    })
+    .default({ birth_day: 0, birth_month: 0, age_range: "", gender: "", picture: "" }),
 });
+
+/** The longest name the store keeps, the same as the store API. */
+export const NAME_MAX = 80;
+
+/** A name as the store keeps it: spaces joined. */
+export function tidyName(name: string): string {
+  return name.trim().replace(/\s+/g, " ");
+}
+
+/** A name holds at least one letter, as the store API asks, so a dot or a dash is never a name. */
+export function nameOk(name: string): boolean {
+  return /\p{L}/u.test(name);
+}
 
 /** Which ways in are open: Google (its keys are saved) and email codes (a way to send email is set up). */
 export const signInWaysSchema = z.object({ enabled: z.boolean(), google: z.boolean().default(false), email: z.boolean().default(false) });

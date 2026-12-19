@@ -68,9 +68,11 @@ func newFake() *fakeStore {
 func (f *fakeStore) Shopper(_ context.Context, h []byte) (Shopper, error) {
 	switch string(h) {
 	case "alice":
-		return Shopper{CustomerID: alice, Email: "a@example.invalid"}, nil
+		return Shopper{CustomerID: alice, Email: "a@example.invalid", Name: "Alice"}, nil
 	case "bob":
-		return Shopper{CustomerID: bob, Email: "b@example.invalid"}, nil
+		return Shopper{CustomerID: bob, Email: "b@example.invalid", Name: "Bob"}, nil
+	case "nameless":
+		return Shopper{CustomerID: bob, Email: "n@example.invalid", Name: " - "}, nil
 	}
 	return Shopper{}, ErrSignedOut
 }
@@ -349,6 +351,17 @@ func TestPay(t *testing.T) {
 	})
 }
 
+// Checkout carries the account's name, so the first address starts with the name just given in the welcome (U1).
+func TestStartCarriesTheName(t *testing.T) {
+	sum, err := newService(newFake()).Start(context.Background(), "alice", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Name != "Alice" || sum.Email != "a@example.invalid" {
+		t.Fatalf("name %q email %q", sum.Name, sum.Email)
+	}
+}
+
 // The Funnel's checkout steps (S9a-4c): checkout_open on each read, pay_start once, when Pay makes the order.
 func TestCheckoutSteps(t *testing.T) {
 	ctx := context.Background()
@@ -539,4 +552,25 @@ func TestSweep(t *testing.T) {
 	if err != nil || n != 2 || len(f.cancelled) != 2 {
 		t.Fatalf("%d %v %v", n, err, f.cancelled)
 	}
+}
+
+// A review shows the writer's name, so an account without one is sent to the welcome first, from either door.
+func TestReviewNeedsName(t *testing.T) {
+	b := &Book{Service: newService(newFake())}
+	w := ReviewWrite{Stars: 5, Body: "Lovely leather, sits well."}
+	if _, err := b.WriteOpenReview(context.Background(), "nameless", "a-belt", w); !errors.Is(err, ErrNameNeeded) {
+		t.Errorf("open review without a name = %v, want ErrNameNeeded", err)
+	}
+	// From the order page: the order is theirs, and the write itself is never reached (it would panic here).
+	b.Records = ownedOrder{}
+	if _, err := b.WriteReview(context.Background(), "nameless", "NRV-1042", "11111111-1111-1111-1111-111111111111", w); !errors.Is(err, ErrNameNeeded) {
+		t.Errorf("order review without a name = %v, want ErrNameNeeded", err)
+	}
+}
+
+// ownedOrder says every order belongs to whoever asks; anything else it is asked panics.
+type ownedOrder struct{ Records }
+
+func (ownedOrder) OrderState(context.Context, string, string) (string, string, error) {
+	return "order-1", "delivered", nil
 }

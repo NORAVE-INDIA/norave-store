@@ -1,10 +1,10 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ACCOUNT_WORDS } from "@/lib/account-words";
-import { readProblem, SIGN_IN_PROBLEMS, type SignInProblem, type SignInWays, safeNext } from "@/lib/api/account";
+import { ACCOUNT_MARK, MARK, readProblem, SIGN_IN_PROBLEMS, type SignInProblem, type SignInWays, safeNext } from "@/lib/api/account";
 import { type AccountLoad, loadAccount, loadSignInWays } from "@/lib/api/account-load";
 import { type InAppBrowser, inAppBrowser } from "@/lib/in-app-browser";
 
@@ -30,6 +30,12 @@ export type SignInView = {
   app: InAppBrowser | null;
 };
 
+/** Pages that open only signed in: your account, checkout and one order. */
+const SIGNED_IN_ONLY = /^\/(?:account|checkout|orders)(?:\/|\?|$)/;
+
+/** Whether sign in or the welcome is on the way to checkout (U1), so it shows as checkout's first step. */
+export const isCheckoutNext = (next: string) => /^\/checkout(?:\/|\?|#|$)/.test(next);
+
 /**
  * Reads where to go next and the session, and sends a signed in shopper on before anything shows; a session that
  * ended is forgotten first, so the header stops showing the account.
@@ -46,7 +52,8 @@ export async function loadSignIn(searchParams: Params): Promise<SignInView> {
   const [ways, app] = await Promise.all([loadSignInWays(), headers().then((h) => inAppBrowser(h.get("user-agent") ?? ""))]);
   return {
     next,
-    back: /^\/account(\/|\?|$)/.test(next) ? "/" : next,
+    // Keep shopping never leads to a page that needs a sign in, which would only send the shopper straight back here.
+    back: SIGNED_IN_ONLY.test(next) ? "/" : next,
     problem,
     // While sign in is closed, that is the only thing worth saying; an earlier problem no longer matters.
     shown: ways.enabled ? problem : "off",
@@ -105,7 +112,7 @@ export function SignInWaysBlock({ view }: { view: SignInView }) {
 }
 
 /** The welcome's next page and the account, after the same checks for today's store and the new one. */
-export async function loadWelcome(searchParams: Params): Promise<{ next: string; me: Extract<AccountLoad, { state: "ready" }>["me"] }> {
+export async function loadWelcome(searchParams: Params): Promise<{ next: string; mark: string; me: Extract<AccountLoad, { state: "ready" }>["me"] }> {
   const raw = safeNext(one((await searchParams).next));
   // Never back into the welcome itself.
   const next = raw.startsWith("/account/welcome") ? "/" : raw;
@@ -115,5 +122,6 @@ export async function loadWelcome(searchParams: Params): Promise<{ next: string;
   if (account.state === "signed_out") redirect(`/auth/ended?next=${encodeURIComponent(here)}`);
   // When the store cannot answer, the welcome is skipped: the account page has the same choices.
   if (account.state === "unavailable") redirect(next);
-  return { next, me: account.me };
+  const mark = (await cookies()).get(ACCOUNT_MARK)?.value ?? "";
+  return { next, mark: MARK.test(mark) ? mark : "", me: account.me };
 }

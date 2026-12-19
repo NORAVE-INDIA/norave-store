@@ -41,7 +41,7 @@ export async function smallerPhoto(file: File, limit = PHOTO_LIMIT): Promise<{ d
   }
 }
 
-async function asBase64(blob: Blob): Promise<string> {
+export async function asBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

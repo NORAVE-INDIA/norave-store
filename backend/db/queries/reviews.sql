@@ -126,14 +126,18 @@ WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
 -- name: ProductReviews :many
 -- One page of the piece's reviews, newest first, after the cursor (none for the first page): the words, the size
 -- bought, the photos when the team showed them, and NORAVÉ's reply; who wrote it by their name (the page shows the
--- first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo.
+-- first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo: their own, or
+-- Google's when they chose no picture (onboarding, 00055). A NORAVÉ picture comes as its name; the initial is no photo.
 SELECT r.id, r.stars, r.body, r.reply, r.written_at, coalesce(ol.size, '')::text AS size, coalesce(c.full_name, '')::text AS full_name,
-       (coalesce(c.photo_url, '') <> '')::boolean AS has_photo, (r.order_line_id IS NOT NULL)::boolean AS verified,
+       (pr.picture = 'upload' OR (pr.picture IS NULL AND coalesce(c.photo_url, '') <> ''))::boolean AS has_photo,
+       (CASE WHEN pr.picture LIKE 'set:%' THEN pr.picture ELSE '' END)::text AS picture,
+       (r.order_line_id IS NOT NULL)::boolean AS verified,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos
 FROM commerce.reviews r
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 LEFT JOIN commerce.order_lines ol ON ol.id = r.order_line_id
 JOIN commerce.customers c ON c.id = r.customer_id
+LEFT JOIN commerce.customer_profiles pr ON pr.customer_id = r.customer_id
 WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
   AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)))
   AND (sqlc.narg(after_at)::timestamptz IS NULL OR (r.written_at, r.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -150,10 +154,13 @@ WHERE p.review_id = sqlc.arg(review_id)::uuid AND p.position = sqlc.arg(position
   AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)));
 
 -- name: PublicReviewAuthorPhoto :one
--- The photo address of who wrote a review the product page shows, for its small picture; nothing for any other.
-SELECT coalesce(c.photo_url, '')::text
+-- The photo of who wrote a review the product page shows, for its small picture; nothing for any other: their own
+-- photo when they chose it, else Google's address when they chose no picture.
+SELECT (CASE WHEN pr.picture IS NULL THEN coalesce(c.photo_url, '') ELSE '' END)::text AS photo_url,
+       (CASE WHEN pr.picture = 'upload' THEN pr.photo END)::bytea AS photo
 FROM commerce.reviews r
 JOIN commerce.customers c ON c.id = r.customer_id
+LEFT JOIN commerce.customer_profiles pr ON pr.customer_id = r.customer_id
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.id = sqlc.arg(review_id)::uuid AND r.state = 'shown'
   AND (r.order_id IS NULL OR (o.status = 'delivered' AND NOT commerce.line_went_back(r.order_line_id)));

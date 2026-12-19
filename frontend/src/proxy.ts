@@ -1,11 +1,13 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { COOKIE, TEAM_LABEL, TEAM_SIG } from "@/lib/analytics/ids";
+import { ACCOUNT_COOKIE } from "@/lib/api/account";
 import { cleanCode, keepCode, markArrival } from "@/lib/api/code";
 import { env } from "@/lib/env";
 import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders, V2_MARK_HEADER, v2Mark } from "@/lib/origin-lock";
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
 import { findRedirect, safeTarget, type Redirect } from "@/lib/seo/redirects";
+import { nameFree, nameNeeded, welcomeFor } from "@/lib/name-gate";
 import { type Design, localDesign } from "@/lib/store-design";
 import { storeUrl } from "@/lib/store-url";
 
@@ -143,6 +145,9 @@ const SIGN_IN_PATHS = /^\/auth\//;
  * Missing pages: a product that does not exist, or a contact page with nothing
  * published, answers a real 404 instead of a 200 (see lib/seo/missing-page.ts).
  *
+ * Name first (onboarding O1): a signed in account with no name is sent to the welcome from every page but the few
+ * it needs (lib/name-gate.ts).
+ *
  * Store design (Phase 19a): when Mission Control's switch shows the new store, to everyone or to team devices, a
  * page is served from app/(v2)/v2 under its own address. /v2 itself is page not found, so search engines and
  * shoppers never reach the new screens early.
@@ -202,6 +207,14 @@ export async function proxy(request: NextRequest) {
   const shopper = isPrefetch(request.headers) ? {} : shopperHeaders(request.headers);
   const path = request.nextUrl.pathname;
   if (!read) return NextResponse.next();
+  // Onboarding (O1): a signed in account without a name opens only the welcome until it has one. Prefetches too, so a
+  // link the browser loaded ahead cannot carry the person past it.
+  const token = request.cookies.get(ACCOUNT_COOKIE)?.value ?? "";
+  if (token && !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && !nameFree(path) && (await nameNeeded(token, (p, h) => askApi(p, { ...shopper, ...h })))) {
+    const res = NextResponse.redirect(storeUrl(welcomeFor(path + request.nextUrl.search), request), 307);
+    res.headers.set("cache-control", "no-store");
+    return res;
+  }
   const sees = async () => !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && (await showsV2(request, shopper));
   // A missing page answers the real 404 page, in the new store's frame for a visitor who sees the new store.
   if (await isMissingPage(path, (p) => askApi(p, shopper))) return serve(request, new URL(MISSING_PATH, request.url), await sees());

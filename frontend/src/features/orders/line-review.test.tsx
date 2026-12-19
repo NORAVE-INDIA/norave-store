@@ -66,6 +66,23 @@ describe("A review on a piece of the order", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ variant_id: BELT, stars: 4, body: WORDS, photos: [], keep_photos: true });
   });
 
+  it("keeps the words when the account has no name yet, and offers to add it", async () => {
+    const refusal = { error: { code: "NAME_NEEDED", message: "Please add your name to your account first." } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(refusal), { status: 403 })));
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, pathname: "/orders/NRV-1001", search: "", assign });
+    render(<LineReview number="NRV-1001" line={line()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Write a review" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "4 stars, very good" }));
+    await userEvent.type(screen.getByLabelText("Your words"), WORDS);
+    await userEvent.click(screen.getByRole("button", { name: "Send review" }));
+    expect(await screen.findByText("Please add your name to your account first.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your words")).toHaveValue(WORDS);
+    expect(assign).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Add your name" }));
+    expect(assign).toHaveBeenCalledWith("/account/welcome?next=%2Forders%2FNRV-1001");
+  });
+
   it("shows where a review stands, why it is not shown, and our reply once it shows", () => {
     const at = "2026-12-06T10:00:00Z";
     const { rerender } = render(<LineReview number="NRV-1001" line={line({ review: { stars: 3, body: WORDS, state: "waiting", photos: 2, written_at: at } })} />);

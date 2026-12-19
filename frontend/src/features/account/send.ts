@@ -22,6 +22,8 @@ export type AccountPath =
   | "/api/account/password/confirm"
   | `/api/account/lists/${string}`
   | "/api/account/sizes"
+  | "/api/account/about"
+  | "/api/account/picture"
   | `/api/account/saved/${string}`
   | "/api/addresses"
   | `/api/addresses/${string}`
@@ -44,6 +46,8 @@ export async function sendAccount(method: "POST" | "PUT" | "PATCH" | "DELETE", p
   const json: unknown = await res.json().catch(() => null);
   if (res.ok) return { ok: true, body: json };
   const err = errorSchema.safeParse(json);
+  // The account has no name yet (a page left open from before, another tab): the welcome comes first (onboarding O1).
+  if (err.success && err.data.error.code === "NAME_NEEDED") goWelcome();
   // A 429 with its own reason (checkouts still open) says it; only the plain speed limit gets the general line.
   if (res.status === 429 && (!err.success || err.data.error.code === "RATE_LIMITED"))
     return { ok: false, code: "RATE_LIMITED", message: "Too many tries. Please wait a moment." };
@@ -74,4 +78,11 @@ export function leaveForHome() {
  */
 export function goTo(path: string) {
   window.location.assign(path);
+}
+
+/** To the welcome, coming back to this page once the name is given. A full page visit, so the server checks again. */
+export function goWelcome() {
+  const here = window.location.pathname + window.location.search;
+  if (here.startsWith("/account/welcome")) return;
+  window.location.assign(here === "/" ? "/account/welcome" : `/account/welcome?next=${encodeURIComponent(here)}`);
 }

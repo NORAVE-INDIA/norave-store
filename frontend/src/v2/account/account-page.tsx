@@ -10,6 +10,7 @@ import { Avatar } from "@/features/account/avatar";
 import { CodesSection, KeptCodes } from "@/features/account/codes-section";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { DetailsForm } from "@/features/account/details-form";
+import { ProfileSection } from "@/features/account/profile-section";
 import { DevicesList } from "@/features/account/devices-list";
 import { ListsSection } from "@/features/account/lists-section";
 import { MessageChoices } from "@/features/account/message-choices";
@@ -22,6 +23,7 @@ import { PiecePhoto } from "@/features/orders/order-steps";
 import { type OrderLine, onJourney, orderState } from "@/lib/api/checkout";
 import { formatInstantDay } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
+import { hasPicture } from "@/lib/pictures";
 import { cn } from "@/lib/utils";
 
 import { LABEL, PILL } from "../look";
@@ -45,7 +47,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
   return (
     <section className="container-page flex-1 pt-6 pb-16 md:pt-10 md:pb-24">
       <header className="flex items-center gap-4 md:gap-5">
-        <Avatar mark={data.mark} name={me.name || me.email} hasPhoto={me.photo !== ""} className="size-14 shrink-0 text-2xl md:size-16" />
+        <Avatar mark={data.mark} name={me.name || me.email} hasPhoto={hasPicture(me)} className="size-14 shrink-0 text-2xl md:size-16" />
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className={TITLE}>Your account</h1>
           {lede ? <p className="font-display text-base text-muted-foreground italic first-letter:uppercase">{lede}</p> : null}
@@ -75,7 +77,7 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
               value: "details",
               label: "Details",
               icon: <UserRound />,
-              parts: ["details", "addresses", "sizes"],
+              parts: ["details", "profile", "addresses", "sizes"],
               content: (
                 <div className="grid items-start gap-4 lg:grid-cols-2">
                   <LabelledBlock id="details" title="Your details" className={ROOM}>
@@ -84,8 +86,11 @@ export function V2Account({ data, now }: { data: AccountData; now: number }) {
                       <p className="text-sm text-muted-foreground">This is the email you sign in with and receive your codes at.</p>
                     </div>
                     <div className="mt-4">
-                      <DetailsForm name={me.name} batchEmails={me.batch_emails} mode={{ kind: "account" }} />
+                      <DetailsForm name={me.name} />
                     </div>
+                  </LabelledBlock>
+                  <LabelledBlock id="profile" title="Picture and about you" className={cn(ROOM, "lg:row-span-2")}>
+                    <ProfileSection me={me} mark={data.mark} />
                   </LabelledBlock>
                   <LabelledBlock id="sizes" title="Your sizes" className={ROOM}>
                     <SizesSection initial={data.sizes} />

@@ -406,6 +406,17 @@ type CommerceCustomerPassword struct {
 	SetAt      pgtype.Timestamptz `json:"set_at"`
 }
 
+type CommerceCustomerProfile struct {
+	CustomerID pgtype.UUID        `json:"customer_id"`
+	BirthDay   *int16             `json:"birth_day"`
+	BirthMonth *int16             `json:"birth_month"`
+	AgeRange   *string            `json:"age_range"`
+	Gender     *string            `json:"gender"`
+	Picture    *string            `json:"picture"`
+	Photo      []byte             `json:"photo"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CommerceCustomerSize struct {
 	CustomerID pgtype.UUID        `json:"customer_id"`
 	Kind       string             `json:"kind"`

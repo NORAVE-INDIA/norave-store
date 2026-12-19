@@ -55,6 +55,10 @@ func Routes(r chi.Router, h *Handler) {
 			r.Get("/devices", h.devices)
 			r.Get("/lists", h.lists)
 			r.Delete("/lists/{id}", h.leave)
+			r.Put("/me/about", h.saveAbout)
+			r.Put("/me/picture", h.savePicture)
+			r.Put("/me/photo", h.savePhoto)
+			r.Get("/me/photo", h.photo)
 			r.Get("/sizes", h.sizes)
 			r.Put("/sizes", h.saveSize)
 			r.Get("/saved", h.saved)
@@ -87,6 +91,21 @@ type updateBody struct {
 	// Where a batches, offers or review requests choice was made and the exact words shown beside it (Phase 6a).
 	Place string `json:"place" validate:"omitempty,oneof=account welcome"`
 	Words string `json:"words" validate:"max=1000"`
+}
+
+type aboutBody struct {
+	BirthDay   int    `json:"birth_day" validate:"min=0,max=31"`
+	BirthMonth int    `json:"birth_month" validate:"min=0,max=12"`
+	AgeRange   string `json:"age_range" validate:"max=10"`
+	Gender     string `json:"gender" validate:"max=20"`
+}
+
+type pictureBody struct {
+	Picture string `json:"picture" validate:"max=50"`
+}
+
+type photoBody struct {
+	Photo string `json:"photo" validate:"required"`
 }
 
 type signOutBody struct {
@@ -257,6 +276,64 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	httpapi.JSON(w, http.StatusOK, me)
 }
 
+func (h *Handler) saveAbout(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var in aboutBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	h.answerMe(w, r)(h.Service.SaveAbout(r.Context(), r.Header.Get(SessionHeader),
+		About(in)))
+}
+
+func (h *Handler) savePicture(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var in pictureBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	h.answerMe(w, r)(h.Service.SavePicture(r.Context(), r.Header.Get(SessionHeader), in.Picture))
+}
+
+func (h *Handler) savePhoto(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxPhotoBody)
+	var in photoBody
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	h.answerMe(w, r)(h.Service.SavePhoto(r.Context(), r.Header.Get(SessionHeader), in.Photo))
+}
+
+// answerMe answers the account as it is after a profile save, or the refusal.
+func (h *Handler) answerMe(w http.ResponseWriter, r *http.Request) func(Shopper, error) {
+	return func(me Shopper, err error) {
+		if err != nil {
+			fail(w, r, err)
+			return
+		}
+		noStore(w)
+		httpapi.JSON(w, http.StatusOK, me)
+	}
+}
+
+// photo is the shopper's own photo, only ever to the shopper; 404 when they have not chosen one.
+func (h *Handler) photo(w http.ResponseWriter, r *http.Request) {
+	b, err := h.Service.Photo(r.Context(), r.Header.Get(SessionHeader))
+	if errors.Is(err, ErrNoPhoto) {
+		noStore(w)
+		httpapi.Error(w, r, http.StatusNotFound, "NO_PHOTO", "No photo.", nil)
+		return
+	}
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	noStore(w)
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(b) //nolint:gosec // a JPEG the server itself re-encoded (profilePhoto), sent as image/jpeg with nosniff
+}
+
 func (h *Handler) devices(w http.ResponseWriter, r *http.Request) {
 	list, err := h.Service.Devices(r.Context(), r.Header.Get(SessionHeader))
 	if err != nil {
@@ -404,6 +481,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "UNKNOWN_SIZE", "That size is not in our size charts. Pick one from the list.", nil)
 	case errors.Is(err, ErrNotOnList):
 		httpapi.Error(w, r, http.StatusNotFound, "NOT_ON_LIST", "You are not on that list any more.", nil)
+	case errors.Is(err, ErrNameNeeded):
+		httpapi.Error(w, r, http.StatusForbidden, "NAME_NEEDED", "Please add your name to your account first.", nil)
+	case errors.Is(err, ErrBadPhoto):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "PHOTO_INVALID", "That photo could not be used. Please choose another picture.", nil)
 	case errors.Is(err, ErrSignedOut):
 		httpapi.Error(w, r, http.StatusUnauthorized, "SIGNED_OUT", "You are signed out.", nil)
 	case errors.Is(err, ErrWrongEmail):

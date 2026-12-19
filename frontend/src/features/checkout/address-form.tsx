@@ -150,6 +150,7 @@ export function AddressForm({
   onCancel,
   next,
   saveLabel = "Save address",
+  name = "",
 }: {
   states: State[];
   address?: Address;
@@ -158,8 +159,10 @@ export function AddressForm({
   /** Where to come back to after signing in again. */
   next: string;
   saveLabel?: string;
+  /** A new address starts with this name (the account's own, for the first address at checkout). */
+  name?: string;
 }) {
-  const [values, setValues] = useState<Values>(() => (address ? fromAddress(address) : EMPTY));
+  const [values, setValues] = useState<Values>(() => (address ? fromAddress(address) : { ...EMPTY, full_name: name }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);

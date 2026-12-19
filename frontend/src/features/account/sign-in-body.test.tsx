@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SignInWays } from "@/lib/api/account";
 
-import { loadSignIn, loadWelcome, SignInWaysBlock } from "./sign-in-body";
+import { isCheckoutNext, loadSignIn, loadWelcome, SignInWaysBlock } from "./sign-in-body";
 
 const state = vi.hoisted(() => ({
   ua: "",
@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   account: { state: "signed_out" } as { state: string; me?: unknown },
 }));
 
-vi.mock("next/headers", () => ({ headers: async () => ({ get: () => state.ua }) }));
+vi.mock("next/headers", () => ({ headers: async () => ({ get: () => state.ua }), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`went to ${to}`);
@@ -41,6 +41,15 @@ describe("loadSignIn", () => {
     const view = await loadSignIn(params({ next: "/account/orders" }));
     expect(view.next).toBe("/account/orders");
     expect(view.back).toBe("/");
+    // Checkout and an order page need a sign in too, so Keep shopping must not lead straight back here (U1).
+    expect((await loadSignIn(params({ next: "/checkout" }))).back).toBe("/");
+    expect((await loadSignIn(params({ next: "/orders/NRV-1042" }))).back).toBe("/");
+    expect((await loadSignIn(params({ next: "/checkout-guide" }))).back).toBe("/checkout-guide");
+  });
+
+  it("knows when sign in is on the way to checkout (U1)", () => {
+    for (const yes of ["/checkout", "/checkout/", "/checkout?step=pay", "/checkout#pay"]) expect(isCheckoutNext(yes)).toBe(true);
+    for (const no of ["/", "/checkout-guide", "/bag", "/account?next=/checkout"]) expect(isCheckoutNext(no)).toBe(false);
   });
 
   it("sends a signed in shopper straight on, and forgets a session that ended", async () => {
@@ -94,6 +103,6 @@ describe("loadWelcome", () => {
     await expect(loadWelcome(params({ next: "/bag" }))).rejects.toThrow("went to /bag");
     const me = { name: "Test Shopper", batch_emails: false };
     state.account = { state: "ready", me };
-    expect(await loadWelcome(params({ next: "/bag" }))).toEqual({ next: "/bag", me });
+    expect(await loadWelcome(params({ next: "/bag" }))).toEqual({ next: "/bag", mark: "", me });
   });
 });

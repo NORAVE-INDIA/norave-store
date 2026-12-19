@@ -99,7 +99,7 @@ func (s PGStore) Shopper(ctx context.Context, tokenHash []byte) (Shopper, error)
 	if err != nil {
 		return Shopper{}, fmt.Errorf("read shopper: %w", err)
 	}
-	return Shopper{CustomerID: idOf(r.CustomerID), Email: r.Email}, nil
+	return Shopper{CustomerID: idOf(r.CustomerID), Email: r.Email, Name: r.FullName}, nil
 }
 
 // Addresses implements Store.

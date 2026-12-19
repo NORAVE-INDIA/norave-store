@@ -137,7 +137,7 @@ func (q *Queries) CheckoutLines(ctx context.Context, customerID pgtype.UUID) ([]
 
 const checkoutShopper = `-- name: CheckoutShopper :one
 
-SELECT s.customer_id::uuid AS customer_id, c.email::text AS email
+SELECT s.customer_id::uuid AS customer_id, c.email::text AS email, coalesce(c.full_name, '')::text AS full_name
 FROM commerce.session_shopper($1::bytea) AS s
 JOIN commerce.customers c ON c.id = s.customer_id
 `
@@ -145,16 +145,18 @@ JOIN commerce.customers c ON c.id = s.customer_id
 type CheckoutShopperRow struct {
 	CustomerID pgtype.UUID `json:"customer_id"`
 	Email      string      `json:"email"`
+	FullName   string      `json:"full_name"`
 }
 
 // S9a Checkout and payment. Orders are made by the store's login; a status changes only through
 // commerce.transition_order, piece numbers only through catalog.reserve_batch_pieces, stock only through the stock
 // functions. The payment row is the lock that keeps one paid step per payment.
-// The signed in shopper and the email their order is sent to. No row when the session is not live.
+// The signed in shopper, the email their order is sent to and their name (a review needs one, onboarding O1). No
+// row when the session is not live.
 func (q *Queries) CheckoutShopper(ctx context.Context, tokenHash []byte) (CheckoutShopperRow, error) {
 	row := q.db.QueryRow(ctx, checkoutShopper, tokenHash)
 	var i CheckoutShopperRow
-	err := row.Scan(&i.CustomerID, &i.Email)
+	err := row.Scan(&i.CustomerID, &i.Email, &i.FullName)
 	return i, err
 }
 
