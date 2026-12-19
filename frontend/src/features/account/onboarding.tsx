@@ -30,15 +30,17 @@ const LINES: Record<Step, string> = {
 const BOX_LABEL = "Email me when a new batch opens";
 const BOX_HINT = "Only about new batches, never anything else. You can turn it off in your account at any time.";
 
-type Props = { me: Shopper; mark: string; next: string };
+/** checkout: the welcome on the way to checkout (U1), the name alone, then straight on to the address. */
+type Props = { me: Shopper; mark: string; next: string; checkout?: boolean };
 
 /**
  * The welcome (onboarding): every account passes it until it has a name, and the store's pages send an account without
  * one back here. Four short steps: the picture and the name (the one thing asked for, never skipped), about you, sizes
  * and the batch emails choice (each optional). Every answer is kept the moment its step is left, so a refresh or a
- * second tab starts from what was already saved.
+ * second tab starts from what was already saved. On the way to checkout it asks for the name alone, the picture and the
+ * rest wait for Your account, and the page above shows checkout's steps instead of this count (U1).
  */
-export function Onboarding({ me: start, mark, next }: Props) {
+export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
   const router = useRouter();
   const still = useReducedMotion();
   const [me, setMe] = useState(start);
@@ -57,7 +59,7 @@ export function Onboarding({ me: start, mark, next }: Props) {
   const here = next === "/" ? "/account/welcome" : `/account/welcome?next=${encodeURIComponent(next)}`;
 
   // Always four steps, so the count never changes on the way; without size charts the sizes step says so in a line.
-  const steps: Step[] = ["you", "about", "sizes", "letters"];
+  const steps: Step[] = checkout ? ["you"] : ["you", "about", "sizes", "letters"];
   const at = steps.indexOf(step);
 
   // A new step takes the focus on its heading once it is on screen, so a keyboard or screen reader user starts at its
@@ -105,6 +107,11 @@ export function Onboarding({ me: start, mark, next }: Props) {
       setMe((m) => ({ ...m, name: clean, needs_name: false }));
       setName(clean);
     }
+    if (checkout) {
+      // Held busy while checkout opens, so a second tap does not send the name again.
+      setPending(true);
+      return router.replace(next);
+    }
     // The sizes open only once the account has its name.
     if (sizes === undefined) void loadSizes();
     forward();
@@ -144,31 +151,33 @@ export function Onboarding({ me: start, mark, next }: Props) {
     animate: { opacity: 1, x: 0, transition: { duration: duration.base, ease } },
     exit: still ? { opacity: 0, transition: { duration: duration.fast } } : { opacity: 0, x: dir * -12, transition: { duration: duration.fast, ease } },
   };
-  const main = step === "letters" ? "Done" : "Continue";
+  const main = checkout ? "Continue to address" : step === "letters" ? "Done" : "Continue";
 
   return (
     <LazyMotion features={domAnimation}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2.5">
-          <p className={FIELD_LABEL}>
-            Step {at + 1} of {steps.length}
-          </p>
-          <div aria-hidden className="h-px w-full overflow-hidden bg-border">
-            <m.div className="h-full origin-left bg-foreground" initial={false} animate={{ scaleX: (at + 1) / steps.length }} transition={{ duration: still ? 0 : duration.base, ease }} />
+        {checkout ? null : (
+          <div className="flex flex-col gap-2.5">
+            <p className={FIELD_LABEL}>
+              Step {at + 1} of {steps.length}
+            </p>
+            <div aria-hidden className="h-px w-full overflow-hidden bg-border">
+              <m.div className="h-full origin-left bg-foreground" initial={false} animate={{ scaleX: (at + 1) / steps.length }} transition={{ duration: still ? 0 : duration.base, ease }} />
+            </div>
           </div>
-        </div>
+        )}
         <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6 overflow-x-clip">
           <AnimatePresence mode="wait" initial={false}>
             <m.div key={step} className="flex flex-col gap-6" {...slide}>
               <div className="flex flex-col gap-2">
                 <h2 ref={heading} tabIndex={-1} className="font-display text-2xl text-balance text-foreground outline-none">
-                  {TITLES[step]}
+                  {checkout ? "Your name" : TITLES[step]}
                 </h2>
                 <p className="text-sm text-pretty text-muted-foreground">{LINES[step]}</p>
               </div>
               {step === "you" ? (
                 <>
-                  <PicturePicker me={me} mark={mark} name={name} here={here} onSaved={setMe} />
+                  {checkout ? null : <PicturePicker me={me} mark={mark} name={name} here={here} onSaved={setMe} />}
                   <div className="flex flex-col gap-3">
                     <label htmlFor={nameId} className={FIELD_LABEL}>
                       Your name

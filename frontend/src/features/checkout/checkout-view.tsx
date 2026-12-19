@@ -18,6 +18,7 @@ import { formatPrice } from "@/lib/format/price";
 
 import { AddressForm } from "./address-form";
 import { AddressPicker, NotYou, Step } from "./checkout-parts";
+import { CheckoutStepPills } from "./checkout-steps";
 import { OrderBar, OrderCard, PlanSum } from "./order-card";
 import { openRazorpay } from "./pay-window";
 import { minutesAndSeconds, usePayAgain } from "./use-pay-again";
@@ -270,27 +271,7 @@ export function CheckoutView({
             {stepped ? (
               // The new store's steps are buttons: one step open under them, any other a tap away (owner, 10 Dec 2026).
               // Step buttons, not ARIA tabs: each step is its own place in the browser history, like a page.
-              <ol id="checkout-steps" aria-label="Checkout steps" className={`tracking-label flex scroll-mt-32 flex-wrap gap-2 text-xs uppercase ${V2_LABEL}`}>
-                {steps.map((st, i) => {
-                  const now = stage === st.id;
-                  return (
-                    <li key={st.id}>
-                      <button
-                        type="button"
-                        aria-current={now ? "step" : undefined}
-                        disabled={busy && !now}
-                        onClick={() => go(st.id)}
-                        className={`inline-flex min-h-11 items-center rounded-full border px-4 uppercase transition-colors duration-(--duration-base) disabled:opacity-50 ${
-                          now ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:border-foreground"
-                        }`}
-                      >
-                        <span className="mr-2 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                        {st.title}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
+              <CheckoutStepPills id="checkout-steps" steps={steps} current={stage} busy={busy} onGo={go} />
             ) : (
               <ol className={`tracking-label flex flex-wrap gap-x-7 gap-y-2 text-xs uppercase v2:gap-x-2 ${V2_LABEL}`}>
                 {steps.map((st, i) => {

@@ -6,9 +6,11 @@ import { RetryButton } from "@/components/layout/retry-button";
 import { NOTE, PART_LABEL, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
+import { shopperSchema, sizesSchema } from "@/lib/api/account";
 import { ORDER_NUMBER, orderPageSchema } from "@/lib/api/checkout";
 import { loadSite } from "@/lib/api/site";
 
+import { FinishProfile } from "./finish-profile";
 import { OrderLive } from "./order-live";
 import { OrderReceipt } from "./order-receipt";
 import { OrderStatus, OrderView } from "./order-view";
@@ -73,6 +75,7 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
   const brand = confirmed && site.state === "ready" ? site.site.brand.name.trim() : "";
   const helpEmail = site.state === "ready" ? (site.site.contact.email ?? "") : "";
   const tagline = site.state === "ready" ? site.site.brand.tagline : "";
+  const offerProfile = v2 && confirmed && (await profileEmpty());
 
   return (
     <section className="container-page flex-1 py-16 md:py-24 v2:pt-6 v2:md:pt-10">
@@ -99,6 +102,7 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
           </p>
         ) : null}
       </div>
+      {offerProfile ? <FinishProfile /> : null}
       {confirmed && brand ? (
         // Order confirmed on a wide screen: where the order is on the left, the receipt printer on the right, so both
         // sides are used. Narrower, the receipt comes first, so its question is in sight the moment the page opens and
@@ -130,4 +134,17 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
       </div>
     </section>
   );
+}
+
+/**
+ * Whether the account has nothing of its profile yet (no picture, no About you answer, no saved size), as an account
+ * that checked out with its name alone (U1). False whenever either read fails, so the offer is never shown by mistake.
+ */
+async function profileEmpty(): Promise<boolean> {
+  const [me, sizes] = await Promise.all([callAccount("GET", "/v1/account/me"), callAccount("GET", "/v1/account/sizes")]);
+  const p = me.ok ? shopperSchema.safeParse(me.body) : null;
+  const s = sizes.ok ? sizesSchema.safeParse(sizes.body) : null;
+  if (!p?.success || !s?.success) return false;
+  const { picture, birth_day, age_range, gender } = p.data.profile;
+  return picture === "" && birth_day === 0 && age_range === "" && gender === "" && Object.keys(s.data.mine).length === 0;
 }

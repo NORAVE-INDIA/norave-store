@@ -201,3 +201,41 @@ describe("about you", () => {
     expect(cleanAbout({ birth_day: 29, birth_month: 2, age_range: "", gender: "" })).toMatchObject({ birth_day: 29, birth_month: 2 });
   });
 });
+
+describe("the welcome on the way to checkout (U1)", () => {
+  it("asks for the name alone and goes straight on to checkout, with no picture, no count and no sizes read", async () => {
+    const f = store({ "PATCH /api/account": { status: 200, body: {} } });
+    vi.stubGlobal("fetch", f);
+    render(<Onboarding me={shopper()} mark="" next="/checkout" checkout />);
+    expect(screen.getByRole("heading", { name: "Your name" })).toBeInTheDocument();
+    expect(screen.queryByText(/Step 1 of/)).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    await userEvent.type(nameField(), "  Asha   Kaur ");
+    await press("Continue to address");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout"));
+    expect(sent(f, "PATCH", "/api/account")).toEqual([{ name: "Asha Kaur" }]);
+    expect(f.mock.calls.some(([p]) => p === "/api/account/sizes")).toBe(false);
+    // Held busy while checkout opens, so a second tap sends nothing more.
+    expect(screen.getByRole("button", { name: "Saving" })).toBeDisabled();
+  });
+
+  it("still refuses a name without a letter on the way to checkout", async () => {
+    const f = store({});
+    vi.stubGlobal("fetch", f);
+    render(<Onboarding me={shopper()} mark="" next="/checkout" checkout />);
+    await userEvent.type(nameField(), "- .");
+    await press("Continue to address");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please write your name");
+    expect(replace).not.toHaveBeenCalled();
+    expect(sent(f, "PATCH", "/api/account")).toEqual([]);
+  });
+
+  it("goes straight on when the account already has its name", async () => {
+    const f = store({});
+    vi.stubGlobal("fetch", f);
+    render(<Onboarding me={shopper({ name: "Asha", needs_name: false })} mark="" next="/checkout" checkout />);
+    await press("Continue to address");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout"));
+    expect(sent(f, "PATCH", "/api/account")).toEqual([]);
+  });
+});
