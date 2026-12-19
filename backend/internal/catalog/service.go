@@ -31,6 +31,7 @@ type Store interface {
 	ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.CatalogPublicLooksV1, error)
 	ListCatalogProductsByIDs(ctx context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogProductsByIDsRow, error)
 	ListCatalogProductIDsBySlugs(ctx context.Context, slugs []string) ([]pgtype.UUID, error)
+	ListProductPairs(ctx context.Context, productID pgtype.UUID) ([]pgtype.UUID, error)
 	GetTrendingRail(ctx context.Context) (dbq.ContentPublicTrendingRailV2, error)
 	ListClothingRail(ctx context.Context) ([]dbq.CatalogPublicClothingRailV1, error)
 	ListTrendingIDs(ctx context.Context) ([]pgtype.UUID, error)
@@ -201,11 +202,15 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	if err != nil {
 		return cached{}, err
 	}
+	pairs, err := s.pairsOf(ctx, row.ID)
+	if err != nil {
+		return cached{}, err
+	}
 	price, mrp := startingPrice(vs)
 	return cached{id: uuidString(row.ID), product: Product{
 		Slug: str(row.Slug), Name: str(row.Name), Description: str(row.Description),
 		SEOTitle: row.SeoTitle, SEODescription: row.SeoDescription,
-		Images: imgs, Lookbook: looks, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, OfferEndsAt: offerEnd(vs), Stock: productStock(vs),
+		Images: imgs, Lookbook: looks, Pairs: pairs, Legal: legal, Collections: refs, Variants: vs, PricePaise: price, MRPPaise: mrp, OfferEndsAt: offerEnd(vs), Stock: productStock(vs),
 		SellState: sellState(row.SellState), Batch: batch,
 		Details: jsonList[Detail](row.Details), Questions: jsonList[Question](row.Questions),
 		FitNote: row.FitNote, SizeChart: sizeChartOf(row.ChartKind, row.ChartColumns, row.ChartRows, row.ChartNote),

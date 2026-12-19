@@ -30,6 +30,26 @@ func (s *Service) Cards(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID
 	return out, nil
 }
 
+// pairsOf is the pieces to wear with a product (U4) as cards, in the order the team chose; a pick with nothing to buy
+// is left out. Always a list, never null.
+func (s *Service) pairsOf(ctx context.Context, id pgtype.UUID) ([]Card, error) {
+	ids, err := s.store.ListProductPairs(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("list the pieces to wear with it: %w", err)
+	}
+	cards, err := s.Cards(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Card, 0, len(ids))
+	for _, pid := range ids {
+		if c, ok := cards[pid]; ok {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
 // MaxSlugs is the most pieces one Recently viewed read asks for (U3).
 const MaxSlugs = 12
 

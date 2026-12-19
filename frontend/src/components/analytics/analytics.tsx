@@ -107,6 +107,7 @@ export function Analytics() {
       const slug = /^\/products\/([a-z0-9-]{1,120})$/.exec(url.pathname)?.[1];
       if (slug && a.closest("[data-track-from='rail']")) track("rail_open", { slug });
       if (slug && a.closest("[data-track-from='recent']")) track("recent_open", { slug });
+      if (slug && a.closest("[data-track-from='pairs']")) track("pair_open", { slug });
       const category = /^\/collections\/([a-z0-9-]{1,120})$/.exec(url.pathname)?.[1];
       if (category && a.closest("[data-track-from='tiles']")) track("tile_open", { slug: category });
     };

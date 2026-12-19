@@ -55,6 +55,7 @@ export function fixtureProduct(over: Partial<Product> = {}): Product {
     seo_description: "",
     images: [fixtureImage()],
     lookbook: [],
+    pairs: [],
     batch: null,
     variants: [
       fixtureVariant(),

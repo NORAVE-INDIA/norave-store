@@ -129,6 +129,14 @@ func (fakeStore) ListCatalogProductsByIDs(_ context.Context, ids []pgtype.UUID) 
 	return out, nil
 }
 
+// Alpha is worn with gamma, a piece the store no longer shows, then beta, in that order (U4).
+func (fakeStore) ListProductPairs(_ context.Context, id pgtype.UUID) ([]pgtype.UUID, error) {
+	if id == uid(1) {
+		return []pgtype.UUID{uid(3), uid(8), uid(2)}, nil
+	}
+	return nil, nil
+}
+
 func (fakeStore) ListCatalogProductIDsBySlugs(_ context.Context, slugs []string) ([]pgtype.UUID, error) {
 	var out []pgtype.UUID
 	for _, p := range fakeProducts {
@@ -253,6 +261,13 @@ func TestProductDetail(t *testing.T) {
 	}
 	if !strings.Contains(get(t, "/v1/products/gamma").Body.String(), `"lookbook":[]`) {
 		t.Error("a product without a look must say an empty list, not null")
+	}
+	// Wear it with (U4): the picks in the team's order as cards, the one the store no longer shows left out.
+	if len(p.Pairs) != 2 || p.Pairs[0].Slug != "gamma" || p.Pairs[1].Slug != "beta" || p.Pairs[1].PricePaise != 60000 || p.Pairs[1].Image == nil {
+		t.Errorf("pairs: %+v", p.Pairs)
+	}
+	if !strings.Contains(get(t, "/v1/products/gamma").Body.String(), `"pairs":[]`) {
+		t.Error("a product with no picks must say an empty list, not null")
 	}
 	// Exact stock must never leak for a healthy variant.
 	if !strings.Contains(get(t, "/v1/products/beta").Body.String(), `"left":null`) {

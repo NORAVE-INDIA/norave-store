@@ -188,6 +188,12 @@ type CatalogPublicProductLooksV1 struct {
 	PieceProductIds []pgtype.UUID `json:"piece_product_ids"`
 }
 
+type CatalogPublicProductPairsV1 struct {
+	ProductID pgtype.UUID `json:"product_id"`
+	PairID    pgtype.UUID `json:"pair_id"`
+	Position  *int32      `json:"position"`
+}
+
 type CatalogPublicProductSeoV1 struct {
 	ID             pgtype.UUID `json:"id"`
 	SeoTitle       *string     `json:"seo_title"`

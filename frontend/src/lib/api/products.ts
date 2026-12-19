@@ -114,6 +114,8 @@ export const productSchema = z.object({
   images: z.array(imageSchema),
   // The visible looks this product is tagged in, in runway order. Empty when there are none.
   lookbook: z.array(lookSchema).default([]),
+  // The pieces the team picked to wear with this one (U4), in their order. Empty when none.
+  pairs: z.array(cardSchema).default([]),
   variants: z.array(variantSchema),
   price_paise: z.number().int().nonnegative(),
   mrp_paise: z.number().int().positive().nullable(),
