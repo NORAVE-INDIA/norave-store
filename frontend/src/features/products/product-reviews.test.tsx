@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Review, ReviewsPage } from "@/lib/api/reviews";
+import { buyersFit, fitCountsSchema, type Review, type ReviewsPage } from "@/lib/api/reviews";
 
 import { ProductReviews, reviewByline, reviewMonth } from "./product-reviews";
 
@@ -23,7 +23,7 @@ const review = (n: number, over: Partial<Review> = {}): Review => ({
   verified: true,
   ...over,
 });
-const page = (over: Partial<ReviewsPage> = {}): ReviewsPage => ({ count: 1, average: null, reviews: [review(1)], next_cursor: "", ...over });
+const page = (over: Partial<ReviewsPage> = {}): ReviewsPage => ({ count: 1, average: null, reviews: [review(1)], next_cursor: "", fit: { small: 0, true: 0, large: 0 }, ...over });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -115,5 +115,21 @@ describe("reviews on the product page", () => {
     await user.click(screen.getByRole("button", { name: "Show more" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The next reviews could not load. Please try again.");
     expect(screen.getByRole("button", { name: "Show more" })).toBeEnabled();
+  });
+});
+
+describe("what buyers say about the fit (U5)", () => {
+  it("speaks once 3 buyers answered and one answer holds 60 percent", () => {
+    expect(buyersFit({ small: 0, true: 2, large: 0 })).toBe("");
+    expect(buyersFit({ small: 0, true: 3, large: 0 })).toBe("Most buyers say it fits true to size, 3 of 3.");
+    expect(buyersFit({ small: 3, true: 2, large: 0 })).toBe("Most buyers say it runs small, 3 of 5.");
+    expect(buyersFit({ small: 1, true: 1, large: 4 })).toBe("Most buyers say it runs large, 4 of 6.");
+  });
+  it("stays quiet when buyers disagree", () => {
+    expect(buyersFit({ small: 2, true: 2, large: 1 })).toBe("");
+    expect(buyersFit({ small: 0, true: 0, large: 0 })).toBe("");
+  });
+  it("reads an older answer without fit counts as none", () => {
+    expect(fitCountsSchema.parse(undefined)).toEqual({ small: 0, true: 0, large: 0 });
   });
 });

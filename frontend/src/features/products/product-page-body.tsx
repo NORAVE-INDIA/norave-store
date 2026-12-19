@@ -7,6 +7,7 @@ import { loadArrival } from "@/lib/api/delivery-load";
 import { loadPageList } from "@/lib/api/pages-load";
 import type { ProductCard } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
+import { buyersFit } from "@/lib/api/reviews";
 import { loadReviews } from "@/lib/api/reviews-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
@@ -84,6 +85,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         pages={pages}
         more={more}
         arrival={arrival}
+        buyersFit={reviews ? buyersFit(reviews.fit) : ""}
         reviews={reviews ? <ProductReviews key={product.slug} slug={product.slug} name={product.name} first={reviews} /> : null}
         dress={dress}
       />

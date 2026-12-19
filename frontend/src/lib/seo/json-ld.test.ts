@@ -259,7 +259,7 @@ describe("details and questions in structured data", () => {
 
 describe("productJsonLd reviews", () => {
   const review = (n: number) => ({ id: `r${n}`, stars: n % 5 + 1, body: `Words of review ${n} about the belt.`, size: "32", written_on: "2026-12-10", photos: 0, reply: "", name: n === 0 ? "Aarav S." : "", avatar: false, picture: "", verified: true });
-  const page = (count: number) => ({ count, average: count >= 3 ? 4.3 : null, reviews: Array.from({ length: Math.min(count, 6) }, (_, i) => review(i)), next_cursor: "" });
+  const page = (count: number) => ({ count, average: count >= 3 ? 4.3 : null, reviews: Array.from({ length: Math.min(count, 6) }, (_, i) => review(i)), next_cursor: "", fit: { small: 0, true: 0, large: 0 } });
   type Ld = { review?: { reviewRating: { ratingValue: number }; author: { name: string }; datePublished: string }[]; aggregateRating?: { ratingValue: number; reviewCount: number } };
 
   it("adds nothing without reviews", () => {

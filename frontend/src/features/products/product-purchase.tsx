@@ -92,6 +92,8 @@ type Props = {
   preorderGuide?: boolean;
   /** The Notify me join, drawn on the server. Shown only while the product is in Notify me. */
   notifySlot?: React.ReactNode;
+  /** What buyers say about the fit (U5), after Mission Control's fit note; "" for nothing. */
+  buyersFit?: string;
   dress?: PurchaseDress;
 };
 
@@ -101,7 +103,7 @@ type Props = {
  * Pre-order its batch and Reserve yours while the batch takes reservations (and the join for the next batch when it
  * does not), Ready to ship the stock line and Add to bag.
  */
-export function ProductPurchase({ product, choice, sizeGuide = false, preorderGuide = false, notifySlot = null, dress = TODAY_PURCHASE }: Props) {
+export function ProductPurchase({ product, choice, sizeGuide = false, preorderGuide = false, notifySlot = null, buyersFit = "", dress = TODAY_PURCHASE }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => startVariant(product.variants, choice?.size, choice?.colour) ?? (product.sell_state === "ready" ? null : (product.variants[0]?.id ?? null)),
   );
@@ -154,15 +156,17 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         </p>
       ) : null}
       <SaveError />
-      {hasChoice(product.variants) || product.size_chart || product.fit_note ? (
+      {hasChoice(product.variants) || product.size_chart || product.fit_note || buyersFit ? (
         <div className="flex flex-col gap-3">
           {hasChoice(product.variants) ? (
             <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} yourSize={yourSize} />
           ) : null}
           {product.fit_note ? <p className="text-sm text-muted-foreground">{product.fit_note}</p> : null}
+          {buyersFit ? <p className="text-sm text-muted-foreground">{buyersFit}</p> : null}
           {product.size_chart ? (
             <SizeGuideSheet
               product={product}
+              buyersFit={buyersFit}
               guidePage={sizeGuide}
               chosen={selected?.size ?? null}
               yourSize={yourSize}

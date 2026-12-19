@@ -576,6 +576,9 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 	case errors.Is(err, ErrReviewWords):
 		httpapi.Error(w, r, http.StatusUnprocessableEntity, "REVIEW_WORDS", "Please write a few words about the piece, up to 1,000 letters.",
 			map[string]string{"body": "A few words, up to 1,000 letters, please."})
+	case errors.Is(err, ErrFitNotAsked):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "FIT_NOT_ASKED", "How it fits is asked only of a buyer of a piece with sizes.",
+			map[string]string{"fit": "Leave how it fits out for this piece."})
 	case errors.Is(err, ErrCannotReview):
 		httpapi.Error(w, r, http.StatusConflict, "CANNOT_REVIEW", "Only a piece that was delivered and kept can be reviewed.", nil)
 	case errors.Is(err, ErrPieceNotSold):

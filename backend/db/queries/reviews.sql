@@ -5,8 +5,8 @@
 -- refused or called off), the piece's product today, and its review when there is one: the order page's Write a
 -- review and the review's state. A piece is kept while its order is delivered and it never went back.
 SELECT ol.id, ol.variant_id, v.product_id, (o.status = 'delivered')::boolean AS delivered,
-       commerce.line_went_back(ol.id)::boolean AS in_return,
-       r.id AS review_id, r.stars, r.body, r.state, r.hide_reason, r.photos_shown, r.reply, r.written_at,
+       commerce.line_went_back(ol.id)::boolean AS in_return, ol.size,
+       r.id AS review_id, r.stars, r.body, r.fit, r.state, r.hide_reason, r.photos_shown, r.reply, r.written_at,
        (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id)::integer AS photos
 FROM commerce.order_lines ol
 JOIN commerce.orders o ON o.id = ol.order_id
@@ -29,12 +29,12 @@ INSERT INTO commerce.review_writes (customer_id) VALUES (sqlc.arg(customer_id)::
 
 -- name: WriteReview :one
 -- Writes the piece's review, or changes the buyer's own: a change waits for the team again, and is shown with its
--- photos once approved. The team's answer stays.
-INSERT INTO commerce.reviews (order_line_id, order_id, customer_id, product_id, stars, body)
+-- photos once approved. The team's answer stays. fit is how it fitted (U5), '' for no answer.
+INSERT INTO commerce.reviews (order_line_id, order_id, customer_id, product_id, stars, body, fit)
 VALUES (sqlc.arg(order_line_id)::uuid, sqlc.arg(order_id)::uuid, sqlc.arg(customer_id)::uuid, sqlc.arg(product_id)::uuid,
-        sqlc.arg(stars)::smallint, sqlc.arg(body)::text)
+        sqlc.arg(stars)::smallint, sqlc.arg(body)::text, sqlc.arg(fit)::text)
 ON CONFLICT (order_line_id) DO UPDATE
-SET stars = excluded.stars, body = excluded.body, state = 'waiting', hide_reason = '', photos_shown = true, updated_at = now()
+SET stars = excluded.stars, body = excluded.body, fit = excluded.fit, state = 'waiting', hide_reason = '', photos_shown = true, updated_at = now()
 WHERE commerce.reviews.customer_id = excluded.customer_id
 RETURNING id;
 
@@ -116,8 +116,12 @@ WHERE id = sqlc.arg(id)::uuid;
 -- without an order (00053) has no such rule; verified says which kind it is.
 
 -- name: ProductReviewSummary :one
--- How many reviews the piece shows, and their average stars.
-SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average
+-- How many reviews the piece shows, and their average stars; and how the shown buyers' reviews say it fits (U5): a
+-- review from the piece's page has no fit answer.
+SELECT count(*)::integer AS count, coalesce(avg(r.stars), 0)::float8 AS average,
+       count(*) FILTER (WHERE r.fit = 'small')::integer AS fit_small,
+       count(*) FILTER (WHERE r.fit = 'true')::integer AS fit_true,
+       count(*) FILTER (WHERE r.fit = 'large')::integer AS fit_large
 FROM commerce.reviews r
 LEFT JOIN commerce.orders o ON o.id = r.order_id
 WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
