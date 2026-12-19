@@ -184,13 +184,14 @@ WHERE id = sqlc.arg(id)::uuid AND state = 'arrived';
 
 -- name: InsertExchangeOrder :one
 -- The exchange order (5b5), under the id its sizes are held for: the first order's shopper and address, nothing to pay
--- (the returned piece paid for it), so its saving is the whole of its pieces.
+-- (the returned piece paid for it), so its saving is the whole of its pieces. A gift's exchange goes to the same person,
+-- so it is a gift too (U7): no prices in its box. The note stays with the first order, whose card already went.
 INSERT INTO commerce.orders (id, customer_id, email, subtotal_paise, shipping_paise, discount_paise, total_paise,
     ship_name, ship_phone, ship_line1, ship_line2, ship_landmark, ship_city, ship_state_code, ship_pincode, ship_note,
-    gstin, is_test)
+    gstin, is_test, gift)
 SELECT sqlc.arg(id)::uuid, o.customer_id, o.email, sqlc.arg(subtotal_paise)::bigint, 0, sqlc.arg(subtotal_paise)::bigint, 0,
        o.ship_name, o.ship_phone, o.ship_line1, o.ship_line2, o.ship_landmark, o.ship_city, o.ship_state_code, o.ship_pincode, o.ship_note,
-       o.gstin, o.is_test
+       o.gstin, o.is_test, o.gift
 FROM commerce.orders o WHERE o.id = sqlc.arg(first_order_id)::uuid
 RETURNING number;
 
