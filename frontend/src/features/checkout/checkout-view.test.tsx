@@ -261,6 +261,41 @@ describe("CheckoutView as today", () => {
   });
 });
 
+describe("a gift at Pay (U7)", () => {
+  it("opens a note with the house line when switched on, and Pay sends the gift with its note", async () => {
+    vi.mocked(sendAccount).mockResolvedValue({ ok: false, status: 409, code: "BAG_CHANGED", message: "Your bag changed.", fields: {} } as never);
+    render(withHeader(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} />));
+    const gift = screen.getByRole("switch", { name: "This is a gift" });
+    expect(gift).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByLabelText("A note for the card, if you like")).toBeNull();
+    fireEvent.click(gift);
+    expect(gift).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText(CHECKOUT_WORDS.gift_line)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("A note for the card, if you like"), { target: { value: "Happy birthday, Riya." } });
+    expect(screen.getByText("21 of 200 letters")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Pay ₹3,499" })[0]);
+    await waitFor(() => expect(sendAccount).toHaveBeenCalled());
+    expect(vi.mocked(sendAccount).mock.calls.at(-1)?.[2]).toMatchObject({ gift: true, gift_note: "Happy birthday, Riya." });
+  });
+
+  it("holds Pay while the note is longer than the card", () => {
+    render(withHeader(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} />));
+    fireEvent.click(screen.getByRole("switch", { name: "This is a gift" }));
+    fireEvent.change(screen.getByLabelText("A note for the card, if you like"), { target: { value: "a\nb\nc\nd\ne" } });
+    expect(screen.getByText("5 lines, the card holds 4")).toBeInTheDocument();
+    for (const b of screen.getAllByRole("button", { name: "Pay ₹3,499" })) expect(b).toBeDisabled();
+  });
+
+  it("sends no gift when the switch is off", async () => {
+    vi.mocked(sendAccount).mockClear();
+    vi.mocked(sendAccount).mockResolvedValue({ ok: false, status: 409, code: "BAG_CHANGED", message: "Your bag changed.", fields: {} } as never);
+    render(withHeader(<CheckoutView summary={summary} brand="NORAVÉ" words={CHECKOUT_WORDS} />));
+    fireEvent.click(screen.getAllByRole("button", { name: "Pay ₹3,499" })[0]);
+    await waitFor(() => expect(sendAccount).toHaveBeenCalled());
+    expect(vi.mocked(sendAccount).mock.calls.at(-1)?.[2]).not.toHaveProperty("gift");
+  });
+});
+
 describe("the checkout key", () => {
   it("is made on a phone opening the store over the Wi-Fi address, where randomUUID does not exist", () => {
     vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });

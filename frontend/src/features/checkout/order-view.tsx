@@ -50,6 +50,8 @@ const ON_CARD_NOTE = NOTE.replace("v2:bg-card", "v2:bg-background");
 export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true }: { order: OrderPage; helpEmail?: string; v2?: boolean; withStatus?: boolean }) {
   const a = order.address;
   const owner = a !== undefined;
+  // A gift's tracking page may be passed on, so it says no prices; its buyer still sees them (U7).
+  const prices = owner || !order.gift;
   const step = orderStep(order.status, order.refund);
   const payment = paidBy(order.payment_method);
   return (
@@ -73,7 +75,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
               <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="flex items-baseline justify-between gap-4 text-base text-foreground">
                 <span className="min-w-0 font-luxe text-lg text-ink">{l.name}</span>
-                <LinePrice total={l.total_paise} saving={l.discount_paise} />
+                {prices ? <LinePrice total={l.total_paise} saving={l.discount_paise} /> : null}
               </p>
               <p className="text-sm text-muted-foreground">{[l.size, l.colour, l.quantity > 1 ? `${l.quantity} pieces` : ""].filter(Boolean).join(" · ")}</p>
               {l.preorder && l.piece_numbers.length > 0 ? (
@@ -150,6 +152,17 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
               )}
             </p>
           ) : null}
+          {order.gift ? (
+            <div className="flex flex-col gap-1.5 text-muted-foreground">
+              <p className="flex justify-between gap-4">
+                <span>Gift</span>
+                <span className="text-right">No prices in the parcel</span>
+              </p>
+              {order.gift_note ? <p className="font-display text-base whitespace-pre-line text-pretty text-foreground italic">{order.gift_note}</p> : null}
+            </div>
+          ) : null}
+          {prices ? (
+            <>
           <p className="flex justify-between text-muted-foreground">
             <span>Subtotal</span>
             <span className="tabular-nums">{formatPrice(order.subtotal_paise)}</span>
@@ -168,6 +181,8 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
             <span>{order.exchange_of ? "To pay" : v2 ? "Total paid" : "Paid"}</span>
             <span className="tabular-nums">{order.exchange_of ? "Nothing" : formatPrice(order.total_paise)}</span>
           </p>
+            </>
+          ) : null}
         </div>
         {order.invoice_number ? (
           <div className="flex flex-col gap-3 border-t border-border pt-6">

@@ -168,6 +168,9 @@ export type OpenReview = z.infer<typeof openReviewSchema>;
 export const orderPageSchema = orderLineSchema.extend({
   subtotal_paise: z.number(),
   delivery_paise: z.number(),
+  // A gift (U7): Track your order then carries no prices. The note for the card comes only to its owner.
+  gift: z.boolean().default(false),
+  gift_note: z.string().default(""),
   // How it was paid, as the payment engine names it (upi, card, netbanking...); only its owner is told.
   payment_method: z.string().default(""),
   lines: z.array(
