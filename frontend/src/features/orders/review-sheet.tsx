@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { track } from "@/lib/analytics/track";
 import { type LineReview, MAX_REVIEW_PHOTOS, REVIEW_LETTERS, REVIEW_PHOTO_BYTES } from "@/lib/api/checkout";
 import { goWelcome } from "@/features/account/send";
+import { cleanWords } from "@/lib/clean-words";
 import { cn } from "@/lib/utils";
 
 import { type Photo, PhotoPicker } from "./photo-picker";
@@ -24,17 +25,9 @@ const FITS = [
 /** The piece reviewed, as the sheet names it: its slug for the review_written event. */
 export type ReviewPiece = { name: string; size: string; slug: string };
 
-/**
- * The letters a review's words count, as the store API counts them (cleanWords): invisible and control characters
- * dropped, each line with one space between words and its ends trimmed, at most one empty line between paragraphs.
- */
+/** The letters a review's words count, as the store API counts them (cleanWords). */
 export function reviewLetters(body: string): number {
-  const lines = body
-    .replace(/\r\n?/g, "\n")
-    .replace(/[^\P{Cc}\n\t]|\p{Cf}/gu, "")
-    .split("\n")
-    .map((l) => l.replace(/[ \t]+/g, " ").trim());
-  return [...lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()].length;
+  return [...cleanWords(body)].length;
 }
 
 /**

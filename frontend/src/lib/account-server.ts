@@ -1,4 +1,5 @@
 import { cookies, headers } from "next/headers";
+import { connection } from "next/server";
 import { z } from "zod";
 
 import { COOKIE, cookieBase, randomId, VISIT_ID, VISITOR_ID, YEAR_S } from "@/lib/analytics/ids";
@@ -42,6 +43,8 @@ export async function callAccount(
   /** Add the visit the shopper is on, for the calls that write an event on it (finish, sign out, delete). The store API refuses it elsewhere. */
   withVisit = false,
 ): Promise<AccountAnswer> {
+  // A live call: the page moves to request time first, or Next flags the clock read inside fetch as a prerender error.
+  await connection();
   const visit = (await cookies()).get(COOKIE.visit)?.value ?? "";
   let res: Response;
   try {

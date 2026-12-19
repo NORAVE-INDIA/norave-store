@@ -554,6 +554,9 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusPaymentRequired, "NOT_PAID", "The payment did not go through. Nothing was charged, so you can try again.", nil)
 	case errors.Is(err, ErrUnavailable):
 		httpapi.Error(w, r, http.StatusServiceUnavailable, "PAYMENTS_UNAVAILABLE", "Payments are not available for a moment. Please try again shortly.", nil)
+	case errors.Is(err, ErrGiftNote):
+		httpapi.Error(w, r, http.StatusUnprocessableEntity, "GIFT_NOTE", "The gift note holds up to 200 letters on 4 lines.",
+			map[string]string{"gift_note": "Up to 200 letters on 4 lines, please."})
 	case errors.Is(err, ErrStartOver):
 		httpapi.Error(w, r, http.StatusConflict, "START_OVER", "This checkout ran out of time. Please check your bag and pay again.", nil)
 	case errors.Is(err, ErrTooManyOpen):

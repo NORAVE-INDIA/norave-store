@@ -170,7 +170,7 @@ func (q *Queries) OpenCancelRequest(ctx context.Context, arg OpenCancelRequestPa
 
 const orderForShopper = `-- name: OrderForShopper :one
 SELECT o.id, o.number, o.status, o.subtotal_paise, o.shipping_paise, o.total_paise, o.is_test,
-       o.discount_paise, coalesce(o.code, '')::text AS code,
+       o.discount_paise, coalesce(o.code, '')::text AS code, o.gift, o.gift_note,
        coalesce((SELECT fo.number FROM commerce.return_requests x JOIN commerce.orders fo ON fo.id = x.order_id
                  WHERE x.exchange_order_id = o.id), '')::text AS exchange_of,
        coalesce(o.paid_at, o.created_at)::timestamptz AS placed_at,
@@ -210,6 +210,8 @@ type OrderForShopperRow struct {
 	IsTest              bool               `json:"is_test"`
 	DiscountPaise       int64              `json:"discount_paise"`
 	Code                string             `json:"code"`
+	Gift                bool               `json:"gift"`
+	GiftNote            string             `json:"gift_note"`
 	ExchangeOf          string             `json:"exchange_of"`
 	PlacedAt            pgtype.Timestamptz `json:"placed_at"`
 	ShipName            string             `json:"ship_name"`
@@ -249,6 +251,8 @@ func (q *Queries) OrderForShopper(ctx context.Context, arg OrderForShopperParams
 		&i.IsTest,
 		&i.DiscountPaise,
 		&i.Code,
+		&i.Gift,
+		&i.GiftNote,
 		&i.ExchangeOf,
 		&i.PlacedAt,
 		&i.ShipName,

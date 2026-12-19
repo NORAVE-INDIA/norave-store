@@ -78,3 +78,27 @@ describe("an exchange order (5b5)", () => {
     expect(screen.queryByText("Total paid")).toBeNull();
   });
 });
+
+describe("a gift (U7)", () => {
+  it("shows its buyer the gift, the note and every price", () => {
+    render(<OrderView order={full({ gift: true, gift_note: "Happy birthday, Riya." })} v2 />);
+    expect(screen.getByText("Gift")).toBeInTheDocument();
+    expect(screen.getByText("Happy birthday, Riya.")).toBeInTheDocument();
+    expect(screen.getByText("Total paid")).toBeInTheDocument();
+    expect(screen.getAllByText("₹1,499").length).toBeGreaterThan(0);
+  });
+
+  it("leaves every price out of its tracking page, so the link can be passed on", () => {
+    render(<OrderView order={full({ gift: true, address: undefined, payment_method: "", total_paise: 0, subtotal_paise: 0 })} v2 />);
+    expect(screen.getByText("Gift")).toBeInTheDocument();
+    expect(screen.queryByText("Total paid")).toBeNull();
+    expect(screen.queryByText("Subtotal")).toBeNull();
+    expect(screen.queryByText(/₹/)).toBeNull();
+  });
+
+  it("keeps the prices on the tracking page of an order that is not a gift", () => {
+    render(<OrderView order={full({ address: undefined, payment_method: "" })} v2 />);
+    expect(screen.queryByText("Gift")).toBeNull();
+    expect(screen.getByText("Subtotal")).toBeInTheDocument();
+  });
+});

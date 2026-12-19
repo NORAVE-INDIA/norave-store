@@ -103,6 +103,8 @@ type Checkout struct {
 	Note3Line  string `json:"note3_line"`
 	PayLine    string `json:"pay_line"`
 	Closing    string `json:"closing"`
+	// GiftLine is the line under This is a gift in the Pay step (U7).
+	GiftLine string `json:"gift_line"`
 }
 
 // Announcement is the thin bar above the header. Its text is a Markdown line (bold and italic). Hidden marks a bar
