@@ -132,3 +132,13 @@ export function pageSearch(page: Pick<Page, "title" | "seo" | "sections">): { ti
     description: page.seo.description.trim() || (firstText?.type === "text" || firstText?.type === "document" ? plainDescription(firstText.body) : ""),
   };
 }
+
+/**
+ * The home page's search rule while the store is closed (R1, 24 Dec 2026). The layout keeps every page of a closed
+ * store out of search, but Google drops a whole site whose every page says so, so while Opening soon the home page,
+ * which carries the brand's data, stays listable. Back shortly is a short break, so it keeps the layout's rule.
+ */
+export function closedHomeRobots(state: string): Metadata["robots"] | undefined {
+  return state === "coming_soon" ? { index: true, follow: true } : undefined;
+}
+

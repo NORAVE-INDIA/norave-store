@@ -1,6 +1,9 @@
+import { JsonLd } from "@/components/shared/json-ld";
 import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { loadSignInOn } from "@/lib/api/account-load";
 import { loadSite } from "@/lib/api/site";
+import { env } from "@/lib/env";
+import { homeJsonLd } from "@/lib/seo/json-ld";
 
 import { RetryButton } from "./retry-button";
 import { SiteFrame } from "./site-frame";
@@ -44,6 +47,8 @@ export async function SiteShell({ children, v2 = false }: { children: React.Reac
     // the new store's look, round theme button included, since nothing of today's store shows behind it (owner, 9 Dec 2026).
     return (
       <>
+        {/* Opening soon: the page never reaches the home's own data, so the brand's is drawn here (R1); the home stays listable (closedHomeRobots). */}
+        {site.mode.state === "coming_soon" ? <JsonLd data={homeJsonLd(site, env.NEXT_PUBLIC_SITE_URL)} /> : null}
         <StatusLook site={site} v2 />
         <StatusPage
           eyebrow={site.mode.state === "coming_soon" ? "Opening soon" : "Back shortly"}

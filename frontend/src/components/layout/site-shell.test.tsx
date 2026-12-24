@@ -39,4 +39,15 @@ describe("the store's full page messages", () => {
     expect(html).toContain('data-store="v2"');
     expect(html).toContain("rounded-full");
   });
+
+  it("carry the brand's data while opening soon, so search engines know NORAVÉ before the doors open, and not while back shortly", async () => {
+    const site = { brand: { name: "NORAVÉ" }, theme: { accent: "red" }, seo: { description: "The House of Western Couture" }, footer: { social: [{ href: "https://www.instagram.com/norave.india/" }] }, contact: { email: "", phone: "" } };
+    live.result = { state: "ready", site: { ...site, mode: { state: "coming_soon", title: "The doors open soon.", body: "" } } };
+    const soon = await draw(true);
+    expect(soon).toContain("application/ld+json");
+    expect(soon).toContain('"@type":"Organization"');
+    expect(soon).toContain('"name":"NORAVÉ"');
+    live.result = { state: "ready", site: { ...site, mode: { state: "maintenance", title: "Back soon.", body: "" } } };
+    expect(await draw(true)).not.toContain("application/ld+json");
+  });
 });
