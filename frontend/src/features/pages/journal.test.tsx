@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/client", () => ({ apiGet: (...a: unknown[]) => apiGet(...a), ApiError: class extends Error {} }));
 vi.mock("@/lib/api/site", () => ({ loadSite: () => loadSite() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://shop.example" } }));
-vi.mock("@/components/sections/section-list", () => ({ SectionList: () => <p>The sections</p> }));
+vi.mock("@/components/sections/section-list", () => ({ SectionList: ({ titled }: { titled?: boolean }) => <p>{titled ? "Sections under a title" : "The sections"}</p> }));
 vi.mock("@/v2/sections/draw", () => ({ V2_DRAW: {} }));
 
 import { pageListSchema, pageSchema, storiesOf } from "@/lib/api/sections";
@@ -94,6 +94,11 @@ describe("a story's own page", () => {
   it("leaves the title to a first section that has one", async () => {
     await open({ story: story("2027-01-12"), sections: [{ id: "d", type: "document", heading: "Hat size", body: "Words" }] });
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+  });
+  it("keeps its title when a text under it has a heading, which is then not a second page title", async () => {
+    await open({ story: story("2027-01-12"), sections: [{ id: "t", type: "text", heading: "After rain", body: "Words" }] });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Title hat-size");
+    expect(screen.getByText("Sections under a title")).toBeInTheDocument();
   });
   it("changes nothing on a page that is no story", async () => {
     const { container } = await open();

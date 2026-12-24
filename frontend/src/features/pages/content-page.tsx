@@ -36,7 +36,9 @@ export async function contentPage(slug: string, look: "today" | "v2") {
   const ready = site.state === "ready" ? site.site : null;
   const journal = page.story ? journalLabel(ready) : "";
   const story = storyJsonLd(page, ready?.brand.name ?? "", env.NEXT_PUBLIC_SITE_URL);
-  const untitled = sectionPlaces(sections).title === -1;
+  // A story opens with its own title; only a hero or a titled reading page that comes first takes its place.
+  const first = sections[0];
+  const ownTitle = page.story ? !(first?.type === "hero" || (first?.type === "document" && first.heading.trim() !== "")) : sectionPlaces(sections).title === -1;
   return (
     <>
       <JsonLd
@@ -48,12 +50,12 @@ export async function contentPage(slug: string, look: "today" | "v2") {
       {page.story ? (
         <>
           {story && ready ? <JsonLd data={story} /> : null}
-          <StoryHead journal={journal} date={page.story.date} title={untitled ? page.title : null} beside={sections[0]?.type === "document"} />
+          <StoryHead journal={journal} date={page.story.date} title={ownTitle ? page.title : null} beside={first?.type === "document"} />
         </>
-      ) : untitled ? (
+      ) : ownTitle ? (
         <h1 className="sr-only">{page.title}</h1>
       ) : null}
-      <SectionList sections={sections} page={page.slug} notify={ready?.notify} draw={v2 ? V2_DRAW : undefined} />
+      <SectionList sections={sections} page={page.slug} titled={ownTitle} notify={ready?.notify} draw={v2 ? V2_DRAW : undefined} />
     </>
   );
 }

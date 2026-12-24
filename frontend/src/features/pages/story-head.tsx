@@ -9,7 +9,7 @@ type Props = {
   journal: string;
   /** YYYY-MM-DD. */
   date: string;
-  /** The story's title, or null when its first section already opens with one. */
+  /** The story's title, or null when a hero or a titled reading page opens it. */
   title: string | null;
   /** A reading page follows: stand over its words column and close to its title. */
   beside: boolean;
