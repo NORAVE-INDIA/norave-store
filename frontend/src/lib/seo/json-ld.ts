@@ -4,6 +4,7 @@ import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products
 import type { ReviewsPage } from "@/lib/api/reviews";
 import type { Site } from "@/lib/api/site";
 
+import { genderOf, materialOf } from "./facts";
 import { plainDescription } from "./meta";
 
 type Json = Record<string, unknown>;
@@ -139,11 +140,16 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
   });
   const description = plainDescription(product.description, DESCRIPTION_MAX);
   const images = imageUrls(product.images);
+  const gender = genderOf(product);
+  const material = materialOf(product);
   const shared: Json = {
     name: product.name,
     ...(description ? { description } : {}),
     ...(images.length ? { image: images } : {}),
     ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
+    // Who it is for and what it is made of (R4), as the product feed says them. 13 and up is Google's adult.
+    ...(gender ? { audience: { "@type": "PeopleAudience", suggestedGender: gender, suggestedMinAge: 13 } } : {}),
+    ...(material ? { material } : {}),
     // The facts written in Mission Control, as name and value pairs search engines and AI assistants read.
     ...(product.details.length
       ? { additionalProperty: product.details.map((d) => ({ "@type": "PropertyValue", name: d.label, value: d.value })) }

@@ -19,3 +19,18 @@ Google removes a site whose every page says "noindex", and its guide asks a site
 **Closed from Mission Control** (Opening soon, once the database is back): the layout marks every page `noindex`, the home page lifts it (`closedHomeRobots` in `lib/seo/meta.ts`, used by both designs' home pages), the shell draws the brand data on the owner's message (it never reaches the home page's own), and the sitemap lists the home page alone. Back shortly keeps every page `noindex`: it is meant for a short break.
 
 **After a closure:** send the home page and the sitemap again in Search Console and Bing, and publish once so IndexNow pings.
+
+## What the feed and product data say of each piece (R4, 24 Dec 2026)
+
+The Merchant Center feed (`/feeds/google.xml`, `frontend/src/lib/seo/feed.ts`) and the product page's data (`json-ld.ts`) take these from what Mission Control published, through `lib/seo/facts.ts`, so the two never disagree:
+
+| Fact | From | Feed | Product data |
+|---|---|---|---|
+| Who it is for | Made for | `gender` male, female or unisex | `audience.suggestedGender` |
+| Age | Always adult | `age_group` adult | `audience.suggestedMinAge` 13 (Google's adult), only when Made for is known |
+| Material | The first Details row named Material or Leather | `material` | `material` |
+| Kind | The product's first category | `product_type` | Not sent, the breadcrumb says it |
+
+A fact Mission Control does not give is left out. `google_product_category` is left out on purpose: Google assigns it.
+
+Made for comes from `catalog_public.product_audience_v1`, so **Mission Control is released before the store**.

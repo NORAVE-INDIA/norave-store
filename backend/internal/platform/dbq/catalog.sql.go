@@ -17,11 +17,12 @@ SELECT p.id, p.slug, p.name, p.description, coalesce(p.sell_state, 'notify')::te
        coalesce(st.details, '[]'::jsonb) AS details, coalesce(st.questions, '[]'::jsonb) AS questions,
        coalesce(f.fit_note, '')::text AS fit_note, coalesce(f.chart_kind, '')::text AS chart_kind,
        coalesce(f.chart_columns, '[]'::jsonb) AS chart_columns, coalesce(f.chart_rows, '[]'::jsonb) AS chart_rows,
-       coalesce(f.chart_note, '')::text AS chart_note
+       coalesce(f.chart_note, '')::text AS chart_note, coalesce(a.made_for, '')::text AS made_for
 FROM catalog_public.products_v1 p
 LEFT JOIN catalog_public.product_seo_v1 s ON s.id = p.id
 LEFT JOIN catalog_public.product_story_v1 st ON st.id = p.id
 LEFT JOIN catalog_public.product_fit_v1 f ON f.id = p.id
+LEFT JOIN catalog_public.product_audience_v1 a ON a.id = p.id
 WHERE p.slug = $1
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id)
 `
@@ -41,11 +42,13 @@ type GetCatalogProductBySlugRow struct {
 	ChartColumns   []byte      `json:"chart_columns"`
 	ChartRows      []byte      `json:"chart_rows"`
 	ChartNote      string      `json:"chart_note"`
+	MadeFor        string      `json:"made_for"`
 }
 
 // Products with no variants have no price, so the store does not show them. The search title and description
 // the owner wrote in Mission Control come along, empty when there are none, and so do the product's details and
 // questions (Phase 2), empty lists when there are none, and the size chart and fit note (Phase 4), empty when none.
+// Made for (R4) is men, women or everyone.
 func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (GetCatalogProductBySlugRow, error) {
 	row := q.db.QueryRow(ctx, getCatalogProductBySlug, slug)
 	var i GetCatalogProductBySlugRow
@@ -64,6 +67,7 @@ func (q *Queries) GetCatalogProductBySlug(ctx context.Context, slug *string) (Ge
 		&i.ChartColumns,
 		&i.ChartRows,
 		&i.ChartNote,
+		&i.MadeFor,
 	)
 	return i, err
 }

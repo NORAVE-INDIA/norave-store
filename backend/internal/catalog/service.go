@@ -220,6 +220,7 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 		SellState: sellState(row.SellState), Batch: batch,
 		Details: jsonList[Detail](row.Details), Questions: jsonList[Question](row.Questions),
 		FitNote: row.FitNote, SizeChart: sizeChartOf(row.ChartKind, row.ChartColumns, row.ChartRows, row.ChartNote),
+		MadeFor: row.MadeFor,
 	}}, nil
 }
 

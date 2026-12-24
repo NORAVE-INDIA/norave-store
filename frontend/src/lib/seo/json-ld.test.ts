@@ -29,6 +29,7 @@ const product = (over: Partial<Product> = {}): Product => ({
   details: [],
   questions: [],
   fit_note: "",
+  made_for: null,
   size_chart: null,
   name: "Classic Belt",
   seo_title: "",
@@ -342,5 +343,21 @@ describe("delivery and returns in the product data (U2)", () => {
     expect(JSON.stringify(org)).not.toMatch(/merchantReturnDays|returnPolicyCategory|refundType/);
     const [without] = (homeJsonLd(site(), SITE) as { "@graph": Record<string, unknown>[] })["@graph"];
     expect(without.hasMerchantReturnPolicy).toBeUndefined();
+  });
+});
+
+describe("who a product is for and its material in structured data (R4)", () => {
+  const facts = { made_for: "women" as const, details: [{ label: "material", value: "Suede" }] };
+  const said = { audience: { "@type": "PeopleAudience", suggestedGender: "female", suggestedMinAge: 13 }, material: "Suede" };
+  it("says both on one product and on a group of sizes", () => {
+    const opts = { brand: "NORAVÉ", siteUrl: SITE };
+    expect(productJsonLd(product(facts), opts)).toMatchObject({ "@type": "Product", ...said });
+    const sizes = [variant(), variant({ id: "v2", sku: "SKU2", size: "34" })];
+    expect(productJsonLd(product({ ...facts, variants: sizes }), opts)).toMatchObject({ "@type": "ProductGroup", ...said });
+  });
+  it("leaves out what Mission Control does not say", () => {
+    const ld = productJsonLd(product(), { brand: "NORAVÉ", siteUrl: SITE });
+    expect(ld).not.toHaveProperty("audience");
+    expect(ld).not.toHaveProperty("material");
   });
 });
