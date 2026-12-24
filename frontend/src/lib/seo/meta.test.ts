@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pageSearch, plainDescription, productSearch, shareImages, siteDescription, socialMetadata } from "./meta";
+import { closedHomeRobots, pageSearch, plainDescription, productSearch, shareImages, siteDescription, socialMetadata } from "./meta";
 
 describe("plainDescription", () => {
   it("turns Markdown into plain words", () => {
@@ -117,5 +117,15 @@ describe("pageSearch", () => {
   });  it("uses a document's first words when the page has no text section", () => {
     const doc = { id: "d", type: "document" as const, heading: "Privacy", updated: "", body: "We keep **little**.\n\n## What we keep\n\nA number." };
     expect(pageSearch({ ...base, sections: [doc] }).description).toBe("We keep little. What we keep A number.");
+  });
+});
+
+describe("closedHomeRobots", () => {
+  it("lets search engines list the home page while the store is opening soon, over the layout's noindex", () => {
+    expect(closedHomeRobots("coming_soon")).toEqual({ index: true, follow: true });
+  });
+  it("leaves the layout's rule alone when open or back shortly", () => {
+    expect(closedHomeRobots("open")).toBeUndefined();
+    expect(closedHomeRobots("maintenance")).toBeUndefined();
   });
 });
