@@ -6,19 +6,68 @@
  */
 
 const INSTAGRAM = "https://www.instagram.com/norave.india/";
+const SITE = "https://norave.in/";
+const LOGO = `${SITE}apple-icon.png`;
+const BRAND = "NORAVÉ";
+const LINE = "The House of Western Couture";
+
+/**
+ * Typed in, since the database that holds Mission Control's brand settings is what this page stands in for. The same
+ * names and line as the store's own home data (frontend lib/seo/json-ld.ts homeJsonLd and brandAlternates): change
+ * both together (store docs/SEO.md).
+ */
+const HOME_DATA = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE}#organization`,
+      name: BRAND,
+      alternateName: ["NORAVE", "Norave"],
+      description: LINE,
+      url: SITE,
+      logo: LOGO,
+      sameAs: [INSTAGRAM],
+    },
+    { "@type": "WebSite", "@id": `${SITE}#website`, name: BRAND, alternateName: ["NORAVE", "Norave"], url: SITE, publisher: { "@id": `${SITE}#organization` } },
+  ],
+}).replace(/</g, "\\u003c");
+
+const DESCRIPTION = "A house of western couture, taking shape in quiet. The doors open as the year turns.";
+
+/**
+ * The head differs by address (R1, 24 Dec 2026): the home page stays listable in search under the name NORAVÉ, with
+ * its brand data and a share picture, because Google drops a site whose every page says noindex; every other address
+ * says noindex until the doors open.
+ */
+function headFor(home) {
+  if (!home) return `<meta name="robots" content="noindex">
+<title>${BRAND} · The doors open as the year turns</title>
+<meta name="description" content="${DESCRIPTION}">`;
+  const title = `${BRAND} · ${LINE}`;
+  return `<title>${title}</title>
+<meta name="description" content="${DESCRIPTION}">
+<link rel="canonical" href="${SITE}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${BRAND}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${DESCRIPTION}">
+<meta property="og:url" content="${SITE}">
+<meta property="og:image" content="${LOGO}">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">${HOME_DATA}</script>`;
+}
 
 // A solid ink diamond, like the lockup's.
 const ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" transform="rotate(45 8 8)" fill="#000"/></svg>')}`;
 
-export const CLOSED_HTML = `<!doctype html>
+const closedHtml = (home) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
-<title>NORAVÉ · The doors open as the year turns</title>
-<meta name="description" content="A house of western couture, taking shape in quiet. The doors open as the year turns.">
+${headFor(home)}
 <link rel="icon" href="${ICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -70,14 +119,32 @@ export function isClosed(env) {
   return env.CLOSED === "on";
 }
 
-/** The Opening soon page, never kept by browsers so the store opens the moment CLOSED is switched off. */
+/** Files the website serves without the database, so they pass through while closed: the robots rules keep living in one place (robots.ts). */
+const PASS_THROUGH = ["/robots.txt", "/indexnow.txt", "/apple-icon.png", "/icon.svg"];
+
+/** True for an address that still reaches the website while the store is closed. */
+export function passesWhileClosed(pathname) {
+  return PASS_THROUGH.includes(pathname);
+}
+
+/** The store's own sitemap needs the database, so while closed the edge lists the one page search engines may keep. */
+const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}</loc></url></urlset>`;
+
+/** The Opening soon page (and the closed sitemap), never kept by browsers so the store opens the moment CLOSED is switched off. */
 export function closedPage(request) {
-  return new Response(request.method === "HEAD" ? null : CLOSED_HTML, {
+  const { pathname } = new URL(request.url);
+  const head = request.method === "HEAD";
+  if (pathname === "/sitemap.xml") {
+    return new Response(head ? null : SITEMAP, { status: 200, headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "no-store" } });
+  }
+  const home = pathname === "/";
+  return new Response(head ? null : closedHtml(home), {
     status: 200,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
-      "x-robots-tag": "noindex",
+      ...(home ? {} : { "x-robots-tag": "noindex" }),
     },
   });
 }

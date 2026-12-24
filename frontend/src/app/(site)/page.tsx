@@ -8,9 +8,16 @@ import { loadHome, loadPageList } from "@/lib/api/pages-load";
 import { loadProducts } from "@/lib/api/products-load";
 import { legacyHomeSections } from "@/lib/sections/legacy";
 import { homeJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
+import { closedHomeRobots } from "@/lib/seo/meta";
 
-// Set per page: a canonical in the layout would be inherited by every route.
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+// Set per page: a canonical in the layout would be inherited by every route. While Opening soon, the home page alone
+// stays listable in search (R1).
+export async function generateMetadata(): Promise<Metadata> {
+  const result = await loadSite();
+  // A team preview keeps the layout's noindex.
+  const robots = result.state === "ready" && !result.site.preview ? closedHomeRobots(result.site.mode.state) : undefined;
+  return { alternates: { canonical: "/" }, ...(robots ? { robots } : {}) };
+}
 
 export default async function HomePage() {
   const [result, published, pages] = await Promise.all([loadSite(), loadHome(), loadPageList()]);
