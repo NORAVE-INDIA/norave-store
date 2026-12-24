@@ -7,10 +7,17 @@ import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { legacyHomeSections } from "@/lib/sections/legacy";
 import { homeJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
+import { closedHomeRobots } from "@/lib/seo/meta";
 import { V2Home } from "@/v2/home/v2-home";
 
-// Set per page: a canonical in the layout would be inherited by every route.
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+// Set per page: a canonical in the layout would be inherited by every route. While Opening soon, the home page alone
+// stays listable in search (R1).
+export async function generateMetadata(): Promise<Metadata> {
+  const result = await loadSite();
+  // A team preview keeps the layout's noindex.
+  const robots = result.state === "ready" && !result.site.preview ? closedHomeRobots(result.site.mode.state) : undefined;
+  return { alternates: { canonical: "/" }, ...(robots ? { robots } : {}) };
+}
 
 /** The new store's home page (Phase 19d), drawn by V2Home. */
 export default async function HomePage() {

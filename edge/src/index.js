@@ -5,7 +5,7 @@
  * 403) and the visitor's real address, and drops any copies a visitor sent.
  */
 
-import { closedPage, isClosed } from "./closed.js";
+import { closedPage, isClosed, passesWhileClosed } from "./closed.js";
 
 export const ORIGIN_HEADER = "x-norave-origin";
 export const CLIENT_IP_HEADER = "x-norave-client-ip";
@@ -155,8 +155,9 @@ export default {
       const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
       return new Response(null, { status, headers: { location: target } });
     }
-    // Closed at the edge (closed.js): pages show Opening soon; payment messages and health checks still reach the API.
-    if (isClosed(env) && !isApiPath(url.pathname)) return withSafetyHeaders(closedPage(request));
+    // Closed at the edge (closed.js): pages show Opening soon; payment messages and health checks still reach the API,
+    // and the few files that need no database (robots rules, IndexNow key, icons) still reach the website.
+    if (isClosed(env) && !isApiPath(url.pathname) && !passesWhileClosed(url.pathname)) return withSafetyHeaders(closedPage(request));
     if (url.pathname === "/live" && request.headers.get("upgrade") === "websocket") return joinOrderLive(request, env, url);
     if (isBlockedPath(url.pathname)) return new Response("Not found", { status: 404 });
     const key = isApiPath(url.pathname) ? null : pageKey(request);
