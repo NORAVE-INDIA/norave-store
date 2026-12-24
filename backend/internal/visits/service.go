@@ -233,7 +233,7 @@ func knownID(id string) string {
 
 func logNewVisit(ctx context.Context, nv NewVisit) {
 	from := map[string]string{
-		"direct": "straight in", "other": "another site",
+		"direct": "straight in", "other": "another site", "ai": "an AI assistant", "duckduckgo": "DuckDuckGo", "whatsapp": "WhatsApp",
 	}[nv.Origin.Source]
 	if from == "" {
 		from = strings.ToUpper(nv.Origin.Source[:1]) + nv.Origin.Source[1:]

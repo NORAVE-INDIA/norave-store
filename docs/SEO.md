@@ -43,7 +43,13 @@ A story is a content page that Mission Control marks as one. It stays at `/pages
 - **No story, no Journal:** `/journal` answers a real 404 (`lib/seo/missing-page.ts`). An outage says it could not load, never 404.
 - **Its name** is the label of its menu or footer link, else Journal.
 - **Search:** a story carries `BlogPosting` data, the Home, Journal, story trail, and its cover as the sharing picture. Its description is the search description, else the excerpt, else its first words.
+- **Its title** (24 Dec 2026): a story always opens with its own title as the page's one main heading, unless its first section is already a heading of that kind (a hero, or a document with a heading). Headings inside the other sections stay smaller.
 - **Kept at the edge** for a minute like the other public pages.
+- **After a publish:** the store's API forgets its copy at once, but the website keeps each page for a minute and serves that copy once more while it fetches the new one. So the first open after a publish can still show the older Journal, and the next one is right. Every store page works this way.
+
+### Where visits come from (R8a, 24 Dec 2026)
+
+`internal/visits/rules.go` names the source of each visit: a link's own `utm_source` first, then the site it came from, then the browser inside an app. Named: Instagram, WhatsApp, Google, Bing, DuckDuckGo, Yahoo (its search pages only, not its mail), Pinterest (every country address, `pin.it`, its app and the browser inside it), Facebook and AI assistants. Anything else is `other`, with the site's address kept. A new name also needs its label in Mission Control (`SourceLabel` in Go, `SOURCES` on the screen).
 
 ### The sitemap
 

@@ -24,6 +24,7 @@ const (
 var (
 	botPattern     = regexp.MustCompile(`(?i)bot|crawl|spider|slurp|headless|lighthouse|pingdom|uptime`)
 	googleHost     = regexp.MustCompile(`(^|\.)google\.[a-z.]+$`)
+	pinterestHost  = regexp.MustCompile(`(^|\.)pinterest\.((com?\.)?[a-z]{2}|com)$|^com\.pinterest$`) // the last is its Android app
 	visitorPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 	dayPattern     = regexp.MustCompile(`^[A-Za-z0-9_.-]{16,80}$`)
 	labelPattern   = regexp.MustCompile(`^[A-Za-z0-9 _-]{1,40}$`)
@@ -54,7 +55,7 @@ type Origin struct {
 }
 
 // OriginOf works out the source. The landing address's utm_* words win, then the referring site, then the
-// browser inside Instagram or Facebook, else direct. ownHosts are the store's own hosts, never a source.
+// browser inside Instagram, Facebook or Pinterest, else direct. ownHosts are the store's own hosts, never a source.
 func OriginOf(landingQuery url.Values, referrer, userAgent string, ownHosts []string) Origin {
 	host := referrerHost(referrer)
 	for _, own := range ownHosts {
@@ -91,6 +92,8 @@ func OriginOf(landingQuery url.Values, referrer, userAgent string, ownHosts []st
 		o.Source = "instagram"
 	case strings.Contains(ua, "fban"), strings.Contains(ua, "fbav"):
 		o.Source = "facebook"
+	case strings.Contains(ua, "pinterest"):
+		o.Source = "pinterest"
 	default:
 		o.Source = "direct"
 	}
@@ -155,6 +158,14 @@ func sourceOfHost(host string) string {
 		return "whatsapp"
 	case googleHost.MatchString(host):
 		return "google"
+	case hostIs(host, "bing.com"):
+		return "bing"
+	case hostIs(host, "duckduckgo.com"):
+		return "duckduckgo"
+	case hostIs(host, "search.yahoo.com"): // not Yahoo's mail or news
+		return "yahoo"
+	case pinterestHost.MatchString(host), hostIs(host, "pin.it"):
+		return "pinterest"
 	case hostIs(host, "facebook.com", "fb.com", "fb.me"):
 		return "facebook"
 	}
