@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Product } from "@/lib/api/products";
 import type { Site } from "@/lib/api/site";
 
-import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, questionsJsonLd, serializeJsonLd } from "./json-ld";
+import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, productTags, questionsJsonLd, serializeJsonLd } from "./json-ld";
 
 const SITE = "https://shop.example";
 
@@ -46,6 +46,23 @@ const product = (over: Partial<Product> = {}): Product => ({
   legal: null,
   collections: [],
   ...over,
+});
+
+describe("productTags", () => {
+  const batch = { label: "Batch 01", pieces: 30, reserved: 4, go_ahead: 20, closes_on: "2026-11-30", dispatch_by: "2027-01-15", new_date: false, state: "taking" as const };
+  const said = (over: Partial<Product> = {}) => Object.fromEntries(productTags(product(over)));
+  it("says it is a product, its price and whether it can be bought, in Pinterest's words", () => {
+    expect(productTags(product())).toEqual([
+      ["og:type", "product"],
+      ["product:price:amount", "1499.00"],
+      ["product:price:currency", "INR"],
+      ["og:availability", "instock"],
+    ]);
+    expect(said({ sell_state: "preorder", batch })["og:availability"]).toBe("preorder");
+    expect(said({ sell_state: "preorder", batch: null })["og:availability"]).toBe("out of stock");
+    expect(said({ sell_state: "notify" })["og:availability"]).toBe("out of stock");
+    expect(said({ stock: "sold_out" })["og:availability"]).toBe("out of stock");
+  });
 });
 
 describe("productJsonLd selling state", () => {

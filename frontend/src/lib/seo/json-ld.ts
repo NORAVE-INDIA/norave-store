@@ -39,6 +39,17 @@ const availability = (stock: Stock, state: SellState, taking: boolean) =>
         ? "https://schema.org/OutOfStock"
         : "https://schema.org/InStock";
 
+/** The page's product tags for Pinterest and other link previews (R6): what it is, its price and whether it can be bought. */
+export function productTags(product: Product): [property: string, content: string][] {
+  const word = { PreOrder: "preorder", InStock: "instock" }[availability(product.stock, product.sell_state, product.batch?.state === "taking").split("/").pop()!];
+  return [
+    ["og:type", "product"],
+    ["product:price:amount", rupees(product.price_paise)],
+    ["product:price:currency", "INR"],
+    ["og:availability", word ?? "out of stock"],
+  ];
+}
+
 /** The largest photo size of each picture. */
 function imageUrls(images: ProductImage[]): string[] {
   return images.map((i) => [...i.sources].sort((a, b) => b.width - a.width)[0]?.src).filter((s): s is string => !!s);

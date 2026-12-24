@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import worker, { CLIENT_IP_HEADER, isBlockedPath, keepable, LIVE_GATE_HEADER, ORIGIN_HEADER, isApiPath, pageKey, sessionOf } from "./index.js";
+import worker, { CLIENT_IP_HEADER, CRAWLERS, isBlockedPath, keepable, LIVE_GATE_HEADER, ORIGIN_HEADER, isApiPath, pageKey, sessionOf } from "./index.js";
 
 const env = {
   ORIGIN_SECRET: "s".repeat(40),
@@ -284,6 +285,23 @@ describe("edge copies of public pages (Phase 14b)", () => {
     assert.ok(!keepable(new Response("<html>", { status: 200, headers: { ...html, "set-cookie": "nv_v=1" } })));
     assert.ok(!keepable(new Response("<html>", { status: 404, headers: html })));
     assert.ok(!keepable(new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
+  });
+
+  it("sends crawlers to the website, which puts the page's facts in the head for them, and never a shopper's in app browser", () => {
+    const as = (ua) => pageKey(page("/products/belt", { "user-agent": ua }));
+    for (const ua of [
+      "Pinterest/0.2 (+https://www.pinterest.com/bot.html)",
+      "Mozilla/5.0 (compatible; Pinterestbot/1.0; +https://www.pinterest.com/bot.html)",
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "facebookexternalhit/1.1",
+    ]) assert.equal(as(ua), null, ua);
+    assert.ok(as("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 [Pinterest/iOS]"));
+    assert.ok(as("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Instagram 400.0"));
+  });
+
+  it("knows the same crawlers as the website", () => {
+    const config = readFileSync(new URL("../../frontend/next.config.ts", import.meta.url), "utf8");
+    assert.ok(config.includes(String(CRAWLERS)), "next.config.ts htmlLimitedBots and CRAWLERS must be the same list");
   });
 
   it("answers the second visitor from the copy, the browser never keeping it", async () => {

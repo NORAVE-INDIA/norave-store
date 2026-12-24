@@ -54,6 +54,11 @@ const KEPT_PAGES = [/^\/$/, /^\/shop$/, /^\/contact$/, /^\/journal$/, /^\/collec
 // Campaign and click tags Instagram, Meta and Google add; the page is the same with or without them.
 const TRACKING_PARAM = /^(utm_[a-z_]+|igsh|igshid|fbclid|gclid|gbraid|wbraid|ttclid|mc_[a-z]+)$/i;
 
+// The website writes a page's facts in the head for these and streams them late for shoppers, so the two never share a
+// copy. The same list as htmlLimitedBots in frontend/next.config.ts (a test compares them).
+export const CRAWLERS =
+  /Googlebot|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|pinterest\.com\/bot/i;
+
 /** The key a public page is kept under, or null when this request must reach the servers. */
 export function pageKey(request) {
   if (request.method !== "GET") return null;
@@ -61,6 +66,7 @@ export function pageKey(request) {
   if (h.has("rsc") || h.has("next-router-prefetch") || h.has("next-router-state-tree") || h.has("authorization")) return null;
   if (/prefetch/i.test(h.get("sec-purpose") ?? h.get("purpose") ?? "")) return null;
   if (!(h.get("accept") ?? "").includes("text/html")) return null;
+  if (CRAWLERS.test(h.get("user-agent") ?? "")) return null;
   if (sessionOf(h.get("cookie"))) return null;
   // A team device (Mission Control's Do not count mark) may be shown the new store (Phase 19a), so it always reaches
   // the website, which decides; it never gets or leaves the shoppers' copy.

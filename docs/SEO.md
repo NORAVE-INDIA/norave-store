@@ -51,6 +51,12 @@ A story is a content page that Mission Control marks as one. It stays at `/pages
 
 `internal/visits/rules.go` names the source of each visit: a link's own `utm_source` first, then the site it came from, then the browser inside an app. Named: Instagram, WhatsApp, Google, Bing, DuckDuckGo, Yahoo (its search pages only, not its mail), Pinterest (every country address, `pin.it`, its app and the browser inside it), Facebook and AI assistants. Anything else is `other`, with the site's address kept. A new name also needs its label in Mission Control (`SourceLabel` in Go, `SOURCES` on the screen).
 
+### What crawlers and Pinterest get (R6, 25 Dec 2026)
+
+- **In the head:** crawlers named in `htmlLimitedBots` (`frontend/next.config.ts`) get the title, description and share tags inside the head. Shoppers get them streamed, so their page starts sooner. Pinterest's crawler is matched by the address in its name (`pinterest.com/bot`), never by the word Pinterest, which shoppers inside its app also carry.
+- **Never the shoppers' copy:** the edge keeps a page for a minute for shoppers only. The same list there (`CRAWLERS` in `edge/src/index.js`) sends crawlers to the website. An edge test fails when the two lists differ. Lighthouse is on the list too, so its first answer comes from the website, a little slower than a shopper's.
+- **Product tags:** `productTags` in `lib/seo/json-ld.ts` writes `og:type` product, the price, INR and `og:availability` (instock, preorder or out of stock, by the same rule as the product data). Next cannot write these itself, so on a first load they can land just after the head. If a real pin of a piece in stock shows no price, write them at the edge instead.
+
 ### The sitemap
 
 Lists home, contact (with details), the collections, the shop, each product with its photo and change day, the Journal with the newest story's day, and each page. A story lists its cover. A page has a change day only when it names one (a story's date or a document's "Last updated"), because Google ignores guessed dates. While the store is closed it lists the home page alone. Search, tracking, account, checkout, orders, sign in, share links and previews are never listed.

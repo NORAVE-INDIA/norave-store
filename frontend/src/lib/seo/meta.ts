@@ -71,14 +71,15 @@ export function shareImages(images: ProductImage[]): ShareImage[] {
 /**
  * Open Graph and Twitter card for a page. Next replaces these objects whole
  * instead of merging, so every page builds the full set through here. `published` is a story's day, which makes it an article.
+ * A `product` page names its own kind in its product tags (productTags), because Next has no such kind.
  */
-export function socialMetadata(input: { siteName: string; title: string; description: string; url: string; images: ShareImage[]; published?: string }): Pick<Metadata, "openGraph" | "twitter"> {
+export function socialMetadata(input: { siteName: string; title: string; description: string; url: string; images: ShareImage[]; published?: string; product?: boolean }): Pick<Metadata, "openGraph" | "twitter"> {
   const description = input.description || undefined;
   return {
     openGraph: {
       siteName: input.siteName,
       locale: "en_IN",
-      ...(input.published ? { type: "article" as const, publishedTime: input.published } : { type: "website" as const }),
+      ...(input.product ? {} : input.published ? { type: "article" as const, publishedTime: input.published } : { type: "website" as const }),
       title: input.title,
       description,
       url: input.url,
