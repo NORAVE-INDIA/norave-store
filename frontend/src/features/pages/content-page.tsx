@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { RetryButton } from "@/components/layout/retry-button";
 import { SectionList } from "@/components/sections/section-list";
 import { JsonLd } from "@/components/shared/json-ld";
+import { journalLabel } from "@/lib/api/collection-query";
 import { loadPage } from "@/lib/api/pages-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
-import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { breadcrumbJsonLd, storyJsonLd } from "@/lib/seo/json-ld";
 import { sectionPlaces } from "@/lib/sections/places";
 import { V2_DRAW } from "@/v2/sections/draw";
+
+import { StoryHead } from "./story-head";
 
 /**
  * A page built in Mission Control, for today's store and the new one. The new store (`look` "v2") draws its own
@@ -30,11 +33,27 @@ export async function contentPage(slug: string, look: "today" | "v2") {
   }
   const { page } = result;
   const sections = v2 ? page.sections.filter((s) => s.type !== "trending") : page.sections;
+  const ready = site.state === "ready" ? site.site : null;
+  const journal = page.story ? journalLabel(ready) : "";
+  const story = storyJsonLd(page, ready?.brand.name ?? "", env.NEXT_PUBLIC_SITE_URL);
+  const untitled = sectionPlaces(sections).title === -1;
   return (
     <>
-      <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: page.title, path: `/pages/${page.slug}` }], env.NEXT_PUBLIC_SITE_URL)} />
-      {sectionPlaces(sections).title === -1 ? <h1 className="sr-only">{page.title}</h1> : null}
-      <SectionList sections={sections} page={page.slug} notify={site.state === "ready" ? site.site.notify : undefined} draw={v2 ? V2_DRAW : undefined} />
+      <JsonLd
+        data={breadcrumbJsonLd(
+          [{ name: "Home", path: "/" }, ...(page.story ? [{ name: journal, path: "/journal" }] : []), { name: page.title, path: `/pages/${page.slug}` }],
+          env.NEXT_PUBLIC_SITE_URL,
+        )}
+      />
+      {page.story ? (
+        <>
+          {story && ready ? <JsonLd data={story} /> : null}
+          <StoryHead journal={journal} date={page.story.date} title={untitled ? page.title : null} beside={sections[0]?.type === "document"} />
+        </>
+      ) : untitled ? (
+        <h1 className="sr-only">{page.title}</h1>
+      ) : null}
+      <SectionList sections={sections} page={page.slug} notify={ready?.notify} draw={v2 ? V2_DRAW : undefined} />
     </>
   );
 }

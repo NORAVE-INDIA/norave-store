@@ -2,10 +2,11 @@ import type { CollectionPage } from "@/lib/api/collections";
 import type { Arrival } from "@/lib/api/delivery-load";
 import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products";
 import type { ReviewsPage } from "@/lib/api/reviews";
+import type { Page } from "@/lib/api/sections";
 import type { Site } from "@/lib/api/site";
 
 import { genderOf, materialOf } from "./facts";
-import { plainDescription } from "./meta";
+import { pageSearch, plainDescription } from "./meta";
 
 type Json = Record<string, unknown>;
 
@@ -272,6 +273,30 @@ export function homeJsonLd(site: Site, siteUrl: string, returns = false): Json {
         publisher: { "@id": orgId },
       },
     ],
+  };
+}
+
+/** A Journal story as a blog post by the house. A cover on the store's own address is written out in full. Null for a page that is no story. */
+export function storyJsonLd(page: Page, brand: string, siteUrl: string): Json | null {
+  if (!page.story) return null;
+  const home = `${trimSlash(siteUrl)}/`;
+  const url = `${home}pages/${page.slug}`;
+  const { description } = pageSearch(page);
+  // A document's "Last updated" day counts as a change only after the story's own day.
+  const changed = page.sections.reduce((d, s) => (s.type === "document" && s.updated > d ? s.updated : d), page.story.date);
+  const house = { "@type": "Organization", "@id": `${home}#organization`, name: brand, url: home };
+  return {
+    "@context": CONTEXT,
+    "@type": "BlogPosting",
+    headline: page.title,
+    ...(description ? { description } : {}),
+    datePublished: page.story.date,
+    ...(changed > page.story.date ? { dateModified: changed } : {}),
+    image: [new URL(page.story.image, home).toString()],
+    author: house,
+    publisher: { ...house, logo: { "@type": "ImageObject", url: `${home}apple-icon.png` } },
+    mainEntityOfPage: url,
+    url,
   };
 }
 

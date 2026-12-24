@@ -250,7 +250,7 @@ describe("edge copies of public pages (Phase 14b)", () => {
   const session = `nv_a=${"a".repeat(43)}`;
 
   it("keeps only public pages, whole page loads, for visitors not signed in", () => {
-    for (const path of ["/", "/shop", "/contact", "/collections", "/collections/hats", "/products/classic-belt", "/pages/our-story"]) {
+    for (const path of ["/", "/shop", "/contact", "/journal", "/collections", "/collections/hats", "/products/classic-belt", "/pages/our-story"]) {
       assert.ok(pageKey(page(path)), path);
     }
     for (const path of ["/account", "/checkout", "/orders/NRV-1", "/track", "/track/NRV-1", "/search", "/sign-in", "/s/abc", "/preview", "/v1/site"]) {

@@ -50,7 +50,7 @@ export function isBlockedPath(pathname) {
  * tracking, search, sign in, share links and previews.
  */
 export const EDGE_TTL_S = 60;
-const KEPT_PAGES = [/^\/$/, /^\/shop$/, /^\/contact$/, /^\/collections(\/[a-z0-9-]{1,120})?$/, /^\/products\/[a-z0-9-]{1,120}$/, /^\/pages\/[a-z0-9-]{1,120}$/];
+const KEPT_PAGES = [/^\/$/, /^\/shop$/, /^\/contact$/, /^\/journal$/, /^\/collections(\/[a-z0-9-]{1,120})?$/, /^\/products\/[a-z0-9-]{1,120}$/, /^\/pages\/[a-z0-9-]{1,120}$/];
 // Campaign and click tags Instagram, Meta and Google add; the page is the same with or without them.
 const TRACKING_PARAM = /^(utm_[a-z_]+|igsh|igshid|fbclid|gclid|gbraid|wbraid|ttclid|mc_[a-z]+)$/i;
 

@@ -34,3 +34,19 @@ The Merchant Center feed (`/feeds/google.xml`, `frontend/src/lib/seo/feed.ts`) a
 A fact Mission Control does not give is left out. `google_product_category` is left out on purpose: Google assigns it.
 
 Made for comes from `catalog_public.product_audience_v1`, so **Mission Control is released before the store**.
+
+## The Journal (R5, 24 Dec 2026)
+
+A story is a content page that Mission Control marks as one. It stays at `/pages/<slug>`; `/journal` lists the stories newest first, in both designs (`features/pages/journal-body.tsx`).
+
+- **What counts:** the API gives a page its `story` only when it is switched on and has a real day and a cover from our own media (`internal/pages/decode.go`). Otherwise the page stays, without being a story.
+- **No story, no Journal:** `/journal` answers a real 404 (`lib/seo/missing-page.ts`). An outage says it could not load, never 404.
+- **Its name** is the label of its menu or footer link, else Journal.
+- **Search:** a story carries `BlogPosting` data, the Home, Journal, story trail, and its cover as the sharing picture. Its description is the search description, else the excerpt, else its first words.
+- **Kept at the edge** for a minute like the other public pages.
+
+### The sitemap
+
+Lists home, contact (with details), the collections, the shop, each product with its photo and change day, the Journal with the newest story's day, and each page. A story lists its cover. A page has a change day only when it names one (a story's date or a document's "Last updated"), because Google ignores guessed dates. While the store is closed it lists the home page alone. Search, tracking, account, checkout, orders, sign in, share links and previews are never listed.
+
+IndexNow pings products and collections only, not pages or stories.
