@@ -322,25 +322,88 @@ describe("edge copies of public pages (Phase 14b)", () => {
 
 describe("closed at the edge", () => {
   const closed = { ...env, CLOSED: "on" };
-  it("answers every page with Opening soon and never calls the servers", async () => {
-    for (const path of ["/", "/products/belt", "/checkout", "/api/warm"]) {
-      const res = await worker.fetch(new Request(`https://norave.in${path}`, { headers: { accept: "text/html" } }), closed, {});
+  const get = (path, init) => worker.fetch(new Request(`https://norave.in${path}`, { headers: { accept: "text/html" }, ...init }), closed, {});
+  const jsonLd = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+
+  it("answers every other page with Opening soon, kept out of search, and never calls the servers", async () => {
+    for (const path of ["/products/belt", "/checkout", "/api/warm", "/shop?utm_source=instagram"]) {
+      const res = await get(path);
       assert.equal(res.status, 200);
       assert.equal(res.headers.get("cache-control"), "no-store");
       assert.equal(res.headers.get("x-robots-tag"), "noindex");
       const html = await res.text();
+      assert.match(html, /<meta name="robots" content="noindex">/);
       assert.match(html, /NORAVÉ/);
       assert.match(html, /The doors open as the year turns/);
+      assert.doesNotMatch(html, /application\/ld\+json/);
     }
     assert.equal(calls.length, 0);
   });
+
+  it("lets search engines list the home page, under the name NORAVÉ", async () => {
+    for (const path of ["/", "/?utm_source=instagram"]) {
+      const res = await get(path);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("x-robots-tag"), null);
+      const html = await res.text();
+      assert.doesNotMatch(html, /noindex/);
+      assert.match(html, /<title>NORAVÉ · The House of Western Couture<\/title>/);
+      assert.equal(html.match(/rel="canonical"/g).length, 1);
+      assert.match(html, /<link rel="canonical" href="https:\/\/norave.in\/">/);
+      assert.match(html, /<meta property="og:image" content="https:\/\/norave.in\/apple-icon.png">/);
+      assert.match(html, /The doors open as the year turns/);
+      const [org, site] = jsonLd(html)["@graph"];
+      assert.equal(org["@type"], "Organization");
+      assert.equal(org.name, "NORAVÉ");
+      // The same other names the store's own home data gives (frontend json-ld.test.ts, brandAlternates).
+      assert.deepEqual(org.alternateName, ["NORAVE", "Norave"]);
+      assert.equal(org.url, "https://norave.in/");
+      assert.equal(org.logo, "https://norave.in/apple-icon.png");
+      assert.deepEqual(org.sameAs, ["https://www.instagram.com/norave.india/"]);
+      assert.equal(site["@type"], "WebSite");
+      assert.equal(site.name, "NORAVÉ");
+      assert.deepEqual(site.publisher, { "@id": org["@id"] });
+    }
+    assert.equal(calls.length, 0);
+  });
+
+  it("answers a HEAD with no body", async () => {
+    for (const path of ["/", "/shop", "/sitemap.xml"]) {
+      const res = await get(path, { method: "HEAD" });
+      assert.equal(res.status, 200);
+      assert.equal(await res.text(), "");
+    }
+  });
+
+  it("answers a sitemap with the home page alone", async () => {
+    const res = await get("/sitemap.xml");
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type"), /^application\/xml/);
+    const xml = await res.text();
+    assert.equal(xml.match(/<loc>/g).length, 1);
+    assert.match(xml, /<loc>https:\/\/norave.in\/<\/loc>/);
+    assert.equal(calls.length, 0);
+  });
+
+  it("passes the files that need no database to the website: robots rules, the IndexNow key and the icons", async () => {
+    for (const path of ["/robots.txt", "/indexnow.txt", "/apple-icon.png", "/icon.svg"]) await get(path);
+    assert.deepEqual(calls.map((c) => [new URL(c.url).origin, new URL(c.url).pathname]), [
+      [env.WEB_ORIGIN, "/robots.txt"],
+      [env.WEB_ORIGIN, "/indexnow.txt"],
+      [env.WEB_ORIGIN, "/apple-icon.png"],
+      [env.WEB_ORIGIN, "/icon.svg"],
+    ]);
+  });
+
   it("still lets payment messages and health checks reach the API", async () => {
     await worker.fetch(new Request("https://norave.in/hooks/v1/razorpay", { method: "POST", body: "{}" }), closed, {});
     await worker.fetch(new Request("https://norave.in/health"), closed, {});
     assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ["/hooks/v1/razorpay", "/health"]);
   });
+
   it("is open when CLOSED is anything but on", async () => {
     await worker.fetch(new Request("https://norave.in/", { headers: { accept: "text/html" } }), { ...env, CLOSED: "" }, {});
-    assert.equal(calls.length, 1);
+    await worker.fetch(new Request("https://norave.in/sitemap.xml"), { ...env, CLOSED: "" }, {});
+    assert.equal(calls.length, 2);
   });
 });
