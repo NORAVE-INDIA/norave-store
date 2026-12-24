@@ -1,0 +1,21 @@
+# Search and the closed store
+
+How the store stays findable in Google, Bing and AI assistants. The plan behind it: `norave-workspace/08-strategy/tech/REACH-PLAN.md` (R1 to R8), on top of Phase 2 (`SEO-AI-SEARCH-PLAN.md`).
+
+## While the store is closed (R1, 24 Dec 2026)
+
+Google removes a site whose every page says "noindex", and its guide asks a site closed for more than a day or two to keep a listable home page. So a closed store keeps its home page in search and hides the rest.
+
+**Closed at the edge** (`edge/src/closed.js`, `CLOSED = "on"` in `wrangler.toml`, used while the database cannot be reached):
+
+- `/` is listable: the title "NORAVÉ · The House of Western Couture", a canonical link to `https://norave.in/`, Open Graph and X card tags with the diamond icon as the share picture, and Organization and WebSite data (NORAVÉ, other names NORAVE and Norave, the line, the logo, the Instagram link).
+- Every other address shows the same page with `noindex` (meta tag and `x-robots-tag`).
+- `/sitemap.xml` is answered at the edge with the home page alone, because the store's own sitemap needs the database.
+- `/robots.txt`, `/indexnow.txt`, `/apple-icon.png` and `/icon.svg` pass through to the website, which serves them without the database (`robots.ts` keeps training crawlers out when it cannot read the settings). The robots rules live in one place.
+- Payment messages and health checks still reach the API.
+
+**The edge's brand data is typed in**, since it stands in for the database. It must match the store's own home data (`frontend/src/lib/seo/json-ld.ts`, `homeJsonLd` and `brandAlternates`): when the brand line, the other names or the Instagram address change in Mission Control, change `closed.js` too. Both test files pin the other names.
+
+**Closed from Mission Control** (Opening soon, once the database is back): the layout marks every page `noindex`, the home page lifts it (`closedHomeRobots` in `lib/seo/meta.ts`, used by both designs' home pages), the shell draws the brand data on the owner's message (it never reaches the home page's own), and the sitemap lists the home page alone. Back shortly keeps every page `noindex`: it is meant for a short break.
+
+**After a closure:** send the home page and the sitemap again in Search Console and Bing, and publish once so IndexNow pings.
