@@ -14,7 +14,8 @@ import { closedHomeRobots } from "@/lib/seo/meta";
 // stays listable in search (R1).
 export async function generateMetadata(): Promise<Metadata> {
   const result = await loadSite();
-  const robots = result.state === "ready" ? closedHomeRobots(result.site.mode.state) : undefined;
+  // A team preview keeps the layout's noindex.
+  const robots = result.state === "ready" && !result.site.preview ? closedHomeRobots(result.site.mode.state) : undefined;
   return { alternates: { canonical: "/" }, ...(robots ? { robots } : {}) };
 }
 
