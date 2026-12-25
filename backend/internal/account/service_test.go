@@ -42,6 +42,7 @@ type memStore struct {
 	live      map[string]pgtype.UUID            // live products by web address
 	kept      map[string][]dbq.CodesKeptForRow  // codes kept for one shopper, by person (codes_test.go)
 	profiles  map[string]memProfile             // onboarding profiles by person (profile_test.go)
+	homeApp   map[string][]string               // devices the store is an app on, by person (profile_test.go)
 }
 
 func newMem() *memStore {

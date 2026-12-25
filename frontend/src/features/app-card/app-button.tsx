@@ -8,7 +8,7 @@ import type { AppWords } from "@/lib/app-words";
 import { useSheetHistory } from "@/v2/sheet-history";
 
 import { AppSteps } from "./app-steps";
-import { askBrowser, onComputer, useWay } from "./use-way";
+import { askBrowser, count, onComputer, useWay } from "./use-way";
 
 /**
  * The footer's way to add the store, there even while the card rests: the browser's own box where it offers one, else
@@ -25,9 +25,11 @@ export function AppButton({ words, className }: { words: AppWords; className: st
   const show = async () => {
     if (way === "offer") {
       const answer = await askBrowser();
+      // Added is counted when the browser says it is done (AppCard).
       if (answer !== "failed") return answerApp(answer === "accepted" ? "added" : "later");
     }
     answerApp("later");
+    count("steps");
     onOpenChange(true);
   };
 
@@ -44,6 +46,7 @@ export function AppButton({ words, className }: { words: AppWords; className: st
         onOpenChange={onOpenChange}
         onAdded={() => {
           answerApp("added");
+          count("added");
           onOpenChange(false);
         }}
         finalFocus={button}

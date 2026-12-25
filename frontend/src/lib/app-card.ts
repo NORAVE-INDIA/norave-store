@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { YEAR_S } from "./analytics/ids";
 
 /**
@@ -13,6 +15,7 @@ export const APP_COOKIE = {
   app: "nv_app",
 } as const;
 
+const HERE = "/api/app-card";
 const DAY_S = 24 * 60 * 60;
 export const REST_S = 30 * DAY_S;
 /** Half a day, so one long look around the store never shows the card twice. */
@@ -54,7 +57,24 @@ export function readAppCookie(name: string): string {
 
 /** Tells the store, which remembers it. Never in the shopper's way: a lost answer only means the card may ask again. */
 export function answerApp(did: AppAnswer): void {
-  void fetch("/api/app-card", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ did }), keepalive: true }).catch(() => {});
+  void fetch(HERE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ did }), keepalive: true }).catch(() => {});
+}
+
+/**
+ * The kinds of device this shopper's account opened the store on as an app lately, asked once per page load. Safari
+ * cannot say whether the icon is there, so this is the only way to know on an iPhone. Unknown is none.
+ */
+let asked: Promise<string[]> | null = null;
+export function accountApps(): Promise<string[]> {
+  asked ??= fetch(HERE, { cache: "no-store" })
+    .then(async (r) => (r.ok ? z.object({ systems: z.array(z.string()) }).parse(await r.json()).systems : []))
+    .catch(() => []);
+  return asked;
+}
+
+/** Keeps on the account that the store was opened as an app on this kind of device. */
+export function tellAccount(system: string): void {
+  void fetch(HERE, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ system }), keepalive: true }).catch(() => {});
 }
 
 /** Says the browser's install offer came or was used (window.nvOffer). */

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { track } from "@/lib/analytics/track";
 import { OFFER_EVENT } from "@/lib/app-card";
 import { homeScreenWay, type System, systemOf, type Way } from "@/lib/home-screen";
 
@@ -51,6 +52,9 @@ export const useWay = (): Way => useSyncExternalStore(listen, wayNow, () => "non
 
 /** The kind of device, in the browser only. */
 export const systemNow = (): System => systemOf(device());
+
+/** Counts one step of the card for Mission Control's visit timeline. */
+export const count = (step: "shown" | "steps" | "dismissed" | "added" | "first_open" | "open") => track("app_card", { step, system: systemNow() });
 
 /** Whether this is a computer, whose words say click and computer. */
 export const onComputer = (): boolean => ["mac", "windows", "other"].includes(systemNow());

@@ -11,7 +11,7 @@ import { ButtonIcon } from "@/components/shared/button-icon";
 import { MarkdownLine } from "@/components/shared/markdown";
 import { OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { useSignedIn } from "@/features/account/use-signed-in";
-import { answerApp, APP_COOKIE, readAppCookie } from "@/lib/app-card";
+import { accountApps, answerApp, APP_COOKIE, readAppCookie, tellAccount } from "@/lib/app-card";
 import { APP_WORDS, type AppWords } from "@/lib/app-words";
 import { cardPage, offersCard, type Way } from "@/lib/home-screen";
 import { duration, ease } from "@/lib/motion";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { useSheetHistory } from "@/v2/sheet-history";
 
 import { AppSteps } from "./app-steps";
-import { askBrowser, onComputer, useWay } from "./use-way";
+import { askBrowser, count, onComputer, systemNow, useWay } from "./use-way";
 
 /** The page settles first; while something else has the shopper's attention, the card looks again after the same wait. */
 const WAIT_MS = 1500;
@@ -42,6 +42,17 @@ function pastFirstPage(path: string): boolean {
     return first !== path;
   } catch {
     return false; // a browser that keeps nothing: the footer link is still there
+  }
+}
+
+/** True the first time it is asked in this tab. */
+function firstTime(what: string): boolean {
+  try {
+    if (sessionStorage.getItem(what)) return false;
+    sessionStorage.setItem(what, "1");
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -69,27 +80,42 @@ export function AppCard({ words, signInOn, v2 }: { words: AppWords; signInOn: bo
 
   useEffect(() => {
     const later = pastFirstPage(path);
-    if (way === "app" && !readAppCookie(APP_COOKIE.app)) answerApp("opened");
     const wanted = () =>
       kind === "sign-in"
         ? signInOn && !signedIn && readAppCookie(APP_COOKIE.app) !== "2"
         : later && offersCard(way) && readAppCookie(APP_COOKIE.card) !== "rest" && !readAppCookie(APP_COOKIE.shown);
     if (!cardPage(path) || !wanted() || barHere(path, v2)) return;
+    // Where this account opens the store as an app, null until it is known.
+    let apps: string[] | null = signedIn && kind === "add" ? null : [];
+    if (!apps) void accountApps().then((a) => (apps = a));
     const look = window.setInterval(() => {
       // Asked again now: another tab may have answered since.
-      if (!wanted()) return window.clearInterval(look);
-      if (document.hidden || document.querySelector(BUSY)) return;
+      if (!wanted() || apps?.includes(systemNow())) return window.clearInterval(look);
+      if (!apps || document.hidden || document.querySelector(BUSY)) return;
       window.clearInterval(look);
       setOn({ path, kind });
       answerApp(kind === "sign-in" ? "offered" : "shown");
+      if (kind === "add") count("shown");
     }, WAIT_MS);
     return () => window.clearInterval(look);
   }, [path, way, kind, signedIn, signInOn, v2]);
+
+  // Running as the app: remembered on this device, on the account once signed in, and counted once each time it opens.
+  useEffect(() => {
+    if (way !== "app") return;
+    if (firstTime("nv-app-open")) {
+      const first = !readAppCookie(APP_COOKIE.app);
+      if (first) answerApp("opened");
+      count(first ? "first_open" : "open");
+    }
+    if (signedIn && firstTime("nv-app-told")) tellAccount(systemNow());
+  }, [way, signedIn]);
 
   // The browser added it, from its own menu or ours.
   useEffect(() => {
     const added = () => {
       answerApp("added");
+      count("added");
       setOn(null);
     };
     window.addEventListener("appinstalled", added);
@@ -98,20 +124,25 @@ export function AppCard({ words, signInOn, v2 }: { words: AppWords; signInOn: bo
 
   const close = () => {
     setOn(null);
-    if (kind === "add") answerApp("later");
+    if (kind !== "add") return;
+    answerApp("later");
+    count("dismissed");
   };
   const added = () => {
     setOn(null);
     answerApp("added");
+    count("added");
     if (steps.open) steps.onOpenChange(false);
   };
   const show = async () => {
     setOn(null);
     if (way === "offer") {
       const answer = await askBrowser();
-      if (answer !== "failed") return answerApp(answer === "accepted" ? "added" : "later");
+      if (answer === "accepted") return answerApp("added"); // counted when the browser says it is done, above
+      if (answer === "dismissed") return close();
     }
     answerApp("later");
+    count("steps");
     steps.onOpenChange(true);
   };
 

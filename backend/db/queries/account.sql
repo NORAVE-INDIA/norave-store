@@ -181,3 +181,17 @@ ON CONFLICT (customer_id) DO UPDATE SET picture = 'upload', photo = EXCLUDED.pho
 -- name: ShopperPhoto :one
 SELECT p.photo::bytea AS photo FROM commerce.customer_profiles p
 WHERE p.customer_id = sqlc.arg(customer_id)::uuid AND p.picture = 'upload' AND p.photo IS NOT NULL;
+
+-- The store on a Home Screen (HS5, migration 00058): the last day it was opened as an app, for each kind of device.
+
+-- name: SaveHomeApp :exec
+INSERT INTO commerce.customer_profiles (customer_id, home_app)
+VALUES (sqlc.arg(customer_id)::uuid, jsonb_build_object(sqlc.arg(system)::text, current_date))
+ON CONFLICT (customer_id) DO UPDATE SET home_app = customer_profiles.home_app || EXCLUDED.home_app;
+
+-- name: HomeAppSystems :many
+-- The kinds of device it was opened on in the last 90 days. Older ones no longer count: the icon may be gone.
+SELECT k::text AS system
+FROM commerce.customer_profiles p, jsonb_object_keys(p.home_app) AS k
+WHERE p.customer_id = sqlc.arg(customer_id)::uuid AND (p.home_app ->> k)::date > current_date - 90
+ORDER BY k;
