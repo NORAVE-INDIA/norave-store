@@ -13,6 +13,8 @@ import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
+import { StoryRows } from "./story-rows";
+
 const LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
@@ -70,7 +72,7 @@ export function PanelResults({ search, query, onOpen, onSeeAll }: PanelProps) {
   }
   const { result } = search;
   if (!result) return <PanelSkeleton />;
-  if (result.products.length === 0 && result.collections.length === 0) {
+  if (result.products.length === 0 && result.collections.length === 0 && result.stories.length === 0) {
     return (
       <p role="status" className="text-muted-foreground">
         Nothing matches “{query}”. Try a shorter word.
@@ -93,6 +95,7 @@ export function PanelResults({ search, query, onOpen, onSeeAll }: PanelProps) {
           See all {pieces(result.total)}
         </button>
       ) : null}
+      <StoryRows stories={result.stories} onOpen={onOpen} />
     </div>
   );
 }
@@ -147,7 +150,7 @@ export function RecentList({ items, onPick, onForget }: RecentProps) {
 
 /** The search page's results: how many, the matching collections, then the pieces as cards. */
 export function SearchPageResults({ result, shown }: { result: SearchResult; shown: number }) {
-  if (result.products.length === 0 && result.collections.length === 0) {
+  if (result.products.length === 0 && result.collections.length === 0 && result.stories.length === 0) {
     return (
       <div className="mt-14 flex flex-col gap-3">
         <p className="font-luxe text-3xl text-ink">Nothing matches these words.</p>
@@ -158,7 +161,7 @@ export function SearchPageResults({ result, shown }: { result: SearchResult; sho
   return (
     <div className="mt-12 flex flex-col gap-10">
       {/* The heading the result cards (h3) sit under, so the page reads h1, h2, h3 (14e). */}
-      <h2 className={LABEL}>{pieces(result.total)}</h2>
+      {result.total > 0 || result.stories.length === 0 ? <h2 className={LABEL}>{pieces(result.total)}</h2> : null}
       <CollectionLinks collections={result.collections} />
       {result.products.length > 0 ? (
         <ul className={cn(GRID, "list-none")}>
@@ -168,6 +171,7 @@ export function SearchPageResults({ result, shown }: { result: SearchResult; sho
         </ul>
       ) : null}
       {result.total > shown ? <p className="text-sm text-muted-foreground">These are the first {shown}. Add a word to narrow the search.</p> : null}
+      <StoryRows stories={result.stories} className="max-w-xl" />
     </div>
   );
 }

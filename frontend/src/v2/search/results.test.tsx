@@ -7,7 +7,7 @@ import { Results } from "./results";
 
 vi.mock("@/components/shared/product-image", () => ({ ProductImage: () => <span /> }));
 
-const empty = { query: "I want to buy a", products: [], collections: [], total: 0 };
+const empty = { query: "I want to buy a", products: [], collections: [], stories: [], total: 0 };
 const show = (search: SearchState, listening = false) =>
   render(<Results search={search} query="I want to buy a cowboy hat" onOpen={vi.fn()} onSeeAll={vi.fn()} listening={listening} />);
 

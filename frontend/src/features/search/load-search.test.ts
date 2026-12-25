@@ -4,9 +4,10 @@ import { loadSearch } from "./load-search";
 
 const searchStore = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/collections", async (original) => ({ ...(await original<typeof import("@/lib/api/collections")>()), searchStore }));
+vi.mock("@/lib/api/pages-load", () => ({ loadStories: async () => ({ state: "unavailable" }) }));
 
 const params = (p: Record<string, string | string[]>) => Promise.resolve(p);
-const found = { query: "boot", products: [], collections: [], total: 0 };
+const found = { query: "boot", products: [], collections: [], stories: [], total: 0 };
 
 beforeEach(() => searchStore.mockReset().mockResolvedValue(found));
 
