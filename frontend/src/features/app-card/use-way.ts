@@ -1,0 +1,69 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+import { OFFER_EVENT } from "@/lib/app-card";
+import { homeScreenWay, type System, systemOf, type Way } from "@/lib/home-screen";
+
+/** Chrome's and Edge's own install offer; no browser type describes it yet. */
+type Offer = Event & { prompt: () => Promise<unknown>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+
+declare global {
+  interface Window {
+    nvOffer?: Offer;
+  }
+  interface Navigator {
+    /** iPhone and iPad: opened from the Home Screen. */
+    standalone?: boolean;
+  }
+}
+
+const setOffer = (offer: Offer | undefined) => {
+  window.nvOffer = offer;
+  window.dispatchEvent(new Event(OFFER_EVENT));
+};
+
+const device = () => ({
+  ua: navigator.userAgent,
+  touch: navigator.maxTouchPoints > 1,
+  narrow: Math.min(window.screen.width, window.screen.height) < 700,
+});
+
+const wayNow = (): Way =>
+  homeScreenWay({
+    ...device(),
+    standalone: navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches,
+    offer: window.nvOffer !== undefined,
+  });
+
+function listen(on: () => void) {
+  const mode = window.matchMedia("(display-mode: standalone)");
+  window.addEventListener(OFFER_EVENT, on);
+  mode.addEventListener("change", on);
+  return () => {
+    window.removeEventListener(OFFER_EVENT, on);
+    mode.removeEventListener("change", on);
+  };
+}
+
+/** How this device adds the store, "none" until the page wakes. Changes when the browser makes its offer. */
+export const useWay = (): Way => useSyncExternalStore(listen, wayNow, () => "none");
+
+/** The kind of device, in the browser only. */
+export const systemNow = (): System => systemOf(device());
+
+/** Whether this is a computer, whose words say click and computer. */
+export const onComputer = (): boolean => ["mac", "windows", "other"].includes(systemNow());
+
+/** Asks with the browser's own box. An offer can be used once, so it is let go whatever the answer; "failed" means show the steps. */
+export async function askBrowser(): Promise<"accepted" | "dismissed" | "failed"> {
+  const offer = window.nvOffer;
+  setOffer(undefined);
+  try {
+    if (!offer) return "failed";
+    await offer.prompt();
+    return (await offer.userChoice).outcome;
+  } catch {
+    return "failed";
+  }
+}

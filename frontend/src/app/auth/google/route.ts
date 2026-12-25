@@ -5,6 +5,7 @@ import { z } from "zod";
 import { callAccount } from "@/lib/account-server";
 import { cookieBase } from "@/lib/analytics/ids";
 import { FLOW_COOKIE, FLOW_S, isGoogle, safeNext } from "@/lib/api/account";
+import { APP_COOKIE } from "@/lib/app-card";
 import { inAppBrowser } from "@/lib/in-app-browser";
 import { storeUrl } from "@/lib/store-url";
 
@@ -25,7 +26,7 @@ function backToSignIn(request: NextRequest, problem: string, next: string) {
  */
 export async function GET(request: NextRequest) {
   const next = safeNext(request.nextUrl.searchParams.get("next"));
-  if (inAppBrowser(request.headers.get("user-agent") ?? "")) return backToSignIn(request, "", next);
+  if (inAppBrowser(request.headers.get("user-agent") ?? "", request.cookies.has(APP_COOKIE.app))) return backToSignIn(request, "", next);
   const res = await callAccount("POST", "/v1/account/google/start", { next });
   if (!res.ok) return backToSignIn(request, res.code === "SIGN_IN_OFF" ? "off" : "google", next);
   const started = startSchema.safeParse(res.body);
