@@ -19,20 +19,22 @@
   margin-bottom: 1.75rem;
 }
 
-/* The words. */
+/* The words, shared with the Journal's stories (.story). */
 .doc-article .doc-body {
   counter-reset: doc-part;
+}
+:is(.doc-article, .story) .doc-body {
   font-variant-numeric: oldstyle-nums proportional-nums;
   font-kerning: normal;
   font-variant-ligatures: common-ligatures;
 }
-.doc-article .doc-body p {
+:is(.doc-article, .story) .doc-body p {
   widows: 2;
   orphans: 2;
 }
 @media (min-width: 640px) {
-  .doc-article .doc-body > p,
-  .doc-article .doc-body li {
+  :is(.doc-article, .story) .doc-body > p,
+  :is(.doc-article, .story) .doc-body li {
     text-align: justify;
     hyphens: auto;
     -webkit-hyphens: auto;

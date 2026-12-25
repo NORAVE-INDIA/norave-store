@@ -7,8 +7,8 @@ import { DocumentContents } from "./document-contents";
 
 import "@/styles/document.css";
 
-/** The reading page's two columns on a computer: the contents list, then the words. A story's head follows them. */
-export const DOC_COLUMNS = "lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-16 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-24";
+/** The reading page's two columns on a computer: the contents list, then the words. */
+const DOC_COLUMNS = "lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-16 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-24";
 
 /**
  * A long reading page from Mission Control (privacy, terms): the title, the day it last changed, a contents list and

@@ -88,6 +88,8 @@ type Frame struct {
 	OfferEnds string `json:"offer_ends"`
 	// The pre-order promise (U6), read by both stores: under Reserve yours and in checkout's Pay step.
 	PreorderPromise string `json:"preorder_promise"`
+	// The line under the Journal's title (R5), read by both stores.
+	JournalIntro string `json:"journal_intro"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines

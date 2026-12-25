@@ -5,6 +5,7 @@ import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { stockToShow } from "@/features/products/stock-label";
 import type { SearchState } from "@/features/search/search-results";
+import { StoryRows } from "@/features/search/story-rows";
 import type { CollectionLink, SearchPart } from "@/lib/api/collections";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
@@ -115,9 +116,9 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
       </div>
     );
   }
-  if (!result || (!settled && result.products.length === 0)) return <ResultsSkeleton />;
+  if (!result || (!settled && result.products.length === 0 && result.stories.length === 0)) return <ResultsSkeleton />;
   const understood = result.understood;
-  if (result.products.length === 0 && (understood || result.collections.length === 0)) {
+  if (result.products.length === 0 && result.stories.length === 0 && (understood || result.collections.length === 0)) {
     return (
       <div className="flex flex-col gap-4">
         {understood ? <UnderstoodChips understood={understood} onDrop={onDrop} /> : null}
@@ -147,6 +148,7 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
           <ArrowRight aria-hidden strokeWidth={1.5} className="size-4" />
         </button>
       ) : null}
+      <StoryRows stories={result.stories} onOpen={ifPlain(onOpen)} replace />
     </div>
   );
 }

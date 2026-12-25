@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpLeft, Clock, LayoutGrid, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 
@@ -73,7 +74,7 @@ type SuggestProps = {
 
 /**
  * Suggestions as the shopper types (owner, 10 Dec 2026, from a shopping app's search): from the first letter, this
- * device's matching recent searches (each can be removed), then the store's collections and pieces for the words.
+ * device's matching recent searches (each can be removed), then the store's collections, pieces and stories for the words.
  * A row goes there; the ↖ at its end puts its words in the field to keep typing. Updated with every key.
  */
 export function Suggest({ text, onSearch, onFill, listening = false }: SuggestProps) {
@@ -83,7 +84,8 @@ export function Suggest({ text, onSearch, onFill, listening = false }: SuggestPr
   const mine = recent.filter((t) => t.toLowerCase().includes(typed.toLowerCase())).slice(0, RECENT_MAX);
   const collections = search.result?.collections ?? [];
   const products = search.result?.products ?? [];
-  const shown = mine.length + collections.length + products.length;
+  const stories = search.result?.stories ?? [];
+  const shown = mine.length + collections.length + products.length + stories.length;
   // Opening a suggestion keeps the words typed for next time, as a search would.
   const kept = () => {
     if (searchLength(typed) >= SEARCH_MIN) rememberSearch(typed);
@@ -128,6 +130,17 @@ export function Suggest({ text, onSearch, onFill, listening = false }: SuggestPr
               href={`/products/${p.slug}`}
               onGo={kept}
               side={fill(p.name)}
+            />
+          ))}
+          {stories.map((s) => (
+            <Row
+              key={`s-${s.slug}`}
+              icon={<Image src={s.image} alt="" width={40} height={40} unoptimized className="size-full object-cover" style={{ objectPosition: s.focus }} />}
+              text={s.title}
+              typed={typed}
+              href={`/pages/${s.slug}`}
+              onGo={kept}
+              side={fill(s.title)}
             />
           ))}
         </ul>
