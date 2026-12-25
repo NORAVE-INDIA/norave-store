@@ -352,3 +352,15 @@ func TestDecodeFrame(t *testing.T) {
 		t.Errorf("missing frame = %+v, err %v", s.Frame, err)
 	}
 }
+
+func TestDecodeApp(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"app":{"on":true,"words":{"title":"Close by"}}}`))
+	if err != nil || !s.App.On || s.App.Words["title"] != "Close by" {
+		t.Errorf("app = %+v, err %v", s.App, err)
+	}
+	// Published before the card existed: off, with no words.
+	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || s.App.On || len(s.App.Words) != 0 {
+		t.Errorf("missing app = %+v, err %v", s.App, err)
+	}
+}

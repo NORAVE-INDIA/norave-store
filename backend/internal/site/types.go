@@ -31,6 +31,7 @@ type Site struct {
 	Notify       Notify        `json:"notify"`
 	Checkout     Checkout      `json:"checkout"`
 	Frame        Frame         `json:"frame"`
+	App          App           `json:"app"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -90,6 +91,14 @@ type Frame struct {
 	PreorderPromise string `json:"preorder_promise"`
 	// The line under the Journal's title (R5), read by both stores.
 	JournalIntro string `json:"journal_intro"`
+}
+
+// App is the Home Screen app card: whether the store offers itself for a phone's Home Screen or a computer, and the
+// words written for it, by key. Off when Mission Control has not published it; the website has its own words for any
+// that are missing (frontend src/lib/app-words.ts).
+type App struct {
+	On    bool              `json:"on"`
+	Words map[string]string `json:"words"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
