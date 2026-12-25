@@ -138,7 +138,7 @@ describe("the new store's photos", () => {
 });
 
 describe("the new store's tabs under the purchase", () => {
-  const page = (slug: string, title: string) => ({ id: slug, slug, title, seo: { title: "", description: "" } });
+  const page = (slug: string, title: string) => ({ id: slug, slug, title, seo: { title: "", description: "" }, story: null, changed: "" });
   const pages = [page("refunds", "Refund and cancellation"), page("shipping", "Shipping and delivery"), page("about", "About")];
 
   it("shows Details, Delivery and returns and Questions, every panel kept in the page for search engines", async () => {

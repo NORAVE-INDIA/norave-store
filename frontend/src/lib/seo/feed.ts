@@ -1,5 +1,6 @@
 import type { Product } from "@/lib/api/products";
 
+import { genderOf, materialOf } from "./facts";
 import { plainDescription } from "./meta";
 
 /**
@@ -64,6 +65,10 @@ export function feedItems(p: Product, opts: { siteUrl: string; brand: string }):
       tag("identifier_exists", "no"),
       tag("size", v.size),
       tag("color", v.colour ?? ""),
+      tag("gender", genderOf(p)),
+      tag("age_group", "adult"),
+      tag("material", materialOf(p)),
+      tag("product_type", p.collections[0]?.name ?? ""),
       ...highlights,
       "</item>",
     ]

@@ -90,6 +90,11 @@ CREATE TABLE catalog_public.looks_v1 (
   pieces jsonb
 );
 
+CREATE TABLE catalog_public.product_audience_v1 (
+  id uuid,
+  made_for text
+);
+
 CREATE TABLE catalog_public.product_fit_v1 (
   id uuid,
   fit_note text,

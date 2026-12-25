@@ -143,6 +143,11 @@ type CatalogPublicLooksV1 struct {
 	Pieces   []byte      `json:"pieces"`
 }
 
+type CatalogPublicProductAudienceV1 struct {
+	ID      pgtype.UUID `json:"id"`
+	MadeFor *string     `json:"made_for"`
+}
+
 type CatalogPublicProductFitV1 struct {
 	ID           pgtype.UUID `json:"id"`
 	FitNote      *string     `json:"fit_note"`

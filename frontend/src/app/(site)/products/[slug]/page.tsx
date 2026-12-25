@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
       description,
       url,
       images: shareImages(product.images),
+      product: true,
     }),
   };
 }

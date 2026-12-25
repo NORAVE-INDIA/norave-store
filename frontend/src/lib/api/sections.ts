@@ -122,12 +122,17 @@ const seo = z.object({ title: text, description: text }).catch({ title: "", desc
 export const homeSchema = z.object({ sections });
 export type HomeSections = z.infer<typeof homeSchema>;
 
-const pageHead = { id: z.string().min(1), slug: z.string().min(1), title: z.string().min(1), seo };
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A page's place on the Journal (R5). One that does not read well is null: the page stays, without being a story. */
+const story = z.object({ date: day, excerpt: text, image: mediaImage, alt: text, focus }).nullable().catch(null).default(null);
+
+const pageHead = { id: z.string().min(1), slug: z.string().min(1), title: z.string().min(1), seo, story };
 
 export const pageSchema = z.object({ ...pageHead, sections });
 export type Page = z.infer<typeof pageSchema>;
 
-const listRow = z.object(pageHead);
+/** `changed` is the last day the page says it changed, "" when it says none. */
+const listRow = z.object({ ...pageHead, changed: day.or(z.literal("")).catch("").default("") });
 export type PageSummary = z.infer<typeof listRow>;
 
 /** The page list for menus and the sitemap. A bad row is dropped. */
@@ -142,3 +147,10 @@ export const pageListSchema = z.object({
   ),
 });
 export type PageList = z.infer<typeof pageListSchema>;
+
+export type Story = PageSummary & { story: NonNullable<PageSummary["story"]> };
+
+/** The Journal: the pages that are stories, newest first. Stories of one day keep Mission Control's order. */
+export function storiesOf(pages: PageSummary[]): Story[] {
+  return pages.filter((p): p is Story => Boolean(p.story)).sort((a, b) => b.story.date.localeCompare(a.story.date));
+}

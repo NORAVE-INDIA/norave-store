@@ -7,6 +7,9 @@ import { DocumentContents } from "./document-contents";
 
 import "@/styles/document.css";
 
+/** The reading page's two columns on a computer: the contents list, then the words. A story's head follows them. */
+export const DOC_COLUMNS = "lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-16 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-24";
+
 /**
  * A long reading page from Mission Control (privacy, terms): the title, the day it last changed, a contents list and
  * the words. The frame is the brand's (the serif title, the ornament, the label type); the column stays calm for
@@ -21,7 +24,7 @@ export function DocumentSection({ section, level = "h2" }: { section: SectionOf<
 
   return (
     <article className="doc-article container-page py-16 md:py-24">
-      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-16 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-24">
+      <div className={DOC_COLUMNS}>
         <header className="doc-head max-w-[42rem] lg:col-start-2">
           {heading ? <Title className="font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05] font-light text-balance text-ink">{heading}</Title> : null}
           {heading ? <Ornament className="mt-6" /> : null}

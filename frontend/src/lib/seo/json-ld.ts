@@ -2,9 +2,11 @@ import type { CollectionPage } from "@/lib/api/collections";
 import type { Arrival } from "@/lib/api/delivery-load";
 import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products";
 import type { ReviewsPage } from "@/lib/api/reviews";
+import type { Page } from "@/lib/api/sections";
 import type { Site } from "@/lib/api/site";
 
-import { plainDescription } from "./meta";
+import { genderOf, materialOf } from "./facts";
+import { pageSearch, plainDescription } from "./meta";
 
 type Json = Record<string, unknown>;
 
@@ -36,6 +38,17 @@ const availability = (stock: Stock, state: SellState, taking: boolean) =>
       : stock === "sold_out"
         ? "https://schema.org/OutOfStock"
         : "https://schema.org/InStock";
+
+/** The page's product tags for Pinterest and other link previews (R6): what it is, its price and whether it can be bought. */
+export function productTags(product: Product): [property: string, content: string][] {
+  const word = { PreOrder: "preorder", InStock: "instock" }[availability(product.stock, product.sell_state, product.batch?.state === "taking").split("/").pop()!];
+  return [
+    ["og:type", "product"],
+    ["product:price:amount", rupees(product.price_paise)],
+    ["product:price:currency", "INR"],
+    ["og:availability", word ?? "out of stock"],
+  ];
+}
 
 /** The largest photo size of each picture. */
 function imageUrls(images: ProductImage[]): string[] {
@@ -139,11 +152,16 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
   });
   const description = plainDescription(product.description, DESCRIPTION_MAX);
   const images = imageUrls(product.images);
+  const gender = genderOf(product);
+  const material = materialOf(product);
   const shared: Json = {
     name: product.name,
     ...(description ? { description } : {}),
     ...(images.length ? { image: images } : {}),
     ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
+    // Who it is for and what it is made of (R4), as the product feed says them. 13 and up is Google's adult.
+    ...(gender ? { audience: { "@type": "PeopleAudience", suggestedGender: gender, suggestedMinAge: 13 } } : {}),
+    ...(material ? { material } : {}),
     // The facts written in Mission Control, as name and value pairs search engines and AI assistants read.
     ...(product.details.length
       ? { additionalProperty: product.details.map((d) => ({ "@type": "PropertyValue", name: d.label, value: d.value })) }
@@ -266,6 +284,30 @@ export function homeJsonLd(site: Site, siteUrl: string, returns = false): Json {
         publisher: { "@id": orgId },
       },
     ],
+  };
+}
+
+/** A Journal story as a blog post by the house. A cover on the store's own address is written out in full. Null for a page that is no story. */
+export function storyJsonLd(page: Page, brand: string, siteUrl: string): Json | null {
+  if (!page.story) return null;
+  const home = `${trimSlash(siteUrl)}/`;
+  const url = `${home}pages/${page.slug}`;
+  const { description } = pageSearch(page);
+  // A document's "Last updated" day counts as a change only after the story's own day.
+  const changed = page.sections.reduce((d, s) => (s.type === "document" && s.updated > d ? s.updated : d), page.story.date);
+  const house = { "@type": "Organization", "@id": `${home}#organization`, name: brand, url: home };
+  return {
+    "@context": CONTEXT,
+    "@type": "BlogPosting",
+    headline: page.title,
+    ...(description ? { description } : {}),
+    datePublished: page.story.date,
+    ...(changed > page.story.date ? { dateModified: changed } : {}),
+    image: [new URL(page.story.image, home).toString()],
+    author: house,
+    publisher: { ...house, logo: { "@type": "ImageObject", url: `${home}apple-icon.png` } },
+    mainEntityOfPage: url,
+    url,
   };
 }
 

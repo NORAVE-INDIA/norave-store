@@ -141,6 +141,11 @@ export function collectionsLabel(site: Pick<Site, "nav" | "footer"> | null): str
   return menuLabel(site, "/collections", "Collections");
 }
 
+/** The Journal's name: the label of its menu or footer link, else "Journal". */
+export function journalLabel(site: Pick<Site, "nav" | "footer"> | null): string {
+  return menuLabel(site, "/journal", "Journal");
+}
+
 /** The shop page's name: the label of its menu or footer link, else "Shop". */
 export function shopLabel(site: Pick<Site, "nav" | "footer"> | null): string {
   return menuLabel(site, "/shop", "Shop");

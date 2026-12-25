@@ -48,6 +48,7 @@ func (fakeStore) GetCatalogProductBySlug(_ context.Context, slug *string) (dbq.G
 			row := dbq.GetCatalogProductBySlugRow{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description}
 			if *p.Slug == "alpha" {
 				row.SeoTitle, row.SeoDescription = "Alpha belt in full grain leather", "A belt cut from one strip."
+				row.MadeFor = "women"
 			}
 			return row, nil
 		}
@@ -244,6 +245,9 @@ func TestProductDetail(t *testing.T) {
 	}
 	if p.SEOTitle != "Alpha belt in full grain leather" || p.SEODescription != "A belt cut from one strip." {
 		t.Errorf("the search title and description written in Mission Control should reach the store: %q %q", p.SEOTitle, p.SEODescription)
+	}
+	if p.MadeFor != "women" {
+		t.Errorf("who the piece is for should reach the store: %q", p.MadeFor)
 	}
 	if p.Images[0].Sources[0].Src != "https://cdn.test/media/x/4x5/640.webp" {
 		t.Errorf("src %s", p.Images[0].Sources[0].Src)

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { apiGet } from "@/lib/api/client";
 import { listCollections } from "@/lib/api/collections";
 import { listProducts } from "@/lib/api/products";
-import { pageListSchema } from "@/lib/api/sections";
+import { pageListSchema, storiesOf } from "@/lib/api/sections";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { buildSitemapEntries, collectSlugs } from "@/lib/seo/sitemap";
@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const hasContact = Boolean(contact && (contact.email || contact.grievance.name || contact.grievance.email));
   // While the store is closed from Mission Control only the home page is listed: every address shows the same page.
   const closed = site.state === "ready" && site.site.mode.state !== "open";
+  const stories = storiesOf(pages);
   return buildSitemapEntries({
     siteUrl: env.NEXT_PUBLIC_SITE_URL,
     slugs: closed ? [] : slugs,
@@ -34,5 +35,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     hasContact: closed ? false : hasContact,
     images,
     changed,
+    pageChanged: new Map(pages.flatMap((p) => (p.changed ? [[p.slug, p.changed] as const] : []))),
+    journal: closed ? undefined : stories[0]?.story.date,
+    covers: new Map(stories.map((p) => [p.slug, p.story.image])),
   });
 }
