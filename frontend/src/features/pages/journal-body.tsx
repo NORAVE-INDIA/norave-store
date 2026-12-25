@@ -11,6 +11,7 @@ import type { Story } from "@/lib/api/sections";
 import { loadSite } from "@/lib/api/site";
 import { updatedLabel } from "@/lib/document";
 import { env } from "@/lib/env";
+import { FRAME_WORDS } from "@/lib/frame-words";
 import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,8 @@ function StoryTile({ page, priority }: { page: Story; priority: boolean }) {
 /** Every story on the store, newest first, in the frame of whichever store the shopper sees. */
 export async function JournalBody() {
   const [result, site] = await Promise.all([loadStories(), loadSite()]);
-  const label = journalLabel(site.state === "ready" ? site.site : null);
+  const ready = site.state === "ready" ? site.site : null;
+  const label = journalLabel(ready);
   if (result.state === "unavailable") return <LoadFailed title="These stories could not load." />;
   // With no story there is no Journal (the proxy answers the 404 status first).
   if (result.stories.length === 0) notFound();
@@ -59,6 +61,7 @@ export async function JournalBody() {
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: label, path: "/journal" }], env.NEXT_PUBLIC_SITE_URL)} />
       <section className={JOURNAL.page}>
         <HeadingRise as="h1" text={label} immediate className={JOURNAL.title} />
+        <p className={JOURNAL.intro}>{(ready?.frame ?? FRAME_WORDS).journal_intro}</p>
         <StoryGrid className={JOURNAL.grid}>
           {result.stories.map((page, i) => (
             <StoryTile key={page.slug} page={page} priority={i < 2} />
