@@ -34,6 +34,8 @@ export const FRAME_WORDS = {
   // The pre-order promise (U6), both stores: under Reserve yours and in checkout's Pay step when the bag holds a
   // pre-order piece. True to the store: pre-orders are paid in full, and calling a batch off refunds every order first.
   preorder_promise: "Paid in full today. If the batch is not made, every rupee comes back to you.",
+  // The line under the Journal's title (R5), both stores. Search engines and shared links read it as the page's description.
+  journal_intro: "How to choose, wear and care for western pieces, and the stories behind them.",
 } as const;
 
 export type FrameWords = Record<keyof typeof FRAME_WORDS, string>;
@@ -41,5 +43,6 @@ export type FrameWords = Record<keyof typeof FRAME_WORDS, string>;
 /** The longest frame word kept, so an odd published line never runs out of the round search bar. */
 export const FRAME_WORD_MAX = 40;
 
-/** Each word's longest: FRAME_WORD_MAX, or 120 for the pre-order promise, a whole sentence (as Mission Control checks). */
-export const frameWordMax = (key: string) => (key === "preorder_promise" ? 120 : FRAME_WORD_MAX);
+/** The whole sentences among the words, and their limits (as Mission Control checks). */
+const LONG: Record<string, number> = { preorder_promise: 120, journal_intro: 160 };
+export const frameWordMax = (key: string) => LONG[key] ?? FRAME_WORD_MAX;

@@ -4,14 +4,23 @@ import { RetryButton } from "@/components/layout/retry-button";
 import { SectionList } from "@/components/sections/section-list";
 import { JsonLd } from "@/components/shared/json-ld";
 import { journalLabel } from "@/lib/api/collection-query";
-import { loadPage } from "@/lib/api/pages-load";
+import { loadPage, loadStories } from "@/lib/api/pages-load";
+import type { Page, Story } from "@/lib/api/sections";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, storyJsonLd } from "@/lib/seo/json-ld";
 import { sectionPlaces } from "@/lib/sections/places";
 import { V2_DRAW } from "@/v2/sections/draw";
 
-import { StoryHead } from "./story-head";
+import { StoryArticle } from "./story-article";
+
+const isStory = (page: Page): page is Page & { story: NonNullable<Page["story"]> } => Boolean(page.story);
+
+/** The story to read after this one: the next older, and after the oldest the newest again. Null when it is the only one. */
+export function nextStory(slug: string, stories: Story[]): Story | null {
+  const next = stories[(stories.findIndex((s) => s.slug === slug) + 1) % stories.length];
+  return next && next.slug !== slug ? next : null;
+}
 
 /**
  * A page built in Mission Control, for today's store and the new one. The new store (`look` "v2") draws its own
@@ -34,28 +43,28 @@ export async function contentPage(slug: string, look: "today" | "v2") {
   const { page } = result;
   const sections = v2 ? page.sections.filter((s) => s.type !== "trending") : page.sections;
   const ready = site.state === "ready" ? site.site : null;
-  const journal = page.story ? journalLabel(ready) : "";
-  const story = storyJsonLd(page, ready?.brand.name ?? "", env.NEXT_PUBLIC_SITE_URL);
-  // A story opens with its own title; only a hero or a titled reading page that comes first takes its place.
-  const first = sections[0];
-  const ownTitle = page.story ? !(first?.type === "hero" || (first?.type === "document" && first.heading.trim() !== "")) : sectionPlaces(sections).title === -1;
+  const draw = v2 ? V2_DRAW : undefined;
+  const trail = (steps: { name: string; path: string }[]) => (
+    <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, ...steps, { name: page.title, path: `/pages/${page.slug}` }], env.NEXT_PUBLIC_SITE_URL)} />
+  );
+  if (isStory(page)) {
+    const journal = journalLabel(ready);
+    const post = storyJsonLd(page, ready?.brand.name ?? "", env.NEXT_PUBLIC_SITE_URL);
+    const all = await loadStories();
+    return (
+      <>
+        {trail([{ name: journal, path: "/journal" }])}
+        {post && ready ? <JsonLd data={post} /> : null}
+        <StoryArticle page={page} sections={sections} journal={journal} next={all.state === "ready" ? nextStory(page.slug, all.stories) : null} notify={ready?.notify} draw={draw} />
+      </>
+    );
+  }
+  const ownTitle = sectionPlaces(sections).title === -1;
   return (
     <>
-      <JsonLd
-        data={breadcrumbJsonLd(
-          [{ name: "Home", path: "/" }, ...(page.story ? [{ name: journal, path: "/journal" }] : []), { name: page.title, path: `/pages/${page.slug}` }],
-          env.NEXT_PUBLIC_SITE_URL,
-        )}
-      />
-      {page.story ? (
-        <>
-          {story && ready ? <JsonLd data={story} /> : null}
-          <StoryHead journal={journal} date={page.story.date} title={ownTitle ? page.title : null} beside={first?.type === "document"} />
-        </>
-      ) : ownTitle ? (
-        <h1 className="sr-only">{page.title}</h1>
-      ) : null}
-      <SectionList sections={sections} page={page.slug} titled={ownTitle} notify={ready?.notify} draw={v2 ? V2_DRAW : undefined} />
+      {trail([])}
+      {ownTitle ? <h1 className="sr-only">{page.title}</h1> : null}
+      <SectionList sections={sections} page={page.slug} titled={ownTitle} notify={ready?.notify} draw={draw} />
     </>
   );
 }
