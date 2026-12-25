@@ -1,5 +1,7 @@
 import { cleanSearch, readQuery, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
-import { isSearchPart, type SearchPart, type SearchResult, searchStore } from "@/lib/api/collections";
+import { isSearchPart, type SearchPart, type SearchResult } from "@/lib/api/collections";
+
+import { searchAll } from "./search-all";
 
 type Params = PageProps<"/search">["searchParams"];
 
@@ -27,7 +29,7 @@ export async function loadSearch(searchParams: Params, v2: boolean): Promise<Sea
   const drop = v2 ? [...new Set((Array.isArray(asked) ? asked : asked ? [asked] : []).filter(isSearchPart))] : [];
   if (searchLength(q) < SEARCH_MIN) return { q, offers, drop, result: null, failed: false };
   try {
-    return { q, offers, drop, result: await searchStore(q, SEARCH_RESULTS, { offers, ai: v2, drop }), failed: false };
+    return { q, offers, drop, result: await searchAll(q, SEARCH_RESULTS, { offers, ai: v2, drop }), failed: false };
   } catch {
     return { q, offers, drop, result: null, failed: true };
   }

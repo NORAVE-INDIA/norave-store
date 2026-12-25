@@ -83,11 +83,17 @@ const understoodSchema = z.object({
 });
 export type Understood = z.infer<typeof understoodSchema>;
 
+/** A Journal story that matches a search: its cover, title and day. */
+const storyHitSchema = z.object({ slug: z.string().min(1), title: z.string().min(1), image: z.string().min(1), focus: text, date: z.string() });
+export type StoryHit = z.infer<typeof storyHitSchema>;
+
 export const searchSchema = z.object({
   query: z.string(),
   products: z.array(cardSchema).default([]),
   collections: z.array(collectionLinkSchema).default([]),
   total: z.number().int().nonnegative(),
+  // Added by the website (features/search/search-all.ts), not the API.
+  stories: z.array(storyHitSchema).catch([]).default([]),
   understood: understoodSchema.optional(),
 });
 export type SearchResult = z.infer<typeof searchSchema>;

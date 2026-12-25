@@ -1,8 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { searchAll } from "@/features/search/search-all";
 import { ApiError } from "@/lib/api/client";
 import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
-import { isSearchPart, searchStore } from "@/lib/api/collections";
+import { isSearchPart } from "@/lib/api/collections";
 import { shopperHeaders } from "@/lib/origin-lock";
 
 /** The search panel shows this many pieces, then a link to every result. */
@@ -19,10 +20,10 @@ export async function GET(request: NextRequest) {
   const ai = params.get("ai") === "1";
   const drop = params.getAll("drop").filter(isSearchPart);
   if (searchLength(q) < SEARCH_MIN) {
-    return NextResponse.json({ query: q, products: [], collections: [], total: 0 }, { headers: NO_STORE });
+    return NextResponse.json({ query: q, products: [], collections: [], stories: [], total: 0 }, { headers: NO_STORE });
   }
   try {
-    return NextResponse.json(await searchStore(q, PANEL_LIMIT, { headers: shopperHeaders(request.headers), ai, drop }), { headers: NO_STORE });
+    return NextResponse.json(await searchAll(q, PANEL_LIMIT, { headers: shopperHeaders(request.headers), ai, drop }), { headers: NO_STORE });
   } catch (e) {
     const status = e instanceof ApiError && e.status >= 400 && e.status < 600 ? e.status : 503;
     const code = e instanceof ApiError ? e.code : "UNREACHABLE";

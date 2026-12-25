@@ -1,5 +1,6 @@
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SearchPageData } from "@/features/search/load-search";
+import { StoryRows } from "@/features/search/story-rows";
 import type { SearchPart } from "@/lib/api/collections";
 import type { Trending } from "@/lib/api/trending";
 import { cn } from "@/lib/utils";
@@ -99,11 +100,12 @@ function Found({ result, q, offers, drop, shown }: FoundProps) {
     return (
       <div className="mt-10 flex flex-col gap-6">
         {chips}
-        <p className="font-luxe text-3xl leading-tight text-balance text-foreground">{nothingLine(q, partsOf(understood).length)}</p>
+        {result.stories.length === 0 ? <p className="font-luxe text-3xl leading-tight text-balance text-foreground">{nothingLine(q, partsOf(understood).length)}</p> : null}
+        <StoryRows stories={result.stories} className="max-w-xl" />
       </div>
     );
   }
-  if (result.products.length === 0 && result.collections.length === 0) {
+  if (result.products.length === 0 && result.collections.length === 0 && result.stories.length === 0) {
     return (
       <div className="mt-14 flex flex-col gap-3">
         <p className="font-luxe text-3xl leading-tight text-balance text-foreground">
@@ -117,7 +119,7 @@ function Found({ result, q, offers, drop, shown }: FoundProps) {
     <div className="mt-10 flex flex-col gap-8">
       {/* The heading the result cards sit under, so the page reads h1, h2, then each card. */}
       {chips}
-      <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}</h2>
+      {result.total > 0 || result.stories.length === 0 ? <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}</h2> : null}
       {understood ? null : <Chips collections={result.collections} />}
       {result.products.length > 0 ? (
         <ul className={SEARCH_GRID}>
@@ -127,6 +129,7 @@ function Found({ result, q, offers, drop, shown }: FoundProps) {
         </ul>
       ) : null}
       {result.total > shown ? <p className={cn(NOTE, "text-sm")}>These are the first {shown}. Add a word to narrow the search.</p> : null}
+      <StoryRows stories={result.stories} className="max-w-xl" />
     </div>
   );
 }
