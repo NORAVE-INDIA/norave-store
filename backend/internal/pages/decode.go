@@ -18,6 +18,8 @@ const (
 	maxViewAll   = 30 // also a button's words: the same limit as Mission Control's button labels
 	// maxOffersBox is the words beside a signup's offers box, the same limit as Mission Control's.
 	maxOffersBox = 120
+	// maxExcerpt is the few words under a story on the Journal, the same limit as Mission Control's.
+	maxExcerpt = 200
 )
 
 // CTA is a button on a section.
@@ -71,6 +73,16 @@ type Page struct {
 	Title    string    `json:"title"`
 	SEO      SEO       `json:"seo"`
 	Sections []Section `json:"sections"`
+	Story    *Story    `json:"story,omitempty"`
+}
+
+// Story is a page's place on the Journal (R5): present only when it can show there.
+type Story struct {
+	Date    string `json:"date"` // YYYY-MM-DD
+	Excerpt string `json:"excerpt"`
+	Image   string `json:"image"`
+	Alt     string `json:"alt"`
+	Focus   string `json:"focus"` // CSS object-position, "x% y%"
 }
 
 // Home is the home page's sections.
@@ -140,6 +152,7 @@ func Decode(raw []byte, mediaBase string) Doc {
 			Page
 			Hidden   bool              `json:"hidden"`
 			Sections []json.RawMessage `json:"sections"`
+			Story    json.RawMessage   `json:"story"`
 		}
 		if json.Unmarshal(item, &p) != nil || p.Hidden || !slugRe.MatchString(p.Slug) || seen[p.Slug] || strings.TrimSpace(p.Title) == "" {
 			continue
@@ -147,7 +160,27 @@ func Decode(raw []byte, mediaBase string) Doc {
 		seen[p.Slug] = true
 		page := p.Page
 		page.Sections = cleanSections(p.Sections, mediaBase)
+		page.Story = cleanStory(p.Story, mediaBase)
 		out.List = append(out.List, page)
+	}
+	return out
+}
+
+// cleanStory reads a page's Journal part, or nil when it is switched off or has no real day or cover: the page then
+// stays on the store without being a story.
+func cleanStory(raw json.RawMessage, mediaBase string) *Story {
+	var s struct {
+		On      bool       `json:"on"`
+		Date    string     `json:"date"`
+		Excerpt string     `json:"excerpt"`
+		Cover   rawSection `json:"cover"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &s) != nil || !s.On || !validDay(s.Date) || !mediaImage(s.Cover.Image, mediaBase) {
+		return nil
+	}
+	out := &Story{Date: s.Date, Excerpt: strings.TrimSpace(s.Excerpt), Image: s.Cover.Image, Alt: s.Cover.Alt, Focus: focusCSS(s.Cover)}
+	if utf8.RuneCountInString(out.Excerpt) > maxExcerpt {
+		out.Excerpt = ""
 	}
 	return out
 }

@@ -11,7 +11,7 @@ import { buyersFit } from "@/lib/api/reviews";
 import { loadReviews } from "@/lib/api/reviews-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
-import { breadcrumbJsonLd, productJsonLd, questionsJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
+import { breadcrumbJsonLd, productJsonLd, productTags, questionsJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
 
 import { type ProductDress, ProductDetail } from "./product-detail";
 import { ProductReviews } from "./product-reviews";
@@ -69,6 +69,10 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   const faq = questionsJsonLd(product, siteUrl);
   return (
     <>
+      {/* shortcut: Next's own tags cannot say product, so these reach a crawler in the head or just after it; move them to the edge if a real pin shows no price. */}
+      {productTags(product).map(([property, content]) => (
+        <meta key={property} property={property} content={content} />
+      ))}
       <JsonLd
         data={productJsonLd(product, { brand: ready?.brand.name ?? "", siteUrl, reviews, arrival, returns: pages.some((p) => p.slug === RETURNS_PAGE) })}
       />

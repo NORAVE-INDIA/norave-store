@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Product } from "@/lib/api/products";
 import type { Site } from "@/lib/api/site";
 
-import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, questionsJsonLd, serializeJsonLd } from "./json-ld";
+import { brandAlternates, breadcrumbJsonLd, homeJsonLd, productJsonLd, productTags, questionsJsonLd, serializeJsonLd } from "./json-ld";
 
 const SITE = "https://shop.example";
 
@@ -29,6 +29,7 @@ const product = (over: Partial<Product> = {}): Product => ({
   details: [],
   questions: [],
   fit_note: "",
+  made_for: null,
   size_chart: null,
   name: "Classic Belt",
   seo_title: "",
@@ -45,6 +46,23 @@ const product = (over: Partial<Product> = {}): Product => ({
   legal: null,
   collections: [],
   ...over,
+});
+
+describe("productTags", () => {
+  const batch = { label: "Batch 01", pieces: 30, reserved: 4, go_ahead: 20, closes_on: "2026-11-30", dispatch_by: "2027-01-15", new_date: false, state: "taking" as const };
+  const said = (over: Partial<Product> = {}) => Object.fromEntries(productTags(product(over)));
+  it("says it is a product, its price and whether it can be bought, in Pinterest's words", () => {
+    expect(productTags(product())).toEqual([
+      ["og:type", "product"],
+      ["product:price:amount", "1499.00"],
+      ["product:price:currency", "INR"],
+      ["og:availability", "instock"],
+    ]);
+    expect(said({ sell_state: "preorder", batch })["og:availability"]).toBe("preorder");
+    expect(said({ sell_state: "preorder", batch: null })["og:availability"]).toBe("out of stock");
+    expect(said({ sell_state: "notify" })["og:availability"]).toBe("out of stock");
+    expect(said({ stock: "sold_out" })["og:availability"]).toBe("out of stock");
+  });
 });
 
 describe("productJsonLd selling state", () => {
@@ -342,5 +360,21 @@ describe("delivery and returns in the product data (U2)", () => {
     expect(JSON.stringify(org)).not.toMatch(/merchantReturnDays|returnPolicyCategory|refundType/);
     const [without] = (homeJsonLd(site(), SITE) as { "@graph": Record<string, unknown>[] })["@graph"];
     expect(without.hasMerchantReturnPolicy).toBeUndefined();
+  });
+});
+
+describe("who a product is for and its material in structured data (R4)", () => {
+  const facts = { made_for: "women" as const, details: [{ label: "material", value: "Suede" }] };
+  const said = { audience: { "@type": "PeopleAudience", suggestedGender: "female", suggestedMinAge: 13 }, material: "Suede" };
+  it("says both on one product and on a group of sizes", () => {
+    const opts = { brand: "NORAVÉ", siteUrl: SITE };
+    expect(productJsonLd(product(facts), opts)).toMatchObject({ "@type": "Product", ...said });
+    const sizes = [variant(), variant({ id: "v2", sku: "SKU2", size: "34" })];
+    expect(productJsonLd(product({ ...facts, variants: sizes }), opts)).toMatchObject({ "@type": "ProductGroup", ...said });
+  });
+  it("leaves out what Mission Control does not say", () => {
+    const ld = productJsonLd(product(), { brand: "NORAVÉ", siteUrl: SITE });
+    expect(ld).not.toHaveProperty("audience");
+    expect(ld).not.toHaveProperty("material");
   });
 });

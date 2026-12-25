@@ -29,12 +29,13 @@ The store reads only the `_v1` views in `catalog_public` and `content_public`. T
 
 ## Database tests
 
-They run on the shared Neon dev branch and are off unless asked:
+They are off unless asked. On this Mac they run on their own database, `norave_test`, so nothing they make shows on localhost. Set the addresses on the command line (they win over `.env`), and stop the run if they point anywhere else:
 
 ```
-NORAVE_DB_TESTS=1 go test ./db/...
+T=127.0.0.1:5433/norave_test?sslmode=disable
+NORAVE_DB_TESTS=1 DATABASE_URL="postgres://store_api@$T" MIGRATION_DATABASE_URL="postgres://store_migrator@$T" PEER_DATABASE_URL="postgres://mc_api@$T" PEER_MIGRATION_DATABASE_URL="postgres://mc_migrator@$T" go test -p 1 ./...
 ```
 
-They need `DATABASE_URL`, `MIGRATION_DATABASE_URL` and `PEER_DATABASE_URL` in `backend/.env`. Fixtures use random `test-` names and are removed afterwards. The stock lifecycle that writes stock movements is tested in the Mission Control repo, which can clean those up.
+The checkout tests read Mission Control's login from its `.env` and move it to the same database. Fixtures use random `test-` names and are removed afterwards. The stock lifecycle that writes stock movements is tested in the Mission Control repo, which can clean those up.
 
 `NORAVE_DB_MIGRATION_CYCLE=1` also runs up, down to zero, up. That wipes this app's tables on dev, so seed again afterwards.
