@@ -32,3 +32,11 @@ The search lets go of one wish at a time, in this order: the size, the price, th
 - **Looking for** chips under the bar (`src/v2/search/understood.tsx`), one per part: "Boots", "Black", "Size 32", "For wedding". Each closes with a 44 px button: in the sheet it searches again in place, on the search page it is a link (`drop=sizes`) that works without scripts. A wish let go stays on its chip, struck and muted, with no close.
 - **Nothing found:** with no parts read, a hint ("Tell us the piece you are after, like boots or a hat"); with parts, "Nothing matches all of that. Close a part above, or say it another way."
 - A long search answers `Cache-Control: no-store`. Searches are limited to 160 characters. Search pages are closed to crawlers (`/search` and `/v2/search` in `robots.ts`).
+
+## Journal stories (R5, 26 Dec 2026)
+
+Search also finds up to three Journal stories, under the pieces: on the results page, in the header's search and among the suggestions, in both designs. The website matches them itself (`features/search/search-all.ts`), from the title, excerpt and search description of the stories it already keeps for a minute, so the API and the database do no extra work. Every word searched for must be there; small words of a question ("how to care for a...") are ignored, and "hats" finds "hat".
+
+- Stories never show in Deals, and an outage of the stories leaves only them out.
+- Mission Control's Search screen counts pieces only, so a search that finds only a story is still listed there as finding nothing.
+- The words inside a story are not searched. Ask the API to do that when there are many stories.
