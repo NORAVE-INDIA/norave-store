@@ -49,4 +49,24 @@ describe("Merchant Center feed", () => {
     expect(item).toContain("<g:availability>out_of_stock</g:availability>");
     expect(item).toContain("<g:title>Hat</g:title>");
   });
+
+  it("carries who each size is for, what it is made of and its category (R4)", () => {
+    const p = fixtureProduct({
+      made_for: "everyone",
+      variants: [fixtureVariant({ sku: "TB-32", size: "32" }), fixtureVariant({ id: "v2", sku: "TB-34", size: "34" })],
+      details: [{ label: "Care", value: "Wipe dry" }, { label: " LEATHER ", value: "Full grain & oiled" }],
+      collections: [{ slug: "belts", name: "Belts" }, { slug: "gifts", name: "Gifts" }],
+    });
+    const items = feedItems(p, opts);
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      expect(item).toContain("<g:gender>unisex</g:gender><g:age_group>adult</g:age_group>");
+      expect(item).toContain("<g:material>Full grain &amp; oiled</g:material>");
+      expect(item).toContain("<g:product_type>Belts</g:product_type>");
+      expect(item).not.toContain("google_product_category");
+    }
+    const [plain] = feedItems(fixtureProduct({ details: [{ label: "Lining", value: "Cotton" }] }), opts);
+    expect(plain).not.toMatch(/g:(gender|material|product_type)>/);
+    expect(plain).toContain("<g:age_group>adult</g:age_group>");
+  });
 });

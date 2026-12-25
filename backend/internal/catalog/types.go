@@ -145,6 +145,8 @@ type Product struct {
 	// note is empty and the chart null when Mission Control has none for this product.
 	FitNote   string     `json:"fit_note"`
 	SizeChart *SizeChart `json:"size_chart"`
+	// MadeFor is who the piece is for (R4): men, women or everyone, for search engines. Empty when not known.
+	MadeFor string `json:"made_for"`
 }
 
 // SizeChart is a size table: its kind (hats, boots, belts or other), column names, rows and how to measure.

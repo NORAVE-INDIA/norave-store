@@ -70,6 +70,10 @@ describe("socialMetadata", () => {
     expect(m.openGraph).toMatchObject({ siteName: "NORAVE", locale: "en_IN", type: "website", title: "Belt", description: "d", url: "/products/belt" });
     expect(m.twitter).toMatchObject({ card: "summary_large_image", title: "Belt", images: [{ url: "https://i/x.jpg", alt: "a" }] });
   });
+  it("leaves a product page's kind to its product tags, so the page never says two", () => {
+    const m = socialMetadata({ siteName: "NORAVÉ", title: "Belt", description: "", url: "/products/belt", images: [], product: true });
+    expect(m.openGraph).not.toHaveProperty("type");
+  });
   it("uses a plain summary card without an image", () => {
     const m = socialMetadata({ siteName: "NORAVE", title: "Home", description: "", url: "/", images: [] });
     expect(m.twitter).toMatchObject({ card: "summary" });

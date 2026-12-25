@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 
 import { ApiError, apiGet } from "./client";
-import { homeSchema, pageListSchema, pageSchema, type Page, type PageSummary, type Section } from "./sections";
+import { homeSchema, pageListSchema, pageSchema, storiesOf, type Page, type PageSummary, type Section, type Story } from "./sections";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const KEEP = { stale: 60, revalidate: 60, expire: 3600 } as const;
@@ -60,5 +60,21 @@ export async function loadPageList(): Promise<PageSummary[]> {
   } catch {
     cacheLife(DROP);
     return [];
+  }
+}
+
+export type StoriesResult = { state: "ready"; stories: Story[] } | { state: "unavailable" };
+
+/** The Journal's stories, newest first. An outage says so and is never kept, so it is never taken for an empty Journal. */
+export async function loadStories(): Promise<StoriesResult> {
+  "use cache";
+  cacheTag("site");
+  try {
+    const { pages } = await apiGet("/v1/pages", pageListSchema);
+    cacheLife(KEEP);
+    return { state: "ready", stories: storiesOf(pages) };
+  } catch {
+    cacheLife(DROP);
+    return { state: "unavailable" };
   }
 }

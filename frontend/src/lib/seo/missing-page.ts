@@ -16,12 +16,14 @@ export type PageToCheck =
   | { kind: "page"; slug: string }
   | { kind: "collection"; slug: string }
   | { kind: "collections" }
+  | { kind: "journal" }
   | { kind: "contact" };
 
 export function pageToCheck(pathname: string): PageToCheck | null {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   if (path === "/contact") return { kind: "contact" };
   if (path === "/collections") return { kind: "collections" };
+  if (path === "/journal") return { kind: "journal" };
   const page = /^\/pages\/([^/]+)$/.exec(path);
   if (page) return { kind: "page", slug: page[1] };
   const collection = /^\/collections\/([^/]+)$/.exec(path);
@@ -65,6 +67,12 @@ export async function isMissingPage(pathname: string, ask: ApiAsk): Promise<bool
     const res = await ask("/v1/collections");
     const list = asRecord(res?.body)?.collections;
     return res?.status === 200 && Array.isArray(list) && list.length === 0;
+  }
+  if (page.kind === "journal") {
+    // The Journal is missing only while no page on the store is a story.
+    const res = await ask("/v1/pages");
+    const list = asRecord(res?.body)?.pages;
+    return res?.status === 200 && Array.isArray(list) && !list.some((p) => asRecord(p)?.story);
   }
   const res = await ask("/v1/site");
   if (!res) return false;

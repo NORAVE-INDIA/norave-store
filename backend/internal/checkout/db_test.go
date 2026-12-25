@@ -59,7 +59,17 @@ func newDBRig(t *testing.T) *dbRig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = storeMg.Close(context.Background()) })
-	cat, err := pgx.Connect(ctx, mcEnv["MIGRATION_DATABASE_URL"])
+	// Mission Control's login, on the database this run uses: its .env may point at another one.
+	catCfg, err := pgx.ParseConfig(os.Getenv("MIGRATION_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcCfg, err := pgx.ParseConfig(mcEnv["MIGRATION_DATABASE_URL"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	catCfg.User, catCfg.Password = mcCfg.User, mcCfg.Password
+	cat, err := pgx.ConnectConfig(ctx, catCfg)
 	if err != nil {
 		t.Fatal(err)
 	}

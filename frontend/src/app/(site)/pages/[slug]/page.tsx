@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/pages/[slug]">): 
     title,
     description: description || undefined,
     alternates: { canonical: url },
-    ...socialMetadata({ siteName: site.state === "ready" ? site.site.brand.name : page.title, title, description, url, images: [] }),
+    ...socialMetadata({ siteName: site.state === "ready" ? site.site.brand.name : page.title, title, description, url, images: page.story ? [{ url: page.story.image, alt: page.story.alt }] : [], published: page.story?.date }),
   };
 }
 

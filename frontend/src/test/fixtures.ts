@@ -48,6 +48,7 @@ export function fixtureProduct(over: Partial<Product> = {}): Product {
     details: [],
     questions: [],
     fit_note: "",
+    made_for: null,
     size_chart: null,
     name: "Test Belt",
     description: "Full grain leather.",

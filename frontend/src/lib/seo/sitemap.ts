@@ -30,7 +30,7 @@ export async function collectSlugs(fetchPage: (cursor: string) => Promise<Page>,
 
 /**
  * The pages search engines should list: home, contact when it exists, the collections (the page of every collection
- * and each one), each live product and each published content page.
+ * and each one), each live product, the Journal when it has a story and each published content page.
  */
 export function buildSitemapEntries(input: {
   siteUrl: string;
@@ -42,6 +42,12 @@ export function buildSitemapEntries(input: {
   images?: Map<string, string>;
   /** When each product last changed, by slug, so search engines read changed pages again first. */
   changed?: Map<string, string>;
+  /** The day a content page says it last changed, by slug. A page that says none is listed without a date. */
+  pageChanged?: Map<string, string>;
+  /** The newest story's day, when the Journal has one. */
+  journal?: string;
+  /** A story's cover by slug, listed with its page like a product's photo. */
+  covers?: Map<string, string>;
 }): MetadataRoute.Sitemap {
   const base = input.siteUrl.replace(/\/+$/, "");
   const urls = [`${base}/`];
@@ -56,6 +62,11 @@ export function buildSitemapEntries(input: {
     const at = input.changed?.get(slug);
     entries.push({ url: `${base}/products/${slug}`, ...(at ? { lastModified: at } : {}), ...(image ? { images: [image] } : {}) });
   }
-  for (const slug of input.pageSlugs ?? []) entries.push({ url: `${base}/pages/${slug}` });
+  if (input.journal) entries.push({ url: `${base}/journal`, lastModified: input.journal });
+  for (const slug of input.pageSlugs ?? []) {
+    const at = input.pageChanged?.get(slug);
+    const cover = input.covers?.get(slug);
+    entries.push({ url: `${base}/pages/${slug}`, ...(at ? { lastModified: at } : {}), ...(cover ? { images: [new URL(cover, `${base}/`).toString()] } : {}) });
+  }
   return entries;
 }

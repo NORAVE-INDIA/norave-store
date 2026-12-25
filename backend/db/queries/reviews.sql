@@ -133,7 +133,7 @@ WHERE r.product_id = sqlc.arg(product_id)::uuid AND r.state = 'shown'
 -- first name and the last name's first letter, owner 10 Dec 2026) and whether they have a photo: their own, or
 -- Google's when they chose no picture (onboarding, 00055). A NORAVÉ picture comes as its name; the initial is no photo.
 SELECT r.id, r.stars, r.body, r.reply, r.written_at, coalesce(ol.size, '')::text AS size, coalesce(c.full_name, '')::text AS full_name,
-       (pr.picture = 'upload' OR (pr.picture IS NULL AND coalesce(c.photo_url, '') <> ''))::boolean AS has_photo,
+       (CASE WHEN pr.picture IS NULL THEN coalesce(c.photo_url, '') <> '' ELSE pr.picture = 'upload' END)::boolean AS has_photo,
        (CASE WHEN pr.picture LIKE 'set:%' THEN pr.picture ELSE '' END)::text AS picture,
        (r.order_line_id IS NOT NULL)::boolean AS verified,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos

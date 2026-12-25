@@ -59,9 +59,9 @@ const TODAY: SectionDraw = { hero: HeroSection, photo: PhotoSection, text: TextS
  *
  * `page` is the address word of the page ("home"), empty in a draft preview. `from` and `to` draw only the sections in
  * that range of the whole list (the new store draws its opening itself), so headings, the one hat and the shop grid
- * still follow the whole page. The loaders are cached, so two lists on one page fetch each thing once.
+ * still follow the whole page. `titled` says the page already shows its title, so no section takes the h1. The loaders are cached, so two lists on one page fetch each thing once.
  */
-export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, from = 0, to = Infinity, draw = TODAY }: { sections: Section[]; page: string; notify?: NotifyWords; from?: number; to?: number; draw?: SectionDraw }) {
+export async function SectionList({ sections, page, titled = false, notify = NOTIFY_DEFAULTS, from = 0, to = Infinity, draw = TODAY }: { sections: Section[]; page: string; titled?: boolean; notify?: NotifyWords; from?: number; to?: number; draw?: SectionDraw }) {
   if (from >= Math.min(to, sections.length)) return null;
   const needs = sectionNeeds(sections);
   const [products, trending, looks, collections] = await Promise.all([
@@ -73,7 +73,7 @@ export async function SectionList({ sections, page, notify = NOTIFY_DEFAULTS, fr
   const featured = shownFeatured(sections, await featuredCards(sections, products));
   const shop = shopCards(products, new Set(featured.keys()));
   const places = sectionPlaces(sections);
-  const level = (i: number) => (i === places.title ? "h1" : "h2");
+  const level = (i: number) => (!titled && i === places.title ? "h1" : "h2");
 
   return (
     <>

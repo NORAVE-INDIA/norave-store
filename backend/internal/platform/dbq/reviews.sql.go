@@ -212,7 +212,7 @@ func (q *Queries) ProductReviewSummary(ctx context.Context, productID pgtype.UUI
 
 const productReviews = `-- name: ProductReviews :many
 SELECT r.id, r.stars, r.body, r.reply, r.written_at, coalesce(ol.size, '')::text AS size, coalesce(c.full_name, '')::text AS full_name,
-       (pr.picture = 'upload' OR (pr.picture IS NULL AND coalesce(c.photo_url, '') <> ''))::boolean AS has_photo,
+       (CASE WHEN pr.picture IS NULL THEN coalesce(c.photo_url, '') <> '' ELSE pr.picture = 'upload' END)::boolean AS has_photo,
        (CASE WHEN pr.picture LIKE 'set:%' THEN pr.picture ELSE '' END)::text AS picture,
        (r.order_line_id IS NOT NULL)::boolean AS verified,
        CASE WHEN r.photos_shown THEN (SELECT count(*) FROM commerce.review_photos p WHERE p.review_id = r.id) ELSE 0 END::integer AS photos

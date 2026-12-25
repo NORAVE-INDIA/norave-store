@@ -70,15 +70,16 @@ export function shareImages(images: ProductImage[]): ShareImage[] {
 
 /**
  * Open Graph and Twitter card for a page. Next replaces these objects whole
- * instead of merging, so every page builds the full set through here.
+ * instead of merging, so every page builds the full set through here. `published` is a story's day, which makes it an article.
+ * A `product` page names its own kind in its product tags (productTags), because Next has no such kind.
  */
-export function socialMetadata(input: { siteName: string; title: string; description: string; url: string; images: ShareImage[] }): Pick<Metadata, "openGraph" | "twitter"> {
+export function socialMetadata(input: { siteName: string; title: string; description: string; url: string; images: ShareImage[]; published?: string; product?: boolean }): Pick<Metadata, "openGraph" | "twitter"> {
   const description = input.description || undefined;
   return {
     openGraph: {
       siteName: input.siteName,
       locale: "en_IN",
-      type: "website",
+      ...(input.product ? {} : input.published ? { type: "article" as const, publishedTime: input.published } : { type: "website" as const }),
       title: input.title,
       description,
       url: input.url,
@@ -122,14 +123,14 @@ export function siteDescription(site: { seo: { description: string }; home: { he
 
 /**
  * A content page's title and description for search results and shared links: what the owner wrote in the
- * page's search settings, else the page title and a plain text cut of its first text section.
+ * page's search settings, else the page title and a story's excerpt or a plain text cut of the first text section.
  */
-export function pageSearch(page: Pick<Page, "title" | "seo" | "sections">): { title: string; description: string } {
+export function pageSearch(page: Pick<Page, "title" | "seo" | "sections"> & Partial<Pick<Page, "story">>): { title: string; description: string } {
   // The first words a shopper reads: a text section's body, or a document's (privacy, terms), headings and all.
   const firstText = page.sections.find((s) => s.type === "text" || s.type === "document");
   return {
     title: page.seo.title.trim() || page.title,
-    description: page.seo.description.trim() || (firstText?.type === "text" || firstText?.type === "document" ? plainDescription(firstText.body) : ""),
+    description: page.seo.description.trim() || page.story?.excerpt || (firstText?.type === "text" || firstText?.type === "document" ? plainDescription(firstText.body) : ""),
   };
 }
 

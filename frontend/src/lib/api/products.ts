@@ -133,6 +133,8 @@ export const productSchema = z.object({
   questions: z.array(z.object({ question: z.string(), answer: z.string() })).catch([]).default([]),
   // A line on how it fits, and the size chart opened from the size picker (Phase 4). Empty and null when none.
   fit_note: z.string().catch("").default(""),
+  // Who the piece is for (R4), told to search engines. Null when not known.
+  made_for: z.enum(["men", "women", "everyone"]).nullable().catch(null).default(null),
   size_chart: z
     .object({ kind: z.string(), columns: z.array(z.string()), rows: z.array(z.array(z.string())), note: z.string() })
     .nullable()
