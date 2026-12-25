@@ -59,15 +59,35 @@ export const count = (step: "shown" | "steps" | "dismissed" | "added" | "first_o
 /** Whether this is a computer, whose words say click and computer. */
 export const onComputer = (): boolean => ["mac", "windows", "other"].includes(systemNow());
 
-/** Asks with the browser's own box. An offer can be used once, so it is let go whatever the answer; "failed" means show the steps. */
-export async function askBrowser(): Promise<"accepted" | "dismissed" | "failed"> {
+const ASK_EVENT = "nv-app-ask";
+
+/** The footer link asks to add the store; the card (AppCard) answers it, so there is one way of asking and one set of steps. */
+export const askToAdd = () => window.dispatchEvent(new Event(ASK_EVENT));
+
+/** Listens for that, until the returned function is called. */
+export function onAskToAdd(then: () => void) {
+  window.addEventListener(ASK_EVENT, then);
+  return () => window.removeEventListener(ASK_EVENT, then);
+}
+
+let asking = false;
+
+/**
+ * Asks with the browser's own box, where it made an offer. An offer can be used once, so it is let go whatever the
+ * answer. "none": show the steps instead. "asking": its box is already open (a double tap), so do nothing.
+ */
+export async function askBrowser(): Promise<"accepted" | "dismissed" | "none" | "asking"> {
+  if (asking) return "asking";
   const offer = window.nvOffer;
+  if (!offer) return "none";
+  asking = true;
   setOffer(undefined);
   try {
-    if (!offer) return "failed";
     await offer.prompt();
     return (await offer.userChoice).outcome;
   } catch {
-    return "failed";
+    return "none";
+  } finally {
+    asking = false;
   }
 }

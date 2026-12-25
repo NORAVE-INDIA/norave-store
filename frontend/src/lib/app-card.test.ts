@@ -14,10 +14,12 @@ describe("appCookies", () => {
   });
   it("never shortens or restarts a rest that is already running", () => {
     expect(card("shown", "rest")).toBeUndefined();
+    expect(card("shown", "added")).toBeUndefined();
+    expect(card("later", "added")).toBeUndefined();
   });
   it("rests 30 days after Not now and a year once added", () => {
     expect(card("later")).toEqual({ name: APP_COOKIE.card, value: "rest", maxAge: REST_S });
-    expect(card("added")).toEqual({ name: APP_COOKIE.card, value: "rest", maxAge: YEAR_S });
+    expect(card("added", "2")).toEqual({ name: APP_COOKIE.card, value: "added", maxAge: YEAR_S });
   });
   it("opening the app never touches the card's rest", () => {
     expect(appCookies("opened", undefined)).toEqual([{ name: APP_COOKIE.app, value: "1", maxAge: YEAR_S }]);
@@ -44,7 +46,7 @@ describe("offerScript", () => {
     expect(window.nvOffer).toBe(first);
     document.cookie = `${APP_COOKIE.card}=2`;
     expect(offer().defaultPrevented).toBe(true);
-    document.cookie = `${APP_COOKIE.card}=rest`;
+    document.cookie = `${APP_COOKIE.card}=added`;
     const resting = offer();
     expect(resting.defaultPrevented).toBe(false);
     expect(window.nvOffer).toBe(resting);

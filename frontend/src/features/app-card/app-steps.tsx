@@ -2,7 +2,6 @@
 
 import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import type { ComponentProps } from "react";
 
 import { CopyAddress } from "@/components/shared/copy-address";
 import { ButtonIcon } from "@/components/shared/button-icon";
@@ -44,20 +43,18 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
-  finalFocus?: ComponentProps<typeof SheetContent>["finalFocus"];
 };
 
 /**
  * How to add the store to this device, step by step, with the phone's own buttons drawn beside each step. Up from the
  * bottom on a phone, from the side on a computer; Back, Esc, the cross and Not now close it.
  */
-export function AppSteps({ way, words, open, onOpenChange, onAdded, finalFocus }: Props) {
+export function AppSteps({ way, words, open, onOpenChange, onAdded }: Props) {
   const wide = useWide();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={wide ? "right" : "bottom"}
-        finalFocus={finalFocus}
         className={cn("gap-0 p-0 v2:border-0 v2:bg-card", wide ? "w-full sm:max-w-md v2:rounded-l-card" : "max-h-[92dvh] v2:rounded-t-card")}
       >
         <Guide way={way} words={words} onAdded={onAdded} onLater={() => onOpenChange(false)} />

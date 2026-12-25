@@ -19,7 +19,7 @@ const account = { systems: [] as string[] };
 const be = (ua: string, standalone = false) => {
   vi.stubGlobal("navigator", Object.create(navigator, { userAgent: { value: ua }, maxTouchPoints: { value: 5 }, standalone: { value: standalone } }));
 };
-const card = (props: Partial<React.ComponentProps<typeof AppCard>> = {}) => <AppCard words={APP_WORDS} signInOn v2 {...props} />;
+const card = (props: Partial<React.ComponentProps<typeof AppCard>> = {}) => <AppCard words={APP_WORDS} signInOn v2 counted {...props} />;
 const wait = (ms = 1600) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** Lets closing and opening finish: jsdom draws frames from the clock held still, Motion counts real time. */
 const settle = async () => {
@@ -131,6 +131,29 @@ describe("AppCard", () => {
     expect(offered()).toBeNull();
   });
 
+  it("ignored on one page, Back to it does not bring it again", async () => {
+    const view = await second("/shop");
+    document.cookie = `${APP_COOKIE.shown}=1`;
+    for (const path of ["/journal", "/shop"]) {
+      nav.path = path;
+      view.rerender(card());
+      await settle();
+    }
+    expect(offered()).toBeNull();
+  });
+
+  it("waits while the shopper types, and is not counted as shown", async () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    await second("/shop");
+    expect(offered()).toBeNull();
+    expect(answers).not.toHaveBeenCalled();
+    field.remove();
+    await wait();
+    expect(offered()).not.toBeNull();
+  });
+
   it("Not now, the cross and Esc put it to rest; I have added it for longer", async () => {
     for (const [tap, did] of [
       [() => fireEvent.click(screen.getByRole("button", { name: APP_WORDS.later })), "later"],
@@ -169,8 +192,10 @@ describe("AppCard", () => {
       fireEvent.click(add);
       fireEvent.click(add);
       await settle();
-      expect(answers).toHaveBeenLastCalledWith(did);
       expect(prompt).toHaveBeenCalledOnce();
+      // The second tap opens nothing behind the browser's box and answers nothing.
+      expect(answers.mock.calls.slice(-2)).toEqual([["shown"], [did]]);
+      expect(screen.queryByRole("dialog")).toBeNull();
       view.unmount();
     }
   });
@@ -218,13 +243,52 @@ describe("AppCard", () => {
 });
 
 describe("AppButton", () => {
-  it("opens the steps even while the card rests, and is gone inside the app", async () => {
+  const both = (props = {}) => (
+    <>
+      <AppButton words={APP_WORDS} className="" />
+      {card(props)}
+    </>
+  );
+  const link = () => screen.getByRole("button", { name: APP_WORDS.link_phone });
+
+  it("opens the steps even while the card rests", async () => {
     document.cookie = `${APP_COOKIE.card}=rest`;
-    const { unmount } = render(<AppButton words={APP_WORDS} className="" />);
-    fireEvent.click(screen.getByRole("button", { name: APP_WORDS.link_phone }));
+    render(both());
+    fireEvent.click(link());
     await settle();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    unmount();
+    expect(screen.getByRole("dialog")).toHaveTextContent(APP_WORDS.menu_27);
+    expect(answers.mock.calls).toEqual([["later"]]);
+  });
+
+  it("takes the card away when it is used while the card shows", async () => {
+    nav.path = "/";
+    const view = render(both());
+    await wait();
+    nav.path = "/shop";
+    view.rerender(both());
+    await wait();
+    expect(offered()).not.toBeNull();
+    fireEvent.click(link());
+    await settle();
+    expect(screen.queryByRole("complementary", { hidden: true })).toBeNull();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("in the private preview it opens the steps and nothing is remembered", async () => {
+    nav.path = "/";
+    const view = render(both({ counted: false }));
+    await wait();
+    nav.path = "/shop";
+    view.rerender(both({ counted: false }));
+    await wait();
+    expect(offered()).toBeNull();
+    fireEvent.click(link());
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: APP_WORDS.added }));
+    expect(answers).not.toHaveBeenCalled();
+  });
+
+  it("is gone inside the app", () => {
     be(IOS_27, true);
     render(<AppButton words={APP_WORDS} className="" />);
     expect(screen.queryByRole("button")).toBeNull();

@@ -5,28 +5,28 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { ButtonIcon } from "@/components/shared/button-icon";
 import { MarkdownLine } from "@/components/shared/markdown";
 import { OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { useSignedIn } from "@/features/account/use-signed-in";
-import { accountApps, answerApp, APP_COOKIE, readAppCookie, tellAccount } from "@/lib/app-card";
+import { accountApps, answerApp, APP_COOKIE, readAppCookie, resting, tellAccount } from "@/lib/app-card";
 import { APP_WORDS, type AppWords } from "@/lib/app-words";
 import { cardPage, offersCard, type Way } from "@/lib/home-screen";
 import { duration, ease } from "@/lib/motion";
-import { useTyping } from "@/lib/use-typing";
+import { FIELD, useTyping } from "@/lib/use-typing";
 import { cn } from "@/lib/utils";
 import { useSheetHistory } from "@/v2/sheet-history";
 
 import { AppSteps } from "./app-steps";
-import { askBrowser, count, onComputer, systemNow, useWay } from "./use-way";
+import { askBrowser, count, onAskToAdd, onComputer, systemNow, useWay } from "./use-way";
 
 /** The page settles first; while something else has the shopper's attention, the card looks again after the same wait. */
 const WAIT_MS = 1500;
 
-/** What the card gives way to: a page not found, the code's welcome line, a loading page, an open sheet or menu. */
-const BUSY = "[data-no-app-card], [data-loading-screen], [role=dialog], [role=menu], [role=listbox]";
+/** What the card gives way to: a page not found, the code's welcome line, a loading page, an open sheet or menu, a field being typed in. */
+const BUSY = `[data-no-app-card], [data-loading-screen], [role=dialog], [role=menu], [role=listbox], ${FIELD}:focus`;
 
 const FIRST = "nv-first-page";
 
@@ -64,26 +64,36 @@ type Kind = "add" | "sign-in";
 /**
  * The quiet offer to keep NORAVÉ on the Home Screen (HOME-SCREEN-APP-PLAN.md), from the second page of a visit, once a
  * visit, never over anything else the shopper is doing. Inside the app it is only, once, the line to sign in there.
+ * It also answers the footer's link (AppButton). Where visits are not counted (the private preview) it never offers
+ * itself and nothing is remembered: the link only opens the steps.
  * The structure follows 21st.dev's Notification Prompt (component 52725, MIT), in the store's own look.
  */
-export function AppCard({ words, signInOn, v2 }: { words: AppWords; signInOn: boolean; v2: boolean }) {
+export function AppCard({ words, signInOn, v2, counted }: { words: AppWords; signInOn: boolean; v2: boolean; counted: boolean }) {
   const path = usePathname() ?? "/";
   const way = useWay();
   const signedIn = useSignedIn();
   const typing = useTyping();
   const steps = useSheetHistory();
-  // The page it shows on: going to another page takes it away by itself.
-  const [on, setOn] = useState<{ path: string; kind: Kind } | null>(null);
+  const [on, setOn] = useState<Kind | null>(null);
+  // Going to another page takes it away for good: Back does not bring it again.
+  const [page, setPage] = useState(path);
+  if (page !== path) {
+    setPage(path);
+    setOn(null);
+  }
+  // One answer each time it shows: a second tap lands on the card while it is still leaving.
+  const waiting = useRef(false);
   const still = useReducedMotion() ?? false;
 
   const kind: Kind = way === "app" ? "sign-in" : "add";
 
   useEffect(() => {
+    if (!counted) return;
     const later = pastFirstPage(path);
     const wanted = () =>
       kind === "sign-in"
         ? signInOn && !signedIn && readAppCookie(APP_COOKIE.app) !== "2"
-        : later && offersCard(way) && readAppCookie(APP_COOKIE.card) !== "rest" && !readAppCookie(APP_COOKIE.shown);
+        : later && offersCard(way) && !resting(readAppCookie(APP_COOKIE.card)) && !readAppCookie(APP_COOKIE.shown);
     if (!cardPage(path) || !wanted() || barHere(path, v2)) return;
     // Where this account opens the store as an app, null until it is known.
     let apps: string[] | null = signedIn && kind === "add" ? null : [];
@@ -93,26 +103,29 @@ export function AppCard({ words, signInOn, v2 }: { words: AppWords; signInOn: bo
       if (!wanted() || apps?.includes(systemNow())) return window.clearInterval(look);
       if (!apps || document.hidden || document.querySelector(BUSY)) return;
       window.clearInterval(look);
-      setOn({ path, kind });
+      setOn(kind);
+      waiting.current = true;
       answerApp(kind === "sign-in" ? "offered" : "shown");
       if (kind === "add") count("shown");
     }, WAIT_MS);
     return () => window.clearInterval(look);
-  }, [path, way, kind, signedIn, signInOn, v2]);
+  }, [path, way, kind, signedIn, signInOn, v2, counted]);
 
   // Running as the app: remembered on this device, on the account once signed in, and counted once each time it opens.
   useEffect(() => {
-    if (way !== "app") return;
+    if (way !== "app" || !counted) return;
     if (firstTime("nv-app-open")) {
       const first = !readAppCookie(APP_COOKIE.app);
       if (first) answerApp("opened");
       count(first ? "first_open" : "open");
     }
-    if (signedIn && firstTime("nv-app-told")) tellAccount(systemNow());
-  }, [way, signedIn]);
+    const system = systemNow();
+    if (signedIn && system !== "other" && firstTime("nv-app-told")) tellAccount(system);
+  }, [way, signedIn, counted]);
 
   // The browser added it, from its own menu or ours.
   useEffect(() => {
+    if (!counted) return;
     const added = () => {
       answerApp("added");
       count("added");
@@ -120,40 +133,50 @@ export function AppCard({ words, signInOn, v2 }: { words: AppWords; signInOn: bo
     };
     window.addEventListener("appinstalled", added);
     return () => window.removeEventListener("appinstalled", added);
-  }, []);
+  }, [counted]);
 
-  const close = () => {
+  /** Takes the card away; false when it was already answered. */
+  const leave = () => {
+    const first = waiting.current;
+    waiting.current = false;
     setOn(null);
-    if (kind !== "add") return;
+    return first;
+  };
+  const close = () => {
+    if (!leave() || kind !== "add") return;
     answerApp("later");
     count("dismissed");
   };
-  const added = () => {
-    setOn(null);
+  const say = () => {
+    if (!counted) return;
     answerApp("added");
     count("added");
-    if (steps.open) steps.onOpenChange(false);
   };
-  const show = async () => {
-    setOn(null);
-    if (way === "offer") {
-      const answer = await askBrowser();
-      if (answer === "accepted") return answerApp("added"); // counted when the browser says it is done, above
-      if (answer === "dismissed") return close();
+  /** The browser's own box where it offers one, else the steps. */
+  const add = async () => {
+    const answer = await askBrowser();
+    if (answer === "asking") return;
+    if (answer === "accepted") return answerApp("added"); // counted when the browser says it is done, above
+    if (counted) {
+      answerApp("later");
+      count(answer === "dismissed" ? "dismissed" : "steps");
     }
-    answerApp("later");
-    count("steps");
-    steps.onOpenChange(true);
+    if (answer === "none") steps.onOpenChange(true);
   };
+  const asked = useEffectEvent(() => {
+    leave();
+    void add();
+  });
+  useEffect(() => onAskToAdd(() => asked()), []);
 
   return (
     <>
       <LazyMotion features={domAnimation}>
         <AnimatePresence>
-          {on && on.path === path && on.kind === kind && !typing ? (
+          {on && on === kind && !typing ? (
             <m.aside
-              key={on.kind}
-              aria-label={on.kind === "add" ? words.title : words.signin_line}
+              key={on}
+              aria-label={on === "add" ? words.title : words.signin_line}
               onKeyDown={(e) => {
                 if (e.key === "Escape") close();
               }}
@@ -167,8 +190,8 @@ export function AppCard({ words, signInOn, v2 }: { words: AppWords; signInOn: bo
                 v2 ? "bottom-[calc(max(14px,env(safe-area-inset-bottom))+76px)]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
               )}
             >
-              {on.kind === "add" ? (
-                <Offer words={words} way={way} onShow={() => void show()} onLater={close} onAdded={added} />
+              {on === "add" ? (
+                <Offer words={words} way={way} onShow={() => leave() && void add()} onLater={close} onAdded={() => leave() && say()} />
               ) : (
                 <SignInLine words={words} path={path} onClose={close} />
               )}
@@ -176,7 +199,16 @@ export function AppCard({ words, signInOn, v2 }: { words: AppWords; signInOn: bo
           ) : null}
         </AnimatePresence>
       </LazyMotion>
-      <AppSteps way={way} words={words} open={steps.open} onOpenChange={steps.onOpenChange} onAdded={added} />
+      <AppSteps
+        way={way}
+        words={words}
+        open={steps.open}
+        onOpenChange={steps.onOpenChange}
+        onAdded={() => {
+          say();
+          steps.onOpenChange(false);
+        }}
+      />
     </>
   );
 }

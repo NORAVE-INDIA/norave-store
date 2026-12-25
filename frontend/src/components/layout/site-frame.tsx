@@ -82,12 +82,8 @@ export function SiteFrame({
       <BagDrawer signInOn={signInOn} v2={v2} />
       {v2 ? <Dock words={site.frame} /> : null}
       {v2 ? <ArrivalNote said={site.frame.code_arrived} /> : null}
-      {site.app.on && counted ? (
-        <>
-          <InlineScript html={offerScript} />
-          <AppCard words={site.app.words} signInOn={signInOn} v2={v2} />
-        </>
-      ) : null}
+      {site.app.on && counted ? <InlineScript html={offerScript} /> : null}
+      {site.app.on ? <AppCard words={site.app.words} signInOn={signInOn} v2={v2} counted={counted} /> : null}
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
         // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in

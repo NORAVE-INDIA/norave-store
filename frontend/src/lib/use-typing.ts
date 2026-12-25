@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-const FIELD = "input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable]";
+/** A field the shopper types in. */
+export const FIELD = ":is(input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable])";
 
 /** True while the shopper types in a field, so the dock and the Home Screen card step aside for the keyboard. */
 export function useTyping(): boolean {

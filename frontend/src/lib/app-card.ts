@@ -7,7 +7,7 @@ import { YEAR_S } from "./analytics/ids";
  * are not HttpOnly; the store's own route sets them, because Safari forgets a cookie set by a script after 7 days.
  */
 export const APP_COOKIE = {
-  /** "rest" while the card stays away, or how many visits have ignored it so far. */
+  /** "rest" while the card stays away, "added" for a year once it is added, or how many visits have ignored it so far. */
   card: "nv_card",
   /** The card was already shown this visit. */
   shown: "nv_cs",
@@ -27,22 +27,26 @@ export const IGNORED_MAX = 3;
 export const APP_ANSWERS = ["shown", "later", "added", "opened", "offered"] as const;
 export type AppAnswer = (typeof APP_ANSWERS)[number];
 
+/** Whether the card stays away, for a while or because it is added. */
+export const resting = (card: string | undefined): boolean => card === "rest" || card === "added";
+
 type Write = { name: string; value: string; maxAge: number };
 
 /** What to remember for an answer, given what the card's cookie holds now. */
 export function appCookies(answer: AppAnswer, card: string | undefined): Write[] {
-  const rest = (maxAge: number): Write => ({ name: APP_COOKIE.card, value: "rest", maxAge });
+  const rest: Write = { name: APP_COOKIE.card, value: "rest", maxAge: REST_S };
   switch (answer) {
     case "shown": {
       const seen: Write = { name: APP_COOKIE.shown, value: "1", maxAge: SHOWN_S };
-      if (card === "rest") return [seen];
+      if (resting(card)) return [seen];
       const times = (Number(card) || 0) + 1;
-      return [seen, times >= IGNORED_MAX ? rest(REST_S) : { name: APP_COOKIE.card, value: String(times), maxAge: YEAR_S }];
+      return [seen, times >= IGNORED_MAX ? rest : { name: APP_COOKIE.card, value: String(times), maxAge: YEAR_S }];
     }
     case "later":
-      return [rest(REST_S)];
+      // Looking at the steps again from the footer never shortens the year of someone who added it.
+      return card === "added" ? [] : [rest];
     case "added":
-      return [rest(YEAR_S)];
+      return [{ name: APP_COOKIE.card, value: "added", maxAge: YEAR_S }];
     case "opened":
       return [{ name: APP_COOKIE.app, value: "1", maxAge: YEAR_S }];
     case "offered":
@@ -84,4 +88,4 @@ export const OFFER_EVENT = "nv-offer";
  * Keeps the browser's install offer from the first moment of the page, since it can come before the page has woken.
  * The browser's own prompt is held back only while our card is there to ask instead.
  */
-export const offerScript = `window.addEventListener("beforeinstallprompt",function(e){window.nvOffer=e;if(!/(^|; )${APP_COOKIE.card}=rest/.test(document.cookie))e.preventDefault();window.dispatchEvent(new Event("${OFFER_EVENT}"))})`;
+export const offerScript = `window.addEventListener("beforeinstallprompt",function(e){window.nvOffer=e;if(!/(^|; )${APP_COOKIE.card}=(rest|added)/.test(document.cookie))e.preventDefault();window.dispatchEvent(new Event("${OFFER_EVENT}"))})`;
