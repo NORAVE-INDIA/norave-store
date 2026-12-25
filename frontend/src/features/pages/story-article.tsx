@@ -129,7 +129,7 @@ export function StoryArticle({ page, sections, journal, next, notify, draw }: Pr
                 <HeadingRise as="h1" text={title} immediate className="font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05] font-light text-balance text-ink" />
                 {lede ? <p className="font-luxe text-[1.4rem] leading-[1.4] text-pretty text-foreground italic">{lede}</p> : null}
               </header>
-              <Photo image={story.image} alt={story.alt} priority className="mt-8 lg:sticky lg:top-28 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start" />
+              <Photo image={story.image} alt={story.alt} priority className="mt-8 lg:sticky lg:top-28 v2:lg:top-40 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start" />
               {lead.length > 0 ? <div className="mt-10 grid content-start gap-10 lg:col-start-2 lg:row-start-2">{words(lead)}</div> : null}
             </div>
           )}
@@ -142,7 +142,7 @@ export function StoryArticle({ page, sections, journal, next, notify, draw }: Pr
           <div key={i} className="container-page pb-12 md:pb-20">
             {b.photo && b.texts.length > 0 ? (
               <div className={cn(FRAME, SPREAD)}>
-                <Photo {...b.photo} className="lg:sticky lg:top-28 lg:self-start" />
+                <Photo {...b.photo} className="lg:sticky lg:top-28 v2:lg:top-40 lg:self-start" />
                 <div className="mt-10 grid content-start gap-10 lg:mt-0">{words(b.texts)}</div>
               </div>
             ) : (
