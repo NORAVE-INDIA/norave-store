@@ -39,6 +39,6 @@ service = "norave-live"
 API_ORIGIN = "https://store-api-fp2jvpxita-as.a.run.app"
 WEB_ORIGIN = "https://store-web-fp2jvpxita-as.a.run.app"
 CANONICAL_HOST = "norave.in"
-# "on" shows the Opening soon page on every store page (src/closed.js), owner 20 Dec 2026 while the database is paused.
-# To open the store: set it to "" and run npx wrangler deploy --env production.
-CLOSED = "on"
+# "on" shows the Opening soon page on every store page (src/closed.js). Open since 26 Dec 2026.
+# To close the store: set it to "on" and run npx wrangler deploy --env production.
+CLOSED = ""
