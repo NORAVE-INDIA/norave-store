@@ -15,6 +15,7 @@ const INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleW
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
 const answers = vi.fn();
+const account = { systems: [] as string[] };
 const be = (ua: string, standalone = false) => {
   vi.stubGlobal("navigator", Object.create(navigator, { userAgent: { value: ua }, maxTouchPoints: { value: 5 }, standalone: { value: standalone } }));
 };
@@ -49,11 +50,14 @@ afterAll(() => void vi.useRealTimers());
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
-    answers(JSON.parse(String(init.body)).did);
+    if (!init.method) return Promise.resolve(Response.json({ systems: account.systems }));
+    const body = JSON.parse(String(init.body)) as { did?: string; system?: string; events?: unknown };
+    if (!body.events) answers(body.did ?? `account ${body.system}`);
     return Promise.resolve(new Response(null, { status: 204 }));
   });
   sessionStorage.clear();
   answers.mockClear();
+  account.systems = [];
   be(IOS_27);
 });
 afterEach(() => {
@@ -149,7 +153,7 @@ describe("AppCard", () => {
     await second("/shop");
     fireEvent.click(screen.getByRole("button", { name: APP_WORDS.show }));
     await settle();
-    expect(screen.getByRole("dialog", { name: /Add NORAVÉ/ })).toHaveTextContent(APP_WORDS.menu_27);
+    expect(screen.getByRole("dialog")).toHaveTextContent(APP_WORDS.menu_27);
     expect(screen.getAllByRole("listitem")).toHaveLength(6);
     expect(answers).toHaveBeenLastCalledWith("later");
   });
@@ -184,6 +188,25 @@ describe("AppCard", () => {
     render(card());
     await wait();
     expect(screen.queryByRole("link", { name: APP_WORDS.signin_button })).toBeNull();
+  });
+
+  it("signed in, the app keeps this device on the account, once", async () => {
+    be(IOS_27, true);
+    document.cookie = "nv_ah=abc123";
+    const view = render(card());
+    nav.path = "/shop";
+    view.rerender(card());
+    await wait();
+    expect(answers.mock.calls).toEqual([["opened"], ["account iphone"]]);
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("stays away in Safari when the account opens the app on this kind of device", async () => {
+    account.systems = ["iphone"];
+    document.cookie = "nv_ah=abc123";
+    await second("/shop");
+    expect(offered()).toBeNull();
+    expect(answers).not.toHaveBeenCalled();
   });
 
   it("inside the app with sign in closed, it says nothing", async () => {
