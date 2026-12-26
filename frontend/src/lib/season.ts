@@ -4,15 +4,29 @@
  * shopper's own clock. Anything missing or odd is the everyday store.
  */
 
+import type { SeasonWords } from "./season-words";
+
 export type SeasonLook = "christmas" | "new_year";
 /** When one look runs by its dates: from the first moment to the moment it is over. */
 export type SeasonRun = { look: SeasonLook; from: number; to: number };
 export type Season = {
   look: "off" | "dates" | SeasonLook;
   runs: SeasonRun[];
+  /** Quiet keeps fewer lights, and they stay still. */
+  strength: "full" | "quiet";
+  /** Whether the home page's opening becomes the lit window. */
+  home: boolean;
+  /** The piece in the window (a product's address), or empty for the house hat. */
+  ledge: string;
+  /** Open the dark store for a shopper who never chose a theme. */
+  evening: boolean;
+  words: Record<SeasonLook, SeasonWords>;
   /** The server's time when the site was read. A kept page may carry an old one, so SeasonMark checks near a change. */
   at: number;
 };
+
+/** Every look this season can show: the one on by hand, or each one its dates bring. */
+export const looksOf = (s: Season): SeasonLook[] => (s.look === "dates" ? s.runs.map((r) => r.look) : s.look === "off" ? [] : [s.look]);
 
 /** The look at a moment. */
 export function lookAt(s: Season, now: number): SeasonLook | "off" {
