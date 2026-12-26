@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CanvasTexture, Color, CustomBlending, CylinderGeometry, type Group, type InstancedMesh, type Material, type Mesh, Object3D, OneFactor, SrcAlphaFactor, ZeroFactor } from "three";
+import { CanvasTexture, Color, CustomBlending, CylinderGeometry, DstAlphaFactor, type Group, type InstancedMesh, type Material, type Mesh, Object3D, OneFactor, ZeroFactor } from "three";
 
 import type { SeasonLook } from "@/lib/season";
 import { useGlow } from "@/lib/season-look";
@@ -13,16 +13,16 @@ import { ornaments, sprayGeometry, sprays, sprayTexture, starGeometry } from "./
 import { leanAt, newGarland, stepGarland } from "./garland-physics";
 import { GARLAND, LIGHTS, seeded } from "./window-lights";
 
-/** A soft round glow, drawn once. */
+/** A soft round glow, drawn once: light on black, since it is only ever added to what is behind it. */
 function haloTexture(): CanvasTexture {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const ctx = c.getContext("2d");
   if (ctx) {
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.25, "rgba(255,255,255,0.45)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
+    g.addColorStop(0, "rgb(255,255,255)");
+    g.addColorStop(0.25, "rgb(115,115,115)");
+    g.addColorStop(1, "rgb(0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
   }
@@ -234,7 +234,7 @@ function Fir({ look, leaving, onGone, calm, dark, length, radius: R, pieces, at,
         o.updateMatrix();
         bulb.setMatrixAt(j, o.matrix);
         o.position.z += 0.3;
-        // By day the glow is small and faint and stays inside the fir: past it, it would bleach the paper.
+        // By day the glow is small and faint: the fir has daylight on it already.
         o.scale.setScalar(dark ? 4.4 : 2);
         o.updateMatrix();
         halo.setMatrixAt(j, o.matrix);
@@ -277,17 +277,17 @@ function Fir({ look, leaving, onGone, calm, dark, length, radius: R, pieces, at,
         <meshStandardMaterial color={paint.sleeve} roughness={0.9} metalness={0} />
       </mesh>
       <instancedMesh key={`f${firs}`} ref={needles} args={[made.spray, undefined, firs]} frustumCulled={false}>
-        {/* Cut out by the painted spray's own edge, and smoothed by the canvas's antialiasing. */}
-        <meshStandardMaterial map={made.needles} alphaTest={0.3} alphaToCoverage roughness={paint.gilt ? 0.42 : 0.72} metalness={paint.gilt} envMapIntensity={1.2} side={2} />
+        {/* Cut out by the painted spray's own edge, and smoothed by the canvas's antialiasing; premultiplied, or a soft edge is brighter than the page and speckles white on paper. */}
+        <meshStandardMaterial map={made.needles} alphaTest={0.2} alphaToCoverage premultipliedAlpha roughness={paint.gilt ? 0.42 : 0.72} metalness={paint.gilt} envMapIntensity={1.2} side={2} />
       </instancedMesh>
       <instancedMesh key={`b${lamps}`} ref={bulbs} args={[undefined, undefined, lamps]} frustumCulled={false}>
         <sphereGeometry args={[1, 10, 8]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-      {/* Light only added to what is behind it, never laid over it: it warms the fir and a dark page, and adds nothing to white paper. */}
+      {/* Light only added to what is behind it, never laid over it. By day it falls on the fir alone (what is already drawn), as it would bleach the paper past it. */}
       <instancedMesh key={`h${lamps}`} ref={halos} args={[undefined, undefined, lamps]} frustumCulled={false} renderOrder={2}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={made.halo} transparent depthWrite={false} toneMapped={false} blending={CustomBlending} blendSrc={SrcAlphaFactor} blendDst={OneFactor} blendSrcAlpha={ZeroFactor} blendDstAlpha={OneFactor} />
+        <meshBasicMaterial map={made.halo} transparent depthWrite={false} toneMapped={false} blending={CustomBlending} blendSrc={dark ? OneFactor : DstAlphaFactor} blendDst={OneFactor} blendSrcAlpha={ZeroFactor} blendDstAlpha={OneFactor} />
       </instancedMesh>
       <instancedMesh key={`o${made.balls.length}`} ref={balls} args={[undefined, undefined, made.balls.length]} frustumCulled={false}>
         <sphereGeometry args={[1, 20, 14]} />

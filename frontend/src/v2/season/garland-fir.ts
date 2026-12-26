@@ -76,9 +76,10 @@ export type Spray = { matrix: Matrix4; colour: Color; mid: Vector3; out: [number
 
 /**
  * The sprays of a garland `length` rod radii long with the rod through its middle: a full cover, all round the rod and
- * all along it, with no way through to the metal (owner, 26 Dec 2026: no spiral, one mesh of fir). They all lean the
- * same way along the rod and swirl a little round it, as the branches of a real garland do. Short dark ones fill the
- * inside, long light ones make the outside.
+ * all along it, with no way through to the metal (owner, 26 Dec 2026: no spiral, one mesh of fir). They lean both ways
+ * along the rod, more and more of them outwards towards its ends: a spray that points at whoever looks at the rail
+ * from its middle hides nothing, and the bare sleeve would show there. Short dark ones fill the inside, long light ones
+ * make the outside.
  */
 export function sprays(length: number, many: number, tints: readonly string[], next: () => number): Spray[] {
   const radial = new Vector3();
@@ -95,7 +96,8 @@ export function sprays(length: number, many: number, tints: readonly string[], n
     const lean = outer ? 0.55 + next() * 0.55 : 0.9 + next() * 0.5;
     radial.set(0, Math.sin(angle), Math.cos(angle));
     round.set(0, Math.cos(angle), -Math.sin(angle));
-    dir.set(Math.cos(lean), 0, 0).addScaledVector(radial, Math.sin(lean)).addScaledVector(round, (next() - 0.35) * 0.5).normalize();
+    const way = next() < 0.5 + (x / length) * 1.4 ? 1 : -1;
+    dir.set(way * Math.cos(lean), 0, 0).addScaledVector(radial, Math.sin(lean)).addScaledVector(round, (next() - 0.35) * 0.5).normalize();
     side.crossVectors(dir, radial).normalize();
     face.crossVectors(side, dir);
     const roll = (next() - 0.5) * 2.2;
