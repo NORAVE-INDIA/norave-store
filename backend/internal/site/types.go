@@ -122,6 +122,17 @@ type Season struct {
 	} `json:"words"`
 }
 
+// UnmarshalJSON reads an odd season as the everyday store, as Mission Control does: a look may never close the store.
+func (s *Season) UnmarshalJSON(raw []byte) error {
+	type plain Season
+	var p plain
+	if json.Unmarshal(raw, &p) != nil {
+		p = plain{Look: SeasonOff}
+	}
+	*s = Season(p)
+	return nil
+}
+
 // SeasonOff is the everyday store: also what a site published before the season existed gets.
 const SeasonOff = "off"
 

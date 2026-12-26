@@ -141,7 +141,7 @@ func TestPreviewServesThePublishedSiteWhenTheLinkNamesNoDraft(t *testing.T) {
 	rec := previewGet(previewRouter(q), "Preview "+sign("k1", keyOne, claims(0, 0, clock.Add(time.Minute), "")))
 	wantCode(t, rec, 200, "")
 	wantPrivateHeaders(t, rec)
-	if q.calls != 0 || !strings.Contains(rec.Body.String(), "Live line") {
+	if q.calls != 0 || !strings.Contains(rec.Body.String(), "Live line") || !strings.Contains(rec.Body.String(), `"published":true`) {
 		t.Errorf("draft reads %d, body %s", q.calls, rec.Body)
 	}
 }

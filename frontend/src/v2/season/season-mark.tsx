@@ -34,6 +34,7 @@ export function SeasonMark({ season }: { season: Season }) {
         if (!res.ok || typeof at !== "number") throw new Error("no time");
         if (!gone) settle(at);
       } catch {
+        clearTimeout(timer); // another check may have set it meanwhile
         if (!gone) timer = setTimeout(ask, MINUTE);
       }
     };

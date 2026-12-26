@@ -375,4 +375,9 @@ func TestDecodeSeason(t *testing.T) {
 	if err != nil || s.Season.Look != SeasonOff {
 		t.Errorf("missing season = %+v, err %v", s.Season, err)
 	}
+	// A value of the wrong kind costs the look, never the store.
+	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":"Kept"},"season":{"look":"christmas","evening":"on"}}`))
+	if err != nil || s.Season.Look != SeasonOff || s.Brand.Tagline != "Kept" {
+		t.Errorf("odd season = %+v, err %v", s, err)
+	}
 }

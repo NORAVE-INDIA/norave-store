@@ -52,7 +52,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
     );
   }
 
-  const { home, back } = result;
+  const { home, back, published } = result;
   // Mission Control's Season part opens the draft in either look, whatever its dates say.
   const forced = previewLook(look);
   const site = forced ? { ...result.site, season: { ...result.site.season, look: forced, runs: [] } } : result.site;
@@ -65,7 +65,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
   const v2 = localDesign(site.design) !== "current";
   return (
     <>
-      <PreviewBar back={back} />
+      <PreviewBar back={back} published={published} />
       {/* A draft preview is never counted as a visit. */}
       <SiteFrame site={site} counted={false} v2={v2}>
         {v2 ? <V2Home site={site} sections={sections} page="" /> : <SectionList sections={sections} page="" notify={site.notify} />}

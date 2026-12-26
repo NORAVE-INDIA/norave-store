@@ -102,10 +102,12 @@ type DraftReader interface {
 	GetPublishedSite(ctx context.Context) (dbq.ContentPublicSiteV1, error)
 }
 
+func (c previewClaims) published() bool { return c.Version == 0 && c.Revision == 0 }
+
 // previewPayload reads the draft a link names, or the published site for a link that names none (a season's look seen
 // while no draft waits).
 func previewPayload(ctx context.Context, q DraftReader, c previewClaims) ([]byte, error) {
-	if c.Version == 0 && c.Revision == 0 {
+	if c.published() {
 		row, err := q.GetPublishedSite(ctx)
 		return row.Payload, err
 	}
@@ -119,6 +121,8 @@ type PreviewAnswer struct {
 	Home  Home      `json:"home"`
 	Pages []Page    `json:"pages"`
 	Back  string    `json:"back"`
+	// Published is true for a link that names no draft: there is nothing to publish from it.
+	Published bool `json:"published"`
 }
 
 // PreviewRoutes registers GET /preview. It shows the draft to whoever holds a signed link in the Authorization
@@ -166,6 +170,6 @@ func PreviewRoutes(r chi.Router, keys internalcall.Keys, q DraftReader, mediaBas
 		}
 		s.Preview = true
 		d := Decode(s.Pages, mediaBase)
-		httpapi.JSON(w, http.StatusOK, PreviewAnswer{Site: s, Home: d.Home, Pages: d.List, Back: httpsBack(claims.Back)})
+		httpapi.JSON(w, http.StatusOK, PreviewAnswer{Site: s, Home: d.Home, Pages: d.List, Back: httpsBack(claims.Back), Published: claims.published()})
 	})
 }

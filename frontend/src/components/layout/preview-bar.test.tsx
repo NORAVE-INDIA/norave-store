@@ -15,6 +15,12 @@ describe("PreviewBar", () => {
     expect(screen.getByRole("link", { name: "Back to editor" }).getAttribute("href")).toBe("https://mc.example.com/pages/p_1");
   });
 
+  it("offers no Publish when it shows the published site", () => {
+    render(<PreviewBar back="https://mc.example.com/site" published />);
+    expect(screen.queryByRole("link", { name: "Publish" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Back to editor" })).toBeTruthy();
+  });
+
   it("keeps an existing query and replaces an old publish flag", () => {
     expect(editorLinks("https://mc.example.com/pages?tab=a&publish=0")?.publish).toBe("https://mc.example.com/pages?tab=a&publish=1");
   });
