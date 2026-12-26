@@ -7,11 +7,12 @@ import { Magnetic } from "@/components/shared/magnetic";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 
 import { PieceNote } from "../products/piece-note";
 import { stockToShow } from "../products/stock-label";
 
-export const FEATURED_SIZES = "(min-width: 1024px) 55vw, 100vw";
+export const FEATURED_SIZES = `(min-width: 1024px) 55vw, ${FULL_WIDTH}`;
 /** The button's words when Mission Control sets none. */
 export const FEATURED_BUTTON = "View the piece";
 

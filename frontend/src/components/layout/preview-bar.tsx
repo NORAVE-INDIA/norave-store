@@ -21,20 +21,22 @@ const LINK = `${WORDS} inline-flex min-h-11 items-center gap-1.5 px-3 underline-
 
 /**
  * The strip above a draft preview. It says plainly that the page is not public, and sends the owner back to the
- * editor, or straight to Publish there. Without a usable back address it only says the words.
+ * editor, or straight to Publish there when there is a draft. Without a usable back address it only says the words.
  */
-export function PreviewBar({ back }: { back?: string | null }) {
+export function PreviewBar({ back, published = false }: { back?: string | null; published?: boolean }) {
   const links = editorLinks(back);
   return (
     <div role="region" aria-label="Preview" className="bg-badge text-background">
       <div className="container-page flex min-h-11 flex-wrap items-center justify-center gap-x-4 py-1 text-center">
-        <p className={WORDS}>Preview of your draft. Not public.</p>
+        <p className={WORDS}>Preview. Only you see this page.</p>
         {links ? (
           <nav aria-label="Preview actions" className="flex items-center">
-            <a href={links.publish} rel="noreferrer" className={LINK}>
-              <ButtonIcon label="Publish" />
-              Publish
-            </a>
+            {published ? null : (
+              <a href={links.publish} rel="noreferrer" className={LINK}>
+                <ButtonIcon label="Publish" />
+                Publish
+              </a>
+            )}
             <a href={links.back} rel="noreferrer" className={LINK}>
               <ButtonIcon label="Back to editor" />
               Back to editor

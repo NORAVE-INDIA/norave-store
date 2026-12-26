@@ -58,7 +58,9 @@ export function ProductImage({ image, sizes, priority, eager, className, second,
       fetchPriority={priority || eager ? "high" : undefined}
       className={className}
       data-second={second || undefined}
-      // The file comes from Mission Control, so no class can hold it; the photo covers it once its own file is in.
+      // The file comes from Mission Control, so no class can hold it. It goes once the photo's own file is in, so it
+      // never shows round the edge of a see through photo.
+      onLoad={ready ? (e) => (e.currentTarget.style.backgroundImage = "") : undefined}
       style={ready ? { backgroundImage: `url("${ready}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     />
   );

@@ -26,7 +26,7 @@ import (
 //
 //	v1.<keyId>.<base64url(json)>.<base64url(hmac)>
 //
-// The json is {"p":"site-preview","v":<draft version>,"r":<draft revision>,"e":<expiry unix seconds>,"b":<back
+// The json is {"p":"site-preview","v":<draft version>,"r":<draft revision, or 0 and 0 for the published site>,"e":<expiry unix seconds>,"b":<back
 // address>}. The hmac is HMAC-SHA256, with the key listed under keyId in INTERNAL_HMAC_KEYS, over
 // "NORAVE-PREVIEW-V1\n" + keyId + "\n" + the third segment exactly as received.
 const (
@@ -99,6 +99,19 @@ func httpsBack(s string) string {
 // DraftReader is what the preview reads. *dbq.Queries satisfies it. A missing row is pgx.ErrNoRows.
 type DraftReader interface {
 	GetSiteDraft(ctx context.Context, arg dbq.GetSiteDraftParams) ([]byte, error)
+	GetPublishedSite(ctx context.Context) (dbq.ContentPublicSiteV1, error)
+}
+
+func (c previewClaims) published() bool { return c.Version == 0 && c.Revision == 0 }
+
+// previewPayload reads the draft a link names, or the published site for a link that names none (a season's look seen
+// while no draft waits).
+func previewPayload(ctx context.Context, q DraftReader, c previewClaims) ([]byte, error) {
+	if c.published() {
+		row, err := q.GetPublishedSite(ctx)
+		return row.Payload, err
+	}
+	return q.GetSiteDraft(ctx, dbq.GetSiteDraftParams{Version: c.Version, Revision: c.Revision})
 }
 
 // PreviewAnswer is the payload of GET /v1/preview: the draft site, its home sections and its pages, plus the
@@ -108,6 +121,8 @@ type PreviewAnswer struct {
 	Home  Home      `json:"home"`
 	Pages []Page    `json:"pages"`
 	Back  string    `json:"back"`
+	// Published is true for a link that names no draft: there is nothing to publish from it.
+	Published bool `json:"published"`
 }
 
 // PreviewRoutes registers GET /preview. It shows the draft to whoever holds a signed link in the Authorization
@@ -138,7 +153,7 @@ func PreviewRoutes(r chi.Router, keys internalcall.Keys, q DraftReader, mediaBas
 			httpapi.Error(w, r, http.StatusServiceUnavailable, "PREVIEW_NOT_SET_UP", "Previews are not set up here.", nil)
 			return
 		}
-		payload, err := q.GetSiteDraft(r.Context(), dbq.GetSiteDraftParams{Version: claims.Version, Revision: claims.Revision})
+		payload, err := previewPayload(r.Context(), q, claims)
 		if errors.Is(err, pgx.ErrNoRows) {
 			slog.InfoContext(r.Context(), "Preview link points at a draft that has changed", "version", claims.Version, "revision", claims.Revision)
 			httpapi.Error(w, r, http.StatusGone, "PREVIEW_EXPIRED", "This preview has ended.", nil)
@@ -155,6 +170,6 @@ func PreviewRoutes(r chi.Router, keys internalcall.Keys, q DraftReader, mediaBas
 		}
 		s.Preview = true
 		d := Decode(s.Pages, mediaBase)
-		httpapi.JSON(w, http.StatusOK, PreviewAnswer{Site: s, Home: d.Home, Pages: d.List, Back: httpsBack(claims.Back)})
+		httpapi.JSON(w, http.StatusOK, PreviewAnswer{Site: s, Home: d.Home, Pages: d.List, Back: httpsBack(claims.Back), Published: claims.published()})
 	})
 }

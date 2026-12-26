@@ -8,16 +8,38 @@ import {
   Playfair_Display,
   Source_Sans_3,
 } from "next/font/google";
+import localFont from "next/font/local";
 
 // The fonts the store bundles (S6f). Mission Control picks a heading font and a body font from this set by key
 // (Mission Control backend internal/site/fonts.go keeps the same keys). Every font here has the rupee sign. The
 // house fonts load first; the others are bundled too but only downloaded when a shopper's page uses them.
 // To add a font, add its loader and its line here and in Mission Control's two lists.
 
+// The rupee sign lives in the extended sets, 125 KB on every page for one sign. So the house fonts' own sign, cut into a
+// file of its own (fonts-rupee/LICENCE.txt), stands first in the house stacks (styles/tokens.css), and the extended
+// sets download only for a page that really draws one of their other letters.
+const gelasioRupee = localFont({
+  src: [
+    { path: "./fonts-rupee/gelasio.woff2", weight: "400 700", style: "normal" },
+    { path: "./fonts-rupee/gelasio-italic.woff2", weight: "400 700", style: "italic" },
+  ],
+  variable: "--font-gelasio-rupee",
+  display: "swap",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+20B9" }],
+});
+const interRupee = localFont({
+  src: "./fonts-rupee/inter.woff2",
+  variable: "--font-inter-rupee",
+  weight: "100 900",
+  display: "swap",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+20B9" }],
+});
 // Gelasio and Cormorant are variable fonts: no weights listed, so each style is one file whatever weight a page draws.
 const gelasio = Gelasio({
   variable: "--font-gelasio",
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   style: ["normal"],
   display: "swap",
 });
@@ -32,7 +54,7 @@ const gelasioItalic = Gelasio({
 });
 const inter = Inter({
   variable: "--font-inter",
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   display: "swap",
 });
 // Headlines only: plain Latin letters (the accented capitals are in it), so its extended set is never preloaded.
@@ -77,6 +99,8 @@ const sourceSans = Source_Sans_3({
 
 /** Every font's CSS variable, set once on <html>. */
 export const fontVariables = [
+  gelasioRupee,
+  interRupee,
   gelasio,
   gelasioItalic,
   inter,
@@ -156,7 +180,8 @@ export function fontCSS(fonts: {
   const h = picked(HEADING, fonts.heading);
   const b = picked(BODY, fonts.body);
   if (h) {
-    const stack = `var(${h.cssVar}), ${SERIF}`;
+    const rupee = h.font === gelasio ? "var(--font-gelasio-rupee), " : "";
+    const stack = `${rupee}var(${h.cssVar}), ${SERIF}`;
     rules.push(`--font-display:${stack}`, `--font-headline:${stack}`);
   }
   if (b) rules.push(`--font-body:var(${b.cssVar}), ${SANS}`);

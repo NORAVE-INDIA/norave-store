@@ -77,6 +77,9 @@ func Decode(payload []byte) (Site, error) {
 	if s.Theme.Accent != AccentInk {
 		s.Theme.Accent = AccentRed
 	}
+	if s.Season.Look == "" {
+		s.Season.Look = SeasonOff
+	}
 	if s.Footer.Columns == nil {
 		s.Footer.Columns = []FooterColumn{}
 	}

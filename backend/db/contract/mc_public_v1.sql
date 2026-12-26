@@ -95,6 +95,14 @@ CREATE TABLE catalog_public.product_audience_v1 (
   made_for text
 );
 
+CREATE TABLE catalog_public.product_cutouts_v1 (
+  product_id uuid,
+  variants jsonb,
+  width integer,
+  height integer,
+  subject_box integer[]
+);
+
 CREATE TABLE catalog_public.product_fit_v1 (
   id uuid,
   fit_note text,
