@@ -4,6 +4,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { HatHero } from "@/components/brand/hat-hero";
+import { track } from "@/lib/analytics/track";
 import { lookAt, type Season, type SeasonLook } from "@/lib/season";
 import { useFestiveLights } from "@/lib/season-lights";
 import { lookSince, useSeasonLook } from "@/lib/season-look";
@@ -297,6 +298,10 @@ function Moving({ look, theme, phone, hat, turn, year, onTurned, onWords, onCove
       waits.current = false;
       tell.current.onWords();
     };
+    // Counted for the season's result in Mission Control (W6): the moment itself, not a later visitor's short wave.
+    const over = (early: boolean) => {
+      if (arrives === "midnight") track("midnight", { step: early ? "skipped" : "seen" });
+    };
     // The short turn plays once for each device and year.
     const arrives = tell.current.turn === "wave" && sawTurn(tell.current.year ?? "") ? null : tell.current.turn;
     import("./window-scene")
@@ -304,7 +309,7 @@ function Moving({ look, theme, phone, hat, turn, year, onTurned, onWords, onCove
         if (gone || !host.current) return null;
         turns.current = arrives;
         waits.current = arrives === "midnight";
-        return createWindow(host.current, { look, theme, phone, quiet: false, hat, turn: arrives, onRise: words, onReady: () => !gone && setReady(true), onGiveUp: stop });
+        return createWindow(host.current, { look, theme, phone, quiet: false, hat, turn: arrives, onRise: words, onEnd: over, onReady: () => !gone && setReady(true), onGiveUp: stop });
       })
       .then((made) => {
         if (gone) made?.dispose();

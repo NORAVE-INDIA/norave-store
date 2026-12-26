@@ -55,6 +55,8 @@ type Options = WindowLook & {
   turn?: Turn | null;
   /** The new lights begin to come up: the opening's words change with them. */
   onRise?: () => void;
+  /** The turn is over. Early when the shopper hurried it before the new lights began to come up (W6). */
+  onEnd?: (early: boolean) => void;
   /** The scene has drawn itself and can be shown. */
   onReady?: () => void;
   /** This device cannot keep up, or lost the drawing: show the still picture again. */
@@ -285,7 +287,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   };
 
   // The turn (W5). Without one the window is its own look from the first frame.
-  const turning = { on: turn !== null, at: 0, rush: false, risen: false };
+  const turning = { on: turn !== null, at: 0, rush: false, risen: false, early: false };
   const moon = (look: SeasonLook) => (night ? LIGHTS[look].moon : 0.9);
   const stand = ({ old: left, slip, fresh, wave }: TurnState) => {
     for (const l of lights) {
@@ -306,7 +308,10 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     ribbon.material.opacity = 1 - smooth(clamp01((slip - 0.55) / 0.45));
     ribbon.visible = slip < 1;
   };
-  const hurry = () => void (turning.rush = true);
+  const hurry = () => {
+    if (!turning.risen) turning.early = true;
+    turning.rush = true;
+  };
   const settled = () => HURRY.forEach((e) => window.removeEventListener(e, hurry));
   stand(turnAt(turn, 0));
 
@@ -326,6 +331,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
         turning.on = false;
         settled();
         for (const l of old) l.mesh.visible = false;
+        o.onEnd?.(turning.early);
       }
     }
     const live = smooth(clamp01(time / 2.5));

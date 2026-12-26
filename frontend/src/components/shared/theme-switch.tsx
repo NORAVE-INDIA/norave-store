@@ -9,6 +9,7 @@ import { ExpandingPopup } from "@/components/shared/dropdown/expanding-popup";
 import { dropdownSurface } from "@/components/shared/dropdown/surface";
 import { GlowRocker, prewarmRocker } from "@/components/shared/glow-rocker/glow-rocker";
 import { SwitchRow } from "@/components/shared/switch-row";
+import { track } from "@/lib/analytics/track";
 import { duration, ease } from "@/lib/motion";
 import { setFestiveLights, useFestiveLights } from "@/lib/season-lights";
 import { useSeasonLook } from "@/lib/season-look";
@@ -226,7 +227,10 @@ function ThemePanel({ onClose }: { onClose: () => void }) {
           icon={Sparkles}
           label="Festive lights"
           on={lights}
-          onChange={setFestiveLights}
+          onChange={(on) => {
+            setFestiveLights(on);
+            track("lights", { on });
+          }}
           className="w-full border-t border-border px-3 text-sm focus-visible:-outline-offset-2"
         />
       ) : null}

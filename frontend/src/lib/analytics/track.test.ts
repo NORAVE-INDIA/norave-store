@@ -36,6 +36,13 @@ describe("track", () => {
     expect(sent[0].events[0].path).toBe("/products/ranch-belt");
     expect(sent[0].events[1].props).toEqual({ slug: "ranch-belt", size: "M" });
   });
+  it("counts nothing in the private preview of a draft", () => {
+    window.history.replaceState(null, "", "/preview?look=new_year");
+    track("lights", { on: false });
+    flush();
+    expect(sent).toHaveLength(0);
+    window.history.replaceState(null, "", "/");
+  });
   it("names a page already left when asked", () => {
     track("page_leave", { ms: 1200, depth: 50 }, "/collections/hats");
     flush();
