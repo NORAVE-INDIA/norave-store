@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seasonSchema } from "@/lib/api/season";
@@ -16,9 +16,11 @@ vi.mock("motion/react", async (real) => ({ ...(await real<object>()), useReduced
 vi.mock("./window-scene", () => ({ createWindow: scene.create }));
 
 const season = (over: object = {}) => seasonSchema.parse({ look: "christmas", ...over });
-const open = (s = season()) =>
+const image = { alt: "", width: 640, height: 400, sources: [{ width: 640, src: "https://media.example.test/belt.webp" }] };
+const belt = { slug: "black-belt", name: "Black Belt", image, shift_x: 2, shift_y: 8 };
+const open = (s = season(), piece?: typeof belt) =>
   render(
-    <SeasonWindow season={s}>
+    <SeasonWindow season={s} piece={piece}>
       <SeasonHat season={s} />
     </SeasonWindow>,
   );
@@ -77,6 +79,25 @@ describe("the season's window (W3)", () => {
     open();
     await waitFor(() => expect(sessionStorage.getItem("norave-window-still")).toBe("1"));
     expect(picture()).toBeInTheDocument();
+  });
+
+  it("stands the picked piece on the ledge as a link to its page, over a window without the hat", async () => {
+    open(season(), belt);
+    expect(screen.getByRole("link", { name: "Black Belt" })).toHaveAttribute("href", "/products/black-belt");
+    expect(document.querySelector('[class*="christmas-light-ledge-phone"]')).toBeInTheDocument();
+    expect(picture()).toBeNull();
+    await waitFor(() => expect(scene.create.mock.calls[0]?.[1]).toMatchObject({ hat: false }));
+    act(() => setFestiveLights(false));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Black Belt" })).toBeNull());
+    expect(screen.getByTestId("hat")).toBeInTheDocument();
+  });
+
+  it("brings the house hat back when the piece's photo will not load", async () => {
+    open(season(), belt);
+    fireEvent.error(document.querySelector("a img") as Element);
+    expect(picture()).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
+    await waitFor(() => expect(scene.create.mock.calls.at(-1)?.[1]).toMatchObject({ hat: true }));
   });
 
   it("gives the everyday hat back to a shopper who switches the lights off, and when the season ends", async () => {

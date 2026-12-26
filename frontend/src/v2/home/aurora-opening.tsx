@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { PILL } from "../look";
 import { SeasonSwitch } from "../season/season-switch";
+import type { LedgePiece } from "../season/ledge-piece";
 import { SeasonHat, SeasonWindow } from "../season/window";
 import { AURORA_GRID, AURORA_WITH_HAT, HAT_BOX } from "./opening-skeleton";
 
@@ -64,16 +65,19 @@ export function OpeningWords({ season, wrap, ...words }: Words & { season: Seaso
   return <SeasonSwitch season={season} className={wrap} words={{ off: <AuroraWords {...words} />, ...Object.fromEntries(own) }} />;
 }
 
+/** Whether the opening becomes the lit window: it shows the hat, a look can run, and Mission Control lights the home page. */
+export const hasWindow = (section: SectionOf<"hero">, season: Season) => section.hat && season.home && looksOf(season).length > 0;
+
 /**
  * The home page's hero in the Aurora look: the words, and when the section asks for it the house hat on their right,
  * standing free on the sky as in today's store (owner, 8 Dec 2026). On a phone the hat comes first, above the words.
  * Without the hat the words stand centred, as design 18 sets them. No arrow down to the rail (owner, 10 Dec 2026).
  * The hat draws wider than its box, so the section clips it sideways, as today's store does. In season the hat stands in
- * a lit window behind the whole opening (W3), unless Mission Control keeps the window off the home page.
+ * a lit window behind the whole opening (W3), or the piece picked for its ledge does.
  */
-export function AuroraOpening({ section, season }: { section: SectionOf<"hero">; season: Season }) {
+export function AuroraOpening({ section, season, piece }: { section: SectionOf<"hero">; season: Season; piece?: LedgePiece | null }) {
   const { headline, body, cta, hat } = section;
-  const lit = hat && season.home && looksOf(season).length > 0;
+  const lit = hasWindow(section, season);
   const opening = (
     <section className={cn(AURORA_GRID, hat && AURORA_WITH_HAT)}>
       <OpeningWords
@@ -87,5 +91,5 @@ export function AuroraOpening({ section, season }: { section: SectionOf<"hero">;
       {lit ? <SeasonHat season={season} /> : hat ? <HatHero className={HAT_BOX} /> : null}
     </section>
   );
-  return lit ? <SeasonWindow season={season}>{opening}</SeasonWindow> : opening;
+  return lit ? <SeasonWindow season={season} piece={piece}>{opening}</SeasonWindow> : opening;
 }

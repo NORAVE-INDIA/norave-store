@@ -103,3 +103,11 @@ WHERE p.slug = sqlc.arg(slug)::text;
 -- name: GetSearchBot :one
 -- Mission Control's Shop search bot: the words that teach the search how shoppers speak, and its chosen model.
 SELECT prompt, enabled, model FROM content_public.search_bot_v1 LIMIT 1;
+
+-- name: GetProductCutout :one
+-- A live product's see-through picture, for the season's window on the home page (W3), as long as a size of it shows.
+SELECT p.name, c.variants, c.width, c.height, c.subject_box
+FROM catalog_public.product_cutouts_v1 c
+JOIN catalog_public.products_v1 p ON p.id = c.product_id
+WHERE p.slug = sqlc.arg(slug)::text
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id);

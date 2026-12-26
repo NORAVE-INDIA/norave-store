@@ -168,6 +168,21 @@ export async function productsBySlugs(slugs: string[], headers?: Record<string, 
   return (await apiGet(`/v1/products?slugs=${asked.join(",")}`, productListSchema, headers)).products;
 }
 
+const cutoutSchema = z.object({
+  name: z.string(),
+  image: imageSchema,
+  /** How far the picture moves, in percent of its size, so the piece in it is centred and stands on its lowest point. */
+  shift_x: z.number(),
+  shift_y: z.number(),
+});
+export type ProductCutout = z.infer<typeof cutoutSchema>;
+
+/** A product's see-through picture for the season's window (W3), or null when it has none or is not on the store. */
+export async function getProductCutout(slug: string): Promise<ProductCutout | null> {
+  if (!SLUG.test(slug)) return null;
+  return (await apiGet(`/v1/products/${slug}/cutout`, z.object({ cutout: cutoutSchema.nullable() }))).cutout;
+}
+
 /** One live product, or null when it does not exist. Throws ApiError on other failures. */
 export async function getProduct(slug: string): Promise<Product | null> {
   if (!SLUG.test(slug)) return null;

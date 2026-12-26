@@ -13,11 +13,12 @@ import { V2Home } from "./v2-home";
 // The hat is a 3D scene and the rest of the page is drawn by the section list; neither is what these tests read.
 vi.mock("@/components/brand/hat-hero", () => ({ HatHero: () => <div data-testid="hat" /> }));
 vi.mock("../season/window", () => ({
-  SeasonWindow: ({ children }: { children: React.ReactNode }) => <div data-testid="window">{children}</div>,
+  SeasonWindow: ({ piece, children }: { piece?: { slug: string } | null; children: React.ReactNode }) => <div data-testid="window" data-piece={piece?.slug}>{children}</div>,
   SeasonHat: () => <div data-testid="season-hat" />,
 }));
 vi.mock("@/components/sections/section-list", () => ({ SectionList: () => <div data-testid="sections" />, featuredCards: async () => new Map() }));
-vi.mock("@/lib/api/products-load", () => ({ loadProducts: async () => [] }));
+const cutout = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/products-load", () => ({ loadProducts: async () => [], loadCutout: cutout }));
 
 describe("the opening's headline", () => {
   it("sets its last word in italic, unless Mission Control already set its own italic", () => {
@@ -72,6 +73,19 @@ describe("the home page's opening", () => {
     expect(screen.getByRole("link", { name: "See the first piece" })).toHaveAttribute("href", "/collections/hats");
     expect(screen.queryByTestId("window")).toBeNull();
     expect(screen.getByTestId("hat")).toBeInTheDocument();
+  });
+
+  it("stands the piece picked in Mission Control in the window, and the house hat when it has no see-through photo", async () => {
+    cutout.mockResolvedValueOnce({ name: "Black Belt", image: {} }).mockResolvedValueOnce(null);
+    const { unmount } = render(await V2Home({ site: site({ look: "christmas", ledge: "black-belt" }), sections: [hero(true)], page: "" }));
+    expect(cutout).toHaveBeenCalledWith("black-belt");
+    expect(screen.getByTestId("window")).toHaveAttribute("data-piece", "black-belt");
+    unmount();
+    render(await V2Home({ site: site({ look: "christmas", ledge: "black-belt" }), sections: [hero(true)], page: "" }));
+    expect(screen.getByTestId("window")).not.toHaveAttribute("data-piece");
+    // the everyday store never asks for it
+    await V2Home({ site: site({ look: "off", ledge: "black-belt" }), sections: [hero(true)], page: "" });
+    expect(cutout).toHaveBeenCalledTimes(2);
   });
 
   it("gives a hero without the hat the season's words and no window", async () => {
