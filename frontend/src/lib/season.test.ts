@@ -22,13 +22,13 @@ describe("the season (W2)", () => {
 
   it("never lets one odd field turn a season off, or empty words reach a shopper (W3)", () => {
     const s = seasonSchema.parse({ look: "christmas", strength: "loud", where: { home: "no" }, ledge: 4, evening: "yes", words: { christmas: { headline: "  ", line: "Come in.", button: 7 }, new_year: null } });
-    expect(s).toMatchObject({ look: "christmas", strength: "full", home: true, ledge: "", evening: false });
+    expect(s).toMatchObject({ look: "christmas", strength: "full", where: { home: true, rail: true, product: true, buttons: true, header: true }, ledge: "", evening: false });
     expect(s.words).toEqual({ christmas: { ...CHRISTMAS_WORDS, line: "Come in." }, new_year: NEW_YEAR_WORDS });
     expect(seasonSchema.parse([])).toMatchObject({ look: "off", evening: false, words: { christmas: CHRISTMAS_WORDS, new_year: NEW_YEAR_WORDS } });
   });
 
   it("keeps what Mission Control set", () => {
-    expect(seasonSchema.parse({ look: "new_year", strength: "quiet", where: { home: false }, ledge: "black-croc-leather-belt", evening: true })).toMatchObject({ strength: "quiet", home: false, ledge: "black-croc-leather-belt", evening: true });
+    expect(seasonSchema.parse({ look: "new_year", strength: "quiet", where: { home: false, buttons: false, rail: "yes" }, ledge: "black-croc-leather-belt", evening: true })).toMatchObject({ strength: "quiet", where: { home: false, rail: true, product: true, buttons: false, header: true }, ledge: "black-croc-leather-belt", evening: true });
   });
 
   it("lists the looks it can show, so only their words are sent", () => {

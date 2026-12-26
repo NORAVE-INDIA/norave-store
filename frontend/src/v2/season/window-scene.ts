@@ -78,10 +78,10 @@ const PAINT = {
 } as const;
 
 /** Where the hat stands and the camera looks from. The height is what frames it, so every width shows the same. */
-type Place = { eye: [number, number, number]; aim: number; x: number; y: number; scale: number; turn: number; glow: [number, number]; shape: number };
+type Place = { eye: [number, number, number]; aim: number; x: number; y: number; scale: number; turn: number; glow: [number, number]; shape: number; /** how far down the picture the lights come, from 1 at its top to -1: on a phone the words stand under the hat */ floor: number };
 const PLACE: Record<"phone" | "computer", Place> = {
-  phone: { eye: [0, 1.7, 6.6], aim: -0.35, x: 0, y: 0.02, scale: 0.92, turn: 0.1, glow: [0.5, 0.6], shape: 390 / 700 },
-  computer: { eye: [0, 1.55, 5.6], aim: 0.12, x: 1.12, y: -0.34, scale: 0.98, turn: 0, glow: [0.72, 0.4], shape: 1.6 },
+  phone: { eye: [0, 1.7, 6.6], aim: -0.35, x: 0, y: 0.02, scale: 0.92, turn: 0.1, glow: [0.5, 0.6], shape: 390 / 700, floor: -0.42 },
+  computer: { eye: [0, 1.55, 5.6], aim: 0.12, x: 1.12, y: -0.34, scale: 0.98, turn: 0, glow: [0.72, 0.4], shape: 1.6, floor: -1.9 },
 };
 
 /** Frames drawn out of sight before the scene is shown, so its slow first ones are never seen. */
@@ -95,8 +95,11 @@ const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 /** A colour exactly as it is written, for the paints below that hand their numbers straight to the screen. */
 const asWritten = (hex: string) => new Color(hex).convertLinearToSRGB();
 
-/** Every light in one draw call, each a real lens disc: flat inside, a slightly brighter rim, a soft edge. */
-function lightsMesh(lights: Light[]) {
+/**
+ * Every light in one draw call, each a real lens disc: flat inside, a slightly brighter rim, a soft edge. They come
+ * down the picture and sway, arriving above it and gone below it, so none is ever seen to jump.
+ */
+function lightsMesh(lights: Light[], floor: number) {
   const shape = new InstancedBufferGeometry();
   shape.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   shape.setIndex([0, 1, 2, 0, 2, 3]);
@@ -105,24 +108,31 @@ function lightsMesh(lights: Light[]) {
   shape.setAttribute("at", new InstancedBufferAttribute(new Float32Array(lights.flatMap((l) => l.at)), 3));
   shape.setAttribute("tint", new InstancedBufferAttribute(new Float32Array(colours), 3));
   shape.setAttribute("info", new InstancedBufferAttribute(new Float32Array(lights.flatMap((l) => [l.size, l.strength, l.soft, l.beat])), 4));
+  shape.setAttribute("fall", new InstancedBufferAttribute(new Float32Array(lights.map((l) => l.fall)), 1));
   shape.instanceCount = lights.length;
   const paint = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, drift: { value: 0 }, floor: { value: floor } },
     vertexShader: /* glsl */ `
-      attribute vec3 at; attribute vec3 tint; attribute vec4 info;
+      attribute vec3 at; attribute vec3 tint; attribute vec4 info; attribute float fall;
       varying vec2 spot; varying vec3 light; varying float soft;
-      uniform float time;
+      uniform float time; uniform float drift; uniform float floor;
       void main() {
         spot = position.xy;
-        float breath = 0.82 + 0.18 * sin(time * (0.5 + fract(info.w) * 0.9) + info.w * 7.0);
-        light = tint * info.y * breath;
+        float breath = 0.8 + 0.2 * sin(time * (0.5 + fract(info.w) * 0.9) + info.w * 7.0);
+        // From above the picture to below it, then round again; faint at both ends.
+        float down = fract(at.y + time * fall);
+        float y = 1.45 - down * 2.9;
+        light = tint * info.y * breath * smoothstep(1.45, 1.0, abs(y)) * smoothstep(floor, floor + 0.4, y);
         soft = info.z;
-        vec4 p = modelViewMatrix * vec4(at, 1.0);
+        vec3 here = vec3(at.x + sin(time * 0.21 + info.w) * 0.22 + drift * (0.3 + fall * 9.0), 0.0, at.z);
+        vec4 p = modelViewMatrix * vec4(here, 1.0);
+        vec4 middle = projectionMatrix * p;
         p.xy += position.xy * info.x;
         gl_Position = projectionMatrix * p;
+        gl_Position.y += y * middle.w - middle.y;
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 spot; varying vec3 light; varying float soft;
@@ -134,8 +144,7 @@ function lightsMesh(lights: Light[]) {
   });
   const mesh = new Mesh(shape, paint);
   mesh.frustumCulled = false;
-  mesh.renderOrder = -5;
-  return { mesh, time: paint.uniforms.time };
+  return { mesh, time: paint.uniforms.time, drift: paint.uniforms.drift };
 }
 
 /**
@@ -279,9 +288,11 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   camera.lookAt(0, place.aim, 0);
 
   const sky = skyMesh(o.look, o.theme, place);
-  const lights = night ? lightsMesh(lightsFor(o.look, o.phone, o.quiet)) : null;
-  for (const m of [sky.mesh, lights?.mesh]) {
-    if (!m) continue;
+  // The far lights are drawn before the ledge, which then lies over them; the near ones after everything, by the lens.
+  const all = night ? lightsFor(o.look, o.phone, o.quiet) : [];
+  const lights = [all.filter((l) => l.at[2] < 0), all.filter((l) => l.at[2] >= 0)].filter((some) => some.length > 0).map((some) => lightsMesh(some, place.floor));
+  lights.forEach((l, i) => (l.mesh.renderOrder = i === 0 ? -7 : 5));
+  for (const m of [sky.mesh, ...lights.map((l) => l.mesh)]) {
     spent.push(m.geometry, m.material);
     scene.add(m);
   }
@@ -365,11 +376,15 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     hat.rotation.set(-0.02 + lean.y * 0.05 * live, place.turn + (Math.sin(time * 0.25) * 0.12 + lean.x * 0.12) * live, 0);
     lamp.position.x = place.x + 0.9 + lean.x * 0.9 * live;
     sky.time.value = time;
-    if (lights) lights.time.value = time;
     air.push *= Math.exp(-step * 1.6);
     air.drift += air.push * 0.9 * step;
     air.time += (live + Math.abs(air.push) * 2.5) * step;
     leaf.move(air.time, air.drift);
+    // The same air carries the lights.
+    for (const l of lights) {
+      l.time.value = air.time;
+      l.drift.value = air.drift;
+    }
     renderer.render(scene, camera);
   };
 

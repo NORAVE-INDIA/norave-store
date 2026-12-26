@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lightsFor, qualityWatch } from "./window-lights";
+import { across, lightsFor, qualityWatch } from "./window-lights";
 
 describe("the season's lights (W3)", () => {
   it("hangs the same lights every time, so the 3D takes over from its picture without a jump", () => {
@@ -12,6 +12,13 @@ describe("the season's lights (W3)", () => {
     const quiet = lightsFor("christmas", false, true);
     expect(quiet).toHaveLength(Math.ceil(all.length / 2));
     expect(quiet[1]).toEqual(all[2]);
+  });
+
+  it("lets every light come down, none of them over the words on a computer", () => {
+    for (const look of ["christmas", "new_year"] as const) {
+      expect(lightsFor(look, false, false).every((l) => l.fall > 0 && across(l, 5.6) > 0)).toBe(true);
+      expect(lightsFor(look, true, false).some((l) => across(l, 6.6) < 0)).toBe(true);
+    }
   });
 });
 

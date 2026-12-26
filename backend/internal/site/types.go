@@ -148,11 +148,14 @@ type SeasonMidnight struct {
 	Product string `json:"product"`
 }
 
-// SeasonWords is one look's words on the opening.
+// SeasonWords is one look's words: three on the opening, the closing line at the foot of the pages, and the greetings
+// on the ribbon across the top corner (with / between them). An empty one is the store's own.
 type SeasonWords struct {
 	Headline string `json:"headline"`
 	Line     string `json:"line"`
 	Button   string `json:"button"`
+	Closing  string `json:"closing"`
+	Ribbon   string `json:"ribbon"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines

@@ -66,7 +66,7 @@ export function OpeningWords({ season, wrap, ...words }: Words & { season: Seaso
 }
 
 /** Whether the opening becomes the lit window: it shows the hat, a look can run, and Mission Control lights the home page. */
-export const hasWindow = (section: SectionOf<"hero">, season: Season) => section.hat && season.home && looksOf(season).length > 0;
+export const hasWindow = (section: SectionOf<"hero">, season: Season) => section.hat && season.where.home && looksOf(season).length > 0;
 
 /**
  * The home page's hero in the Aurora look: the words, and when the section asks for it the house hat on their right,

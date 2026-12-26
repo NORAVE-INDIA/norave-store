@@ -61,7 +61,7 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
     </div>
   );
   return (
-    <li className={cn("relative", rising && RISE)}>
+    <li className={cn("season-pool relative", rising && RISE)}>
       <CardLink
         slug={card.slug}
         className="group block rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"

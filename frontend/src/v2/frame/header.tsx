@@ -6,9 +6,12 @@ import { AccountButton } from "@/features/account/account-button";
 import { BagButton } from "@/features/bag/bag-drawer";
 import { menuWithShop } from "@/lib/api/collection-query";
 import type { Site } from "@/lib/api/site";
+import { looksOf } from "@/lib/season";
 
 import { ROUND } from "../look";
 import { SearchSheet } from "../search/search-sheet";
+import { ReadingLine } from "../season/reading-line";
+import { SeasonRibbon } from "../season/ribbon";
 import { Categories } from "./categories";
 
 /**
@@ -18,8 +21,11 @@ import { Categories } from "./categories";
  * on the shop and collection pages (v2/collections/rings.tsx).
  */
 export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: boolean }) {
+  const looks = looksOf(site.season);
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
+      <ReadingLine />
+      {looks.length > 0 ? <SeasonRibbon words={Object.fromEntries(looks.map((look) => [look, site.season.words[look].ribbon]))} /> : null}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-(--gutter) pt-3.5 pb-2 md:pt-5 md:pb-3">
         <div className="flex items-center">
           <div className="md:hidden">

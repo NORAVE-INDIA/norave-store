@@ -19,7 +19,7 @@ import { VoiceGlow } from "./voice-ring";
 
 // The ink circle at the field's end, sized to sit inside it with an even margin, with the house's small press.
 const SUBMIT =
-  "grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background outline-none transition-transform duration-120 ease-snap active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
+  "grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background outline-none transition-[scale,box-shadow] duration-[120ms,240ms] ease-snap active:scale-[0.94] season-edge focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
 
 const address = (q: string, offers: boolean) => {
   const params = new URLSearchParams({ q });
