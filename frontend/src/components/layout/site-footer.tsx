@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Markdown } from "@/components/shared/markdown";
 import { Wordmark } from "@/components/shared/wordmark";
+import { AppButton } from "@/features/app-card/app-button";
 import type { Site } from "@/lib/api/site";
 
 export function SiteFooter({ site }: { site: Site }) {
@@ -33,6 +34,12 @@ export function SiteFooter({ site }: { site: Site }) {
                 </li>
               ))}
             </ul>
+          ) : null}
+          {site.app.on ? (
+            <AppButton
+              words={site.app.words}
+              className="tracking-label inline-flex min-h-11 items-center gap-2 text-[0.7rem] text-muted-foreground uppercase transition-colors duration-(--duration-base) hover:text-foreground"
+            />
           ) : null}
         </div>
 

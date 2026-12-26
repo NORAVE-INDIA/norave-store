@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"slices"
 	"testing"
 )
 
@@ -207,6 +208,44 @@ func TestNameGate(t *testing.T) {
 	}
 	if _, err := r.svc.Sizes(ctx, "x"); !errors.Is(err, ErrSignedOut) {
 		t.Errorf("no session = %v", err)
+	}
+}
+
+func (m *memStore) SaveHomeApp(_ context.Context, id, system string) error {
+	if m.homeApp == nil {
+		m.homeApp = map[string][]string{}
+	}
+	m.homeApp[id] = append(m.homeApp[id], system)
+	return nil
+}
+
+func (m *memStore) HomeAppSystems(_ context.Context, id string) ([]string, error) {
+	return m.homeApp[id], nil
+}
+
+func TestHomeApp(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	f, err := r.signIn(t, "/", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.OpenedHomeApp(ctx, f.Token, "iphone"); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", "other", "iPhone", "toaster"} {
+		if err := r.svc.OpenedHomeApp(ctx, f.Token, bad); !errors.Is(err, ErrBadRequest) {
+			t.Errorf("device %q = %v, want refused", bad, err)
+		}
+	}
+	if got, err := r.svc.HomeApp(ctx, f.Token); err != nil || !slices.Equal(got, []string{"iphone"}) {
+		t.Errorf("kept = %v, %v", got, err)
+	}
+	if err := r.svc.OpenedHomeApp(ctx, "x", "iphone"); !errors.Is(err, ErrSignedOut) {
+		t.Errorf("save signed out = %v", err)
+	}
+	if _, err := r.svc.HomeApp(ctx, "x"); !errors.Is(err, ErrSignedOut) {
+		t.Errorf("read signed out = %v", err)
 	}
 }
 

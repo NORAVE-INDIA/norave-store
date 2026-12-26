@@ -206,6 +206,9 @@ type Store interface {
 	SavePicture(ctx context.Context, customerID, picture string) error
 	SavePhoto(ctx context.Context, customerID string, photo []byte) error
 	Photo(ctx context.Context, customerID string) ([]byte, error) // ErrNoPhoto when none
+	// The store on a Home Screen (HS5): the kinds of device it is opened on as an app.
+	SaveHomeApp(ctx context.Context, customerID, system string) error
+	HomeAppSystems(ctx context.Context, customerID string) ([]string, error)
 }
 
 // KeySource reads a saved integration key (storesecrets.Reader). ErrNotSet-like errors mean not saved.

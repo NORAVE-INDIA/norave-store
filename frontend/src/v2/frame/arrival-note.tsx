@@ -53,6 +53,7 @@ export function ArrivalNote({ said }: { said: string }) {
       <AnimatePresence>
         {words ? (
           <motion.p
+            data-no-app-card
             initial={{ opacity: 0, y: reduce ? 0 : 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reduce ? 0 : 8, transition: { duration: duration.sheetOut, ease: ease.out } }}

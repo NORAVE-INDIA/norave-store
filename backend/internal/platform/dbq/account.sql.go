@@ -113,6 +113,34 @@ func (q *Queries) GetShopper(ctx context.Context, id pgtype.UUID) (GetShopperRow
 	return i, err
 }
 
+const homeAppSystems = `-- name: HomeAppSystems :many
+SELECT k::text AS system
+FROM commerce.customer_profiles p, jsonb_object_keys(p.home_app) AS k
+WHERE p.customer_id = $1::uuid AND (p.home_app ->> k)::date > current_date - 90
+ORDER BY k
+`
+
+// The kinds of device it was opened on in the last 90 days. Older ones no longer count: the icon may be gone.
+func (q *Queries) HomeAppSystems(ctx context.Context, customerID pgtype.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, homeAppSystems, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var system string
+		if err := rows.Scan(&system); err != nil {
+			return nil, err
+		}
+		items = append(items, system)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const leaveList = `-- name: LeaveList :execrows
 DELETE FROM commerce.list_joins WHERE id = $1::uuid AND customer_id = $2::uuid
 `
@@ -219,6 +247,24 @@ func (q *Queries) PutEmailCode(ctx context.Context, arg PutEmailCodeParams) (boo
 	var send bool
 	err := row.Scan(&send)
 	return send, err
+}
+
+const saveHomeApp = `-- name: SaveHomeApp :exec
+
+INSERT INTO commerce.customer_profiles (customer_id, home_app)
+VALUES ($1::uuid, jsonb_build_object($2::text, current_date))
+ON CONFLICT (customer_id) DO UPDATE SET home_app = customer_profiles.home_app || EXCLUDED.home_app
+`
+
+type SaveHomeAppParams struct {
+	CustomerID pgtype.UUID `json:"customer_id"`
+	System     string      `json:"system"`
+}
+
+// The store on a Home Screen (HS5, migration 00058): the last day it was opened as an app, for each kind of device.
+func (q *Queries) SaveHomeApp(ctx context.Context, arg SaveHomeAppParams) error {
+	_, err := q.db.Exec(ctx, saveHomeApp, arg.CustomerID, arg.System)
+	return err
 }
 
 const savePiece = `-- name: SavePiece :exec

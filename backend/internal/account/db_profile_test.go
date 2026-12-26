@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -66,6 +67,26 @@ func TestDBProfile(t *testing.T) {
 	}
 	if _, err := r.peer.Exec(ctx, `UPDATE commerce.customer_profiles SET gender = 'man' WHERE customer_id = $1`, uid(id)); !refused(err) {
 		t.Errorf("Mission Control changed a profile: %v", err)
+	}
+
+	// Opened from the Home Screen (migration 00058): each device keeps its own day, one opened too long ago no longer
+	// counts, and the rest of the profile stays as it was.
+	for _, sys := range []string{"iphone", "mac", "iphone"} {
+		if err := r.store.SaveHomeApp(ctx, id, sys); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := r.store.HomeAppSystems(ctx, id); err != nil || !slices.Equal(got, []string{"iphone", "mac"}) {
+		t.Errorf("home app = %v, %v", got, err)
+	}
+	if _, err := r.pool.Exec(ctx, `UPDATE commerce.customer_profiles SET home_app = home_app || jsonb_build_object('mac', current_date - 90) WHERE customer_id = $1`, uid(id)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.store.HomeAppSystems(ctx, id); err != nil || !slices.Equal(got, []string{"iphone"}) {
+		t.Errorf("after 90 days = %v, %v", got, err)
+	}
+	if p, _ := r.store.Profile(ctx, id); p != (Profile{Picture: "set:hat"}) {
+		t.Errorf("profile after the home app = %+v", p)
 	}
 
 	// Deleting the account takes the profile with it.

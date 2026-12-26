@@ -59,6 +59,8 @@ func Routes(r chi.Router, h *Handler) {
 			r.Put("/me/picture", h.savePicture)
 			r.Put("/me/photo", h.savePhoto)
 			r.Get("/me/photo", h.photo)
+			r.Get("/app", h.homeApp)
+			r.Put("/app", h.openedHomeApp)
 			r.Get("/sizes", h.sizes)
 			r.Put("/sizes", h.saveSize)
 			r.Get("/saved", h.saved)

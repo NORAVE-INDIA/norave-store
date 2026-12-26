@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 
 import { Analytics } from "@/components/analytics/analytics";
+import { AppCard } from "@/features/app-card/app-card";
 import { BagDrawer } from "@/features/bag/bag-drawer";
 import { BagProvider } from "@/features/bag/bag-provider";
 import { NoteWordsProvider } from "@/features/products/piece-note";
 import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
+import { offerScript } from "@/lib/app-card";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { greyCSS } from "@/lib/greys";
 import { ArrivalNote } from "@/v2/frame/arrival-note";
@@ -80,6 +82,8 @@ export function SiteFrame({
       <BagDrawer signInOn={signInOn} v2={v2} />
       {v2 ? <Dock words={site.frame} /> : null}
       {v2 ? <ArrivalNote said={site.frame.code_arrived} /> : null}
+      {site.app.on && counted ? <InlineScript html={offerScript} /> : null}
+      {site.app.on ? <AppCard words={site.app.words} signInOn={signInOn} v2={v2} counted={counted} /> : null}
       {counted ? (
         // Visits are counted for the day without asking (owner, 2026-11-15): nothing is sold or shared, and no
         // name, phone, email or address is ever recorded. The notice that offered to remember a device stays in
