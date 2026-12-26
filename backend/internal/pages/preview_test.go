@@ -57,6 +57,10 @@ func (f *fakeDrafts) GetSiteDraft(_ context.Context, a dbq.GetSiteDraftParams) (
 	return f.payload, f.err
 }
 
+func (f *fakeDrafts) GetPublishedSite(context.Context) (dbq.ContentPublicSiteV1, error) {
+	return dbq.ContentPublicSiteV1{Payload: []byte(`{"brand":{"name":"NORAVE","tagline":"Live line"}}`)}, nil
+}
+
 const draftPayload = `{"brand":{"name":"NORAVE","tagline":"Draft line"},"mode":{"state":"closed"},"pages":` + doc + `}`
 
 func previewRouter(q DraftReader) http.Handler {
@@ -129,6 +133,16 @@ func TestPreviewServesDraft(t *testing.T) {
 	}
 	if out.Back != "https://mc.example.com/pages" {
 		t.Errorf("back %q", out.Back)
+	}
+}
+
+func TestPreviewServesThePublishedSiteWhenTheLinkNamesNoDraft(t *testing.T) {
+	q := &fakeDrafts{payload: []byte(draftPayload)}
+	rec := previewGet(previewRouter(q), "Preview "+sign("k1", keyOne, claims(0, 0, clock.Add(time.Minute), "")))
+	wantCode(t, rec, 200, "")
+	wantPrivateHeaders(t, rec)
+	if q.calls != 0 || !strings.Contains(rec.Body.String(), "Live line") {
+		t.Errorf("draft reads %d, body %s", q.calls, rec.Body)
 	}
 }
 

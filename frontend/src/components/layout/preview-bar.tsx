@@ -28,7 +28,7 @@ export function PreviewBar({ back }: { back?: string | null }) {
   return (
     <div role="region" aria-label="Preview" className="bg-badge text-background">
       <div className="container-page flex min-h-11 flex-wrap items-center justify-center gap-x-4 py-1 text-center">
-        <p className={WORDS}>Preview of your draft. Not public.</p>
+        <p className={WORDS}>Preview. Only you see this page.</p>
         {links ? (
           <nav aria-label="Preview actions" className="flex items-center">
             <a href={links.publish} rel="noreferrer" className={LINK}>

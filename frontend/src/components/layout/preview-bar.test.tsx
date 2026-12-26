@@ -6,7 +6,7 @@ import { editorLinks, PreviewBar } from "./preview-bar";
 describe("PreviewBar", () => {
   it("says exactly that the draft is not public", () => {
     render(<PreviewBar back="https://mc.example.com/pages/p_1" />);
-    expect(screen.getByText("Preview of your draft. Not public.")).toBeTruthy();
+    expect(screen.getByText("Preview. Only you see this page.")).toBeTruthy();
   });
 
   it("links Publish to the back address with publish=1, and Back to editor to the plain address", () => {
@@ -24,7 +24,7 @@ describe("PreviewBar", () => {
     (back) => {
       render(<PreviewBar back={back} />);
       expect(screen.queryByRole("link")).toBeNull();
-      expect(screen.getByText("Preview of your draft. Not public.")).toBeTruthy();
+      expect(screen.getByText("Preview. Only you see this page.")).toBeTruthy();
     },
   );
 
