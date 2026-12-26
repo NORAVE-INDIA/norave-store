@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seasonSchema } from "@/lib/api/season";
 import type { Season } from "@/lib/season";
-import { useSeasonLook } from "@/lib/season-look";
+import { lookSince, useSeasonLook } from "@/lib/season-look";
 
 import { glowOn, SeasonMark } from "./season-mark";
 
@@ -38,6 +38,32 @@ afterEach(() => {
 const Follower = () => <p data-testid="follower">{useSeasonLook("off")}</p>;
 
 describe("SeasonMark (W2)", () => {
+  it("says when the look began: midnight for someone here, and how late for a page kept or a phone that slept (W5)", async () => {
+    says(MIDNIGHT - 60_000);
+    const here = render(<SeasonMark season={season("dates", MIDNIGHT - 60_000)} />);
+    await pass(61_000);
+    expect(look()).toBe("new_year");
+    expect(lookSince()).toBe(MIDNIGHT);
+    here.unmount();
+
+    // Kept from before midnight, opened twenty minutes after it.
+    says(MIDNIGHT + 20 * 60_000);
+    const kept = render(<SeasonMark season={season("dates", MIDNIGHT - 60_000)} />);
+    await pass(0);
+    expect(look()).toBe("new_year");
+    expect(lookSince()).toBe(MIDNIGHT + 20 * 60_000);
+    kept.unmount();
+
+    // Asleep over midnight: the timer runs only when the phone wakes, two hours on.
+    says(MIDNIGHT - 60_000);
+    render(<SeasonMark season={season("dates", MIDNIGHT - 60_000)} />);
+    await pass(0);
+    vi.setSystemTime(Date.now() + 2 * HOUR);
+    await pass(61_000);
+    expect(look()).toBe("new_year");
+    expect(lookSince()).toBeGreaterThan(MIDNIGHT + HOUR);
+  });
+
   it("is the one clock: the rest of the page and the evening theme change with it, and end with it (W3)", async () => {
     says(MIDNIGHT - 60_000);
     const s = { ...season("dates", MIDNIGHT - 60_000), evening: true };

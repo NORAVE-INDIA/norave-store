@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 
 import { PreviewBar } from "@/components/layout/preview-bar";
 import { SiteFrame } from "@/components/layout/site-frame";
@@ -8,7 +9,7 @@ import { loadPreview } from "@/lib/api/preview";
 import { loadProducts } from "@/lib/api/products-load";
 import { loadSite } from "@/lib/api/site";
 import { legacyHomeSections } from "@/lib/sections/legacy";
-import { previewLook } from "@/lib/season";
+import { previewSeason } from "@/lib/season";
 import { localDesign } from "@/lib/store-design";
 import { V2Home } from "@/v2/home/v2-home";
 
@@ -31,6 +32,8 @@ export const instant = false;
  * draft's design switch shows it to the team or to everyone (only the team holds preview links).
  */
 export default async function PreviewPage({ searchParams }: PageProps<"/preview">) {
+  // Read on every visit: the season notes the time it was read, which no page built ahead may do.
+  await connection();
   const { t, look } = await searchParams;
   const result = await loadPreview(typeof t === "string" ? t : null);
 
@@ -53,9 +56,8 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
   }
 
   const { home, back, published } = result;
-  // Mission Control's Season part opens the draft in either look, whatever its dates say.
-  const forced = previewLook(look);
-  const site = forced ? { ...result.site, season: { ...result.site.season, look: forced, runs: [] } } : result.site;
+  // Mission Control's Season part opens the draft in either look, whatever its dates say, or plays midnight.
+  const site = { ...result.site, season: previewSeason(result.site.season, look) };
   let sections = home;
   if (sections.length === 0) {
     // Same as the store's home page: no sections yet means the old home, built from the old home fields.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { seasonSchema } from "./api/season";
-import { lookAt, looksOf, nextChange, previewLook } from "./season";
+import { lookAt, looksOf, nextChange, previewLook, previewSeason } from "./season";
 import { CHRISTMAS_WORDS, NEW_YEAR_WORDS } from "./season-words";
 
 const t = (iso: string) => Date.parse(iso);
@@ -39,6 +39,30 @@ describe("the season (W2)", () => {
 
   it("takes only the two looks from a preview link", () => {
     expect(["christmas", "new_year", "off", "dates", undefined, ["christmas"]].map(previewLook)).toEqual(["christmas", "new_year", null, null, null, null]);
+  });
+
+  it("reads the midnight switch and its piece, and leaves both off when they are missing or odd (W5)", () => {
+    expect(seasonSchema.parse({ look: "dates", midnight: { on: true, product: "black-croc-leather-belt" } }).midnight).toEqual({ on: true, product: "black-croc-leather-belt" });
+    for (const raw of [{}, { midnight: 5 }, { midnight: { on: "yes", product: 3 } }]) expect(seasonSchema.parse(raw).midnight).toEqual({ on: false, product: "" });
+  });
+
+  it("plays midnight in a preview: Christmas now, the New Year a few seconds later, the switch on (W5)", () => {
+    const draft = seasonSchema.parse({ look: "off", ...DATES });
+    const now = draft.at;
+    const s = previewSeason(draft, "midnight");
+    expect(s).toMatchObject({ look: "dates", at: now, midnight: { on: true } });
+    expect(lookAt(s, now)).toBe("christmas");
+    const turns = nextChange(s, now)!;
+    expect(turns - now).toBeGreaterThan(3000);
+    expect(turns - now).toBeLessThan(15_000);
+    expect(lookAt(s, turns)).toBe("new_year");
+  });
+
+  it("shows either look in a preview whatever its dates say, and the draft's own season otherwise", () => {
+    const s = seasonSchema.parse({ look: "dates", ...DATES });
+    expect(previewSeason(s, "new_year")).toMatchObject({ look: "new_year", runs: [] });
+    expect(previewSeason(s, undefined)).toBe(s);
+    expect(previewSeason(s, "easter")).toBe(s);
   });
 
   it("keeps a look put on by hand, whatever the dates say", () => {

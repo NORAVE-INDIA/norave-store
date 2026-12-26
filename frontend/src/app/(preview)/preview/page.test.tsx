@@ -4,6 +4,7 @@ import type { Section } from "@/lib/api/sections";
 
 const preview = vi.hoisted(() => ({ design: "current", state: "ready", live: "current" }));
 const SECTIONS: Section[] = [{ type: "band", id: "b" }];
+vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/api/preview", () => ({
   loadPreview: vi.fn(async () =>
     preview.state === "ready" ? { state: "ready", site: { design: preview.design, notify: {} }, home: SECTIONS, back: null } : { state: preview.state },

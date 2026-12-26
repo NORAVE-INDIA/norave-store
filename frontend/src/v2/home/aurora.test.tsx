@@ -18,7 +18,8 @@ vi.mock("../season/window", () => ({
 }));
 vi.mock("@/components/sections/section-list", () => ({ SectionList: () => <div data-testid="sections" />, featuredCards: async () => new Map() }));
 const cutout = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api/products-load", () => ({ loadProducts: async () => [], loadCutout: cutout }));
+const product = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/products-load", () => ({ loadProducts: async () => [], loadCutout: cutout, loadProduct: product }));
 
 describe("the opening's headline", () => {
   it("sets its last word in italic, unless Mission Control already set its own italic", () => {
@@ -86,6 +87,30 @@ describe("the home page's opening", () => {
     // the everyday store never asks for it
     await V2Home({ site: site({ look: "off", ledge: "black-belt" }), sections: [hero(true)], page: "" });
     expect(cutout).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the midnight piece from the New Year's button when it is on the store, and never from Christmas's (W5)", async () => {
+    const midnight = { on: true, product: "black-croc-leather-belt" };
+    const dates = { christmas: { from: "2026-12-19T18:30:00Z", to: "2026-12-31T18:29:00Z" }, new_year: { from: "2026-12-31T18:30:00Z", to: "2027-01-10T18:29:00Z" } };
+    product.mockResolvedValue({ state: "ready", product: {} });
+    const { unmount } = render(await V2Home({ site: site({ look: "new_year", midnight }), sections: [hero(true)], page: "" }));
+    expect(product).toHaveBeenCalledWith("black-croc-leather-belt");
+    expect(screen.getByRole("link", { name: "See the first piece" })).toHaveAttribute("href", "/products/black-croc-leather-belt");
+    unmount();
+    // Gone from the store: the button keeps the home page's own link.
+    product.mockResolvedValue({ state: "missing" });
+    const gone = render(await V2Home({ site: site({ look: "new_year", midnight }), sections: [hero(true)], page: "" }));
+    expect(screen.getByRole("link", { name: "See the first piece" })).toHaveAttribute("href", "/shop");
+    gone.unmount();
+    // Switched off, or a season that never reaches the New Year: it is not even asked for.
+    product.mockClear();
+    await V2Home({ site: site({ look: "new_year", midnight: { on: false, product: "black-croc-leather-belt" } }), sections: [hero(true)], page: "" });
+    await V2Home({ site: site({ look: "christmas", midnight }), sections: [hero(true)], page: "" });
+    expect(product).not.toHaveBeenCalled();
+    // By dates both looks' words are drawn, and only the New Year's button opens the piece.
+    product.mockResolvedValue({ state: "ready", product: {} });
+    render(await V2Home({ site: site({ look: "dates", ...dates, midnight }), sections: [hero(true)], page: "" }));
+    expect(product).toHaveBeenCalledTimes(1);
   });
 
   it("gives a hero without the hat the season's words and no window", async () => {

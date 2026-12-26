@@ -7,7 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { seasonSchema } from "@/lib/api/season";
 import { setFestiveLights } from "@/lib/season-lights";
 import { showLook } from "@/lib/season-look";
+import { setThemePreference } from "@/lib/theme/theme-store";
 
+import { SeasonSwitch } from "./season-switch";
 import { SeasonHat, SeasonWindow } from "./window";
 
 const can = vi.hoisted(() => ({ draw: true, reduced: false }));
@@ -38,6 +40,7 @@ beforeEach(() => {
   localStorage.clear();
   setFestiveLights(true);
   showLook(null);
+  setThemePreference("light");
 });
 
 describe("the season's window (W3)", () => {
@@ -140,5 +143,157 @@ describe("the season's window (W3)", () => {
     expect(picture()).toBeInTheDocument();
     act(() => showLook("off"));
     expect(screen.getByTestId("hat")).toBeInTheDocument();
+  });
+});
+
+describe("midnight (W5)", () => {
+  type Made = { look: string; turn: string | null; onRise: () => void; onReady: () => void };
+  const made = (n: number) => scene.create.mock.calls[n][1] as Made;
+  const TURN = Date.parse("2027-01-01T00:00:00+05:30");
+  const dates = { christmas: { from: "2026-12-20T00:00:00+05:30", to: "2026-12-31T23:59:00+05:30" }, new_year: { from: "2027-01-01T00:00:00+05:30", to: "2027-01-06T23:59:00+05:30" } };
+  const year = (over: object = {}) => seasonSchema.parse({ look: "dates", ...dates, midnight: { on: true, product: "" }, ...over });
+  /** A home page open at Christmas, with the opening's words inside the window as the store draws them. */
+  const evening = (s = year()) => {
+    act(() => showLook("christmas"));
+    return render(
+      <SeasonWindow season={s}>
+        <SeasonSwitch season={s} words={{ christmas: <p>The night before</p>, new_year: <p>A new year</p> }} />
+      </SeasonWindow>,
+    );
+  };
+  /** The look changes, `late` after midnight by the server's time. */
+  const strikes = (late = 0) => act(() => showLook("new_year", "", TURN + late));
+
+  it("turns the window for someone here as the year turns, and the words wait for its new lights", async () => {
+    evening();
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1));
+    expect(made(0)).toMatchObject({ look: "christmas", turn: null });
+    strikes();
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(2));
+    expect(made(1)).toMatchObject({ look: "new_year", turn: "midnight" });
+    // The new window opens as the Christmas one, picture and words.
+    expect(document.querySelector('[style*="new-year-light-phone"]')).toBeNull();
+    await settled();
+    expect(screen.getByText("The night before")).toBeInTheDocument();
+    act(() => made(1).onRise());
+    expect(await screen.findByText("A new year", {}, { timeout: 3000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("The night before")).toBeNull(), { timeout: 3000 });
+  });
+
+  it("shows the New Year's own picture under the scene once its turn has begun, and remembers the year", async () => {
+    scene.create.mockImplementation(async (_, o: Made) => {
+      setTimeout(o.onReady, 0);
+      return { play: vi.fn(), dispose: vi.fn() };
+    });
+    evening();
+    strikes();
+    await waitFor(() => expect(document.querySelector('[style*="new-year-light-phone"]')).toBeInTheDocument(), { timeout: 3000 });
+    expect(localStorage.getItem("norave-new-year")).toBe(String(TURN));
+  });
+
+  it.each([
+    ["the switch off in Mission Control", () => {}, { midnight: { on: false, product: "" } }],
+    ["less motion asked for", () => (can.reduced = true), {}],
+    ["Quiet picked in Mission Control", () => {}, { strength: "quiet" }],
+  ])("changes plainly, words at once, with %s", async (_, set, over) => {
+    set();
+    evening(year(over));
+    await settled();
+    strikes();
+    expect(await screen.findByText("A new year", {}, { timeout: 3000 })).toBeInTheDocument();
+    await settled();
+    expect(scene.create.mock.calls.every(([, o]) => !(o as Made).turn)).toBe(true);
+    expect(document.querySelector('[style*="new-year-light"]')).toBeInTheDocument();
+  });
+
+  it.each([
+    ["on a page kept from before midnight and opened later", () => strikes(20 * 60_000)],
+    [
+      "on a page out of sight as the year turned",
+      () => {
+        const sight = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+        strikes();
+        sight.mockRestore();
+      },
+    ],
+  ])("changes plainly %s", async (_, turnsLate) => {
+    evening();
+    turnsLate();
+    expect(await screen.findByText("A new year", {}, { timeout: 3000 })).toBeInTheDocument();
+    await settled();
+    expect(scene.create.mock.calls.every(([, o]) => (o as Made).turn !== "midnight")).toBe(true);
+  });
+
+  it("changes plainly when the look is put on by hand", async () => {
+    evening(year({ look: "christmas" }));
+    strikes();
+    expect(await screen.findByText("A new year", {}, { timeout: 3000 })).toBeInTheDocument();
+    await settled();
+    expect(scene.create.mock.calls.every(([, o]) => (o as Made).turn !== "midnight")).toBe(true);
+  });
+
+  it("fades to the New Year's picture when the turning scene fails before it shows", async () => {
+    evening();
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1));
+    scene.create.mockRejectedValue(new Error("no file"));
+    strikes();
+    // Both pictures at once, the new one coming in over the old, then the new one alone.
+    await waitFor(() => expect(document.querySelectorAll('[style*="-light-phone"]').length).toBeGreaterThan(1), { timeout: 3000 });
+    await waitFor(() => expect(document.querySelector('[style*="christmas-light-phone"]')).toBeNull(), { timeout: 3000 });
+    expect(document.querySelector('[style*="new-year-light-phone"]')).toHaveStyle({ opacity: "1" });
+    expect(await screen.findByText("A new year", {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("plays in every preview and leaves nothing on the device", async () => {
+    window.history.replaceState(null, "", "/preview?look=new_year");
+    localStorage.setItem("norave-new-year", String(TURN));
+    act(() => setThemePreference("dark"));
+    act(() => showLook("new_year"));
+    render(<SeasonWindow season={year()}>words</SeasonWindow>);
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1));
+    expect(made(0).turn).toBe("wave");
+    await settled();
+    expect(localStorage.getItem("norave-new-year")).toBe(String(TURN));
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("never leaves the old words behind when the turn is cut short", async () => {
+    evening();
+    strikes();
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(2));
+    await settled();
+    expect(screen.getByText("The night before")).toBeInTheDocument();
+    act(() => setThemePreference("dark"));
+    expect(await screen.findByText("A new year", {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("sends a wave through the lights once for a later visitor in the dark window, and never again that year", async () => {
+    scene.create.mockImplementation(async (_, o: Made) => {
+      setTimeout(o.onReady, 0);
+      return { play: vi.fn(), dispose: vi.fn() };
+    });
+    act(() => setThemePreference("dark"));
+    act(() => showLook("new_year"));
+    const first = render(<SeasonWindow season={year()}>words</SeasonWindow>);
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1));
+    expect(made(0)).toMatchObject({ look: "new_year", turn: "wave" });
+    await waitFor(() => expect(localStorage.getItem("norave-new-year")).toBe(String(TURN)), { timeout: 3000 });
+    first.unmount();
+    render(<SeasonWindow season={year()}>words</SeasonWindow>);
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(2));
+    expect(made(1)).toMatchObject({ look: "new_year", turn: null });
+  });
+
+  it.each([
+    ["by day, where there are no lights to brighten", "light", {}],
+    ["with the switch off", "dark", { midnight: { on: false, product: "" } }],
+  ] as const)("plays nothing for a later visitor %s", async (_, theme, over) => {
+    act(() => setThemePreference(theme));
+    act(() => showLook("new_year"));
+    render(<SeasonWindow season={year(over)}>words</SeasonWindow>);
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1));
+    expect(made(0).turn).toBeNull();
+    await settled();
+    expect(localStorage.getItem("norave-new-year")).toBeNull();
   });
 });

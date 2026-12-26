@@ -96,7 +96,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
           <span className="season-satin-words absolute inset-y-0 left-2 flex items-center font-body text-[0.5rem] font-semibold tracking-[0.1em] whitespace-nowrap uppercase md:left-5 md:text-[0.625rem] md:tracking-[0.22em]">
             <AnimatePresence mode="wait" initial={false}>
               <m.span
-                key={at}
+                key={`${at} ${says[at]}`} // the words too, so a new look's greeting arrives like any other
                 initial={{ opacity: 0, y: still ? 0 : 5 }}
                 animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: ease.out } }}
                 exit={{ opacity: 0, y: still ? 0 : -4, transition: { duration: 0.22, ease: ease.inOut } }}
@@ -114,7 +114,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
             initial={{ opacity: 0, scale: still ? 1 : 0.9 }}
             animate={{ opacity: 1, scale: 1, transition: { duration: 0.45, ease: ease.out, delay: 0.45 } }}
           >
-            <Image src="/brand/season/bow.webp" alt="" width={325} height={312} sizes="60px" className="absolute top-0 left-0 w-7 max-w-none -translate-x-[50.6%] -translate-y-[38%] drop-shadow-[0_2px_3px_rgb(0_0_0/0.35)] md:w-15" />
+            <Image src="/brand/season/bow.webp" alt="" width={325} height={312} unoptimized className="absolute top-0 left-0 w-7 max-w-none -translate-x-[50.6%] -translate-y-[38%] drop-shadow-[0_2px_3px_rgb(0_0_0/0.35)] md:w-15" />
             {still
               ? null
               : GLINTS.map((g) => (

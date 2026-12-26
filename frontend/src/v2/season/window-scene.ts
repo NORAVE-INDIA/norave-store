@@ -1,15 +1,12 @@
 import {
   ACESFilmicToneMapping,
-  AdditiveBlending,
-  BufferAttribute,
+  type BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
   DirectionalLight,
   DoubleSide,
   Group,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -21,7 +18,6 @@ import {
   PointLight,
   RepeatWrapping,
   Scene,
-  ShaderMaterial,
   ShadowMaterial,
   SpotLight,
   type Texture,
@@ -37,9 +33,10 @@ import type { ResolvedTheme } from "@/lib/theme/theme";
 import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
 import { LEATHER } from "@/lib/three/leather";
 
-import { PALETTE } from "../palette";
 import { leafMesh } from "./window-leaf";
-import { DAY, type Light, LIGHTS, lightsFor, qualityWatch } from "./window-lights";
+import { LIGHTS, lightsFor, qualityWatch } from "./window-lights";
+import { lightsMesh, type Place, skyMesh } from "./window-sky";
+import { type Turn, type TurnState, turnAt } from "./window-turn";
 
 /**
  * The lit window (W3): the house hat on a dark ledge under a warm lamp, the street's lights out of focus far behind.
@@ -54,6 +51,10 @@ export type WindowScene = { /** Starts the movement, once the scene is on show. 
 type Options = WindowLook & {
   /** One picture and no movement, for the stills. */
   still?: boolean;
+  /** The window arrives by turning (W5): the whole moment at midnight, or a wave through its lights once for a later visitor. */
+  turn?: Turn | null;
+  /** The new lights begin to come up: the opening's words change with them. */
+  onRise?: () => void;
   /** The scene has drawn itself and can be shown. */
   onReady?: () => void;
   /** This device cannot keep up, or lost the drawing: show the still picture again. */
@@ -67,7 +68,6 @@ const PAINT = {
   satin: "#7d0d0c",
   sheen: "#d8402c",
   ledge: "#0d0a08",
-  night: "#0c0b0b",
   lamp: "#ffd2a0",
   street: "#6f9bff",
   morning: "#dfe8f2",
@@ -77,8 +77,7 @@ const PAINT = {
   shade: "#3a2410",
 } as const;
 
-/** Where the hat stands and the camera looks from. The height is what frames it, so every width shows the same. */
-type Place = { eye: [number, number, number]; aim: number; x: number; y: number; scale: number; turn: number; glow: [number, number]; shape: number; /** how far down the picture the lights come, from 1 at its top to -1: on a phone the words stand under the hat */ floor: number };
+/** Where everything stands on each screen. */
 const PLACE: Record<"phone" | "computer", Place> = {
   phone: { eye: [0, 1.7, 6.6], aim: -0.35, x: 0, y: 0.02, scale: 0.92, turn: 0.1, glow: [0.5, 0.6], shape: 390 / 700, floor: -0.42 },
   computer: { eye: [0, 1.55, 5.6], aim: 0.12, x: 1.12, y: -0.34, scale: 0.98, turn: 0, glow: [0.72, 0.4], shape: 1.6, floor: -1.9 },
@@ -91,113 +90,6 @@ const MOST_POINTS = 3_000_000;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-
-/** A colour exactly as it is written, for the paints below that hand their numbers straight to the screen. */
-const asWritten = (hex: string) => new Color(hex).convertLinearToSRGB();
-
-/**
- * Every light in one draw call, each a real lens disc: flat inside, a slightly brighter rim, a soft edge. They come
- * down the picture and sway, arriving above it and gone below it, so none is ever seen to jump.
- */
-function lightsMesh(lights: Light[], floor: number) {
-  const shape = new InstancedBufferGeometry();
-  shape.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-  shape.setIndex([0, 1, 2, 0, 2, 3]);
-  const colour = new Color();
-  const colours = lights.flatMap((l) => colour.set(l.colour).toArray());
-  shape.setAttribute("at", new InstancedBufferAttribute(new Float32Array(lights.flatMap((l) => l.at)), 3));
-  shape.setAttribute("tint", new InstancedBufferAttribute(new Float32Array(colours), 3));
-  shape.setAttribute("info", new InstancedBufferAttribute(new Float32Array(lights.flatMap((l) => [l.size, l.strength, l.soft, l.beat])), 4));
-  shape.setAttribute("fall", new InstancedBufferAttribute(new Float32Array(lights.map((l) => l.fall)), 1));
-  shape.instanceCount = lights.length;
-  const paint = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    uniforms: { time: { value: 0 }, drift: { value: 0 }, floor: { value: floor } },
-    vertexShader: /* glsl */ `
-      attribute vec3 at; attribute vec3 tint; attribute vec4 info; attribute float fall;
-      varying vec2 spot; varying vec3 light; varying float soft;
-      uniform float time; uniform float drift; uniform float floor;
-      void main() {
-        spot = position.xy;
-        float breath = 0.8 + 0.2 * sin(time * (0.5 + fract(info.w) * 0.9) + info.w * 7.0);
-        // From above the picture to below it, then round again; faint at both ends.
-        float down = fract(at.y + time * fall);
-        float y = 1.45 - down * 2.9;
-        light = tint * info.y * breath * smoothstep(1.45, 1.0, abs(y)) * smoothstep(floor, floor + 0.4, y);
-        soft = info.z;
-        vec3 here = vec3(at.x + sin(time * 0.21 + info.w) * 0.22 + drift * (0.3 + fall * 9.0), 0.0, at.z);
-        vec4 p = modelViewMatrix * vec4(here, 1.0);
-        vec4 middle = projectionMatrix * p;
-        p.xy += position.xy * info.x;
-        gl_Position = projectionMatrix * p;
-        gl_Position.y += y * middle.w - middle.y;
-      }`,
-    fragmentShader: /* glsl */ `
-      varying vec2 spot; varying vec3 light; varying float soft;
-      void main() {
-        float r = length(spot);
-        float disc = 1.0 - smoothstep(1.0 - soft, 1.0, r);
-        gl_FragColor = vec4(light * disc * (0.72 + 0.5 * pow(min(r, 1.0), 5.0)), 1.0);
-      }`,
-  });
-  const mesh = new Mesh(shape, paint);
-  mesh.frustumCulled = false;
-  return { mesh, time: paint.uniforms.time, drift: paint.uniforms.drift };
-}
-
-/**
- * What is far behind the glass: the street at blue hour, or a pale morning whose sun comes in slowly turning rays. The
- * warm glow keeps its place whatever the width.
- */
-function skyMesh(look: SeasonLook, theme: ResolvedTheme, place: Place) {
-  const night = theme === "dark";
-  const own = night ? LIGHTS[look] : DAY[look];
-  const tone = night ? (hex: string) => new Color(hex) : asWritten;
-  const wide = { value: 1 };
-  const time = { value: 0 };
-  const paint = new ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    defines: night ? {} : { DAY: "" },
-    uniforms: {
-      sky: { value: tone(own.sky) },
-      page: { value: tone(night ? PAINT.night : PALETTE.light.background) },
-      warm: { value: tone(own.glow) },
-      glow: { value: new Vector2(...place.glow) },
-      wide,
-      time,
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 at; uniform float wide;
-      void main() { at = vec2((uv.x - 0.5) * wide + 0.5, uv.y); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      varying vec2 at; uniform vec3 sky; uniform vec3 page; uniform vec3 warm; uniform vec2 glow; uniform float time;
-      float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      void main() {
-        float d = length((at - glow) * vec2(1.25, 1.0));
-        #ifdef DAY
-          vec3 c = mix(page, sky, 0.9 * smoothstep(0.35, 0.9, at.y));
-          c = mix(c, warm, 0.8 * exp(-d * d * 3.2));
-          vec2 from = at - vec2(1.12, 1.3);
-          float turn = atan(from.x, -from.y) * 5.0;
-          float rays = 0.5 + 0.28 * sin(turn * 2.3 + time * 0.11) + 0.22 * sin(turn * 5.1 - time * 0.17 + 1.7);
-          rays = smoothstep(0.5, 0.95, rays) * smoothstep(1.75, 0.35, length(from));
-          c = mix(c, vec3(1.0, 0.992, 0.965), 0.85 * rays);
-        #else
-          vec3 c = mix(page, sky, smoothstep(0.30, 0.62, at.y) * (1.0 - 0.55 * smoothstep(0.62, 1.0, at.y)) * mix(0.55, 1.0, smoothstep(0.15, 0.7, at.x)));
-          c += warm * 0.75 * exp(-d * d * 7.0);
-        #endif
-        c = mix(page, c, smoothstep(0.0, 0.22, at.y));
-        gl_FragColor = vec4(c + (grain(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
-      }`,
-  });
-  const mesh = new Mesh(new PlaneGeometry(2, 2), paint);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
-  return { mesh, time, fit: (shape: number) => (wide.value = shape / place.shape) };
-}
 
 /** A round pool that fades to nothing around its middle, for the ledge's edges and the lamp's light. Soft on paper, where an edge would show. */
 function poolTexture(x: number, y: number, reach: number, soft: boolean) {
@@ -214,8 +106,14 @@ function poolTexture(x: number, y: number, reach: number, soft: boolean) {
   return new CanvasTexture(canvas);
 }
 
-/** The house hat: black leather, a red satin ribbon for Christmas and the house leather band for New Year. */
-function hatOn(look: SeasonLook, [normal, rough, ao]: Texture[], spent: { dispose: () => void }[]) {
+const satin = (fades = false) =>
+  new MeshPhysicalMaterial({ color: PAINT.satin, roughness: 0.5, sheen: 1, sheenColor: new Color(PAINT.sheen), sheenRoughness: 0.4, anisotropy: 0.7, side: DoubleSide, transparent: fades });
+
+/**
+ * The house hat: black leather, a red satin ribbon for Christmas and the house leather band for New Year. `tied` lays
+ * the Christmas ribbon over the band, for the midnight turn to take off.
+ */
+function hatOn(look: SeasonLook, [normal, rough, ao]: Texture[], spent: { dispose: () => void }[], tied = false) {
   const shape = buildHat();
   spent.push({ dispose: () => disposeHat(shape) });
   const skin = (u: number, v: number): MeshPhysicalMaterialParameters => {
@@ -231,10 +129,7 @@ function hatOn(look: SeasonLook, [normal, rough, ao]: Texture[], spent: { dispos
   };
   const felt = (u: number, v: number) =>
     new MeshPhysicalMaterial({ color: PAINT.felt, ...skin(u, v), normalScale: new Vector2(1.5, 1.5), roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.42 });
-  const band =
-    look === "christmas"
-      ? new MeshPhysicalMaterial({ color: PAINT.satin, roughness: 0.5, sheen: 1, sheenColor: new Color(PAINT.sheen), sheenRoughness: 0.4, anisotropy: 0.7, side: DoubleSide })
-      : new MeshPhysicalMaterial({ color: PAINT.band, ...skin(10, 0.5), roughness: 0.5, clearcoat: 0.5 });
+  const band = look === "christmas" ? satin() : new MeshPhysicalMaterial({ color: PAINT.band, ...skin(10, 0.5), roughness: 0.5, clearcoat: 0.5 });
   const hat = new Group();
   for (const [part, paint] of [
     [shape.crown, felt(5, 1.3)],
@@ -254,8 +149,22 @@ function hatOn(look: SeasonLook, [normal, rough, ao]: Texture[], spent: { dispos
   inside.position.y = -0.01;
   spent.push(inside.geometry, inside.material);
   hat.add(inside);
+  if (tied) {
+    // A hair wider than the band under it, so the two never share a place.
+    const ribbon = new Mesh(shape.band, satin(true));
+    ribbon.name = RIBBON;
+    ribbon.scale.set(TIED, 1, TIED);
+    ribbon.castShadow = true;
+    spent.push(ribbon.material);
+    hat.add(ribbon);
+  }
   return hat;
 }
+
+const RIBBON = "ribbon";
+const TIED = 1.004;
+/** What ends the turn at once (section 6): the shopper has somewhere to be. */
+const HURRY = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"] as const;
 
 /** Draws the window into `host` until it is disposed. Throws when this browser cannot draw it. */
 export async function createWindow(host: HTMLElement, o: Options): Promise<WindowScene> {
@@ -287,12 +196,20 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   camera.position.set(...place.eye);
   camera.lookAt(0, place.aim, 0);
 
-  const sky = skyMesh(o.look, o.theme, place);
+  const turn = o.turn ?? null;
+  // At midnight the window opens as the Christmas one: its sky, its lights and its ribbon, all still there.
+  const before = turn === "midnight" ? "christmas" : o.look;
+  const sky = skyMesh(o.look, o.theme, place, before);
   // The far lights are drawn before the ledge, which then lies over them; the near ones after everything, by the lens.
-  const all = night ? lightsFor(o.look, o.phone, o.quiet) : [];
-  const lights = [all.filter((l) => l.at[2] < 0), all.filter((l) => l.at[2] >= 0)].filter((some) => some.length > 0).map((some) => lightsMesh(some, place.floor));
-  lights.forEach((l, i) => (l.mesh.renderOrder = i === 0 ? -7 : 5));
-  for (const m of [sky.mesh, ...lights.map((l) => l.mesh)]) {
+  const lit = (look: SeasonLook) => {
+    const all = night ? lightsFor(look, o.phone, o.quiet) : [];
+    const made = [all.filter((l) => l.at[2] < 0), all.filter((l) => l.at[2] >= 0)].filter((some) => some.length > 0).map((some) => lightsMesh(some, place.floor));
+    made.forEach((l, i) => (l.mesh.renderOrder = i === 0 ? -7 : 5));
+    return made;
+  };
+  const lights = lit(o.look);
+  const old = before === o.look ? [] : lit(before);
+  for (const m of [sky.mesh, ...[...old, ...lights].map((l) => l.mesh)]) {
     spent.push(m.geometry, m.material);
     scene.add(m);
   }
@@ -301,8 +218,9 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   hat.position.set(place.x, place.y, 0);
   hat.scale.setScalar(place.scale);
   hat.rotation.set(-0.02, place.turn, 0);
-  if (o.hat) hat.add(hatOn(o.look, leather, spent));
+  if (o.hat) hat.add(hatOn(o.look, leather, spent, turn === "midnight"));
   scene.add(hat);
+  const ribbon = hat.getObjectByName(RIBBON) as Mesh<BufferGeometry, MeshPhysicalMaterial> | undefined;
 
   const leaf = leafMesh(o.look, { room: environment.texture, x: place.x, ground: place.y - 0.07, night, phone: o.phone, quiet: o.quiet });
   spent.push(leaf.mesh, leaf.mesh.geometry, leaf.mesh.material);
@@ -366,9 +284,50 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     lean.toY = (e.clientY / window.innerHeight) * 2 - 1;
   };
 
+  // The turn (W5). Without one the window is its own look from the first frame.
+  const turning = { on: turn !== null, at: 0, rush: false, risen: false };
+  const moon = (look: SeasonLook) => (night ? LIGHTS[look].moon : 0.9);
+  const stand = ({ old: left, slip, fresh, wave }: TurnState) => {
+    for (const l of lights) {
+      l.level.value = fresh;
+      l.wave.value = wave;
+    }
+    for (const l of old) l.level.value = left;
+    if (turn !== "midnight") return;
+    sky.turn(fresh);
+    street.intensity = moon(before) + (moon(o.look) - moon(before)) * fresh;
+    if (!ribbon) return;
+    // It loosens first, then lifts off the crown, leaning, and is gone before the new lights come.
+    const loose = smooth(clamp01(slip / 0.45)) * 0.1;
+    const up = clamp01((slip - 0.25) / 0.75);
+    ribbon.scale.set(TIED + loose, 1, TIED + loose);
+    ribbon.position.y = up * up * 0.9;
+    ribbon.rotation.set(-0.1 * up, 0, 0.18 * up);
+    ribbon.material.opacity = 1 - smooth(clamp01((slip - 0.55) / 0.45));
+    ribbon.visible = slip < 1;
+  };
+  const hurry = () => void (turning.rush = true);
+  const settled = () => HURRY.forEach((e) => window.removeEventListener(e, hurry));
+  stand(turnAt(turn, 0));
+
   let time = 0;
   const draw = (step: number) => {
     time += step;
+    if (turning.on) {
+      // Ended by the shopper, it runs to its end in a moment: a quick fade, never a jump.
+      turning.at += step * (turning.rush ? 14 : 1);
+      const now = turnAt(turn, turning.at);
+      stand(now);
+      if (now.fresh > 0 && !turning.risen) {
+        turning.risen = true;
+        o.onRise?.();
+      }
+      if (now.done) {
+        turning.on = false;
+        settled();
+        for (const l of old) l.mesh.visible = false;
+      }
+    }
     const live = smooth(clamp01(time / 2.5));
     const follow = 1 - Math.exp(-step * 3);
     lean.x += (lean.toX - lean.x) * follow;
@@ -380,8 +339,8 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     air.drift += air.push * 0.9 * step;
     air.time += (live + Math.abs(air.push) * 2.5) * step;
     leaf.move(air.time, air.drift);
-    // The same air carries the lights.
-    for (const l of lights) {
+    // The same air carries the lights, the ones going out at midnight too.
+    for (const l of [...old, ...lights]) {
       l.time.value = air.time;
       l.drift.value = air.drift;
     }
@@ -458,6 +417,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     play: () => {
       if (playing) return;
       playing = true;
+      if (turning.on) HURRY.forEach((e) => window.addEventListener(e, hurry, { passive: true }));
       if (!handheld) window.addEventListener("pointermove", onMove, { passive: true });
       run();
     },
@@ -467,6 +427,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
       size.disconnect();
       seen.disconnect();
       window.removeEventListener("pointermove", onMove);
+      settled();
       canvas.removeEventListener("webglcontextlost", onLost);
       spent.forEach((d) => d.dispose());
       renderer.dispose();
