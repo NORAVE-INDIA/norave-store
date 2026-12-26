@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, ArrowRight, ArrowUpDown, Ban, Bell, Check, ChevronDown, CircleX, Clock, CreditCard, Download, Globe, Heart, House,
+  ArrowLeft, ArrowRight, ArrowUpDown, Ban, Bell, Check, ChevronDown, CircleX, Clock, CreditCard, Download, Eye, Globe, Heart, House,
   Lock, LogIn, LogOut, Mail, MapPin, MessageCircle, Package, PenLine, Pencil, Phone, Plus, Printer, RefreshCw, Repeat,
   RotateCcw, Ruler, Search, Send, ShoppingBag, Smartphone, Ticket, Trash2, Truck, UserRound, X, type LucideIcon,
 } from "lucide-react";
@@ -40,6 +40,8 @@ const ICONS: Record<string, LucideIcon> = {
   // Browsing
   "show more": ChevronDown, loading: ChevronDown, "show all": ChevronDown, show: Check, updating: Check, sort: ArrowUpDown,
   "check your pin code": MapPin, "tell me": Bell, "notify me": Bell, "try again": RefreshCw, "trying again": RefreshCw,
+  // The Home Screen card
+  "show me how": Eye, "i have added it": Check,
   // Talking to the house
   email: Mail, call: Phone, search: Search, "see all": ArrowRight, "size guide": Ruler, choose: Check, allow: Check, "only today": Clock,
 };

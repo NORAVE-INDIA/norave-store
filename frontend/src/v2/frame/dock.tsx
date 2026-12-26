@@ -8,6 +8,7 @@ import { type ReactNode, Suspense, useEffect, useState } from "react";
 
 import { useBag } from "@/features/bag/bag-provider";
 import type { FrameWords } from "@/lib/frame-words";
+import { useTyping } from "@/lib/use-typing";
 import { cn } from "@/lib/utils";
 
 import { duration, ease, spring } from "../motion";
@@ -20,25 +21,6 @@ const GOING_MS = 8000;
 
 const ITEM =
   "relative grid h-12 w-14 place-items-center rounded-full text-foreground outline-none transition-[transform,color] duration-[120ms,300ms] ease-snap active:scale-[0.97] group-data-[dragging=true]:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring";
-
-const FIELD = "input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable]";
-
-/** True while the shopper types in a field, so the dock steps aside for the keyboard. */
-function useTyping(): boolean {
-  const [typing, setTyping] = useState(false);
-  useEffect(() => {
-    const field = (t: EventTarget | null) => t instanceof HTMLElement && t.matches(FIELD);
-    const on = (e: FocusEvent) => field(e.target) && setTyping(true);
-    const off = (e: FocusEvent) => field(e.target) && setTyping(false);
-    document.addEventListener("focusin", on);
-    document.addEventListener("focusout", off);
-    return () => {
-      document.removeEventListener("focusin", on);
-      document.removeEventListener("focusout", off);
-    };
-  }, []);
-  return typing;
-}
 
 type Item = "home" | "search" | "offers" | "bag";
 

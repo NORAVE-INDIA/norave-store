@@ -6,6 +6,7 @@ import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ACCOUNT_WORDS } from "@/lib/account-words";
 import { ACCOUNT_MARK, MARK, readProblem, SIGN_IN_PROBLEMS, type SignInProblem, type SignInWays, safeNext } from "@/lib/api/account";
 import { type AccountLoad, loadAccount, loadSignInWays } from "@/lib/api/account-load";
+import { APP_COOKIE } from "@/lib/app-card";
 import { type InAppBrowser, inAppBrowser } from "@/lib/in-app-browser";
 
 import { EmailSignIn } from "./email-sign-in";
@@ -49,7 +50,8 @@ export async function loadSignIn(searchParams: Params): Promise<SignInView> {
     if (me.ok) redirect(next === "/" ? "/account" : next);
     if (me.status === 401) redirect(`/auth/ended?next=${encodeURIComponent(next)}`);
   }
-  const [ways, app] = await Promise.all([loadSignInWays(), headers().then((h) => inAppBrowser(h.get("user-agent") ?? ""))]);
+  const [ways, head, jar] = await Promise.all([loadSignInWays(), headers(), cookies()]);
+  const app = inAppBrowser(head.get("user-agent") ?? "", jar.get(APP_COOKIE.app) !== undefined);
   return {
     next,
     // Keep shopping never leads to a page that needs a sign in, which would only send the shopper straight back here.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { APP_WORDS } from "@/lib/app-words";
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
 import { FRAME_WORD_MAX, FRAME_WORDS } from "@/lib/frame-words";
 
@@ -91,5 +92,15 @@ describe("siteSchema highlight (Phase 19b)", () => {
     expect(siteSchema.parse({ ...base, home, theme: { greys: "warm" } }).theme.accent).toBe("red");
     expect(siteSchema.parse({ ...base, home, theme: { greys: "", accent: "ink" } }).theme.accent).toBe("ink");
     expect(siteSchema.parse({ ...base, home, theme: { greys: "", accent: "gold" } }).theme.accent).toBe("red");
+  });
+});
+
+describe("siteSchema Home Screen app card", () => {
+  const parse = (app: unknown) => siteSchema.parse({ ...base, home: { eyebrow: "", headline: "", body: "", cta: null }, app }).app;
+  it("stays off with the store's own words unless Mission Control says on", () => {
+    for (const app of [undefined, null, {}, "yes", { on: "true", words: null }, { on: false, words: { title: " " } }]) expect(parse(app)).toEqual({ on: false, words: APP_WORDS });
+  });
+  it("uses the words that are written and never a stray key", () => {
+    expect(parse({ on: true, words: { title: " Close by ", price: "x", share: 7 } })).toEqual({ on: true, words: { ...APP_WORDS, title: "Close by" } });
   });
 });
