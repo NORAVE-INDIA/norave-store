@@ -5,6 +5,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "
 import { useEffect, useId, useRef } from "react";
 
 import { FIELD_LABEL } from "@/components/shared/solid-button";
+import { SwitchRow } from "@/components/shared/switch-row";
 import { cleanWords } from "@/lib/clean-words";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -47,7 +48,6 @@ export function GiftChoice({
   onNote: (note: string) => void;
 }) {
   const still = useReducedMotion();
-  const label = useId();
   const field = useId();
   const count = useId();
   const size = giftNoteSize(note);
@@ -60,34 +60,7 @@ export function GiftChoice({
   return (
     <LazyMotion features={domAnimation}>
       <div className="flex flex-col">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={gift}
-          aria-labelledby={label}
-          disabled={disabled}
-          onClick={() => onGift(!gift)}
-          className="flex min-h-11 items-center justify-between gap-4 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:opacity-60"
-        >
-          <span id={label} className="flex items-center gap-2.5 text-base text-foreground">
-            <Gift aria-hidden strokeWidth={1.5} className="size-4" />
-            This is a gift
-          </span>
-          <span
-            aria-hidden
-            className={cn(
-              "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors duration-(--duration-base) motion-reduce:transition-none",
-              gift ? "border-foreground bg-foreground" : "border-border-strong bg-transparent",
-            )}
-          >
-            <m.span
-              initial={false}
-              animate={{ x: gift ? 18 : 2 }}
-              transition={{ duration: still ? 0 : duration.fast, ease }}
-              className={cn("size-4 rounded-full", gift ? "bg-background" : "bg-foreground")}
-            />
-          </span>
-        </button>
+        <SwitchRow icon={Gift} label="This is a gift" on={gift} onChange={onGift} disabled={disabled} />
         <AnimatePresence initial={false}>
           {gift ? (
             <m.div
