@@ -82,7 +82,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
       <div className="absolute top-2.5 left-0 h-0 w-[7.375rem] origin-left md:top-32 md:w-[21.5rem] md:-rotate-[24deg]">
         <m.div
           className="season-satin absolute inset-x-0 -top-[0.4375rem] h-3.5 overflow-hidden md:-top-3 md:h-6"
-          initial={{ clipPath: "inset(0 100% 0 0)" }}
+          initial={still ? false : { clipPath: "inset(0 100% 0 0)" }}
           animate={{ clipPath: "inset(0 0% 0 0)", transition: { duration: 0.7, ease: ease.out } }}
         >
           {still ? null : (
@@ -111,7 +111,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
           <m.div
             className="size-0"
             style={still ? undefined : { rotate: lean }} // the page's own speed, which no class can hold
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: still ? 1 : 0.9 }}
             animate={{ opacity: 1, scale: 1, transition: { duration: 0.45, ease: ease.out, delay: 0.45 } }}
           >
             <Image src="/brand/season/bow.webp" alt="" width={325} height={312} sizes="60px" className="absolute top-0 left-0 w-7 max-w-none -translate-x-[50.6%] -translate-y-[38%] drop-shadow-[0_2px_3px_rgb(0_0_0/0.35)] md:w-15" />

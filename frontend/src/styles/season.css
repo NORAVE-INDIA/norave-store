@@ -1,7 +1,8 @@
 /*
  * The season's light on the whole store (FESTIVE-WINDOW-PLAN.md, W4). One warm lamp hangs above the shop, so every
  * light starts at the top edge and falls down. SeasonMark writes on <html> what is lit (lib/season-look.ts); without
- * that mark, or with the shopper's own lights switch off, not one rule here applies.
+ * that mark not one rule here applies. With the shopper's own lights switch off nothing is lit: only the fades stay, so
+ * the light leaves softly.
  */
 /* By day light cannot glow on paper, so it is gold; at night amber for Christmas, champagne for New Year. */
 :root[data-glow~="christmas"] {
@@ -25,7 +26,9 @@
 
 /* The house's diamond lights when a page is read to its end, and stays lit in the band of names, the shop's own street. */
 @utility season-diamond {
-  transition: background-color 700ms var(--ease-snap), box-shadow 700ms var(--ease-snap);
+  :root[data-glow] & {
+    transition: background-color var(--duration-slow) var(--ease-snap), box-shadow var(--duration-slow) var(--ease-snap);
+  }
   :root[data-glow~="header"]:not([data-lights="off"]) header[data-arrived] &,
   :root[data-glow~="header"]:not([data-lights="off"]) &[data-lit] {
     background-color: var(--season-light);
@@ -61,7 +64,7 @@
  * reading height (data-lit, set by v2/season/card-light.tsx). It sits behind the card, so the photo is never tinted.
  */
 @utility season-pool {
-  :root[data-glow~="product"]:not([data-lights="off"]) & {
+  :root[data-glow~="product"] & {
     position: relative;
     &::before {
       content: "";
@@ -76,6 +79,18 @@
       pointer-events: none;
       transition: opacity 200ms var(--ease-snap), translate 200ms var(--ease-snap);
     }
+    @media (prefers-reduced-motion: reduce) {
+      &::before {
+        translate: none;
+      }
+    }
+    @media print {
+      &::before {
+        display: none;
+      }
+    }
+  }
+  :root[data-glow~="product"]:not([data-lights="off"]) & {
     &:has(:focus-visible)::before,
     &[data-lit]::before {
       opacity: 1;
@@ -89,21 +104,14 @@
         transition-duration: 420ms;
       }
     }
-    @media (prefers-reduced-motion: reduce) {
-      &::before {
-        translate: none;
-      }
-    }
-    @media print {
-      &::before {
-        display: none;
-      }
-    }
   }
 }
 
 /* The lamp above one large photo (the story reel, the featured piece): always on, around the lift it already has. */
 @utility season-halo {
+  :root[data-glow~="home"] & {
+    transition: box-shadow var(--duration-slow) var(--ease-snap);
+  }
   :root[data-glow~="home"]:not([data-lights="off"]) & {
     box-shadow: var(--lift), 0 -6px 90px -10px color-mix(in srgb, var(--season-light) 55%, transparent);
   }

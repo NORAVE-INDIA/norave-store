@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, Curve, type Group, type InstancedMesh, NormalBlending, Object3D, TubeGeometry, Vector3 } from "three";
+import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, Curve, type Group, type InstancedMesh, type Material, type Mesh, NormalBlending, Object3D, TubeGeometry, Vector3 } from "three";
 
 import type { SeasonLook } from "@/lib/season";
 import { useGlow } from "@/lib/season-look";
@@ -41,16 +41,21 @@ function haloTexture(): CanvasTexture {
 
 type Needle = { at: Vector3; dir: Vector3; len: number; colour: Color };
 
-/** Everything that does not move: the wire, where each light hangs and its colour and beat, and the fir's needles. */
-function build(look: SeasonLook, dark: boolean, length: number, R: number) {
+/** The room between two lights, in rod radii. */
+const GAP = 5.2;
+
+/**
+ * Everything that does not move: the wire, where each light hangs and its colour and beat, and the fir's needles. All of
+ * it is measured in rod radii, so a window being resized only scales it and it is made again only when a light is added
+ * or taken away.
+ */
+function build(look: SeasonLook, dark: boolean, length: number) {
   const next = seeded(look === "christmas" ? 2412 : 3112);
-  const pitch = R * 9;
-  const turns = Math.max(1, Math.round(length / pitch));
-  const helix = new Helix(length, R * 1.22, turns);
-  const wire = new TubeGeometry(helix, turns * 14, R * 0.11, 5, false);
-  const gap = R * 5.2;
-  const count = Math.max(2, Math.floor(length / gap));
-  const xs = Array.from({ length: count }, (_, j) => (j + 0.5 - count / 2) * gap);
+  const turns = Math.max(1, Math.round(length / 9));
+  const helix = new Helix(length, 1.22, turns);
+  const wire = new TubeGeometry(helix, turns * 14, 0.11, 5, false);
+  const count = Math.max(2, Math.round(length / GAP));
+  const xs = Array.from({ length: count }, (_, j) => (j + 0.5 - count / 2) * GAP);
   // By night the window's own lights, a few of them its sparks; by day its gold leaf, since light cannot glow on paper.
   const night = [...LIGHTS[look].street, ...LIGHTS[look].street, ...LIGHTS[look].spark];
   const palette = dark ? night : LEAF[look];
@@ -58,7 +63,7 @@ function build(look: SeasonLook, dark: boolean, length: number, R: number) {
   const beats = xs.map(() => ({ speed: 0.8 + next() * 1.6, phase: next() * Math.PI * 2 }));
   const fir = GARLAND[look].fir;
   const needles: Needle[] = [];
-  const many = fir.length > 0 ? Math.min(3600, Math.floor(length / (R * 0.09))) : 0;
+  const many = fir.length > 0 ? Math.min(3600, Math.floor(length / 0.09)) : 0;
   const p = new Vector3();
   for (let i = 0; i < many; i++) {
     const t = (i + next()) / many;
@@ -66,7 +71,7 @@ function build(look: SeasonLook, dark: boolean, length: number, R: number) {
     const round = t * turns * Math.PI * 2 + (next() - 0.5) * 4.4;
     const lean = (next() - 0.5) * 2.4;
     const dir = new Vector3(Math.sin(lean), Math.sin(round) * Math.cos(lean), Math.cos(round) * Math.cos(lean));
-    needles.push({ at: new Vector3(p.x, Math.sin(round) * R * 1.05, Math.cos(round) * R * 1.05), dir, len: R * (1 + next() * 1.4), colour: new Color(fir[Math.floor(next() * fir.length)]) });
+    needles.push({ at: new Vector3(p.x, Math.sin(round) * 1.05, Math.cos(round) * 1.05), dir, len: 1 + next() * 1.4, colour: new Color(fir[Math.floor(next() * fir.length)]) });
   }
   const halo = haloTexture();
   // One needle: a thin open cone standing on its base, so it can be stood out from the wire.
@@ -117,8 +122,24 @@ const UP = new Vector3(0, 1, 0);
 const o = new Object3D();
 const c = new Color();
 
+/** How much of the garland shows, 0 to 1, by fading everything it is made of. */
+function seeThrough(root: Group, shows: number) {
+  root.traverse((part) => {
+    const made = (part as Mesh).material as Material | undefined;
+    if (!made) return;
+    const full = (made.userData.full ??= { opacity: made.opacity, transparent: made.transparent }) as { opacity: number; transparent: boolean };
+    const clear = shows < 1 || full.transparent;
+    if (made.transparent !== clear) {
+      made.transparent = clear;
+      made.needsUpdate = true;
+    }
+    made.opacity = full.opacity * shows;
+  });
+}
+
 function Wound({ look, leaving, onGone, calm, dark, length, radius: R, pieces, at, swing }: Omit<Props, "look"> & { look: SeasonLook; leaving: boolean; onGone: () => void }) {
-  const made = useMemo(() => build(look, dark, length, R), [look, dark, length, R]);
+  const lights = Math.max(2, Math.round(length / R / GAP));
+  const made = useMemo(() => build(look, dark, lights * GAP), [look, dark, lights]);
   useEffect(() => () => made.dispose(), [made]);
   const root = useRef<Group>(null);
   const fir = useRef<Group>(null);
@@ -126,7 +147,7 @@ function Wound({ look, leaving, onGone, calm, dark, length, radius: R, pieces, a
   const bulbs = useRef<InstancedMesh>(null);
   const halos = useRef<InstancedMesh>(null);
   const sim = useRef(newGarland());
-  const live = useRef({ grow: 0, clock: 0 });
+  const live = useRef({ grow: 0, clock: 0, fade: 1 });
 
   // The fir is set once: each needle stands out from the wire, leaning its own way.
   useLayoutEffect(() => {
@@ -135,14 +156,14 @@ function Wound({ look, leaving, onGone, calm, dark, length, radius: R, pieces, a
     made.needles.forEach((n, i) => {
       o.position.copy(n.at);
       o.quaternion.setFromUnitVectors(UP, n.dir);
-      o.scale.set(R * 0.13, n.len, R * 0.13);
+      o.scale.set(0.13, n.len, 0.13);
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
       mesh.setColorAt(i, n.colour);
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [made, R]);
+  }, [made]);
 
   useFrame((_, delta) => {
     const l = live.current;
@@ -150,20 +171,25 @@ function Wound({ look, leaving, onGone, calm, dark, length, radius: R, pieces, a
     l.clock += dt;
     // Out of the rod as the look arrives, back into it, quicker, as it leaves.
     const to = leaving ? 0 : 1;
-    l.grow = calm ? to : l.grow + (to - l.grow) * Math.min(1, dt * (leaving ? 7 : 3.5));
+    l.grow += (to - l.grow) * Math.min(1, dt * (leaving ? 7 : 3.5));
+    if (!leaving && l.grow > 0.995) l.grow = 1;
     if (leaving && l.grow < 0.02) return onGone();
-    root.current?.scale.set(1, l.grow, l.grow);
-    stepGarland(sim.current, made.xs, pieces, at, swing, R * 14, dt, l.clock, calm);
+    // Calm, nothing grows: it comes into view where it hangs and fades away again.
+    const thick = calm ? R : R * l.grow;
+    root.current?.scale.set(R, thick, thick);
+    const fade = calm ? l.grow : 1;
+    if (root.current && fade !== l.fade) seeThrough(root.current, (l.fade = fade));
+    stepGarland(sim.current, made.xs, pieces, (i) => at(i) / R, swing, 14, dt, l.clock, calm);
     if (fir.current) fir.current.rotation.x = sim.current.twist;
     const b = bulbs.current;
     const h = halos.current;
     if (!b) return;
-    const drop = R * 2.1;
+    const drop = 2.1;
     for (let j = 0; j < made.xs.length; j++) {
       const a = sim.current.a[j] ?? 0;
-      o.position.set(made.xs[j] + Math.sin(a) * drop, -R * 0.8 - Math.cos(a) * drop, R * 1.05);
+      o.position.set(made.xs[j] + Math.sin(a) * drop, -0.8 - Math.cos(a) * drop, 1.05);
       o.rotation.set(0, 0, a);
-      o.scale.set(R * 0.62, R * 0.86, R * 0.62);
+      o.scale.set(0.62, 0.86, 0.62);
       o.updateMatrix();
       b.setMatrixAt(j, o.matrix);
       const beat = made.beats[j];
@@ -171,8 +197,8 @@ function Wound({ look, leaving, onGone, calm, dark, length, radius: R, pieces, a
       b.setColorAt(j, c.copy(made.colours[j]).multiplyScalar(dark ? bright : 0.9 + (bright - 0.74) * 0.4));
       if (h) {
         o.rotation.set(0, 0, 0);
-        o.position.setZ(R * 1.35);
-        o.scale.setScalar(R * (dark ? 9 : 5));
+        o.position.setZ(1.35);
+        o.scale.setScalar(dark ? 9 : 5);
         o.updateMatrix();
         h.setMatrixAt(j, o.matrix);
         h.setColorAt(j, c.copy(made.colours[j]).multiplyScalar(bright * (dark ? 0.5 : 1)));
@@ -188,7 +214,7 @@ function Wound({ look, leaving, onGone, calm, dark, length, radius: R, pieces, a
 
   const n = made.xs.length;
   return (
-    <group ref={root} scale={[1, 0, 0]}>
+    <group ref={root} scale={[R, 0, 0]}>
       <group ref={fir}>
         <mesh geometry={made.wire}>
           <meshStandardMaterial color={GARLAND[look].wire} roughness={0.6} metalness={look === "new_year" ? 0.8 : 0.1} />
