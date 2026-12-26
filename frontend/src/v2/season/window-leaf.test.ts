@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { leafMesh } from "./window-leaf";
 
-const air = { room: new Texture(), x: 1, ground: -0.4, phone: false, quiet: false };
+const air = { room: new Texture(), x: 1, ground: -0.4, night: false, phone: false, quiet: false };
 function leaves(mesh: InstancedMesh) {
   const one = new Matrix4();
   return Array.from({ length: mesh.count }, (_, i) => {
@@ -12,11 +12,17 @@ function leaves(mesh: InstancedMesh) {
   });
 }
 
-describe("the gold leaf by day (W3)", () => {
+describe("the gold leaf (W3)", () => {
   it("starts from the same picture every time, and half as many when Mission Control picks Quiet", () => {
     const { mesh } = leafMesh("christmas", air);
     expect(leaves(leafMesh("christmas", air).mesh)).toEqual(leaves(mesh));
     expect(leafMesh("christmas", { ...air, quiet: true }).mesh.count).toBe(mesh.count / 2);
+  });
+
+  it("falls at night too, with fewer leaves", () => {
+    const night = leafMesh("christmas", { ...air, night: true }).mesh.count;
+    expect(night).toBeGreaterThan(50);
+    expect(night).toBeLessThan(leafMesh("christmas", air).mesh.count);
   });
 
   it("falls and drifts without a leaf ever jumping while it can be seen", () => {

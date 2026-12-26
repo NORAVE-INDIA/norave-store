@@ -27,9 +27,15 @@ export const LIGHTS = {
 
 /** The same window by day: light cannot glow on paper, so the sun comes in and gold leaf falls through it. */
 export const DAY = {
-  christmas: { sky: "#dde6ec", glow: "#f3cf98", /** the most common first */ leaf: ["#e0a032", "#edbd5c", "#c98824", "#b3261e"] },
-  new_year: { sky: "#d6e0ee", glow: "#efdcb0", leaf: ["#dfb354", "#ecd08c", "#c89a40", "#c3cedd"] },
-} as const satisfies Record<SeasonLook, { sky: string; glow: string; leaf: readonly string[] }>;
+  christmas: { sky: "#dde6ec", glow: "#f3cf98" },
+  new_year: { sky: "#d6e0ee", glow: "#efdcb0" },
+} as const satisfies Record<SeasonLook, { sky: string; glow: string }>;
+
+/** The gold leaf that falls in the window, day and night, the most common colour first. */
+export const LEAF = {
+  christmas: ["#e0a032", "#edbd5c", "#c98824", "#b3261e"],
+  new_year: ["#dfb354", "#ecd08c", "#c89a40", "#c3cedd"],
+} as const satisfies Record<SeasonLook, readonly string[]>;
 
 const COOL = ["#cfe4ff", "#a9c8ff"];
 

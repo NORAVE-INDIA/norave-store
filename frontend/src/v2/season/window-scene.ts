@@ -43,7 +43,7 @@ import { DAY, type Light, LIGHTS, lightsFor, qualityWatch } from "./window-light
 
 /**
  * The lit window (W3): the house hat on a dark ledge under a warm lamp, the street's lights out of focus far behind.
- * By day the morning sun comes in: the hat stands on the page's own paper and gold leaf falls around it. Drawn with
+ * By day the morning sun comes in and the hat stands on the page's own paper. Gold leaf falls in both. Drawn with
  * three itself, not the React renderer the other scenes use: the still pictures are taken from this same file
  * (scripts/season-stills.mjs), so the 3D takes over from them without a jump. At its first moment nothing moves yet;
  * movement grows from there.
@@ -293,11 +293,9 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   if (o.hat) hat.add(hatOn(o.look, leather, spent));
   scene.add(hat);
 
-  const leaf = night ? null : leafMesh(o.look, { room: environment.texture, x: place.x, ground: place.y - 0.07, phone: o.phone, quiet: o.quiet });
-  if (leaf) {
-    spent.push(leaf.mesh, leaf.mesh.geometry, leaf.mesh.material);
-    scene.add(leaf.mesh);
-  }
+  const leaf = leafMesh(o.look, { room: environment.texture, x: place.x, ground: place.y - 0.07, night, phone: o.phone, quiet: o.quiet });
+  spent.push(leaf.mesh, leaf.mesh.geometry, leaf.mesh.material);
+  scene.add(leaf.mesh);
 
   // At night a dark polished ledge that fades into the street; by day only the lamp's pool and the hat's own shadow lie
   // on the paper.
@@ -371,7 +369,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     air.push *= Math.exp(-step * 1.6);
     air.drift += air.push * 0.9 * step;
     air.time += (live + Math.abs(air.push) * 2.5) * step;
-    leaf?.move(air.time, air.drift);
+    leaf.move(air.time, air.drift);
     renderer.render(scene, camera);
   };
 

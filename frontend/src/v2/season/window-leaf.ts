@@ -2,23 +2,23 @@ import { Color, DoubleSide, InstancedMesh, MeshStandardMaterial, Object3D, Plane
 
 import type { SeasonLook } from "@/lib/season";
 
-import { DAY, seeded } from "./window-lights";
+import { LEAF, seeded } from "./window-lights";
 
 /**
- * Gold leaf in the window by day: light cannot glow on paper, so it falls on something that catches it. Thin leaves
- * turn as they come down around the hat, some lie where they landed, and the pointer's air carries them. All of it is
- * one draw call, worked out from one clock, so its first moment is always the same picture.
+ * Gold leaf in the window: thin leaves turn as they come down around the hat, some lie where they landed, and the
+ * pointer's air carries them. By day the sun lights them all; at night there are fewer, dark until one turns to the
+ * lamp. All of it is one draw call, worked out from one clock, so its first moment is always the same picture.
  */
-type Air = { /** the room its shine is taken from */ room: Texture; /** the middle of the hat */ x: number; ground: number; phone: boolean; quiet: boolean };
+type Air = { /** the room its shine is taken from */ room: Texture; /** the middle of the hat */ x: number; ground: number; night: boolean; phone: boolean; quiet: boolean };
 
 const SPREAD = { phone: [-1.7, 1.7], computer: [-2.1, 3.6] } as const;
 /** Above the frame, where a leaf comes in. */
 const TOP = 2.6;
 
-export function leafMesh(look: SeasonLook, { room, x, ground, phone, quiet }: Air) {
+export function leafMesh(look: SeasonLook, { room, x, ground, night, phone, quiet }: Air) {
   const next = seeded(27);
-  const colours: readonly string[] = DAY[look].leaf;
-  const [falling, lying] = (phone ? [90, 10] : [180, 22]).map((n) => (quiet ? n / 2 : n));
+  const colours: readonly string[] = LEAF[look];
+  const [falling, lying] = (phone ? [90, 10] : [180, 22]).map((n) => n * (night ? 0.6 : 1) * (quiet ? 0.5 : 1)).map(Math.round);
 
   // One leaf, a little bent, so it shows a bright and a dark side as it turns.
   const shape = new PlaneGeometry(1, 0.8, 8, 6);
@@ -28,7 +28,7 @@ export function leafMesh(look: SeasonLook, { room, x, ground, phone, quiet }: Ai
     at.setXYZ(i, px * (1 - 0.5 * py * py), py * (1 - 2.4 * px * px) + 0.08 * Math.sin(px * 7), 0.2 * Math.cos(px * 3) + 0.22 * px * py);
   }
   shape.computeVertexNormals();
-  const paint = new MeshStandardMaterial({ metalness: 0.72, roughness: 0.26, envMap: room, envMapIntensity: 1.35, side: DoubleSide });
+  const paint = new MeshStandardMaterial({ metalness: 0.72, roughness: 0.26, envMap: room, envMapIntensity: night ? 0.42 : 1.35, side: DoubleSide });
   const mesh = new InstancedMesh(shape, paint, falling + lying);
   mesh.frustumCulled = false;
 
