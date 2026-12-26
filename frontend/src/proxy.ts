@@ -15,13 +15,13 @@ import { storeUrl } from "@/lib/store-url";
 const MISSING_PATH = "/page-not-found";
 
 /** Asks the store API, on behalf of the shopper whose headers are given (none for the shared site copy). A body makes it a POST. */
-async function askApi(path: string, shopper: Record<string, string> = {}, body?: object): Promise<ApiAnswer | null> {
+async function askApi(path: string, shopper: Record<string, string> = {}, body?: object, patience = 3000): Promise<ApiAnswer | null> {
   try {
     const res = await fetch(new URL(path, env.API_URL_INTERNAL), {
       method: body ? "POST" : "GET",
       headers: { Accept: "application/json", ...(body && { "Content-Type": "application/json" }), ...originHeaders(env.ORIGIN_SECRET), ...shopper },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(patience),
       cache: "no-store",
     });
     return { status: res.status, body: await res.json().catch(() => null) };
@@ -34,6 +34,8 @@ async function askApi(path: string, shopper: Record<string, string> = {}, body?:
 type Published = { redirects: Redirect[]; design: Design };
 let siteCache: { at: number; site: Published } | null = null;
 const SITE_TTL_MS = 30_000;
+/** With no answer yet to fall back on, a sleeping API is waited for as long as the page itself waits (lib/api/client.ts). */
+const WAKING_MS = 8000;
 
 async function published(): Promise<Published> {
   const site = await keptSite();
@@ -43,7 +45,7 @@ async function published(): Promise<Published> {
 
 async function keptSite(): Promise<Published> {
   if (siteCache && Date.now() - siteCache.at < SITE_TTL_MS) return siteCache.site;
-  const res = await askApi("/v1/site");
+  const res = await askApi("/v1/site", {}, undefined, siteCache ? undefined : WAKING_MS);
   const body = res?.status === 200 && res.body && typeof res.body === "object" ? (res.body as { redirects?: unknown; design?: unknown }) : null;
   // An outage keeps the last answer for another half minute instead of making every page wait on the API again.
   const site: Published = body
@@ -54,7 +56,8 @@ async function keptSite(): Promise<Published> {
         // Anything else, an old site with no switch included, is today's store.
         design: body.design === "team" || body.design === "everyone" ? body.design : "current",
       }
-    : (siteCache?.site ?? { redirects: [], design: "current" });
+    : // Never answered: the new store, which every shopper sees. Today's store here was kept for everyone for a minute.
+      (siteCache?.site ?? { redirects: [], design: "everyone" });
   siteCache = { at: Date.now(), site };
   return site;
 }
