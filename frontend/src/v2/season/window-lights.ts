@@ -25,13 +25,19 @@ export const LIGHTS = {
   },
 } as const satisfies Record<SeasonLook, object>;
 
+/** The same window by day: light cannot glow on paper, so the sun comes in and gold leaf falls through it. */
+export const DAY = {
+  christmas: { sky: "#dde6ec", glow: "#f3cf98", /** the most common first */ leaf: ["#e0a032", "#edbd5c", "#c98824", "#b3261e"] },
+  new_year: { sky: "#d6e0ee", glow: "#efdcb0", leaf: ["#dfb354", "#ecd08c", "#c89a40", "#c3cedd"] },
+} as const satisfies Record<SeasonLook, { sky: string; glow: string; leaf: readonly string[] }>;
+
 const COOL = ["#cfe4ff", "#a9c8ff"];
 
 /** One light out of focus: where it hangs, its size, colour, strength, the softness of its edge and its own beat. */
 export type Light = { at: [number, number, number]; size: number; colour: string; strength: number; soft: number; beat: number };
 
 /** The same numbers in the same order every time, so the still picture and the 3D show the same lights. */
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let a = seed;
   return () => {
     a = (a + 0x6d2b79f5) | 0;

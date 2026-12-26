@@ -2,6 +2,8 @@
 
 import { type RefObject, useEffect, useState } from "react";
 
+import { isHandheld } from "@/lib/is-handheld";
+
 /**
  * False until the page has painted and the browser is idle (or the delay has passed, whichever the browser
  * allows), so heavy work such as the 3D scenes never competes with the first screen.
@@ -18,11 +20,6 @@ export function useAfterPaint(delayMs = 1200): boolean {
     return () => window.clearTimeout(id);
   }, [delayMs]);
   return ready;
-}
-
-/** Phones and tablets: a touch screen or a narrow one. These have the least to spare while a page loads. */
-function isHandheld(): boolean {
-  return window.matchMedia("(pointer: coarse), (max-width: 767px)").matches;
 }
 
 /**

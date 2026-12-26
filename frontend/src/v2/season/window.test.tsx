@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seasonSchema } from "@/lib/api/season";
@@ -24,7 +27,7 @@ const open = (s = season(), piece?: typeof belt) =>
       <SeasonHat season={s} />
     </SeasonWindow>,
   );
-const picture = () => document.querySelector('[class*="christmas-light-phone"]');
+const picture = () => document.querySelector('[style*="christmas-light-phone"]');
 /** Long enough for the scene's file to have been asked for, had it been. */
 const settled = () => act(() => new Promise((r) => setTimeout(r, 50)));
 
@@ -70,8 +73,35 @@ describe("the season's window (W3)", () => {
     set();
     open(season(over));
     await settled();
-    expect(picture()).toBeInTheDocument();
+    const quiet = "strength" in over ? "-quiet" : "";
+    for (const [name, file] of [["--day-phone", `light${quiet}-phone`], ["--day-computer", `light${quiet}-computer`], ["--night-phone", `dark${quiet}-phone`], ["--night-computer", `dark${quiet}-computer`]]) {
+      expect(document.querySelector<HTMLElement>(`[style*="--day-phone"]`)?.style.getPropertyValue(name)).toBe(`url(/brand/season/christmas-${file}.webp)`);
+      expect(existsSync(`public/brand/season/christmas-${file}.webp`)).toBe(true);
+    }
     expect(scene.create).not.toHaveBeenCalled();
+  });
+
+  it("shows the picture again and draws a new scene when the page comes back from out of sight", async () => {
+    const plays: ReturnType<typeof vi.fn>[] = [];
+    scene.create.mockImplementation(async (_, o: { onReady: () => void }) => {
+      const play = vi.fn();
+      plays.push(play);
+      setTimeout(o.onReady, 0);
+      return { play, dispose: vi.fn() };
+    });
+    const still = () => document.querySelector<HTMLElement>('[style*="--day-phone"]')!;
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <SeasonWindow season={season()}>words</SeasonWindow>
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    await waitFor(() => expect(plays[0]).toHaveBeenCalled(), { timeout: 3000 });
+    await waitFor(() => expect(still().style.opacity).toBe("0"), { timeout: 3000 });
+    rerender(page("hidden"));
+    scene.create.mockReturnValue(new Promise(() => {}));
+    rerender(page("visible"));
+    await waitFor(() => expect(still().style.opacity).toBe("1"), { timeout: 3000 });
   });
 
   it("keeps the picture, and remembers, when the 3D fails", async () => {
@@ -84,7 +114,7 @@ describe("the season's window (W3)", () => {
   it("stands the picked piece on the ledge as a link to its page, over a window without the hat", async () => {
     open(season(), belt);
     expect(screen.getByRole("link", { name: "Black Belt" })).toHaveAttribute("href", "/products/black-belt");
-    expect(document.querySelector('[class*="christmas-light-ledge-phone"]')).toBeInTheDocument();
+    expect(document.querySelector('[style*="christmas-light-ledge-phone"]')).toBeInTheDocument();
     expect(picture()).toBeNull();
     await waitFor(() => expect(scene.create.mock.calls[0]?.[1]).toMatchObject({ hat: false }));
     act(() => setFestiveLights(false));

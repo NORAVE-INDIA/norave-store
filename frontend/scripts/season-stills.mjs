@@ -25,14 +25,13 @@ for (const { name, phone, w, h, scale } of SIZES) {
   page.on("pageerror", (e) => console.error(e.message));
   await page.route("**/*", async (route) => {
     const { pathname } = new URL(route.request().url());
-    if (pathname === "/") return route.fulfill({ contentType: "text/html", body: "<body style='margin:0;background:transparent'></body>" });
+    if (pathname === "/") return route.fulfill({ contentType: "text/html", body: "<body style='margin:0'></body>" });
     return route.fulfill({ body: await readFile(`public${pathname}`), contentType: "image/jpeg" });
   });
   await page.goto(PAGE);
   await page.addScriptTag({ content: output[0].code });
   for (const look of ["christmas", "new_year"]) {
-    // By day there are no street lights, so Quiet has nothing to leave out.
-    for (const [theme, quiet, hat] of [["dark", false], ["dark", true], ["light", false]].flatMap((o) => [[...o, true], [...o, false]])) {
+    for (const [theme, quiet, hat] of ["dark", "light"].flatMap((t) => [false, true].flatMap((q) => [[t, q, true], [t, q, false]]))) {
       await page.evaluate(
         async (o) => {
           document.body.innerHTML = `<div style="position:relative;width:${innerWidth}px;height:${innerHeight}px"></div>`;
@@ -44,8 +43,8 @@ for (const { name, phone, w, h, scale } of SIZES) {
         { look, theme, quiet, phone, hat, still: true },
       );
       const file = `${OUT}/${look.replace("_", "-")}-${theme}${quiet ? "-quiet" : ""}${hat ? "" : "-ledge"}-${name}.webp`;
-      const shot = await page.screenshot({ omitBackground: true });
-      await sharp(shot).webp({ quality: 82, alphaQuality: 80, effort: 6 }).toFile(file);
+      const shot = await page.screenshot();
+      await sharp(shot).webp({ quality: 82, effort: 6 }).toFile(file);
       console.log(file, Math.round((await stat(file)).size / 1024));
     }
   }

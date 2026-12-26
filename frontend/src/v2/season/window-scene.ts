@@ -31,17 +31,22 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { isHandheld } from "@/lib/is-handheld";
 import type { SeasonLook } from "@/lib/season";
 import type { ResolvedTheme } from "@/lib/theme/theme";
 import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
+import { LEATHER } from "@/lib/three/leather";
 
-import { type Light, LIGHTS, lightsFor, qualityWatch } from "./window-lights";
+import { PALETTE } from "../palette";
+import { leafMesh } from "./window-leaf";
+import { DAY, type Light, LIGHTS, lightsFor, qualityWatch } from "./window-lights";
 
 /**
  * The lit window (W3): the house hat on a dark ledge under a warm lamp, the street's lights out of focus far behind.
- * By day the street is gone and the hat stands on the paper in a pool of lamp light. Drawn with three itself, not the
- * React renderer the other scenes use: the still pictures are taken from this same file (scripts/season-stills.mjs),
- * so the 3D takes over from them without a jump. At its first moment nothing moves yet; movement grows from there.
+ * By day the morning sun comes in: the hat stands on the page's own paper and gold leaf falls around it. Drawn with
+ * three itself, not the React renderer the other scenes use: the still pictures are taken from this same file
+ * (scripts/season-stills.mjs), so the 3D takes over from them without a jump. At its first moment nothing moves yet;
+ * movement grows from there.
  */
 export type WindowLook = { look: SeasonLook; theme: ResolvedTheme; phone: boolean; quiet: boolean; /** The house hat stands on the ledge; without it a piece's own photo does. */ hat: boolean };
 export type WindowScene = { /** Starts the movement, once the scene is on show. */ play: () => void; dispose: () => void };
@@ -65,6 +70,7 @@ const PAINT = {
   night: "#0c0b0b",
   lamp: "#ffd2a0",
   street: "#6f9bff",
+  morning: "#dfe8f2",
   left: "#ff9a4a",
   right: "#ffb872",
   pool: "#f0cf9c",
@@ -78,7 +84,6 @@ const PLACE: Record<"phone" | "computer", Place> = {
   computer: { eye: [0, 1.55, 5.6], aim: 0.12, x: 1.12, y: -0.34, scale: 0.98, turn: 0, glow: [0.72, 0.4], shape: 1.6 },
 };
 
-const LEATHER = ["nor_gl", "rough", "ao"].map((n) => `/textures/leather/${n}.jpg`);
 /** Frames drawn out of sight before the scene is shown, so its slow first ones are never seen. */
 const WARM_FRAMES = 4;
 /** The most points drawn each frame on a computer, so a very large screen stays smooth. */
@@ -86,6 +91,9 @@ const MOST_POINTS = 3_000_000;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+
+/** A colour exactly as it is written, for the paints below that hand their numbers straight to the screen. */
+const asWritten = (hex: string) => new Color(hex).convertLinearToSRGB();
 
 /** Every light in one draw call, each a real lens disc: flat inside, a slightly brighter rim, a soft edge. */
 function lightsMesh(lights: Light[]) {
@@ -130,37 +138,56 @@ function lightsMesh(lights: Light[]) {
   return { mesh, time: paint.uniforms.time };
 }
 
-/** The street at blue hour, far behind the glass. Its warm glow keeps its place whatever the width. */
-function skyMesh(look: SeasonLook, place: Place) {
+/**
+ * What is far behind the glass: the street at blue hour, or a pale morning whose sun comes in slowly turning rays. The
+ * warm glow keeps its place whatever the width.
+ */
+function skyMesh(look: SeasonLook, theme: ResolvedTheme, place: Place) {
+  const night = theme === "dark";
+  const own = night ? LIGHTS[look] : DAY[look];
+  const tone = night ? (hex: string) => new Color(hex) : asWritten;
   const wide = { value: 1 };
+  const time = { value: 0 };
   const paint = new ShaderMaterial({
     depthTest: false,
     depthWrite: false,
+    defines: night ? {} : { DAY: "" },
     uniforms: {
-      sky: { value: new Color(LIGHTS[look].sky) },
-      night: { value: new Color(PAINT.night) },
-      warm: { value: new Color(LIGHTS[look].glow) },
+      sky: { value: tone(own.sky) },
+      page: { value: tone(night ? PAINT.night : PALETTE.light.background) },
+      warm: { value: tone(own.glow) },
       glow: { value: new Vector2(...place.glow) },
       wide,
+      time,
     },
     vertexShader: /* glsl */ `
       varying vec2 at; uniform float wide;
       void main() { at = vec2((uv.x - 0.5) * wide + 0.5, uv.y); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
     fragmentShader: /* glsl */ `
-      varying vec2 at; uniform vec3 sky; uniform vec3 night; uniform vec3 warm; uniform vec2 glow;
+      varying vec2 at; uniform vec3 sky; uniform vec3 page; uniform vec3 warm; uniform vec2 glow; uniform float time;
       float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
-        vec3 c = mix(night, sky, smoothstep(0.30, 0.62, at.y) * (1.0 - 0.55 * smoothstep(0.62, 1.0, at.y)) * mix(0.55, 1.0, smoothstep(0.15, 0.7, at.x)));
         float d = length((at - glow) * vec2(1.25, 1.0));
-        c += warm * 0.75 * exp(-d * d * 7.0);
-        c = mix(night, c, smoothstep(0.0, 0.22, at.y));
+        #ifdef DAY
+          vec3 c = mix(page, sky, 0.9 * smoothstep(0.35, 0.9, at.y));
+          c = mix(c, warm, 0.8 * exp(-d * d * 3.2));
+          vec2 from = at - vec2(1.12, 1.3);
+          float turn = atan(from.x, -from.y) * 5.0;
+          float rays = 0.5 + 0.28 * sin(turn * 2.3 + time * 0.11) + 0.22 * sin(turn * 5.1 - time * 0.17 + 1.7);
+          rays = smoothstep(0.5, 0.95, rays) * smoothstep(1.75, 0.35, length(from));
+          c = mix(c, vec3(1.0, 0.992, 0.965), 0.85 * rays);
+        #else
+          vec3 c = mix(page, sky, smoothstep(0.30, 0.62, at.y) * (1.0 - 0.55 * smoothstep(0.62, 1.0, at.y)) * mix(0.55, 1.0, smoothstep(0.15, 0.7, at.x)));
+          c += warm * 0.75 * exp(-d * d * 7.0);
+        #endif
+        c = mix(page, c, smoothstep(0.0, 0.22, at.y));
         gl_FragColor = vec4(c + (grain(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
       }`,
   });
   const mesh = new Mesh(new PlaneGeometry(2, 2), paint);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
-  return { mesh, fit: (shape: number) => (wide.value = shape / place.shape) };
+  return { mesh, time, fit: (shape: number) => (wide.value = shape / place.shape) };
 }
 
 /** A round pool that fades to nothing around its middle, for the ledge's edges and the lamp's light. Soft on paper, where an edge would show. */
@@ -229,7 +256,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   const place = o.phone ? PLACE.phone : PLACE.computer;
   const spent: { dispose: () => void }[] = [...leather];
 
-  const renderer = new WebGLRenderer({ antialias: true, alpha: !night, powerPreference: "high-performance" });
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
@@ -251,9 +278,9 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   camera.position.set(...place.eye);
   camera.lookAt(0, place.aim, 0);
 
-  const sky = night ? skyMesh(o.look, place) : null;
+  const sky = skyMesh(o.look, o.theme, place);
   const lights = night ? lightsMesh(lightsFor(o.look, o.phone, o.quiet)) : null;
-  for (const m of [sky?.mesh, lights?.mesh]) {
+  for (const m of [sky.mesh, lights?.mesh]) {
     if (!m) continue;
     spent.push(m.geometry, m.material);
     scene.add(m);
@@ -265,6 +292,12 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   hat.rotation.set(-0.02, place.turn, 0);
   if (o.hat) hat.add(hatOn(o.look, leather, spent));
   scene.add(hat);
+
+  const leaf = night ? null : leafMesh(o.look, { room: environment.texture, x: place.x, ground: place.y - 0.07, phone: o.phone, quiet: o.quiet });
+  if (leaf) {
+    spent.push(leaf.mesh, leaf.mesh.geometry, leaf.mesh.material);
+    scene.add(leaf.mesh);
+  }
 
   // At night a dark polished ledge that fades into the street; by day only the lamp's pool and the hat's own shadow lie
   // on the paper.
@@ -290,7 +323,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   lamp.shadow.mapSize.set(1024, 1024);
   lamp.shadow.radius = night ? 7 : 14;
   lamp.shadow.bias = -0.0008;
-  const street = new DirectionalLight(PAINT.street, night ? LIGHTS[o.look].moon : 0.5);
+  const street = new DirectionalLight(night ? PAINT.street : PAINT.morning, night ? LIGHTS[o.look].moon : 0.9);
   street.position.set(-4, 2.2, -3);
   const left = new PointLight(PAINT.left, 3.2, 6);
   left.position.set(place.x - 2, 0.5, -1.4);
@@ -299,7 +332,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   scene.add(lamp, street, left, right);
   spent.push(lamp, street, left, right);
 
-  const handheld = window.matchMedia("(pointer: coarse), (max-width: 767px)").matches;
+  const handheld = isHandheld();
   let sharp = 2;
   const fit = () => {
     const w = host.clientWidth || 1;
@@ -309,14 +342,17 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    sky?.fit(camera.aspect);
+    sky.fit(camera.aspect);
   };
   fit();
 
   // The lamp and the hat lean towards the pointer a little, on a computer.
   const lean = { x: 0, y: 0, toX: 0, toY: 0 };
+  // A moving pointer stirs the air, and the falling leaf goes with it until the air is still again.
+  const air = { push: 0, drift: 0, time: 0 };
   const onMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse") return;
+    air.push = Math.max(-1, Math.min(1, air.push + (e.movementX / window.innerWidth) * 3));
     lean.toX = (e.clientX / window.innerWidth) * 2 - 1;
     lean.toY = (e.clientY / window.innerHeight) * 2 - 1;
   };
@@ -330,7 +366,12 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     lean.y += (lean.toY - lean.y) * follow;
     hat.rotation.set(-0.02 + lean.y * 0.05 * live, place.turn + (Math.sin(time * 0.25) * 0.12 + lean.x * 0.12) * live, 0);
     lamp.position.x = place.x + 0.9 + lean.x * 0.9 * live;
+    sky.time.value = time;
     if (lights) lights.time.value = time;
+    air.push *= Math.exp(-step * 1.6);
+    air.drift += air.push * 0.9 * step;
+    air.time += (live + Math.abs(air.push) * 2.5) * step;
+    leaf?.move(air.time, air.drift);
     renderer.render(scene, camera);
   };
 
