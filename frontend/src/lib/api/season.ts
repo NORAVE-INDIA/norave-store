@@ -36,6 +36,7 @@ export const seasonSchema = z
       where: z.object({ home: place, rail: place, product: place, buttons: place, header: place }).catch(everywhere),
       ledge: z.string().catch(""),
       evening: z.boolean().catch(false),
+      midnight: z.object({ on: z.boolean().catch(false), product: z.string().catch("") }).catch({ on: false, product: "" }),
       words: z.object({ christmas: words(CHRISTMAS_WORDS), new_year: words(NEW_YEAR_WORDS) }).catch({ christmas: CHRISTMAS_WORDS, new_year: NEW_YEAR_WORDS }),
     }),
   )

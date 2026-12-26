@@ -217,7 +217,7 @@ export function AppCard({ words, signInOn, v2, counted }: { words: AppWords; sig
 function Head({ title, line, close, onClose }: { title: string; line?: string; close: string; onClose: () => void }) {
   return (
     <div className="flex items-center gap-3">
-      <Image src="/brand/app-192.png" alt="" width={48} height={48} className="size-12 shrink-0 rounded-[22%] border border-border" />
+      <Image src="/brand/app-192.png" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-[22%] border border-border" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="font-display text-lg leading-snug text-balance text-foreground">
           <MarkdownLine text={title} />

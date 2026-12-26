@@ -14,17 +14,23 @@ export type ShownLook = SeasonLook | "off";
 let shown: ShownLook | null = null;
 /** What is lit on this page (W4): the look, each place, and "quiet". Kept on <html> too, where the styles read it. */
 let glow = "";
+/** The server's time when this look was first said. */
+let since = 0;
 const listeners = new Set<() => void>();
 
 /** Said by SeasonMark alone; null once it has left the page. */
-export function showLook(look: ShownLook | null, lit = ""): void {
+export function showLook(look: ShownLook | null, lit = "", now = 0): void {
   if (look === shown && lit === glow) return;
+  if (look !== shown) since = now;
   shown = look;
   glow = lit;
   if (lit) document.documentElement.setAttribute("data-glow", lit);
   else document.documentElement.removeAttribute("data-glow");
   listeners.forEach((tell) => tell());
 }
+
+/** The server's time when the look on show was first said, to tell someone here as it changed from someone who came later. */
+export const lookSince = () => since;
 
 function subscribe(tell: () => void) {
   listeners.add(tell);

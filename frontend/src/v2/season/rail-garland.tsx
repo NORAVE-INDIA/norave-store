@@ -112,9 +112,10 @@ export function useGarlandLook(): GarlandLook {
 
 export function RailGarland(props: Props) {
   const [kept, setKept] = useState(props.look);
-  if (props.look && props.look !== kept) setKept(props.look);
+  if (props.look && !kept) setKept(props.look);
   if (!kept || props.length <= 0 || props.radius <= 0) return null;
-  return <Wound {...props} look={kept} leaving={!props.look} onGone={() => setKept(null)} />;
+  // A new look never swaps in (W5): the old garland goes back into the rod and the new one grows out of it.
+  return <Wound {...props} look={kept} leaving={props.look !== kept} onGone={() => setKept(props.look)} />;
 }
 
 const UP = new Vector3(0, 1, 0);

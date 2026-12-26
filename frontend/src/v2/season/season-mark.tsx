@@ -65,7 +65,8 @@ export function SeasonMark({ season }: { season: Season }) {
       const next = nextChange(season, known);
       if (next === null) return;
       const left = next - known;
-      if (left <= close) timer = setTimeout(() => settle(next), left);
+      // A timer held up by a sleeping phone says how late it is, by the device's own count.
+      if (left <= close) timer = setTimeout(() => settle(Math.max(next, known + Date.now() - since)), left);
       else timer = setTimeout(ask, Math.min(left - HOUR, LONGEST));
     };
     // A phone's timers stop while it sleeps.
@@ -86,9 +87,10 @@ export function SeasonMark({ season }: { season: Season }) {
   }, [season]);
 
   // The later of the two: a page kept from before a change never brings the old look back.
-  const look = lookAt(season, Math.max(now, season.at));
+  const at = Math.max(now, season.at);
+  const look = lookAt(season, at);
   const lit = glowOn(usePathname() ?? "/", look, season);
-  useEffect(() => showLook(look, lit), [look, lit]);
+  useEffect(() => showLook(look, lit, at), [look, lit, at]);
   useEffect(() => () => showLook(null), []);
   const evening = season.evening && look !== "off";
   useEffect(() => setEvening(evening), [evening]);
