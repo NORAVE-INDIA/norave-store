@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef } from "react";
 
-import { ProductImage } from "@/components/shared/product-image";
+import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
 import { V2_LABEL, V2_PILL } from "@/components/shared/solid-button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { TrendingItem } from "@/lib/api/trending";
@@ -118,7 +118,7 @@ export function RailDetail({ item, side, onClose, returnFocus }: Props) {
             <div className="relative aspect-[4/5] max-h-[52svh] w-full overflow-hidden bg-surface md:max-h-none">
               {item.image ? (
                 <motion.div variants={photo} className="absolute inset-0">
-                  <ProductImage image={{ ...item.image, alt: item.image.alt || item.name }} sizes="(min-width: 768px) 30rem, 100vw" className="object-cover" />
+                  <ProductImage image={{ ...item.image, alt: item.image.alt || item.name }} sizes={`(min-width: 768px) 30rem, ${FULL_WIDTH}`} className="object-cover" />
                 </motion.div>
               ) : null}
             </div>

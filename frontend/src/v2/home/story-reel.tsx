@@ -5,7 +5,7 @@ import { ArrowRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { ProductImage } from "@/components/shared/product-image";
+import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
 import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
 import type { ProductImage as ProductImageData, SellState, Stock } from "@/lib/api/products";
@@ -44,7 +44,7 @@ function Slide({ piece, shown, first, index, count }: { piece: StoryPiece; shown
       inert={!shown}
       className={cn("absolute inset-0 transition-opacity duration-300 ease-out", shown ? "opacity-100" : "opacity-0")}
     >
-      <ProductImage image={{ ...piece.image, alt: piece.image.alt || piece.name }} sizes="(min-width: 768px) 28rem, 100vw" priority={first} className="size-full object-cover" />
+      <ProductImage image={{ ...piece.image, alt: piece.image.alt || piece.name }} sizes={`(min-width: 768px) 28rem, ${FULL_WIDTH}`} priority={first} className="size-full object-cover" />
       <div aria-hidden className="photo-scrim absolute inset-x-0 bottom-0 h-3/5" />
       <div className="pointer-events-none absolute inset-x-5 bottom-5 z-20 grid justify-items-start gap-2">
         <PieceNote stock={stockToShow(piece.sell_state, piece.stock)} offerEndsAt={piece.offer_ends_at} sellState={piece.sell_state} className={LABEL} />

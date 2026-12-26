@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { Markdown } from "@/components/shared/markdown";
-import { ProductImage } from "@/components/shared/product-image";
+import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { NotifyBlock } from "@/features/notify/notify-block";
 import { ProductCardSkeleton } from "@/features/products/product-card";
@@ -87,7 +87,7 @@ export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEF
           <div className={dress.cover}>
             <ProductImage
               image={{ ...collection.cover, alt: collection.cover.alt || collection.name }}
-              sizes="(min-width: 1024px) 42vw, 100vw"
+              sizes={`(min-width: 1024px) 42vw, ${FULL_WIDTH}`}
               priority
               className="size-full object-cover"
             />

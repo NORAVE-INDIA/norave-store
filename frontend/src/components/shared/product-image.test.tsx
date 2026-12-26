@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { fixtureImage } from "@/test/fixtures";
@@ -22,6 +22,16 @@ describe("ProductImage", () => {
   it("renders the alt text from the API", () => {
     render(<ProductImage image={fixtureImage()} sizes="50vw" />);
     expect(screen.getByAltText("A belt")).toBeInTheDocument();
+  });
+});
+
+describe("a photo shown over a file already here", () => {
+  it("lets that file go once its own is in, so nothing shows round a see through photo", async () => {
+    render(<ProductImage image={fixtureImage()} sizes="50vw" ready="/small.webp" />);
+    const img = screen.getByAltText("A belt");
+    expect(img.style.backgroundImage).toContain("/small.webp");
+    fireEvent.load(img);
+    await waitFor(() => expect(img.style.backgroundImage).toBe(""));
   });
 });
 

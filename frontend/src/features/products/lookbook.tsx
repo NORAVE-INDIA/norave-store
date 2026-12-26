@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { ProductImage } from "@/components/shared/product-image";
+import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
 import { productSlugHere, track } from "@/lib/analytics/track";
 import type { Look, LookPiece } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
@@ -16,7 +16,7 @@ import { LookPin } from "./look-pin";
 
 /** How many looks are kept on the stage around the active one (only the one just passed is seen). */
 const WINDOW = 2;
-const STAGE_SIZES = "(min-width: 1024px) 50vw, 100vw";
+const STAGE_SIZES = `(min-width: 1024px) 50vw, ${FULL_WIDTH}`;
 const PIECE_SIZES = "(min-width: 1024px) 12vw, 40vw";
 const SWIPE = 48;
 

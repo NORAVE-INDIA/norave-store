@@ -1,17 +1,18 @@
 "use client";
 
 import { type ReactNode, useLayoutEffect, useRef, useState, ViewTransition } from "react";
+import { preload } from "react-dom";
 
 import { productSlugHere, track } from "@/lib/analytics/track";
 import { useScrub } from "@/lib/use-scrub";
 
 import { FloatingStage } from "@/components/shared/floating-stage";
-import { ProductImage } from "@/components/shared/product-image";
+import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 import { useLarge } from "@/lib/use-wide";
 
-const MAIN = "(min-width: 1024px) 50vw, 100vw";
+const MAIN = `(min-width: 1024px) 50vw, ${FULL_WIDTH}`;
 const THUMB = "96px";
 
 type Props = {
@@ -26,7 +27,7 @@ type Props = {
   morph?: string;
   /** The photo to open on, from 0. */
   start?: number;
-  /** A file of that photo already in the browser (the card's), shown under it until its own file is in. */
+  /** A file of that photo already in the browser (the card's), shown under it until its own file is in; else its small copy. */
   ready?: string;
 };
 
@@ -93,6 +94,10 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
   const withAlt = images.map((img, i) => ({ ...img, alt: img.alt || `${name}, photo ${i + 1}` }));
   if (withAlt.length === 0) return <div className={cn("relative aspect-[4/5] w-full", photo)}>{over}</div>;
   const current = withAlt[Math.min(active, withAlt.length - 1)];
+  // Opened from a link, nothing of the photo is here yet: its small copy shows first, well before the sharp one on a slow line.
+  const small = withAlt[start]?.sources[0].src;
+  if (!ready && small) preload(small, { as: "image", fetchPriority: "high" });
+  const under = ready ?? small;
 
   return (
     <div>
@@ -119,7 +124,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
             <li key={i} className={cn("shrink-0 snap-center", slide)}>
               {lead(
                 <div className={cn("aspect-[4/5] overflow-hidden", photo)}>
-                  <ProductImage image={img} sizes={MAIN} eager={i === start} ready={i === start ? ready : undefined} className="size-full object-cover" />
+                  <ProductImage image={img} sizes={MAIN} eager={i === start} ready={i === start ? under : undefined} className="size-full object-cover" />
                 </div>,
                 i === start && large === false,
               )}
@@ -140,7 +145,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         ) : null}
       </div>
       <div className="relative hidden lg:block">
-        {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === start} ready={active === start ? ready : undefined} />, active === start && large === true)}
+        {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} />, active === start && large === true)}
         {over}
         {withAlt.length > 1 ? (
           <ul className="mt-3 flex list-none flex-wrap gap-3">

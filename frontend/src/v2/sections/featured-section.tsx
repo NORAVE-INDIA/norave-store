@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { HeadingRise } from "@/components/shared/heading-rise";
-import { ProductImage } from "@/components/shared/product-image";
+import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
 import { FEATURED_BUTTON } from "@/features/home/featured-product";
 import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
@@ -54,7 +54,7 @@ export function FeaturedSection({ card, id, button, grid = [] }: { card: Product
 }
 
 /** The photo is about half the page wide from 768px, where the split starts, and the whole width below. */
-const SIZES = "(min-width: 768px) 52vw, 100vw";
+const SIZES = `(min-width: 768px) 52vw, ${FULL_WIDTH}`;
 
 /** The photos the lens shows: whole rows of three, at most nine. Fewer than three keeps the one photo. */
 export function gridPhotos(photos: readonly Photo[]): Photo[] {

@@ -11,6 +11,7 @@ let path = "/";
 vi.mock("next/navigation", async (real) => ({ ...(await real<typeof import("next/navigation")>()), usePathname: () => path }));
 
 // next/font only runs inside a Next.js build; each loader hands back its variable class.
+vi.mock("next/font/local", () => ({ default: (opts: { variable: string }) => ({ variable: opts.variable, className: "", style: { fontFamily: "" } }) }));
 vi.mock("next/font/google", () => {
   const loader = (opts: { variable: string }) => ({
     variable: opts.variable,

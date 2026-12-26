@@ -110,9 +110,10 @@
   --destructive: var(--danger);
   --input: var(--border-strong);
 
-  /* Type. Fonts are bundled by next/font and passed in as variables. */
-  --font-display: var(--font-gelasio), Georgia, "Times New Roman", serif;
-  --font-body: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Type. Fonts are bundled by next/font and passed in as variables; the rupee files hold
+     only the ₹ sign (src/lib/fonts.ts). */
+  --font-display: var(--font-gelasio-rupee), var(--font-gelasio), Georgia, "Times New Roman", serif;
+  --font-body: var(--font-inter-rupee), var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Big headlines (class font-luxe) and the wordmark. A font picked in Mission Control replaces the display and
      headline fonts (src/lib/fonts.ts); the wordmark is the logo and keeps Gelasio. */
   --font-headline: var(--font-cormorant), var(--font-gelasio), Georgia, serif;

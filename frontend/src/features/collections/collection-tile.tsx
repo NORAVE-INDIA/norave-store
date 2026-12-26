@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { memo } from "react";
 
-import { ProductImage } from "@/components/shared/product-image";
+import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
 import type { CollectionCard } from "@/lib/api/collections";
 
-const SIZES = "(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw";
+const SIZES = `(min-width: 1280px) 33vw, (min-width: 640px) 50vw, ${FULL_WIDTH}`;
 
 /** One collection on the page of every collection: its cover, its name and how many pieces it holds. */
 function CollectionTileView({ collection, priority, level: Name = "h2" }: { collection: CollectionCard; priority?: boolean; level?: "h2" | "h3" }) {
