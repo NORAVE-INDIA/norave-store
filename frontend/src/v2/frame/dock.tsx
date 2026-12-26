@@ -116,7 +116,8 @@ export function Dock({ words }: { words: FrameWords }) {
         {/* The lens over the item under a dragging finger; it never takes a tap. */}
         <motion.span
           aria-hidden
-          initial={false}
+          // Its real start, not `false`: the server cannot know a shopper asked for less motion, and would draw another size.
+          initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: drag.dragging ? 1 : 0, scale: drag.dragging ? 1.1 : reduce ? 1.1 : 0.9 }}
           transition={{ duration: duration.press, ease: ease.out }}
           style={{ x: drag.x }}
