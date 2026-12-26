@@ -11,7 +11,7 @@ export function SectionCta({ cta, className }: { cta: Cta; className?: string })
       <Link
         href={cta.href}
         className={cn(
-          "tracking-label inline-flex min-h-12 items-center border border-foreground px-8 text-xs uppercase text-foreground transition-colors duration-(--duration-base) hover:bg-foreground hover:text-background",
+          "tracking-label inline-flex min-h-12 items-center border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,box-shadow] duration-(--duration-base) hover:bg-foreground hover:text-background",
           className,
         )}
       >

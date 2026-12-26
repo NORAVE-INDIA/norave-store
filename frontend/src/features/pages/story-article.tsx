@@ -79,7 +79,7 @@ function Words({ text, part }: { text: Text; part: number }) {
       <Markdown text={body} className={cn("text-[1.0625rem] leading-[1.75] text-pretty text-foreground", !centre && "doc-body")} />
       {cta ? (
         <div className="-mt-5">
-          <SectionCta cta={cta} className="v2:rounded-full v2:bg-foreground v2:text-sm v2:font-medium v2:tracking-normal v2:text-background v2:normal-case" />
+          <SectionCta cta={cta} className="season-edge v2:rounded-full v2:bg-foreground v2:text-sm v2:font-medium v2:tracking-normal v2:text-background v2:normal-case" />
         </div>
       ) : null}
     </section>

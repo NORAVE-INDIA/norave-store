@@ -5,6 +5,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 
 import { settle } from "@/lib/analytics/track";
 import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
+import { useGlow } from "@/lib/season-look";
+import { flyToBag } from "@/v2/season/fly-to-bag";
 
 import { CODE_PRICES } from "./use-code-prices";
 
@@ -127,6 +129,7 @@ export function useBag(freshFor = 30_000) {
 export function useBagActions() {
   const client = useQueryClient();
   const { setOpen, setProblem, rememberFocus } = useBagUi();
+  const glow = useGlow("buttons");
   // This change is still counted while its own answer is handled, so 1 means no other change is waiting.
   const last = () => client.isMutating({ mutationKey: BAG_CHANGE }) <= 1;
 
@@ -151,13 +154,18 @@ export function useBagActions() {
   const add = useMutation({
     ...inTurn,
     // The visit is made known first (as a Notify me join does), so even an add in the first seconds lands on it.
-    mutationFn: async ({ variant, quantity }: { variant: string; quantity: number }) => {
+    mutationFn: async ({ variant, quantity }: { variant: string; quantity: number; from?: Element | null }) => {
       await settle();
       return send("POST", "/api/bag", { variant, quantity });
     },
     // Add to bag is switched off while it works, which takes the focus away: remember it first, for the drawer's close.
-    onMutate: rememberFocus,
-    onSuccess: async (bag) => {
+    onMutate: ({ from }) => {
+      rememberFocus();
+      // `from` is the button tapped: the season's light leaves it now, and the bag opens as it lands.
+      return { landed: from && glow && !glow.quiet ? flyToBag(from) : undefined };
+    },
+    onSuccess: async (bag, _, { landed }) => {
+      await landed;
       await done(bag);
       setOpen(true);
     },

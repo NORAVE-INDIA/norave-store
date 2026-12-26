@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState } from "react";
 
+import { BagCount } from "@/features/bag/bag-count";
 import { useBag } from "@/features/bag/bag-provider";
 import type { FrameWords } from "@/lib/frame-words";
 import { useTyping } from "@/lib/use-typing";
@@ -47,7 +48,7 @@ function LitPill() {
       aria-hidden
       layoutId="dock-lit"
       transition={reduce ? { duration: 0 } : spring.dock}
-      className="absolute inset-0 -z-10 rounded-full bg-foreground"
+      className="absolute inset-0 -z-10 rounded-full bg-foreground transition-shadow duration-300 season-edge"
     />
   );
 }
@@ -107,11 +108,7 @@ export function Dock({ words }: { words: FrameWords }) {
           <ReadDockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} path={path} Icon={Tag} {...link} />
         </Suspense>
         <DockLink item="bag" href="/bag" label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`} on={route === "bag"} lit={lit("bag")} onGo={setGoing} Icon={ShoppingBag}>
-          {count > 0 ? (
-            <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
-              {count}
-            </span>
-          ) : null}
+          <BagCount count={count} className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums" />
         </DockLink>
         {/* The lens over the item under a dragging finger; it never takes a tap. */}
         <motion.span
@@ -146,6 +143,8 @@ function DockLink({ item, href, label, on, lit, onGo, Icon, children }: LinkProp
       href={href}
       aria-label={label}
       aria-current={on ? "page" : undefined}
+      // Where the season's light from Add to bag lands.
+      data-bag-target={item === "bag" || undefined}
       onClick={(e) => {
         // Only a plain tap that opens the page here moves the light; a new tab or a held key leaves this page as it is.
         if (!e.defaultPrevented && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) onGo(item);

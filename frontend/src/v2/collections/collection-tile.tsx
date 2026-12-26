@@ -16,7 +16,7 @@ type Props = { collection: CollectionCard; level?: "h2" | "h3"; priority?: boole
  */
 function CollectionTileView({ collection: c, level: Name = "h2", priority, sizes = CARD_SIZES }: Props) {
   return (
-    <li>
+    <li className="season-pool relative">
       <Link
         href={`/collections/${c.slug}`}
         className={cn(

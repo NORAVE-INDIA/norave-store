@@ -5,7 +5,7 @@ import { seasonSchema } from "@/lib/api/season";
 import type { Season } from "@/lib/season";
 import { useSeasonLook } from "@/lib/season-look";
 
-import { SeasonMark } from "./season-mark";
+import { glowOn, SeasonMark } from "./season-mark";
 
 const HOUR = 3_600_000;
 const MIDNIGHT = Date.parse("2026-12-31T18:30:00Z");
@@ -137,3 +137,18 @@ describe("SeasonMark (W2)", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 });
+
+describe("glowOn (W4)", () => {
+  const all = { home: true, rail: true, product: true, buttons: true, header: true };
+
+  it("lights nothing on the everyday store or anywhere in checkout", () => {
+    expect(glowOn("/", "off", { where: all, strength: "full" })).toBe("");
+    for (const path of ["/checkout", "/checkout/pay", "/v2/checkout"]) expect(glowOn(path, "christmas", { where: all, strength: "full" })).toBe("");
+    expect(glowOn("/checkout-help", "christmas", { where: all, strength: "full" })).not.toBe("");
+  });
+
+  it("names the look, only the places switched on, and quiet last", () => {
+    expect(glowOn("/", "new_year", { where: { ...all, rail: false }, strength: "quiet" })).toBe("new_year home product buttons header quiet");
+  });
+});
+

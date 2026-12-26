@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../styles/tokens.css";
+/* The Christmas and New Year light, asleep until a look runs. */
+@import "../styles/season.css";
 
 /* "dark:" utilities follow the NORAVE theme attribute, not a class. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

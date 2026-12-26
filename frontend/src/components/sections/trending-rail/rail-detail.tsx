@@ -89,7 +89,7 @@ export function RailDetail({ item, side, onClose, returnFocus }: Props) {
       <div className="mt-2 flex">
         <Link
           href={`/products/${item.slug}`}
-          className={`group inline-flex h-12 flex-1 items-center justify-center gap-2 bg-foreground px-6 text-sm tracking-wide text-background transition-opacity duration-(--duration-base) hover:opacity-90 v2:transition-transform v2:duration-120 v2:ease-snap ${V2_PILL}`}
+          className={`group inline-flex h-12 flex-1 items-center justify-center gap-2 bg-foreground px-6 text-sm tracking-wide text-background transition-opacity duration-(--duration-base) hover:opacity-90 v2:transition-[scale,box-shadow] v2:duration-[120ms,240ms] v2:ease-snap season-edge ${V2_PILL}`}
         >
           View product
           <ArrowUpRight aria-hidden className="size-4 transition-transform duration-(--duration-base) ease-(--ease-soft) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

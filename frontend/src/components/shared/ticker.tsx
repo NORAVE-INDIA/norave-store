@@ -22,7 +22,7 @@ function Row({ items, hidden, itemClassName }: { items: string[]; hidden?: boole
       {items.map((item, i) => (
         <li key={i} className={cn("font-luxe flex items-center gap-8 pr-8 text-2xl font-light whitespace-nowrap text-ink sm:gap-12 sm:pr-12 sm:text-3xl", itemClassName)}>
           <span>{item}</span>
-          <span aria-hidden className="size-1.5 rotate-45 bg-ink" />
+          <span aria-hidden data-lit className="season-diamond size-1.5 rotate-45 bg-ink" />
         </li>
       ))}
     </ul>

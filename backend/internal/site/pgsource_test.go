@@ -366,8 +366,8 @@ func TestDecodeApp(t *testing.T) {
 }
 
 func TestDecodeSeason(t *testing.T) {
-	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"season":{"look":"dates","christmas":{"from":"2026-12-19T18:30:00Z","to":"2026-12-31T18:29:00Z"},"where":{"home":true,"rail":false},"midnight":{"on":true,"product":"a-hat"},"words":{"new_year":{"button":"Step in"}}}}`))
-	if err != nil || s.Season.Look != "dates" || s.Season.Christmas.To != "2026-12-31T18:29:00Z" || !s.Season.Where["home"] || s.Season.Where["rail"] || s.Season.Midnight.Product != "a-hat" || s.Season.Words.NewYear.Button != "Step in" {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"season":{"look":"dates","christmas":{"from":"2026-12-19T18:30:00Z","to":"2026-12-31T18:29:00Z"},"where":{"home":true,"rail":false},"midnight":{"on":true,"product":"a-hat"},"words":{"new_year":{"button":"Step in","closing":"Good night.","ribbon":"Cheers / Welcome in"}}}}`))
+	if err != nil || s.Season.Look != "dates" || s.Season.Christmas.To != "2026-12-31T18:29:00Z" || !s.Season.Where["home"] || s.Season.Where["rail"] || s.Season.Midnight.Product != "a-hat" || s.Season.Words.NewYear != (SeasonWords{Button: "Step in", Closing: "Good night.", Ribbon: "Cheers / Welcome in"}) {
 		t.Errorf("season = %+v, err %v", s.Season, err)
 	}
 	// Published before the season existed: the everyday store.

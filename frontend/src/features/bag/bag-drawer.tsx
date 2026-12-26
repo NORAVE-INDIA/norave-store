@@ -17,6 +17,7 @@ import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
 import { useSignedIn } from "../account/use-signed-in";
+import { BagCount } from "./bag-count";
 import { MERGE_FULL, MERGE_FULL_NOTE, useBag, useBagActions, useBagUi } from "./bag-provider";
 import { CodeBox } from "./code-box";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -36,19 +37,15 @@ export function BagButton({ className, v2 = false }: { className?: string; v2?: 
   const count = data?.count ?? 0;
   if (!v2 && count === 0 && (data?.lines.length ?? 0) === 0) return null;
   return (
-    <button type="button" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={cn(ICON_BUTTON, className)} onClick={() => setOpen(true)}>
+    <button type="button" data-bag-target aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`} className={cn(ICON_BUTTON, className)} onClick={() => setOpen(true)}>
       <ShoppingBag aria-hidden className="size-5" strokeWidth={1.5} />
-      {count > 0 ? (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full px-1 text-[0.6rem] leading-4 tabular-nums",
-            v2 ? "bg-highlight-fill text-on-highlight" : "bg-ink text-background",
-          )}
-        >
-          {count}
-        </span>
-      ) : null}
+      <BagCount
+        count={count}
+        className={cn(
+          "absolute top-1.5 right-1 grid min-w-4 place-items-center rounded-full px-1 text-[0.6rem] leading-4 tabular-nums",
+          v2 ? "bg-highlight-fill text-on-highlight" : "bg-ink text-background",
+        )}
+      />
     </button>
   );
 }

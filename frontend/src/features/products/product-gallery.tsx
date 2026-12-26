@@ -30,10 +30,12 @@ type Props = {
   start?: number;
   /** A file of that photo already in the browser (the card's), shown under it until its own file is in; else its small copy. */
   ready?: string;
+  /** What lies behind the photo in view: the season's light. */
+  behind?: (image: Img) => ReactNode;
 };
 
 /** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
-export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph, start = 0, ready }: Props) {
+export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph, start = 0, ready, behind }: Props) {
   const [active, setActive] = useState(start);
   // One photo only carries the name, the one it opened on: that swipe on a phone, that stage on a computer.
   // None until the page wakes, so the name is never moved from one photo to the other.
@@ -102,7 +104,8 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
 
   return (
     <div>
-      <div className="relative lg:hidden">
+      <div className={cn("relative lg:hidden", behind && "isolate")}>
+        {behind?.(withAlt[Math.min(swiped, withAlt.length - 1)])}
         <ul
           ref={swipes}
           aria-label={`${name} photos`}
@@ -145,7 +148,8 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           </div>
         ) : null}
       </div>
-      <div className="relative hidden lg:block">
+      <div className={cn("relative hidden lg:block", behind && "isolate")}>
+        {behind?.(current)}
         {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} />, active === start && large === true)}
         {over}
         {withAlt.length > 1 ? (

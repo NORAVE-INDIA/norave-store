@@ -9,13 +9,16 @@ import type { SeasonWords } from "./season-words";
 export type SeasonLook = "christmas" | "new_year";
 /** When one look runs by its dates: from the first moment to the moment it is over. */
 export type SeasonRun = { look: SeasonLook; from: number; to: number };
+/** Each place its lights can show, switched alone in Mission Control. */
+export const PLACES = ["home", "rail", "product", "buttons", "header"] as const;
+export type Place = (typeof PLACES)[number];
 export type Season = {
   look: "off" | "dates" | SeasonLook;
   runs: SeasonRun[];
-  /** Quiet keeps fewer lights, and they stay still. */
+  /** Quiet keeps fewer lights, and nothing travels or follows. */
   strength: "full" | "quiet";
-  /** Whether the home page's opening becomes the lit window. */
-  home: boolean;
+  /** Where the lights show. Home is the lit window. */
+  where: Record<Place, boolean>;
   /** The piece in the window (a product's address), or empty for the house hat. */
   ledge: string;
   /** Open the dark store for a shopper who never chose a theme. */

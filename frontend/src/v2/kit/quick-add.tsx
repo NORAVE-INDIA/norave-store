@@ -52,7 +52,7 @@ export function QuickAdd({ card }: { card: Card }) {
   const client = useQueryClient();
   const router = useRouter();
   const { add } = useBagActions();
-  const { open: bagOpen } = useBagUi();
+  const { open: bagOpen, setOpen: openBag, setProblem } = useBagUi();
   const { open, onOpenChange, leave } = useSheetHistory();
   const [quick, setQuick] = useState<Quick | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,13 +72,19 @@ export function QuickAdd({ card }: { card: Card }) {
     void loadSheet().catch(() => {});
   };
   const tap = async () => {
-    if (busy) return;
+    if (busy || add.isPending) return;
     setBusy(true);
     try {
       const [got] = await Promise.all([client.fetchQuery(quickQuery(card.slug)), loadSheet()]);
       const only = onlySize(got.product);
-      if (only) add.mutate({ variant: only, quantity: 1 });
-      else {
+      if (only) {
+        const refused = (e: Error) => {
+          // There is no room on a card for the store's words, so the bag opens and says them.
+          setProblem(e.message);
+          openBag(true);
+        };
+        add.mutate({ variant: only, quantity: 1, from: button.current }, { onError: refused });
+      } else {
         setQuick(got);
         leaving.current = false;
         onOpenChange(true);
