@@ -1,6 +1,7 @@
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { Breadcrumb } from "@/components/shared/breadcrumb";
+import { Markdown } from "@/components/shared/markdown";
 import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { NotifyBlock } from "@/features/notify/notify-block";
@@ -29,7 +30,7 @@ export type ProductDress = {
   ornament: boolean;
   Gallery: ComponentType<{ images: ProductImage[]; name: string; slug: string; start?: number }>;
   Purchase: ComponentType<ComponentProps<typeof ProductPurchase>>;
-  Promise?: ComponentType<{ words: FrameWords }>;
+  Promise?: ComponentType<{ words: FrameWords; sizes: boolean }>;
   /** Under the purchase: when the piece arrives and the shopper's pin code; when set, the page loads the days. */
   Delivery?: ComponentType<{ product: Product; arrival: Arrival | null }>;
   /** Below the description: the details and the questions (the new store makes them tabs with delivery and returns). */
@@ -91,13 +92,11 @@ type Props = {
 
 /** The product page body: gallery on one side, the details on the other. */
 export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, buyersFit = "", dress = TODAY_PRODUCT }: Props) {
-  const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
   const home = product.collections[0];
   return (
     <>
       <ProductBody
         product={product}
-        paragraphs={paragraphs}
         choice={choice}
         start={start}
         sizeGuide={sizeGuide}
@@ -118,7 +117,7 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
   );
 }
 
-function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, buyersFit = "", dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, buyersFit = "", dress = TODAY_PRODUCT }: Props) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
   const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
@@ -139,13 +138,15 @@ function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preord
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}
-        {dress.Promise && frame ? <dress.Promise words={frame} /> : null}
-        {paragraphs.length > 0 ? (
-          <section aria-labelledby="description-heading" className="flex max-w-prose flex-col gap-4 text-base leading-relaxed text-pretty text-muted-foreground">
+        {dress.Promise && frame ? <dress.Promise words={frame} sizes={product.variants.some((v) => v.size !== "")} /> : null}
+        {product.description.trim() ? (
+          <section aria-labelledby="description-heading">
             <h2 id="description-heading" className="sr-only">Description</h2>
-            {paragraphs.map((p, i) => (
-              <p key={i} className="whitespace-pre-line">{p}</p>
-            ))}
+            {/* A single line break typed in Mission Control stays one: Markdown keeps it only after two spaces. */}
+            <Markdown
+              text={product.description.replace(/([^\n])\n(?!\n)/g, "$1  \n")}
+              className="max-w-prose text-base leading-relaxed text-pretty text-muted-foreground [&_strong]:text-foreground"
+            />
           </section>
         ) : null}
         <dress.Extras product={product} pages={pages} words={frame} />

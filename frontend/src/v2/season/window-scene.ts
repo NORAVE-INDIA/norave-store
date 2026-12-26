@@ -79,7 +79,7 @@ const PAINT = {
 
 /** Where everything stands on each screen. */
 const PLACE: Record<"phone" | "computer", Place> = {
-  phone: { eye: [0, 1.7, 6.6], aim: -0.35, x: 0, y: 0.02, scale: 0.92, turn: 0.1, glow: [0.5, 0.6], shape: 390 / 700, floor: -0.42 },
+  phone: { eye: [0, 1.7, 6.6], aim: -0.35, x: 0, y: 0.02, scale: 0.56, turn: 0.1, glow: [0.5, 0.6], shape: 390 / 700, floor: -0.42 },
   computer: { eye: [0, 1.55, 5.6], aim: 0.12, x: 1.12, y: -0.34, scale: 0.98, turn: 0, glow: [0.72, 0.4], shape: 1.6, floor: -1.9 },
 };
 

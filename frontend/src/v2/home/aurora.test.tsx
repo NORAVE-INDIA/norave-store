@@ -115,7 +115,7 @@ describe("the home page's opening", () => {
 
   it("gives a hero without the hat the season's words and no window", async () => {
     render(await V2Home({ site: site({ look: "christmas" }), sections: [hero(false)], page: "" }));
-    expect(screen.getByRole("heading", { level: 1, name: "The night before 2027" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "The Night Before 2027" })).toBeInTheDocument();
     expect(screen.queryByTestId("window")).toBeNull();
   });
 });

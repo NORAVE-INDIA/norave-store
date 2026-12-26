@@ -40,7 +40,7 @@ export function AuroraWords({ heading, body, cta, className }: Words) {
           className="font-luxe text-[clamp(2.75rem,6.4vw,6rem)] leading-[0.96] font-light text-balance text-foreground"
         />
       ) : null}
-      {body ? <Markdown text={body} className="max-w-md text-base leading-relaxed text-pretty text-muted-foreground md:text-[1.05rem]" /> : null}
+      {body ? <Markdown text={body} className="max-w-md text-base leading-relaxed text-balance text-muted-foreground md:text-[1.05rem] md:text-pretty" /> : null}
       {cta ? (
         <Link href={cta.href} className={cn(PILL, "mt-1 shadow-[0_0_40px_-8px_color-mix(in_srgb,var(--highlight-fill)_55%,transparent)]")}>
           {cta.label}

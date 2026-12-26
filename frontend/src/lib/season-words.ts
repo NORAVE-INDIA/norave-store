@@ -3,7 +3,7 @@
  * puts back). The years are written in, so both sides change before next December.
  */
 export const CHRISTMAS_WORDS = {
-  headline: "The night before *2027*",
+  headline: "The Night Before *2027*",
   line: "The lights are on. A house of western couture, open through the holidays.",
   button: "Step inside",
   closing: "The lights stay on till the year turns.",
@@ -11,7 +11,7 @@ export const CHRISTMAS_WORDS = {
 } as const;
 
 export const NEW_YEAR_WORDS = {
-  headline: "A new year, a new *house*",
+  headline: "A New Year, a New *House*",
   line: "Happy New Year from NORAVÉ. The doors are open.",
   button: "See the first piece",
   closing: "Here is to a good year.",

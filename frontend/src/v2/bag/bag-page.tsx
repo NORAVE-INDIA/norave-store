@@ -69,7 +69,7 @@ export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: bo
       ) : lines.length === 0 ? (
         <EmptyBag signedIn={signedIn} />
       ) : (
-        <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-start lg:gap-14">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-start lg:gap-14">
           <ul className="list-none divide-y divide-border border-y border-border">
             {lines.map((l) => (
               <BagRow key={l.id} line={l} still={lines.length >= 10} v2 />
@@ -87,7 +87,7 @@ export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: bo
             </div>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{keptWords(signedIn)}</p>
             {signInOn && !signedIn ? <KeepEverywhere /> : null}
-            <PromiseRow words={frame} className="mt-5 flex list-none flex-col gap-3 border-t border-border pt-5 text-sm text-muted-foreground" />
+            <PromiseRow words={frame} sizes={lines.some((l) => l.size !== "")} className="mt-5 flex list-none flex-col gap-3 border-t border-border pt-5 text-sm text-muted-foreground" />
           </aside>
         </div>
       )}
