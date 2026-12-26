@@ -151,6 +151,38 @@ describe("proxy and the store design switch (Phase 19a)", () => {
     }
   });
 
+  it("waits for an API that is waking up, so the first visitor after a quiet spell sees the design that is on", async () => {
+    const WAKES_IN = 6000; // seen on staging, 26 Dec 2026: today's store was shown, and kept for everyone for a minute
+    const patience = new WeakMap<AbortSignal, number>();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const { signal } = new AbortController();
+      patience.set(signal, ms);
+      return signal;
+    });
+    fetchMock.mockImplementation(async (_url: URL | string, init?: RequestInit) => {
+      if ((patience.get(init!.signal!) ?? 0) < WAKES_IN) throw new DOMException("timed out", "TimeoutError");
+      return new Response(JSON.stringify({ redirects: [{ from: "/old", to: "/shop" }], design: "everyone" }), { status: 200 });
+    });
+    expect((await visit("/old")).headers.get("location")).toBe("https://store.example/shop");
+    expect(rewrite(await visit("/"))).toBe("https://store.example/v2");
+    timeout.mockRestore();
+  });
+
+  it("an API that never answers shows the new store's own pause page, never today's store", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    expect(rewrite(await visit("/"))).toBe("https://store.example/v2");
+  });
+
+  it("an outage later on keeps the design that was last answered", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    api("current");
+    expect(rewrite(await visit("/"))).toBeNull();
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(rewrite(await visit("/"))).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("everyone: every page moves to the new screens on the same address, its query kept", async () => {
     api("everyone");
     expect(rewrite(await visit("/shop?sort=price"))).toBe("https://store.example/v2/shop?sort=price");
