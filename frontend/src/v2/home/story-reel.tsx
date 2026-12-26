@@ -137,7 +137,7 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
         onPointerLeave={hold(false)}
         onPointerCancel={hold(false)}
         // Words and marks on the photo are always light (on-photo), in both themes.
-        className={cn(CARD_HEIGHT, "on-photo relative isolate touch-pan-y overflow-hidden rounded-card bg-surface shadow-lift select-none")}
+        className={cn(CARD_HEIGHT, "season-halo on-photo relative isolate touch-pan-y overflow-hidden rounded-card bg-surface shadow-lift select-none")}
       >
         {count > 1 ? <div aria-hidden className="photo-scrim pointer-events-none absolute inset-x-0 top-0 z-20 h-24 rotate-180" /> : null}
         {count > 1 ? (

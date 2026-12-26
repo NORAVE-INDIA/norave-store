@@ -12,6 +12,7 @@ import { canvasURL, modelURL, priceTag } from "@/lib/three/rail-bits";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { Studio, useLeather } from "@/lib/three/studio";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
+import { RailGarland, type GarlandLook, useGarlandLook } from "@/v2/season/rail-garland";
 
 import { ASPECT, clamp, type Layout, REST, type Sim, VB_H } from "./clothing-physics";
 import { ModelPiece } from "./clothing-model";
@@ -303,7 +304,7 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
 });
 
 /** The rail and its pieces. Page pixels become scene units through the canvas size. */
-function Rail({ items, sim, live, railTop, h, colours }: { items: TrendingItem[]; sim: React.RefObject<Sim>; live: React.RefObject<SceneLive>; railTop: number; h: number; colours: Colours }) {
+function Rail({ items, sim, live, railTop, h, colours, garland }: { items: TrendingItem[]; sim: React.RefObject<Sim>; live: React.RefObject<SceneLive>; railTop: number; h: number; colours: Colours; garland: GarlandLook }) {
   const { viewport, size } = useThree();
   const k = viewport.width / Math.max(1, size.width);
   const u = (h * k) / VB_H;
@@ -321,6 +322,15 @@ function Rail({ items, sim, live, railTop, h, colours }: { items: TrendingItem[]
           <meshStandardMaterial color={colours.metal} roughness={0.35} metalness={0.9} />
         </mesh>
       ))}
+      {/* The season's lights, wound round the rail between its two ends and swung by the pieces' own springs. */}
+      <RailGarland
+        {...garland}
+        length={viewport.width - 56 * k}
+        radius={radius}
+        pieces={items.length}
+        at={(i) => ((sim.current?.x[i] ?? 0) - (live.current?.layout.width ?? 0) / 2) * k}
+        swing={(i) => (-(sim.current?.swing[i] ?? 0) * Math.PI) / 180}
+      />
       {/* The hooks' root (box y = 4) sits on the rail's centre. */}
       <group position={[0, 4 * u, 0]}>
         {items.map((it, i) => (
@@ -341,6 +351,7 @@ export function ClothingScene({ items, sim, live, railTop, h, className }: Props
     paper: tokens["--background"] || "#ffffff",
     ink: tokens["--ink"] || "#000000",
   };
+  const garland = useGarlandLook();
   const wrap = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
   useEffect(() => {
@@ -358,7 +369,7 @@ export function ClothingScene({ items, sim, live, railTop, h, className }: Props
         <Studio />
         <LoadBoundary fallback={null}>
           <Suspense fallback={null}>
-            <Rail items={items} sim={sim} live={live} railTop={railTop} h={h} colours={colours} />
+            <Rail items={items} sim={sim} live={live} railTop={railTop} h={h} colours={colours} garland={garland} />
           </Suspense>
         </LoadBoundary>
       </Canvas>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Season, SeasonLook, SeasonRun } from "@/lib/season";
+import { type Place, PLACES, type Season, type SeasonLook, type SeasonRun } from "@/lib/season";
 import { CHRISTMAS_WORDS, NEW_YEAR_WORDS, type SeasonWords } from "@/lib/season-words";
 
 const MINUTE = 60_000;
@@ -17,8 +17,11 @@ function run(look: SeasonLook, d: z.infer<typeof dates>): SeasonRun[] {
 /** One look's words, each the store's own when Mission Control left it empty. */
 const words = (own: SeasonWords) => {
   const word = (d: string) => z.string().catch("").transform((v) => v.trim() || d);
-  return z.object({ headline: word(own.headline), line: word(own.line), button: word(own.button) }).catch(own);
+  return z.object({ headline: word(own.headline), line: word(own.line), button: word(own.button), closing: word(own.closing), ribbon: word(own.ribbon) }).catch(own);
 };
+
+const everywhere = Object.fromEntries(PLACES.map((p) => [p, true])) as Record<Place, boolean>;
+const place = z.boolean().catch(true);
 
 /** The season as Mission Control published it, kept apart from lib/season.ts so the browser never loads the checks. */
 export const seasonSchema = z
@@ -30,15 +33,14 @@ export const seasonSchema = z
       christmas: dates,
       new_year: dates,
       strength: z.enum(["full", "quiet"]).catch("full"),
-      where: z.object({ home: z.boolean().catch(true) }).catch({ home: true }),
+      where: z.object({ home: place, rail: place, product: place, buttons: place, header: place }).catch(everywhere),
       ledge: z.string().catch(""),
       evening: z.boolean().catch(false),
       words: z.object({ christmas: words(CHRISTMAS_WORDS), new_year: words(NEW_YEAR_WORDS) }).catch({ christmas: CHRISTMAS_WORDS, new_year: NEW_YEAR_WORDS }),
     }),
   )
-  .transform(({ christmas, new_year, where, ...s }): Season => ({
+  .transform(({ christmas, new_year, ...s }): Season => ({
     ...s,
     runs: s.look === "dates" ? [...run("christmas", christmas), ...run("new_year", new_year)] : [],
     at: Date.now(),
-    home: where.home,
   }));

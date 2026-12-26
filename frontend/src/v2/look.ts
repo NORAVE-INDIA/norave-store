@@ -6,9 +6,9 @@
 export const ROUND =
   "relative grid size-11.5 min-w-0 place-items-center rounded-full border border-border bg-card/80 p-0 text-foreground outline-none backdrop-blur-md transition-transform duration-120 ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring";
 
-/** The main button: an ink pill with its words and an arrow, a small press. For a link or a button alike. */
+/** The main button: an ink pill with its words and an arrow, a small press, its edge warm while the season is lit. For a link or a button alike. */
 export const PILL =
-  "inline-flex min-h-12 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background outline-none transition-transform duration-120 ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "inline-flex min-h-12 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background outline-none transition-[scale,box-shadow] duration-[120ms,240ms] ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background season-edge";
 
 /**
  * Ink as the new store's foreground, for a shared component drawn in ink (team, lookbook) so its names, marks and

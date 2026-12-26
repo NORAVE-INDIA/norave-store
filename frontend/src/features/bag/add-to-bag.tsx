@@ -28,7 +28,7 @@ export function AddToBag({ variantId, soldOut, label: words = "Add to bag", pend
         type="button"
         disabled={!variantId || soldOut || add.isPending}
         aria-busy={add.isPending}
-        onClick={() => variantId && add.mutate({ variant: variantId, quantity: 1 })}
+        onClick={(e) => variantId && add.mutate({ variant: variantId, quantity: 1, from: e.currentTarget })}
         className={SOLID_BUTTON}
       >
         <ButtonIcon label={label} />

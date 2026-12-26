@@ -2,22 +2,26 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { InstagramMark, isInstagram } from "@/components/brand/instagram-mark";
-import { Markdown } from "@/components/shared/markdown";
+import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { AppButton } from "@/features/app-card/app-button";
 import type { Site } from "@/lib/api/site";
 import { linkEmails } from "@/lib/markdown";
+import { looksOf } from "@/lib/season";
 import { cn } from "@/lib/utils";
 
 import { LABEL } from "../look";
+import { FootLight } from "../season/foot-light";
 
 /**
  * The new store's footer (Phase 19c, design 5), all from Mission Control: the closing note, the social links as round
  * chips (Instagram with its glyph) and the link columns. No lockup at the foot (owner, 8 Dec 2026): the header already carries it.
  */
 export function V2Footer({ site }: { site: Site }) {
-  const { footer } = site;
+  const { footer, season } = site;
+  const closing = looksOf(season).map((look) => [look, <MarkdownLine key={look} text={season.words[look].closing} />]);
   return (
     <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20 [body:has([data-loading-screen])_&]:hidden">
+      {closing.length > 0 ? <FootLight season={season} words={Object.fromEntries(closing)} /> : null}
       <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
         <div className="flex flex-col items-start gap-6">
           {/* The note carries the email and the copyright, so it reads as a quiet line, not a headline (owner, 8 Dec 2026). */}

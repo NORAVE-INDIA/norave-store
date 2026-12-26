@@ -37,10 +37,19 @@ export const LEAF = {
   new_year: ["#dfb354", "#ecd08c", "#c89a40", "#c3cedd"],
 } as const satisfies Record<SeasonLook, readonly string[]>;
 
+/** The garland wound round the trending rail (W4): its wire, and the fir that goes round with it at Christmas. Its lights are the window's own. */
+export const GARLAND = {
+  christmas: { wire: "#1c3a2a", fir: ["#1f4a33", "#2c6143", "#173a29", "#3a7350"] },
+  new_year: { wire: "#a8894e", fir: [] },
+} as const satisfies Record<SeasonLook, { wire: string; fir: readonly string[] }>;
+
 const COOL = ["#cfe4ff", "#a9c8ff"];
 
-/** One light out of focus: where it hangs, its size, colour, strength, the softness of its edge and its own beat. */
-export type Light = { at: [number, number, number]; size: number; colour: string; strength: number; soft: number; beat: number };
+/**
+ * One light out of focus, coming down through the window: where it hangs (across, how far down it starts from 0 to 1,
+ * and how far away), its size, colour, strength, the softness of its edge, its own beat and how fast it falls.
+ */
+export type Light = { at: [number, number, number]; size: number; colour: string; strength: number; soft: number; beat: number; fall: number };
 
 /** The same numbers in the same order every time, so the still picture and the 3D show the same lights. */
 export function seeded(seed: number) {
@@ -53,39 +62,30 @@ export function seeded(seed: number) {
   };
 }
 
-/** The trees far behind the glass, the street lamps between them and a few near the lens. Quiet keeps every second one. */
+/** How far across the picture a light stands, in half heights of it, for a camera this far back: 0 is the middle. */
+export const across = (l: Light, eye: number) => l.at[0] / ((eye - l.at[2]) * 0.268);
+
+/**
+ * The lights of the night window (owner, 26 Dec 2026): soft glares that come down like the gold leaf, small ones far
+ * behind the hat and a few large ones near the lens. No light stands still, and on a computer none comes down over the
+ * words. Quiet keeps every second one.
+ */
 export function lightsFor(look: SeasonLook, phone: boolean, quiet: boolean): Light[] {
   const next = seeded(20261231);
   const { street, spark, sparks } = LIGHTS[look];
-  const beat = seeded(1);
   const pick = (from: readonly string[]) => (from.length === 1 ? from[0] : from[Math.floor(next() * from.length)]);
+  const eye = phone ? 6.6 : 5.6;
+  // Across the picture in half heights: a phone shows about one to either side, a wide screen three to the right.
+  const [from, to] = phone ? [-1.1, 1.1] : [0.02, 2.9];
   const out: Light[] = [];
-  const add = (at: Light["at"], size: number, colour: string, strength: number, soft: number) => out.push({ at, size, colour, strength, soft, beat: beat() * 6.283 });
+  const add = (z: number, size: number, colour: string, strength: number, soft: number, fall: number) =>
+    out.push({ at: [(from + next() * (to - from)) * (eye - z) * 0.268, next(), z], size, colour, strength, soft, beat: next() * 6.283, fall });
 
-  const tree = (x: number, y: number, z: number, height: number, count: number) => {
-    for (let i = 0; i < count; i++) {
-      const down = next() ** 0.72; // fuller towards the foot, as a tree is
-      const px = x + (next() * 2 - 1) * down * height * 0.36;
-      const big = next();
-      add([px, y + (1 - down) * height, z + (next() - 0.5) * 1.6], 0.035 + big ** 3 * 0.12, pick(next() < sparks ? spark : street), 0.22 + next() * 0.6, 0.16 + next() * 0.2);
-    }
-  };
-  if (phone) {
-    tree(-1.9, 0, -7, 4.6, 170);
-    tree(2.4, 0.1, -9, 5.4, 190);
-  } else {
-    tree(0.35, -0.7, -9, 4.3, 170);
-    tree(5.6, -0.8, -7.5, 5.2, 230);
-    tree(3.1, -0.3, -13, 5, 120);
+  for (let i = 0; i < (phone ? 22 : 44); i++) {
+    const big = next() ** 2.2;
+    add(-5 - next() * 9, 0.07 + big * 0.36, pick(next() < sparks ? spark : next() < 0.14 ? COOL : street), 0.36 - big * 0.22 + next() * 0.12, 0.12 + next() * 0.2, 0.018 + next() * 0.03);
   }
-  for (let i = 0; i < 26; i++) {
-    const x = phone ? (next() * 2 - 1) * 3.2 : -1.5 + next() * 9.5;
-    const far = -8 - next() * 8;
-    add([x, -0.6 + next() * 1.1, far], 0.18 + next() * 0.32, pick(next() < 0.2 ? COOL : street), 0.05 + next() * 0.13, 0.1 + next() * 0.12);
-  }
-  for (let i = 0; i < 5; i++) {
-    add([phone ? (next() * 2 - 1) * 1.2 : 0.3 + next() * 2.2, 0.9 + next() * 0.9, 1.6 + next()], 0.13 + next() * 0.12, pick(street), 0.07 + next() * 0.05, 0.1);
-  }
+  for (let i = 0; i < (phone ? 4 : 7); i++) add(1.5 + next() * 1.1, 0.1 + next() * 0.14, pick(street), 0.07 + next() * 0.06, 0.1, 0.03 + next() * 0.03);
   return quiet ? out.filter((_, i) => i % 2 === 0) : out;
 }
 
