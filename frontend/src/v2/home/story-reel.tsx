@@ -5,10 +5,11 @@ import { ArrowRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
 import type { ProductImage as ProductImageData, SellState, Stock } from "@/lib/api/products";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";

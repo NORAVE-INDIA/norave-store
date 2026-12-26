@@ -7,8 +7,9 @@ import { productSlugHere, track } from "@/lib/analytics/track";
 import { useScrub } from "@/lib/use-scrub";
 
 import { FloatingStage } from "@/components/shared/floating-stage";
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 import { useLarge } from "@/lib/use-wide";
 

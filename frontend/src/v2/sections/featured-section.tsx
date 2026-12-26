@@ -2,12 +2,13 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { HeadingRise } from "@/components/shared/heading-rise";
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import { FEATURED_BUTTON } from "@/features/home/featured-product";
 import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
 import type { ProductCard, ProductImage as Photo } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";

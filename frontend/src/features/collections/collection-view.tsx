@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { Markdown } from "@/components/shared/markdown";
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { NotifyBlock } from "@/features/notify/notify-block";
 import { ProductCardSkeleton } from "@/features/products/product-card";
@@ -11,6 +11,7 @@ import { GRID_BESIDE_FILTERS } from "@/features/products/product-grid";
 import type { CollectionQuery } from "@/lib/api/collection-query";
 import type { CollectionPage } from "@/lib/api/collections";
 import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { type BrowserProps, CollectionBrowser } from "./collection-browser";

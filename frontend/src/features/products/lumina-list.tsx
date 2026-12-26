@@ -5,11 +5,12 @@ import Link from "next/link";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { HeadingRise } from "@/components/shared/heading-rise";
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard } from "@/lib/api/products";
 import { keyboardFocus } from "@/lib/focus";
 import { formatPrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { PieceNote } from "./piece-note";

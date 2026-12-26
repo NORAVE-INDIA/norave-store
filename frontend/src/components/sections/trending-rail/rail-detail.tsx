@@ -6,13 +6,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef } from "react";
 
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import { V2_LABEL, V2_PILL } from "@/components/shared/solid-button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { TrendingItem } from "@/lib/api/trending";
 import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
 import { formatPrice, formatSaving } from "@/lib/format/price";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { QuickPieceSkeleton } from "@/v2/kit/quick-piece-skeleton";
 import { inV2Store } from "@/v2/look";
 import { duration, ease } from "@/v2/motion";

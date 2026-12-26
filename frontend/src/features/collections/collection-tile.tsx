@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { memo } from "react";
 
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import type { CollectionCard } from "@/lib/api/collections";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 
 const SIZES = `(min-width: 1280px) 33vw, (min-width: 640px) 50vw, ${FULL_WIDTH}`;
 

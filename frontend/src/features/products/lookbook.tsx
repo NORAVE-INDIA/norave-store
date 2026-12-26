@@ -5,11 +5,12 @@ import Link from "next/link";
 import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import { productSlugHere, track } from "@/lib/analytics/track";
 import type { Look, LookPiece } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { LookPin } from "./look-pin";

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { FloatingStage } from "@/components/shared/floating-stage";
 import { HeadingRise } from "@/components/shared/heading-rise";
 import { Magnetic } from "@/components/shared/magnetic";
-import { FULL_WIDTH, ProductImage } from "@/components/shared/product-image";
+import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { formatPrice, formatSaving } from "@/lib/format/price";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 
 import { PieceNote } from "../products/piece-note";
 import { stockToShow } from "../products/stock-label";
