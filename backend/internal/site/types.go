@@ -32,6 +32,7 @@ type Site struct {
 	Checkout     Checkout      `json:"checkout"`
 	Frame        Frame         `json:"frame"`
 	App          App           `json:"app"`
+	Season       Season        `json:"season"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -99,6 +100,48 @@ type Frame struct {
 type App struct {
 	On    bool              `json:"on"`
 	Words map[string]string `json:"words"`
+}
+
+// Season is the Christmas and New Year look Mission Control picked (FESTIVE-WINDOW-PLAN.md, W2): off, by hand, or by
+// each look's dates, with where the lights show, the pieces they fall on and the words. The website decides which look
+// runs at each moment (frontend src/lib/season.ts); an empty word is the website's own.
+type Season struct {
+	Look      string      `json:"look"`
+	Christmas SeasonDates `json:"christmas"`
+	NewYear   SeasonDates `json:"new_year"`
+	Strength  string      `json:"strength"`
+	// Where is each place the lights can show, by name: home, rail, product, buttons and header.
+	Where map[string]bool `json:"where"`
+	// Ledge is the address of the piece in the window, or empty for the house hat.
+	Ledge    string         `json:"ledge"`
+	Midnight SeasonMidnight `json:"midnight"`
+	Evening  bool           `json:"evening"`
+	Words    struct {
+		Christmas SeasonWords `json:"christmas"`
+		NewYear   SeasonWords `json:"new_year"`
+	} `json:"words"`
+}
+
+// SeasonOff is the everyday store: also what a site published before the season existed gets.
+const SeasonOff = "off"
+
+// SeasonDates is when one look runs, both moments in RFC 3339 or both empty. The minute it ends is part of it.
+type SeasonDates struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// SeasonMidnight is the moment on the last night of the year, and the address of the piece its button opens.
+type SeasonMidnight struct {
+	On      bool   `json:"on"`
+	Product string `json:"product"`
+}
+
+// SeasonWords is one look's words on the opening.
+type SeasonWords struct {
+	Headline string `json:"headline"`
+	Line     string `json:"line"`
+	Button   string `json:"button"`
 }
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines

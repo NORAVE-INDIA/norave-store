@@ -88,4 +88,16 @@ describe("SiteFrame", () => {
     expect(screen.getByRole("navigation", { name: "Shop" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Instagram/ })).toBeInTheDocument();
   });
+
+  it("marks the season on the new store only, and nothing when it is off", () => {
+    const mark = (extra: Record<string, unknown>, v2: boolean) => {
+      const { container, unmount } = render(<SiteFrame site={site(extra)} v2={v2}><p>Page</p></SiteFrame>);
+      const look = container.querySelector("[data-season]")?.getAttribute("data-season");
+      unmount();
+      return look;
+    };
+    expect(mark({ season: { look: "christmas" } }, true)).toBe("christmas");
+    expect(mark({ season: { look: "christmas" } }, false)).toBeUndefined();
+    expect(mark({}, true)).toBeUndefined();
+  });
 });

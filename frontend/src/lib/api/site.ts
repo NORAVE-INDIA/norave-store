@@ -8,6 +8,7 @@ import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
 import { UNSUBSCRIBE_WORDS, type UnsubscribeWords } from "@/lib/unsubscribe";
 
 import { ApiError, apiGet } from "./client";
+import { seasonSchema } from "./season";
 
 /** A group of words from Mission Control: each missing, empty or odd one is the store's own default; max cuts a long one. */
 const wordsOr = <T extends Record<string, string>>(defaults: T, max: (key: string) => number = () => Infinity) =>
@@ -81,6 +82,8 @@ export const siteSchema = z.object({
     .nullish()
     .catch(null)
     .transform((a) => a ?? { on: false, words: APP_WORDS as AppWords }),
+  // The Christmas and New Year look. The everyday store unless Mission Control says otherwise.
+  season: seasonSchema,
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

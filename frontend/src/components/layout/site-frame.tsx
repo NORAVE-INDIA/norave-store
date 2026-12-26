@@ -16,6 +16,7 @@ import { V2Footer } from "@/v2/frame/footer";
 import { V2Header } from "@/v2/frame/header";
 import { V2ShellSkeleton } from "@/v2/frame/shell-skeleton";
 import { v2CSS } from "@/v2/palette";
+import { SeasonMark } from "@/v2/season/season-mark";
 
 import { AnnouncementBar } from "./announcement-bar";
 import { ShellSkeleton } from "./shell-skeleton";
@@ -52,6 +53,7 @@ export function SiteFrame({
     <BagProvider>
       {fonts ? <style>{fonts}</style> : null}
       {v2 ? <style>{v2CSS(site.theme.accent)}</style> : null}
+      {v2 ? <SeasonMark season={site.season} /> : null}
       {wait ? <InlineScript html={wait} /> : null}
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}
       {wait ? (

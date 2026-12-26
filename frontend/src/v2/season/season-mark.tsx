@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { lookAt, nextChange, type Season } from "@/lib/season";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+/** Pages are kept for up to an hour, so this close to a change the page's own time is not enough. */
+const NEAR = 2 * HOUR;
+/** The longest a browser timer can wait is about 24 days. */
+const LONGEST = 20 * 24 * HOUR;
+
+/**
+ * Marks the page with the season's look, which everything festive reads, and with nothing on the everyday store. By
+ * dates it changes by itself on the minute: an hour ahead it asks the server for the time and waits from there.
+ */
+export function SeasonMark({ season }: { season: Season }) {
+  const [now, setNow] = useState(season.at);
+
+  useEffect(() => {
+    if (nextChange(season, season.at) === null) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let gone = false;
+    // The server's time when last known, and this device's clock then: only what passed since is taken from the device.
+    let known = season.at;
+    let since = Date.now();
+
+    const ask = async () => {
+      clearTimeout(timer);
+      try {
+        const res = await fetch("/api/time", { cache: "no-store" });
+        const { now: at } = (await res.json()) as { now?: unknown };
+        if (!res.ok || typeof at !== "number") throw new Error("no time");
+        if (!gone) settle(at);
+      } catch {
+        if (!gone) timer = setTimeout(ask, MINUTE);
+      }
+    };
+    const settle = (at: number) => {
+      known = at;
+      since = Date.now();
+      setNow(at);
+      wait(HOUR);
+    };
+    /** Waits for the next change, asking the time first when it is further away than `close`. */
+    const wait = (close: number) => {
+      clearTimeout(timer);
+      const next = nextChange(season, known);
+      if (next === null) return;
+      const left = next - known;
+      if (left <= close) timer = setTimeout(() => settle(next), left);
+      else timer = setTimeout(ask, Math.min(left - HOUR, LONGEST));
+    };
+    // A phone's timers stop while it sleeps.
+    const wake = () => {
+      const next = nextChange(season, known);
+      if (document.visibilityState === "visible" && next !== null && known + (Date.now() - since) > next - HOUR) void ask();
+    };
+
+    const first = nextChange(season, season.at);
+    if (first !== null && first - season.at <= NEAR) void ask();
+    else wait(0);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [season]);
+
+  // The later of the two: a page kept from before a change never brings the old look back.
+  const look = lookAt(season, Math.max(now, season.at));
+  return look === "off" ? null : <span hidden data-season={look} />;
+}
