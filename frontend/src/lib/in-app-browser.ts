@@ -23,13 +23,18 @@ const APPS: ReadonlyArray<[RegExp, string]> = [
   [/Twitter|XApp/i, "X"],
 ];
 
-/** The app whose own browser this is, or null for a real browser (Chrome, Safari, Firefox, Edge and so on). */
-export function inAppBrowser(userAgent: string): InAppBrowser | null {
+/**
+ * The app whose own browser this is, or null for a real browser (Chrome, Safari, Firefox, Edge and so on). `homeScreen`:
+ * the store was opened from the Home Screen here, where an older iPhone leaves out "Safari" too, so only an app that
+ * says its name still counts.
+ */
+export function inAppBrowser(userAgent: string, homeScreen = false): InAppBrowser | null {
   const ua = userAgent ?? "";
   const android = /Android/i.test(ua);
   for (const [re, app] of APPS) {
     if (re.test(ua)) return { app, android };
   }
+  if (homeScreen) return null;
   // Another app's browser: Android marks its web view with "; wv)", and on iPhone or iPad a web view leaves out
   // "Safari" (Safari, Chrome, Firefox and Edge for iPhone all keep it).
   if (android && /; wv\)/.test(ua)) return { app: null, android };

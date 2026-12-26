@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { InstagramMark, isInstagram } from "@/components/brand/instagram-mark";
 import { Markdown } from "@/components/shared/markdown";
+import { AppButton } from "@/features/app-card/app-button";
 import type { Site } from "@/lib/api/site";
 import { linkEmails } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,12 @@ export function V2Footer({ site }: { site: Site }) {
                 </li>
               ))}
             </ul>
+          ) : null}
+          {site.app.on ? (
+            <AppButton
+              words={site.app.words}
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            />
           ) : null}
         </div>
         {footer.columns.length > 0 ? (

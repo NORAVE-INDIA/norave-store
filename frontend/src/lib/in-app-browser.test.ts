@@ -38,6 +38,11 @@ describe("inAppBrowser", () => {
     expect(inAppBrowser(UA[key])).toBeNull();
   });
 
+  it("opened from the Home Screen, only an app that says its name is an app's own browser", () => {
+    expect(inAppBrowser(UA.unknownIphoneWebView, true)).toBeNull();
+    expect(inAppBrowser(UA.instagramIphone, true)).toEqual({ app: "Instagram", android: false });
+  });
+
   it("an empty description is a real browser", () => {
     expect(inAppBrowser("")).toBeNull();
   });

@@ -59,6 +59,10 @@ var allowed = map[string]map[string]propRule{
 	"pair_open":       {"slug": slugProp}, // a piece opened from Wear it with (U4)
 	"link_out":        {"host": textProp},
 	"notice":          {"choice": {kind: kindChoice, choices: []string{"all", "day"}}},
+	// The Home Screen card (HS6): what happened, on which kind of device. first_open and open are the store running as
+	// the app; added is only what the browser or the shopper said.
+	"app_card": {"step": {kind: kindChoice, choices: []string{"shown", "steps", "dismissed", "added", "first_open", "open"}},
+		"system": {kind: kindChoice, choices: []string{"iphone", "ipad", "android", "mac", "windows", "other"}}},
 	// A return or exchange was asked on an order (5b2): which kind and how many pieces, never the order or the piece.
 	"return_asked": {"exchange": boolProp, "pieces": intProp(10)},
 	// A buyer wrote or changed a review of a piece they kept (Phase 8): the piece, its stars and how it fitted (U5),
