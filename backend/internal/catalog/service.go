@@ -46,6 +46,7 @@ type Store interface {
 	ListCollectionMembers(ctx context.Context) ([]dbq.ListCollectionMembersRow, error)
 	GetProductBatch(ctx context.Context, productID pgtype.UUID) (dbq.GetProductBatchRow, error)
 	GetProductBatchBySlug(ctx context.Context, slug string) (dbq.GetProductBatchBySlugRow, error)
+	GetProductCutout(ctx context.Context, slug string) (dbq.GetProductCutoutRow, error)
 	ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (dbq.ProductReviewSummaryRow, error)
 	ProductReviews(ctx context.Context, arg dbq.ProductReviewsParams) ([]dbq.ProductReviewsRow, error)
 	PublicReviewPhoto(ctx context.Context, arg dbq.PublicReviewPhotoParams) ([]byte, error)

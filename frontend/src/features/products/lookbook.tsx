@@ -10,13 +10,14 @@ import { productSlugHere, track } from "@/lib/analytics/track";
 import type { Look, LookPiece } from "@/lib/api/products";
 import { formatPrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { LookPin } from "./look-pin";
 
 /** How many looks are kept on the stage around the active one (only the one just passed is seen). */
 const WINDOW = 2;
-const STAGE_SIZES = "(min-width: 1024px) 50vw, 100vw";
+const STAGE_SIZES = `(min-width: 1024px) 50vw, ${FULL_WIDTH}`;
 const PIECE_SIZES = "(min-width: 1024px) 12vw, 40vw";
 const SWIPE = 48;
 

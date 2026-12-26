@@ -8,6 +8,7 @@ import { loadPreview } from "@/lib/api/preview";
 import { loadProducts } from "@/lib/api/products-load";
 import { loadSite } from "@/lib/api/site";
 import { legacyHomeSections } from "@/lib/sections/legacy";
+import { previewLook } from "@/lib/season";
 import { localDesign } from "@/lib/store-design";
 import { V2Home } from "@/v2/home/v2-home";
 
@@ -30,7 +31,7 @@ export const instant = false;
  * draft's design switch shows it to the team or to everyone (only the team holds preview links).
  */
 export default async function PreviewPage({ searchParams }: PageProps<"/preview">) {
-  const { t } = await searchParams;
+  const { t, look } = await searchParams;
   const result = await loadPreview(typeof t === "string" ? t : null);
 
   if (result.state !== "ready") {
@@ -51,7 +52,10 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
     );
   }
 
-  const { site, home, back } = result;
+  const { home, back, published } = result;
+  // Mission Control's Season part opens the draft in either look, whatever its dates say.
+  const forced = previewLook(look);
+  const site = forced ? { ...result.site, season: { ...result.site.season, look: forced, runs: [] } } : result.site;
   let sections = home;
   if (sections.length === 0) {
     // Same as the store's home page: no sections yet means the old home, built from the old home fields.
@@ -61,7 +65,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
   const v2 = localDesign(site.design) !== "current";
   return (
     <>
-      <PreviewBar back={back} />
+      <PreviewBar back={back} published={published} />
       {/* A draft preview is never counted as a visit. */}
       <SiteFrame site={site} counted={false} v2={v2}>
         {v2 ? <V2Home site={site} sections={sections} page="" /> : <SectionList sections={sections} page="" notify={site.notify} />}

@@ -1,17 +1,20 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sparkles, Sun } from "lucide-react";
 import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { ExpandingPopup } from "@/components/shared/dropdown/expanding-popup";
 import { dropdownSurface } from "@/components/shared/dropdown/surface";
 import { GlowRocker, prewarmRocker } from "@/components/shared/glow-rocker/glow-rocker";
+import { SwitchRow } from "@/components/shared/switch-row";
 import { duration, ease } from "@/lib/motion";
+import { setFestiveLights, useFestiveLights } from "@/lib/season-lights";
+import { useSeasonLook } from "@/lib/season-look";
 import { cn } from "@/lib/utils";
-import type { ResolvedTheme, ThemePreference } from "@/lib/theme/theme";
-import { getDeviceDark, getResolvedTheme, getThemePreference, setThemePreference, subscribeResolvedTheme, subscribeTheme } from "@/lib/theme/theme-store";
+import type { ThemePreference } from "@/lib/theme/theme";
+import { getDeviceDark, getThemePreference, setThemePreference, subscribeTheme, useResolvedTheme } from "@/lib/theme/theme-store";
 
 const LABELS: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "Device" };
 
@@ -34,10 +37,6 @@ type ThemeSwitchProps = {
 
 function usePreference(): ThemePreference {
   return useSyncExternalStore(subscribeTheme, getThemePreference, () => "system" as const);
-}
-
-function useResolvedTheme(): ResolvedTheme {
-  return useSyncExternalStore(subscribeResolvedTheme, getResolvedTheme, () => "light" as const);
 }
 
 /**
@@ -131,6 +130,8 @@ function readLook(el: HTMLElement): RockerLook {
 function ThemePanel({ onClose }: { onClose: () => void }) {
   const pref = usePreference();
   const resolved = useResolvedTheme();
+  const season = useSeasonLook("off") !== "off";
+  const lights = useFestiveLights();
   const sceneRef = useRef<HTMLDivElement>(null);
   const [look, setLook] = useState<RockerLook | null>(null);
   const [drawn, setDrawn] = useState(false);
@@ -220,6 +221,15 @@ function ThemePanel({ onClose }: { onClose: () => void }) {
           Match device
         </button>
       </div>
+      {season ? (
+        <SwitchRow
+          icon={Sparkles}
+          label="Festive lights"
+          on={lights}
+          onChange={setFestiveLights}
+          className="w-full border-t border-border px-3 text-sm focus-visible:-outline-offset-2"
+        />
+      ) : null}
     </div>
   );
 }

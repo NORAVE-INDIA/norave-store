@@ -13,6 +13,7 @@ import type { TrendingItem } from "@/lib/api/trending";
 import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
 import { formatPrice, formatSaving } from "@/lib/format/price";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { QuickPieceSkeleton } from "@/v2/kit/quick-piece-skeleton";
 import { inV2Store } from "@/v2/look";
 import { duration, ease } from "@/v2/motion";
@@ -118,7 +119,7 @@ export function RailDetail({ item, side, onClose, returnFocus }: Props) {
             <div className="relative aspect-[4/5] max-h-[52svh] w-full overflow-hidden bg-surface md:max-h-none">
               {item.image ? (
                 <motion.div variants={photo} className="absolute inset-0">
-                  <ProductImage image={{ ...item.image, alt: item.image.alt || item.name }} sizes="(min-width: 768px) 30rem, 100vw" className="object-cover" />
+                  <ProductImage image={{ ...item.image, alt: item.image.alt || item.name }} sizes={`(min-width: 768px) 30rem, ${FULL_WIDTH}`} className="object-cover" />
                 </motion.div>
               ) : null}
             </div>

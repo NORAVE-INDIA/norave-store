@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // next/font only runs inside a Next.js build; each loader here hands back its variable class.
-const loaded = vi.hoisted(() => [] as { variable: string; weight?: unknown; subsets?: string[] }[]);
+const loaded = vi.hoisted(() => [] as { variable: string; weight?: unknown; subsets?: string[]; preload?: boolean; declarations?: unknown }[]);
+vi.mock("next/font/local", () => ({ default: (opts: { variable: string }) => (loaded.push(opts), { variable: opts.variable, className: "", style: { fontFamily: "" } }) }));
 vi.mock("next/font/google", () => {
   const loader = (opts: { variable: string; weight?: unknown; subsets?: string[] }) => (loaded.push(opts), {
     variable: opts.variable,
@@ -39,6 +42,11 @@ describe("store fonts", () => {
     expect(css).not.toContain("--font-body");
   });
 
+  it("keeps Gelasio's own rupee sign in front when Gelasio is picked, as its extended set is not preloaded", () => {
+    expect(fontCSS({ heading: "gelasio", body: "" })).toContain("--font-display:var(--font-gelasio-rupee), var(--font-gelasio)");
+    expect(fontCSS({ heading: "playfair", body: "" })).not.toContain("rupee");
+  });
+
   it("puts a picked body font on body text", () => {
     expect(fontCSS({ heading: "house", body: "manrope" })).toBe(
       ':root{--font-body:var(--font-manrope), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif}',
@@ -60,9 +68,19 @@ describe("store fonts", () => {
     }
   });
 
-  it("preloads only the plain Latin set of the headline font, and keeps the extended set for the rupee sign in body text", () => {
-    expect(loaded.find((o) => o.variable === "--font-cormorant")?.subsets).toEqual(["latin"]);
-    expect(loaded.find((o) => o.variable === "--font-inter")?.subsets).toContain("latin-ext");
+  it("preloads only the plain Latin set of each house font", () => {
+    for (const v of ["--font-cormorant", "--font-gelasio", "--font-inter"]) expect(loaded.find((o) => o.variable === v)?.subsets).toEqual(["latin"]);
+  });
+
+  it("draws the rupee sign from its own small file, before the font whose extended set would otherwise download for it", () => {
+    const tokens = readFileSync("src/styles/tokens.css", "utf8");
+    for (const name of ["gelasio", "inter"]) {
+      const opts = loaded.find((o) => o.variable === `--font-${name}-rupee`);
+      expect(opts?.declarations).toEqual([{ prop: "unicode-range", value: "U+20B9" }]);
+      expect(opts?.preload).not.toBe(false);
+      expect(fontVariables).toContain(`--font-${name}-rupee`);
+      expect(tokens).toContain(`var(--font-${name}-rupee), var(--font-${name})`);
+    }
   });
 
   it("preloads Gelasio upright only; its italic is declared in the same family and downloads when a page draws it", () => {

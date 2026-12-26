@@ -8,6 +8,7 @@ import { CanvasTexture, Color, type Group, type Material, type MeshPhysicalMater
 
 import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
 import { makeInk, setInk } from "@/lib/three/ink-line";
+import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
 
@@ -233,7 +234,7 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
   const band = tokens["--hat-band"] || "#2b1a10";
   const grey = tokens["--brand-grey"] || "#7a7a7a";
   const paper = tokens["--background"] || "#ffffff";
-  const dark = ink.toLowerCase() === "#ffffff";
+  const dark = useResolvedTheme() === "dark"; // never by the ink's text: the built styles shorten #ffffff to #fff
 
   const wrap = useRef<HTMLDivElement>(null);
   const shadow = useRef<Group>(null);

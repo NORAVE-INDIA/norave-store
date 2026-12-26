@@ -10,12 +10,13 @@ import type { ProductCard } from "@/lib/api/products";
 import { keyboardFocus } from "@/lib/focus";
 import { formatPrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { PieceNote } from "./piece-note";
 import { stockToShow } from "./stock-label";
 
-const SIZES = "(min-width: 768px) 45vw, 100vw";
+const SIZES = `(min-width: 768px) 45vw, ${FULL_WIDTH}`;
 
 /** Two digit number of a row: 01, 02, ... */
 export function rowNumber(i: number): string {

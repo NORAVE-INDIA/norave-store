@@ -141,6 +141,36 @@ func (q *Queries) GetProductBatchBySlug(ctx context.Context, slug string) (GetPr
 	return i, err
 }
 
+const getProductCutout = `-- name: GetProductCutout :one
+SELECT p.name, c.variants, c.width, c.height, c.subject_box
+FROM catalog_public.product_cutouts_v1 c
+JOIN catalog_public.products_v1 p ON p.id = c.product_id
+WHERE p.slug = $1::text
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id)
+`
+
+type GetProductCutoutRow struct {
+	Name       *string `json:"name"`
+	Variants   []byte  `json:"variants"`
+	Width      *int32  `json:"width"`
+	Height     *int32  `json:"height"`
+	SubjectBox []int32 `json:"subject_box"`
+}
+
+// A live product's see-through picture, for the season's window on the home page (W3), as long as a size of it shows.
+func (q *Queries) GetProductCutout(ctx context.Context, slug string) (GetProductCutoutRow, error) {
+	row := q.db.QueryRow(ctx, getProductCutout, slug)
+	var i GetProductCutoutRow
+	err := row.Scan(
+		&i.Name,
+		&i.Variants,
+		&i.Width,
+		&i.Height,
+		&i.SubjectBox,
+	)
+	return i, err
+}
+
 const getSearchBot = `-- name: GetSearchBot :one
 SELECT prompt, enabled, model FROM content_public.search_bot_v1 LIMIT 1
 `

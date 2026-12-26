@@ -1,13 +1,14 @@
 import { featuredCards, SectionList } from "@/components/sections/section-list";
 import { FEATURED_BUTTON } from "@/features/home/featured-product";
-import { loadProducts } from "@/lib/api/products-load";
+import { loadCutout, loadProducts } from "@/lib/api/products-load";
 import type { Section } from "@/lib/api/sections";
 import type { Site } from "@/lib/api/site";
 import { lineWords, plainLine } from "@/lib/markdown";
 import { shownFeatured } from "@/lib/sections/needs";
 import { V2_DRAW } from "@/v2/sections/draw";
 
-import { AuroraOpening, AuroraWords } from "./aurora-opening";
+import type { LedgePiece } from "../season/ledge-piece";
+import { AuroraOpening, hasWindow, OpeningWords } from "./aurora-opening";
 import { openingOf, railAfterOpening, type Reel } from "./opening";
 import { OPENING_GRID } from "./opening-skeleton";
 import { type StoryPiece, StoryReel } from "./story-reel";
@@ -36,6 +37,12 @@ async function storyPieces(reel: Reel): Promise<StoryPiece[]> {
   });
 }
 
+/** The piece Mission Control stands on the window's ledge, or null for the house hat. */
+async function ledgePiece(slug: string): Promise<LedgePiece | null> {
+  const cutout = slug ? await loadCutout(slug) : null;
+  return cutout && { ...cutout, slug };
+}
+
 /**
  * The new store's home page body (Phase 19d): the opening (the story reel, or a hero or photo on its own), the trending
  * rail right after it, then the rest in Mission Control's order. The opening takes design 18's look (owner, 8 Dec 2026)
@@ -49,12 +56,13 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
   const pieces = reel ? await storyPieces(reel) : [];
   const list = { sections: ordered, page, notify: site.notify, draw: V2_DRAW };
   const hero = !reel && size === 1 && ordered[0].type === "hero" ? ordered[0] : null;
+  const piece = hero && hasWindow(hero, site.season) ? await ledgePiece(site.season.ledge) : null;
 
   return (
     <>
       {reel && pieces.length > 0 ? (
         <div className={OPENING_GRID}>
-          {reel.hero ? <AuroraWords heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
+          {reel.hero ? <OpeningWords season={site.season} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
           <StoryReel
             pieces={pieces}
             label={reel.hero ? plainLine(lineWords(reel.hero.headline)) : pieces[0].name}
@@ -63,7 +71,7 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
           />
         </div>
       ) : hero ? (
-        <AuroraOpening section={hero} />
+        <AuroraOpening section={hero} season={site.season} piece={piece} />
       ) : (
         <SectionList {...list} to={size} />
       )}

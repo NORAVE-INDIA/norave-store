@@ -11,6 +11,7 @@ import { GRID_BESIDE_FILTERS } from "@/features/products/product-grid";
 import type { CollectionQuery } from "@/lib/api/collection-query";
 import type { CollectionPage } from "@/lib/api/collections";
 import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { type BrowserProps, CollectionBrowser } from "./collection-browser";
@@ -87,7 +88,7 @@ export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEF
           <div className={dress.cover}>
             <ProductImage
               image={{ ...collection.cover, alt: collection.cover.alt || collection.name }}
-              sizes="(min-width: 1024px) 42vw, 100vw"
+              sizes={`(min-width: 1024px) 42vw, ${FULL_WIDTH}`}
               priority
               className="size-full object-cover"
             />
