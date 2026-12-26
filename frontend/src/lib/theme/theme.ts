@@ -19,17 +19,29 @@ export function resolveTheme(pref: ThemePreference, deviceIsDark: boolean): Reso
   return pref;
 }
 
-/** Reads the saved preference from a cookie string ("a=1; norave-theme=dark"). */
-export function readThemeCookie(cookie: string): ThemePreference {
+/** The theme this shopper picked, from a cookie string ("a=1; norave-theme=dark"), or null when they never did. */
+export function savedTheme(cookie: string): ThemePreference | null {
   for (const part of cookie.split(";")) {
     const [k, v] = part.trim().split("=");
     if (k === THEME_COOKIE && isThemePreference(v)) return v;
   }
-  return "system";
+  return null;
 }
+
+/** The saved preference, or following the device. */
+export const readThemeCookie = (cookie: string): ThemePreference => savedTheme(cookie) ?? "system";
 
 /**
  * The inline script placed in <head>. It must stay tiny, dependency free and
  * in sync with the functions above (covered by theme.test.ts).
  */
 export const themeScript = `(function(){try{var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),p="system",c=document.cookie.split(";");for(var i=0;i<c.length;i++){var kv=c[i].trim().split("=");if(kv[0]==="${THEME_COOKIE}"&&(kv[1]==="light"||kv[1]==="dark"||kv[1]==="system"))p=kv[1]}var a=function(){var t=p==="system"?(m.matches?"dark":"light"):p;d.setAttribute("data-theme",t);d.setAttribute("data-theme-pref",p)};a();m.addEventListener("change",function(){p=d.getAttribute("data-theme-pref")||p;if(p==="system")a()})}catch(e){}})();`;
+
+/** On <html> while the season's evening theme is on for a shopper who never picked one. */
+export const EVENING = "data-evening";
+
+/**
+ * While a season's look runs (W3): someone who never picked a theme opens in the dark one, before the first paint.
+ * Nothing is saved, so the store is as it was when the season ends. Runs after the script above, in step with setEvening.
+ */
+export const eveningScript = `(function(){try{if(/(?:^|;)\\s*${THEME_COOKIE}=(?:light|dark|system)\\s*(?:;|$)/.test(document.cookie))return;var d=document.documentElement;d.setAttribute("${EVENING}","");d.setAttribute("data-theme","dark");d.setAttribute("data-theme-pref","dark")}catch(e){}})();`;

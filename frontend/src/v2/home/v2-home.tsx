@@ -7,7 +7,7 @@ import { lineWords, plainLine } from "@/lib/markdown";
 import { shownFeatured } from "@/lib/sections/needs";
 import { V2_DRAW } from "@/v2/sections/draw";
 
-import { AuroraOpening, AuroraWords } from "./aurora-opening";
+import { AuroraOpening, OpeningWords } from "./aurora-opening";
 import { openingOf, railAfterOpening, type Reel } from "./opening";
 import { OPENING_GRID } from "./opening-skeleton";
 import { type StoryPiece, StoryReel } from "./story-reel";
@@ -54,7 +54,7 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
     <>
       {reel && pieces.length > 0 ? (
         <div className={OPENING_GRID}>
-          {reel.hero ? <AuroraWords heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
+          {reel.hero ? <OpeningWords season={site.season} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
           <StoryReel
             pieces={pieces}
             label={reel.hero ? plainLine(lineWords(reel.hero.headline)) : pieces[0].name}
@@ -63,7 +63,7 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
           />
         </div>
       ) : hero ? (
-        <AuroraOpening section={hero} />
+        <AuroraOpening section={hero} season={site.season} />
       ) : (
         <SectionList {...list} to={size} />
       )}

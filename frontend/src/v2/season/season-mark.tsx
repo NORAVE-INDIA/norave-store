@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { lookAt, nextChange, type Season } from "@/lib/season";
+import { showLook } from "@/lib/season-look";
+import { setEvening } from "@/lib/theme/theme-store";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -13,7 +15,8 @@ const LONGEST = 20 * 24 * HOUR;
 
 /**
  * Marks the page with the season's look, which everything festive reads, and with nothing on the everyday store. By
- * dates it changes by itself on the minute: an hour ahead it asks the server for the time and waits from there.
+ * dates it changes by itself on the minute: an hour ahead it asks the server for the time and waits from there. The
+ * words, the window and the evening theme follow what it says here, so everything changes together.
  */
 export function SeasonMark({ season }: { season: Season }) {
   const [now, setNow] = useState(season.at);
@@ -72,5 +75,12 @@ export function SeasonMark({ season }: { season: Season }) {
 
   // The later of the two: a page kept from before a change never brings the old look back.
   const look = lookAt(season, Math.max(now, season.at));
+  useEffect(() => {
+    showLook(look);
+    return () => showLook(null);
+  }, [look]);
+  const evening = season.evening && look !== "off";
+  useEffect(() => setEvening(evening), [evening]);
+
   return look === "off" ? null : <span hidden data-season={look} />;
 }

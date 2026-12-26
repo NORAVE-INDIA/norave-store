@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setDeviceDark } from "@/test/setup";
 
-import { THEME_COOKIE, readThemeCookie, resolveTheme, themeScript } from "./theme";
-import { getThemePreference, setThemePreference } from "./theme-store";
+import { EVENING, THEME_COOKIE, eveningScript, readThemeCookie, resolveTheme, themeScript } from "./theme";
+import { getThemePreference, setEvening, setThemePreference } from "./theme-store";
 
 function runScript() {
   // The real script, exactly as it is put in <head>.
@@ -19,6 +19,7 @@ describe("theme", () => {
     clearCookie();
     document.documentElement.removeAttribute("data-theme");
     document.documentElement.removeAttribute("data-theme-pref");
+    document.documentElement.removeAttribute(EVENING);
     setDeviceDark(false);
   });
 
@@ -75,5 +76,43 @@ describe("theme", () => {
     setThemePreference("system");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(readThemeCookie(document.cookie)).toBe("system");
+  });
+
+  describe("the season's evening (W3)", () => {
+    const evening = () => new Function(eveningScript)();
+    const page = () => document.documentElement.dataset;
+
+    it("opens the dark store for someone who never picked a theme, saves nothing, and ends with the season", () => {
+      runScript();
+      evening();
+      expect(page()).toMatchObject({ theme: "dark", themePref: "dark", evening: "" });
+      expect(document.cookie).not.toContain(THEME_COOKIE);
+      setEvening(true); // the page's own mark says the same a moment later
+      expect(page().theme).toBe("dark");
+      setEvening(false);
+      expect(page()).toMatchObject({ theme: "light", themePref: "system" });
+      expect(page().evening).toBeUndefined();
+    });
+
+    it.each(["light", "dark", "system"] as const)("leaves a shopper who picked %s alone", (pick) => {
+      document.cookie = `${THEME_COOKIE}=${pick}; Path=/`;
+      runScript();
+      evening();
+      setEvening(true);
+      expect(page().themePref).toBe(pick);
+      expect(page().evening).toBeUndefined();
+    });
+
+    it("keeps a theme picked during the evening after it ends", () => {
+      runScript();
+      setEvening(true);
+      expect(page().theme).toBe("dark");
+      setThemePreference("light");
+      setEvening(true);
+      expect(page().theme).toBe("light");
+      setDeviceDark(true);
+      setEvening(false);
+      expect(page().theme).toBe("light");
+    });
   });
 });

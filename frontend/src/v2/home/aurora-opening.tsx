@@ -6,9 +6,12 @@ import { HeadingRise } from "@/components/shared/heading-rise";
 import { Markdown } from "@/components/shared/markdown";
 import type { SectionCta, SectionOf } from "@/lib/api/sections";
 import { lineWords, type Word } from "@/lib/markdown";
+import { looksOf, type Season } from "@/lib/season";
 import { cn } from "@/lib/utils";
 
 import { PILL } from "../look";
+import { SeasonSwitch } from "../season/season-switch";
+import { SeasonHat, SeasonWindow } from "../season/window";
 import { AURORA_GRID, AURORA_WITH_HAT, HAT_BOX } from "./opening-skeleton";
 
 /** Design 18 sets the headline's last word in italic; a headline that already has its own italic keeps it. */
@@ -48,22 +51,41 @@ export function AuroraWords({ heading, body, cta, className }: Words) {
 }
 
 /**
+ * The opening's words, with the season's own standing in while its look runs (W3). Their button goes where the hero's
+ * does, or to the shop. Without a season these are the words alone.
+ */
+export function OpeningWords({ season, wrap, ...words }: Words & { season: Season; /** the place of the words in the grid */ wrap?: string }) {
+  const looks = looksOf(season);
+  if (looks.length === 0) return <AuroraWords {...words} className={cn(wrap, words.className)} />;
+  const own = looks.map((look) => {
+    const { headline, line, button } = season.words[look];
+    return [look, <AuroraWords key={look} heading={headline} body={line} cta={{ label: button, href: words.cta?.href ?? "/shop" }} className={words.className} />];
+  });
+  return <SeasonSwitch season={season} className={wrap} words={{ off: <AuroraWords {...words} />, ...Object.fromEntries(own) }} />;
+}
+
+/**
  * The home page's hero in the Aurora look: the words, and when the section asks for it the house hat on their right,
  * standing free on the sky as in today's store (owner, 8 Dec 2026). On a phone the hat comes first, above the words.
  * Without the hat the words stand centred, as design 18 sets them. No arrow down to the rail (owner, 10 Dec 2026).
- * The hat draws wider than its box, so the section clips it sideways, as today's store does.
+ * The hat draws wider than its box, so the section clips it sideways, as today's store does. In season the hat stands in
+ * a lit window behind the whole opening (W3), unless Mission Control keeps the window off the home page.
  */
-export function AuroraOpening({ section }: { section: SectionOf<"hero"> }) {
+export function AuroraOpening({ section, season }: { section: SectionOf<"hero">; season: Season }) {
   const { headline, body, cta, hat } = section;
-  return (
+  const lit = hat && season.home && looksOf(season).length > 0;
+  const opening = (
     <section className={cn(AURORA_GRID, hat && AURORA_WITH_HAT)}>
-      <AuroraWords
+      <OpeningWords
+        season={season}
         heading={headline}
         body={body}
         cta={cta}
-        className={hat ? "order-2 md:order-1" : "md:mx-auto md:max-w-4xl md:items-center md:text-center"}
+        wrap={hat ? "order-2 md:order-1" : undefined}
+        className={hat ? undefined : "md:mx-auto md:max-w-4xl md:items-center md:text-center"}
       />
-      {hat ? <HatHero className={HAT_BOX} /> : null}
+      {lit ? <SeasonHat season={season} /> : hat ? <HatHero className={HAT_BOX} /> : null}
     </section>
   );
+  return lit ? <SeasonWindow season={season}>{opening}</SeasonWindow> : opening;
 }

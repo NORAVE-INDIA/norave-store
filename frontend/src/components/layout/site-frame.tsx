@@ -9,6 +9,9 @@ import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
 import { offerScript } from "@/lib/app-card";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
+import { lookAt, looksOf } from "@/lib/season";
+import { lightsScript } from "@/lib/season-lights";
+import { eveningScript } from "@/lib/theme/theme";
 import { greyCSS } from "@/lib/greys";
 import { ArrivalNote } from "@/v2/frame/arrival-note";
 import { Dock } from "@/v2/frame/dock";
@@ -19,6 +22,7 @@ import { v2CSS } from "@/v2/palette";
 import { SeasonMark } from "@/v2/season/season-mark";
 
 import { AnnouncementBar } from "./announcement-bar";
+import { BrowserBar } from "./browser-bar";
 import { ShellSkeleton } from "./shell-skeleton";
 import { FooterForPage } from "./footer-for-page";
 import { CheckoutFooter, SiteFooter } from "./site-footer";
@@ -49,11 +53,16 @@ export function SiteFrame({
 }) {
   const fonts = siteStyleCSS(site);
   const wait = fontWaitScript(site.fonts);
+  const { season } = site;
   return (
     <BagProvider>
       {fonts ? <style>{fonts}</style> : null}
       {v2 ? <style>{v2CSS(site.theme.accent)}</style> : null}
-      {v2 ? <SeasonMark season={site.season} /> : null}
+      {v2 ? <SeasonMark season={season} /> : null}
+      {/* Both run before the first paint, so neither the light store nor the lights flash by. */}
+      {v2 && looksOf(season).length > 0 ? <InlineScript html={lightsScript} /> : null}
+      {v2 && season.evening && lookAt(season, season.at) !== "off" ? <InlineScript html={eveningScript} /> : null}
+      <BrowserBar />
       {wait ? <InlineScript html={wait} /> : null}
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}
       {wait ? (

@@ -1,8 +1,9 @@
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seasonSchema } from "@/lib/api/season";
 import type { Season } from "@/lib/season";
+import { useSeasonLook } from "@/lib/season-look";
 
 import { SeasonMark } from "./season-mark";
 
@@ -33,7 +34,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Something festive elsewhere on the page. */
+const Follower = () => <p data-testid="follower">{useSeasonLook("off")}</p>;
+
 describe("SeasonMark (W2)", () => {
+  it("is the one clock: the rest of the page and the evening theme change with it, and end with it (W3)", async () => {
+    says(MIDNIGHT - 60_000);
+    const s = { ...season("dates", MIDNIGHT - 60_000), evening: true };
+    const { rerender } = render(
+      <>
+        <SeasonMark season={s} />
+        <Follower />
+      </>,
+    );
+    await pass(0);
+    expect(screen.getByTestId("follower")).toHaveTextContent("christmas");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    await pass(61_000);
+    expect(screen.getByTestId("follower")).toHaveTextContent("new_year");
+    rerender(
+      <>
+        <SeasonMark season={{ ...s, look: "off" }} />
+        <Follower />
+      </>,
+    );
+    expect(screen.getByTestId("follower")).toHaveTextContent("off");
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
   it("marks nothing on the everyday store and never asks", async () => {
     await show(season("off", MIDNIGHT));
     await pass(48 * HOUR);
