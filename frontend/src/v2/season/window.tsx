@@ -1,12 +1,12 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { HatHero } from "@/components/brand/hat-hero";
 import { lookAt, type Season, type SeasonLook } from "@/lib/season";
 import { useFestiveLights } from "@/lib/season-lights";
-import { useSeasonLook } from "@/lib/season-look";
+import { lookSince, useSeasonLook } from "@/lib/season-look";
 import type { ResolvedTheme } from "@/lib/theme/theme";
 import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { canDraw3D } from "@/lib/three/can-draw-3d";
@@ -17,7 +17,9 @@ import { cn } from "@/lib/utils";
 import { HAT_BOX } from "../home/opening-skeleton";
 import { duration, ease } from "../motion";
 import { type LedgePiece, LedgePieceLink } from "./ledge-piece";
+import { HeldLook } from "./season-switch";
 import type { WindowScene } from "./window-scene";
+import type { Turn } from "./window-turn";
 
 /**
  * The still pictures, taken from the 3D itself and named by scripts/season-stills.mjs. The page's own styles pick the
@@ -38,6 +40,40 @@ const onceStill = () => {
   } catch {
     return false; // Storage can be blocked; the window then simply tries again.
   }
+};
+
+/** The short turn a later visitor sees is remembered here, by the year it was for, so it plays once (W5). */
+const TURN_KEY = "norave-new-year";
+/** A preview from Mission Control plays it every time and leaves nothing behind. */
+const isPreview = () => window.location.pathname === "/preview";
+const sawTurn = (year: string) => {
+  if (isPreview()) return false;
+  try {
+    return window.localStorage.getItem(TURN_KEY) === year;
+  } catch {
+    return true; // Nothing to remember with: better never than on every visit.
+  }
+};
+const markTurn = (year: string) => {
+  if (isPreview()) return;
+  try {
+    window.localStorage.setItem(TURN_KEY, year);
+  } catch {
+    // It plays again next visit, nothing lost.
+  }
+};
+
+/** Phones asked to use less data keep the picture. */
+const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+/** Whether this window may move at all: Full strength, a shopper who allows movement, a device that can draw it. */
+const canMove = (strength: Season["strength"], reduced: boolean | null) => strength === "full" && !reduced && !savesData() && !onceStill() && canDraw3D();
+
+/** How long after the year turned a page still counts as here for it: a page kept for an hour, or a phone that slept, does not. */
+const HERE = 60_000;
+/** Whether the look on show changed just now, by the dates, in front of someone. */
+const justTurned = (season: Season) => {
+  const from = season.runs.find((r) => r.look === "new_year")?.from;
+  return from !== undefined && lookSince() - from < HERE && document.visibilityState === "visible";
 };
 
 const never = () => () => {};
@@ -67,6 +103,22 @@ export function SeasonWindow({ season, piece, children }: WindowProps) {
   const hydrated = useHydrated();
   const [broken, setBroken] = useState(false);
   const stands = piece && !broken ? piece : null;
+  const reduced = useReducedMotion();
+  // Midnight (W5): for someone here as Christmas turns to the New Year, the new window arrives by turning, and the
+  // opening's words wait for its lights. Anyone whose window cannot move keeps the plain change.
+  const [was, setWas] = useState(lit);
+  const [midnight, setMidnight] = useState(false);
+  const [held, setHeld] = useState(false);
+  if (lit !== was) {
+    setWas(lit);
+    const turns = was === "christmas" && lit === "new_year" && season.midnight.on && justTurned(season) && canMove(season.strength, reduced);
+    setMidnight(turns);
+    setHeld(turns);
+  }
+  const letGo = useCallback(() => setHeld(false), []);
+  // The year the short turn is remembered by: the New Year's first moment, or the look put on by hand.
+  // shortcut: a look put on by hand is remembered for good on a device, so its short turn never plays a second year; dates do.
+  const year = season.midnight.on ? String(season.runs.find((r) => r.look === "new_year")?.from ?? "hand") : null;
   return (
     <LazyMotion features={domAnimation}>
       <div className={cn("relative isolate overflow-x-clip", lit && DAY_INK)}>
@@ -80,12 +132,12 @@ export function SeasonWindow({ season, piece, children }: WindowProps) {
                 animate={{ opacity: 1, transition: COMES }}
                 exit={{ opacity: 0, transition: LEAVES }}
               >
-                <Lit key={stands ? "piece" : "hat"} look={lit} strength={season.strength} hat={!stands} />
+                <Lit key={stands ? "piece" : "hat"} look={lit} strength={season.strength} hat={!stands} midnight={midnight && lit === "new_year"} year={year} onWords={letGo} />
               </m.div>
             ) : null}
           </AnimatePresence>
         </div>
-        {children}
+        <HeldLook value={held ? "christmas" : null}>{children}</HeldLook>
         <AnimatePresence initial={false}>
           {lit && stands ? (
             <m.div
@@ -127,7 +179,19 @@ export function SeasonHat({ season }: { season: Season }) {
 }
 
 /** One look's window: its still picture at once, then the 3D over it where the device and the shopper allow movement. */
-function Lit({ look, strength, hat }: { look: SeasonLook; strength: Season["strength"]; hat: boolean }) {
+type LitProps = {
+  look: SeasonLook;
+  strength: Season["strength"];
+  hat: boolean;
+  /** This window arrives as the year turns, for someone here to see it. */
+  midnight: boolean;
+  /** What the short turn is remembered by, or null with the midnight switch off. */
+  year: string | null;
+  /** The opening's words need not wait any longer. */
+  onWords: () => void;
+};
+
+function Lit({ look, strength, hat, midnight, year, onWords }: LitProps) {
   const theme = useResolvedTheme();
   const phone = !useWide();
   const reduced = useReducedMotion();
@@ -136,17 +200,31 @@ function Lit({ look, strength, hat }: { look: SeasonLook; strength: Season["stre
   // Which scene covers the picture now. A new theme or a turned phone brings its own picture back first.
   const [covered, setCovered] = useState<string | null>(null);
   const scene = `${theme}-${phone}`;
-  const moves = time && !tired && strength === "full" && !reduced && !savesData() && !onceStill() && canDraw3D();
+  // Midnight waits for nothing: its page loaded long ago.
+  const moves = (time || midnight) && !tired && canMove(strength, reduced);
+  // Once a turn has begun it is never begun again, whatever makes the scene anew (a new theme, a turned phone).
+  const [turned, setTurned] = useState(false);
+  const turn: Turn | null = turned ? null : midnight ? "midnight" : year && look === "new_year" && theme === "dark" ? "wave" : null;
+  // Until the turning scene covers it, the picture under it is still the Christmas window it opens as.
+  const shows = midnight && !turned && moves ? "christmas" : look;
+  useEffect(() => {
+    if (midnight && !moves) onWords();
+  }, [midnight, moves, onWords]);
 
   return (
     <>
-      <m.div
-        initial={{ opacity: 1 }} // never false: a page that comes back from out of sight would then skip this change
-        animate={{ opacity: moves && covered === scene ? 0 : 1 }}
-        transition={{ duration: 0.3, ease: ease.out }}
-        className={cn("absolute inset-0 bg-cover bg-center", STILL)}
-        style={stills(look, strength, hat)} // picture addresses, handed to the classes above
-      />
+      {/* Keyed by its look, so a midnight cut short before it showed fades the New Year's picture in over the old one. */}
+      <AnimatePresence>
+        <m.div
+          key={shows}
+          initial={{ opacity: midnight && shows === look ? 0 : 1 }} // never false: a page that comes back from out of sight would then skip this change
+          animate={{ opacity: moves && covered === scene ? 0 : 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.3, delay: 0.3 } }}
+          transition={{ duration: 0.3, ease: ease.out }}
+          className={cn("absolute inset-0 bg-cover bg-center", STILL)}
+          style={stills(shows, strength, hat)} // picture addresses, handed to the classes above
+        />
+      </AnimatePresence>
       <AnimatePresence>
         {moves ? (
           <Moving
@@ -155,6 +233,13 @@ function Lit({ look, strength, hat }: { look: SeasonLook; strength: Season["stre
             theme={theme}
             phone={phone}
             hat={hat}
+            turn={turn}
+            year={year}
+            onTurned={() => {
+              setTurned(true);
+              if (year) markTurn(year);
+            }}
+            onWords={onWords}
             onCover={() => setCovered(scene)}
             onGone={() => setCovered((now) => (now === scene ? null : now))}
             onTired={() => {
@@ -172,30 +257,54 @@ function Lit({ look, strength, hat }: { look: SeasonLook; strength: Season["stre
   );
 }
 
-/** Phones asked to use less data keep the picture. */
-const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-
-type MovingProps = { look: SeasonLook; theme: ResolvedTheme; phone: boolean; hat: boolean; onCover: () => void; /** the drawing is gone, for good or because the page is out of sight */ onGone: () => void; onTired: () => void };
+type MovingProps = {
+  look: SeasonLook;
+  theme: ResolvedTheme;
+  phone: boolean;
+  hat: boolean;
+  /** How this scene arrives (W5), read once as it is made. */
+  turn: Turn | null;
+  year: string | null;
+  /** Its turn has begun, in front of the shopper. */
+  onTurned: () => void;
+  onWords: () => void;
+  onCover: () => void;
+  /** the drawing is gone, for good or because the page is out of sight */
+  onGone: () => void;
+  onTired: () => void;
+};
 
 /** The 3D window. It fades in over the picture showing the very same moment, then starts to move. */
-function Moving({ look, theme, phone, hat, onCover, onGone, onTired }: MovingProps) {
+function Moving({ look, theme, phone, hat, turn, year, onTurned, onWords, onCover, onGone, onTired }: MovingProps) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<WindowScene | null>(null);
   const [ready, setReady] = useState(false);
-  const tell = useRef({ onGone, onTired });
+  const tell = useRef({ onGone, onTired, onWords, turn, year });
   useEffect(() => {
-    tell.current = { onGone, onTired };
+    tell.current = { onGone, onTired, onWords, turn, year };
   });
+  /** The turn the scene on show was made with, until it has begun, and whether the opening's words still wait for it. */
+  const turns = useRef<Turn | null>(null);
+  const waits = useRef(false);
 
   useEffect(() => {
     let gone = false;
     const stop = () => {
       if (!gone) tell.current.onTired();
     };
+    const words = () => {
+      if (!waits.current) return;
+      waits.current = false;
+      tell.current.onWords();
+    };
+    // The short turn plays once for each device and year.
+    const arrives = tell.current.turn === "wave" && sawTurn(tell.current.year ?? "") ? null : tell.current.turn;
     import("./window-scene")
       .then(({ createWindow }) => {
         if (gone || !host.current) return null;
-        return createWindow(host.current, { look, theme, phone, quiet: false, hat, onReady: () => !gone && setReady(true), onGiveUp: stop });
+        turns.current = arrives;
+        waits.current = arrives === "midnight";
+        return createWindow(host.current, { look, theme, phone, quiet: false, hat, turn: arrives, onRise: words, onReady: () => !gone && setReady(true), onGiveUp: stop });
       })
       .then((made) => {
         if (gone) made?.dispose();
@@ -208,7 +317,9 @@ function Moving({ look, theme, phone, hat, onCover, onGone, onTired }: MovingPro
       scene.current = null;
       // A page kept for Back runs this and comes back with its state: the picture must stand there again meanwhile.
       setReady(false);
+      turns.current = null;
       tell.current.onGone();
+      words(); // a turn cut short never leaves the old words behind
     };
   }, [look, theme, phone, hat]);
 
@@ -224,6 +335,8 @@ function Moving({ look, theme, phone, hat, onCover, onGone, onTired }: MovingPro
         if (!ready) return;
         onCover();
         scene.current?.play();
+        if (turns.current) onTurned();
+        turns.current = null;
       }}
     />
   );

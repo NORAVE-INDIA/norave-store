@@ -23,6 +23,8 @@ export type Season = {
   ledge: string;
   /** Open the dark store for a shopper who never chose a theme. */
   evening: boolean;
+  /** Midnight on the last night of the year (W5): whether the window turns, and the piece the New Year's button opens (a product's address, or empty). */
+  midnight: { on: boolean; product: string };
   words: Record<SeasonLook, SeasonWords>;
   /** The server's time when the site was read. A kept page may carry an old one, so SeasonMark checks near a change. */
   at: number;
@@ -45,3 +47,22 @@ export function nextChange(s: Season, now: number): number | null {
 
 /** The look a preview link asks for (Mission Control's Season part), or null for the draft's own. */
 export const previewLook = (v: unknown): SeasonLook | null => (v === "christmas" || v === "new_year" ? v : null);
+
+/** How long "Play midnight" stays at Christmas before the year turns. */
+const TURNS_IN = 6_000;
+const DAY = 86_400_000;
+
+/**
+ * The season a preview link shows: either look whatever its dates say, or "midnight", which opens at Christmas and
+ * turns to the New Year a few seconds later by the very clock a real midnight uses. A preview is read afresh on each
+ * visit, so the season's own time is now.
+ */
+export function previewSeason(s: Season, v: unknown): Season {
+  if (v === "midnight") {
+    const turn = s.at + TURNS_IN;
+    const runs: SeasonRun[] = [{ look: "christmas", from: 0, to: turn }, { look: "new_year", from: turn, to: turn + DAY }];
+    return { ...s, look: "dates", runs, midnight: { ...s.midnight, on: true } };
+  }
+  const forced = previewLook(v);
+  return forced ? { ...s, look: forced, runs: [] } : s;
+}

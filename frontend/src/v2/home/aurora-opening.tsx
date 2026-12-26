@@ -53,14 +53,14 @@ export function AuroraWords({ heading, body, cta, className }: Words) {
 
 /**
  * The opening's words, with the season's own standing in while its look runs (W3). Their button goes where the hero's
- * does, or to the shop. Without a season these are the words alone.
+ * does, or to the shop; the New Year's opens the piece picked for midnight (W5). Without a season these are the words alone.
  */
-export function OpeningWords({ season, wrap, ...words }: Words & { season: Season; /** the place of the words in the grid */ wrap?: string }) {
+export function OpeningWords({ season, wrap, first, ...words }: Words & { season: Season; /** the place of the words in the grid */ wrap?: string; /** the midnight piece's page, when it is on the store */ first?: string | null }) {
   const looks = looksOf(season);
   if (looks.length === 0) return <AuroraWords {...words} className={cn(wrap, words.className)} />;
   const own = looks.map((look) => {
     const { headline, line, button } = season.words[look];
-    return [look, <AuroraWords key={look} heading={headline} body={line} cta={{ label: button, href: words.cta?.href ?? "/shop" }} className={words.className} />];
+    return [look, <AuroraWords key={look} heading={headline} body={line} cta={{ label: button, href: (look === "new_year" && first) || (words.cta?.href ?? "/shop") }} className={words.className} />];
   });
   return <SeasonSwitch season={season} className={wrap} words={{ off: <AuroraWords {...words} />, ...Object.fromEntries(own) }} />;
 }
@@ -75,13 +75,14 @@ export const hasWindow = (section: SectionOf<"hero">, season: Season) => section
  * The hat draws wider than its box, so the section clips it sideways, as today's store does. In season the hat stands in
  * a lit window behind the whole opening (W3), or the piece picked for its ledge does.
  */
-export function AuroraOpening({ section, season, piece }: { section: SectionOf<"hero">; season: Season; piece?: LedgePiece | null }) {
+export function AuroraOpening({ section, season, piece, first }: { section: SectionOf<"hero">; season: Season; piece?: LedgePiece | null; first?: string | null }) {
   const { headline, body, cta, hat } = section;
   const lit = hasWindow(section, season);
   const opening = (
     <section className={cn(AURORA_GRID, hat && AURORA_WITH_HAT)}>
       <OpeningWords
         season={season}
+        first={first}
         heading={headline}
         body={body}
         cta={cta}
