@@ -171,7 +171,8 @@ function Dates({ arrival }: { arrival: Arrival }) {
               aria-describedby={problem ? problemId : undefined}
               className={cn(FIELD, "min-w-0 flex-1")}
             />
-            <button type="submit" disabled={busy} aria-busy={busy || undefined} className={cn(PILL, "shrink-0 disabled:opacity-60")}>
+            {/* Never disabled while it asks: that drops the keyboard's place, and Esc then closed nothing. check() ignores a second tap. */}
+            <button type="submit" aria-disabled={busy || undefined} aria-busy={busy || undefined} className={cn(PILL, "shrink-0 aria-disabled:opacity-60")}>
               Check
               <ArrowRight aria-hidden strokeWidth={1.75} className="size-4" />
             </button>
