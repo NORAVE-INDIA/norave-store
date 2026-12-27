@@ -2,6 +2,7 @@
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { preload } from "react-dom";
 
 import { HatHero } from "@/components/brand/hat-hero";
 import { track } from "@/lib/analytics/track";
@@ -27,9 +28,10 @@ import type { Turn } from "./window-turn";
  * one for the theme and the screen, so it is there with the first paint and only that one is downloaded.
  */
 const STILL = "bg-[image:var(--day-phone)] md:bg-[image:var(--day-computer)] dark:bg-[image:var(--night-phone)] dark:md:bg-[image:var(--night-computer)]";
+const still = (look: SeasonLook, strength: Season["strength"], hat: boolean, theme: ResolvedTheme, screen: "phone" | "computer") =>
+  `/brand/season/${look.replace("_", "-")}-${theme}${strength === "quiet" ? "-quiet" : ""}${hat ? "" : "-ledge"}-${screen}.webp`;
 function stills(look: SeasonLook, strength: Season["strength"], hat: boolean) {
-  const url = (theme: ResolvedTheme, screen: "phone" | "computer") =>
-    `url(/brand/season/${look.replace("_", "-")}-${theme}${strength === "quiet" ? "-quiet" : ""}${hat ? "" : "-ledge"}-${screen}.webp)`;
+  const url = (theme: ResolvedTheme, screen: "phone" | "computer") => `url(${still(look, strength, hat, theme, screen)})`;
   return { "--day-phone": url("light", "phone"), "--day-computer": url("light", "computer"), "--night-phone": url("dark", "phone"), "--night-computer": url("dark", "computer") } as CSSProperties;
 }
 
@@ -77,6 +79,17 @@ const justTurned = (season: Season) => {
   return from !== undefined && lookSince() - from < HERE && document.visibilityState === "visible";
 };
 
+/**
+ * Names the night picture at the top of the page. Left to the styles it is asked for after them, behind all the code,
+ * and on a slow phone it came at 5.8 seconds instead of 1.5 (27 Dec 2026).
+ * shortcut: only the night one, which every new visitor opens in; someone who picked the light theme fetches it for
+ * nothing. Name theirs too if the page ever knows the shopper's theme on the server.
+ */
+function nameNight(look: SeasonLook, strength: Season["strength"], hat: boolean) {
+  for (const [screen, media] of [["phone", "(width < 48rem)"], ["computer", "(width >= 48rem)"]] as const)
+    preload(still(look, strength, hat, "dark", screen), { as: "image", fetchPriority: "high", media });
+}
+
 const never = () => () => {};
 const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
 
@@ -104,6 +117,7 @@ export function SeasonWindow({ season, piece, children }: WindowProps) {
   const hydrated = useHydrated();
   const [broken, setBroken] = useState(false);
   const stands = piece && !broken ? piece : null;
+  if (typeof window === "undefined" && lit && season.evening) nameNight(lit, season.strength, !stands);
   const reduced = useReducedMotion();
   // Midnight (W5): for someone here as Christmas turns to the New Year, the new window arrives by turning, and the
   // opening's words wait for its lights. Anyone whose window cannot move keeps the plain change.
