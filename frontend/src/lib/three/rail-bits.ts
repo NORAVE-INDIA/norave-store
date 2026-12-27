@@ -14,11 +14,17 @@ export function priceTag(text: string, paper: string, ink: string): CanvasTextur
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = paper;
   ctx.fillRect(0, 0, 256, 112);
+  // A fine edge, so a tag the colour of the page still reads as a tag.
+  ctx.strokeStyle = ink;
+  ctx.globalAlpha = 0.3;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 252, 108);
+  ctx.globalAlpha = 1;
   ctx.fillStyle = ink;
-  ctx.font = `500 46px ${displayFontFamily()}`;
+  ctx.font = `600 50px ${displayFontFamily()}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 140, 60);
+  ctx.fillText(text, 146, 60, 200);
   ctx.beginPath();
   ctx.arc(30, 56, 9, 0, Math.PI * 2);
   ctx.fill();

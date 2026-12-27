@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setFestiveLights } from "@/lib/season-lights";
 import { showLook } from "@/lib/season-look";
@@ -8,6 +8,9 @@ import { THEME_COOKIE } from "@/lib/theme/theme";
 import { setDeviceDark } from "@/test/setup";
 
 import { ThemeSwitch } from "./theme-switch";
+
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/track", () => ({ track }));
 
 function reset() {
   setDeviceDark(false);
@@ -44,6 +47,8 @@ describe("ThemeSwitch", () => {
     await user.click(lights);
     expect(lights).toHaveAttribute("aria-checked", "false");
     expect(document.documentElement.dataset.lights).toBe("off");
+    // Counted for the season's result in Mission Control (W6).
+    expect(track.mock.calls).toEqual([["lights", { on: false }]]);
     act(() => {
       setFestiveLights(true);
       showLook(null);

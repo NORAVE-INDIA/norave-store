@@ -79,6 +79,13 @@
       pointer-events: none;
       transition: opacity 200ms var(--ease-snap), translate 200ms var(--ease-snap);
     }
+    /* On a phone the light follows the page, not a pointer: it must be seen to go, slowly enough to read as a fade (owner, 26 Dec 2026). */
+    @media (hover: none) {
+      &::before {
+        transition-duration: 520ms;
+        transition-timing-function: ease-in-out; /* the snap curve is nearly done in a tenth of a second, which reads as a switch */
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
       &::before {
         translate: none;
@@ -96,6 +103,13 @@
       opacity: 1;
       translate: 0 0;
       transition-duration: 420ms;
+    }
+    /* And it comes as slowly as a lamp warming up. */
+    @media (hover: none) {
+      &[data-lit]::before {
+        transition-duration: 760ms;
+        transition-timing-function: ease-out;
+      }
     }
     @media (hover: hover) {
       &:hover::before {

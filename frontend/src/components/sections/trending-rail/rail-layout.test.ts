@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { footprint, layout, nearest, restTurn, targets } from "./rail-layout";
+import { footprint, HOOK_LEN, layout, nearest, PIECE_H, restTurn, stageHeight, targets } from "./rail-layout";
 
 describe("rail layout", () => {
   it("hangs every piece on one rod on a wide screen, and turns into a swipe strip on a phone", () => {
@@ -35,5 +35,20 @@ describe("rail layout", () => {
   it("turns the pieces away by slightly different amounts, and a facing piece takes more room", () => {
     expect(restTurn(0)).not.toBe(restTurn(1));
     expect(footprint(1, 1)).toBeGreaterThan(footprint(1, 0));
+  });
+
+  it("makes the stage only as tall as its pieces need on a computer, and never taller than two fifths of the width", () => {
+    for (const n of [7, 8, 10]) {
+      const h = stageHeight(n);
+      const { scale, carousel } = layout(n, 1, h, 1280);
+      expect(carousel).toBe(false);
+      // Under the rod, which hangs a tenth down, there is room for the pieces and a little sway, not an empty band.
+      const left = h * 0.9 - scale * (HOOK_LEN + PIECE_H);
+      expect(left).toBeGreaterThan(0.02);
+      expect(left).toBeLessThan(0.05);
+    }
+    expect(stageHeight(8)).toBeLessThan(stageHeight(7));
+    expect(stageHeight(1)).toBe(0.4);
+    expect(stageHeight(0)).toBe(0.4);
   });
 });

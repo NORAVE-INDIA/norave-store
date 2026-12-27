@@ -19,6 +19,8 @@ vi.mock("@/lib/three/can-draw-3d", () => ({ canDraw3D: () => can.draw }));
 vi.mock("@/lib/use-after-paint", () => ({ useAfterPageLoad: () => true }));
 vi.mock("motion/react", async (real) => ({ ...(await real<object>()), useReducedMotion: () => can.reduced }));
 vi.mock("./window-scene", () => ({ createWindow: scene.create }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/track", () => ({ track }));
 
 const season = (over: object = {}) => seasonSchema.parse({ look: "christmas", ...over });
 const image = { alt: "", width: 640, height: 400, sources: [{ width: 640, src: "https://media.example.test/belt.webp" }] };
@@ -147,7 +149,7 @@ describe("the season's window (W3)", () => {
 });
 
 describe("midnight (W5)", () => {
-  type Made = { look: string; turn: string | null; onRise: () => void; onReady: () => void };
+  type Made = { look: string; turn: string | null; onRise: () => void; onEnd: (early: boolean) => void; onReady: () => void };
   const made = (n: number) => scene.create.mock.calls[n][1] as Made;
   const TURN = Date.parse("2027-01-01T00:00:00+05:30");
   const dates = { christmas: { from: "2026-12-20T00:00:00+05:30", to: "2026-12-31T23:59:00+05:30" }, new_year: { from: "2027-01-01T00:00:00+05:30", to: "2027-01-06T23:59:00+05:30" } };
@@ -178,6 +180,19 @@ describe("midnight (W5)", () => {
     act(() => made(1).onRise());
     expect(await screen.findByText("A new year", {}, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("The night before")).toBeNull(), { timeout: 3000 });
+  });
+
+  it.each([
+    ["seen", false],
+    ["skipped", true],
+  ])("counts the moment as %s once it is over (W6)", async (step, early) => {
+    track.mockReset();
+    evening();
+    strikes();
+    await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(2));
+    expect(track).not.toHaveBeenCalled();
+    act(() => made(1).onEnd(early));
+    expect(track.mock.calls).toEqual([["midnight", { step }]]);
   });
 
   it("shows the New Year's own picture under the scene once its turn has begun, and remembers the year", async () => {
@@ -277,6 +292,10 @@ describe("midnight (W5)", () => {
     const first = render(<SeasonWindow season={year()}>words</SeasonWindow>);
     await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1));
     expect(made(0)).toMatchObject({ look: "new_year", turn: "wave" });
+    // A later visitor's short wave is not the moment itself.
+    track.mockReset();
+    act(() => made(0).onEnd(false));
+    expect(track).not.toHaveBeenCalled();
     await waitFor(() => expect(localStorage.getItem("norave-new-year")).toBe(String(TURN)), { timeout: 3000 });
     first.unmount();
     render(<SeasonWindow season={year()}>words</SeasonWindow>);

@@ -50,13 +50,13 @@ export function DetailList({ rows }: { rows: LegalRow[] }) {
         <div key={row.term} className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
           <dt className="text-muted-foreground">{row.term}</dt>
           <dd className="flex flex-col gap-0.5 text-foreground">
-            {row.lines.map((line) =>
+            {row.lines.map((line, i) =>
               line.href ? (
-                <a key={line.text} href={line.href} className="self-start underline-offset-4 hover:underline">
+                <a key={i} href={line.href} className="inline-flex min-h-11 items-center self-start break-all underline-offset-4 hover:underline lg:min-h-0">
                   {line.text}
                 </a>
               ) : (
-                <span key={line.text} className="whitespace-pre-line">
+                <span key={i} className="whitespace-pre-line">
                   {line.text}
                 </span>
               ),

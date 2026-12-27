@@ -78,10 +78,10 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
       animate={{ opacity: 1, transition: { duration: 0.3, ease: ease.out } }}
       exit={{ opacity: 0, transition: { duration: 0.25, ease: ease.inOut } }}
     >
-      {/* The ribbon's own line: along the top edge on a phone, up across the corner on a computer. */}
-      <div className="absolute top-2.5 left-0 h-0 w-[7.375rem] origin-left md:top-32 md:w-[21.5rem] md:-rotate-[24deg]">
+      {/* The ribbon's own line: along the top edge on a phone, up across the corner on a computer, where it runs on past the screen's edge so no cut end shows in the corner. Any steeper and it touches the search button. */}
+      <div className="absolute top-2.5 left-0 h-0 w-[7.375rem] origin-left md:top-32 md:w-[26rem] md:-rotate-[20deg]">
         <m.div
-          className="season-satin absolute inset-x-0 -top-[0.4375rem] h-3.5 overflow-hidden md:-top-3 md:h-6"
+          className="season-satin absolute right-0 left-0 -top-[0.4375rem] h-3.5 overflow-hidden md:-top-3 md:-left-10 md:h-6"
           initial={still ? false : { clipPath: "inset(0 100% 0 0)" }}
           animate={{ clipPath: "inset(0 0% 0 0)", transition: { duration: 0.7, ease: ease.out } }}
         >
@@ -93,7 +93,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
               transition={{ duration: 2.4, ease: "easeInOut", repeat: Infinity, repeatDelay: 4.6, delay: 1.2 }}
             />
           )}
-          <span className="season-satin-words absolute inset-y-0 left-2 flex items-center font-body text-[0.5rem] font-semibold tracking-[0.1em] whitespace-nowrap uppercase md:left-5 md:text-[0.625rem] md:tracking-[0.22em]">
+          <span className="season-satin-words absolute inset-y-0 left-2 flex items-center font-body text-[0.5rem] font-semibold tracking-[0.1em] whitespace-nowrap uppercase md:left-15 md:text-[0.625rem] md:tracking-[0.22em]">
             <AnimatePresence mode="wait" initial={false}>
               <m.span
                 key={`${at} ${says[at]}`} // the words too, so a new look's greeting arrives like any other
@@ -107,7 +107,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
           </span>
         </m.div>
         {/* The knot's place on the ribbon. The bow hangs upright from it, whatever way the ribbon runs. */}
-        <div className="absolute top-0 left-[7.375rem] size-0 md:left-[14.75rem] md:rotate-[24deg]">
+        <div className="absolute top-0 left-[7.375rem] size-0 md:left-[14.75rem] md:rotate-[20deg]">
           <m.div
             className="size-0"
             style={still ? undefined : { rotate: lean }} // the page's own speed, which no class can hold

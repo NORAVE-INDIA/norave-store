@@ -88,6 +88,14 @@ describe("the v2 bag page", () => {
     expect(within(summary).getByText(FRAME_WORDS.promise_2)).toBeInTheDocument();
   });
 
+  it("promises no size exchange when nothing in the bag has a size", async () => {
+    document.cookie = "nv_bh=1";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(totals([line({ size: "" })]))));
+    render(<Page />);
+    expect(await screen.findByText(FRAME_WORDS.promise_3)).toBeInTheDocument();
+    expect(screen.queryByText(FRAME_WORDS.promise_2)).toBeNull();
+  });
+
   it("hides the MRP once a code takes money off the line, so two savings never stack on screen", async () => {
     document.cookie = "nv_bh=1";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(totals([line({ discount_paise: 20000 })]))));

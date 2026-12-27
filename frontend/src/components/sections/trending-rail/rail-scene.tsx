@@ -95,15 +95,16 @@ const Piece = memo(function Piece({ item, index, colours, board, onPart }: Piece
           <cylinderGeometry args={[0.008, 0.008, HOOK_LEN - 0.06, 8]} />
           {metal}
         </mesh>
-        {/* The price tag on a thread from the hook. */}
-        <group ref={(g) => onPart("tag", index, g)} position={[0.03, -0.05, 0.03]}>
+        {/* The price tag on a thread from the hook, far enough forward that a swinging board never covers the price. */}
+        <group ref={(g) => onPart("tag", index, g)} position={[0.03, -0.05, 0.1]}>
           <mesh position={[0, -0.05, 0]}>
             <cylinderGeometry args={[0.003, 0.003, 0.1, 6]} />
             <meshStandardMaterial color={colours.metal} roughness={0.8} />
           </mesh>
           <mesh position={[0.1, -0.13, 0]} rotation={[0, 0, -0.12]}>
             <planeGeometry args={[0.26, 0.114]} />
-            <meshStandardMaterial map={tag} roughness={0.9} side={2} />
+            {/* Unlit, like the photo: the lights washed the ink out to a pale grey in the light theme (owner, 27 Dec 2026). */}
+            <meshBasicMaterial map={tag} toneMapped={false} side={2} />
           </mesh>
         </group>
         <group ref={(g) => onPart("turn", index, g)} position={[0, -HOOK_LEN, 0]}>
