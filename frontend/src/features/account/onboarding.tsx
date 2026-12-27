@@ -22,7 +22,7 @@ type Step = "you" | "about" | "sizes" | "letters";
 const TITLES: Record<Step, string> = { you: "Your picture and name", about: "A little about you", sizes: "Your sizes", letters: "Emails from us" };
 const LINES: Record<Step, string> = {
   you: "Your name is the one thing we need. It goes on your orders and on every note we send you.",
-  about: "All of it is optional. It helps us suggest the right pieces and send a note on your birthday. It is never shown to anyone.",
+  about: "All of it is optional. It tells us who we make for, and we send a short note on your birthday. It is never shown on the store.",
   sizes: "Optional, and you can change them in your account at any time.",
   letters: "One last thing. Both are off unless you turn them on.",
 };

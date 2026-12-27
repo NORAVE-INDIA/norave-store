@@ -4,7 +4,7 @@ import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { Markdown } from "@/components/shared/markdown";
 import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
-import { NotifyBlock } from "@/features/notify/notify-block";
+import { NotifyBlock, sizeWait } from "@/features/notify/notify-block";
 import type { Arrival } from "@/lib/api/delivery-load";
 import type { CollectionLink, Product, ProductCard, ProductImage } from "@/lib/api/products";
 import type { PageSummary } from "@/lib/api/sections";
@@ -125,7 +125,7 @@ function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, not
     <article className={dress.layout}>
       {/* Keyed by the photo, so a new ?photo= on the same page opens on it. */}
       <dress.Gallery key={start} images={product.images} name={product.name} slug={product.slug} start={start} />
-      <div className="flex flex-col gap-8 lg:sticky lg:top-24 lg:self-start">
+      <div className="group/buy flex flex-col gap-8 lg:sticky lg:top-24 lg:self-start">
         <Breadcrumb trail={trail} />
         <h1 className={dress.title}>{product.name}</h1>
         {dress.ornament ? <Ornament className="justify-start" /> : null}
@@ -136,6 +136,7 @@ function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, not
           preorderGuide={preorderGuide}
           buyersFit={buyersFit}
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
+          sizeWait={sizeWait(notify)}
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}
         {dress.Promise && frame ? <dress.Promise words={frame} sizes={new Set(product.variants.map((v) => v.size).filter(Boolean)).size > 1} /> : null}

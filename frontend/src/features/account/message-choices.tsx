@@ -12,7 +12,7 @@ type Place = "account" | "welcome" | "order";
 
 const BOXES: Record<Channel, { label: string; hint: string }> = {
   batch_emails: { label: "Email me when a new batch opens", hint: "Only about new batches, never anything else." },
-  offers_emails: { label: "Email me about offers", hint: "Now and then, when there is an offer worth knowing." },
+  offers_emails: { label: "Email me about offers", hint: "Now and then, when there is an offer worth knowing or a piece you saved costs less." },
   review_emails: { label: "Ask me to review what I bought", hint: "One email some days after an order is delivered, asking how it fits and feels." },
 };
 

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useBagActions, useBagUi } from "@/features/bag/bag-provider";
+import { stockToShow } from "@/features/products/stock-label";
 import type { Product, ProductCard as Card } from "@/lib/api/products";
 import type { NotifyWords } from "@/lib/notify-defaults";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,8 @@ export const quickQuery = (slug: string) => ({
 
 /** The button's words by how the piece is sold. */
 const WORDS = { ready: "Add to bag", preorder: "Reserve yours", notify: "Notify me" } as const;
+/** A sold out ready piece: its sheet takes the join to hear when a size is back (G3). */
+const BACK = "Tell me when it is back";
 
 /** The one size a ready piece has, when it is in stock, so the tap can add it at once. */
 function onlySize(p: Product): string | null {
@@ -46,9 +49,9 @@ function onlySize(p: Product): string | null {
  * under the heart. A ready piece with one size in stock goes into the bag at once; anything else opens a quick sheet
  * with the product page's own purchase block (sizes, the batch, the join), up from the bottom on a phone and from the
  * right on a computer. Back, Esc, the cross or a tap outside close it, and it closes by itself when the bag opens.
- * When the piece cannot load, the tap opens its page instead. A sold out piece has no button.
+ * When the piece cannot load, the tap opens its page instead. A sold out piece shows the bell, to hear when it is back.
  */
-export function QuickAdd({ card }: { card: Card }) {
+export function QuickAdd({ card }: { card: Pick<Card, "slug" | "name" | "sell_state" | "stock"> }) {
   const client = useQueryClient();
   const router = useRouter();
   const { add } = useBagActions();
@@ -60,7 +63,8 @@ export function QuickAdd({ card }: { card: Card }) {
   const button = useRef<HTMLButtonElement>(null);
   // Set when the sheet's link to the full page closes it: that page takes over, so focus stays where it is.
   const leaving = useRef(false);
-  const words = WORDS[card.sell_state];
+  const gone = stockToShow(card.sell_state, card.stock) === "sold_out";
+  const words = gone ? BACK : WORDS[card.sell_state];
 
   // The bag opening (after Add to bag in the sheet) takes the sheet's place.
   useEffect(() => {
@@ -97,8 +101,7 @@ export function QuickAdd({ card }: { card: Card }) {
     }
   };
 
-  if (card.stock === "sold_out") return null;
-  const Icon = card.sell_state === "notify" ? Bell : Plus;
+  const Icon = gone || card.sell_state === "notify" ? Bell : Plus;
   return (
     <>
       <button

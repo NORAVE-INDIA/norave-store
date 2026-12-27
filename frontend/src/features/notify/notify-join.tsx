@@ -38,6 +38,7 @@ const readKnown = () => document.cookie.split("; ").includes(`${PEOPLE_COOKIE.kn
 
 /** Shown while the page asks the store to look again, after a list turned out to be open. */
 const OPENED = "This piece has just opened. The page is updating.";
+const BACK = "This size is back. The page is updating.";
 
 /**
  * The loading shape: the first time form (its label, the field, the line on how details are used over two lines on a phone and one on a wide product page
@@ -110,7 +111,7 @@ export function NotifyJoin({ list, button, done, offers = "", children }: Props)
     }
     if (out.reason === "closed") {
       // The route has already dropped the cached page, so the refresh shows the piece open.
-      setNotice(OPENED);
+      setNotice(list.kind === "variant" ? BACK : OPENED);
       return router.refresh();
     }
     if (out.reason === "contact_needed") {

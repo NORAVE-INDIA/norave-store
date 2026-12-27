@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { fixtureProduct } from "@/test/fixtures";
 
+vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+
 import { ProductPurchase } from "./product-purchase";
 import { SizePicker } from "./size-picker";
 
@@ -13,7 +15,7 @@ import { BagProvider } from "@/features/bag/bag-provider";
 const renderBag = (ui: React.ReactElement) => render(ui, { wrapper: BagProvider });
 
 describe("size picker in the purchase block", () => {
-  it("disables sold out sizes but still announces them", () => {
+  it("disables sold out sizes where they cannot be waited for, and still announces them", () => {
     renderBag(<ProductPurchase product={fixtureProduct()} />);
     const soldOut = screen.getByRole("radio", { name: "36, sold out" });
     expect(soldOut).toBeDisabled();
@@ -40,6 +42,44 @@ describe("size picker in the purchase block", () => {
     expect(screen.getAllByText("Sold out")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Sold out" })).toBeDisabled();
     expect(screen.queryByRole("radio", { checked: true })).toBeNull();
+  });
+});
+
+describe("hearing when a sold out size is back (G3)", () => {
+  const wait = { button: "Tell me when it is back", done: "You are on the list.", line: <p>HOW WE USE IT</p> };
+  const gone = (n = 3) => fixtureProduct({ stock: "sold_out", variants: fixtureProduct().variants.slice(0, n).map((v) => ({ ...v, stock: "sold_out" as const, left: null })) });
+
+  it("lets a sold out size be picked, and trades Add to bag for the join, and back", async () => {
+    renderBag(<ProductPurchase product={fixtureProduct()} sizeWait={wait} />);
+    expect(screen.queryByText("HOW WE USE IT")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "36, sold out" }));
+    expect(screen.getByRole("radio", { name: "36, sold out" })).toBeChecked();
+    expect(await screen.findByRole("button", { name: "Tell me when it is back" })).toBeEnabled();
+    expect(screen.getByText("Sold out")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sold out" })).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "34" }));
+    expect(await screen.findByRole("button", { name: "Add to bag" })).toBeEnabled();
+  });
+  it("asks for the size first when every size is gone, and not when there is only one", async () => {
+    const { unmount } = renderBag(<ProductPurchase product={gone()} sizeWait={wait} />);
+    expect(screen.getByText("Choose your size to hear when it is back.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    unmount();
+    renderBag(<ProductPurchase product={gone(1)} sizeWait={wait} />);
+    expect(screen.getByRole("textbox", { name: "Mobile number or email" })).toBeInTheDocument();
+  });
+  it("joins the size by its id", async () => {
+    const product = fixtureProduct();
+    const f = vi.fn(async () => new Response(JSON.stringify({ joined: true, contact: "r•••@x.in" }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    renderBag(<ProductPurchase product={product} sizeWait={wait} />);
+    await userEvent.click(screen.getByRole("radio", { name: "36, sold out" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Mobile number or email" }), "riya@example.in");
+    await userEvent.click(screen.getByRole("button", { name: "Tell me when it is back" }));
+    expect(await screen.findByText("You are on the list.")).toBeInTheDocument();
+    const sent = (f.mock.calls as unknown as [string, RequestInit][]).find(([u]) => u === "/api/notify");
+    expect(JSON.parse(sent?.[1].body as string)).toMatchObject({ list: { kind: "variant", slug: product.variants.find((v) => v.size === "36")?.id }, contact: "riya@example.in" });
+    vi.unstubAllGlobals();
   });
 });
 

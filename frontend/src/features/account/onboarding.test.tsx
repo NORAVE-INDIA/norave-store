@@ -120,7 +120,7 @@ describe("the four steps", () => {
     expect(sent(f, "PATCH", "/api/account")[2]).toEqual({
       offers_emails: true,
       place: "welcome",
-      words: "Email me about offers. Now and then, when there is an offer worth knowing. You can turn it off in your account at any time.",
+      words: "Email me about offers. Now and then, when there is an offer worth knowing or a piece you saved costs less. You can turn it off in your account at any time.",
     });
   });
 
