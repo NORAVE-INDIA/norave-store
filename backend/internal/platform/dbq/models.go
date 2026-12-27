@@ -608,6 +608,8 @@ type CommerceOrderTicket struct {
 	AnsweredAt pgtype.Timestamptz `json:"answered_at"`
 	ClosedAt   pgtype.Timestamptz `json:"closed_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	Name       string             `json:"name"`
+	Email      interface{}        `json:"email"`
 }
 
 type CommerceParcel struct {

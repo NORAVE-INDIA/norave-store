@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isMissingPage, pageToCheck, type ApiAnswer } from "./missing-page";
 
 const answer = (status: number, body: unknown = {}): (() => Promise<ApiAnswer | null>) => async () => ({ status, body });
-const contactBody = (email: string, grievance: string) => ({ contact: { email, phone: "", hours: "", grievance: { name: grievance, designation: "", email: "", phone: "" } } });
+const contactBody = (email: string) => ({ contact: { email, phone: "", hours: "" } });
 
 describe("pageToCheck", () => {
   it("picks product pages and the contact page only", () => {
@@ -54,14 +54,13 @@ describe("isMissingPage", () => {
     expect(await isMissingPage("/products/real", async () => null)).toBe(false);
   });
   it("contact is missing with no details published", async () => {
-    expect(await isMissingPage("/contact", answer(200, contactBody("", "")))).toBe(true);
+    expect(await isMissingPage("/contact", answer(200, contactBody("")))).toBe(true);
   });
   it("contact is missing before the site is published", async () => {
     expect(await isMissingPage("/contact", answer(404, { error: { code: "SITE_NOT_PUBLISHED" } }))).toBe(true);
   });
-  it("contact is there with an email or a grievance officer", async () => {
-    expect(await isMissingPage("/contact", answer(200, contactBody("a@b.co", "")))).toBe(false);
-    expect(await isMissingPage("/contact", answer(200, contactBody("", "Name")))).toBe(false);
+  it("contact is there with an email", async () => {
+    expect(await isMissingPage("/contact", answer(200, contactBody("a@b.co")))).toBe(false);
   });
   it("contact stays when the API is down or answers oddly", async () => {
     expect(await isMissingPage("/contact", answer(500))).toBe(false);

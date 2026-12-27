@@ -66,7 +66,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
     ...(home ? [{ name: home.name, path: `/collections/${home.slug}` }] : []),
     { name: product.name, path: `/products/${product.slug}` },
   ];
-  const faq = questionsJsonLd(product, siteUrl);
+  const faq = questionsJsonLd(product.questions, `${siteUrl.replace(/\/$/, "")}/products/${product.slug}`);
   return (
     <>
       {/* shortcut: Next's own tags cannot say product, so these reach a crawler in the head or just after it; move them to the edge if a real pin shows no price. */}

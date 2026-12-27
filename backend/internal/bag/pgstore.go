@@ -215,7 +215,7 @@ func (t pgTx) Lines(ctx context.Context, bag string) ([]Row, error) {
 	for _, r := range rows {
 		row := Row{
 			ID: visits.FormatUUID(r.ID), ProductID: r.ProductID, VariantID: visits.FormatUUID(r.VariantID), Quantity: int(r.Quantity),
-			PriceAdded: int64(r.PricePaiseAdded), Slug: r.Slug, Name: r.Name, SellState: r.SellState, Size: r.Size,
+			PriceAdded: int64(r.PricePaiseAdded), Slug: r.Slug, Name: r.Name, SellState: r.SellState, Size: r.Size, OtherSizes: r.OtherSizes,
 			Colour: r.Colour, Price: r.PricePaise, MRP: r.MrpPaise, Available: int(r.Available),
 		}
 		if r.BatchNumber != nil && (r.SellState == "preorder" || r.SellState == stateBatchFull || r.SellState == stateBatchClosed) {

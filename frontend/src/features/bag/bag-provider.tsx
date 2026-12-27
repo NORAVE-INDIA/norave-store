@@ -61,7 +61,8 @@ export function useBagUi(): BagUi {
   return ui;
 }
 
-function hasBag(): boolean {
+/** Whether this browser may hold a bag, from the readable mark beside the private bag cookie. */
+export function hasBag(): boolean {
   return typeof document !== "undefined" && document.cookie.split(";").some((c) => c.trim() === `${BAG_MARK}=1`);
 }
 

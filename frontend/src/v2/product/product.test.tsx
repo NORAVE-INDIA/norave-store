@@ -70,12 +70,12 @@ describe("the way back from a piece", () => {
 });
 
 describe("the promises under the purchase", () => {
-  it("leaves out the size exchange on a piece that has no sizes", () => {
+  it("leaves out the size exchange on a piece that comes in one size", () => {
     const { unmount } = renderBag(<ProductDetail product={fixtureProduct()} dress={V2_PRODUCT} frame={FRAME_WORDS} />);
     expect(screen.getByText(FRAME_WORDS.promise_2)).toBeInTheDocument();
     unmount();
     const plain = fixtureProduct();
-    renderBag(<ProductDetail product={{ ...plain, variants: plain.variants.map((v) => ({ ...v, size: "" })) }} dress={V2_PRODUCT} frame={FRAME_WORDS} />);
+    renderBag(<ProductDetail product={{ ...plain, variants: plain.variants.map((v) => ({ ...v, size: "34" })) }} dress={V2_PRODUCT} frame={FRAME_WORDS} />);
     expect(screen.getByText(FRAME_WORDS.promise_1)).toBeInTheDocument();
     expect(screen.queryByText(FRAME_WORDS.promise_2)).toBeNull();
     expect(screen.getByText(FRAME_WORDS.promise_3)).toBeInTheDocument();

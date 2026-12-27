@@ -250,9 +250,9 @@ function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () =>
           Clear all
         </button>
       ) : (
-        <Link href="/collections" className={dress.lineButton}>
-          <ButtonIcon label="See every collection" />
-          See every collection
+        <Link href="/shop" className={dress.lineButton}>
+          <ButtonIcon label="See every piece" />
+          See every piece
         </Link>
       )}
     </m.div>

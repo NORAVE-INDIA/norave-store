@@ -67,7 +67,7 @@ export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: bo
       {isPending ? (
         <BagPageSkeleton />
       ) : lines.length === 0 ? (
-        <EmptyBag signedIn={signedIn} />
+        <EmptyBag signedIn={signedIn} signInOn={signInOn} />
       ) : (
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-start lg:gap-14">
           <ul className="list-none divide-y divide-border border-y border-border">
@@ -87,7 +87,7 @@ export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: bo
             </div>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{keptWords(signedIn)}</p>
             {signInOn && !signedIn ? <KeepEverywhere /> : null}
-            <PromiseRow words={frame} sizes={lines.some((l) => l.size !== "")} className="mt-5 flex list-none flex-col gap-3 border-t border-border pt-5 text-sm text-muted-foreground" />
+            <PromiseRow words={frame} sizes={lines.some((l) => l.other_sizes)} className="mt-5 flex list-none flex-col gap-3 border-t border-border pt-5 text-sm text-muted-foreground" />
           </aside>
         </div>
       )}
@@ -95,8 +95,8 @@ export function V2BagPage({ frame, signInOn }: { frame: FrameWords; signInOn: bo
   );
 }
 
-/** Nothing in the bag: said plainly, with the way to the shop, and to the saved pieces for a signed in shopper. */
-function EmptyBag({ signedIn }: { signedIn: boolean }) {
+/** Nothing in the bag: said plainly, with the way to the shop, and to what the account holds: the saved pieces, or a bag kept on another device. */
+function EmptyBag({ signedIn, signInOn }: { signedIn: boolean; signInOn: boolean }) {
   return (
     <div className="mt-8 flex flex-col items-start gap-5">
       <p className="text-lg text-muted-foreground">Your bag is empty.</p>
@@ -108,6 +108,11 @@ function EmptyBag({ signedIn }: { signedIn: boolean }) {
         <Link href="/account#saved" className={TEXT_BUTTON}>
           <ButtonIcon label="Your saved pieces" />
           Your saved pieces
+        </Link>
+      ) : signInOn ? (
+        <Link href="/sign-in?next=%2Fbag" className={TEXT_BUTTON}>
+          <ButtonIcon label="Sign in to see your kept bag" />
+          Sign in to see your kept bag
         </Link>
       ) : null}
     </div>

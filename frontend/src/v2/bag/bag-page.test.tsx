@@ -19,6 +19,7 @@ const line = (over: Partial<BagLine> = {}): BagLine => ({
   slug: "classic-leather-belt",
   name: "Classic Leather Belt",
   size: "34",
+  other_sizes: true,
   colour: "",
   quantity: 2,
   max: 10,
@@ -88,9 +89,9 @@ describe("the v2 bag page", () => {
     expect(within(summary).getByText(FRAME_WORDS.promise_2)).toBeInTheDocument();
   });
 
-  it("promises no size exchange when nothing in the bag has a size", async () => {
+  it("promises no size exchange when nothing in the bag comes in another size", async () => {
     document.cookie = "nv_bh=1";
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(totals([line({ size: "" })]))));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(totals([line({ other_sizes: false })]))));
     render(<Page />);
     expect(await screen.findByText(FRAME_WORDS.promise_3)).toBeInTheDocument();
     expect(screen.queryByText(FRAME_WORDS.promise_2)).toBeNull();
@@ -132,10 +133,12 @@ describe("the v2 bag page", () => {
 
   it("says an empty bag plainly with the way to the shop, and the saved pieces only when signed in", async () => {
     vi.stubGlobal("fetch", vi.fn());
-    const first = render(<Page />);
+    const first = render(<Page signInOn />);
     expect(await screen.findByText("Your bag is empty.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Shop every piece" })).toHaveAttribute("href", "/shop");
     expect(screen.queryByRole("link", { name: "Your saved pieces" })).toBeNull();
+    // A shopper whose bag was kept on another device is not left at an empty one.
+    expect(screen.getByRole("link", { name: "Sign in to see your kept bag" })).toHaveAttribute("href", "/sign-in?next=%2Fbag");
     first.unmount();
     document.cookie = "nv_ah=abc123";
     render(<Page />);

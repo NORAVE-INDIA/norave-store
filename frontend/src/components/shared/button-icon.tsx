@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, ArrowRight, ArrowUpDown, Ban, Bell, Check, ChevronDown, ChevronUp, CircleX, Clock, CreditCard, Download, Eye, Globe, Heart, House,
+  ArrowLeft, ArrowRight, ArrowUpDown, Ban, Bell, Check, ChevronDown, ChevronUp, CircleX, Clock, CreditCard, Download, Eye, Globe, Heart, House, KeyRound,
   Lock, LogIn, LogOut, Mail, MapPin, MessageCircle, Package, PenLine, Pencil, Phone, Plus, Printer, RefreshCw, Repeat,
   RotateCcw, Ruler, Search, Send, ShoppingBag, Smartphone, Ticket, Trash2, Truck, UserRound, X, type LucideIcon,
 } from "lucide-react";
@@ -25,7 +25,7 @@ const ICONS: Record<string, LucideIcon> = {
   "sign in": LogIn, "signing in": LogIn, "sign out": LogOut, "signing out": LogOut, "yes, sign out everywhere": LogOut,
   "keep me signed in": Check, leave: LogOut, leaving: LogOut, "not you": UserRound,
   "continue with email": Mail, "email me a code": Mail, "send me a code": Mail, "use another email": Mail,
-  "use a mobile number": Smartphone, "send a new code": RefreshCw,
+  "use a mobile number": Smartphone, "use my password": KeyRound, "send a new code": RefreshCw,
   // Saving, changing and taking away
   save: Check, saving: Check, change: Pencil, edit: Pencil, add: Plus, cancel: X, close: X, "not now": X, clear: X,
   remove: Trash2, removing: Trash2, "yes, remove it": Trash2, "delete my account": Trash2, deleting: Trash2,
@@ -35,7 +35,7 @@ const ICONS: Record<string, LucideIcon> = {
   "track your order": Truck, "see your order": Package, "see it in your account": Package, "all your orders": Package,
   "review it from your order": Package, "find my order": Search, finding: Search, "search all your orders": Search,
   "download invoice": Download, "download receipt": Download, print: Printer, "return or exchange": RotateCcw,
-  "get help with this order": MessageCircle, "ask for help": MessageCircle, "ask about something else": MessageCircle,
+  "get help with this order": MessageCircle, "ask for help": MessageCircle, "ask about something else": MessageCircle, "ask another question": MessageCircle,
   send: Send, sending: Send, "write a review": PenLine, "change your review": Pencil,
   // Browsing
   "show more": ChevronDown, "show 1 more": ChevronDown, "show fewer": ChevronUp, loading: ChevronDown, "show all": ChevronDown, show: Check, updating: Check, sort: ArrowUpDown,

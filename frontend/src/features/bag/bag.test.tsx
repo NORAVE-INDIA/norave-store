@@ -15,6 +15,7 @@ const line = (over: Partial<BagLine> = {}): BagLine => ({
   slug: "ranch-hat",
   name: "Ranch Felt Cowboy Hat",
   size: "M",
+  other_sizes: false,
   colour: "",
   quantity: 1,
   max: 10,

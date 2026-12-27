@@ -59,6 +59,17 @@ type Mail struct {
 	// Unsubscribe is the one click unsubscribe address of a marketing email (https), sent as the List-Unsubscribe
 	// and List-Unsubscribe-Post headers (RFC 8058). Empty for every other email.
 	Unsubscribe string
+	// ReplyTo is where an answer goes, or "" for the sender's own address.
+	ReplyTo string
+}
+
+// replyTo is the Reply-To address, or "" when there is none or it is not one plain address.
+func replyTo(m Mail) string {
+	a, err := mail.ParseAddress(m.ReplyTo)
+	if err != nil || strings.ContainsAny(a.Address, "\r\n") {
+		return ""
+	}
+	return a.Address
 }
 
 // unsubscribeHeaders are the two headers of a marketing email, or nil. An address that is not plain https, or
@@ -138,6 +149,9 @@ func (r Resend) Send(ctx context.Context, m Mail) error {
 	msg := map[string]any{"from": r.From, "to": []string{m.To}, "subject": m.Subject, "text": m.Text, "html": m.HTML}
 	if h := unsubscribeHeaders(m.Unsubscribe); h != nil {
 		msg["headers"] = h
+	}
+	if a := replyTo(m); a != "" {
+		msg["reply_to"] = a
 	}
 	if len(m.Files) > 0 {
 		files := make([]map[string]string, 0, len(m.Files))
@@ -287,6 +301,9 @@ func buildMessage(from string, m Mail) ([]byte, error) {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
 		from, m.To, mime.QEncoding.Encode("utf-8", m.Subject), time.Now().Format(time.RFC1123Z))
+	if a := replyTo(m); a != "" {
+		fmt.Fprintf(&buf, "Reply-To: %s\r\n", a)
+	}
 	if h := unsubscribeHeaders(m.Unsubscribe); h != nil {
 		fmt.Fprintf(&buf, "List-Unsubscribe: %s\r\nList-Unsubscribe-Post: %s\r\n", h["List-Unsubscribe"], h["List-Unsubscribe-Post"])
 	}

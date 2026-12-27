@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { BOTTOM_SHEET, FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, SOLID_BUTTON, TEXT_BOX } from "@/components/shared/solid-button";
+import { BOTTOM_SHEET, FIELD_LABEL, NOTE, OUTLINE_BUTTON, PART_LABEL, SOLID_BUTTON } from "@/components/shared/solid-button";
+import { WordsField } from "@/components/shared/text-field";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { MAX_TICKET_WORDS, type OrderPage, TICKET_TOPIC_WORDS, TICKET_TOPICS, type TicketTopic, orderPageSchema } from "@/lib/api/checkout";
 import { formatInstant, formatInstantDay } from "@/lib/format/date";
@@ -35,30 +36,6 @@ async function send(number: string, payload: { topic?: TicketTopic; ticket?: str
   } catch {
     return { problem: TRY_AGAIN };
   }
-}
-
-/** A message box with its letter count, the same in the sheet and under a ticket. */
-function Words({ id, value, onChange, disabled, label, rows = 4 }: { id: string; value: string; onChange: (v: string) => void; disabled: boolean; label: string; rows?: number }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={FIELD_LABEL}>
-        {label}
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        maxLength={MAX_TICKET_WORDS}
-        rows={rows}
-        disabled={disabled}
-        aria-describedby={`${id}-count`}
-        className={cn(TEXT_BOX, "resize-y")}
-      />
-      <p id={`${id}-count`} className="self-end text-xs text-muted-foreground tabular-nums">
-        {value.length} of {MAX_TICKET_WORDS}
-      </p>
-    </div>
-  );
 }
 
 /** One ticket: its number and what happened, how it stands, the conversation, and an answer box while it is open. */
@@ -105,7 +82,7 @@ function TicketBlock({ number, ticket: t }: { number: string; ticket: Ticket }) 
         </p>
       ) : (
         <div className="flex flex-col gap-2 border-t border-border pt-4">
-          <Words id={id} value={body} onChange={setBody} disabled={busy} label="Add to this" rows={3} />
+          <WordsField id={id} max={MAX_TICKET_WORDS} value={body} onChange={setBody} disabled={busy} label="Add to this" rows={3} />
           {problem ? (
             <p role="alert" className="text-sm text-destructive">
               {problem}
@@ -204,7 +181,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
               on this page: we arrange the pickup, and a new size is held for you at once.
             </p>
           ) : null}
-          <Words id={wordsId} value={body} onChange={setBody} disabled={busy} label="Your message" />
+          <WordsField id={wordsId} max={MAX_TICKET_WORDS} value={body} onChange={setBody} disabled={busy} label="Your message" />
           {problem ? (
             <p role="alert" className="text-sm text-destructive">
               {problem}

@@ -138,7 +138,7 @@ function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, not
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}
-        {dress.Promise && frame ? <dress.Promise words={frame} sizes={product.variants.some((v) => v.size !== "")} /> : null}
+        {dress.Promise && frame ? <dress.Promise words={frame} sizes={new Set(product.variants.map((v) => v.size).filter(Boolean)).size > 1} /> : null}
         {product.description.trim() ? (
           <section aria-labelledby="description-heading">
             <h2 id="description-heading" className="sr-only">Description</h2>

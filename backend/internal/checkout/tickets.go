@@ -158,7 +158,11 @@ func (b *Book) TeamTicket(ctx context.Context, ticketID, action, actor, text str
 		return err
 	}
 	slog.InfoContext(ctx, "The team wrote on a ticket", "ticket", number, "step", action)
-	if mail != "" {
+	switch {
+	case mail == "":
+	case orderID == "":
+		b.notifyQuestion(ctx, ticketID, strings.Replace(mail, "ticket_", "question_", 1))
+	default:
 		b.notify(ctx, orderID, mail)
 	}
 	return nil
@@ -220,7 +224,10 @@ func (s PGStore) TeamTicket(ctx context.Context, ticketID, action, actor, text s
 		if err != nil {
 			return fmt.Errorf("read ticket: %w", err)
 		}
-		orderID, number = idOf(t.OrderID), t.Number
+		number = t.Number
+		if t.OrderID.Valid {
+			orderID = idOf(t.OrderID)
+		}
 		if t.State == "closed" && action != "note" {
 			return ErrTicketClosed
 		}

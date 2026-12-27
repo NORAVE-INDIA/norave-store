@@ -236,6 +236,8 @@ type Service struct {
 	RazorpayBase string
 	// Notify sends an order email (MailPaid, MailUnfilled, MailCancelled) in the background; nil sends none.
 	Notify func(ctx context.Context, orderID, kind string)
+	// NotifyQuestion sends a question email (questions.go) in the background; nil sends none.
+	NotifyQuestion func(ctx context.Context, ticketID, kind string)
 	// Changed hears of an order that changed with no email to send (a refund Razorpay finished); nil hears nothing.
 	Changed func(ctx context.Context, orderID string)
 }

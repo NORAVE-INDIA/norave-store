@@ -198,15 +198,15 @@ func TestPublishedSiteHeaderAndCache(t *testing.T) {
 }
 
 func TestDecodeContact(t *testing.T) {
-	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":"ESTD 2026"},"contact":{"email":"care@example.com","phone":"","hours":"","grievance":{"name":"Asha Rao","designation":"Proprietor","email":"g@example.com","phone":""}}}`))
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":"ESTD 2026"},"contact":{"email":"care@example.com","phone":"","hours":"","grievance":{"name":"Asha Rao"},"questions":[{"question":"When?","answer":"Soon."}]}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Contact.Email != "care@example.com" || s.Contact.Grievance.Name != "Asha Rao" || s.Brand.Tagline != "ESTD 2026" {
+	if s.Contact.Email != "care@example.com" || len(s.Contact.Questions) != 1 || s.Contact.Questions[0].Answer != "Soon." || s.Brand.Tagline != "ESTD 2026" {
 		t.Errorf("decoded %+v", s)
 	}
 	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
-	if err != nil || old.Contact != (Contact{}) {
+	if err != nil || old.Contact.Email != "" || old.Contact.Questions != nil {
 		t.Errorf("a site published before contact details should read as empty: %+v %v", old.Contact, err)
 	}
 }
@@ -219,6 +219,24 @@ func TestDecodeFonts(t *testing.T) {
 	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
 	if err != nil || old.Fonts != (Fonts{}) {
 		t.Errorf("a site published before fonts should read as empty: %+v %v", old.Fonts, err)
+	}
+}
+
+// The website shows its own questions while none were saved, and none when the team took every one off, so the answer
+// must keep the two apart.
+func TestContactQuestionsKeepNeverSetApartFromNone(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"brand":{"name":"NORAVE","tagline":""},"contact":{"email":"care@example.com"}}`:                `"hours":""}`,
+		`{"brand":{"name":"NORAVE","tagline":""},"contact":{"email":"care@example.com","questions":[]}}`: `"questions":[]`,
+	} {
+		s, err := Decode([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := json.Marshal(s.Contact)
+		if err != nil || !strings.Contains(string(out), want) {
+			t.Errorf("%s: got %s %v, want %s", body, out, err, want)
+		}
 	}
 }
 

@@ -27,6 +27,8 @@ export const bagLineSchema = z.object({
   slug: z.string(),
   name: z.string(),
   size: z.string(),
+  /** The piece comes in another size too, so the free size exchange means something (G4). */
+  other_sizes: z.boolean().default(false),
   colour: z.string(),
   quantity: z.number().int(),
   max: z.number().int(),

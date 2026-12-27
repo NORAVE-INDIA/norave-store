@@ -74,5 +74,17 @@
   "return_settled": {
     "subject": "Your request {return_number} for order {order_number} is settled",
     "body": "Your request is settled.\n\n{outcome}\n\nYou can follow it on your order page."
+  },
+  "question_opened": {
+    "subject": "We have your question, ticket {ticket_number}",
+    "body": "We have your question.\n\nThank you for writing to us. We reply within 48 hours, to this email."
+  },
+  "question_reply": {
+    "subject": "A reply to your question, ticket {ticket_number}",
+    "body": "Our reply.\n\n{reply}\n\nTo write back, reply to this email."
+  },
+  "question_closed": {
+    "subject": "Your question {ticket_number} is closed",
+    "body": "Your question is closed.\n\n{outcome}\n\nIf you need anything more, reply to this email."
   }
 }

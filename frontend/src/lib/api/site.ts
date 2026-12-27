@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
 import { APP_WORD_MAX, APP_WORDS, type AppWords } from "@/lib/app-words";
+import { CONTACT_QUESTIONS } from "@/lib/contact-questions";
 import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
 import { FRAME_WORDS, frameWordMax, type FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
@@ -40,15 +41,19 @@ export const siteSchema = z.object({
     social: z.array(z.object({ network: z.string(), label: z.string(), href })),
     note: z.string(),
   }),
-  // Customer care and the grievance officer, for the contact page. Empty until Mission Control publishes them.
+  // Customer care and the common questions, for the contact page. The email is empty until Mission Control publishes
+  // it; questions never written there are the store's own, and an emptied list shows none.
   contact: z
     .object({
       email: z.string(),
       phone: z.string(),
       hours: z.string(),
-      grievance: z.object({ name: z.string(), designation: z.string(), email: z.string(), phone: z.string() }),
+      questions: z
+        .array(z.object({ question: z.string(), answer: z.string() }))
+        .nullish()
+        .transform((q) => q ?? CONTACT_QUESTIONS),
     })
-    .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
+    .default({ email: "", phone: "", hours: "", questions: CONTACT_QUESTIONS }),
   // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
   fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
   // The greys picked in Mission Control, by key (lib/greys.ts). Empty or unknown means today's neutral greys.

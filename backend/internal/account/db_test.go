@@ -299,6 +299,14 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 		!strings.Contains(def, "offers_ok = false") || strings.Count(def, "INSERT INTO commerce.forget_requests") != 2 {
 		t.Errorf("delete_shopper does not remove sizes, saved pieces and reviews, end the offers and review request yeses, or note the request both ways: %v", err)
 	}
+	// A question asked on the contact page with the account's email goes with the account (G4).
+	var question pgtype.UUID
+	if err := r.pool.QueryRow(ctx, `INSERT INTO commerce.order_tickets (number, topic, name, email) VALUES ('test-' || gen_random_uuid(), 'question', 'Test', $1) RETURNING id`, r.email("x")).Scan(&question); err != nil {
+		t.Fatalf("ask a question: %v", err)
+	}
+	if _, err := r.pool.Exec(ctx, `INSERT INTO commerce.ticket_messages (ticket_id, author, body) VALUES ($1, 'shopper', 'test')`, question); err != nil {
+		t.Fatalf("its message: %v", err)
+	}
 	var asked time.Time
 	if err := r.peer.QueryRow(ctx, `SELECT now()`).Scan(&asked); err != nil {
 		t.Fatal(err)
@@ -321,6 +329,9 @@ func TestDBDeleteAsksForTheTypedEmail(t *testing.T) {
 	var left int
 	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.customer_identities WHERE customer_id = $1`, got.CustomerID).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("Google sign ins left = %d, %v", left, err)
+	}
+	if err := r.peer.QueryRow(ctx, `SELECT count(*) FROM commerce.order_tickets WHERE id = $1`, question).Scan(&left); err != nil || left != 0 {
+		t.Errorf("questions left = %d, %v", left, err)
 	}
 	if sizes, err := r.store.ShopperSizes(ctx, got.CustomerID); err != nil || len(sizes) != 0 {
 		t.Fatalf("sizes left = %v, %v", sizes, err)

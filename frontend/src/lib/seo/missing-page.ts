@@ -39,9 +39,7 @@ function contactIsEmpty(body: unknown): boolean | null {
   const site = asRecord(body);
   if (!site) return null;
   const contact = asRecord(site.contact);
-  if (!contact) return true;
-  const grievance = asRecord(contact.grievance);
-  return !contact.email && !grievance?.name && !grievance?.email;
+  return !contact?.email;
 }
 
 /** True only when the content is surely missing. An outage or odd answer is never a 404. */

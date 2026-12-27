@@ -69,12 +69,14 @@ type LineBatch struct {
 
 // Line is one piece in the bag as the shopper sees it today.
 type Line struct {
-	ID              string         `json:"id"`
-	ProductID       string         `json:"-"`
-	VariantID       string         `json:"-"`
-	Slug            string         `json:"slug"`
-	Name            string         `json:"name"`
-	Size            string         `json:"size"`
+	ID        string `json:"id"`
+	ProductID string `json:"-"`
+	VariantID string `json:"-"`
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	Size      string `json:"size"`
+	// OtherSizes says the piece comes in another size too, so a size exchange means something (G4).
+	OtherSizes      bool           `json:"other_sizes"`
 	Colour          string         `json:"colour"`
 	Quantity        int            `json:"quantity"`
 	Max             int            `json:"max"`
@@ -124,6 +126,7 @@ type Row struct {
 	Name       string
 	SellState  string
 	Size       string
+	OtherSizes bool
 	Colour     string
 	Price      int64
 	MRP        *int64
@@ -245,7 +248,7 @@ func (l Line) counted() bool {
 // ShowLine turns a stored line into what the shopper sees today, and says what changed.
 func ShowLine(r Row) Line {
 	l := Line{
-		ID: r.ID, ProductID: r.ProductID, VariantID: r.VariantID, Slug: r.Slug, Name: r.Name, Size: r.Size, Colour: r.Colour, Quantity: r.Quantity, Max: MaxQuantity,
+		ID: r.ID, ProductID: r.ProductID, VariantID: r.VariantID, Slug: r.Slug, Name: r.Name, Size: r.Size, OtherSizes: r.OtherSizes, Colour: r.Colour, Quantity: r.Quantity, Max: MaxQuantity,
 		PricePaise: r.Price, MRPPaise: r.MRP, PriceAddedPaise: r.PriceAdded, Image: r.Image, Batch: r.Batch,
 	}
 	switch {

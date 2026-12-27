@@ -94,3 +94,18 @@ func TestResendUnsubscribeAndRefusals(t *testing.T) {
 		}
 	}
 }
+
+func TestReplyTo(t *testing.T) {
+	for in, want := range map[string]string{
+		"care@example.com": "care@example.com", "NORAVÉ <care@example.com>": "care@example.com",
+		"": "", "not an address": "", "a@example.com\r\nBcc: b@example.com": "",
+	} {
+		msg, err := buildMessage("NORAVÉ <a@example.com>", Mail{To: "b@example.com", Subject: "x", Text: "t", ReplyTo: in})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(msg), "Reply-To: "+want+"\r\n"); got != (want != "") || strings.Contains(string(msg), "Bcc") {
+			t.Errorf("%q: %s", in, msg)
+		}
+	}
+}
