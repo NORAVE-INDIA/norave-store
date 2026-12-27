@@ -52,7 +52,7 @@ export function DetailList({ rows }: { rows: LegalRow[] }) {
           <dd className="flex flex-col gap-0.5 text-foreground">
             {row.lines.map((line, i) =>
               line.href ? (
-                <a key={i} href={line.href} className="self-start underline-offset-4 hover:underline">
+                <a key={i} href={line.href} className="inline-flex min-h-11 items-center self-start break-all underline-offset-4 hover:underline lg:min-h-0">
                   {line.text}
                 </a>
               ) : (

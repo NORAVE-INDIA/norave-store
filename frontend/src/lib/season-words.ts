@@ -1,12 +1,12 @@
 /**
  * The words of the season's opening, its closing line at the foot of the store and the greetings on its ribbon (with / between them), shown when Mission Control has published none (the same words its Restore default
- * puts back). The years are written in, so both sides change before next December.
+ * puts back). None speaks of the lights, as a shopper may switch them off. The years are written in, so both sides change before next December.
  */
 export const CHRISTMAS_WORDS = {
   headline: "The Night Before *2027*",
-  line: "The lights are on. A house of western couture, open through the holidays.",
+  line: "A house of western couture, open through the holidays.",
   button: "Step inside",
-  closing: "The lights stay on till the year turns.",
+  closing: "See you as the year turns.",
   ribbon: "Merry Christmas / Happy New Year",
 } as const;
 

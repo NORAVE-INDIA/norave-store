@@ -28,6 +28,19 @@ export function footprint(scale: number, facing: number): number {
   return scale * PIECE_W * (0.64 + 0.5 * e);
 }
 
+/** How wide a piece is when `count` of them share one rod, as a part of the stage's width. */
+const shareOf = (count: number) => 0.92 / (count * 0.64 * PIECE_W + 0.5 * PIECE_W + (count - 1) * 0.06);
+/** The part of the stage's height the pieces and their hooks may fill. */
+const FILLS = 0.8;
+
+/**
+ * The stage's height on a computer, as a part of the window's width: just enough for `count` pieces on one rod. More
+ * pieces are smaller, and a fixed height left a wide empty band under them (owner, 27 Dec 2026).
+ */
+export function stageHeight(count: number): number {
+  return Math.min(0.4, (shareOf(Math.max(1, count)) * (HOOK_LEN + PIECE_H)) / FILLS);
+}
+
 /** Smallest piece on screen before the rail turns into a swipe strip. */
 export const MIN_PIECE_PX = 118;
 
@@ -39,8 +52,8 @@ export type Layout = { scale: number; carousel: boolean };
  */
 export function layout(count: number, width: number, height: number, pxPerUnit: number): Layout {
   const n = Math.max(1, count);
-  const byHeight = (height * 0.8) / (HOOK_LEN + PIECE_H);
-  const byWidth = (width * 0.92) / (n * 0.64 * PIECE_W + 0.5 * PIECE_W + (n - 1) * 0.06);
+  const byHeight = (height * FILLS) / (HOOK_LEN + PIECE_H);
+  const byWidth = width * shareOf(n);
   const scale = Math.min(1.8, byHeight, byWidth);
   if (scale * pxPerUnit >= MIN_PIECE_PX) return { scale, carousel: false };
   return { scale: Math.min(byHeight, (width * 0.52) / PIECE_W), carousel: true };
