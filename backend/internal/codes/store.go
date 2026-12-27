@@ -53,17 +53,29 @@ func codeOf(id string, text, kind, appliesTo *string, value *int32, minOrder *in
 	return c
 }
 
-func withTargets(ctx context.Context, q *dbq.Queries, c Code) (Code, error) {
-	if c.AppliesTo != "chosen" && c.AppliesTo != "each" {
-		return c, nil
+// withTargets reads what the codes cover, in one read for all of them.
+func withTargets(ctx context.Context, q *dbq.Queries, list []Code) error {
+	at := map[string]*Code{}
+	var ids []pgtype.UUID
+	for i := range list {
+		if list[i].AppliesTo == "chosen" || list[i].AppliesTo == "each" {
+			at[list[i].ID] = &list[i]
+			id, _ := visits.ParseUUID(list[i].ID) // read from the database a moment ago, so always well formed
+			ids = append(ids, id)
+		}
 	}
-	id, _ := visits.ParseUUID(c.ID) // read from the database a moment ago, so always well formed
-	rows, err := q.CodeTargets(ctx, id)
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := q.CodeTargets(ctx, ids)
 	if err != nil {
-		return Code{}, fmt.Errorf("read what the code covers: %w", err)
+		return fmt.Errorf("read what the codes cover: %w", err)
 	}
 	for _, r := range rows {
-		if c.AppliesTo == "each" {
+		c := at[r.CodeID]
+		switch {
+		case c == nil:
+		case c.AppliesTo == "each":
 			if c.Own == nil {
 				c.Own = map[string]Saving{}
 			}
@@ -72,15 +84,61 @@ func withTargets(ctx context.Context, q *dbq.Queries, c Code) (Code, error) {
 				key = r.VariantID
 			}
 			c.Own[key] = Saving{Kind: r.Kind, Value: r.Value}
-			continue
-		}
-		if r.VariantID != "" {
+		case r.VariantID != "":
 			c.Variants[r.VariantID] = true
-		} else {
+		default:
 			c.Products[r.ProductID] = true
 		}
 	}
-	return c, nil
+	return nil
+}
+
+// Offered is the codes the bag shows this shopper by itself, each still theirs to use now; customer is not set for a
+// guest.
+func Offered(ctx context.Context, q *dbq.Queries, customer pgtype.UUID) ([]Code, error) {
+	rows, err := q.CodesOffered(ctx, customer)
+	if err != nil {
+		return nil, fmt.Errorf("read the codes shown in the bag: %w", err)
+	}
+	list := make([]Code, 0, len(rows))
+	for _, r := range rows {
+		list = append(list, codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly, r.ForCustomerID))
+	}
+	return list, withTargets(ctx, q, list)
+}
+
+// Use is whose use of a code is checked, and how. Except leaves one order out (the one being paid); PaidOnly counts
+// paid orders alone, not other shoppers' open checkouts; FirstOrder checks the first order rule too.
+type Use struct {
+	Customer, Except     pgtype.UUID
+	PaidOnly, FirstOrder bool
+}
+
+// UseRefused is why this shopper may not use the code, in their words, "" when they may: used up, kept for someone
+// else, used already, or for a first order. One rule for the bag, checkout and the payment.
+func UseRefused(ctx context.Context, q *dbq.Queries, c Code, u Use) (string, error) {
+	id, _ := visits.ParseUUID(c.ID)
+	n, err := q.CodeUses(ctx, dbq.CodeUsesParams{CodeID: id, CustomerID: u.Customer, ExceptOrder: u.Except, PaidOnly: u.PaidOnly})
+	if err != nil {
+		return "", fmt.Errorf("count code uses: %w", err)
+	}
+	switch {
+	case c.MaxUses != nil && int(n.Total) >= *c.MaxUses:
+		return WordsUsedUp, nil
+	case c.ForCustomer != "" && c.ForCustomer != visits.FormatUUID(u.Customer):
+		return WordsNotYours, nil
+	case int(n.Mine) >= c.MaxPerPerson:
+		return WordsYoursUsed, nil
+	case u.FirstOrder && c.FirstOrderOnly:
+		ordered, err := q.OrderedBefore(ctx, dbq.OrderedBeforeParams{CustomerID: u.Customer, ExceptOrder: u.Except})
+		if err != nil {
+			return "", fmt.Errorf("read earlier orders: %w", err)
+		}
+		if ordered {
+			return WordsFirstOnly, nil
+		}
+	}
+	return "", nil
 }
 
 // Find is the active code with this text, with what it covers; false when there is none.
@@ -92,8 +150,11 @@ func Find(ctx context.Context, q *dbq.Queries, text string) (Code, bool, error) 
 	if err != nil {
 		return Code{}, false, fmt.Errorf("read code: %w", err)
 	}
-	c, err := withTargets(ctx, q, codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly, r.ForCustomerID))
-	return c, err == nil, err
+	list := []Code{codeOf(r.ID, r.Code, r.Kind, r.AppliesTo, r.Value, r.MinOrderPaise, r.MaxUses, r.MaxPerPerson, r.StartsAt, r.EndsAt, r.FirstOrderOnly, r.ForCustomerID)}
+	if err := withTargets(ctx, q, list); err != nil {
+		return Code{}, false, err
+	}
+	return list[0], true, nil
 }
 
 // ByID is the code with this id while it is on; false once it is switched off.

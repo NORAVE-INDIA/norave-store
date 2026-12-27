@@ -36,29 +36,11 @@ func (s PGStore) CodeAllowed(ctx context.Context, c codes.Code, customerID strin
 }
 
 func codeUses(ctx context.Context, q *dbq.Queries, c codes.Code, customerID, except pgtype.UUID, paidOnly, firstOnly bool) error {
-	n, err := q.CodeUses(ctx, dbq.CodeUsesParams{CodeID: uid(c.ID), CustomerID: customerID, ExceptOrder: except, PaidOnly: paidOnly})
-	if err != nil {
-		return fmt.Errorf("count code uses: %w", err)
+	why, err := codes.UseRefused(ctx, q, c, codes.Use{Customer: customerID, Except: except, PaidOnly: paidOnly, FirstOrder: firstOnly})
+	if err == nil && why != "" {
+		return CodeRefused{Words: why}
 	}
-	if c.MaxUses != nil && int(n.Total) >= *c.MaxUses {
-		return CodeRefused{Words: codes.WordsUsedUp}
-	}
-	if c.ForCustomer != "" && c.ForCustomer != idOf(customerID) {
-		return CodeRefused{Words: codes.WordsNotYours}
-	}
-	if int(n.Mine) >= c.MaxPerPerson {
-		return CodeRefused{Words: codes.WordsYoursUsed}
-	}
-	if firstOnly && c.FirstOrderOnly {
-		ordered, err := q.OrderedBefore(ctx, dbq.OrderedBeforeParams{CustomerID: customerID, ExceptOrder: except})
-		if err != nil {
-			return fmt.Errorf("read earlier orders: %w", err)
-		}
-		if ordered {
-			return CodeRefused{Words: codes.WordsFirstOnly}
-		}
-	}
-	return nil
+	return err
 }
 
 // recheckCode is the check when an order made with a code is paid: its other uses may have filled the code since

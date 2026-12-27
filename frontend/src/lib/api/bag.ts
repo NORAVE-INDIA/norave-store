@@ -45,6 +45,9 @@ export const bagLineSchema = z.object({
   discount_paise: z.number().default(0),
 });
 
+/** A code the bag shows by itself (G2): what it saves on this bag, or how much more the bag needs for it. */
+const bagOfferSchema = z.object({ code: z.string(), saves_paise: z.number(), short_paise: z.number(), first_order: z.boolean() });
+
 export const bagSchema = z.object({
   lines: z.array(bagLineSchema),
   count: z.number().int(),
@@ -58,14 +61,17 @@ export const bagSchema = z.object({
   code_problem: z.string().default(""),
   /** The code exists, so it is kept for this browser even while it gives nothing yet. */
   code_keep: z.boolean().default(false),
+  /** Codes this shopper may use here, the best saving first; with a code in use, only a better one. */
+  offers: z.array(bagOfferSchema).default([]).catch([]),
   /** Signing in joined this device's bag to the account's, and some pieces were left out (20 at most). */
   merge_full: z.boolean().optional(),
 });
 
 export type BagLine = z.infer<typeof bagLineSchema>;
 export type Bag = z.infer<typeof bagSchema>;
+export type BagOffer = z.infer<typeof bagOfferSchema>;
 
-export const EMPTY_BAG: Bag = { lines: [], count: 0, subtotal_paise: 0, discount_paise: 0, total_paise: 0, code: "", code_tried: "", code_problem: "", code_keep: false };
+export const EMPTY_BAG: Bag = { lines: [], count: 0, subtotal_paise: 0, discount_paise: 0, total_paise: 0, code: "", code_tried: "", code_problem: "", code_keep: false, offers: [] };
 
 /** The bag after one line's quantity changes, before the store answers: the line moves at once. */
 export function withQuantity(bag: Bag, lineId: string, quantity: number): Bag {

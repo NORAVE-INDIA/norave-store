@@ -132,14 +132,19 @@ describe("a product with nothing to choose", () => {
 const codeLine = (_: string, el: Element | null) => el?.tagName === "P" && /with the code/.test(el.textContent ?? "");
 
 describe("a redeem code's price on the product page", () => {
-  it("asks nothing while the browser holds no code", async () => {
-    const f = vi.fn();
+  it("shows the best code the store offers to a shopper without one, and stays quiet on sizes it leaves out (G2)", async () => {
+    const product = fixtureProduct({ slug: "ranch-hat" });
+    const body = { known: false, code: "WELCOME10", min_order_paise: 200000, prices: { [product.variants[1].id]: 323900 }, offered: true, first_order: true };
+    const f = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
     vi.stubGlobal("fetch", f);
-    document.cookie = "nv_rm=; max-age=0";
-    renderBag(<ProductPurchase product={fixtureProduct()} />);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(f).not.toHaveBeenCalled();
+    renderBag(<ProductPurchase product={product} />);
+    await waitFor(() => expect(f).toHaveBeenCalledWith("/api/bag/code/piece/ranch-hat", expect.anything()));
+    const sizes = screen.getAllByRole("radio");
+    await userEvent.click(sizes[1]);
+    expect(await screen.findByText(codeLine)).toHaveTextContent("₹3,239 with the code WELCOME10 on your first order, on a bag of ₹2,000 or more");
+    await userEvent.click(sizes[0]);
     expect(screen.queryByText(codeLine)).toBeNull();
+    expect(screen.queryByText(/is for other sizes/)).toBeNull();
     vi.unstubAllGlobals();
   });
 

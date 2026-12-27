@@ -129,6 +129,7 @@ type CatalogPublicDiscountCodesV1 struct {
 	EndsAt         pgtype.Timestamptz `json:"ends_at"`
 	FirstOrderOnly *bool              `json:"first_order_only"`
 	ForCustomerID  pgtype.UUID        `json:"for_customer_id"`
+	Offered        *bool              `json:"offered"`
 }
 
 type CatalogPublicLooksV1 struct {

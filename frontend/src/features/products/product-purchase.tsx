@@ -40,14 +40,15 @@ function lowest(prices: number[]): number | undefined {
 }
 
 /** The price with the shopper's code, under the plain price, said plainly: what it is, with which code, and when. */
-function CodePriceLine({ paise, from, code, minimum }: { paise: number; from: boolean; code: string; minimum: number }) {
+function CodePriceLine({ paise, from, code, minimum, first }: { paise: number; from: boolean; code: string; minimum: number; first: boolean }) {
   return (
-    <p className="-mt-5 flex flex-wrap items-baseline gap-x-2 text-sm text-foreground">
+    <p className="-mt-5 flex items-baseline gap-x-2 text-sm text-pretty text-foreground">
       <span aria-hidden className="size-1.5 shrink-0 translate-y-[-1px] rotate-45 bg-ink" />
       <span>
         {from ? "From " : ""}
         <span className="tabular-nums">{formatPrice(paise)}</span> with the code <span className="font-medium tracking-wide">{code}</span>
-        {minimum > 0 ? ` on a bag of ${formatPrice(minimum)} or more` : ""}
+        {first ? " on your first order" : ""}
+        {minimum > 0 ? `${first ? "," : ""} on a bag of ${formatPrice(minimum)} or more` : ""}
       </span>
     </p>
   );
@@ -148,8 +149,8 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         className="-mt-5 tracking-label text-[0.7rem] uppercase text-foreground"
       />
       {codePrice !== undefined && withCode.code ? (
-        <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} />
-      ) : withCode.code && selected ? (
+        <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} first={withCode.first_order} />
+      ) : withCode.code && selected && !withCode.offered ? (
         // The code covers other sizes of this piece, not this one: said quietly, so the price going back makes sense.
         <p className="-mt-5 text-sm text-muted-foreground">
           The code <span className="font-medium tracking-wide">{withCode.code}</span> is for other sizes of this piece.

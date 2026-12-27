@@ -248,3 +248,64 @@ func TestDBCodeKeptForOneShopper(t *testing.T) {
 		t.Errorf("a used up code still listed: %d", n)
 	}
 }
+
+// TestDBCodesShownInTheBag (G2, 27 Dec 2026): a code for new shoppers is read for a guest and a shopper who has not
+// ordered, and goes once they have; one that is off, ended, used up or not shown is never read.
+func TestDBCodesShownInTheBag(t *testing.T) {
+	r := newDBRig(t)
+	ctx := context.Background()
+	q := dbq.New(r.pool)
+	ready, _ := r.product(t, "ready", 5, 0)
+	run := strings.ToUpper(hexRand(4))
+	add := func(name, cols, vals string) string {
+		text := "TEST-" + name + run
+		id := r.q(t, r.catalog, `INSERT INTO catalog.discount_codes (code, kind, value, max_per_person, created_by_name, updated_by_name`+cols+`)
+			VALUES ($1, 'percent', 1000, 1, 'Test', 'Test'`+vals+`) RETURNING id::text`, text)
+		t.Cleanup(func() { dropTestCode(r, id) })
+		return text
+	}
+	first := add("NEW", ", offered, first_order_only", ", true, true")
+	all := add("ALL", ", offered", ", true")
+	add("HID", "", "")
+	add("OFF", ", offered, active", ", true, false")
+	add("END", ", offered, starts_at, ends_at", ", true, now() - interval '2 days', now() - interval '1 day'")
+	shown := func(who string) map[string]bool {
+		t.Helper()
+		list, err := codes.Offered(ctx, q, nuid(who))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, c := range list {
+			if strings.HasSuffix(c.Text, run) {
+				out[c.Text] = true
+			}
+		}
+		return out
+	}
+	tok, addr := r.shopper(t, "o", map[string]int{ready: 1})
+	who := r.q(t, r.storeMg, `SELECT customer_id::text FROM commerce.addresses WHERE id = $1::uuid`, addr)
+	for _, w := range []string{"", who} {
+		if got := shown(w); len(got) != 2 || !got[first] || !got[all] {
+			t.Fatalf("shown to %q = %v, want the two that can be used", w, got)
+		}
+	}
+	s := r.service()
+	w, err := s.Pay(ctx, tok, PayRequest{AddressID: addr, Key: "test-key-" + hexRand(8), Total: 135000, Code: first})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := s.Simulate(ctx, tok, SimulateRequest{ProviderOrderID: w.ProviderOrderID, Outcome: "paid"}); err != nil || !d.Paid {
+		t.Fatalf("paid %+v %v", d, err)
+	}
+	if got := shown(who); len(got) != 1 || !got[all] {
+		t.Errorf("after an order = %v, want only the code for everyone", got)
+	}
+	c, _, err := codes.Find(ctx, q, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why, err := codes.UseRefused(ctx, q, c, codes.Use{Customer: nuid(who), FirstOrder: true}); err != nil || why != codes.WordsYoursUsed {
+		t.Errorf("the used code = %q %v", why, err)
+	}
+}

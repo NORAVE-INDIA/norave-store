@@ -289,3 +289,13 @@ func (s PGStore) PieceSizes(ctx context.Context, slug string) ([]codes.Piece, er
 	}
 	return out, nil
 }
+
+// Offered is the codes the bag shows this shopper by itself (G2, 27 Dec 2026).
+func (s PGStore) Offered(ctx context.Context, customer string) ([]codes.Code, error) {
+	return codes.Offered(ctx, dbq.New(s.Pool), nuid(customer))
+}
+
+// UseRefused is checkout's check of a shopper's uses of a code, said already in the bag.
+func (s PGStore) UseRefused(ctx context.Context, c codes.Code, customer string) (string, error) {
+	return codes.UseRefused(ctx, dbq.New(s.Pool), c, codes.Use{Customer: nuid(customer), FirstOrder: true})
+}

@@ -102,17 +102,25 @@ describe("the four steps", () => {
     expect(sent(f, "PUT", "/api/account/about")).toEqual([]);
     expect(screen.getByText("Step 3 of 4")).toBeInTheDocument();
     await press("Continue");
-    await screen.findByRole("heading", { name: "New batches" });
+    await screen.findByRole("heading", { name: "Emails from us" });
     // The box is never ticked for the shopper.
     const box = screen.getByRole("checkbox", { name: /Email me when a new batch opens/ });
     expect(box).not.toBeChecked();
     await userEvent.click(box);
+    const offers = screen.getByRole("checkbox", { name: /Email me about offers/ });
+    expect(offers).not.toBeChecked();
+    await userEvent.click(offers);
     await press("Done");
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/products/ranch-hat"));
     expect(sent(f, "PATCH", "/api/account")[1]).toEqual({
       batch_emails: true,
       place: "welcome",
       words: "Email me when a new batch opens. Only about new batches, never anything else. You can turn it off in your account at any time.",
+    });
+    expect(sent(f, "PATCH", "/api/account")[2]).toEqual({
+      offers_emails: true,
+      place: "welcome",
+      words: "Email me about offers. Now and then, when there is an offer worth knowing. You can turn it off in your account at any time.",
     });
   });
 
@@ -134,7 +142,7 @@ describe("the four steps", () => {
     // The count never changes on the way.
     expect(screen.getByText("Step 3 of 4")).toBeInTheDocument();
     await press("Continue");
-    await screen.findByRole("heading", { name: "New batches" });
+    await screen.findByRole("heading", { name: "Emails from us" });
     // Nothing changed on the last step, so Done only goes on.
     await press("Done");
     expect(replace).toHaveBeenCalledWith("/");

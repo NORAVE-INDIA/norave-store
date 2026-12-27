@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, ArrowRight, ArrowUpDown, Ban, Bell, Check, ChevronDown, CircleX, Clock, CreditCard, Download, Eye, Globe, Heart, House,
+  ArrowLeft, ArrowRight, ArrowUpDown, Ban, Bell, Check, ChevronDown, ChevronUp, CircleX, Clock, CreditCard, Download, Eye, Globe, Heart, House,
   Lock, LogIn, LogOut, Mail, MapPin, MessageCircle, Package, PenLine, Pencil, Phone, Plus, Printer, RefreshCw, Repeat,
   RotateCcw, Ruler, Search, Send, ShoppingBag, Smartphone, Ticket, Trash2, Truck, UserRound, X, type LucideIcon,
 } from "lucide-react";
@@ -17,7 +17,7 @@ const ICONS: Record<string, LucideIcon> = {
   // Bag and paying
   "add to bag": ShoppingBag, adding: ShoppingBag, "buy again": Repeat, "view bag": ShoppingBag, "back to your bag": ArrowLeft,
   checkout: Lock, pay: CreditCard, paying: CreditCard, "opening payment": CreditCard, "fail the payment": CircleX,
-  "have a code": Ticket, apply: Check, applying: Check,
+  "have a code": Ticket, apply: Check, applying: Check, use: Ticket,
   // Going on and going back
   continue: ArrowRight, checking: ArrowRight, "skip for now": ArrowRight, skip: ArrowRight, back: ArrowLeft, "back to": ArrowLeft, done: Check, "home page": House,
   "your account": UserRound, "your saved pieces": Heart, publish: Globe,
@@ -38,7 +38,7 @@ const ICONS: Record<string, LucideIcon> = {
   "get help with this order": MessageCircle, "ask for help": MessageCircle, "ask about something else": MessageCircle,
   send: Send, sending: Send, "write a review": PenLine, "change your review": Pencil,
   // Browsing
-  "show more": ChevronDown, loading: ChevronDown, "show all": ChevronDown, show: Check, updating: Check, sort: ArrowUpDown,
+  "show more": ChevronDown, "show 1 more": ChevronDown, "show fewer": ChevronUp, loading: ChevronDown, "show all": ChevronDown, show: Check, updating: Check, sort: ArrowUpDown,
   "check your pin code": MapPin, "tell me": Bell, "notify me": Bell, "try again": RefreshCw, "trying again": RefreshCw,
   // The Home Screen card
   "show me how": Eye, "i have added it": Check,

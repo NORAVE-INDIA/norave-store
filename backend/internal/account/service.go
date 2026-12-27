@@ -548,8 +548,8 @@ func (s *Service) SignOut(ctx context.Context, token, deviceID string, all bool,
 	return n, nil
 }
 
-// Choice is a change of the batches, the offers or the review requests emails (Phase 6a, 8d): one at a time, with where it was made (account
-// or welcome) and the exact words shown beside the box, kept in the choice record. Nil leaves that choice as it is.
+// Choice is a change of the batches, the offers or the review requests emails (Phase 6a, 8d): one at a time, with where it was made (account,
+// welcome or order, the thank you after buying) and the exact words shown beside the box, kept in the choice record. Nil leaves that choice as it is.
 type Choice struct {
 	Batches, Offers, Reviews *bool
 	Place, Words             string
@@ -578,7 +578,7 @@ func (c *Choice) check() bool {
 	if c.Place == "" {
 		c.Place = "account"
 	}
-	return set == 1 && (c.Place == "account" || c.Place == "welcome") &&
+	return set == 1 && (c.Place == "account" || c.Place == "welcome" || c.Place == "order") &&
 		utf8.RuneCountInString(c.Words) <= 1000
 }
 
