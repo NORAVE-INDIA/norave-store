@@ -207,6 +207,21 @@ func Words(text string, v Vocab) Ask {
 	return a
 }
 
+// Plain splits a short search into the stems of the words that may name a piece and the bare numbers beside them
+// (a size, often). Small words and single letters go.
+func Plain(text string) (words, numbers []string) {
+	for _, w := range tokens(text) {
+		switch {
+		case isNumber(w):
+			numbers = append(numbers, w)
+		case stopWords[w] || len([]rune(w)) < 2:
+		default:
+			words = append(words, Stem(w))
+		}
+	}
+	return words, numbers
+}
+
 // cut removes each match keep accepts from s.
 func cut(re *regexp.Regexp, s string, keep func(m []string) bool) string {
 	return re.ReplaceAllStringFunc(s, func(match string) string {

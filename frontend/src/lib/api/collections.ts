@@ -94,6 +94,8 @@ export const searchSchema = z.object({
   total: z.number().int().nonnegative(),
   // Added by the website (features/search/search-all.ts), not the API.
   stories: z.array(storyHitSchema).catch([]).default([]),
+  // The words the answer is for when the shopper's own found nothing: a slip mended, or the store's name for a piece.
+  corrected: text,
   understood: understoodSchema.optional(),
 });
 export type SearchResult = z.infer<typeof searchSchema>;
@@ -125,9 +127,9 @@ export async function getCollection(slug: string, query: string, headers?: Recor
 type SearchOptions = { headers?: Record<string, string>; offers?: boolean; ai?: boolean; drop?: SearchPart[] };
 
 /**
- * Live products and collections whose names hold the words; with offers, only the pieces on sale. A search of three
- * words or more is read into filters instead: ai lets Groq read it (only when a search is sent, never per key), and
- * drop takes away parts the shopper closed. Throws ApiError on failure.
+ * Live products and collections for the words, in any order and with slips mended; with offers, only the pieces on
+ * sale. A search of three words or more is read into filters: ai says the search was sent, never typed, so Groq may
+ * read it and Mission Control's log keeps it, and drop takes away parts the shopper closed. Throws ApiError on failure.
  */
 export async function searchStore(q: string, limit: number, { headers, offers = false, ai = false, drop = [] }: SearchOptions = {}): Promise<SearchResult> {
   const params = new URLSearchParams({ q, limit: String(limit) });

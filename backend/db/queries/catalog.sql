@@ -104,6 +104,10 @@ WHERE p.slug = sqlc.arg(slug)::text;
 -- Mission Control's Shop search bot: the words that teach the search how shoppers speak, and its chosen model.
 SELECT prompt, enabled, model FROM content_public.search_bot_v1 LIMIT 1;
 
+-- name: GetSearchNames :one
+-- What shoppers call a piece when the store calls it something else, from the published site's New store words.
+SELECT coalesce(payload->'frame'->>'search_names', '')::text AS names FROM content_public.site_v1 LIMIT 1;
+
 -- name: GetProductCutout :one
 -- A live product's see-through picture, for the season's window on the home page (W3), as long as a size of it shows.
 SELECT p.name, c.variants, c.width, c.height, c.subject_box

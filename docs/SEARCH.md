@@ -4,8 +4,18 @@ The search bar finds pieces by name, and since 10 Dec 2026 it also reads a whole
 
 ## Short and long searches
 
-- **One or two words** ("boots", "brown belt") match names, as before (`catalog.Search`).
+- **One or two words** ("boots", "belts", "black belt") are read by the store itself (`catalog.Search`, never Groq), from the same data in memory as a long search. In this order, stopping at the first that finds something:
+  1. **The pieces' own words**, in any order: a name that starts with the text, a name that holds it, then every word anywhere in the name, colours, sizes and collections. "belts" finds a belt. Letters inside a word count only when nothing fits better.
+  2. **Mended words** (`understand/spell.go`): slips ("blak belt"), joined or split words ("cow boy", "card holder"), and other names for a piece ("purse" for a wallet). The page says so: "Nothing for “blak belt”, so here is “black belt”."
+  3. **Wishes**, read by the rules a long search uses ("red belt", "boots sale", "deals").
+- The kind of piece asked for comes first: a belt before a gift set that holds one.
 - **Three words or more** are read into the store's own filters (`catalog.Find`, `GET /v1/search`): the collection, extra words about the piece ("chelsea", "suede"), colours, sizes, a price range, offers, ready to ship, an occasion and a price sort. Every live piece is matched in memory from the cached shop data, its words (name, description and its collections' names) and its collections.
+
+## Mending and other names (27 Dec 2026)
+
+- A slip is mended only to a word the store really uses (names, collections, colours, kinds of piece). Words under four letters are never changed, four to six letters allow one slip, seven or more allow two. A word that already fits a piece is never touched. Long searches are mended the same way, after which Groq or the rules read them.
+- **Other names** come from Mission Control, Site content, New store words, Search: `wallet: purse, batua, billfold; hat: topi, cap`. The same list is the store's own default (`understand.DefaultNames`), used until that field is published. A name counts only while the store sells that piece.
+- What was typed stays in the search log, so the team can see the words shoppers use and add them to the list.
 
 ## Who reads a long search
 
@@ -16,9 +26,9 @@ The search bar finds pieces by name, and since 10 Dec 2026 it also reads a whole
 
 ## The search log (11 Dec 2026)
 
-Every long search sent with `ai=1` is written down once in `analytics.search_readings` (migration 00052), so Mission Control's Shop search bot page can count how often AI read a search and which searches went wrong.
+Every search sent with `ai=1` (Enter, See all or a finished voice search, short ones too since 27 Dec 2026) is written down once in `analytics.search_readings` (migration 00052), so Mission Control's Shop search bot page can count how often AI read a search and which searches went wrong.
 
-- **One row per search sent:** the words, who read them (`ai` or `words`), whether Groq was asked this time (a remembered reading is not), why the rules read it when Groq was wanted (`no_key`, `resting`, `minute_full`, `failed`, `empty`), the model, how long Groq took, how many pieces came back, what was read (`understood`, with `dropped` for the wishes let go) and the chips the shopper closed. Typed suggestions (no `ai`) and short searches are never written.
+- **One row per search sent:** the words, who read them (`ai` or `words`), whether Groq was asked this time (a remembered reading is not), why the rules read it when Groq was wanted (`no_key`, `resting`, `minute_full`, `failed`, `empty`), the model, how long Groq took, how many pieces came back, what was read (`understood`, with `dropped` for the wishes let go) and the chips the shopper closed. Short searches are written as read by the store itself (`words`, with no reason, as Groq was never wanted). Typed suggestions (no `ai`) are never written.
 - **Nothing personal:** no visit, account or address goes with a row. Words that look like a phone number or an email (`visits.LooksPersonal`: an "@", or seven digits in one number, its groups joined by spaces or dashes) are not kept, and neither is what was read from them; only who read it and what was let go stay. A price range typed as "2000-4000" reads as a number and loses its words (a `shortcut:` in the code).
 - **Written in the background** (`catalog.Service.writeReading`, `logging.Go`), so the shopper never waits. At most 120 a minute for the whole store, and the same words with the same closed chips within 3 seconds (a double tap, or a page the website renders twice while developed with cache components) count once.
 - **Kept six months** like raw visit events, cleared by the hourly job (`jobs.Hourly`).
@@ -30,8 +40,8 @@ The search lets go of one wish at a time, in this order: the size, the price, th
 ## What the shopper sees
 
 - **Looking for** chips under the bar (`src/v2/search/understood.tsx`), one per part: "Boots", "Black", "Size 32", "For wedding". Each closes with a 44 px button: in the sheet it searches again in place, on the search page it is a link (`drop=sizes`) that works without scripts. A wish let go stays on its chip, struck and muted, with no close.
-- **Nothing found:** with no parts read, a hint ("Tell us the piece you are after, like boots or a hat"); with parts, "Nothing matches all of that. Close a part above, or say it another way."
-- A long search answers `Cache-Control: no-store`. Searches are limited to 160 characters. Search pages are closed to crawlers (`/search` and `/v2/search` in `robots.ts`).
+- **Nothing found:** the pieces on the trending rail are shown under the message, so a search is never a dead end. With no parts read, a hint to try another word; with parts, "Nothing matches all of that. Close a part above, or say it another way."
+- A search that was sent answers `Cache-Control: no-store`. Searches are limited to 160 characters. Search pages are closed to crawlers (`/search` and `/v2/search` in `robots.ts`).
 
 ## Journal stories (R5, 26 Dec 2026)
 

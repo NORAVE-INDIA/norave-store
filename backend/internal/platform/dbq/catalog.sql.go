@@ -183,6 +183,18 @@ func (q *Queries) GetSearchBot(ctx context.Context) (ContentPublicSearchBotV1, e
 	return i, err
 }
 
+const getSearchNames = `-- name: GetSearchNames :one
+SELECT coalesce(payload->'frame'->>'search_names', '')::text AS names FROM content_public.site_v1 LIMIT 1
+`
+
+// What shoppers call a piece when the store calls it something else, from the published site's New store words.
+func (q *Queries) GetSearchNames(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, getSearchNames)
+	var names string
+	err := row.Scan(&names)
+	return names, err
+}
+
 const getTrendingRail = `-- name: GetTrendingRail :one
 SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2
 `

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { stockToShow } from "@/features/products/stock-label";
+import { Corrected } from "@/features/search/corrected";
 import type { SearchState } from "@/features/search/search-results";
 import { StoryRows } from "@/features/search/story-rows";
 import type { CollectionLink, SearchPart } from "@/lib/api/collections";
@@ -130,6 +131,7 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
   }
   return (
     <div aria-busy={search.status === "loading"} className={cn("flex flex-col gap-4 transition-opacity duration-200", search.status === "loading" && "opacity-60")}>
+      <Corrected result={result} className="px-1" />
       {understood ? <UnderstoodChips understood={understood} onDrop={onDrop} /> : <Chips collections={result.collections} onOpen={onOpen} />}
       {result.products.length > 0 ? (
         <ul aria-label="Pieces" className={LIST}>
@@ -155,7 +157,7 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
 
 /** What to say when nothing is found: parts is how many parts a long search was read into, null for a short one. */
 export function nothingLine(query: string, parts: number | null): string {
-  if (parts === null) return `Nothing matches “${query}”. Try a shorter word.`;
+  if (parts === null) return `Nothing matches “${query}”. Try another word for it.`;
   if (parts === 0) return "Tell us the piece you are after, like boots or a hat, with a colour or a size if you like.";
   return "Nothing matches all of that. Close a part above, or say it another way.";
 }

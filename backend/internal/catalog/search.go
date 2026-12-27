@@ -1,16 +1,13 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
-	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
-	"github.com/NORAVE-INDIA/norave-store/backend/internal/readcache"
+	"github.com/NORAVE-INDIA/norave-store/backend/internal/understand"
 )
 
 // Search limits: the text, and how many products one answer holds.
@@ -27,7 +24,9 @@ type SearchResponse struct {
 	Products    []Card          `json:"products"`
 	Collections []CollectionRef `json:"collections"`
 	Total       int             `json:"total"`
-	// Understood is what a long search was read as; absent for a short one, which matches names as before.
+	// Corrected is the words the answer is for when the shopper's own found nothing ("blak belt": "black belt").
+	Corrected string `json:"corrected,omitempty"`
+	// Understood is what a search was read as; absent when a short one matched the pieces' own words.
 	Understood *Understood `json:"understood,omitempty"`
 }
 
@@ -38,59 +37,102 @@ func NormaliseSearch(q string) (string, bool) {
 	return q, n >= minSearchLen && n <= maxSearchLen
 }
 
-// likeEscape makes text safe inside an ILIKE pattern that uses \ as its escape.
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}
-
-// Search finds live products and collections whose name holds q (already normalised), from the cache when it can.
-// With offers, only the pieces on sale (an MRP above the price), and the total counts only those.
-func (s *Service) Search(ctx context.Context, q string, limit int, offers bool) (SearchResponse, error) {
-	res, err := readcache.Load(ctx, s.cache, readcache.SearchKey(strings.ToLower(q), limit, offers),
-		readcache.Fixed[SearchResponse](readcache.ProductListTag, readcache.CollectionsTag),
-		readcache.DefaultTTL, func(ctx context.Context) (SearchResponse, error) { return s.search(ctx, q, limit, offers) })
-	res.Query = q // the cache is shared by every spelling of the same text
-	return res, err
-}
-
-func (s *Service) search(ctx context.Context, q string, limit int, offers bool) (SearchResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
-	defer cancel()
-	esc := likeEscape(q)
-	rows, err := s.store.SearchProducts(ctx, dbq.SearchProductsParams{Pattern: "%" + esc + "%", PrefixPattern: esc + "%"})
-	if err != nil {
-		return SearchResponse{}, fmt.Errorf("search products: %w", err)
-	}
-	colls, err := s.store.SearchCollections(ctx, "%"+esc+"%")
-	if err != nil {
-		return SearchResponse{}, fmt.Errorf("search collections: %w", err)
-	}
-	out := SearchResponse{Products: []Card{}, Collections: make([]CollectionRef, 0, len(colls)), Total: len(rows)}
-	for _, c := range colls {
-		out.Collections = append(out.Collections, CollectionRef{Slug: str(c.Slug), Name: str(c.Name)})
-	}
-	// A piece is on sale only once its card is built, so Offers builds every match's card before the limit.
-	// shortcut: one variant and image load for every match, fine for a catalogue of hundreds; past that, filter in SQL.
-	if len(rows) > limit && !offers {
-		rows = rows[:limit]
-	}
-	ids := make([]pgtype.UUID, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-	}
-	variants, images, err := s.load(ctx, ids)
+// Search answers a short search (already normalised): by the pieces' own words first (short), in any order and with
+// slips mended, then as the wishes a long search is read into ("red belt", "boots sale", "deals"). With offers, only
+// the pieces on sale. sent writes the search down for Mission Control, as Find does.
+func (s *Service) Search(ctx context.Context, q string, limit int, offers, sent bool) (SearchResponse, error) {
+	d, err := s.findData(ctx)
 	if err != nil {
 		return SearchResponse{}, err
 	}
-	for _, r := range rows {
-		if vs := variants[r.ID]; len(vs) > 0 {
-			out.Products = append(out.Products, buildCard(str(r.Slug), str(r.Name), r.SellState, vs, images[r.ID]))
+	asked, mended := q, ""
+	kept, colls := d.short(q)
+	if len(kept)+len(colls) == 0 {
+		if mended = d.spell.Mend(q); mended != "" {
+			asked = mended
+			kept, colls = d.short(mended)
 		}
 	}
-	if offers {
-		out.Products = slices.DeleteFunc(out.Products, func(c Card) bool { return c.MRPPaise == nil })
-		out.Total = len(out.Products)
-		out.Products = out.Products[:min(limit, len(out.Products))]
+	out := SearchResponse{Query: q, Products: []Card{}, Collections: colls}
+	u := &Understood{By: understand.ByWords, Words: wordsOf(asked), Collections: []CollectionRef{}, Colours: []string{}, Sizes: []string{}, Dropped: []string{}}
+	if len(kept)+len(colls) == 0 {
+		ask := d.known(understand.Words(asked, d.vocab))
+		ask.Offers = ask.Offers || offers && !ask.Empty()
+		var dropped []string
+		kept, dropped = d.find(ask)
+		// Words alone show no chips: the page says the same thing in its title.
+		if len(kept) > 0 && (len(ask.Words) == 0 || len(ask.Collections)+len(ask.Colours)+len(ask.Sizes) > 0 || ask.Offers || ask.Ready || ask.Sort != "" || len(dropped) > 0) {
+			u = d.understood(ask, understand.ByWords, dropped)
+			out.Understood, out.Collections = u, u.Collections
+		}
+	} else if offers {
+		kept = slices.DeleteFunc(kept, func(it item) bool { return it.card.MRPPaise == nil })
+	}
+	out.Total = len(kept)
+	for _, it := range kept[:min(limit, len(kept))] {
+		out.Products = append(out.Products, it.card)
+	}
+	if out.Total+len(out.Collections) > 0 {
+		out.Corrected = mended
+	}
+	if sent {
+		s.writeReading(ctx, q, understand.Reading{By: understand.ByWords}, out.Total, u, nil)
 	}
 	return out, nil
+}
+
+// maxFoundCollections is how many collections a short search names above its pieces.
+const maxFoundCollections = 4
+
+// short finds pieces and collections by their own words: a name that starts with the text, then one that holds it,
+// then every word anywhere in the name, the collections, the colours and the sizes. Letters inside a word ("berry")
+// count only when nothing fits better, and so does a number no piece knows ("belt 99").
+func (d *findData) short(q string) ([]item, []CollectionRef) {
+	text := strings.ToLower(q)
+	words, numbers := understand.Plain(text)
+	kept := d.named(text, append(slices.Clone(words), numbers...))
+	if len(kept) == 0 && len(words) > 0 && len(numbers) > 0 {
+		kept = d.named(text, words)
+	}
+	colls := []CollectionRef{}
+	for _, c := range d.colls {
+		name := strings.ToLower(c.Name)
+		if len(colls) < maxFoundCollections && (strings.Contains(name, text) || len(words) > 0 && hasAll(wordsOf(name), words)) {
+			colls = append(colls, c)
+		}
+	}
+	return kept, colls
+}
+
+// isA is 1 when one of the words is the kind of piece the item is ("belt" for a Leather Belt), else 0.
+func (d *findData) isA(it item, words []string) int {
+	name := wordsOf(it.card.Name)
+	if len(name) > 0 && slices.Contains(words, understand.Stem(name[len(name)-1])) {
+		return 1
+	}
+	return 0
+}
+
+// named finds the pieces that hold the words, the best fit first.
+func (d *findData) named(text string, words []string) []item {
+	tiers := make([][]item, 4)
+	for _, it := range d.items {
+		name := strings.ToLower(it.card.Name)
+		switch {
+		case strings.HasPrefix(name, text):
+			tiers[0] = append(tiers[0], it)
+		case strings.Contains(name, " "+text):
+			tiers[1] = append(tiers[1], it)
+		case len(words) > 0 && hasAll(d.own[it.id], words):
+			tiers[2] = append(tiers[2], it)
+		case strings.Contains(name, text):
+			tiers[3] = append(tiers[3], it)
+		}
+	}
+	if kept := slices.Concat(tiers[:3]...); len(kept) > 0 {
+		// A belt before a gift set that holds one: the last word of a name is what the piece is.
+		slices.SortStableFunc(kept, func(a, b item) int { return cmp.Compare(d.isA(b, words), d.isA(a, words)) })
+		return kept
+	}
+	return tiers[3]
 }

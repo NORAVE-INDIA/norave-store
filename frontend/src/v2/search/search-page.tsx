@@ -1,4 +1,5 @@
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
+import { Corrected, foundNothing } from "@/features/search/corrected";
 import type { SearchPageData } from "@/features/search/load-search";
 import { StoryRows } from "@/features/search/story-rows";
 import type { SearchPart } from "@/lib/api/collections";
@@ -19,7 +20,7 @@ const PAGE = "container-page flex flex-1 flex-col pt-6 pb-28 md:pt-10 lg:pb-24";
 // Three lines at most, should one long word be searched; the field below holds every word.
 const TITLE = "font-luxe font-light text-[clamp(2.25rem,6vw,4.5rem)] leading-[0.98] text-balance text-foreground line-clamp-3 break-words";
 const NOTE = "text-muted-foreground";
-/** The trending pieces shown before any words: two rows on a computer, four on a phone. */
+/** The trending pieces shown before any words or when they find nothing: two rows on a computer, four on a phone. */
 const PICKS = 8;
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
@@ -44,15 +45,16 @@ export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; 
           <>
             <ForYou />
             <RecentlyViewed id="search-viewed" className="mt-12 md:mt-16" />
-            <Picks trending={trending} />
           </>
         ) : null}
+        {/* Before any words, and under a search that found nothing, so the page is never a dead end. */}
+        <Picks trending={trending} />
       </SearchControls>
     </section>
   );
 }
 
-/** Mission Control's trending pieces under its own words, so an empty search still has something to open. */
+/** Mission Control's trending pieces under its own words, so a search with no words, or none that match, still has something to open. */
 function Picks({ trending }: { trending: Trending | null }) {
   if (!trending?.enabled || trending.items.length === 0) return null;
   const items = trending.items.slice(0, PICKS);
@@ -80,7 +82,7 @@ function Picks({ trending }: { trending: Trending | null }) {
 function titleOf(q: string, result: SearchPageData["result"]): string {
   if (!q) return "Search";
   if (result?.understood) return pieceOf(result.understood) ?? "Search";
-  return `Results for “${q}”`;
+  return `Results for “${result?.corrected || q}”`;
 }
 
 /** The same search without one more part: the address a chip's close opens. */
@@ -105,18 +107,19 @@ function Found({ result, q, offers, drop, shown }: FoundProps) {
       </div>
     );
   }
-  if (result.products.length === 0 && result.collections.length === 0 && result.stories.length === 0) {
+  if (foundNothing(result)) {
     return (
       <div className="mt-14 flex flex-col gap-3">
         <p className="font-luxe text-3xl leading-tight text-balance text-foreground">
           {offers ? "Nothing on offer matches these words." : "Nothing matches these words."}
         </p>
-        <p className={NOTE}>{offers ? "Turn Offers off to see every piece that matches." : "Try a shorter word, or the name of a collection."}</p>
+        <p className={NOTE}>{offers ? "Turn Offers off to see every piece that matches." : "Try another word for it, or fewer words."}</p>
       </div>
     );
   }
   return (
     <div className="mt-10 flex flex-col gap-8">
+      <Corrected result={result} />
       {/* The heading the result cards sit under, so the page reads h1, h2, then each card. */}
       {chips}
       {result.total > 0 || result.stories.length === 0 ? <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}</h2> : null}

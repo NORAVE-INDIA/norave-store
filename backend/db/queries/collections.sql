@@ -26,24 +26,6 @@ FROM catalog_public.collection_products_v1 cp
 WHERE EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = cp.product_id)
 GROUP BY cp.collection_id;
 
--- name: SearchProducts :many
--- Live buyable products whose name holds the text (the caller escapes it into a pattern), names that start with it
--- first. Capped at 200.
-SELECT id, slug, name, coalesce(sell_state, 'notify')::text AS sell_state
-FROM catalog_public.products_v1
-WHERE name ILIKE sqlc.arg(pattern)::text ESCAPE '\'
-  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id)
-ORDER BY (name ILIKE sqlc.arg(prefix_pattern)::text ESCAPE '\') DESC, name, id
-LIMIT 200;
-
--- name: SearchCollections :many
--- Live collections whose name holds the text, in the owner's order.
-SELECT slug, name
-FROM catalog_public.collections_v1
-WHERE name ILIKE sqlc.arg(pattern)::text ESCAPE '\'
-ORDER BY position, id
-LIMIT 4;
-
 -- name: GetProductLegal :one
 SELECT id, country_of_origin, maker_kind, maker_name, maker_address, net_quantity_count, net_quantity_unit,
        made_on, made_kind, care_name, care_phone, care_email

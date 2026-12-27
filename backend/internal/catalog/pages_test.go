@@ -50,16 +50,10 @@ func (fakeStore) ListCollectionProducts(_ context.Context, id pgtype.UUID) ([]db
 	return []dbq.ListCollectionProductsRow{{ID: uid(2), Slug: sp("beta"), Name: sp("Beta")}, {ID: uid(1), Slug: sp("alpha"), Name: sp("Alpha")}}, nil
 }
 
+func (fakeStore) GetSearchNames(context.Context) (string, error) { return "", nil }
+
 func (fakeStore) CountCollectionProducts(context.Context) ([]dbq.CountCollectionProductsRow, error) {
 	return []dbq.CountCollectionProductsRow{{CollectionID: westernID, Products: 2}}, nil
-}
-
-func (fakeStore) SearchProducts(context.Context, dbq.SearchProductsParams) ([]dbq.SearchProductsRow, error) {
-	return []dbq.SearchProductsRow{{ID: uid(1), Slug: sp("alpha"), Name: sp("Alpha")}, {ID: uid(2), Slug: sp("beta"), Name: sp("Beta")}, {ID: uid(3), Slug: sp("gamma"), Name: sp("Gamma")}}, nil
-}
-
-func (fakeStore) SearchCollections(context.Context, string) ([]dbq.SearchCollectionsRow, error) {
-	return []dbq.SearchCollectionsRow{{Slug: sp("western"), Name: sp("Western")}}, nil
 }
 
 // Beta has an open batch with 3 of 10 reserved; Gamma's batch is full.
@@ -108,10 +102,7 @@ func (fakeStore) ListCollectionsOfProduct(_ context.Context, id pgtype.UUID) ([]
 
 // richStore is a collection of four products with sizes, colours and stock, in the owner's order
 // Delta (ready to ship), Alpha (pre-order), Charlie and Bravo (both Notify me).
-type richStore struct {
-	fakeStore
-	patterns []dbq.SearchProductsParams
-}
+type richStore struct{ fakeStore }
 
 func (richStore) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
 	return []dbq.ListCollectionProductsRow{
@@ -134,11 +125,6 @@ func (richStore) ListCatalogVariants(context.Context, []pgtype.UUID) ([]dbq.Cata
 		charlie,
 		v(uid(14), "34", "black", 40000, 5), v(uid(14), "34", "", 45000, 5),
 	}, nil
-}
-
-func (s *richStore) SearchProducts(_ context.Context, a dbq.SearchProductsParams) ([]dbq.SearchProductsRow, error) {
-	s.patterns = append(s.patterns, a)
-	return []dbq.SearchProductsRow{{ID: uid(12), Slug: sp("alpha"), Name: sp("Alpha")}}, nil
 }
 
 func routerFor(store Store, cache *readcache.Cache) http.Handler {
@@ -395,37 +381,28 @@ func TestSearchRules(t *testing.T) {
 			t.Errorf("%q: got %q %v", in, q, ok)
 		}
 	}
-	if got := likeEscape(`50%_off\`); got != `50\%\_off\\` {
-		t.Errorf("escape: %s", got)
-	}
 }
 
 func TestSearchEndpoint(t *testing.T) {
-	st := &richStore{}
-	h := routerFor(st, nil)
-	rec := getFrom(t, h, "/v1/search?q=%20100%25_Off%5C%20%20x&limit=1")
-	if rec.Code != 200 {
-		t.Fatalf("status %d: %s", rec.Code, rec.Body)
-	}
-	if len(st.patterns) != 1 || st.patterns[0].Pattern != `%100\%\_Off\\ x%` || st.patterns[0].PrefixPattern != `100\%\_Off\\ x%` {
-		t.Errorf("patterns: %+v", st.patterns)
-	}
+	h := routerFor(shelfStore{}, nil)
+	rec := getFrom(t, h, "/v1/search?q=%20Blak%20%20BELT&limit=1")
 	var res SearchResponse
 	_ = json.Unmarshal(rec.Body.Bytes(), &res)
-	if res.Query != `100%_Off\ x` || len(res.Products) != 1 || res.Total != 1 || len(res.Collections) != 1 || res.Collections[0].Slug != "western" {
-		t.Errorf("response: %+v", res)
+	if rec.Code != 200 || res.Query != "Blak BELT" || res.Corrected != "black belt" || len(res.Products) != 1 || res.Total != 1 {
+		t.Errorf("status %d response: %+v", rec.Code, res)
+	}
+	// A typed answer may be kept; a sent one is written down each time, so it never is.
+	if got := rec.Header().Get("Cache-Control"); got != cacheControl {
+		t.Errorf("typed search: %q", got)
+	}
+	if got := getFrom(t, h, "/v1/search?q=belt&ai=1").Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("sent search: %q", got)
 	}
 
 	// Three matches, a page of two: the total still says three.
-	rec = getFrom(t, routerFor(fakeStore{}, nil), "/v1/search?q=al&limit=2")
-	_ = json.Unmarshal(rec.Body.Bytes(), &res)
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=boot&limit=2").Body.Bytes(), &res)
 	if len(res.Products) != 2 || res.Total != 3 {
 		t.Errorf("limit: %+v", res)
-	}
-	rec = getFrom(t, routerFor(fakeStore{}, nil), "/v1/search?q=al")
-	_ = json.Unmarshal(rec.Body.Bytes(), &res)
-	if len(res.Products) != 3 {
-		t.Errorf("default limit: %+v", res)
 	}
 	for _, q := range []string{"q=a", "q=", "q=%20%20", "", "q=" + strings.Repeat("a", 161), "q=hat&limit=0", "q=hat&limit=25", "q=hat&limit=x"} {
 		rec := getFrom(t, h, "/v1/search?"+q)
@@ -433,40 +410,32 @@ func TestSearchEndpoint(t *testing.T) {
 			t.Errorf("%s: status %d body %s", q, rec.Code, rec.Body)
 		}
 	}
-}
-
-// saleSearch finds Delta, Alpha and Charlie; only Charlie is on sale (richStore's prices).
-type saleSearch struct{ richStore }
-
-func (*saleSearch) SearchProducts(context.Context, dbq.SearchProductsParams) ([]dbq.SearchProductsRow, error) {
-	return []dbq.SearchProductsRow{{ID: uid(11), Slug: sp("delta"), Name: sp("Delta")}, {ID: uid(12), Slug: sp("alpha"), Name: sp("Alpha")}, {ID: uid(13), Slug: sp("charlie"), Name: sp("Charlie")}}, nil
+	// Nothing found is empty lists, never null.
+	if body := getFrom(t, h, "/v1/search?q=zzzz").Body.String(); !strings.Contains(body, `"products":[],"collections":[],"total":0`) {
+		t.Errorf("nothing: %s", body)
+	}
 }
 
 func TestSearchOffers(t *testing.T) {
-	h := routerFor(&saleSearch{}, readcache.New(true, time.Now))
+	h := routerFor(shelfStore{}, readcache.New(true, time.Now))
 	var all, offers SearchResponse
-	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=al&limit=1").Body.Bytes(), &all)
-	// Asked after the plain search with the same text and limit: the cache must keep the two apart.
-	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=al&limit=1&offers=1").Body.Bytes(), &offers)
-	if all.Total != 3 || len(all.Products) != 1 || all.Products[0].Slug != "delta" {
-		t.Errorf("all: %+v", all)
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=boots").Body.Bytes(), &all)
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=boots&offers=1").Body.Bytes(), &offers)
+	if all.Total != 3 || offers.Total != 1 || len(offers.Products) != 1 || offers.Products[0].Slug != "chelsea-boot" {
+		t.Errorf("all %d, offers %+v", all.Total, offers)
 	}
-	// The sale piece is the last match, past the limit of one, and is still found.
-	if offers.Total != 1 || len(offers.Products) != 1 || offers.Products[0].Slug != "charlie" {
-		t.Errorf("offers: %+v", offers)
+	// The shelf is shared by every search, so a search with Offers never empties the next one.
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=boots").Body.Bytes(), &all)
+	if all.Total != 3 {
+		t.Errorf("after offers: %d", all.Total)
+	}
+	// Belts exist, none on offer: nothing, rather than every belt or another word.
+	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=belts&offers=1").Body.Bytes(), &offers)
+	if offers.Total != 0 || offers.Corrected != "" {
+		t.Errorf("belts on offer: %+v", offers)
 	}
 	if rec := getFrom(t, h, "/v1/search?q=al&offers=yes"); rec.Code != 400 || !strings.Contains(rec.Body.String(), `"offers"`) {
 		t.Errorf("offers=yes: %d %s", rec.Code, rec.Body)
-	}
-}
-
-func TestSearchCacheKeepsEachSpelling(t *testing.T) {
-	h := routerFor(&richStore{}, readcache.New(true, time.Now))
-	var a, b SearchResponse
-	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=Hat").Body.Bytes(), &a)
-	_ = json.Unmarshal(getFrom(t, h, "/v1/search?q=hAT").Body.Bytes(), &b)
-	if a.Query != "Hat" || b.Query != "hAT" {
-		t.Errorf("queries %q %q", a.Query, b.Query)
 	}
 }
 
@@ -508,21 +477,22 @@ func TestCacheTagsClearThePages(t *testing.T) {
 	tests := []struct {
 		name string
 		path string
-		tags []string
+		tags map[string]int // tag → the entries it clears
 	}{
-		{"collection page", "/v1/collections/western", []string{"collection:western", "collection:" + westernUUID, "collections", "products"}},
-		{"collection list", "/v1/collections", []string{"collections", "products"}},
-		{"search", "/v1/search?q=al", []string{"collections", "products"}},
+		{"collection page", "/v1/collections/western", map[string]int{"collection:western": 1, "collection:" + westernUUID: 1, "collections": 1, "products": 1}},
+		{"collection list", "/v1/collections", map[string]int{"collections": 1, "products": 1}},
+		// Every search reads one shelf, built from the shop and the list of collections.
+		{"search", "/v1/search?q=al", map[string]int{"collections": 2, "products": 3}},
 	}
 	for _, tc := range tests {
-		for _, tag := range tc.tags {
+		for tag, want := range tc.tags {
 			c := readcache.New(true, time.Now)
 			h := routerFor(fakeStore{}, c)
 			if rec := getFrom(t, h, tc.path); rec.Code != 200 {
 				t.Fatalf("%s: status %d", tc.name, rec.Code)
 			}
-			if n := c.PurgeTags([]string{tag}); n != 1 {
-				t.Errorf("%s: tag %q cleared %d entries, want 1", tc.name, tag, n)
+			if n := c.PurgeTags([]string{tag}); n != want {
+				t.Errorf("%s: tag %q cleared %d entries, want %d", tc.name, tag, n, want)
 			}
 		}
 	}

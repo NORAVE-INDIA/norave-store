@@ -28,5 +28,5 @@ export function matchStories(q: string, stories: Story[]): StoryHit[] {
 /** A search of the whole store: its pieces and collections, and the Journal's stories (never among offers). An outage of the stories leaves only them out. */
 export async function searchAll(q: string, limit: number, options: Parameters<typeof searchStore>[2] = {}): Promise<SearchResult> {
   const [result, journal] = await Promise.all([searchStore(q, limit, options), options.offers ? null : loadStories()]);
-  return { ...result, stories: journal?.state === "ready" ? matchStories(q, journal.stories) : [] };
+  return { ...result, stories: journal?.state === "ready" ? matchStories(result.corrected || q, journal.stories) : [] };
 }

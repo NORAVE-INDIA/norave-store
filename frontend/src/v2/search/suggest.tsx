@@ -154,7 +154,7 @@ export function Suggest({ text, onSearch, onFill, listening = false }: SuggestPr
       ) : null}
       {search.status === "done" && shown === 0 && !listening ? (
         <p role="status" className="px-1 text-muted-foreground">
-          Nothing matches “{typed}”. Try a shorter word.
+          Nothing matches “{typed}”. Try another word for it.
         </p>
       ) : null}
     </div>

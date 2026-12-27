@@ -75,6 +75,6 @@ describe("Suggest", () => {
   it("says so when nothing matches", () => {
     found.state = { status: "done", result: { products: [], collections: [], total: 0 } };
     show("zzz");
-    expect(screen.getByText("Nothing matches “zzz”. Try a shorter word.")).toHaveAttribute("role", "status");
+    expect(screen.getByText("Nothing matches “zzz”. Try another word for it.")).toHaveAttribute("role", "status");
   });
 });
