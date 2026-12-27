@@ -63,6 +63,10 @@ var allowed = map[string]map[string]propRule{
 	// the app; added is only what the browser or the shopper said.
 	"app_card": {"step": {kind: kindChoice, choices: []string{"shown", "steps", "dismissed", "added", "first_open", "open"}},
 		"system": {kind: kindChoice, choices: []string{"iphone", "ipad", "android", "mac", "windows", "other"}}},
+	// The season (W6): the shopper switched the festive lights on or off, and someone here as the New Year began saw the
+	// home window turn to its end or hurried it.
+	"lights":   {"on": boolProp},
+	"midnight": {"step": {kind: kindChoice, choices: []string{"seen", "skipped"}}},
 	// A return or exchange was asked on an order (5b2): which kind and how many pieces, never the order or the piece.
 	"return_asked": {"exchange": boolProp, "pieces": intProp(10)},
 	// A buyer wrote or changed a review of a piece they kept (Phase 8): the piece, its stars and how it fitted (U5),

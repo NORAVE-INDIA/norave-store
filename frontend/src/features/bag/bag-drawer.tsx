@@ -299,7 +299,7 @@ export function BagRow({ line: l, still, v2 = false }: { line: BagLine; still: b
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3">
-          <Link href={`/products/${l.slug}`} className="truncate font-luxe text-lg text-ink">
+          <Link href={`/products/${l.slug}`} className="min-w-0 font-luxe text-lg leading-snug break-words text-pretty text-ink">
             {l.name}
           </Link>
           {gone ? null : (

@@ -37,11 +37,35 @@ export const LEAF = {
   new_year: ["#dfb354", "#ecd08c", "#c89a40", "#c3cedd"],
 } as const satisfies Record<SeasonLook, readonly string[]>;
 
-/** The garland wound round the trending rail (W4): its wire, and the fir that goes round with it at Christmas. Its lights are the window's own. */
+/** What one spray of fir is painted with: dark where it leaves the branch, light at the tips, a touch of frost on the very ends. */
+export type Needle = { root: string; mid: string; tip: string; frost: string; stem: string };
+
+/**
+ * The garland on the trending rail (W4, made again in W5): the dark sleeve that hides the rod under it, the fir at
+ * Christmas and the same sprays gilded for the New Year, the small differences between one spray and the next, the two
+ * colours of glass set in it, the brass of the star, and the light its lamps throw on what is next to them. Its lamps
+ * are the window's own.
+ */
 export const GARLAND = {
-  christmas: { wire: "#1c3a2a", fir: ["#1f4a33", "#2c6143", "#173a29", "#3a7350"] },
-  new_year: { wire: "#a8894e", fir: [] },
-} as const satisfies Record<SeasonLook, { wire: string; fir: readonly string[] }>;
+  christmas: {
+    sleeve: "#0c1f15",
+    needle: { root: "#0b2416", mid: "#1d4c32", tip: "#3f7d57", frost: "#8fbd9c", stem: "#33261a" },
+    tints: ["#ffffff", "#e4ffe8", "#fff4d6", "#dcefff"],
+    glass: ["#8a100d", "#c9983a"],
+    brass: "#d6ae58",
+    warm: "#ffc46b",
+    gilt: 0,
+  },
+  new_year: {
+    sleeve: "#3a2c12",
+    needle: { root: "#5a4418", mid: "#a8863f", tip: "#dcc078", frost: "#fff1cf", stem: "#6b5326" },
+    tints: ["#ffffff", "#fff3d9", "#f3e3c2", "#e9eefa"],
+    glass: ["#d8b560", "#cfd8e6"],
+    brass: "#e2c27a",
+    warm: "#ffe2b8",
+    gilt: 0.75,
+  },
+} as const satisfies Record<SeasonLook, { sleeve: string; needle: Needle; tints: readonly string[]; glass: readonly [string, string]; brass: string; warm: string; gilt: number }>;
 
 const COOL = ["#cfe4ff", "#a9c8ff"];
 

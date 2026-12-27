@@ -49,11 +49,6 @@ describe("Dock, Offers", () => {
 describe("Dock, the one item lit", () => {
   it.each([
     ["/", "", "Home"],
-    ["/products/classic-leather-belt", "", "Home"],
-    ["/collections/belts", "offers=1", "Home"],
-    ["/shop", "", "Home"],
-    ["/pages/shipping", "", "Home"],
-    ["/account", "", "Home"],
     ["/shop", "offers=1", "Offers"],
     ["/bag", "", "Bag, 0 pieces"],
     ["/search", "q=belt", "Search"],
@@ -65,7 +60,20 @@ describe("Dock, the one item lit", () => {
   });
 
   it.each([
-    ["/products/x", "Home"],
+    ["/products/classic-leather-belt", ""],
+    ["/collections/belts", "offers=1"],
+    ["/shop", ""],
+    ["/pages/shipping", ""],
+    ["/account", ""],
+  ])("on %s?%s, a page the dock does not open, lights nothing", (path, search) => {
+    Object.assign(at, { path, search });
+    render(<Dock words={words} />);
+    const nav = screen.getByRole("navigation", { name: "Store" });
+    expect(nav.querySelectorAll(".text-background, [aria-current=page]")).toHaveLength(0);
+  });
+
+  it.each([
+    ["/", "Home"],
     ["/search", "Search"],
     ["/bag", "Bag, 0 pieces"],
   ])("names the link to %s the current page, and only that one", (path, name) => {
@@ -84,7 +92,7 @@ describe("Dock, the one item lit", () => {
   });
 
   it("moves the light at the tap, while the page open now stays the one named current", () => {
-    Object.assign(at, { path: "/products/x", search: "" });
+    Object.assign(at, { path: "/", search: "" });
     const { rerender } = render(<Dock words={words} />);
     fireEvent.click(screen.getByRole("link", { name: "Offers" }), { metaKey: true });
     expect(screen.getByRole("link", { name: "Home" })).toHaveClass("text-background");
@@ -99,7 +107,7 @@ describe("Dock, the one item lit", () => {
   });
 
   it("gives the light back to the page still open when the tapped page never opens", () => {
-    Object.assign(at, { path: "/products/x", search: "" });
+    Object.assign(at, { path: "/", search: "" });
     render(<Dock words={words} />);
     // The clock is held only from the tap, so the dock's own first effects have run as on a real page.
     // Timers only: a held performance clock would read as a drag's lift a moment ago.
@@ -116,7 +124,7 @@ describe("Dock, the one item lit", () => {
 
   it("lights nothing on the shop until the address's picks are read", () => {
     expect(litItem("/shop", null)).toBeNull();
-    expect(litItem("/products/x", null)).toBe("home");
+    expect(litItem("/", null)).toBe("home");
   });
 });
 

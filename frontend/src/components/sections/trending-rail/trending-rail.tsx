@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { RailDetail } from "./rail-detail";
 import { RailHead, type RailDress, TODAY_RAIL } from "./rail-head";
 import { RailStill } from "./rail-still";
-import { nearest } from "./rail-layout";
+import { nearest, stageHeight } from "./rail-layout";
 import { newRailState } from "./rail-physics";
 import { RailDots } from "./rail-dots";
 
@@ -232,9 +232,10 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
             if (e.pointerType === "mouse" && pointer.current.id < 0 && !state.current.layout.carousel) choose(null);
           }}
           className={cn(
-            "relative h-[clamp(30rem,68vw,52rem)] w-full md:h-[clamp(22rem,40vw,50rem)] cursor-pointer touch-pan-y select-none outline-none",
+            "relative h-[clamp(25rem,110vw,max(30rem,68vw))] w-full md:h-[clamp(20rem,var(--stage),50rem)] cursor-pointer touch-pan-y select-none outline-none",
             "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground",
           )}
+          style={{ "--stage": `${(stageHeight(count) * 100).toFixed(2)}vw` } as React.CSSProperties} // follows how many pieces Mission Control stars, which no class can hold
         >
           <LoadBoundary fallback={null} onError={() => setFailed3D(true)}>
             {near ? <RailScene items={items} state={state} onLayout={setCarousel} className="absolute inset-0" /> : null}

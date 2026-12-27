@@ -39,6 +39,12 @@ describe("HeadingRise", () => {
     }
   });
 
+  it("is kept sharp by the new store's own styles before any script runs, so a slow connection never leaves it blurred", () => {
+    const html = renderToStaticMarkup(<HeadingRise as="h1" immediate text="Shop" />);
+    expect(html).toContain("v2:filter-none!");
+    expect(html).toContain("v2:transform-none!");
+  });
+
   it("keeps the whole heading readable as one heading", () => {
     render(<HeadingRise as="h2" text="The House of Western Couture" />);
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("The House of Western Couture");

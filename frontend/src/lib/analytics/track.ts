@@ -76,7 +76,8 @@ export async function settle(): Promise<void> {
 
 /** Records one thing the shopper did, on this page or on `path` when it is about a page already left. */
 export function track(name: string, props: EventProps = {}, path?: string) {
-  if (typeof window === "undefined") return;
+  // The private preview of a draft is the team looking, never a shopper.
+  if (typeof window === "undefined" || location.pathname === "/preview") return;
   start();
   queue.push({ name, path: (path ?? location.pathname).slice(0, 300), at: new Date().toISOString(), props });
   if (queue.length >= MAX_BATCH) flush();

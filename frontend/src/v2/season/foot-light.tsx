@@ -40,13 +40,13 @@ export function FootLight({ season, words }: { season: Season; words: Partial<Re
         {shown ? (
           <m.div
             key="foot"
-            className="overflow-hidden"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto", transition: { duration: duration.sheetIn, ease: ease.out } }}
-            exit={{ opacity: 0, height: 0, transition: { duration: duration.sheetOut, ease: ease.inOut } }}
+            // Clipped only while it folds: the leaf falls from the space above it, so the line can sit close to the page.
+            initial={{ opacity: 0, height: 0, overflow: "hidden" }}
+            animate={{ opacity: 1, height: "auto", transition: { duration: duration.sheetIn, ease: ease.out }, transitionEnd: { overflow: "visible" } }}
+            exit={{ opacity: 0, height: 0, overflow: "hidden", transition: { duration: duration.sheetOut, ease: ease.inOut } }}
           >
             <div className="grid justify-items-center gap-7 pb-14 md:pb-20">
-              <div ref={floor} aria-hidden className="relative h-32 w-full max-w-3xl md:h-40">
+              <div ref={floor} aria-hidden className="relative h-14 w-full max-w-3xl md:h-16">
                 <AnimatePresence>
                   {glow && !glow.quiet && !still && seen ? (
                     <m.div key="leaf" className="absolute inset-0" exit={{ opacity: 0, transition: { duration: duration.sheetOut, ease: ease.inOut } }}>

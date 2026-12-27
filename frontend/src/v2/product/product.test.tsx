@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BagProvider } from "@/features/bag/bag-provider";
 import { ProductDetail } from "@/features/products/product-detail";
+import { FRAME_WORDS } from "@/lib/frame-words";
 import { fixtureCard, fixtureImage, fixtureProduct } from "@/test/fixtures";
 
 import { V2_PRODUCT } from "./dress";
@@ -65,6 +66,19 @@ describe("the way back from a piece", () => {
     unmount();
     renderBag(<ProductDetail product={fixtureProduct({ collections: [] })} dress={V2_PRODUCT} />);
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+  });
+});
+
+describe("the promises under the purchase", () => {
+  it("leaves out the size exchange on a piece that has no sizes", () => {
+    const { unmount } = renderBag(<ProductDetail product={fixtureProduct()} dress={V2_PRODUCT} frame={FRAME_WORDS} />);
+    expect(screen.getByText(FRAME_WORDS.promise_2)).toBeInTheDocument();
+    unmount();
+    const plain = fixtureProduct();
+    renderBag(<ProductDetail product={{ ...plain, variants: plain.variants.map((v) => ({ ...v, size: "" })) }} dress={V2_PRODUCT} frame={FRAME_WORDS} />);
+    expect(screen.getByText(FRAME_WORDS.promise_1)).toBeInTheDocument();
+    expect(screen.queryByText(FRAME_WORDS.promise_2)).toBeNull();
+    expect(screen.getByText(FRAME_WORDS.promise_3)).toBeInTheDocument();
   });
 });
 
