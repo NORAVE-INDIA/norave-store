@@ -121,6 +121,11 @@ export function useBag(freshFor = 30_000) {
   });
 }
 
+/** The bag could not be read, or waits for a lost connection to come back: never shown as empty, or as loading forever. */
+export function bagUnread(read: ReturnType<typeof useBag>): boolean {
+  return read.data === undefined && (read.isError || read.fetchStatus === "paused");
+}
+
 /**
  * Adding, changing and removing. A change shows at once and the store's answer wins. Changes go to the store one
  * after another (one scope), so quick taps on the stepper never race, and while more are on the way only the last

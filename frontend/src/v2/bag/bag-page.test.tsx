@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { hydrateRoot } from "react-dom/client";
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BagButton, BagDrawer } from "@/features/bag/bag-drawer";
 import { BagProvider } from "@/features/bag/bag-provider";
+import { CodeBox } from "@/features/bag/code-box";
 import { type BagLine, EMPTY_BAG, totals } from "@/lib/api/bag";
 import { FRAME_WORDS } from "@/lib/frame-words";
 
@@ -70,6 +71,29 @@ describe("the v2 bag page", () => {
     });
     expect(mismatch).not.toHaveBeenCalled();
     expect(within(box).getByText("Your bag is empty.")).toBeInTheDocument();
+    box.remove();
+  });
+
+  it("takes over checkout's code box without a mismatch when the bag, and its offers, are already known", async () => {
+    const offered = { ...totals([line()]), offers: [{ code: "WELCOME10", for: "new_shoppers" as const, saving_paise: 12900 }] };
+    const known = new QueryClient();
+    const page = (client: QueryClient) => (
+      <BagProvider>
+        <QueryClientProvider client={client}>
+          <CodeBox code="" tried="" problem="" />
+        </QueryClientProvider>
+      </BagProvider>
+    );
+    const box = document.createElement("div");
+    box.innerHTML = renderToString(page(new QueryClient()));
+    document.body.append(box);
+    known.setQueryData(["bag"], offered);
+    const mismatch = vi.fn();
+    await act(async () => {
+      hydrateRoot(box, page(known), { onRecoverableError: mismatch });
+    });
+    expect(mismatch).not.toHaveBeenCalled();
+    expect(within(box).getByText("WELCOME10")).toBeInTheDocument();
     box.remove();
   });
 
@@ -154,5 +178,31 @@ describe("the v2 bag page", () => {
     await userEvent.keyboard("{Enter}");
     expect(await screen.findByText("Your bag is empty.")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Your bag" })).toHaveFocus());
+  });
+
+  it("never calls a bag it could not read empty, and Try again reads it once more", async () => {
+    document.cookie = "nv_bh=1";
+    const down = () => new Response(JSON.stringify({ error: { message: "The store is busy." } }), { status: 503 });
+    // Read twice before giving up (one quiet retry), then well again.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(down()).mockResolvedValueOnce(down()).mockImplementation(async () => answer(totals([line()]))));
+    render(<Page />);
+    expect(await screen.findByText(/could not be opened just now/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText("Your bag is empty.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "Classic Leather Belt" })).toBeInTheDocument();
+  });
+
+  it("says so without a connection, and fills in by itself when it is back", async () => {
+    document.cookie = "nv_bh=1";
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => answer(totals([line()]))));
+    onlineManager.setOnline(false);
+    try {
+      render(<Page />);
+      expect(await screen.findByText(/could not be opened just now/)).toBeInTheDocument();
+      act(() => onlineManager.setOnline(true));
+      expect(await screen.findByRole("link", { name: "Classic Leather Belt" })).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

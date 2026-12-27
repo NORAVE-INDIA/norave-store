@@ -1,11 +1,14 @@
 package account
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/smtp"
 	"strings"
 	"testing"
 )
@@ -107,5 +110,83 @@ func TestReplyTo(t *testing.T) {
 		if got := strings.Contains(string(msg), "Reply-To: "+want+"\r\n"); got != (want != "") || strings.Contains(string(msg), "Bcc") {
 			t.Errorf("%q: %s", in, msg)
 		}
+	}
+}
+
+// TestSMTPSaysNo: a mail server's no is told apart from no answer, so a campaign email waits when the password is
+// refused or the day is used up, stops for a bad address, and is only given up when it may really have gone.
+func TestSMTPSaysNo(t *testing.T) {
+	for _, c := range []struct {
+		name, auth, rcpt, end string
+		want                  error
+	}{
+		{"password refused", "535 5.7.8 Username and Password not accepted", "", "", ErrMailDown},
+		{"bad address", "", "550 5.1.1 no such user", "", ErrMailRefused},
+		{"busy at the address", "", "450 4.2.1 try later", "", ErrMailDown},
+		{"day used up", "", "550 5.4.5 Daily user sending limit exceeded", "", ErrMailQuota},
+		{"day used up at the end", "", "", "550 5.4.5 Daily user sending limit exceeded", ErrMailQuota},
+		{"refused at the end", "", "", "552 5.7.0 message content rejected", ErrMailRefused},
+		{"no answer at the end", "", "", "hang up", nil},
+		{"taken", "", "", "", nil},
+	} {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer func() { _ = conn.Close() }()
+			in := bufio.NewReader(conn)
+			say := func(set, ok string) {
+				if set == "" {
+					set = ok
+				}
+				_, _ = conn.Write([]byte(set + "\r\n"))
+			}
+			say("", "220 hello")
+			for data := false; ; {
+				line, err := in.ReadString('\n')
+				if err != nil {
+					return
+				}
+				switch {
+				case data:
+					if line == ".\r\n" {
+						if data = false; c.end == "hang up" {
+							return
+						}
+						say(c.end, "250 taken")
+					}
+				case strings.HasPrefix(line, "EHLO"):
+					say("", "250-hi\r\n250 AUTH PLAIN")
+				case strings.HasPrefix(line, "AUTH"):
+					say(c.auth, "235 ok")
+				case strings.HasPrefix(line, "RCPT"):
+					say(c.rcpt, "250 ok")
+				case strings.HasPrefix(line, "DATA"):
+					data = true
+					say("", "354 go on")
+				default:
+					say("", "250 ok")
+				}
+			}
+		}()
+		err = sendSMTP(context.Background(), ln.Addr().String(), "127.0.0.1", smtp.PlainAuth("", "a", "b", "127.0.0.1"),
+			"NORAVÉ <a@example.com>", "a@example.com", Mail{To: "b@example.com", Subject: "Hi", Text: "Hi", HTML: "Hi"}, false)
+		_ = ln.Close()
+		clear := errors.Is(err, ErrMailDown) || errors.Is(err, ErrMailRefused) || errors.Is(err, ErrMailQuota)
+		switch {
+		case c.want != nil && (!errors.Is(err, c.want) || !errors.Is(err, ErrMailFailed)):
+			t.Errorf("%s: %v, want %v", c.name, err, c.want)
+		case c.want == nil && clear, c.name == "taken" && err != nil, c.end == "hang up" && !errors.Is(err, ErrMailFailed):
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	// Nothing listening: it surely did not go.
+	if err := (SMTP{Addr: "127.0.0.1:1", From: "a@example.com"}).Send(context.Background(), Mail{To: "b@example.com"}); !errors.Is(err, ErrMailDown) {
+		t.Errorf("not reached: %v", err)
 	}
 }

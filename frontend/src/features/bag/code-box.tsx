@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 
 import { FIELD, FIELD_LABEL, OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { duration, ease, spring } from "@/lib/motion";
+import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 
 import { useBag, useBagActions } from "./bag-provider";
@@ -22,7 +23,9 @@ const TRY_AGAIN = "The code could not be checked just now. Please try again.";
  */
 export function CodeBox({ code, tried, problem, onChanged, className }: { code: string; tried: string; problem: string; onChanged?: () => void; className?: string }) {
   const { code: change } = useBagActions();
-  const offers = useBag().data?.offers ?? [];
+  const bag = useBag().data;
+  // Checkout is drawn on the server, where the bag is never read; the header may have read it before this wakes up.
+  const offers = (useHydrated() && bag?.offers) || [];
   const still = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");

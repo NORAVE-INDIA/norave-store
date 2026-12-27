@@ -18,10 +18,11 @@ import { cn } from "@/lib/utils";
 
 import { useSignedIn } from "../account/use-signed-in";
 import { BagCount } from "./bag-count";
-import { MERGE_FULL, MERGE_FULL_NOTE, useBag, useBagActions, useBagUi } from "./bag-provider";
+import { MERGE_FULL, MERGE_FULL_NOTE, bagUnread, useBag, useBagActions, useBagUi } from "./bag-provider";
 import { CodeBox } from "./code-box";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ButtonIcon } from "@/components/shared/button-icon";
+import { RetryButton } from "@/components/layout/retry-button";
 
 const ICON_BUTTON = "relative inline-flex size-11 items-center justify-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -92,7 +93,8 @@ export function keptWords(signedIn: boolean): string {
 }
 
 function BagPanel({ signInOn, v2 }: { signInOn: boolean; v2: boolean }) {
-  const { data, isPending } = useBag(OPEN_FRESH_FOR);
+  const read = useBag(OPEN_FRESH_FOR);
+  const { data, isPending } = read;
   const { problem, setOpen } = useBagUi();
   const signedIn = useSignedIn();
   const onBagPage = usePathname() === "/bag";
@@ -109,7 +111,9 @@ function BagPanel({ signInOn, v2 }: { signInOn: boolean; v2: boolean }) {
         </p>
       ) : null}
       <MergeNote />
-      {isPending ? (
+      {bagUnread(read) ? (
+        <BagNotRead onRetry={read.refetch} className="px-6 py-10" />
+      ) : isPending ? (
         <BagSkeleton />
       ) : lines.length === 0 ? (
         <p className="px-6 py-10 text-base text-muted-foreground">Your bag is empty.</p>
@@ -172,6 +176,16 @@ export function BagTotals({ bag }: { bag: Bag }) {
           <span className="tabular-nums">{formatPrice(bag.total_paise)}</span>
         </p>
       </SavingRows>
+    </div>
+  );
+}
+
+/** The bag could not be read: never called empty, because it may well hold something. Try again reads it once more. */
+export function BagNotRead({ onRetry, className }: { onRetry: () => Promise<unknown>; className?: string }) {
+  return (
+    <div role="alert" className={cn("flex flex-col items-start gap-5", className)}>
+      <p className="text-base leading-relaxed text-muted-foreground">Your bag could not be opened just now. Anything in it is still kept for you.</p>
+      <RetryButton onRetry={onRetry} />
     </div>
   );
 }
