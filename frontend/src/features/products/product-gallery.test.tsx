@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { fixtureImage } from "@/test/fixtures";
@@ -34,5 +34,25 @@ describe("ProductGallery loading", () => {
     const { container } = render(<ProductGallery name="Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
     const second = [...container.querySelectorAll("img")].find((i) => i.alt === "two");
     expect(second?.getAttribute("loading")).toBe("lazy");
+  });
+
+  // The phone strip's photo comes first in the page, the desktop view's after it.
+  const strip = (container: HTMLElement, alt: string) => [...container.querySelectorAll("img")].find((i) => i.alt === alt)!;
+
+  it("gives the first photo the line to itself, then brings the ones to swipe to", async () => {
+    const { container } = render(<ProductGallery name="Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
+    expect(strip(container, "one")).not.toHaveClass("hidden");
+    expect(strip(container, "two")).toHaveClass("hidden", "noscript:block");
+    fireEvent.load(strip(container, "one"));
+    await waitFor(() => expect(strip(container, "two")).not.toHaveClass("hidden"));
+  });
+
+  it("brings them at a touch, at a swipe, or when the first photo never arrives", () => {
+    for (const move of [fireEvent.pointerDown, fireEvent.scroll, (list: Element) => fireEvent.error(list.querySelector("img")!)]) {
+      const { container, unmount } = render(<ProductGallery name="Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
+      move(container.querySelector("ul")!);
+      expect(strip(container, "two")).not.toHaveClass("hidden");
+      unmount();
+    }
   });
 });

@@ -5,10 +5,12 @@ import { BagCount } from "@/features/bag/bag-count";
 import { seasonSchema } from "@/lib/api/season";
 import { setFestiveLights } from "@/lib/season-lights";
 import { showLook } from "@/lib/season-look";
+import { fixtureImage } from "@/test/fixtures";
 
 import { CardLight } from "./card-light";
 import { flyToBag } from "./fly-to-bag";
 import { FootLight } from "./foot-light";
+import { PhotoGlow } from "./photo-glow";
 import { ReadingLine } from "./reading-line";
 
 const at = { path: "/" };
@@ -35,6 +37,34 @@ describe("the reading line (W4)", () => {
     expect(container.querySelector(".season-line")).toBeNull();
     act(() => showLook("christmas", "christmas header"));
     expect(container.querySelectorAll(".season-line")).toHaveLength(2);
+  });
+});
+
+describe("the lamp behind a piece's photo (W4)", () => {
+  it("is painted from the photo's small copy, never a second photo on the page", async () => {
+    const drawImage = vi.fn();
+    const pen = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as null);
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        naturalWidth = 320;
+        naturalHeight = 480;
+        onload: (() => void) | null = null;
+        set src(src: string) {
+          asked.push(src);
+          queueMicrotask(() => this.onload?.());
+        }
+      },
+    );
+    const { container } = render(<PhotoGlow image={fixtureImage()} />);
+    expect(container).toBeEmptyDOMElement();
+    await act(async () => showLook("christmas", "christmas product"));
+    expect(asked).toEqual([fixtureImage().sources[0].src]);
+    expect(container.querySelector("img")).toBeNull();
+    // A taller photo fills the frame and loses its top and bottom evenly, as the photo in front of it does.
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, -4, 32, 48);
+    pen.mockRestore();
   });
 });
 

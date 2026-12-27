@@ -58,6 +58,8 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
     const first = swipes.current?.firstElementChild;
     if (start > 0 && swipes.current && first instanceof HTMLElement) swipes.current.scrollLeft = start * (first.offsetWidth + 8);
   }, [start]);
+  // The photos to swipe to wait for the first one, so on a slow line it has the line to itself. A touch brings them at once.
+  const [rest, setRest] = useState(false);
   const frame = useRef(0);
   const aim = useRef(-1);
   // A finger slid along the dots (as along the rails' dots on the home page) takes the photos with it.
@@ -78,6 +80,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
   };
   const onSwipe = (e: React.UIEvent<HTMLUListElement>) => {
     const list = e.currentTarget;
+    setRest(true);
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
@@ -111,13 +114,18 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           aria-label={`${name} photos`}
           onScroll={onSwipe}
           // A finger on the photos takes over from a glide the dots started.
-          onPointerDown={() => (aim.current = -1)}
+          onPointerDown={() => {
+            aim.current = -1;
+            setRest(true);
+          }}
           // Wherever the glide stops (the last photo may not reach its spot), the dots follow the photos again.
           onScrollEnd={(e) => {
             if (aim.current < 0) return;
             aim.current = -1;
             onSwipe(e);
           }}
+          // The first photo never came: the others still do.
+          onErrorCapture={() => setRest(true)}
           className={cn(
             "-mx-(--gutter) flex snap-x snap-mandatory list-none gap-2 overflow-x-auto px-(--gutter)",
             // With dots to show the place, the scroll bar is only a line under the photo.
@@ -128,7 +136,15 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
             <li key={i} className={cn("shrink-0 snap-center", slide)}>
               {lead(
                 <div className={cn("aspect-[4/5] overflow-hidden", photo)}>
-                  <ProductImage image={img} sizes={MAIN} eager={i === start} ready={i === start ? under : undefined} className="size-full object-cover" />
+                  <ProductImage
+                    image={img}
+                    sizes={MAIN}
+                    eager={i === start}
+                    ready={i === start ? under : undefined}
+                    onReady={i === start ? () => setRest(true) : undefined}
+                    // A lazy photo that takes no room is not loaded. Without scripts nothing would ever show it, so there it stays.
+                    className={cn("size-full object-cover", i !== start && !rest && "hidden noscript:block")}
+                  />
                 </div>,
                 i === start && large === false,
               )}
