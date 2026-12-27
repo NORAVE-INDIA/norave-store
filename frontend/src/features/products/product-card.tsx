@@ -62,7 +62,7 @@ function ProductCardView({
               <ProductImage
                 image={{ ...card.hover_image, alt: "" }}
                 sizes={CARD_SIZES}
-                className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-(--duration-slow) ease-(--ease-soft) group-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:group-hover:opacity-100"
+                className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-(--duration-slow) ease-(--ease-soft) group-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:none)]:hidden"
               />
             ) : null}
           </div>

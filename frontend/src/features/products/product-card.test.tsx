@@ -37,6 +37,12 @@ describe("ProductGrid", () => {
     const { container } = render(<ProductGrid products={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+  it("does not load the second photo on a touch screen, where nothing shows it", () => {
+    const { container } = render(<ProductGrid products={[fixtureCard({ hover_image: fixtureCard().image })]} />);
+    const [first, second] = container.querySelectorAll("img");
+    expect(first).not.toHaveClass("[@media(hover:none)]:hidden");
+    expect(second).toHaveClass("[@media(hover:none)]:hidden");
+  });
   it("preloads no card photo, since the grid sits below the opening of the home page", () => {
     const { container } = render(<ProductGrid products={[fixtureCard({ slug: "a" }), fixtureCard({ slug: "b" }), fixtureCard({ slug: "c" })]} />);
     const imgs = [...container.querySelectorAll("img")];
