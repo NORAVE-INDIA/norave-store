@@ -37,10 +37,12 @@ type Props = {
   second?: boolean;
   /** A file of this photo already in the browser (a card's), painted under it until its own file is in. */
   ready?: string;
+  /** Told once the photo's own file is in. */
+  onReady?: () => void;
 };
 
 /** A photo from the API: the real size, the alt text from Mission Control, and the closest ready made file. */
-export function ProductImage({ image, sizes, priority, eager, className, second, ready }: Props) {
+export function ProductImage({ image, sizes, priority, eager, className, second, ready, onReady }: Props) {
   return (
     <Image
       // The loader picks the file; src is only its key. The smallest file, so Next's check that the loader answers to
@@ -60,7 +62,14 @@ export function ProductImage({ image, sizes, priority, eager, className, second,
       data-second={second || undefined}
       // The file comes from Mission Control, so no class can hold it. It goes once the photo's own file is in, so it
       // never shows round the edge of a see through photo.
-      onLoad={ready ? (e) => (e.currentTarget.style.backgroundImage = "") : undefined}
+      onLoad={
+        ready || onReady
+          ? (e) => {
+              if (ready) e.currentTarget.style.backgroundImage = "";
+              onReady?.();
+            }
+          : undefined
+      }
       style={ready ? { backgroundImage: `url("${ready}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     />
   );
