@@ -94,7 +94,7 @@ export function ProductReviews({ slug, name, first }: { slug: string; name: stri
   const headingId = "reviews-heading";
 
   return (
-    <section id="reviews" aria-labelledby={headingId} className="container-page scroll-mt-28 border-t border-border py-12 md:py-20">
+    <section id="reviews" aria-labelledby={headingId} className="container-page clear-header border-t border-border py-12 md:py-20">
       <div className="mb-2 flex flex-col gap-3 md:mb-6 md:flex-row md:items-end md:justify-between">
         <h2 id={headingId} className="font-luxe text-[clamp(1.75rem,3.2vw,2.75rem)] leading-none font-light text-balance text-foreground">
           Reviews

@@ -1,5 +1,6 @@
 import { animate } from "motion/react";
 
+import { setHeaderAway } from "@/lib/header-away";
 import { ease } from "@/v2/motion";
 
 /** Seconds from the tap to the bag. */
@@ -19,6 +20,12 @@ export function flyToBag(from: Element): Promise<void> {
   if (!bag || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
   const a = middle(from);
   const b = middle(bag);
+  // A bag in the header that is away: the header comes back, and the light lands where the bag will stand.
+  const header = bag.closest("header");
+  if (header) {
+    b.y -= Math.min(header.getBoundingClientRect().top, 0);
+    setHeaderAway(false);
+  }
   const light = document.createElement("span");
   light.className = "season-spark";
   light.setAttribute("aria-hidden", "true");

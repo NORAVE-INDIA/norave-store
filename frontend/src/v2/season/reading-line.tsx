@@ -11,7 +11,7 @@ import { duration, ease } from "@/v2/motion";
 /** How far down counts as read to the end. Browsers rarely land on exactly 1. */
 const END = 0.985;
 
-/** The season's thin line under the header (W4): it grows from both edges as the page is read and meets under the diamond, which then lights. */
+/** The season's thin line under the header (W4): it grows from both edges as the page is read and meets under the diamond, which then lights. While the header is away it stays, along the top edge of the screen (with less movement asked for, it fades with the header). */
 export function ReadingLine() {
   const path = usePathname() ?? "/";
   const steps = useHeaderSteps(path);
@@ -43,7 +43,7 @@ function Line({ path }: { path: string }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: duration.sheetIn, ease: ease.out } }}
       exit={{ opacity: 0, transition: { duration: duration.sheetOut, ease: ease.inOut } }}
-      className="pointer-events-none absolute inset-x-0 -bottom-px h-px print:hidden"
+      className="pointer-events-none absolute inset-x-0 -bottom-px h-px header-away:translate-y-px print:hidden"
     >
       <m.span style={{ scaleX: read }} className="season-line absolute inset-y-0 left-0 w-1/2 origin-left" />
       <m.span style={{ scaleX: read }} className="season-line absolute inset-y-0 right-0 w-1/2 origin-right" />

@@ -171,7 +171,7 @@ export function OrderReturn({ order }: { order: OrderPage }) {
   const [sent, setSent] = useState("");
   if (order.returns.length === 0 && !order.return_until) return null;
   return (
-    <div id="return" className="flex scroll-mt-28 flex-col gap-4 border-t border-border pt-6">
+    <div id="return" className="flex clear-header flex-col gap-4 border-t border-border pt-6">
       <p className={PART_LABEL}>Return or exchange</p>
       <p role="status" aria-live="polite" className={sent ? `${NOTE} text-base text-foreground` : "sr-only"}>
         {sent}

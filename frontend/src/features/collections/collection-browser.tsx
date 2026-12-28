@@ -27,7 +27,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The filter column's hold and its own scroll; room on the sides for the focus rings. */
-export const ASIDE = "sticky -mx-2 flex flex-col";
+export const ASIDE = "sticky under-header -mx-2 flex max-h-[calc(100dvh-var(--header-shown)-2rem)] flex-col";
 
 /**
  * The browser's dress: the new store passes its own cards, row, buttons and filters; the picks, the address and
@@ -70,7 +70,7 @@ export const TODAY_BROWSER: BrowserDress = {
   sort: "min-h-11 w-48 sm:w-56",
   offers: false,
   footBar: true,
-  aside: cn("top-32 max-h-[calc(100dvh-9rem)]", ASIDE),
+  aside: ASIDE,
   lineButton:
     "tracking-label inline-flex min-h-12 items-center justify-center gap-2 border border-foreground px-8 text-xs uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
   empty: "font-luxe text-3xl leading-tight text-balance text-ink md:text-4xl",

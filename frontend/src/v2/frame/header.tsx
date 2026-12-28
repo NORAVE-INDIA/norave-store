@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 
+import { HeaderBar } from "@/components/layout/header-bar";
 import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { AccountButton } from "@/features/account/account-button";
 import { BagButton } from "@/features/bag/bag-drawer";
@@ -23,7 +24,7 @@ import { SideWordmark } from "./side-wordmark";
 export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: boolean }) {
   const looks = looksOf(site.season);
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80 women:supports-[backdrop-filter]:bg-(--frame)">
+    <HeaderBar className="women:supports-[backdrop-filter]:bg-(--frame)">
       <ReadingLine />
       {looks.length > 0 ? <SeasonRibbon words={Object.fromEntries(looks.map((look) => [look, site.season.words[look].ribbon]))} beside={site.women.state !== "off"} /> : null}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-(--gutter) pt-3.5 pb-2 md:pt-5 md:pb-3">
@@ -48,6 +49,6 @@ export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: bo
         </div>
       </div>
       <Categories nav={menuWithShop(site)} hers={site.women.state === "off" ? null : site.women.nav} />
-    </header>
+    </HeaderBar>
   );
 }
