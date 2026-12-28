@@ -13,6 +13,7 @@ import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { canvasURL } from "@/lib/three/rail-bits";
 import { Studio } from "@/lib/three/studio";
+import { type GarlandLook, RailGarland, useGarlandLook } from "@/v2/season/rail-garland";
 
 import { beads, sweetheart } from "./curve";
 import { footLabel, FOOT_SHAPE, footReady } from "./foot-label";
@@ -173,8 +174,8 @@ const Piece = memo(function Piece({ item, index, colours, shared, onPart }: Piec
   );
 });
 
-/** A slim pearl rod that rises softly in the middle. The pieces' places, springs and hit test are the store's own rail. */
-function Rail({ items, state, colours, onLayout }: { items: TrendingItem[]; state: React.RefObject<RailState>; colours: Colours; onLayout: (carousel: boolean) => void }) {
+/** A slim pearl rod that rises softly in the middle, with her frosted garland on it in season. The pieces' places, springs and hit test are the store's own rail. */
+function Rail({ items, state, colours, garland, onLayout }: { items: TrendingItem[]; state: React.RefObject<RailState>; colours: Colours; garland: GarlandLook; onLayout: (carousel: boolean) => void }) {
   const { viewport, size } = useThree();
   const shared = useMemo<Shared>(() => ({ plate: plateGeometry(), photo: photoGeometry() }), []);
   useEffect(
@@ -206,6 +207,9 @@ function Rail({ items, state, colours, onLayout }: { items: TrendingItem[]; stat
       <mesh geometry={rod} position={[0, rodY, 0]}>
         <meshPhysicalMaterial color={colours["--her-rod"]} roughness={0.22} metalness={0.55} clearcoat={1} iridescence={0.5} envMapIntensity={1.3} />
       </mesh>
+      <group position={[0, rodY, 0]}>
+        <RailGarland {...garland} hers arch={rise / half ** 2} length={viewport.width * 1.1} radius={ROD_R * lay.scale} pieces={n} at={(i) => motion.current.x[i] ?? 0} swing={(i) => motion.current.swing[i] ?? 0} />
+      </group>
       {items.map((item, i) => (
         <Piece key={item.slug} item={item} index={i} colours={colours} shared={shared} onPart={onPart} />
       ))}
@@ -220,6 +224,7 @@ function Rail({ items, state, colours, onLayout }: { items: TrendingItem[]; stat
  */
 export function RailScene({ items, state, onLayout, className }: { items: TrendingItem[]; state: React.RefObject<RailState>; onLayout: (carousel: boolean) => void; className?: string }) {
   const colours = useThemeTokens(TOKENS);
+  const garland = useGarlandLook();
   const wrap = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
   // The names are drawn into pictures once, so their letters have to be here first.
@@ -249,7 +254,7 @@ export function RailScene({ items, state, onLayout, className }: { items: Trendi
         {letters ? (
           <LoadBoundary fallback={null}>
             <Suspense fallback={null}>
-              <Rail items={items} state={state} colours={colours} onLayout={onLayout} />
+              <Rail items={items} state={state} colours={colours} garland={garland} onLayout={onLayout} />
             </Suspense>
           </LoadBoundary>
         ) : null}

@@ -1,16 +1,19 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setFestiveLights } from "@/lib/season-lights";
-import { showLook } from "@/lib/season-look";
 import { THEME_COOKIE } from "@/lib/theme/theme";
 import { setDeviceDark } from "@/test/setup";
 
 import { ThemeSwitch } from "./theme-switch";
 
-const track = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/analytics/track", () => ({ track }));
+const put = vi.hoisted(() => ({ away: false }));
+vi.mock("@/lib/theme/theme", async (real) => ({
+  ...(await real<object>()),
+  get THEME_SWITCH() {
+    return !put.away;
+  },
+}));
 
 function reset() {
   setDeviceDark(false);
@@ -29,30 +32,19 @@ async function open() {
 describe("ThemeSwitch", () => {
   beforeEach(reset);
 
+  it("is nowhere on the page while it is put away", () => {
+    put.away = true;
+    const { container } = render(<ThemeSwitch />);
+    put.away = false;
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("shows only a button until it is pressed, then a small switch", async () => {
     render(<ThemeSwitch />);
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Theme: Device. Change theme" }));
     expect(await screen.findByRole("switch", { name: "Dark theme" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByRole("button", { name: "Match device" })).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("offers the festive lights only while a season's look runs, and remembers them off (W3)", async () => {
-    const user = await open();
-    await screen.findByRole("switch", { name: "Dark theme" });
-    expect(screen.queryByRole("switch", { name: "Festive lights" })).not.toBeInTheDocument();
-    act(() => showLook("christmas"));
-    const lights = screen.getByRole("switch", { name: "Festive lights" });
-    expect(lights).toHaveAttribute("aria-checked", "true");
-    await user.click(lights);
-    expect(lights).toHaveAttribute("aria-checked", "false");
-    expect(document.documentElement.dataset.lights).toBe("off");
-    // Counted for the season's result in Mission Control (W6).
-    expect(track.mock.calls).toEqual([["lights", { on: false }]]);
-    act(() => {
-      setFestiveLights(true);
-      showLook(null);
-    });
   });
 
   it("rocking the switch turns the page dark as the rocker lands, and saves it", async () => {

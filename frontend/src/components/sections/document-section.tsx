@@ -38,7 +38,7 @@ export function DocumentSection({ section, level = "h2" }: { section: SectionOf<
         </header>
         <DocumentContents
           headings={headings}
-          className="doc-contents mt-10 border-y border-border py-6 lg:sticky lg:top-28 lg:col-start-1 lg:row-start-2 lg:mt-14 lg:max-h-[calc(100dvh-9rem)] lg:self-start lg:overflow-y-auto lg:border-y-0 lg:py-0"
+          className="doc-contents mt-10 border-y border-border py-6 under-header lg:sticky lg:col-start-1 lg:row-start-2 lg:mt-14 lg:max-h-[calc(100dvh-var(--header-shown)-2rem)] lg:self-start lg:overflow-y-auto lg:border-y-0 lg:py-0"
         />
         <Markdown
           document

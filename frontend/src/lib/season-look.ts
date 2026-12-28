@@ -3,7 +3,6 @@
 import { useSyncExternalStore } from "react";
 
 import type { Place, SeasonLook } from "@/lib/season";
-import { useFestiveLights } from "@/lib/season-lights";
 
 /**
  * The look on show right now, for everything festive on the page. SeasonMark is the only clock: it says here what it
@@ -43,11 +42,10 @@ export const useSeasonLook = (first: ShownLook): ShownLook => useSyncExternalSto
 /** What is lit now, for a light drawn by script. The rest are styles (styles/season.css) and read the same mark. */
 export type Glow = { look: SeasonLook; quiet: boolean };
 
-/** The light in one place, or null: the everyday store, a place switched off, checkout, or a shopper without the lights. `any` is any look at all. */
+/** The light in one place, or null: the everyday store, a place switched off, or checkout. `any` is any look at all. */
 export function useGlow(place: Place | "any"): Glow | null {
   const lit = useSyncExternalStore(subscribe, () => glow, () => "");
-  const on = useFestiveLights();
   const marks = lit.split(" ");
-  if (!on || !lit || (place !== "any" && !marks.includes(place))) return null;
+  if (!lit || (place !== "any" && !marks.includes(place))) return null;
   return { look: marks[0] as SeasonLook, quiet: marks.includes("quiet") };
 }

@@ -14,24 +14,24 @@ vi.mock("motion/react", async (real) => ({ ...(await real<object>()), useReduced
 const named = (over: object) => {
   vi.stubGlobal("window", undefined);
   const html = renderToString(<SeasonWindow season={seasonSchema.parse({ look: "christmas", ...over })}>words</SeasonWindow>);
-  return (html.match(/<link rel="preload"[^>]*>/g) ?? []).map((l) => l.match(/href="([^"]+)"/)?.[1]);
+  return (html.match(/<link rel="preload"[^>]*>/g) ?? []).map((l) => ({ href: l.match(/href="([^"]+)"/)?.[1], media: l.match(/media="([^"]+)"/)?.[1]?.replace(/&lt;/g, "<").replace(/&gt;/g, ">") }));
 };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the window's first picture", () => {
   it.each([
-    [{}, "christmas-dark"],
-    [{ look: "new_year", strength: "quiet" }, "new-year-dark-quiet"],
-  ])("is named early where new visitors open at night: %o", (over, file) => {
-    const paths = [`/brand/season/${file}-phone.webp`, `/brand/season/${file}-computer.webp`];
-    expect(named({ evening: true, ...over })).toEqual(paths);
+    [{}, "christmas", ""],
+    [{ look: "new_year", strength: "quiet" }, "new-year", "-quiet"],
+  ])("is named early, each for its own theme and screen: %o", (over, look, quiet) => {
+    const sent = named(over);
+    expect(sent.map((l) => l.media)).toEqual(["light", "dark"].flatMap((t) => ["(width < 48rem)", "(width >= 48rem)"].map((w) => `${w} and (prefers-color-scheme: ${t})`)));
+    expect(sent.map((l) => l.href)).toEqual(["light", "dark"].flatMap((t) => ["phone", "computer"].map((s) => `/brand/season/${look}-${t}${quiet}-${s}.webp`)));
     vi.unstubAllGlobals();
-    for (const p of paths) expect(existsSync(`public${p}`)).toBe(true);
+    for (const { href } of sent) expect(existsSync(`public${href}`)).toBe(true);
   });
 
-  it("is left to the styles when visitors keep their device's theme, and with no look on", () => {
-    expect(named({ evening: false })).toEqual([]);
-    expect(named({ evening: true, look: "off" })).toEqual([]);
+  it("is not named with no look on", () => {
+    expect(named({ look: "off" })).toEqual([]);
   });
 });

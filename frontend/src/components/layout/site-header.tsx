@@ -5,6 +5,7 @@ import { BagButton } from "@/features/bag/bag-drawer";
 import { SearchButton } from "@/features/search/search-panel";
 import type { Site } from "@/lib/api/site";
 
+import { HeaderBar } from "./header-bar";
 import { MobileMenu } from "./mobile-menu";
 import { NavLink } from "./nav-link";
 
@@ -13,7 +14,7 @@ export function SiteHeader({ site, signInOn = false }: { site: Site; signInOn?: 
   const secondary = site.footer.columns.flatMap((c) => c.links).filter((l) => !site.nav.some((n) => n.href === l.href));
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
+    <HeaderBar>
       <div className="container-page relative">
         {/* Tablets and up: search and the theme switch sit at the right end of the bar. */}
         <div className="absolute top-1/2 right-(--gutter) hidden -translate-y-1/2 items-center gap-1 md:flex">
@@ -53,6 +54,6 @@ export function SiteHeader({ site, signInOn = false }: { site: Site; signInOn?: 
           ) : null}
         </div>
       </div>
-    </header>
+    </HeaderBar>
   );
 }

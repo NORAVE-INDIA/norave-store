@@ -133,7 +133,7 @@ export function OrderHelp({ order, helpEmail }: { order: OrderPage; helpEmail: s
   };
 
   return (
-    <div id="help" className="flex scroll-mt-28 flex-col gap-4 border-t border-border pt-6">
+    <div id="help" className="flex clear-header flex-col gap-4 border-t border-border pt-6">
       <p className={PART_LABEL}>Help with this order</p>
       <p role="status" aria-live="polite" className={sent ? `${NOTE} text-base text-foreground` : "sr-only"}>
         {sent}

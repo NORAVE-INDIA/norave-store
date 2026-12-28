@@ -3,7 +3,7 @@
 import { ContactShadows } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import "@/lib/three/quiet-clock";
-import { type RefObject, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasTexture, Color, type Group, type Material, type MeshPhysicalMaterial, SRGBColorSpace } from "three";
 
 import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
@@ -71,6 +71,14 @@ function fadeShadow(group: Group | null, amount: number) {
     if (!mat || !("opacity" in mat)) return;
     mat.userData.full ??= mat.opacity;
     mat.opacity = (mat.userData.full ?? 1) * amount;
+  });
+}
+
+/** The leaning brim dips below the floor its shadow lies on, so the shadow is pushed behind the hat and never falls across the felt. */
+function behindHat(group: Group | null) {
+  group?.traverse((o) => {
+    const mat = (o as { material?: Material }).material;
+    if (mat) Object.assign(mat, { polygonOffset: true, polygonOffsetUnits: 1e6 });
   });
 }
 
@@ -238,6 +246,10 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
 
   const wrap = useRef<HTMLDivElement>(null);
   const shadow = useRef<Group>(null);
+  const layShadow = useCallback((group: Group | null) => {
+    shadow.current = group;
+    behindHat(group);
+  }, []);
   const [inView, setInView] = useState(true);
   useEffect(() => {
     const el = wrap.current;
@@ -262,7 +274,7 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
         <Suspense fallback={null}>
           <Hat felt={felt} band={band} grey={grey} mark={grey} ink={ink} paper={paper} dark={dark} still={still} begin={begin} shadow={shadow} onReady={onReady} />
         </Suspense>
-        <ContactShadows ref={shadow} position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={tokens["--hat-shadow"] || ink} frames={160} />
+        <ContactShadows ref={layShadow} position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={tokens["--hat-shadow"] || ink} frames={160} />
       </Canvas>
     </div>
   );

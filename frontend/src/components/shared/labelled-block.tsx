@@ -6,7 +6,7 @@ import { PART_LABEL } from "@/components/shared/solid-button";
  */
 export function LabelledBlock({ id, title, children, className = "" }: { id: string; title: string; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={`grid scroll-mt-28 content-start gap-3 border-t border-border pt-6 ${className}`}>
+    <section id={id} aria-labelledby={`${id}-title`} className={`grid clear-header content-start gap-3 border-t border-border pt-6 ${className}`}>
       <h2 id={`${id}-title`} className={PART_LABEL}>
         {title}
       </h2>

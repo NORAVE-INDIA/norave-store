@@ -134,7 +134,7 @@ function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, not
     <article className={dress.layout}>
       {/* Keyed by the photo, so a new ?photo= on the same page opens on it. */}
       <dress.Gallery key={start} images={product.images} name={product.name} slug={product.slug} start={start} />
-      <div className="group/buy flex flex-col gap-8 lg:sticky lg:top-24 lg:self-start">
+      <div className="group/buy flex flex-col gap-8 under-header lg:sticky lg:self-start">
         <Breadcrumb trail={trail} />
         <h1 className={dress.title}>{product.name}</h1>
         {dress.ornament ? <Ornament className="justify-start" /> : null}

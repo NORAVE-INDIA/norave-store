@@ -52,7 +52,7 @@ export function LuminaList({ products, heading, headingId, more }: { products: P
       ) : null}
       <LazyMotion features={domAnimation}>
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-14">
-          <div className="sticky top-16 z-10 aspect-[3/2] overflow-hidden bg-surface md:top-24 md:order-2 md:aspect-[4/5] md:self-start">
+          <div className="sticky under-header z-10 aspect-[3/2] overflow-hidden bg-surface max-md:top-(--header-shown) md:order-2 md:aspect-[4/5] md:self-start">
             <AnimatePresence initial={false} mode="popLayout">
               <m.div
                 key={shown.slug}

@@ -17,6 +17,9 @@
 /* "women:" utilities apply only while the page stands on the women's side (lib/side). */
 @custom-variant women (&:where(:root[data-side="women"] *));
 
+/* "header-away:" utilities apply while the header is out of the way (components/layout/header-bar.tsx). */
+@custom-variant header-away (&:where(:root[data-header-away], :root[data-header-away] *));
+
 /* Map the tokens to Tailwind and to the names shadcn components expect. */
 @theme inline {
   --color-background: var(--background);
@@ -93,7 +96,26 @@
   padding-inline: var(--gutter);
 }
 
+/* What stays beside a long page (filters, the buying panel, a contents list) is held just under the header, and moves up
+   into its place while it is away, at the header's own pace. Give it a sticky position. */
+@utility under-header {
+  @apply transition-[top,max-height] duration-300 ease-snap header-away:duration-200 header-away:ease-move motion-reduce:transition-none;
+  top: calc(var(--header-shown) + 1rem);
+}
+/* What a link brings to the top of the screen stops clear of the header, even one that is away: it may be back at any
+   moment. */
+@utility clear-header {
+  scroll-margin-top: calc(var(--header, 9.5rem) + 1rem);
+}
+
 @layer base {
+  /* How much of the top of the screen the header covers now. --header is its height, measured on the page. */
+  :root {
+    --header-shown: var(--header, 9.5rem);
+  }
+  :root[data-header-away] {
+    --header-shown: 0rem;
+  }
   * {
     @apply border-border outline-ring/50;
   }

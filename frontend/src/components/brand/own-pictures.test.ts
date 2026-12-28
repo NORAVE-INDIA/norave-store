@@ -8,7 +8,11 @@ import { expect, it } from "vitest";
  */
 it("never sends the store's own pictures through the image service", () => {
   const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"));
-  const images = files.flatMap((f) => (readFileSync(`src/${f}`, "utf8").match(/<Image\b[^>]*src="\/[^>]*>/g) ?? []).map((tag) => `${f}: ${tag}`));
+  // Every picture of a file that names a built in one, as the ribbon picks its bow by side.
+  const images = files.flatMap((f) => {
+    const src = readFileSync(`src/${f}`, "utf8");
+    return /["'`]\/brand\//.test(src) ? (src.match(/<Image\b[^>]*>/g) ?? []).map((tag) => `${f}: ${tag}`) : [];
+  });
   expect(images.length).toBeGreaterThan(1);
   expect(images.filter((tag) => !/\bunoptimized\b/.test(tag))).toEqual([]);
 });

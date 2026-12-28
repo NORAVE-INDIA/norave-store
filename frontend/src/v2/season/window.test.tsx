@@ -5,7 +5,6 @@ import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seasonSchema } from "@/lib/api/season";
-import { setFestiveLights } from "@/lib/season-lights";
 import { showLook } from "@/lib/season-look";
 import { setThemePreference } from "@/lib/theme/theme-store";
 
@@ -40,7 +39,6 @@ beforeEach(() => {
   scene.create.mockReset().mockResolvedValue({ play: vi.fn(), dispose: vi.fn() });
   sessionStorage.clear();
   localStorage.clear();
-  setFestiveLights(true);
   showLook(null);
   setThemePreference("light");
 });
@@ -122,7 +120,7 @@ describe("the season's window (W3)", () => {
     expect(document.querySelector('[style*="christmas-light-ledge-phone"]')).toBeInTheDocument();
     expect(picture()).toBeNull();
     await waitFor(() => expect(scene.create.mock.calls[0]?.[1]).toMatchObject({ hat: false }));
-    act(() => setFestiveLights(false));
+    act(() => showLook("off"));
     await waitFor(() => expect(screen.queryByRole("link", { name: "Black Belt" })).toBeNull());
     expect(screen.getByTestId("hat")).toBeInTheDocument();
   });
@@ -135,16 +133,11 @@ describe("the season's window (W3)", () => {
     await waitFor(() => expect(scene.create.mock.calls.at(-1)?.[1]).toMatchObject({ hat: true }));
   });
 
-  it("gives the everyday hat back to a shopper who switches the lights off, and when the season ends", async () => {
+  it("gives the everyday hat back when the season ends", async () => {
     open();
-    act(() => setFestiveLights(false));
-    expect(screen.getByTestId("hat")).toBeInTheDocument();
-    await waitFor(() => expect(picture()).toBeNull());
-    expect(localStorage.getItem("norave-lights")).toBe("off");
-    act(() => setFestiveLights(true));
-    expect(picture()).toBeInTheDocument();
     act(() => showLook("off"));
     expect(screen.getByTestId("hat")).toBeInTheDocument();
+    await waitFor(() => expect(picture()).toBeNull());
   });
 });
 

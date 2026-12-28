@@ -118,10 +118,10 @@ type Season struct {
 	Ledge    string         `json:"ledge"`
 	Midnight SeasonMidnight `json:"midnight"`
 	Evening  bool           `json:"evening"`
-	Words    struct {
-		Christmas SeasonWords `json:"christmas"`
-		NewYear   SeasonWords `json:"new_year"`
-	} `json:"words"`
+	Words    SeasonWordSet  `json:"words"`
+	// MenOnly keeps the look off the women's side, which has its own words.
+	MenOnly    bool          `json:"men_only"`
+	WordsWomen SeasonWordSet `json:"words_women"`
 }
 
 // UnmarshalJSON reads an odd season as the everyday store, as Mission Control does: a look may never close the store.
@@ -148,6 +148,12 @@ type SeasonDates struct {
 type SeasonMidnight struct {
 	On      bool   `json:"on"`
 	Product string `json:"product"`
+}
+
+// SeasonWordSet is one side's words, for each look.
+type SeasonWordSet struct {
+	Christmas SeasonWords `json:"christmas"`
+	NewYear   SeasonWords `json:"new_year"`
 }
 
 // SeasonWords is one look's words: three on the opening, the closing line at the foot of the pages, and the greetings

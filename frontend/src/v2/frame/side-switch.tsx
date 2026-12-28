@@ -17,8 +17,9 @@ type Props = { /** her Journal has stories, so the men's Journal leads to it */ 
 
 /**
  * Men or Women, in the header on every page (WOMENS-STORE-PLAN.md, section 5), for whoever may see both. Two links, so
- * each side can be opened in a new tab and Back works; the ink pill slides to the one tapped and the other side's
- * colours open out of it. The mark is the house diamond, in her colours for hers.
+ * each side can be opened in a new tab and Back works; the ink pill slides to the one tapped, and only then
+ * (`layoutDependency`: a new page's jump to its top once sent it flying up the screen), and the other side's colours
+ * open out of it. The mark is the house diamond, in her colours for hers.
  */
 export function SideSwitch(props: Props) {
   // The address's own picks (what was searched for) come along to the other side; reading them waits in its own Suspense.
@@ -58,7 +59,7 @@ function Pair({ herJournal, className, search }: Props & { search: string }) {
               on ? "text-background" : "text-foreground/80 hover:text-foreground",
             )}
           >
-            {on ? <motion.span aria-hidden layoutId="side-pill" transition={reduce ? { duration: 0 } : spring.dock} className="absolute inset-0 -z-10 rounded-full bg-foreground" /> : null}
+            {on ? <motion.span aria-hidden layoutId="side-pill" layoutDependency={side} transition={reduce ? { duration: 0 } : spring.dock} className="absolute inset-0 -z-10 rounded-full bg-foreground" /> : null}
             <span aria-hidden className={cn("size-1.5 rotate-45", s === "women" ? "her-mark" : "bg-current")} />
             {SIDE_NAME[s]}
           </Link>
