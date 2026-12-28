@@ -8,7 +8,7 @@ import { HeadingRise } from "@/components/shared/heading-rise";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard } from "@/lib/api/products";
 import { keyboardFocus } from "@/lib/focus";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
 import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
@@ -90,7 +90,7 @@ export function LuminaList({ products, heading, headingId, more }: { products: P
                       {p.name}
                     </span>
                     <span className="flex flex-col items-end gap-0.5 text-sm tabular-nums">
-                      <span className={on ? "text-foreground" : "text-muted-foreground"}>{formatPrice(p.price_paise)}</span>
+                      <span className={on ? "text-foreground" : "text-muted-foreground"}>{piecePrice(p.price_paise)}</span>
                       <PieceNote stock={stockToShow(p.sell_state, p.stock)} offerEndsAt={p.offer_ends_at} sellState={p.sell_state} className="text-xs text-muted-foreground" />
                     </span>
                   </Link>

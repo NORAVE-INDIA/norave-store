@@ -79,7 +79,8 @@ export function feedItems(p: Product, opts: { siteUrl: string; brand: string }):
 
 /** The whole feed file. */
 export function feedXml(products: Product[], opts: { siteUrl: string; brand: string }): string {
-  const items = products.flatMap((p) => feedItems(p, opts)).join("\n");
+  // Google refuses an item with no price, so a Coming soon piece joins the feed when it has one.
+  const items = products.filter((p) => p.price_paise > 0).flatMap((p) => feedItems(p, opts)).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${esc(opts.brand)}</title><link>${esc(trimSlash(opts.siteUrl))}/</link><description>${esc(opts.brand)} products</description>
 ${items}

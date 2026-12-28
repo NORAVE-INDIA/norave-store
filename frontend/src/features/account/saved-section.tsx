@@ -7,7 +7,7 @@ import { Ornament } from "@/components/shared/ornament";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SavedPiece } from "@/lib/api/account";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 import { QuickAdd } from "@/v2/kit/quick-add";
 
@@ -75,7 +75,7 @@ const SavedRow = memo(function SavedRow({ piece }: { piece: SavedPiece }) {
         </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span className="name font-luxe text-lg leading-snug break-words text-ink">{piece.name}</span>
-          <span className="text-sm text-foreground">{formatPrice(piece.price_paise)}</span>
+          <span className="text-sm text-foreground">{piecePrice(piece.price_paise)}</span>
           {line ? <span className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{line}</span> : null}
         </span>
       </Link>
