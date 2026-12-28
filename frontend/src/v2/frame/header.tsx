@@ -22,11 +22,10 @@ import { SideWordmark } from "./side-wordmark";
  * on the shop and collection pages (v2/collections/rings.tsx).
  */
 export function V2Header({ site, signInOn = false }: { site: Site; signInOn?: boolean }) {
-  const looks = looksOf(site.season);
   return (
     <HeaderBar className="women:supports-[backdrop-filter]:bg-(--frame)">
       <ReadingLine />
-      {looks.length > 0 ? <SeasonRibbon words={Object.fromEntries(looks.map((look) => [look, site.season.words[look].ribbon]))} beside={site.women.state !== "off"} /> : null}
+      {looksOf(site.season).length > 0 ? <SeasonRibbon season={site.season} beside={site.women.state !== "off"} /> : null}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-(--gutter) pt-3.5 pb-2 md:pt-5 md:pb-3">
         <div className="flex items-center">
           <div className="md:hidden">

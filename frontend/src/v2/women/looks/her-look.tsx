@@ -10,6 +10,7 @@ import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { HER_ARROW, HER_ZOOM } from "../kit";
+import { LookPearls } from "./look-pearls";
 import { closeOnLeft, isWide, pinOnPhone } from "./pins";
 
 type Level = "h2" | "h3";
@@ -17,31 +18,11 @@ type Props = { look: Look; level?: Level; /** The words on the left and the phot
 type Shot = Look["shots"][number];
 
 const pieceHref = (p: LookPiece) => `/products/${p.slug}`;
-const place = (n: number) => `${(n * 100).toFixed(2)}%`;
 
-/**
- * A pearl on each piece worn, leading to it. The rows beside the photo name the same pieces with their prices, so the
- * pearls are left out of the reading and Tab order. A pearl and its row light up together (`data-look` in women.css).
- */
+/** A pearl on each piece worn, where Mission Control put it. */
 function Pins({ look }: { look: Look }) {
   const wide = isWide(look);
-  return look.pieces.map((p, i) => {
-    const phone = wide ? pinOnPhone(p.x, look.image, look.focus) : p.x;
-    return (
-      <Link
-        key={p.slug}
-        href={pieceHref(p)}
-        tabIndex={-1}
-        aria-hidden
-        data-piece={i}
-        // Where Mission Control put the pin, on the whole photo and on the slice a phone shows.
-        style={{ "--x": place(p.x), "--y": place(p.y), "--phone": place(phone ?? 0) } as React.CSSProperties}
-        className={cn("absolute top-(--y) left-(--phone) z-10 grid size-11 -translate-1/2 place-items-center rounded-full outline-none md:left-(--x)", phone === null && "max-md:hidden")}
-      >
-        <span className="pearl size-4.5 rounded-full" />
-      </Link>
-    );
-  });
+  return <LookPearls pearls={look.pieces.map((piece) => ({ piece, x: piece.x, y: piece.y, phone: wide ? pinOnPhone(piece.x, look.image, look.focus) : piece.x }))} />;
 }
 
 function PieceRows({ pieces }: { pieces: LookPiece[] }) {
@@ -156,15 +137,16 @@ function WideLook({ look, level = "h2", priority }: Props) {
         <div style={shape} className="drop-shadow-(--her-shadow)">
           <ProductImage
             image={{ ...look.image, alt: look.image.alt || look.title }}
-            sizes="(min-width: 768px) 92vw, 180vw"
+            // A phone shows a 6:5 slice of a photo about half as wide again.
+            sizes="(min-width: 768px) 92vw, 140vw"
             priority={priority}
-            className="aspect-[4/5] w-full object-cover object-(--focus) [clip-path:url(#her-curve-tall)] md:aspect-(--shape) md:[clip-path:url(#her-curve-wide)]"
+            className="aspect-[6/5] w-full object-cover object-(--focus) [clip-path:url(#her-curve)] md:aspect-(--shape) md:[clip-path:url(#her-curve-wide)]"
           />
         </div>
         <Pins look={look} />
       </div>
       {close ? (
-        <div className={cn(LAID, closeOnLeft(look.pieces) ? "mr-auto" : "ml-auto", "md:col-span-5 md:col-start-1 md:row-start-2 md:mt-0 md:w-full")}>
+        <div className={cn(LAID, closeOnLeft(look.pieces) ? "mr-auto" : "ml-auto", "max-md:-mt-16 md:col-span-5 md:col-start-1 md:row-start-2 md:mt-0 md:w-full")}>
           <div className="max-md:bg-(--plate-solid) max-md:p-1.5 max-md:[clip-path:url(#her-curve)] md:h-full">
             <Close shot={close} sizes="(min-width: 768px) 38vw, 46vw" className="aspect-[3/4] [clip-path:url(#her-curve)] md:h-full" />
           </div>

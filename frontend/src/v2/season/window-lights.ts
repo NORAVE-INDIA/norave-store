@@ -40,9 +40,11 @@ export const LEAF = {
 /** What one spray of fir is painted with: dark where it leaves the branch, light at the tips, a touch of frost on the very ends. */
 export type Needle = { root: string; mid: string; tip: string; frost: string; stem: string };
 
+type GarlandPaint = { sleeve: string; needle: Needle; tints: readonly string[]; /** the glass balls, one after another */ glass: readonly string[]; brass: string; warm: string; gilt: number };
+
 /**
  * The garland on the trending rail (W4, made again in W5): the dark sleeve that hides the rod under it, the fir at
- * Christmas and the same sprays gilded for the New Year, the small differences between one spray and the next, the two
+ * Christmas and the same sprays gilded for the New Year, the small differences between one spray and the next, the
  * colours of glass set in it, the brass of the star, and the light its lamps throw on what is next to them. Its lamps
  * are the window's own.
  */
@@ -65,7 +67,29 @@ export const GARLAND = {
     warm: "#ffe2b8",
     gilt: 0.75,
   },
-} as const satisfies Record<SeasonLook, { sleeve: string; needle: Needle; tints: readonly string[]; glass: readonly [string, string]; brass: string; warm: string; gilt: number }>;
+} as const satisfies Record<SeasonLook, GarlandPaint>;
+
+/** Hers: the same fir under frost, with blush and turquoise glass and pearls in it; champagne for the New Year. */
+export const HER_GARLAND = {
+  christmas: {
+    sleeve: "#7d9390",
+    needle: { root: "#5d807e", mid: "#a5c3bf", tip: "#e4efec", frost: "#ffffff", stem: "#8f7f7c" },
+    tints: ["#ffffff", "#ffe6ed", "#e2f6fa", "#fff6ee"],
+    glass: ["#d9668c", "#fff1ec", "#1597ab"],
+    brass: "#e6c795",
+    warm: "#ffc796",
+    gilt: 0,
+  },
+  new_year: {
+    sleeve: "#a08674",
+    needle: { root: "#a2826e", mid: "#dcc4b2", tip: "#f8ebe0", frost: "#ffffff", stem: "#9c8474" },
+    tints: ["#ffffff", "#ffeae6", "#fff4e4", "#eaf6fa"],
+    glass: ["#f0c3c4", "#fff1ec", "#a9dbe2"],
+    brass: "#e8cda0",
+    warm: "#ffe0c8",
+    gilt: 0.3,
+  },
+} as const satisfies Record<SeasonLook, GarlandPaint>;
 
 const COOL = ["#cfe4ff", "#a9c8ff"];
 

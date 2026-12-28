@@ -2,6 +2,12 @@
  * Theme choice shared by the theme script (runs before paint) and the switch.
  * The saved value is "light", "dark" or "system" (follow the device).
  */
+/**
+ * shortcut: the theme switch is put away for now (owner, 28 Dec 2026), so the store follows the phone or computer and a
+ * theme picked before is not read. True brings back the switch, the picked themes and the season's evening theme.
+ */
+export const THEME_SWITCH = false as boolean;
+
 export const THEME_COOKIE = "norave-theme";
 export const THEME_CHANGE_EVENT = "norave:theme";
 
@@ -33,9 +39,11 @@ export const readThemeCookie = (cookie: string): ThemePreference => savedTheme(c
 
 /**
  * The inline script placed in <head>. It must stay tiny, dependency free and
- * in sync with the functions above (covered by theme.test.ts).
+ * in sync with the functions above (covered by theme.test.ts). `picks` reads the theme a shopper picked.
  */
-export const themeScript = `(function(){try{var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),p="system",c=document.cookie.split(";");for(var i=0;i<c.length;i++){var kv=c[i].trim().split("=");if(kv[0]==="${THEME_COOKIE}"&&(kv[1]==="light"||kv[1]==="dark"||kv[1]==="system"))p=kv[1]}var a=function(){var t=p==="system"?(m.matches?"dark":"light"):p;d.setAttribute("data-theme",t);d.setAttribute("data-theme-pref",p)};a();m.addEventListener("change",function(){p=d.getAttribute("data-theme-pref")||p;if(p==="system")a()})}catch(e){}})();`;
+export const themeScriptFor = (picks: boolean) =>
+  `(function(){try{var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),p="system",c=${picks ? 'document.cookie.split(";")' : "[]"};for(var i=0;i<c.length;i++){var kv=c[i].trim().split("=");if(kv[0]==="${THEME_COOKIE}"&&(kv[1]==="light"||kv[1]==="dark"||kv[1]==="system"))p=kv[1]}var a=function(){var t=p==="system"?(m.matches?"dark":"light"):p;d.setAttribute("data-theme",t);d.setAttribute("data-theme-pref",p)};a();m.addEventListener("change",function(){p=d.getAttribute("data-theme-pref")||p;if(p==="system")a()})}catch(e){}})();`;
+export const themeScript = themeScriptFor(THEME_SWITCH);
 
 /** On <html> while the season's evening theme is on for a shopper who never picked one. */
 export const EVENING = "data-evening";

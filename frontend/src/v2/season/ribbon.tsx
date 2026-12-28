@@ -4,8 +4,10 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion, useScro
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-import type { SeasonLook } from "@/lib/season";
+import { type Season, seasonFor } from "@/lib/season";
 import { useGlow } from "@/lib/season-look";
+import type { Side } from "@/lib/side/side";
+import { useSide } from "@/lib/side/side-store";
 import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
@@ -39,23 +41,28 @@ const GLINTS = [
   { from: "left-0.5 top-4", fall: 36, drift: 2, lasts: 3.4, wait: 4.1 },
 ];
 
+/** The bow each side's ribbon is tied in, cut from its own photograph. */
+const BOW: Record<Side, string> = { men: "/brand/season/bow.webp", women: "/brand/women/bow-blush.webp" };
+
 /**
  * The season's ribbon on every page (W4, owner 26 Dec 2026): red satin laid across the header's top left corner and
  * tied in the bow of the house's films. Its words change, light runs along it, gold comes off the bow, and the bow
  * swings when the page is scrolled. It lies under the header's buttons and words, so it is never in the way. Quiet, or a
- * shopper who asked for less movement, keeps the ribbon and its changing words and nothing else moves. `beside`: Men and
+ * shopper who asked for less movement, keeps the ribbon and its changing words and nothing else moves. Hers is satin in
+ * her two colours, edged with pearls, with her own words and bow; crossing over changes one for the other. `beside`: Men and
  * Women stand on its lower end, so on a computer its words and bow sit further up.
  */
-export function SeasonRibbon({ words, beside = false }: { words: Partial<Record<SeasonLook, string>>; beside?: boolean }) {
+export function SeasonRibbon({ season, beside = false }: { season: Season; beside?: boolean }) {
   const glow = useGlow("header");
+  const side = useSide();
   return (
     <LazyMotion features={domAnimation}>
-      <AnimatePresence>{glow ? <Ribbon key="ribbon" lines={words[glow.look] ?? ""} quiet={glow.quiet} beside={beside} /> : null}</AnimatePresence>
+      <AnimatePresence>{glow ? <Ribbon key={side} bow={BOW[side]} lines={seasonFor(season, side).words[glow.look].ribbon} quiet={glow.quiet} beside={beside} /> : null}</AnimatePresence>
     </LazyMotion>
   );
 }
 
-function Ribbon({ lines, quiet, beside }: { lines: string; quiet: boolean; beside: boolean }) {
+function Ribbon({ lines, bow, quiet, beside }: { lines: string; bow: string; quiet: boolean; beside: boolean }) {
   const wide = useWide();
   const still = (useReducedMotion() ?? false) || quiet;
   const says = ribbonWords(lines, wide ? (beside ? FITS.beside : FITS.computer) : FITS.phone);
@@ -116,7 +123,7 @@ function Ribbon({ lines, quiet, beside }: { lines: string; quiet: boolean; besid
             initial={{ opacity: 0, scale: still ? 1 : 0.9 }}
             animate={{ opacity: 1, scale: 1, transition: { duration: 0.45, ease: ease.out, delay: 0.45 } }}
           >
-            <Image src="/brand/season/bow.webp" alt="" width={325} height={312} unoptimized className="absolute top-0 left-0 w-7 max-w-none -translate-x-[50.6%] -translate-y-[38%] drop-shadow-[0_2px_3px_rgb(0_0_0/0.35)] md:w-15" />
+            <Image src={bow} alt="" width={325} height={312} unoptimized className="absolute top-0 left-0 w-7 max-w-none -translate-x-[50.6%] -translate-y-[38%] drop-shadow-[0_2px_3px_rgb(0_0_0/0.35)] md:w-15" />
             {still
               ? null
               : GLINTS.map((g) => (

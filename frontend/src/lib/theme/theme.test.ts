@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setDeviceDark } from "@/test/setup";
 
-import { EVENING, THEME_COOKIE, eveningScript, readThemeCookie, resolveTheme, themeScript } from "./theme";
+import { EVENING, THEME_COOKIE, eveningScript, readThemeCookie, resolveTheme, THEME_SWITCH, themeScript, themeScriptFor } from "./theme";
 import { getThemePreference, setEvening, setThemePreference } from "./theme-store";
 
+/** The script as it is put in <head>, where shoppers may pick a theme. */
 function runScript() {
-  // The real script, exactly as it is put in <head>.
-  new Function(themeScript)();
+  new Function(themeScriptFor(true))();
 }
 
 function clearCookie() {
@@ -34,6 +34,14 @@ describe("theme", () => {
     expect(readThemeCookie(`a=1; ${THEME_COOKIE}=dark`)).toBe("dark");
     expect(readThemeCookie(`${THEME_COOKIE}=purple`)).toBe("system");
     expect(readThemeCookie("")).toBe("system");
+  });
+
+  it("follows the device whatever was picked before, while the theme switch is put away (owner, 28 Dec 2026)", () => {
+    expect(THEME_SWITCH).toBe(false);
+    document.cookie = `${THEME_COOKIE}=light; Path=/`;
+    setDeviceDark(true);
+    new Function(themeScript)();
+    expect(document.documentElement.dataset).toMatchObject({ theme: "dark", themePref: "system" });
   });
 
   it("script follows the device when nothing is saved", () => {

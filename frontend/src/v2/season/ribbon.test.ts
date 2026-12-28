@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHRISTMAS_WORDS, NEW_YEAR_WORDS } from "@/lib/season-words";
+import { HER_WORDS, HIS_WORDS } from "@/lib/season-words";
 
 import { ribbonWords } from "./ribbon";
 
@@ -20,7 +20,7 @@ describe("the ribbon's words (W4)", () => {
   });
 
   it("fits the house's own greetings whole on a phone", () => {
-    for (const words of [CHRISTMAS_WORDS, NEW_YEAR_WORDS]) {
+    for (const words of [...Object.values(HIS_WORDS), ...Object.values(HER_WORDS)]) {
       expect(ribbonWords(words.ribbon, 15)).toEqual(words.ribbon.split(" / "));
     }
   });

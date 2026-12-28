@@ -4,7 +4,7 @@ import { loadCutout, loadProduct, loadProducts } from "@/lib/api/products-load";
 import type { Section } from "@/lib/api/sections";
 import type { Site } from "@/lib/api/site";
 import { lineWords, plainLine } from "@/lib/markdown";
-import { looksOf, type Season } from "@/lib/season";
+import { looksOf, type Season, seasonFor } from "@/lib/season";
 import { shownFeatured } from "@/lib/sections/needs";
 import { hisSide, type Side } from "@/lib/side/side";
 import { V2_DRAW } from "@/v2/sections/draw";
@@ -46,11 +46,12 @@ async function ledgePiece(slug: string): Promise<LedgePiece | null> {
   return cutout && { ...cutout, slug };
 }
 
-/** The page of the piece the New Year's button opens (W5): only with the midnight switch on and the piece on the store. */
-async function firstPiece(season: Season): Promise<string | null> {
+/** The page of the piece the New Year's button opens (W5): only with the midnight switch on, the piece on the store, and not a men's piece on her side. */
+async function firstPiece(season: Season, side: Side): Promise<string | null> {
   const { on, product } = season.midnight;
   if (!on || !product || !looksOf(season).includes("new_year")) return null;
-  return (await loadProduct(product)).state === "ready" ? `/products/${product}` : null;
+  const found = await loadProduct(product);
+  return found.state === "ready" && !(side === "women" && found.product.made_for === "men") ? `/products/${product}` : null;
 }
 
 /**
@@ -59,17 +60,17 @@ async function firstPiece(season: Season): Promise<string | null> {
  * on the page's own colour, the hat free on the words' right; the promise row is not on the home page (owner, 8 Dec 2026). The hat opening's arrow
  * glides down to the rail. Drawn by the home page and by
  * the draft preview when the draft's design switch shows the new store. `page` as SectionList takes it (empty in a preview).
- * Her front page (`side` women) has the same opening with her own sections after it; the season's look stays on his.
+ * Her front page (`side` women) has the same opening with her own sections after it, and in season her own words and pearls.
  */
 export async function V2Home({ site, sections, page, side = "men" }: { site: Site; sections: Section[]; page: string; side?: Side }) {
   const hers = side === "women";
-  const season: Season = hers ? { ...site.season, look: "off" } : site.season;
+  const season = seasonFor(site.season, side);
   const { reel, size } = openingOf(sections);
   const ordered = railAfterOpening(sections, size);
   const pieces = reel ? await storyPieces(reel) : [];
   const list = { sections: ordered, page, notify: site.notify, draw: hers ? HER_DRAW : V2_DRAW, side: hers ? side : hisSide(site.women.state) };
   const hero = !reel && size === 1 && ordered[0].type === "hero" ? ordered[0] : null;
-  const [piece, first] = await Promise.all([hero && hasWindow(hero, season) ? ledgePiece(season.ledge) : null, reel?.hero || hero ? firstPiece(season) : null]);
+  const [piece, first] = await Promise.all([hero && hasWindow(hero, season) ? ledgePiece(season.ledge) : null, reel?.hero || hero ? firstPiece(season, side) : null]);
 
   return (
     <>
@@ -84,7 +85,7 @@ export async function V2Home({ site, sections, page, side = "men" }: { site: Sit
           />
         </div>
       ) : hero ? (
-        <AuroraOpening section={hero} season={season} piece={piece} first={first} />
+        <AuroraOpening section={hero} season={season} side={side} piece={piece} first={first} />
       ) : (
         <SectionList {...list} to={size} />
       )}

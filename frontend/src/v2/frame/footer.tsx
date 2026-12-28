@@ -6,13 +6,12 @@ import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { AppButton } from "@/features/app-card/app-button";
 import type { Site } from "@/lib/api/site";
 import { linkEmails } from "@/lib/markdown";
-import { looksOf } from "@/lib/season";
-import { HERS, SIDE_NAME } from "@/lib/side/side";
+import { looksOf, seasonFor } from "@/lib/season";
+import { HERS, type Side, SIDE_NAME } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { CHIP, LABEL } from "../look";
 import { FootLight } from "../season/foot-light";
-import { ColoursChip } from "./colours-chip";
 
 const FOOT_LINK = "inline-flex min-h-11 items-center text-sm text-foreground underline-offset-4 hover:underline sm:min-h-9";
 
@@ -22,16 +21,16 @@ const FOOT_LINK = "inline-flex min-h-11 items-center text-sm text-foreground und
  */
 export function V2Footer({ site }: { site: Site }) {
   const { footer, season } = site;
-  const moves = site.women.state !== "off" && site.women.wall === "moving";
-  const closing = looksOf(season).map((look) => [look, <MarkdownLine key={look} text={season.words[look].closing} />]);
+  const looks = looksOf(season);
+  const closing = (side: Side) => Object.fromEntries(looks.map((look) => [look, <MarkdownLine key={look} text={seasonFor(season, side).words[look].closing} />]));
   return (
     <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20 [body:has([data-loading-screen])_&]:hidden">
-      {closing.length > 0 ? <FootLight season={season} words={Object.fromEntries(closing)} /> : null}
+      {looks.length > 0 ? <FootLight season={season} words={{ men: closing("men"), women: closing("women") }} /> : null}
       <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
         <div className="flex flex-col items-start gap-6">
           {/* The note carries the email and the copyright, so it reads as a quiet line, not a headline (owner, 8 Dec 2026). */}
           <Markdown text={linkEmails(footer.note).replace(/© /g, "© ")} className="max-w-[40ch] text-sm leading-relaxed text-pretty text-muted-foreground" />
-          {footer.social.length > 0 || moves ? (
+          {footer.social.length > 0 ? (
             <ul className="flex list-none flex-wrap gap-2">
               {footer.social.map((s) => (
                 <li key={s.href}>
@@ -48,11 +47,6 @@ export function V2Footer({ site }: { site: Site }) {
                   </a>
                 </li>
               ))}
-              {moves ? (
-                <li className="contents">
-                  <ColoursChip />
-                </li>
-              ) : null}
             </ul>
           ) : null}
           {site.app.on ? (

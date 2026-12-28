@@ -5,6 +5,7 @@
  */
 
 import type { SeasonWords } from "./season-words";
+import type { Side } from "./side/side";
 
 export type SeasonLook = "christmas" | "new_year";
 /** When one look runs by its dates: from the first moment to the moment it is over. */
@@ -26,9 +27,19 @@ export type Season = {
   /** Midnight on the last night of the year (W5): whether the window turns, and the piece the New Year's button opens (a product's address, or empty). */
   midnight: { on: boolean; product: string };
   words: Record<SeasonLook, SeasonWords>;
+  /** Kept off the women's side. An older Mission Control never sends it, and her lights stay on. */
+  men_only: boolean;
+  /** The women's side's own words. */
+  hers: Record<SeasonLook, SeasonWords>;
   /** The server's time when the site was read. A kept page may carry an old one, so SeasonMark checks near a change. */
   at: number;
 };
+
+/**
+ * The season as one side of the store shows it. Hers has its own words and its own lights (v2/women/season), has no
+ * ledge for a piece to stand on, and stays the everyday store while Mission Control keeps the season off her side.
+ */
+export const seasonFor = (s: Season, side: Side): Season => (side === "men" ? s : { ...s, look: s.men_only ? "off" : s.look, words: s.hers, ledge: "" });
 
 /** Every look this season can show: the one on by hand, or each one its dates bring. */
 export const looksOf = (s: Season): SeasonLook[] => (s.look === "dates" ? s.runs.map((r) => r.look) : s.look === "off" ? [] : [s.look]);

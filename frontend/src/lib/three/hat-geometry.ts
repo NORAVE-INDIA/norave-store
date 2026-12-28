@@ -17,6 +17,12 @@ function smoothstep(a: number, b: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
+/** The outer edge of the brim's ribbon: a half round, from the underside over to the top. */
+const EDGE = Array.from({ length: 13 }, (_, i): [number, number] => {
+  const a = (i / 12 - 0.5) * Math.PI;
+  return [1.15 + 0.026 * Math.cos(a), -0.008 + 0.02 * Math.sin(a)];
+});
+
 /** Runs f over every vertex of a geometry, in place, then rebuilds the normals. */
 function sculpt(geometry: BufferGeometry, f: (v: { x: number; y: number; z: number }) => void): BufferGeometry {
   const welded = mergeVertices(geometry, 1e-4);
@@ -31,6 +37,14 @@ function sculpt(geometry: BufferGeometry, f: (v: { x: number; y: number; z: numb
   }
   pos.needsUpdate = true;
   welded.computeVertexNormals();
+  // The surface closes on itself down the middle of the front, where each of its two ends knows only its own side. The
+  // hat is the same left and right, so light there comes from neither, or the join shows as a line.
+  const normal = welded.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    if (Math.abs(pos.getX(i)) > 1e-6) continue;
+    const length = Math.hypot(normal.getY(i), normal.getZ(i)) || 1;
+    normal.setXYZ(i, 0, normal.getY(i) / length, normal.getZ(i) / length);
+  }
   geometry.dispose();
   return welded;
 }
@@ -39,7 +53,8 @@ function sculpt(geometry: BufferGeometry, f: (v: { x: number; y: number; z: numb
  * A surface of revolution from a profile. "smooth" runs a spline through the
  * control points (for the curved crown); otherwise the straight runs are kept
  * and simply cut finer (for the flat brim). Either way the profile is dense,
- * so curves and the sculpting below never show as steps.
+ * so curves and the sculpting below never show as steps. A profile runs from the underside out and up to the top:
+ * the other way round builds the shape inside out, and its edge splits into lines.
  */
 function lathe(points: [number, number][], smooth: boolean, segments = 288) {
   const control = points.map(([r, y]) => new Vector2(r, y));
@@ -64,7 +79,8 @@ function lathe(points: [number, number][], smooth: boolean, segments = 288) {
 export function buildHat(): HatGeometry {
   const crown = sculpt(
     lathe(
-      [[0.64, 0], [0.63, 0.18], [0.61, 0.38], [0.59, 0.56], [0.57, 0.7], [0.545, 0.8], [0.5, 0.88], [0.42, 0.94], [0.3, 0.975], [0.16, 0.99], [0, 0.995]],
+      // It starts a little inside the brim, or a line of the page shows between the two.
+      [[0.64, -0.012], [0.63, 0.18], [0.61, 0.38], [0.59, 0.56], [0.57, 0.7], [0.545, 0.8], [0.5, 0.88], [0.42, 0.94], [0.3, 0.975], [0.16, 0.99], [0, 0.995]],
       true,
     ),
     (v) => {
@@ -89,13 +105,13 @@ export function buildHat(): HatGeometry {
   };
 
   const brim = sculpt(
-    lathe([[0.62, 0], [1.15, 0], [1.164, -0.008], [1.15, -0.016], [0.62, -0.016]], false),
+    lathe([[0.62, -0.016], [1.15, -0.016], [1.164, -0.008], [1.15, 0], [0.62, 0]], false),
     curl,
   );
 
-  // A ribbon bound around the edge of the brim.
+  // A ribbon bound around the edge of the brim, both its edges sewn down onto the felt, so nothing shows between them.
   const binding = sculpt(
-    lathe([[1.118, 0.012], [1.15, 0.012], [1.172, 0.004], [1.176, -0.008], [1.172, -0.02], [1.15, -0.028], [1.118, -0.028]], false),
+    lathe([[1.118, -0.012], [1.118, -0.028], ...EDGE, [1.118, 0.012], [1.118, -0.004]], false),
     curl,
   );
 
