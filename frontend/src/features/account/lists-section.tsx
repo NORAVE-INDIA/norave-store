@@ -42,7 +42,7 @@ export function ListsSection({ lists: start }: { lists: ListLine[] | null }) {
   return (
     <div className="flex flex-col gap-4">
       {lists.length === 0 ? (
-        <p className="text-sm text-pretty text-muted-foreground">You are not on any lists. Tap Notify me on a piece and we will tell you when it opens.</p>
+        <p className="text-sm text-pretty text-muted-foreground">You are not on any lists. Tap Notify me on a piece, or a size that is sold out, and we will tell you when it is here.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border border-y border-border">
           {lists.map((l) => (

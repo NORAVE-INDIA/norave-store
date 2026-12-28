@@ -15,7 +15,8 @@ function without<T extends object>(obj: T, ...keys: string[]): Record<string, un
 
 describe("look schemas", () => {
   it("accepts a look from the API", () => {
-    expect(lookSchema.parse(look)).toEqual(look);
+    // An answer from before looks had sides is a men's cut-out with no line and no closer photos.
+    expect(lookSchema.parse(look)).toEqual({ ...look, side: "men", kind: "cut_out", line: "", focus: "50% 50%", shots: [] });
   });
   it.each([
     ["no photo", { ...look, image: undefined }],

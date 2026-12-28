@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { ProductImage } from "@/components/shared/product-image";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { NotifyBlock } from "@/features/notify/notify-block";
+import { NotifyBlock, sizeWait } from "@/features/notify/notify-block";
 import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +58,7 @@ export function QuickSheet({ quick, open, onOpenChange, onLeave, finalFocus }: S
           </div>
         </div>
         <div className="px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <QuickPurchase product={product} notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />} />
+          <QuickPurchase product={product} notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />} sizeWait={sizeWait(notify)} />
         </div>
       </SheetContent>
     </Sheet>

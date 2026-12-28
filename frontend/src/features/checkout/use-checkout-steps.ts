@@ -23,15 +23,24 @@ export function markSignInFromCheckout() {
   }
 }
 
-/** Whether this checkout follows a sign in from checkout, read once: the mark is removed as it is read. */
-function cameFromSignIn(): boolean {
+/** Whether this tab was asked to sign in on its way to checkout a while ago and has not reached checkout yet. */
+export function headingToCheckout(): boolean {
   try {
-    const at = Number(sessionStorage.getItem(FROM_SIGN_IN));
-    sessionStorage.removeItem(FROM_SIGN_IN);
-    return at > 0 && Date.now() - at < FROM_SIGN_IN_MS;
+    return Date.now() - Number(sessionStorage.getItem(FROM_SIGN_IN)) < FROM_SIGN_IN_MS;
   } catch {
     return false;
   }
+}
+
+/** Whether this checkout follows a sign in from checkout, read once: the mark is removed as it is read. */
+function cameFromSignIn(): boolean {
+  const came = headingToCheckout();
+  try {
+    sessionStorage.removeItem(FROM_SIGN_IN);
+  } catch {
+    // Storage refused: there was no mark either.
+  }
+  return came;
 }
 
 /**

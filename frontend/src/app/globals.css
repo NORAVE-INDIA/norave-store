@@ -4,6 +4,8 @@
 @import "../styles/tokens.css";
 /* The Christmas and New Year light, asleep until a look runs. */
 @import "../styles/season.css";
+/* The women's side: her colours, asleep on the men's. */
+@import "../styles/women.css";
 
 /* "dark:" utilities follow the NORAVE theme attribute, not a class. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -11,6 +13,9 @@
 /* "v2:" utilities apply only while the new store's frame is on the page (Phase 19c), so a shared part such as the
    bag or a button wears design 5's look there, and today's look everywhere else. */
 @custom-variant v2 (&:where(:root:has([data-store="v2"]) *));
+
+/* "women:" utilities apply only while the page stands on the women's side (lib/side). */
+@custom-variant women (&:where(:root[data-side="women"] *));
 
 /* Map the tokens to Tailwind and to the names shadcn components expect. */
 @theme inline {

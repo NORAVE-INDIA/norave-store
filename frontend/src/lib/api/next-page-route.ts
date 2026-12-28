@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { isSide, type Side } from "@/lib/side/side";
+
 import { ApiError } from "./client";
 import { PAGE_SIZE, paramsOf, queryString, readQuery } from "./collection-query";
 import type { CollectionPage } from "./collections";
@@ -8,13 +10,14 @@ const NO_STORE = { "cache-control": "no-store" };
 
 /**
  * The next cards of a page of pieces (a collection or the shop), for the browser as the shopper scrolls, with the
- * same picks as the page address. `load` answers null when the page is not on the store.
+ * same picks and the same side as the page address. `load` answers null when the page is not on the store.
  */
-export async function nextPageResponse(request: NextRequest, load: (query: string) => Promise<CollectionPage | null>): Promise<NextResponse> {
+export async function nextPageResponse(request: NextRequest, load: (query: string, side: Side | undefined) => Promise<CollectionPage | null>): Promise<NextResponse> {
   const search = request.nextUrl.searchParams;
   const query = queryString(readQuery(paramsOf(search)), { cursor: search.get("cursor") ?? "", limit: PAGE_SIZE });
   try {
-    const page = await load(query);
+    const said = search.get("for");
+    const page = await load(query, isSide(said) ? said : undefined);
     if (!page) {
       return NextResponse.json({ error: { code: "NOT_FOUND", message: "These pieces are not on the store." } }, { status: 404, headers: NO_STORE });
     }

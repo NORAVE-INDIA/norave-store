@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
+import { askSide, type Side } from "@/lib/side/side";
+
 import { apiGet } from "./client";
 import { cardSchema, imageSchema } from "./products";
 
@@ -39,13 +41,13 @@ export type Trending = z.infer<typeof trendingSchema>;
 /**
  * The trending rail for the home page, cached for 30 seconds like the API and
  * tagged so a star in Mission Control clears it. A failure is never kept and
- * the home page simply shows no rail.
+ * the home page simply shows no rail. Her side has a rail of its own; without a side it is his.
  */
-export async function loadTrending(): Promise<Trending | null> {
+export async function loadTrending(side?: Side): Promise<Trending | null> {
   "use cache";
   cacheTag("trending", "products");
   try {
-    const rail = await apiGet("/v1/trending", trendingSchema);
+    const rail = await apiGet(askSide("/v1/trending", side), trendingSchema);
     cacheLife({ stale: 30, revalidate: 30, expire: 600 });
     return rail;
   } catch {

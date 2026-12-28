@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -410,6 +411,46 @@ func TestDBCheckoutWithTheSimulator(t *testing.T) {
 	}
 	if _, err := book.OpenTicket(ctx, tok, w.OrderNumber, TicketRequest{Topic: "other", Body: "Too many"}); !errors.Is(err, ErrTooManyTickets) {
 		t.Fatalf("the sixth ticket of the day is refused: %v", err)
+	}
+
+	// Ask us a question (G4): anyone may ask with no order, the team's reply and close go to the asker by email, five a
+	// day is the limit for one email, and the account's own questions go with it.
+	asker := "test-asker-" + w.OrderNumber + "@example.invalid"
+	var told []string
+	book.NotifyQuestion = func(_ context.Context, id, kind string) { told = append(told, kind) }
+	if n, err := book.Ask(ctx, QuestionRequest{Name: "Robot", Email: asker, Body: "Buy", Honeypot: "x"}); err != nil || n != "" {
+		t.Fatalf("a robot is told nothing and nothing is kept: %q %v", n, err)
+	}
+	qNo, err := book.Ask(ctx, QuestionRequest{Name: " Test  Asker ", Email: strings.ToUpper(asker), Body: "Does the belt come in brown?"})
+	if err != nil || !strings.HasPrefix(qNo, "T-") {
+		t.Fatalf("ask: %q %v", qNo, err)
+	}
+	var qID string
+	if err := r.pool.QueryRow(ctx, `SELECT id::text FROM commerce.order_tickets WHERE number = $1 AND order_id IS NULL AND name = 'Test Asker'`, qNo).Scan(&qID); err != nil {
+		t.Fatal(err)
+	}
+	if err := book.TeamTicket(ctx, qID, "note", staffActor, "Ask the maker"); err != nil {
+		t.Fatalf("note on a question: %v", err)
+	}
+	if err := book.TeamTicket(ctx, qID, "reply", staffActor, "Yes, from February."); err != nil {
+		t.Fatalf("reply to a question: %v", err)
+	}
+	if row, err := (PGStore{Pool: r.pool}).q().QuestionForMail(ctx, uid(qID)); err != nil || row.Email != strings.ToLower(asker) || row.Reply != "Yes, from February." {
+		t.Fatalf("the reply's email %+v %v", row, err)
+	}
+	if err := book.TeamTicket(ctx, qID, "close", staffActor, "Told about brown."); err != nil {
+		t.Fatalf("close a question: %v", err)
+	}
+	if want := []string{MailQuestionOpened, MailQuestionReply, MailQuestionClosed}; !slices.Equal(told, want) {
+		t.Fatalf("emails %v, want %v", told, want)
+	}
+	for i := 1; i < QuestionsPerDay; i++ {
+		if _, err := book.Ask(ctx, QuestionRequest{Name: "Test", Email: asker, Body: "Again"}); err != nil {
+			t.Fatalf("question %d of the day: %v", i+1, err)
+		}
+	}
+	if _, err := book.Ask(ctx, QuestionRequest{Name: "Test", Email: asker, Body: "Too many"}); !errors.Is(err, ErrTooManyQuestions) {
+		t.Fatalf("the sixth question of the day is refused: %v", err)
 	}
 
 	// Cancel order asks to cancel (S10a1-2): nobody else may, a made up reason is refused, a double tap asks once,

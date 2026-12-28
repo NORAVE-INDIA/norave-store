@@ -33,6 +33,16 @@ func (q *Queries) AddTicketMessage(ctx context.Context, arg AddTicketMessagePara
 	return err
 }
 
+const lockAskerTickets = `-- name: LockAskerTickets :exec
+SELECT pg_advisory_xact_lock(hashtextextended('questions:' || lower($1::text), 0))
+`
+
+// One new question at a time per email, so the daily limit holds under quick taps.
+func (q *Queries) LockAskerTickets(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, lockAskerTickets, email)
+	return err
+}
+
 const lockShopperTickets = `-- name: LockShopperTickets :exec
 SELECT pg_advisory_xact_lock(hashtextextended('tickets:' || $1::uuid::text, 0))
 `
@@ -41,6 +51,30 @@ SELECT pg_advisory_xact_lock(hashtextextended('tickets:' || $1::uuid::text, 0))
 func (q *Queries) LockShopperTickets(ctx context.Context, customerID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, lockShopperTickets, customerID)
 	return err
+}
+
+const openQuestion = `-- name: OpenQuestion :one
+INSERT INTO commerce.order_tickets (topic, name, email)
+VALUES ('question', $1::text, $2::text::public.citext)
+RETURNING id, number
+`
+
+type OpenQuestionParams struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+type OpenQuestionRow struct {
+	ID     pgtype.UUID `json:"id"`
+	Number string      `json:"number"`
+}
+
+// A question from the contact page: a ticket with the asker's name and email and no order.
+func (q *Queries) OpenQuestion(ctx context.Context, arg OpenQuestionParams) (OpenQuestionRow, error) {
+	row := q.db.QueryRow(ctx, openQuestion, arg.Name, arg.Email)
+	var i OpenQuestionRow
+	err := row.Scan(&i.ID, &i.Number)
+	return i, err
 }
 
 const openTicket = `-- name: OpenTicket :one
@@ -174,6 +208,52 @@ func (q *Queries) OrderTickets(ctx context.Context, orderID pgtype.UUID) ([]Orde
 		return nil, err
 	}
 	return items, nil
+}
+
+const questionForMail = `-- name: QuestionForMail :one
+SELECT t.number, t.name, COALESCE(t.email::text, '')::text AS email, t.outcome,
+       COALESCE((SELECT m.body FROM commerce.ticket_messages m WHERE m.ticket_id = t.id AND m.author = 'team' ORDER BY m.id DESC LIMIT 1), '')::text AS reply
+FROM commerce.order_tickets t WHERE t.id = $1::uuid AND t.order_id IS NULL
+`
+
+type QuestionForMailRow struct {
+	Number  string `json:"number"`
+	Name    string `json:"name"`
+	Email   string `json:"email"`
+	Outcome string `json:"outcome"`
+	Reply   string `json:"reply"`
+}
+
+// A question for its email: the asker, the outcome and the team's latest reply.
+func (q *Queries) QuestionForMail(ctx context.Context, id pgtype.UUID) (QuestionForMailRow, error) {
+	row := q.db.QueryRow(ctx, questionForMail, id)
+	var i QuestionForMailRow
+	err := row.Scan(
+		&i.Number,
+		&i.Name,
+		&i.Email,
+		&i.Outcome,
+		&i.Reply,
+	)
+	return i, err
+}
+
+const questionsAskedSince = `-- name: QuestionsAskedSince :one
+SELECT count(*)::int FROM commerce.order_tickets
+WHERE order_id IS NULL AND email = $1::text::public.citext AND opened_at > $2::timestamptz
+`
+
+type QuestionsAskedSinceParams struct {
+	Email string             `json:"email"`
+	Since pgtype.Timestamptz `json:"since"`
+}
+
+// How many questions one email asked since a moment, for the daily limit.
+func (q *Queries) QuestionsAskedSince(ctx context.Context, arg QuestionsAskedSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, questionsAskedSince, arg.Email, arg.Since)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const setTicketState = `-- name: SetTicketState :exec

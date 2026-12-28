@@ -28,13 +28,19 @@ export function AccountTabs({ tabs }: { tabs: AccountTab[] }) {
   const value = tabFor(tabs, query);
   const pending = useRef("");
 
-  // A #part from another page: open its tab and drop the #, so a later refresh of the page never scrolls there again.
+  // A #part from another page or from another tab here (Saved's "message choices"): open its tab and drop the #, so a
+  // later refresh of the page never scrolls there again.
   useEffect(() => {
-    const part = window.location.hash.slice(1);
-    const tab = tabs.find((t) => t.parts.includes(part));
-    if (!tab) return;
-    pending.current = part;
-    window.history.replaceState(null, "", addressOf(tabs, tab.value));
+    const openPart = () => {
+      const part = window.location.hash.slice(1);
+      const tab = tabs.find((t) => t.parts.includes(part));
+      if (!tab) return;
+      pending.current = part;
+      window.history.replaceState(null, "", addressOf(tabs, tab.value));
+    };
+    openPart();
+    window.addEventListener("hashchange", openPart);
+    return () => window.removeEventListener("hashchange", openPart);
   }, [tabs]);
 
   // Then bring the part into view, once its tab is the one shown.

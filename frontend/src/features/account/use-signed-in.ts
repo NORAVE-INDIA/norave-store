@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { ACCOUNT_MARK, MARK } from "@/lib/api/account";
 
 /** This sign in's mark, or "" when signed out. */
-function readMark(): string {
+export function readMark(): string {
   for (const c of document.cookie.split(";")) {
     const [k, v = ""] = c.trim().split("=");
     if (k === ACCOUNT_MARK && MARK.test(v)) return v;

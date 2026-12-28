@@ -23,6 +23,16 @@ func writeMailOpen(b *strings.Builder, subject, preview, brand string) {
 	mailframe.Open(b, subject, preview, brand, "ESTD 2026")
 }
 
+// writeMailWords is an email's title and words, centred. The title is a div that reads as a heading, not an h1: some
+// web mail pages restyle every h1 in a message with their own font (a temporary mail site showed it in a typewriter
+// face), and an inline style cannot win against that.
+func writeMailWords(b *strings.Builder, w filledWords) {
+	if w.TitleHTML != "" {
+		b.WriteString(`<div class="nv-title" role="heading" aria-level="1" style="margin:0 0 18px;text-align:center;` + mailSerif + `font-size:32px;line-height:1.2;font-weight:400;` + mailInk + `">` + w.TitleHTML + `</div>`)
+	}
+	b.WriteString(`<div style="margin:0 auto 44px;max-width:440px;text-align:center;` + mailSans + `font-size:15px;line-height:1.75;` + mailGrey + `">` + w.BodyHTML + `</div>`)
+}
+
 // writeMailButton is the one action: the ink pill.
 func writeMailButton(b *strings.Builder, label, link string) {
 	mailframe.Button(b, label, link)

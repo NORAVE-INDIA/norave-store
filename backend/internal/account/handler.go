@@ -91,7 +91,7 @@ type updateBody struct {
 	OffersEmails *bool   `json:"offers_emails"`
 	ReviewEmails *bool   `json:"review_emails"`
 	// Where a batches, offers or review requests choice was made and the exact words shown beside it (Phase 6a).
-	Place string `json:"place" validate:"omitempty,oneof=account welcome"`
+	Place string `json:"place" validate:"omitempty,oneof=account welcome order"`
 	Words string `json:"words" validate:"max=1000"`
 }
 

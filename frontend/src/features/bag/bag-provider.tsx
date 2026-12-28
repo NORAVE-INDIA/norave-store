@@ -61,7 +61,8 @@ export function useBagUi(): BagUi {
   return ui;
 }
 
-function hasBag(): boolean {
+/** Whether this browser may hold a bag, from the readable mark beside the private bag cookie. */
+export function hasBag(): boolean {
   return typeof document !== "undefined" && document.cookie.split(";").some((c) => c.trim() === `${BAG_MARK}=1`);
 }
 
@@ -118,6 +119,11 @@ export function useBag(freshFor = 30_000) {
     // Not while a change is on its way: an older answer would draw over the change the shopper just made.
     refetchOnWindowFocus: () => client.isMutating({ mutationKey: BAG_CHANGE }) === 0,
   });
+}
+
+/** The bag could not be read, or waits for a lost connection to come back: never shown as empty, or as loading forever. */
+export function bagUnread(read: ReturnType<typeof useBag>): boolean {
+  return read.data === undefined && (read.isError || read.fetchStatus === "paused");
 }
 
 /**

@@ -7,10 +7,10 @@ WHERE code = sqlc.arg(code)::text;
 
 -- name: CodeTargets :many
 -- With each product's own saving on a code with one on each ('' and 0 on every other code).
-SELECT product_id::text AS product_id, COALESCE(variant_id::text, '')::text AS variant_id,
+SELECT code_id::text AS code_id, product_id::text AS product_id, COALESCE(variant_id::text, '')::text AS variant_id,
        COALESCE(kind, '')::text AS kind, COALESCE(value, 0)::bigint AS value
 FROM catalog_public.discount_code_targets_v1
-WHERE code_id = sqlc.arg(code_id)::uuid;
+WHERE code_id = ANY(sqlc.arg(code_ids)::uuid[]);
 
 -- name: LockCode :exec
 -- One Pay or payment at a time per code, for the rest of the transaction, so the last use is never taken twice.
@@ -84,5 +84,26 @@ WHERE c.for_customer_id = sqlc.arg(customer_id)::uuid AND (c.ends_at IS NULL OR 
   AND u.mine < c.max_per_person AND (c.max_uses IS NULL OR u.total < c.max_uses)
   AND NOT (c.first_order_only AND EXISTS (SELECT 1 FROM commerce.orders o
            WHERE o.customer_id = sqlc.arg(customer_id)::uuid AND o.status NOT IN ('pending_payment', 'cancelled')))
+ORDER BY c.ends_at NULLS LAST, c.code
+LIMIT 20;
+
+-- name: CodesOffered :many
+-- Codes the bag shows by itself (owner, 27 Dec 2026): the ones Mission Control shows to everyone, and the ones it keeps
+-- for this shopper, running now and still theirs to use, counted as CodeUses and OrderedBefore count them. A guest
+-- (no customer_id) sees the first order ones too; signing in takes them away from someone who has ordered.
+SELECT c.id::text AS id, c.code, c.kind, c.value, c.applies_to, c.min_order_paise, c.max_uses, c.max_per_person, c.starts_at, c.ends_at,
+       c.first_order_only, c.for_customer_id
+FROM catalog_public.discount_codes_v1 c
+CROSS JOIN LATERAL (
+  SELECT count(*) FILTER (WHERE o.status IN ('paid', 'packed', 'shipped', 'delivered')
+                             OR (o.status = 'pending_payment' AND o.hold_expires_at > now()
+                                 AND o.customer_id IS DISTINCT FROM sqlc.narg(customer_id)::uuid))::int AS total,
+         count(*) FILTER (WHERE o.customer_id = sqlc.narg(customer_id)::uuid AND o.status IN ('paid', 'packed', 'shipped', 'delivered'))::int AS mine
+  FROM commerce.orders o WHERE o.code_id = c.id) u
+WHERE (c.offered OR c.for_customer_id = sqlc.narg(customer_id)::uuid)
+  AND (c.starts_at IS NULL OR c.starts_at <= now()) AND (c.ends_at IS NULL OR c.ends_at > now())
+  AND (c.max_uses IS NULL OR u.total < c.max_uses) AND u.mine < c.max_per_person
+  AND NOT (c.first_order_only AND EXISTS (SELECT 1 FROM commerce.orders o
+           WHERE o.customer_id = sqlc.narg(customer_id)::uuid AND o.status NOT IN ('pending_payment', 'cancelled')))
 ORDER BY c.ends_at NULLS LAST, c.code
 LIMIT 20;

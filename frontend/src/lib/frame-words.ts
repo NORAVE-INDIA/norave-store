@@ -1,8 +1,8 @@
 /**
  * The new store frame's words shown when Mission Control has published none (Phase 19c, the same defaults Mission
  * Control shows faintly in its card). Only the new store reads them: the spoken names of the dock's Home, Offers and
- * bag buttons, the spoken name of the search button (dock and header), the search bar's placeholder, and the three
- * promise lines shown under the home page's opening (19d). Kept in a plain file, not a client one, so the server can
+ * bag buttons, the spoken name of the search button (dock and header), the search bar's placeholder, and the four
+ * promise lines shown on a piece and in the bag (19d). Kept in a plain file, not a client one, so the server can
  * read them too. Both stores read the piece note words (stock_low, stock_left, offer_ends).
  */
 export const FRAME_WORDS = {
@@ -11,10 +11,12 @@ export const FRAME_WORDS = {
   dock_bag: "Bag",
   search_label: "Search",
   search_placeholder: "Search the store",
-  // The promise row under the home page's opening (19d), each a decided policy (DECISIONS.md, 18 Nov 2026).
+  // The promises on a piece and in the bag (19d), each a decided policy (DECISIONS.md, 18 Nov 2026); the last says
+  // before checkout that a gift note can be added there (G4).
   promise_1: "Free delivery on every order",
   promise_2: "One free size exchange",
   promise_3: "Full refund until it leaves us",
+  promise_4: "A gift? Add your note at checkout",
   // The product page's Delivery and returns tab (19f2): four short lines from the shipping and refunds pages, then the
   // label before the links to both pages in full. No day counts: the page shows the real dates above, from Mission
   // Control's delivery settings.

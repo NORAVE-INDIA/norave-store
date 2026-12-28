@@ -12,7 +12,7 @@ import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
 
-const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey", "--background"] as const;
+const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey", "--background", "--hat-shadow", "--hat-paper"] as const;
 
 type Props = { still: boolean; className?: string; onReady?: () => void; /** The page's drawing has finished: fill the hat. */ begin?: boolean };
 
@@ -233,7 +233,7 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
   const felt = tokens["--hat-felt"] || "#5a3b22";
   const band = tokens["--hat-band"] || "#2b1a10";
   const grey = tokens["--brand-grey"] || "#7a7a7a";
-  const paper = tokens["--background"] || "#ffffff";
+  const paper = tokens["--hat-paper"] || tokens["--background"] || "#ffffff";
   const dark = useResolvedTheme() === "dark"; // never by the ink's text: the built styles shorten #ffffff to #fff
 
   const wrap = useRef<HTMLDivElement>(null);
@@ -262,7 +262,7 @@ export function HatScene({ still, className, onReady, begin = true }: Props) {
         <Suspense fallback={null}>
           <Hat felt={felt} band={band} grey={grey} mark={grey} ink={ink} paper={paper} dark={dark} still={still} begin={begin} shadow={shadow} onReady={onReady} />
         </Suspense>
-        <ContactShadows ref={shadow} position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={ink} frames={160} />
+        <ContactShadows ref={shadow} position={[0, -0.36, 0]} opacity={dark ? 0.5 : 0.32} scale={3.6} blur={2.6} far={1.6} resolution={512} color={tokens["--hat-shadow"] || ink} frames={160} />
       </Canvas>
     </div>
   );

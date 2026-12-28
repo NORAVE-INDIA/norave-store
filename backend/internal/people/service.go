@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,9 +18,11 @@ import (
 
 // The kinds of list. A signup is the Notify me form for every new batch on a page (its slug is the page's address
 // word, "home" for the home page): it has no list row and no join, only the person and their yes to every batch.
+// A size's list (G3) is for one sold out size of a Ready to ship piece; its slug is the size's variant id.
 const (
 	KindProduct    = "product"
 	KindCollection = "collection"
+	KindSize       = "variant"
 	KindSignup     = "signup"
 )
 
@@ -101,7 +104,9 @@ type Result struct {
 // List is a product or collection found for a join.
 type List struct {
 	ID   string
-	Open bool // a product in Notify me, or a collection with nothing to reserve or buy
+	Open bool // a product in Notify me, a sold out size, or a collection with nothing to reserve or buy
+	// Page is the piece's address word when the list is for one of its sizes, else "".
+	Page string
 }
 
 // Person is a customer row as the join reads it. ContactOK is read only for a signed in shopper (S8b-3).
@@ -205,7 +210,7 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 	if req.Honeypot != "" {
 		return Result{}, nil // a robot filled the hidden field: nothing is kept
 	}
-	if (req.List.Kind != KindProduct && req.List.Kind != KindCollection && req.List.Kind != KindSignup) || !slugRe.MatchString(req.List.Slug) {
+	if !slices.Contains([]string{KindProduct, KindCollection, KindSize, KindSignup}, req.List.Kind) || !slugRe.MatchString(req.List.Slug) {
 		return Result{}, ErrListNotFound
 	}
 	var typed Contact
@@ -359,6 +364,9 @@ func (s *Service) Join(ctx context.Context, req Request) (Result, error) {
 			}
 		}
 		if fresh && visit != "" {
+			if list.Page != "" {
+				return tx.AddJoinEvent(ctx, visit, KindProduct, list.Page, now) // Demand counts it for the piece
+			}
 			return tx.AddJoinEvent(ctx, visit, req.List.Kind, req.List.Slug, now)
 		}
 		return nil

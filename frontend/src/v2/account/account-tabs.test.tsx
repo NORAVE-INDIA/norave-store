@@ -51,4 +51,13 @@ describe("Your account's tabs", () => {
     rerender(<AccountTabs tabs={TABS} />);
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
+
+  it("opens the tab of a part linked from another tab on the page itself", () => {
+    const { rerender } = render(<AccountTabs tabs={TABS} />);
+    window.history.replaceState(null, "", "/account?tab=saved#addresses");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    expect(window.location.search + window.location.hash).toBe("?tab=details");
+    rerender(<AccountTabs tabs={TABS} />);
+    expect(screen.getByText("Your addresses here")).toBeVisible();
+  });
 });

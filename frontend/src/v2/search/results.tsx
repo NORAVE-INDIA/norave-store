@@ -4,10 +4,12 @@ import Link from "next/link";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { stockToShow } from "@/features/products/stock-label";
+import { Corrected } from "@/features/search/corrected";
 import type { SearchState } from "@/features/search/search-results";
 import { StoryRows } from "@/features/search/story-rows";
 import type { CollectionLink, SearchPart } from "@/lib/api/collections";
 import type { ProductCard as Card } from "@/lib/api/products";
+import { otherSide, SIDE_NAME, type Side, withSide } from "@/lib/side/side";
 import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
@@ -27,14 +29,14 @@ const ifPlain = (onOpen: () => void) => (e: React.MouseEvent) => {
 };
 
 /** The matching collections as round chips. In the sheet, opening one closes it and takes the sheet's place in history. */
-export function Chips({ collections, onOpen }: { collections: CollectionLink[]; onOpen?: () => void }) {
+export function Chips({ collections, side = null, onOpen }: { collections: CollectionLink[]; side?: Side | null; onOpen?: () => void }) {
   if (collections.length === 0) return null;
   return (
     <ul aria-label="Collections" className="flex list-none flex-wrap gap-2">
       {collections.map((c) => (
         <li key={c.slug}>
           <Link
-            href={`/collections/${c.slug}`}
+            href={withSide(`/collections/${c.slug}`, side)}
             replace={Boolean(onOpen)}
             onClick={onOpen ? ifPlain(onOpen) : undefined}
             className={CHIP}
@@ -116,9 +118,13 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
       </div>
     );
   }
-  if (!result || (!settled && result.products.length === 0 && result.stories.length === 0)) return <ResultsSkeleton />;
+  // With nothing on this side of the store, the other side's pieces show under its name.
+  const across = result?.for && result.products.length === 0 && result.other_products.length > 0 ? otherSide(result.for) : null;
+  const products = across && result ? result.other_products : (result?.products ?? []);
+  const total = across && result ? result.other_side : (result?.total ?? 0);
+  if (!result || (!settled && products.length === 0 && result.stories.length === 0)) return <ResultsSkeleton />;
   const understood = result.understood;
-  if (result.products.length === 0 && result.stories.length === 0 && (understood || result.collections.length === 0)) {
+  if (products.length === 0 && result.stories.length === 0 && (understood || result.collections.length === 0)) {
     return (
       <div className="flex flex-col gap-4">
         {understood ? <UnderstoodChips understood={understood} onDrop={onDrop} /> : null}
@@ -130,21 +136,23 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
   }
   return (
     <div aria-busy={search.status === "loading"} className={cn("flex flex-col gap-4 transition-opacity duration-200", search.status === "loading" && "opacity-60")}>
-      {understood ? <UnderstoodChips understood={understood} onDrop={onDrop} /> : <Chips collections={result.collections} onOpen={onOpen} />}
-      {result.products.length > 0 ? (
+      <Corrected result={result} className="px-1" />
+      {understood ? <UnderstoodChips understood={understood} onDrop={onDrop} /> : <Chips collections={result.collections} side={result.for} onOpen={onOpen} />}
+      {across ? <h3 className={cn(LABEL, "px-1 text-muted-foreground")}>In {SIDE_NAME[across]}</h3> : null}
+      {products.length > 0 ? (
         <ul aria-label="Pieces" className={LIST}>
-          {result.products.map((card) => (
+          {products.map((card) => (
             <Row key={card.slug} card={card} onOpen={onOpen} />
           ))}
         </ul>
       ) : null}
-      {result.total > result.products.length ? (
+      {total > products.length ? (
         <button
           type="button"
           onClick={onSeeAll}
           className={cn(PILL, "self-start")}
         >
-          See all {pieces(result.total)}
+          See all {pieces(total)}
           <ArrowRight aria-hidden strokeWidth={1.5} className="size-4" />
         </button>
       ) : null}
@@ -155,7 +163,7 @@ export function Results({ search, query, onOpen, onSeeAll, onDrop, listening = f
 
 /** What to say when nothing is found: parts is how many parts a long search was read into, null for a short one. */
 export function nothingLine(query: string, parts: number | null): string {
-  if (parts === null) return `Nothing matches “${query}”. Try a shorter word.`;
+  if (parts === null) return `Nothing matches “${query}”. Try another word for it.`;
   if (parts === 0) return "Tell us the piece you are after, like boots or a hat, with a colour or a size if you like.";
   return "Nothing matches all of that. Close a part above, or say it another way.";
 }

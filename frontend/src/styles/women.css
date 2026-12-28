@@ -1,0 +1,153 @@
+/*
+ * The women's side (WOMENS-STORE-PLAN.md). Only variables change, so every part stays the store's own. The colours come
+ * from one bottle, blush at its cap and turquoise at its base, and a wall of the two moves behind the page
+ * (v2/women/wall). A word can stand on any part of that wall, so each word colour here reads on every step of its ramp,
+ * by day and at night (v2/women/wall/wall.test.ts measures it). Each selector is one step more exact than v2/palette.ts.
+ * [data-her] is a piece of her side on his: the door on his front page.
+ */
+:root {
+  /* What the women's side changes and the men's reads too: the hat's soft shadow and the header's glass. */
+  --hat-shadow: var(--ink);
+}
+
+:root[data-side="women"][data-side]:has([data-store="v2"]),
+:root:has([data-store="v2"]) [data-her] {
+  --background: #fdf0f3;
+  --foreground: #151412;
+  --ink: #000000;
+  --card: #ffffff;
+  --surface: rgb(255 255 255 / 0.5);
+  --surface-strong: rgb(255 255 255 / 0.72);
+  --muted-foreground: #392f36;
+  --border: rgb(21 20 18 / 0.13);
+  --border-strong: rgb(21 20 18 / 0.28);
+  --ring: #151412;
+  --primary: #151412;
+  --primary-foreground: #fdf0f3;
+  --danger: #6c0a17;
+  --success: #0a3a27;
+  --highlight: #6c0a2c;
+  --highlight-fill: #8f0f3d;
+  --on-highlight: #ffffff;
+  --sale: #6c0a2c;
+  --ready: #0a3a27;
+  --brand-grey: #7a7a7a;
+
+  /* The hat in her opening: soft blush felt with a turquoise band (owner, 28 Dec 2026). */
+  --hat-felt: #e9a9b8;
+  --hat-band: #0a7a8e;
+  --hat-shadow: #17304a;
+
+  /* The wall while it is still or not drawn yet, its base, and the frosted glass over it. */
+  --field-base: #d5c2d6;
+  --field-rest: linear-gradient(200deg, #fccfdc 0%, #f9bfd1 20%, #e9bcd6 38%, #c8bfe0 54%, #9cc5e0 68%, #66c6d9 82%, #30b9cc 100%);
+  --frame: rgb(255 246 249 / 0.62);
+  --plate: rgb(255 255 255 / 0.74);
+  --plate-solid: rgb(255 250 251 / 0.94);
+  --lift: 0 22px 44px -24px rgb(24 40 60 / 0.5);
+
+  /* Her rail: pearl frames on a pearl rod, tied with satin in the two colours. */
+  --her-plate: #ffdfe8;
+  --her-stamp: #2a1420;
+  --her-rod: #efe4e8;
+  --her-pearl: #f7e6e3;
+  --her-satin-pink: #d87a9a;
+  --her-satin-blue: #0f8197;
+  --her-sky: #bfeaf2;
+  --her-shadow: 0 18px 20px rgb(24 40 60 / 0.2);
+  --her-focus: drop-shadow(0 0 0 #151412) drop-shadow(0 0 1.5px #151412) drop-shadow(0 0 1.5px #151412);
+}
+
+:root[data-side="women"][data-theme="dark"]:has([data-store="v2"]),
+:root[data-theme="dark"]:has([data-store="v2"]) [data-her] {
+  --background: #0d0a0e;
+  --foreground: #f6ebec;
+  --ink: #ffffff;
+  --card: #17131a;
+  --surface: rgb(255 200 220 / 0.05);
+  --surface-strong: rgb(255 200 220 / 0.08);
+  --muted-foreground: #e3d8dc;
+  --border: rgb(255 235 240 / 0.15);
+  --border-strong: rgb(255 235 240 / 0.3);
+  --ring: #f6ebec;
+  --primary: #f6ebec;
+  --primary-foreground: #0d0a0e;
+  --danger: #ffd3cd;
+  --success: #aeebcb;
+  --highlight: #ffcfdc;
+  --highlight-fill: #b8436a;
+  --on-highlight: #ffffff;
+  --sale: #ffcfdc;
+  --ready: #aeebcb;
+  --brand-grey: #a79aa0;
+
+  --hat-felt: #d98ba3;
+  --hat-paper: #7a4560;
+  --hat-band: #0a5a6b;
+  --hat-shadow: #000000;
+
+  --field-base: #0d0a0e;
+  --field-rest: linear-gradient(200deg, #8c3b58 0%, #6b2947 18%, #451d40 36%, #271a3c 52%, #14243f 68%, #0a4152 86%, #0b5f71 100%);
+  --frame: rgb(13 10 14 / 0.5);
+  --plate: rgb(12 9 13 / 0.6);
+  --plate-solid: rgb(24 18 27 / 0.94);
+  --lift: 0 22px 44px -24px rgb(0 0 0 / 0.7);
+
+  --her-plate: #4a2c46;
+  --her-stamp: #fdeaf0;
+  --her-rod: #cdbfca;
+  --her-shadow: 0 18px 22px rgb(0 0 0 / 0.45);
+  --her-focus: drop-shadow(0 0 0 #f6ebec) drop-shadow(0 0 1.5px #f6ebec) drop-shadow(0 0 1.5px #f6ebec);
+}
+
+/* The wall stands behind everything, so the page itself is see through. */
+:root[data-side="women"]:has([data-store="v2"]) {
+  background-color: var(--field-base);
+}
+:root[data-side="women"]:has([data-store="v2"]) body {
+  background-color: transparent;
+}
+
+/* The switch: the new side opens out of the button that was tapped, over the old one (lib/side/side-store.ts). */
+:root[data-turning]::view-transition-old(root),
+:root[data-turning]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-turning]::view-transition-old(root) {
+  z-index: 0;
+}
+:root[data-turning]::view-transition-new(root) {
+  z-index: 1;
+}
+
+/* The house diamond in her colours, on the switch. */
+@utility her-mark {
+  background-image: linear-gradient(to bottom right, #f7b6ca, #12afc6);
+}
+
+/* A pearl: the pin on her photos and the mark beside each piece. */
+@utility pearl {
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 16%, #fbeef1 38%, #e3cfd8 66%, #b9a5b4 100%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7), 0 2px 6px rgb(20 10 20 / 0.45);
+}
+
+/* A look's pearl and the row that names its piece light up together, whichever one is touched. A look holds at most eight pieces (Mission Control's own limit). */
+[data-look] .pearl {
+  transition: scale 200ms var(--ease-snap);
+}
+[data-look]:has([data-piece="0"]:is(:hover, :focus-visible)) [data-piece="0"] .pearl,
+[data-look]:has([data-piece="1"]:is(:hover, :focus-visible)) [data-piece="1"] .pearl,
+[data-look]:has([data-piece="2"]:is(:hover, :focus-visible)) [data-piece="2"] .pearl,
+[data-look]:has([data-piece="3"]:is(:hover, :focus-visible)) [data-piece="3"] .pearl,
+[data-look]:has([data-piece="4"]:is(:hover, :focus-visible)) [data-piece="4"] .pearl,
+[data-look]:has([data-piece="5"]:is(:hover, :focus-visible)) [data-piece="5"] .pearl,
+[data-look]:has([data-piece="6"]:is(:hover, :focus-visible)) [data-piece="6"] .pearl,
+[data-look]:has([data-piece="7"]:is(:hover, :focus-visible)) [data-piece="7"] .pearl {
+  scale: 1.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-look] .pearl {
+    transition: none;
+  }
+}

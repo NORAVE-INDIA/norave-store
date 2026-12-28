@@ -21,10 +21,11 @@ import { newRailState } from "./rail-physics";
 import { RailDots } from "./rail-dots";
 
 // WebGL only runs in the browser, and only after the page has painted.
-const RailScene = dynamic(() => import("./rail-scene").then((m) => m.RailScene), {
-  ssr: false,
-  loading: () => <Skeleton className="size-full opacity-40" />,
-});
+const loading = () => <Skeleton className="size-full opacity-40" />;
+const HisScene = dynamic(() => import("./rail-scene").then((m) => m.RailScene), { ssr: false, loading });
+// The women's side hangs its pieces its own way; only what is drawn differs, and only the one on show is loaded.
+const HerScene = dynamic(() => import("@/v2/women/rail/rail-scene").then((m) => m.RailScene), { ssr: false, loading });
+const HerStill = dynamic(() => import("@/v2/women/rail/rail-still").then((m) => m.RailStill));
 
 /** How long each piece faces you while the rail turns them by itself. */
 const AUTOPLAY_MS = 2600;
@@ -37,7 +38,8 @@ const AUTOPLAY_MS = 2600;
  * swipe, a first tap faces a piece and a second opens it. Keyboard: Tab to the
  * rail, arrows to move, Enter to open, Escape to put it back.
  */
-export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dress?: RailDress }) {
+export function TrendingRail({ rail, dress = TODAY_RAIL, hers = false }: { rail: Trending; dress?: RailDress; hers?: boolean }) {
+  const [RailScene, Still] = hers ? [HerScene, HerStill] : [HisScene, RailStill];
   const items = rail.items;
   const count = items.length;
   const still = useReducedMotion() ?? false;
@@ -242,7 +244,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
           </LoadBoundary>
         </div>
       ) : (
-        <RailStill items={items} />
+        <Still items={items} />
       )}
       {carousel && count > 1 ? (
         <RailDots names={items.map((it) => it.name)} current={active ?? centre} onPick={(i) => { stop(); choose(i); }} dress={dress} className="mt-2" />

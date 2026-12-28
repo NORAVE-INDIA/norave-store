@@ -33,7 +33,7 @@ describe("the opening's headline", () => {
 });
 
 describe("the home page's opening", () => {
-  const site = (season: object = {}) => ({ frame: FRAME_WORDS, notify: {}, season: seasonSchema.parse(season) }) as unknown as Site;
+  const site = (season: object = {}) => ({ frame: FRAME_WORDS, notify: {}, women: { state: "off" }, season: seasonSchema.parse(season) }) as unknown as Site;
   const SITE = site();
   const hero = (hat: boolean): SectionOf<"hero"> => ({ type: "hero", id: "h", eyebrow: "Estd 2026", headline: "The House of Western Couture", body: "", cta: null, hat });
 

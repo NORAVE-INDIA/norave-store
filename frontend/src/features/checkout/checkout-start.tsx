@@ -1,18 +1,18 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 
 import { piecesWord } from "@/features/bag/bag-drawer";
 import { useBag } from "@/features/bag/bag-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
+import { useHydrated } from "@/lib/use-hydrated";
 
 import { useStepsInHeader } from "./header-steps";
 import { markSignInFromCheckout } from "./use-checkout-steps";
 
-const noChange = () => () => {};
 const YOU = { stage: "you" } as const;
 
 /**
@@ -28,7 +28,7 @@ export function CheckoutStart() {
   useEffect(markSignInFromCheckout, []);
   // Its steps sit in the header, as on checkout, You lit and the rest ahead.
   useStepsInHeader(YOU);
-  const here = useSyncExternalStore(noChange, () => true, () => false);
+  const here = useHydrated();
   const bag = here ? read.data : undefined;
   const still = useReducedMotion();
   const count = bag?.count ?? 0;

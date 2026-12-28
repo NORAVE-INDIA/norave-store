@@ -55,7 +55,7 @@ export function ProfileSection({ me, mark }: { me: Shopper; mark: string }) {
           className="flex flex-col gap-6"
         >
           <p className="text-sm text-pretty text-muted-foreground">
-            All optional. It helps us suggest the right pieces and send a note on your birthday. It is never shown to anyone.
+            All optional. It tells us who we make for, and we send a short note on your birthday. It is never shown on the store.
           </p>
           <AboutFields
             value={about}

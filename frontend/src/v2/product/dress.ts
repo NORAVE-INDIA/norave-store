@@ -2,6 +2,7 @@ import type { ProductDress } from "@/features/products/product-detail";
 
 import { PromiseList } from "../home/promise-row";
 import { V2_LOOKBOOK } from "../sections/lookbook-section";
+import { ProductLooks } from "../women/looks/product-looks";
 import { DeliveryDates } from "./delivery";
 import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
@@ -25,6 +26,7 @@ export const V2_PRODUCT: ProductDress = {
   Promise: PromiseList,
   Extras: V2Extras,
   lookbook: V2_LOOKBOOK,
+  HerLooks: ProductLooks,
   Pairs: WearWith,
   More: MoreFrom,
   Recent: RecentOnProduct,

@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { Monitor, Moon, Sparkles, Sun } from "lucide-react";
+import { Monitor, Moon, Sparkles, Sun, Waves } from "lucide-react";
 import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -13,6 +13,8 @@ import { track } from "@/lib/analytics/track";
 import { duration, ease } from "@/lib/motion";
 import { setFestiveLights, useFestiveLights } from "@/lib/season-lights";
 import { useSeasonLook } from "@/lib/season-look";
+import { holdColours, useColoursHeld } from "@/lib/side/hold-colours";
+import { useSide } from "@/lib/side/side-store";
 import { cn } from "@/lib/utils";
 import type { ThemePreference } from "@/lib/theme/theme";
 import { getDeviceDark, getThemePreference, setThemePreference, subscribeTheme, useResolvedTheme } from "@/lib/theme/theme-store";
@@ -113,6 +115,8 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
   );
 }
 
+const ROW = "w-full border-t border-border px-3 text-sm focus-visible:-outline-offset-2";
+
 type RockerLook = { glow: string; day: string; night: string; label: string; font: string; tracking: string };
 
 /** Reads the scene colours and the brand serif (the wordmark font) from the element's styles. */
@@ -133,6 +137,9 @@ function ThemePanel({ onClose }: { onClose: () => void }) {
   const resolved = useResolvedTheme();
   const season = useSeasonLook("off") !== "off";
   const lights = useFestiveLights();
+  const held = useColoursHeld();
+  // The panel is mounted only while open, in the browser, so the page can simply be asked.
+  const moves = useSide() === "women" && document.querySelector('[data-wall="moving"]') !== null;
   const sceneRef = useRef<HTMLDivElement>(null);
   const [look, setLook] = useState<RockerLook | null>(null);
   const [drawn, setDrawn] = useState(false);
@@ -231,9 +238,10 @@ function ThemePanel({ onClose }: { onClose: () => void }) {
             setFestiveLights(on);
             track("lights", { on });
           }}
-          className="w-full border-t border-border px-3 text-sm focus-visible:-outline-offset-2"
+          className={ROW}
         />
       ) : null}
+      {moves ? <SwitchRow icon={Waves} label="Moving colours" on={!held} onChange={(on) => holdColours(!on)} className={cn(ROW, "motion-reduce:hidden")} /> : null}
     </div>
   );
 }

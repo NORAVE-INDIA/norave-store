@@ -28,7 +28,10 @@ type Records interface {
 	// OpenTicket, ShopperMessage and TeamTicket are Help with this order (tickets.go).
 	OpenTicket(ctx context.Context, customerID, orderID, topic, body string, since time.Time) (string, error)
 	ShopperMessage(ctx context.Context, orderID, number, body string) error
+	// TeamTicket answers no order for a question (questions.go).
 	TeamTicket(ctx context.Context, ticketID, action, actor, text string) (orderID, number string, err error)
+	// OpenQuestion is Ask us a question on the contact page.
+	OpenQuestion(ctx context.Context, name, email, body string, since time.Time) (id, number string, err error)
 	// OrderState finds one of the customer's own paid orders by number: its id and status. ErrNotFound otherwise.
 	OrderState(ctx context.Context, number, customerID string) (id, status string, err error)
 	// Order finds one order by number for its owner, or by the email it was placed with. ErrNotFound otherwise.

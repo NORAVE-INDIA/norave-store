@@ -40,19 +40,24 @@ WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[])
 ORDER BY product_id, position;
 
 -- name: ListLooks :many
--- Every look the owner has switched on, in runway order. The view already holds back looks without a ready photo
--- and pieces of products that are not live, and has no look left with no piece. pieces is a list of
--- {product_id, x, y} in pin order.
-SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
-FROM catalog_public.looks_v1
+-- Every look the owner has switched on for a side, in runway order, looks for both sides among them. The view already
+-- holds back looks without a ready photo and pieces of products that are not live. pieces is a list of
+-- {product_id, x, y} in pin order, shots the closer photos beside a scene.
+SELECT id, position, side, kind, title, line, focus_x, focus_y, asset_id, alt_text, width, height, variants, pieces, shots
+FROM catalog_public.looks_v2
+WHERE side IN (sqlc.arg(side)::text, 'both')
 ORDER BY position, id;
 
 -- name: ListLooksWithProduct :many
--- The looks a product is tagged in, in runway order, for its product page.
-SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
-FROM catalog_public.looks_v1
+-- The looks a product is tagged in, of either side, in runway order, for its product page.
+SELECT id, position, side, kind, title, line, focus_x, focus_y, asset_id, alt_text, width, height, variants, pieces, shots
+FROM catalog_public.looks_v2
 WHERE pieces @> jsonb_build_array(jsonb_build_object('product_id', sqlc.arg(product_id)::uuid))
 ORDER BY position, id;
+
+-- name: ListProductAudiences :many
+-- Who each live product is made for: men, women or everyone.
+SELECT id, made_for FROM catalog_public.product_audience_v1;
 
 -- name: ListCatalogProductsByIDs :many
 -- Live products by id, for the pieces worn in a look.
@@ -73,8 +78,8 @@ WHERE slug = ANY(sqlc.arg(slugs)::text[])
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = catalog_public.products_v1.id);
 
 -- name: GetTrendingRail :one
--- The trending rail's switch, words and style (one row).
-SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2;
+-- One side's trending rail: its switch, words and style.
+SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v3 WHERE side = sqlc.arg(side)::text;
 
 -- name: ListClothingRail :many
 -- The clothing rail's own live products in rail order, with their cut-outs (none hangs the normal photo). Empty
@@ -84,8 +89,8 @@ FROM catalog_public.clothing_rail_v1
 ORDER BY position;
 
 -- name: ListTrendingIDs :many
--- Starred live products in rail order. Empty while the rail is switched off.
-SELECT product_id FROM catalog_public.trending_v1 ORDER BY position;
+-- One side's starred live products in rail order. Empty while that rail is switched off.
+SELECT product_id FROM catalog_public.trending_v2 WHERE side = sqlc.arg(side)::text ORDER BY position;
 
 -- name: GetProductBatch :one
 -- The latest batch of a live product that has opened (S8c), counted live: never cached, so the store's count is
@@ -103,6 +108,10 @@ WHERE p.slug = sqlc.arg(slug)::text;
 -- name: GetSearchBot :one
 -- Mission Control's Shop search bot: the words that teach the search how shoppers speak, and its chosen model.
 SELECT prompt, enabled, model FROM content_public.search_bot_v1 LIMIT 1;
+
+-- name: GetSearchNames :one
+-- What shoppers call a piece when the store calls it something else, from the published site's New store words.
+SELECT coalesce(payload->'frame'->>'search_names', '')::text AS names FROM content_public.site_v1 LIMIT 1;
 
 -- name: GetProductCutout :one
 -- A live product's see-through picture, for the season's window on the home page (W3), as long as a size of it shows.

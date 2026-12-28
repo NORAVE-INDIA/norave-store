@@ -1,55 +1,66 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 
 import { FIELD, FIELD_LABEL, OUTLINE_BUTTON, SOLID_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { duration, ease } from "@/lib/motion";
 
-import { CodeForm, type CodeDone } from "./code-form";
+import { CodeForm } from "./code-form";
 import { PasswordField, PasswordForm } from "./password-form";
 import { leaveSignIn, sendAccount } from "./send";
+import { keepSent, readSent, useSignInPath } from "./sign-in-path";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
 type Step = "email" | "password" | "code" | "offer";
 
-/** Where a finished sign in goes: a new account sees the welcome first, then the page it came from. */
-function afterSignIn(done: CodeDone) {
-  if (done.isNew) {
-    leaveSignIn(done.next === "/" ? "/account/welcome" : `/account/welcome?next=${encodeURIComponent(done.next)}`);
-    return;
-  }
-  leaveSignIn(done.next);
-}
+const noChange = () => () => {};
 
 /**
  * Sign in or sign up with an email. One flow for every email, account or not, so the page never says whether one
  * exists:
- * 1. the email;
- * 2. a password, or "Email me a code instead" (an empty password sends a code too);
+ * 1. the email, with "Email me a code" as the way on for everyone (G4: most shoppers have no password);
+ * 2. "Use my password instead", for those who set one (an empty password sends a code too);
  * 3. the six digit code;
  * 4. for an account with no password, "Set a password for next time?" (Not now goes straight on).
  * A new account goes to the welcome after the code. `before` (Continue with Google and the "or" line) shows only on the
  * first step: once the shopper chose email, it would only distract.
  */
 export function EmailSignIn({ next, lead, before }: { next: string; lead: boolean; before?: React.ReactNode }) {
-  const [step, setStep] = useState<Step>("email");
-  const [email, setEmail] = useState("");
+  // A code sent a moment ago can still be typed after the page loads again (a phone does that while the shopper reads
+  // their mail), so that is where the page opens until the shopper picks a step or types an email themselves.
+  const kept = useSyncExternalStore(noChange, readSent, () => "");
+  const [picked, setStep] = useState<Step | null>(null);
+  const [typed, setEmail] = useState<string | null>(null);
+  const step = picked ?? (kept ? "code" : "email");
+  const email = typed ?? kept;
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<CodeDone | null>(null);
   const still = useReducedMotion() ?? false;
   const emailId = useId();
   const passwordId = useId();
   const errorId = useId();
+  useSignInPath(next, step === "offer");
+
+  const onward = () => leaveSignIn(next);
 
   const sendCode = async (): Promise<{ ok: true } | { ok: false; message: string }> => {
     const res = await sendAccount("POST", "/api/account/email/start", { email: email.trim(), next });
-    return res.ok ? { ok: true } : { ok: false, message: res.message };
+    if (!res.ok) return { ok: false, message: res.message };
+    keepSent(email.trim());
+    return { ok: true };
+  };
+
+  /** Whether what is typed reads as an email; says so when it does not. */
+  const emailOk = () => {
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return true;
+    setError("Please check the email address.");
+    return false;
   };
 
   const toCode = async () => {
+    if (pending) return;
     setPending(true);
     setError("");
     const res = await sendCode();
@@ -87,13 +98,7 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            const v = email.trim();
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
-              setError("Please check the email address.");
-              return;
-            }
-            setError("");
-            setStep("password");
+            if (emailOk()) void toCode();
           }}
           className="flex flex-col gap-4"
         >
@@ -125,10 +130,26 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
               {error}
             </p>
           ) : null}
-          <button type="submit" className={lead ? SOLID_BUTTON : OUTLINE_BUTTON}>
-            <ButtonIcon label="Continue with email" />
-            Continue with email
+          <button type="submit" disabled={pending} aria-busy={pending} className={lead ? SOLID_BUTTON : OUTLINE_BUTTON}>
+            <ButtonIcon label={pending ? "Sending" : "Email me a code"} />
+            {pending ? "Sending" : "Email me a code"}
           </button>
+          <div className="flex flex-col items-center gap-1 text-center">
+            <p className="text-xs text-balance text-muted-foreground">The code signs you in, or makes your account if you are new.</p>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                if (!emailOk()) return;
+                setError("");
+                setStep("password");
+              }}
+              className={TEXT_BUTTON}
+            >
+              <ButtonIcon label="Use my password instead" />
+              Use my password instead
+            </button>
+          </div>
         </form>
       ) : step === "password" ? (
         <form
@@ -142,7 +163,14 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
         >
           <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm text-muted-foreground">
             <span className="break-words text-foreground">{email.trim()}</span>
-            <button type="button" onClick={() => setStep("email")} className={TEXT_BUTTON}>
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setStep("email");
+              }}
+              className={TEXT_BUTTON}
+            >
               <ButtonIcon label="Change" />
               Change
             </button>
@@ -186,27 +214,30 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
           email={email.trim()}
           resend={sendCode}
           onOtherEmail={() => {
+            setEmail(email);
+            keepSent("");
             setError("");
             setStep("email");
           }}
           onDone={(d) => {
+            keepSent("");
             if (!d.isNew && !d.hasPassword) {
-              setDone(d);
               setStep("offer");
               return;
             }
-            afterSignIn(d);
+            // A new account sees the welcome first, then the page this sign in was for.
+            leaveSignIn(!d.isNew ? next : next === "/" ? "/account/welcome" : `/account/welcome?next=${encodeURIComponent(next)}`);
           }}
         />
-      ) : done ? (
+      ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 text-center">
             <p className="font-display text-2xl text-ink">You already have a NORAVÉ account</p>
             <p className="text-sm text-pretty text-muted-foreground">You are signed in. Set a password for next time, and you can sign in without waiting for a code.</p>
           </div>
-          <PasswordForm label="Set a password" onDone={() => afterSignIn(done)} onConfirmFirst={() => afterSignIn(done)} onSkip={() => afterSignIn(done)} />
+          <PasswordForm label="Set a password" onDone={onward} onConfirmFirst={onward} onSkip={onward} />
         </div>
-      ) : null}
+      )}
     </m.div>
   );
 

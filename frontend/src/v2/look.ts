@@ -10,6 +10,14 @@ export const ROUND =
 export const PILL =
   "inline-flex min-h-12 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background outline-none transition-[scale,box-shadow] duration-[120ms,240ms] ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background season-edge";
 
+/** The main button at card size, for a card that has room for the words. Its words may take two lines when a shopper reads in large text. */
+export const CARD_PILL =
+  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-4 text-sm font-medium text-background outline-none transition-[scale] duration-120 ease-snap active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-(--card)";
+
+/** A small rounded button with its words: the footer's links out, and the women's side's own switch. */
+export const CHIP =
+  "min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm text-foreground outline-none transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring women:bg-card/80";
+
 /**
  * Ink as the new store's foreground, for a shared component drawn in ink (team, lookbook) so its names, marks and
  * pins match the page. Put it on the component's frame.

@@ -3,13 +3,17 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/dbq"
 	"github.com/NORAVE-INDIA/norave-store/backend/internal/platform/logging"
@@ -71,37 +75,57 @@ var Droppable = map[string]bool{"collections": true, "colours": true, "sizes": t
 type findData struct {
 	items []item
 	words map[string][]string        // product id → lowercase words of its name, words and collections
+	own   map[string][]string        // product id → the same without its description, with its colours and sizes
 	in    map[string]map[string]bool // product id → its collections' slugs
 	kind  map[string]string          // collection slug → the stem of the last word of its name ("Cowboy Boots": boot)
 	kinds map[string]bool            // every kind of piece on sale, the stem of each piece's last name word ("Felt Hat": hat)
 	names map[string]string          // collection slug → name
+	colls []CollectionRef            // every collection, in the owner's order
 	vocab understand.Vocab
+	spell *understand.Speller
+}
+
+// findData is every live piece ready to match, from the cache when it can; every search shares it.
+func (s *Service) findData(ctx context.Context) (*findData, error) {
+	return readcache.Load(ctx, s.cache, readcache.FindKey, readcache.Fixed[*findData](readcache.ProductListTag, readcache.CollectionsTag, readcache.SiteTag),
+		readcache.DefaultTTL, s.loadFind)
 }
 
 // Find reads a long search, drops the parts the shopper took away, and returns up to limit pieces. offers is the
-// search page's own Offers chip; ai lets Groq read the words.
-func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool, drop []string) (SearchResponse, error) {
-	d, err := readcache.Load(ctx, s.cache, readcache.FindKey, readcache.Fixed[*findData](readcache.ProductListTag, readcache.CollectionsTag),
-		readcache.DefaultTTL, s.loadFind)
+// search page's own Offers chip; ai lets Groq read the words. side is the half of the store the shopper is on.
+func (s *Service) Find(ctx context.Context, q string, side Side, limit int, offers, ai bool, drop []string) (SearchResponse, error) {
+	d, err := s.findData(ctx)
 	if err != nil {
 		return SearchResponse{}, err
 	}
-	rd := understand.Reading{Ask: understand.Words(q, d.vocab), By: understand.ByWords}
+	text := q
+	if mended := d.spell.Mend(q); mended != "" {
+		text = mended
+	}
+	rd := understand.Reading{Ask: understand.Words(text, d.vocab), By: understand.ByWords}
 	if s.reader != nil {
-		rd = s.reader.Read(ctx, q, d.vocab, ai)
+		rd = s.reader.Read(ctx, text, d.vocab, ai)
 	} else if ai {
 		rd.FellBack = understand.NoKey
 	}
 	a := d.ownWord(d.known(without(rd.Ask, drop)))
 	a.Offers = a.Offers || offers
 
-	out := SearchResponse{Query: q, Products: []Card{}, Collections: []CollectionRef{}}
+	out := SearchResponse{Query: q, Collections: []CollectionRef{}}
 	kept, dropped := d.find(a)
-	out.Total = len(kept)
-	for _, it := range kept[:min(limit, len(kept))] {
-		out.Products = append(out.Products, it.card)
+	out.give(kept, saidSide(q, side), limit)
+	u := d.understood(a, rd.By, dropped)
+	out.Collections = u.Collections
+	out.Understood = u
+	if ai {
+		s.writeReading(ctx, q, rd, out.Total, u, drop)
 	}
-	u := &Understood{By: rd.By, Words: orEmpty(a.Words), Collections: []CollectionRef{}, Colours: orEmpty(a.Colours), Sizes: orEmpty(a.Sizes),
+	return out, nil
+}
+
+// understood is a reading as the store shows it.
+func (d *findData) understood(a understand.Ask, by string, dropped []string) *Understood {
+	u := &Understood{By: by, Words: orEmpty(a.Words), Collections: []CollectionRef{}, Colours: orEmpty(a.Colours), Sizes: orEmpty(a.Sizes),
 		Offers: a.Offers, Ready: a.Ready, Occasion: a.Occasion, Sort: a.Sort, Dropped: dropped}
 	for _, slug := range a.Collections {
 		u.Collections = append(u.Collections, CollectionRef{Slug: slug, Name: d.names[slug]})
@@ -112,12 +136,7 @@ func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool
 	if a.MaxRupees > 0 {
 		u.MaxPaise = ptr(a.MaxRupees * 100)
 	}
-	out.Collections = u.Collections
-	out.Understood = u
-	if ai {
-		s.writeReading(ctx, q, rd, out.Total, u, drop)
-	}
-	return out, nil
+	return u
 }
 
 // writeReading writes down one sent search in the background, so the shopper never waits for it. The words lose a
@@ -319,8 +338,8 @@ func (d *findData) find(a understand.Ask) ([]item, []string) {
 	return nil, []string{}
 }
 
-// match keeps the pieces that fit every wish (every word included), ranked: the occasion first, then the owner's
-// order, unless a price sort was asked.
+// match keeps the pieces that fit every wish (every word included), ranked: the occasion first, then the pieces that
+// are the kind asked for (a belt before a gift set that holds one), then the owner's order, unless a price sort was asked.
 func (d *findData) match(a understand.Ask) []item {
 	q := CollectionQuery{Sizes: a.Sizes, Colours: a.Colours, Available: a.Ready, Offers: a.Offers, MinPaise: a.MinRupees * 100, MaxPaise: a.MaxRupees * 100}
 	stems := make([]string, 0, len(a.Words))
@@ -328,6 +347,7 @@ func (d *findData) match(a understand.Ask) []item {
 		stems = append(stems, understand.Stem(w))
 	}
 	occasion := understand.Stem(a.Occasion)
+	kinds := append(slices.Clone(stems), wordsOf(strings.Join(a.Collections, " "))...)
 	type scored struct {
 		it    item
 		score int
@@ -344,9 +364,9 @@ func (d *findData) match(a understand.Ask) []item {
 		if !it.matches(q) {
 			continue
 		}
-		score := 0
+		score := d.isA(it, kinds)
 		if occasion != "" && hasWord(words, occasion) {
-			score = 1
+			score += 2
 		}
 		out = append(out, scored{it, score})
 	}
@@ -389,10 +409,12 @@ func hasAll(words, stems []string) bool {
 	return true
 }
 
-// hasWord: one of the words starts with the stem ("boot" finds "boots", never "that" for "hat").
+// hasWord: one of the words starts with the stem ("boot" finds "boots", never "that" for "hat"). A number is matched
+// whole, so 9 is not 90.
 func hasWord(words []string, stem string) bool {
+	number := stem != "" && stem[0] <= '9'
 	for _, w := range words {
-		if strings.HasPrefix(w, stem) {
+		if w == stem || !number && strings.HasPrefix(w, stem) {
 			return true
 		}
 	}
@@ -407,12 +429,24 @@ func wordsOf(texts ...string) []string {
 	return out
 }
 
+// otherNames are what shoppers call a piece, as the team wrote them in Mission Control, else the built-in list.
+func (s *Service) otherNames(ctx context.Context) map[string]string {
+	text, err := s.store.GetSearchNames(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		slog.WarnContext(ctx, "The other names for a piece could not be read, search uses its own list", "error", err)
+	}
+	if strings.TrimSpace(text) == "" {
+		text = understand.DefaultNames
+	}
+	return understand.Names(text)
+}
+
 func (s *Service) loadFind(ctx context.Context) (*findData, error) {
 	shop, err := s.shopData(ctx)
 	if err != nil {
 		return nil, err
 	}
-	colls, err := s.Collections(ctx)
+	colls, err := s.Collections(ctx, SideAll)
 	if err != nil {
 		return nil, err
 	}
@@ -426,10 +460,11 @@ func (s *Service) loadFind(ctx context.Context) (*findData, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list collection members: %w", err)
 	}
-	d := &findData{items: shop.items, words: map[string][]string{}, in: map[string]map[string]bool{}, kind: map[string]string{},
+	d := &findData{items: shop.items, words: map[string][]string{}, own: map[string][]string{}, in: map[string]map[string]bool{}, kind: map[string]string{},
 		kinds: map[string]bool{}, names: map[string]string{}, vocab: understand.Vocab{Colours: shop.colours, Sizes: shop.sizes}}
 	for _, c := range colls.Collections {
 		d.names[c.Slug] = c.Name
+		d.colls = append(d.colls, CollectionRef{Slug: c.Slug, Name: c.Name})
 		if f := strings.Fields(c.Name); len(f) > 0 {
 			d.kind[c.Slug] = understand.Stem(f[len(f)-1])
 		}
@@ -437,10 +472,14 @@ func (s *Service) loadFind(ctx context.Context) (*findData, error) {
 			d.vocab.Collections = append(d.vocab.Collections, understand.Named{Slug: c.Slug, Name: c.Name})
 		}
 	}
+	var described []string
 	for _, r := range rows {
 		id := uuidString(r.ID)
-		d.words[id] = wordsOf(str(r.Name), str(r.Description))
-		if name := wordsOf(str(r.Name)); len(name) > 0 {
+		name, desc := wordsOf(str(r.Name)), wordsOf(str(r.Description))
+		described = append(described, desc...)
+		d.words[id] = append(slices.Clone(name), desc...)
+		d.own[id] = name
+		if len(name) > 0 {
 			d.kinds[understand.Stem(name[len(name)-1])] = true
 		}
 	}
@@ -450,7 +489,22 @@ func (s *Service) loadFind(ctx context.Context) (*findData, error) {
 			d.in[id] = map[string]bool{}
 		}
 		d.in[id][str(m.Slug)] = true
-		d.words[id] = append(d.words[id], wordsOf(str(m.Name))...)
+		name := wordsOf(str(m.Name))
+		d.words[id] = append(d.words[id], name...)
+		d.own[id] = append(d.own[id], name...)
 	}
+	var own []string
+	for _, it := range d.items {
+		own = append(own, d.own[it.id]...)
+		for _, f := range it.facts {
+			colour := wordsOf(f.colour)
+			own = append(own, colour...)
+			d.own[it.id] = append(append(d.own[it.id], colour...), wordsOf(f.size)...)
+		}
+	}
+	for _, c := range d.colls {
+		own = append(own, wordsOf(c.Name)...)
+	}
+	d.spell = understand.NewSpeller(own, d.kinds, described, s.otherNames(ctx))
 	return d, nil
 }

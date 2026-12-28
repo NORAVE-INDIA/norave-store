@@ -30,7 +30,7 @@ import { storyBlocks } from "./story-article";
 
 const story = (date: string, over = {}) => ({ date, excerpt: "How to measure.", image: "/media/a.webp", alt: "A felt hat", focus: "40% 60%", ...over });
 const row = (slug: string, over = {}) => ({ id: slug, slug, title: `Title ${slug}`, seo: { title: "", description: "" }, ...over });
-const site = (nav: { label: string; href: string }[] = []) => ({ state: "ready", site: { nav, footer: { columns: [] }, brand: { name: "NORAVÉ" }, notify: undefined, frame: { ...FRAME_WORDS, journal_intro: "Care, from the house." } } });
+const site = (nav: { label: string; href: string }[] = [], women = "off") => ({ state: "ready", site: { nav, footer: { columns: [] }, brand: { name: "NORAVÉ" }, notify: undefined, women: { state: women, nav: [] }, frame: { ...FRAME_WORDS, journal_intro: "Care, from the house." } } });
 const LIST = { pages: [row("old", { story: story("2027-01-02") }), row("about"), row("new", { story: story("2027-02-01") }), row("new-too", { story: story("2027-02-01") })] };
 
 beforeEach(() => {
@@ -151,6 +151,32 @@ describe("a story's own page", () => {
   });
 });
 
+describe("a women's story", () => {
+  const LISTED = { pages: [row("his", { story: story("2027-02-01", { side: "men" }) }), row("hers", { story: story("2027-01-02", { side: "women" }) }), row("hat-size", { story: story("2027-01-12", { side: "women" }) })] };
+  const open = async (women: string, look: "today" | "v2" = "v2") => {
+    loadSite.mockResolvedValue(site([], women));
+    apiGet.mockImplementation(async (path: string, schema: { parse: (v: unknown) => unknown }) =>
+      schema.parse(path.startsWith("/v1/pages") && !path.startsWith("/v1/pages/") ? LISTED : { ...row("hat-size"), sections: [], story: story("2027-01-12", { side: "women" }) }),
+    );
+    return render(await contentPage("hat-size", look));
+  };
+
+  it("opens on her side once that is open, and goes on to her own stories only", async () => {
+    const { container } = await open("everyone");
+    expect(container.querySelector("a[href='/women/journal']")).toBeInTheDocument();
+    expect(container.querySelector("a[href='/pages/hers']")).toBeInTheDocument();
+    expect(container.querySelector("a[href='/pages/his'], a[href='/journal']")).toBeNull();
+    const [trail] = [...container.querySelectorAll("script[type='application/ld+json']")].map((s) => JSON.parse(s.textContent ?? "{}"));
+    expect(trail.itemListElement.map((i: { name: string }) => i.name)).toEqual(["Home", "Women", "Journal", "Title hat-size"]);
+  });
+
+  it("while her side is closed it is an ordinary story of the one Journal", async () => {
+    const { container } = await open("off");
+    expect(container.querySelector("a[href='/journal']")).toBeInTheDocument();
+    expect(container.querySelector("a[href^='/women']")).toBeNull();
+  });
+});
+
 describe("the order of a story", () => {
   const stories = storiesOf(pageListSchema.parse(LIST).pages);
   it("goes on to the next older story, back to the newest after the oldest, and nowhere from the only one", () => {
@@ -223,7 +249,7 @@ describe("a story for search engines", () => {
     expect(buildSitemapEntries(base).map((e) => e.url)).not.toContain("https://shop.example/journal");
   });
   it("answers a real 404 for a Journal with no story, never for an outage", async () => {
-    expect(pageToCheck("/journal/")).toEqual({ kind: "journal" });
+    expect(pageToCheck("/journal/")).toEqual({ kind: "journal", side: "men" });
     const missing = (status: number, body: unknown) => isMissingPage("/journal", async () => ({ status, body }));
     expect(await missing(200, { pages: [row("about")] })).toBe(true);
     expect(await missing(200, LIST)).toBe(false);

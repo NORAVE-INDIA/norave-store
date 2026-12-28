@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 
 import { HatHero } from "@/components/brand/hat-hero";
@@ -13,6 +13,7 @@ import type { ResolvedTheme } from "@/lib/theme/theme";
 import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { canDraw3D } from "@/lib/three/can-draw-3d";
 import { useAfterPageLoad } from "@/lib/use-after-paint";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
@@ -89,9 +90,6 @@ function nameNight(look: SeasonLook, strength: Season["strength"], hat: boolean)
   for (const [screen, media] of [["phone", "(width < 48rem)"], ["computer", "(width >= 48rem)"]] as const)
     preload(still(look, strength, hat, "dark", screen), { as: "image", fetchPriority: "high", media });
 }
-
-const never = () => () => {};
-const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
 
 /** The look whose window is lit now, or null: the everyday store, or a shopper who switched the lights off. */
 function useLit(season: Season): SeasonLook | null {

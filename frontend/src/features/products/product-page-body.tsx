@@ -13,6 +13,9 @@ import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, productJsonLd, productTags, questionsJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
 
+import { PageSide } from "@/lib/side/page-side";
+import { HERS, isSide, type Side } from "@/lib/side/side";
+
 import { type ProductDress, ProductDetail } from "./product-detail";
 import { ProductReviews } from "./product-reviews";
 
@@ -24,10 +27,11 @@ const MORE = 4;
 
 /**
  * Up to four other pieces of the collection, from its first page as the collection shows it; none when it cannot load.
- * The pieces already shown under Wear it with (U4) are left out, so no piece is offered twice.
+ * The pieces already shown under Wear it with (U4) are left out, so no piece is offered twice, and a piece made for men
+ * or for women is followed by pieces of its own side.
  */
-async function morePieces(collection: string, skip: ReadonlySet<string>): Promise<ProductCard[]> {
-  const result = await loadCollection(collection, "");
+async function morePieces(collection: string, skip: ReadonlySet<string>, side: Promise<Side | null>): Promise<ProductCard[]> {
+  const result = await loadCollection(collection, "", (await side) ?? undefined);
   return result.state === "ready" ? result.page.products.filter((p) => !skip.has(p.slug)).slice(0, MORE) : [];
 }
 
@@ -49,24 +53,31 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
   const result = await loadProduct(slug);
   if (result.state === "missing") notFound();
   if (result.state === "unavailable") return <LoadFailed title="This product could not load." />;
-  const { product } = result;
-  const home = product.collections[0];
+  const { product: found } = result;
+  const home = found.collections[0];
+  const loading = loadSite();
+  // The side it belongs to, once everyone can reach both; a piece for everyone has none.
+  const side = loading.then((s): Side | null => (s.state === "ready" && s.site.women.state === "everyone" && isSide(found.made_for) ? found.made_for : null));
   const [site, pages, more, arrival, reviews] = await Promise.all([
-    loadSite(),
+    loading,
     loadPageList(),
-    dress?.More && home ? morePieces(home.slug, new Set([product.slug, ...product.pairs.map((p) => p.slug)])) : [],
+    dress?.More && home ? morePieces(home.slug, new Set([found.slug, ...found.pairs.map((p) => p.slug)]), side) : [],
     // Read for every dress: the product data says how long delivery takes (U2).
     loadArrival(),
-    loadReviews(product.slug),
+    loadReviews(found.slug),
   ]);
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
   const ready = site.state === "ready" ? site.site : null;
+  // A women's look is part of her side, so it waits until that is open.
+  const womenOpen = ready !== null && ready.women.state !== "off";
+  const product = womenOpen ? found : { ...found, lookbook: found.lookbook.filter((l) => l.side !== "women") };
+  const hers = (await side) === "women";
   const trail = [
-    { name: "Home", path: "/" },
+    { name: "Home", path: hers ? HERS.home : "/" },
     ...(home ? [{ name: home.name, path: `/collections/${home.slug}` }] : []),
     { name: product.name, path: `/products/${product.slug}` },
   ];
-  const faq = questionsJsonLd(product, siteUrl);
+  const faq = questionsJsonLd(product.questions, `${siteUrl.replace(/\/$/, "")}/products/${product.slug}`);
   return (
     <>
       {/* shortcut: Next's own tags cannot say product, so these reach a crawler in the head or just after it; move them to the edge if a real pin shows no price. */}
@@ -78,6 +89,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
       />
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
       {faq ? <JsonLd data={faq} /> : null}
+      {womenOpen && product.made_for === "women" ? <PageSide side="women" /> : null}
       <ProductDetail
         product={product}
         choice={{ size: named(picks.size), colour: named(picks.colour) }}
@@ -91,6 +103,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
         arrival={arrival}
         buyersFit={reviews ? buyersFit(reviews.fit) : ""}
         reviews={reviews ? <ProductReviews key={product.slug} slug={product.slug} name={product.name} first={reviews} /> : null}
+        side={await side}
         dress={dress}
       />
     </>

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
 import { type SearchPart, type SearchResult, searchSchema } from "@/lib/api/collections";
 
+import { useAskSide } from "@/lib/side/side-store";
+
 import type { SearchState } from "./search-results";
 
 /** A short pause after the last key, so a fast typist sends one search, not one per letter. */
@@ -14,13 +16,15 @@ type Answer = { term: string; status: "done" | "error"; result: SearchResult | n
 
 /**
  * Results for what the shopper is typing, a moment after they pause. An older answer never replaces a newer one.
- * ai lets Groq read a long search (a finished voice search); drop takes away the parts the shopper closed.
+ * ai lets Groq read a long search (a finished voice search); drop takes away the parts the shopper closed. It reads the
+ * side of the store the shopper is on.
  */
 export function useSearch(text: string, { ai = false, drop = [] }: { ai?: boolean; drop?: SearchPart[] } = {}): SearchState {
   const term = cleanSearch(text);
   const ready = searchLength(term) >= SEARCH_MIN;
+  const side = useAskSide();
   // One string for the extras, so a new list with the same parts is the same search.
-  const extra = (ai ? "&ai=1" : "") + drop.map((part) => `&drop=${part}`).join("");
+  const extra = (side ? `&for=${side}` : "") + (ai ? "&ai=1" : "") + drop.map((part) => `&drop=${part}`).join("");
   const key = term + extra;
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [last, setLast] = useState<SearchResult | null>(null);

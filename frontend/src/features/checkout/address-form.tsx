@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { PxSelect } from "@/components/shared/px-select";
-import { FIELD, FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON, V2_SELECT } from "@/components/shared/solid-button";
+import { FIELD_LABEL, SOLID_BUTTON, TEXT_BUTTON, V2_SELECT } from "@/components/shared/solid-button";
+import { TextField } from "@/components/shared/text-field";
 import { goSignInAgain, sendAccount } from "@/features/account/send";
 import { type Address, type AddressList, addressListSchema, type State } from "@/lib/api/checkout";
 import { ButtonIcon } from "@/components/shared/button-icon";
@@ -86,55 +87,6 @@ function MobileField({ value, set, error }: MobileProps) {
       <p id={noteId} className={note ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
         {note || MOBILE_HINT}
       </p>
-    </div>
-  );
-}
-
-type FieldProps = {
-  name: TextName;
-  label: string;
-  value: string;
-  set: (name: TextName, v: string) => void;
-  error?: string;
-  hint?: string;
-  optional?: boolean;
-  autoComplete?: string;
-  inputMode?: "numeric" | "tel" | "text";
-  maxLength: number;
-  className?: string;
-};
-
-/** One labelled field with its hint and its own mistake under it. */
-function Field({ name, label, value, set, error, hint, optional, autoComplete, inputMode, maxLength, className = "" }: FieldProps) {
-  const id = useId();
-  const noteId = `${id}-note`;
-  return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      <label htmlFor={id} className={FIELD_LABEL}>
-        {label}
-        {optional ? <span className="tracking-normal normal-case"> (optional)</span> : null}
-      </label>
-      <input
-        id={id}
-        name={name}
-        value={value}
-        onChange={(e) => set(name, e.target.value)}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        maxLength={maxLength}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? noteId : undefined}
-        className={FIELD}
-      />
-      {error ? (
-        <p id={noteId} className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={noteId} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -244,13 +196,13 @@ export function AddressForm({
       className="grid gap-5 sm:grid-cols-2"
     >
       <p className="text-sm text-pretty text-muted-foreground sm:col-span-2">Please write the address in English letters, the way the courier reads it.</p>
-      <Field {...field("full_name")} label="Full name" autoComplete="name" maxLength={80} className="sm:col-span-2" />
+      <TextField {...field("full_name")} label="Full name" autoComplete="name" maxLength={80} className="sm:col-span-2" />
       <MobileField value={values.phone} set={set} error={errors.phone} />
-      <Field {...field("line1")} label="House and street" autoComplete="address-line1" maxLength={120} className="sm:col-span-2" />
-      <Field {...field("line2")} label="Area" optional autoComplete="address-line2" maxLength={120} className="sm:col-span-2" />
-      <Field {...field("landmark")} label="Landmark" optional maxLength={80} className="sm:col-span-2" />
-      <Field {...field("pincode")} set={(_, v) => setPin(v)} label="Pin code" hint={pinHint} autoComplete="postal-code" inputMode="numeric" maxLength={6} />
-      <Field {...field("city")} label="City" autoComplete="address-level2" maxLength={60} />
+      <TextField {...field("line1")} label="House and street" autoComplete="address-line1" maxLength={120} className="sm:col-span-2" />
+      <TextField {...field("line2")} label="Area" optional autoComplete="address-line2" maxLength={120} className="sm:col-span-2" />
+      <TextField {...field("landmark")} label="Landmark" optional maxLength={80} className="sm:col-span-2" />
+      <TextField {...field("pincode")} set={(_, v) => setPin(v)} label="Pin code" hint={pinHint} autoComplete="postal-code" inputMode="numeric" maxLength={6} />
+      <TextField {...field("city")} label="City" autoComplete="address-level2" maxLength={60} />
       <div className="flex flex-col gap-2 sm:col-span-2">
         <span id={stateId} className={FIELD_LABEL}>
           State
@@ -267,8 +219,8 @@ export function AddressForm({
         />
         {errors.state_code ? <p className="text-sm text-destructive">{errors.state_code}</p> : null}
       </div>
-      <Field {...field("note")} label="Note for delivery" optional maxLength={200} className="sm:col-span-2" />
-      <Field {...field("gstin")} label="GSTIN" optional hint="Only for a business that wants its GSTIN on the invoice." maxLength={15} className="sm:col-span-2" />
+      <TextField {...field("note")} label="Note for delivery" optional maxLength={200} className="sm:col-span-2" />
+      <TextField {...field("gstin")} label="GSTIN" optional hint="Only for a business that wants its GSTIN on the invoice." maxLength={15} className="sm:col-span-2" />
       <label className="flex min-h-11 items-center gap-3 text-sm text-foreground sm:col-span-2">
         <input type="checkbox" checked={values.make_default} onChange={(e) => setValues((s) => ({ ...s, make_default: e.target.checked }))} className="size-5 accent-foreground" />
         Use this address first next time

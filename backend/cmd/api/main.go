@@ -143,7 +143,7 @@ func run() error {
 		// Order emails go through the same sender as sign in codes.
 		mails := checkout.OrderMail{Store: checkout.PGStore{Pool: pool}, StoreURL: cfg.PublicBaseURL,
 			Send: func(ctx context.Context, l checkout.Letter) error {
-				m := account.Mail{To: l.To, Subject: l.Subject, Text: l.Text, HTML: l.HTML}
+				m := account.Mail{To: l.To, Subject: l.Subject, Text: l.Text, HTML: l.HTML, ReplyTo: l.ReplyTo}
 				if l.Invoice != nil {
 					m.Files = []account.File{{Name: l.Invoice.FileName(), Type: "application/pdf", Data: l.Invoice.PDF}}
 				}
@@ -159,6 +159,7 @@ func run() error {
 			mails.Notify(ctx, orderID, kind)
 			tellOrder(ctx, orderID)
 		}
+		shop.NotifyQuestion = mails.NotifyQuestion
 		shop.Changed = tellOrder
 		parcelNews = &parcels.Service{Pool: pool, Changed: tellOrder}
 		if cfg.DevShiprocketAddr != "" {

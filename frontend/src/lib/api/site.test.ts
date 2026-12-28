@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { APP_WORDS } from "@/lib/app-words";
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
 import { FRAME_WORD_MAX, FRAME_WORDS } from "@/lib/frame-words";
+import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
 
 import { siteSchema } from "./site";
 
@@ -63,11 +64,7 @@ describe("siteSchema notify words", () => {
   it("uses the store's words when none are published", () => {
     for (const notify of [undefined, null, {}, { button: "", line: " ", done: null }]) {
       const r = siteSchema.parse({ ...base, home, notify });
-      expect(r.notify).toEqual({
-        button: "Tell me when it opens",
-        line: "We use this only to tell you when it opens. Nothing else, and we remove it whenever you ask. You must be 18 or older. [How we keep your details](/pages/privacy).",
-        done: "You are on the list. We will tell you when it opens.",
-      });
+      expect(r.notify).toEqual(NOTIFY_DEFAULTS);
     }
   });
   it("keeps the published words and fills only the missing ones", () => {

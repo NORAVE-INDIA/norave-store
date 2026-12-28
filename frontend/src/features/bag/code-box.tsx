@@ -5,9 +5,11 @@ import { useId, useRef, useState } from "react";
 
 import { FIELD, FIELD_LABEL, OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { duration, ease, spring } from "@/lib/motion";
+import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 
-import { useBagActions } from "./bag-provider";
+import { useBag, useBagActions } from "./bag-provider";
+import { CodeOffers } from "./code-offers";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
 const TRY_AGAIN = "The code could not be checked just now. Please try again.";
@@ -16,10 +18,14 @@ const TRY_AGAIN = "The code could not be checked just now. Please try again.";
  * The redeem code box, the same in the bag and at checkout (Phase 7). One code at a time: the code that applies with
  * Remove; a kept code that gives nothing yet, with why; or "Have a code?", which opens a field. A wrong code is said
  * beside the field and nothing is kept. onChanged runs after every change the store took (checkout reads its order
- * again), and the store's answer is the bag, so the drawer shows the new prices at once.
+ * again), and the store's answer is the bag, so the drawer shows the new prices at once. Under it, the codes this
+ * shopper may use here (G2), read from the bag.
  */
 export function CodeBox({ code, tried, problem, onChanged, className }: { code: string; tried: string; problem: string; onChanged?: () => void; className?: string }) {
   const { code: change } = useBagActions();
+  const bag = useBag().data;
+  // Checkout is drawn on the server, where the bag is never read; the header may have read it before this wakes up.
+  const offers = (useHydrated() && bag?.offers) || [];
   const still = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -178,6 +184,7 @@ export function CodeBox({ code, tried, problem, onChanged, className }: { code: 
             )}
           </m.div>
         </AnimatePresence>
+        <CodeOffers offers={offers} swap={code !== ""} busy={busy} onUse={(c) => void send(c)} />
         {error ? (
           <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-pretty text-foreground">
             {error}

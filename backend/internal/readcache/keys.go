@@ -48,11 +48,7 @@ func CollectionTags(slug, id string) []string {
 	return []string{"collection:" + slug, "collection:" + id}
 }
 
-// SearchKey is one search, by the lowercased text, the result size and whether only pieces on sale are asked for.
-func SearchKey(q string, limit int, offers bool) string {
-	return "search:" + strconv.Itoa(limit) + ":" + strconv.FormatBool(offers) + ":" + q
-}
-
-// FindKey is what the search that reads a long sentence matches against: every live piece with its words and
-// collections, and what the store sells. Cleared by ProductListTag and CollectionsTag.
+// FindKey is what the search matches against: every live piece with its words and
+// collections, and what the store sells. Cleared by ProductListTag, CollectionsTag and SiteTag
+// (the other names shoppers use come from the site).
 const FindKey = "search:find"

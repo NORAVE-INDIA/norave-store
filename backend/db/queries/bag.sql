@@ -118,6 +118,7 @@ SELECT l.id, l.variant_id, l.quantity, l.price_paise_added, coalesce(p.id::text,
             ELSE coalesce(p.sell_state, 'gone') END::text AS sell_state,
        b.number AS batch_number, b.dispatch_by AS batch_dispatch_by,
        coalesce(v.size, '')::text AS size, coalesce(v.colour, '')::text AS colour,
+       EXISTS (SELECT 1 FROM catalog_public.variants_v3 o WHERE o.product_id = v.product_id AND o.size <> v.size)::bool AS other_sizes,
        coalesce(v.price_paise, 0)::bigint AS price_paise, v.mrp_paise, coalesce(v.available, 0)::int AS available,
        img.alt_text AS image_alt, img.width AS image_width, img.height AS image_height, img.variants AS image_variants
 FROM commerce.bag_lines l

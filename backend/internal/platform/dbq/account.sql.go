@@ -468,11 +468,13 @@ func (q *Queries) ShopperDevices(ctx context.Context, tokenHash []byte) ([]Shopp
 
 const shopperLists = `-- name: ShopperLists :many
 SELECT j.id, j.list_kind, j.joined_at,
-       coalesce(p.slug, c.slug, '')::text AS slug, coalesce(p.name, c.name, '')::text AS name
+       coalesce(p.slug, c.slug, '')::text AS slug,
+       concat_ws(', ', coalesce(p.name, c.name), nullif(v.size, ''), nullif(v.colour, ''))::text AS name
 FROM commerce.list_joins j
-LEFT JOIN catalog_public.products_v1 p ON j.list_kind = 'product' AND p.id = j.list_id
+LEFT JOIN catalog_public.variants_v3 v ON j.list_kind = 'variant' AND v.id = j.list_id
+LEFT JOIN catalog_public.products_v1 p ON p.id = CASE j.list_kind WHEN 'product' THEN j.list_id WHEN 'variant' THEN v.product_id END
 LEFT JOIN catalog_public.collections_v1 c ON j.list_kind = 'collection' AND c.id = j.list_id
-WHERE j.customer_id = $1::uuid
+WHERE j.customer_id = $1::uuid AND (j.list_kind <> 'variant' OR j.told_at IS NULL)
 ORDER BY j.joined_at DESC, j.id
 LIMIT 100
 `
@@ -486,7 +488,8 @@ type ShopperListsRow struct {
 }
 
 // S8b-3. The Notify me lists of the signed in shopper, newest first, with today's name and address word of the
-// product or collection. One no longer on the store comes back with an empty slug.
+// product or collection; a size wait (G3) reads as the piece and its size, and goes once it was answered. One no longer
+// on the store comes back with an empty slug.
 func (q *Queries) ShopperLists(ctx context.Context, customerID pgtype.UUID) ([]ShopperListsRow, error) {
 	rows, err := q.db.Query(ctx, shopperLists, customerID)
 	if err != nil {

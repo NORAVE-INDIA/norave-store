@@ -251,10 +251,10 @@ describe("edge copies of public pages (Phase 14b)", () => {
   const session = `nv_a=${"a".repeat(43)}`;
 
   it("keeps only public pages, whole page loads, for visitors not signed in", () => {
-    for (const path of ["/", "/shop", "/contact", "/journal", "/collections", "/collections/hats", "/products/classic-belt", "/pages/our-story"]) {
+    for (const path of ["/", "/women", "/women/shop", "/women/lookbook", "/women/journal", "/shop", "/contact", "/journal", "/collections", "/collections/hats", "/products/classic-belt", "/pages/our-story"]) {
       assert.ok(pageKey(page(path)), path);
     }
-    for (const path of ["/account", "/checkout", "/orders/NRV-1", "/track", "/track/NRV-1", "/search", "/sign-in", "/s/abc", "/preview", "/v1/site"]) {
+    for (const path of ["/account", "/checkout", "/orders/NRV-1", "/track", "/track/NRV-1", "/search", "/sign-in", "/s/abc", "/preview", "/v1/site", "/women/belts", "/womens"]) {
       assert.equal(pageKey(page(path)), null, path);
     }
     assert.equal(pageKey(page("/", { cookie: session })), null, "a signed in shopper");
@@ -268,6 +268,15 @@ describe("edge copies of public pages (Phase 14b)", () => {
     assert.equal(pageKey(new Request("https://norave.in/", { method: "POST", headers: { accept: "text/html" } })), null);
     assert.equal(pageKey(page("/shop?code=SAVE10")), null, "a redeem code link reaches the website");
     assert.equal(pageKey(page("/shop?_rsc=x")), null);
+  });
+
+  it("lets the website send someone who picked the women's side to hers, only from outside and only from the front page", () => {
+    const back = { cookie: "nv_c=all; norave-side=women", "sec-fetch-site": "none" };
+    assert.equal(pageKey(page("/", back)), null, "typed in");
+    assert.equal(pageKey(page("/", { ...back, "sec-fetch-site": "cross-site" })), null, "from Instagram");
+    assert.ok(pageKey(page("/", { ...back, "sec-fetch-site": "same-origin" })), "a tap on Men inside the store");
+    assert.ok(pageKey(page("/", { ...back, cookie: "norave-side=men" })), "picked Men");
+    assert.ok(pageKey(page("/shop", back)), "any other page");
   });
 
   it("one copy for every Instagram visitor, filters kept apart", () => {

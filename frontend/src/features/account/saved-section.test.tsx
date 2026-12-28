@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BagProvider } from "@/features/bag/bag-provider";
 import { fixtureCard } from "@/test/fixtures";
 
+vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+
 import { SaveError, SaveHeart } from "./save-heart";
 import { SavedSection, savedLine } from "./saved-section";
 
@@ -41,6 +43,7 @@ describe("saved pieces", () => {
     const f = serve();
     render(<SavedSection />, { wrapper: BagProvider });
     expect(await screen.findByText(piece.name)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `Add to bag, ${piece.name}` })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: `Saved. Let ${piece.name} go` }));
     await waitFor(() => expect(f.mock.calls.some(([u, i]) => u === `/api/account/saved/${piece.slug}` && i?.method === "DELETE")).toBe(true));
   });

@@ -11,7 +11,7 @@ import (
 
 // Codes kept for one shopper (Phase 7, 9 Dec 2026): Mission Control may keep a redeem code for one shopper alone, and
 // Your codes lists those still on, not ended and not used up, so the shopper finds the code that was made for them. Checkout takes
-// it only from their account (checkout.codeUses).
+// it only from their account (codes.UseRefused).
 
 // KeptCode is a code kept for the shopper. Percent is whole percent for a percent code; OffPaise the amount for a flat one.
 type KeptCode struct {

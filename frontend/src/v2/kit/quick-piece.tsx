@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { Markdown } from "@/components/shared/markdown";
 import { V2_LABEL } from "@/components/shared/solid-button";
 import { useBagUi } from "@/features/bag/bag-provider";
-import { NotifyBlock } from "@/features/notify/notify-block";
+import { NotifyBlock, sizeWait } from "@/features/notify/notify-block";
 
 import { QuickPurchase } from "../product/purchase";
 import { quickQuery } from "./quick-add";
@@ -48,7 +48,7 @@ export function QuickPiece({ slug, onClose, fallback }: { slug: string; onClose:
           ))}
         </dl>
       ) : null}
-      <QuickPurchase product={product} notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />} />
+      <QuickPurchase product={product} notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />} sizeWait={sizeWait(notify)} />
       <Link
         href={`/products/${product.slug}`}
         className="-mx-1.5 inline-flex min-h-11 items-center self-start rounded-full px-1.5 text-sm text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

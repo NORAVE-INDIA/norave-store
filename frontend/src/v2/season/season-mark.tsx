@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { lookAt, nextChange, PLACES, type Season } from "@/lib/season";
 import { showLook } from "@/lib/season-look";
+import { sideNow, useSide } from "@/lib/side/side-store";
 import { setEvening } from "@/lib/theme/theme-store";
 
 import { CardLight } from "./card-light";
@@ -28,7 +29,8 @@ export function glowOn(path: string, look: ReturnType<typeof lookAt>, { where, s
 /**
  * Marks the page with the season's look, which everything festive reads, and with nothing on the everyday store. By
  * dates it changes by itself on the minute: an hour ahead it asks the server for the time and waits from there. The
- * words, the window, the lights and the evening theme follow what it says here, so everything changes together.
+ * words, the window, the lights and the evening theme follow what it says here, so everything changes together. The
+ * women's side has colours of its own, so nothing festive is lit there.
  */
 export function SeasonMark({ season }: { season: Season }) {
   const [now, setNow] = useState(season.at);
@@ -88,12 +90,18 @@ export function SeasonMark({ season }: { season: Season }) {
 
   // The later of the two: a page kept from before a change never brings the old look back.
   const at = Math.max(now, season.at);
-  const look = lookAt(season, at);
+  const side = useSide();
+  const look = side === "women" ? "off" : lookAt(season, at);
   const lit = glowOn(usePathname() ?? "/", look, season);
-  useEffect(() => showLook(look, lit, at), [look, lit, at]);
+  // The page starts as the men's in React and turns a moment later; until then nothing is lit for her either.
+  useEffect(() => {
+    if (sideNow() === side) showLook(look, lit, at);
+  }, [side, look, lit, at]);
   useEffect(() => () => showLook(null), []);
   const evening = season.evening && look !== "off";
-  useEffect(() => setEvening(evening), [evening]);
+  useEffect(() => {
+    if (sideNow() === side) setEvening(evening);
+  }, [side, evening]);
 
   return look === "off" ? null : (
     <>

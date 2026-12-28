@@ -21,28 +21,43 @@ function replies(...list: Reply[]) {
 }
 const sent = (f: ReturnType<typeof vi.fn>, i: number) => ({ path: f.mock.calls[i][0] as string, body: JSON.parse(f.mock.calls[i][1].body as string) as unknown });
 
-beforeEach(() => leaveSignIn.mockReset());
+beforeEach(() => {
+  leaveSignIn.mockReset();
+  sessionStorage.clear(); // a code sent in one test is not waiting in the next
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sign in with an email", () => {
-  it("asks for the email, then a password or a code, the same for every email", async () => {
-    replies();
+  it("checks the email, then sends a code, the same for every email", async () => {
+    const f = replies({ status: 200, body: { sent: true } });
     render(<EmailSignIn next="/collections/hats" lead />);
     await userEvent.type(screen.getByLabelText("Email"), "shopper@example");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
     expect(screen.getByRole("alert")).toHaveTextContent("check the email");
+    await userEvent.click(screen.getByRole("button", { name: "Use my password instead" }));
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(f).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText("Email"), ".com");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
-    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    expect(await screen.findByLabelText("Code")).toBeInTheDocument();
     expect(screen.getByText("shopper@example.com")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Email me a code instead" })).toBeInTheDocument();
+    expect(sent(f, 0)).toEqual({ path: "/api/account/email/start", body: { email: "shopper@example.com", next: "/collections/hats" } });
+  });
+
+  it("stays on the email with the reason when no code could be sent", async () => {
+    replies({ status: 429, body: { error: { code: "RATE_LIMITED", message: "x" } } });
+    render(<EmailSignIn next="/" lead />);
+    await userEvent.type(screen.getByLabelText("Email"), "shopper@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please wait a moment");
+    expect(screen.getByLabelText("Email")).toHaveValue("shopper@example.com");
   });
 
   it("signs in with a password and goes where the shopper was going", async () => {
     const f = replies({ status: 200, body: { next: "/collections/hats" } });
     render(<EmailSignIn next="/collections/hats" lead />);
     await userEvent.type(screen.getByLabelText("Email"), "shopper@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use my password instead" }));
     await userEvent.type(await screen.findByLabelText("Password"), "boots and a felt hat");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(leaveSignIn).toHaveBeenCalledWith("/collections/hats"));
@@ -53,7 +68,7 @@ describe("sign in with an email", () => {
     replies({ status: 401, body: { error: { code: "PASSWORD_WRONG", message: "That email and password don't match. Email me a code to sign in." } } });
     render(<EmailSignIn next="/" lead />);
     await userEvent.type(screen.getByLabelText("Email"), "shopper@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use my password instead" }));
     await userEvent.type(await screen.findByLabelText("Password"), "wrong one here");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("don't match");
@@ -68,7 +83,7 @@ describe("sign in with an email", () => {
     );
     render(<EmailSignIn next="/" lead />);
     await userEvent.type(screen.getByLabelText("Email"), "shopper@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use my password instead" }));
     await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
     expect(await screen.findByLabelText("Code")).toBeInTheDocument();
     expect(sent(f, 0)).toEqual({ path: "/api/account/email/start", body: { email: "shopper@example.com", next: "/" } });
@@ -85,8 +100,7 @@ describe("sign in with an email", () => {
     replies({ status: 200, body: { sent: true } }, { status: 200, body: { next: "/products/ranch-hat", is_new: true, has_password: false } });
     render(<EmailSignIn next="/products/ranch-hat" lead />);
     await userEvent.type(screen.getByLabelText("Email"), "new@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with email" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Email me a code instead" }));
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
     await userEvent.type(await screen.findByLabelText("Code"), "123456");
     await waitFor(() => expect(leaveSignIn).toHaveBeenCalledWith("/account/welcome?next=%2Fproducts%2Franch-hat"));
   });
