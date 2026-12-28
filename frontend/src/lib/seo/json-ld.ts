@@ -44,8 +44,7 @@ export function productTags(product: Product): [property: string, content: strin
   const word = { PreOrder: "preorder", InStock: "instock" }[availability(product.stock, product.sell_state, product.batch?.state === "taking").split("/").pop()!];
   return [
     ["og:type", "product"],
-    ["product:price:amount", rupees(product.price_paise)],
-    ["product:price:currency", "INR"],
+    ...(product.price_paise > 0 ? ([["product:price:amount", rupees(product.price_paise)], ["product:price:currency", "INR"]] as [string, string][]) : []),
     ["og:availability", word ?? "out of stock"],
   ];
 }
@@ -150,6 +149,8 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
     ...(o.ends && validUntil(o.ends) ? { priceValidUntil: validUntil(o.ends) } : {}),
     ...delivery,
   });
+  // No price yet (Coming soon): nothing is offered, so no offer is told, never one at ₹0.
+  const priced = product.price_paise > 0;
   const description = plainDescription(product.description, DESCRIPTION_MAX);
   const images = imageUrls(product.images);
   const gender = genderOf(product);
@@ -192,7 +193,7 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
       ...shared,
       url,
       productGroupID: product.slug,
-      offers: low !== high ? offers : { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length },
+      ...(priced ? { offers: low !== high ? offers : { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: rupees(low), highPrice: rupees(high), offerCount: rows.length } } : {}),
       variesBy: ["https://schema.org/size", ...(colours ? ["https://schema.org/color"] : [])],
       hasVariant: product.variants.map((v) => {
         const at = new URL(url);
@@ -208,13 +209,13 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
           ...(images.length ? { image: images[0] } : {}),
           ...(opts.brand ? { brand: { "@type": "Brand", name: opts.brand } } : {}),
           url: at.toString(),
-          offers: offerOf({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }, at.toString()),
+          ...(priced ? { offers: offerOf({ price_paise: v.price_paise, stock: v.stock, sku: v.sku }, at.toString()) } : {}),
         };
       }),
     };
   }
   const sku = product.variants.length === 1 ? product.variants[0].sku : "";
-  return { "@context": CONTEXT, "@type": "Product", ...shared, ...(sku ? { sku } : {}), url, offers };
+  return { "@context": CONTEXT, "@type": "Product", ...shared, ...(sku ? { sku } : {}), url, ...(priced ? { offers } : {}) };
 }
 
 /**

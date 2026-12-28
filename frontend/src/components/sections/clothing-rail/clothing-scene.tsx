@@ -7,7 +7,7 @@ import { CatmullRomCurve3, DoubleSide, type Group, type Material, PlaneGeometry,
 
 import type { ProductImage } from "@/lib/api/products";
 import type { TrendingItem } from "@/lib/api/trending";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { canvasURL, modelURL, priceTag } from "@/lib/three/rail-bits";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { Studio, useLeather } from "@/lib/three/studio";
@@ -296,7 +296,7 @@ const Piece = memo(function Piece({ item, index, u, k, colours, sim, live }: Pie
         )}
         {/* A 3D piece has real depth, so its tag hangs in front of it instead of inside it. */}
         <group ref={tag} position={model ? [0, 0, 34 * u] : undefined}>
-          <Tag text={formatPrice(item.price_paise)} u={u} colours={colours} />
+          <Tag text={piecePrice(item.price_paise)} u={u} colours={colours} />
         </group>
       </group>
     </group>

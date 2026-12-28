@@ -10,7 +10,7 @@ import { StoryRows } from "@/features/search/story-rows";
 import type { CollectionLink, SearchPart } from "@/lib/api/collections";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { otherSide, SIDE_NAME, type Side, withSide } from "@/lib/side/side";
-import { formatPrice } from "@/lib/format/price";
+import { formatPrice, piecePrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { LABEL, PILL } from "../look";
@@ -62,7 +62,7 @@ function Row({ card, onOpen }: { card: Card; onOpen: () => void }) {
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate font-luxe text-lg leading-snug text-foreground">{card.name}</span>
           <span className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
-            <span className="text-foreground">{formatPrice(card.price_paise)}</span>
+            <span className="text-foreground">{piecePrice(card.price_paise)}</span>
             {mrp ? (
               <s className="text-muted-foreground">
                 {/* Struck text is not read out as struck, so a screen reader hears which price was before. */}

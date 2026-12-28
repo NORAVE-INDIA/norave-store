@@ -201,6 +201,9 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	if err != nil {
 		return cached{}, err
 	}
+	if sellState(row.SellState) == SellNotify && legal != nil && legal.MakerName == nil {
+		legal = nil // coming soon with its facts not filled in: Mission Control's default country is not a fact about it
+	}
 	refs, err := s.collectionsOf(ctx, row.ID)
 	if err != nil {
 		return cached{}, err

@@ -21,6 +21,7 @@ import { JournalIndex, JournalLead } from "./journal/journal-list";
 import { HER_ARROW, HER_ZOOM, HerHead } from "./kit";
 import { HerLook } from "./looks/her-look";
 import { isWide } from "./looks/pins";
+import { DipBow } from "./season/trim";
 
 const SECTION = "container-page py-14 md:py-24";
 /** Every second column hangs a little lower, like pieces on a rail. */
@@ -50,6 +51,7 @@ function WornTile({ look, className }: { look: Look; className: string }) {
           <ArrowRight aria-hidden strokeWidth={1.75} className={HER_ARROW} />
         </span>
       </Link>
+      <DipBow />
     </li>
   );
 }
@@ -84,7 +86,7 @@ function HerLookbookSection({ section, looks }: { section: SectionOf<"lookbook">
   return (
     <section aria-labelledby={id} className={SECTION}>
       <HerHead id={id} heading={section.heading || "The Lookbook"} more={looks.length > 1 ? { label: `See all ${looks.length} looks`, href: HERS.lookbook } : null} />
-      <HerLook look={looks[0]} level="h3" />
+      <HerLook look={looks[0]} level="h3" festive />
     </section>
   );
 }

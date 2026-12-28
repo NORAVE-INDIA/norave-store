@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
@@ -313,7 +313,7 @@ export function ClothingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
             }}
             type="button"
             tabIndex={i === (active ?? 0) ? 0 : -1}
-            aria-label={`${it.name}, ${formatPrice(it.price_paise)}`}
+            aria-label={`${it.name}, ${piecePrice(it.price_paise)}`}
             aria-pressed={active === i}
             onFocus={() => {
               if (pointer.current.id < 0) {
@@ -340,7 +340,7 @@ export function ClothingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
           <>
             <p className="text-sm text-foreground">{current.name}</p>
             <p className="text-sm text-muted-foreground tabular-nums">
-              {formatPrice(current.price_paise)} · {active! + 1} of {count}
+              {piecePrice(current.price_paise)} · {active! + 1} of {count}
             </p>
           </>
         ) : (
@@ -351,7 +351,7 @@ export function ClothingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
         {items.map((it) => (
           <li key={it.slug}>
             <Link href={`/products/${it.slug}`} tabIndex={-1}>
-              {it.name}, {formatPrice(it.price_paise)}
+              {it.name}, {piecePrice(it.price_paise)}
             </Link>
           </li>
         ))}

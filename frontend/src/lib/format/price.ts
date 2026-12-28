@@ -7,6 +7,11 @@ export function formatPrice(paise: number): string {
   return `₹${paise % 100 === 0 ? inr.format(rupees) : inrExact.format(rupees)}`;
 }
 
+/** A piece's price on the store: "Coming soon" while Mission Control has set none, which only a Notify me piece may have. */
+export function piecePrice(paise: number): string {
+  return paise > 0 ? formatPrice(paise) : "Coming soon";
+}
+
 /** The saving between a struck price and the real price, or null when there is none. */
 export function formatSaving(paise: number, mrpPaise: number | null): string | null {
   if (mrpPaise === null || mrpPaise <= paise) return null;
