@@ -32,6 +32,8 @@ type Site struct {
 	Checkout     Checkout      `json:"checkout"`
 	Frame        Frame         `json:"frame"`
 	App          App           `json:"app"`
+	Season       Season        `json:"season"`
+	Women        Women         `json:"women"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -64,7 +66,7 @@ type Notify struct {
 
 // Frame is the words of the new store's frame (Phase 19c), read only by the new store: the spoken names of the
 // dock's Home, Offers and bag buttons, the search button's spoken name (dock and header) and the search bar's
-// placeholder, the home page's three promise lines (19d) and the product page's Delivery and returns lines and the
+// placeholder, the four promise lines on a piece and in the bag (19d) and the product page's Delivery and returns lines and the
 // label before its links (19f2). Empty strings when Mission Control has not published them, and the website then
 // uses its own words.
 type Frame struct {
@@ -76,6 +78,7 @@ type Frame struct {
 	Promise1          string `json:"promise_1"`
 	Promise2          string `json:"promise_2"`
 	Promise3          string `json:"promise_3"`
+	Promise4          string `json:"promise_4"`
 	Delivery1         string `json:"delivery_1"`
 	Delivery2         string `json:"delivery_2"`
 	Delivery3         string `json:"delivery_3"`
@@ -100,6 +103,90 @@ type App struct {
 	On    bool              `json:"on"`
 	Words map[string]string `json:"words"`
 }
+
+// Season is the Christmas and New Year look Mission Control picked (FESTIVE-WINDOW-PLAN.md, W2): off, by hand, or by
+// each look's dates, with where the lights show, the pieces they fall on and the words. The website decides which look
+// runs at each moment (frontend src/lib/season.ts); an empty word is the website's own.
+type Season struct {
+	Look      string      `json:"look"`
+	Christmas SeasonDates `json:"christmas"`
+	NewYear   SeasonDates `json:"new_year"`
+	Strength  string      `json:"strength"`
+	// Where is each place the lights can show, by name: home, rail, product, buttons and header.
+	Where map[string]bool `json:"where"`
+	// Ledge is the address of the piece in the window, or empty for the house hat.
+	Ledge    string         `json:"ledge"`
+	Midnight SeasonMidnight `json:"midnight"`
+	Evening  bool           `json:"evening"`
+	Words    SeasonWordSet  `json:"words"`
+	// MenOnly keeps the look off the women's side, which has its own words.
+	MenOnly    bool          `json:"men_only"`
+	WordsWomen SeasonWordSet `json:"words_women"`
+}
+
+// UnmarshalJSON reads an odd season as the everyday store, as Mission Control does: a look may never close the store.
+func (s *Season) UnmarshalJSON(raw []byte) error {
+	type plain Season
+	var p plain
+	if json.Unmarshal(raw, &p) != nil {
+		p = plain{Look: SeasonOff}
+	}
+	*s = Season(p)
+	return nil
+}
+
+// SeasonOff is the everyday store: also what a site published before the season existed gets.
+const SeasonOff = "off"
+
+// SeasonDates is when one look runs, both moments in RFC 3339 or both empty. The minute it ends is part of it.
+type SeasonDates struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// SeasonMidnight is the moment on the last night of the year, and the address of the piece its button opens.
+type SeasonMidnight struct {
+	On      bool   `json:"on"`
+	Product string `json:"product"`
+}
+
+// SeasonWordSet is one side's words, for each look.
+type SeasonWordSet struct {
+	Christmas SeasonWords `json:"christmas"`
+	NewYear   SeasonWords `json:"new_year"`
+}
+
+// SeasonWords is one look's words: three on the opening, the closing line at the foot of the pages, and the greetings
+// on the ribbon across the top corner (with / between them). An empty one is the store's own.
+type SeasonWords struct {
+	Headline string `json:"headline"`
+	Line     string `json:"line"`
+	Button   string `json:"button"`
+	Closing  string `json:"closing"`
+	Ribbon   string `json:"ribbon"`
+}
+
+// Women is the women's side of the store (WOMENS-STORE-PLAN.md): who sees it, whether its colours move, its own menu and
+// the title and description of its front page. Her front page's sections come from GET /v1/home?for=women.
+type Women struct {
+	// State is off, team (only devices marked as the team's) or everyone.
+	State string `json:"state"`
+	// Wall is moving or still.
+	Wall        string `json:"wall"`
+	Nav         []Link `json:"nav"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+// The switch of the women's side. Anything else, a site published before it existed included, is off.
+const (
+	WomenOff      = "off"
+	WomenTeam     = "team"
+	WomenEveryone = "everyone"
+
+	WallMoving = "moving"
+	WallStill  = "still"
+)
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
 // in Markdown), the line under Pay, and the closing line under the order. Empty strings when Mission Control has not published them, and
@@ -126,13 +213,21 @@ type Announcement struct {
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
-// Contact is how shoppers reach the store, shown on its contact page: customer care and the grievance officer the
-// e-commerce rules ask every online seller to name. Empty until Mission Control publishes it.
+// Contact is how shoppers reach the store, shown on its contact page: customer care, and the questions answered there.
+// Empty until Mission Control publishes it.
 type Contact struct {
-	Email     string    `json:"email"`
-	Phone     string    `json:"phone"`
-	Hours     string    `json:"hours"`
-	Grievance Grievance `json:"grievance"`
+	Email string `json:"email"`
+	Phone string `json:"phone"`
+	Hours string `json:"hours"`
+	// Questions is nil until Mission Control saves them (the website then shows its own), and empty when the team took
+	// every one off.
+	Questions []Question `json:"questions,omitzero"`
+}
+
+// Question is one question and its answer (Markdown).
+type Question struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
 }
 
 // Mode is whether shoppers see the store: "open", "coming_soon" or "maintenance", with the headline and message
@@ -178,14 +273,6 @@ const (
 	AccentRed = "red"
 	AccentInk = "ink"
 )
-
-// Grievance is the grievance officer: who handles complaints, their role and how to reach them.
-type Grievance struct {
-	Name        string `json:"name"`
-	Designation string `json:"designation"`
-	Email       string `json:"email"`
-	Phone       string `json:"phone"`
-}
 
 // Footer holds link columns, social links and the closing note.
 type Footer struct {

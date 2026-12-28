@@ -47,7 +47,7 @@ const LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
  * A photograph at its own full shape, so a hat or a boot is never cut off.
  * shortcut: the space is held at 4:5, so a photo of another shape settles once as it loads; send sizes with the page when that shows.
  */
-function Photo({ image, alt, caption = "", priority = false, className }: { image: string; alt: string; caption?: string; priority?: boolean; className?: string }) {
+export function StoryPhoto({ image, alt, caption = "", priority = false, className }: { image: string; alt: string; caption?: string; priority?: boolean; className?: string }) {
   return (
     <figure className={className}>
       <Image src={image} alt={alt} width={960} height={1200} priority={priority} unoptimized className="h-auto w-full bg-surface v2:rounded-card" />
@@ -61,7 +61,7 @@ function Photo({ image, alt, caption = "", priority = false, className }: { imag
 }
 
 /** The words of one part, in the house reading style: its label after a short rule, its heading, then the text. */
-function Words({ text, part }: { text: Text; part: number }) {
+export function StoryWords({ text, part }: { text: Text; part: number }) {
   const { eyebrow, heading, body, cta, align } = text;
   const centre = align === "center";
   return (
@@ -79,14 +79,14 @@ function Words({ text, part }: { text: Text; part: number }) {
       <Markdown text={body} className={cn("text-[1.0625rem] leading-[1.75] text-pretty text-foreground", !centre && "doc-body")} />
       {cta ? (
         <div className="-mt-5">
-          <SectionCta cta={cta} className="v2:rounded-full v2:bg-foreground v2:text-sm v2:font-medium v2:tracking-normal v2:text-background v2:normal-case" />
+          <SectionCta cta={cta} className="season-edge v2:rounded-full v2:bg-foreground v2:text-sm v2:font-medium v2:tracking-normal v2:text-background v2:normal-case" />
         </div>
       ) : null}
     </section>
   );
 }
 
-type Props = {
+export type ArticleProps = {
   page: Page & { story: NonNullable<Page["story"]> };
   /** The page's sections, after the store left out the ones it does not draw. */
   sections: Section[];
@@ -98,7 +98,7 @@ type Props = {
 };
 
 /** A Journal story: its cover and opening words side by side, its spreads, then the story to read next. */
-export function StoryArticle({ page, sections, journal, next, notify, draw }: Props) {
+export function StoryArticle({ page, sections, journal, next, notify, draw }: ArticleProps) {
   const { story } = page;
   const first = sections[0];
   // A hero opens the story by itself. A reading page gives the opening its title and keeps its own first line.
@@ -109,7 +109,7 @@ export function StoryArticle({ page, sections, journal, next, notify, draw }: Pr
   const lede = reading ? "" : story.excerpt || page.seo.description;
   const { lead, blocks } = storyBlocks(shown);
   const parts = shown.filter((s) => s.type === "text" && s.heading);
-  const words = (texts: Text[]) => texts.map((t) => <Words key={t.id} text={t} part={parts.length > 1 ? parts.indexOf(t) + 1 : 0} />);
+  const words = (texts: Text[]) => texts.map((t) => <StoryWords key={t.id} text={t} part={parts.length > 1 ? parts.indexOf(t) + 1 : 0} />);
   const day = (
     <p className={cn("rule-label", LABEL)}>
       <time dateTime={story.date}>{updatedLabel(story.date)}</time>
@@ -129,7 +129,7 @@ export function StoryArticle({ page, sections, journal, next, notify, draw }: Pr
                 <HeadingRise as="h1" text={title} immediate className="font-luxe text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05] font-light text-balance text-ink" />
                 {lede ? <p className="font-luxe text-[1.4rem] leading-[1.4] text-pretty text-foreground italic">{lede}</p> : null}
               </header>
-              <Photo image={story.image} alt={story.alt} priority className="mt-8 lg:sticky lg:top-28 v2:lg:top-40 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start" />
+              <StoryPhoto image={story.image} alt={story.alt} priority className="mt-8 under-header lg:sticky lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start" />
               {lead.length > 0 ? <div className="mt-10 grid content-start gap-10 lg:col-start-2 lg:row-start-2">{words(lead)}</div> : null}
             </div>
           )}
@@ -142,11 +142,11 @@ export function StoryArticle({ page, sections, journal, next, notify, draw }: Pr
           <div key={i} className="container-page pb-12 md:pb-20">
             {b.photo && b.texts.length > 0 ? (
               <div className={cn(FRAME, SPREAD)}>
-                <Photo {...b.photo} className="lg:sticky lg:top-28 v2:lg:top-40 lg:self-start" />
+                <StoryPhoto {...b.photo} className="under-header lg:sticky lg:self-start" />
                 <div className="mt-10 grid content-start gap-10 lg:mt-0">{words(b.texts)}</div>
               </div>
             ) : (
-              <div className="mx-auto grid max-w-[36rem] gap-10">{b.photo ? <Photo {...b.photo} /> : words(b.texts)}</div>
+              <div className="mx-auto grid max-w-[36rem] gap-10">{b.photo ? <StoryPhoto {...b.photo} /> : words(b.texts)}</div>
             )}
           </div>
         ),

@@ -27,25 +27,26 @@ type Store interface {
 	GetCatalogProductBySlug(ctx context.Context, slug *string) (dbq.GetCatalogProductBySlugRow, error)
 	ListCatalogVariants(ctx context.Context, productIds []pgtype.UUID) ([]dbq.CatalogPublicVariantsV3, error)
 	ListCatalogImages(ctx context.Context, productIds []pgtype.UUID) ([]dbq.ListCatalogImagesRow, error)
-	ListLooks(ctx context.Context) ([]dbq.CatalogPublicLooksV1, error)
-	ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.CatalogPublicLooksV1, error)
+	ListLooks(ctx context.Context, side string) ([]dbq.CatalogPublicLooksV2, error)
+	ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.CatalogPublicLooksV2, error)
+	ListProductAudiences(ctx context.Context) ([]dbq.CatalogPublicProductAudienceV1, error)
 	ListCatalogProductsByIDs(ctx context.Context, ids []pgtype.UUID) ([]dbq.ListCatalogProductsByIDsRow, error)
 	ListCatalogProductIDsBySlugs(ctx context.Context, slugs []string) ([]pgtype.UUID, error)
 	ListProductPairs(ctx context.Context, productID pgtype.UUID) ([]pgtype.UUID, error)
-	GetTrendingRail(ctx context.Context) (dbq.ContentPublicTrendingRailV2, error)
+	GetTrendingRail(ctx context.Context, side string) (dbq.GetTrendingRailRow, error)
 	ListClothingRail(ctx context.Context) ([]dbq.CatalogPublicClothingRailV1, error)
-	ListTrendingIDs(ctx context.Context) ([]pgtype.UUID, error)
+	ListTrendingIDs(ctx context.Context, side string) ([]pgtype.UUID, error)
 	ListCollections(ctx context.Context) ([]dbq.ListCollectionsRow, error)
 	GetCollectionBySlug(ctx context.Context, slug *string) (dbq.GetCollectionBySlugRow, error)
 	ListCollectionProducts(ctx context.Context, collectionID pgtype.UUID) ([]dbq.ListCollectionProductsRow, error)
-	CountCollectionProducts(ctx context.Context) ([]dbq.CountCollectionProductsRow, error)
-	SearchProducts(ctx context.Context, arg dbq.SearchProductsParams) ([]dbq.SearchProductsRow, error)
-	SearchCollections(ctx context.Context, pattern string) ([]dbq.SearchCollectionsRow, error)
+	CountCollectionProducts(ctx context.Context, hidden string) ([]dbq.CountCollectionProductsRow, error)
 	GetProductLegal(ctx context.Context, id pgtype.UUID) (dbq.CatalogPublicProductLegalV1, error)
 	ListCollectionsOfProduct(ctx context.Context, productID pgtype.UUID) ([]dbq.ListCollectionsOfProductRow, error)
+	GetSearchNames(ctx context.Context) (string, error)
 	ListCollectionMembers(ctx context.Context) ([]dbq.ListCollectionMembersRow, error)
 	GetProductBatch(ctx context.Context, productID pgtype.UUID) (dbq.GetProductBatchRow, error)
 	GetProductBatchBySlug(ctx context.Context, slug string) (dbq.GetProductBatchBySlugRow, error)
+	GetProductCutout(ctx context.Context, slug string) (dbq.GetProductCutoutRow, error)
 	ProductReviewSummary(ctx context.Context, productID pgtype.UUID) (dbq.ProductReviewSummaryRow, error)
 	ProductReviews(ctx context.Context, arg dbq.ProductReviewsParams) ([]dbq.ProductReviewsRow, error)
 	PublicReviewPhoto(ctx context.Context, arg dbq.PublicReviewPhotoParams) ([]byte, error)
@@ -199,6 +200,9 @@ func (s *Service) get(ctx context.Context, slug string) (cached, error) {
 	legal, err := s.legalOf(ctx, row.ID)
 	if err != nil {
 		return cached{}, err
+	}
+	if sellState(row.SellState) == SellNotify && legal != nil && legal.MakerName == nil {
+		legal = nil // coming soon with its facts not filled in: Mission Control's default country is not a fact about it
 	}
 	refs, err := s.collectionsOf(ctx, row.ID)
 	if err != nil {

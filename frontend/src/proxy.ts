@@ -8,6 +8,7 @@ import { ORIGIN_HEADER, originAllowed, originHeaders, shopperHeaders, V2_MARK_HE
 import { isMissingPage, type ApiAnswer } from "@/lib/seo/missing-page";
 import { findRedirect, safeTarget, type Redirect } from "@/lib/seo/redirects";
 import { nameFree, nameNeeded, welcomeFor } from "@/lib/name-gate";
+import { HERS, SIDE_KEY, TEAM_SIDE_COOKIE, underWomen, type WomenState } from "@/lib/side/side";
 import { type Design, localDesign } from "@/lib/store-design";
 import { storeUrl } from "@/lib/store-url";
 
@@ -15,13 +16,13 @@ import { storeUrl } from "@/lib/store-url";
 const MISSING_PATH = "/page-not-found";
 
 /** Asks the store API, on behalf of the shopper whose headers are given (none for the shared site copy). A body makes it a POST. */
-async function askApi(path: string, shopper: Record<string, string> = {}, body?: object): Promise<ApiAnswer | null> {
+async function askApi(path: string, shopper: Record<string, string> = {}, body?: object, patience = 3000): Promise<ApiAnswer | null> {
   try {
     const res = await fetch(new URL(path, env.API_URL_INTERNAL), {
       method: body ? "POST" : "GET",
       headers: { Accept: "application/json", ...(body && { "Content-Type": "application/json" }), ...originHeaders(env.ORIGIN_SECRET), ...shopper },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(patience),
       cache: "no-store",
     });
     return { status: res.status, body: await res.json().catch(() => null) };
@@ -31,9 +32,11 @@ async function askApi(path: string, shopper: Record<string, string> = {}, body?:
 }
 
 /** What every page needs from the published site, kept for half a minute so pages are not slowed by a lookup each time. */
-type Published = { redirects: Redirect[]; design: Design };
+type Published = { redirects: Redirect[]; design: Design; women: WomenState };
 let siteCache: { at: number; site: Published } | null = null;
 const SITE_TTL_MS = 30_000;
+/** With no answer yet to fall back on, a sleeping API is waited for as long as the page itself waits (lib/api/client.ts). */
+const WAKING_MS = 8000;
 
 async function published(): Promise<Published> {
   const site = await keptSite();
@@ -43,8 +46,8 @@ async function published(): Promise<Published> {
 
 async function keptSite(): Promise<Published> {
   if (siteCache && Date.now() - siteCache.at < SITE_TTL_MS) return siteCache.site;
-  const res = await askApi("/v1/site");
-  const body = res?.status === 200 && res.body && typeof res.body === "object" ? (res.body as { redirects?: unknown; design?: unknown }) : null;
+  const res = await askApi("/v1/site", {}, undefined, siteCache ? undefined : WAKING_MS);
+  const body = res?.status === 200 && res.body && typeof res.body === "object" ? (res.body as { redirects?: unknown; design?: unknown; women?: { state?: unknown } | null }) : null;
   // An outage keeps the last answer for another half minute instead of making every page wait on the API again.
   const site: Published = body
     ? {
@@ -53,8 +56,10 @@ async function keptSite(): Promise<Published> {
           : [],
         // Anything else, an old site with no switch included, is today's store.
         design: body.design === "team" || body.design === "everyone" ? body.design : "current",
+        women: body.women?.state === "team" || body.women?.state === "everyone" ? body.women.state : "off",
       }
-    : (siteCache?.site ?? { redirects: [], design: "current" });
+    : // Never answered: the new store, which every shopper sees. Today's store here was kept for everyone for a minute.
+      (siteCache?.site ?? { redirects: [], design: "everyone", women: "off" });
   siteCache = { at: Date.now(), site };
   return site;
 }
@@ -68,6 +73,22 @@ const TEAM_MARKS_MAX = 500;
 async function showsV2(request: NextRequest, shopper: Record<string, string>): Promise<boolean> {
   const { design } = await published();
   return design === "everyone" || (design === "team" && (await isTeamDevice(request, shopper)));
+}
+
+/** Whether this visitor may open the women's side: it lives in the new store only, open to everyone or to team devices. */
+async function seesWomen(request: NextRequest, shopper: Record<string, string>): Promise<boolean> {
+  const { women } = await published();
+  return women !== "off" && (await showsV2(request, shopper)) && (women === "everyone" || (await isTeamDevice(request, shopper)));
+}
+
+/** A page typed in, or opened from somewhere else: not a tap inside the store. A browser that does not say is never moved. */
+const fromOutside = (headers: Headers) => headers.get("sec-fetch-dest") === "document" && /^(none|cross-site)$/.test(headers.get("sec-fetch-site") ?? "");
+
+/** A move that is only this visitor's, never kept for anyone else. The address keeps its campaign details. */
+function sendTo(path: string, request: NextRequest): NextResponse {
+  const res = NextResponse.redirect(storeUrl(path + request.nextUrl.search, request), 307);
+  res.headers.set("cache-control", "no-store");
+  return res;
 }
 
 /** Serves this address from another path, marked for the new store when `v2` (app/not-found.tsx reads the mark). */
@@ -148,6 +169,9 @@ const SIGN_IN_PATHS = /^\/auth\//;
  * Name first (onboarding O1): a signed in account with no name is sent to the welcome from every page but the few
  * it needs (lib/name-gate.ts).
  *
+ * Women's side (WOMENS-STORE-PLAN.md, section 6): /women answers only while Mission Control has it open to this visitor,
+ * else it leads to the front page. Someone who picked Women and comes back to the front page from outside lands on hers.
+ *
  * Store design (Phase 19a): when Mission Control's switch shows the new store, to everyone or to team devices, a
  * page is served from app/(v2)/v2 under its own address. /v2 itself is page not found, so search engines and
  * shoppers never reach the new screens early.
@@ -215,6 +239,11 @@ export async function proxy(request: NextRequest) {
     res.headers.set("cache-control", "no-store");
     return res;
   }
+  if (underWomen(path)) {
+    if (!(await seesWomen(request, shopper))) return sendTo("/", request);
+  } else if (path === "/" && request.cookies.get(SIDE_KEY)?.value === "women" && fromOutside(request.headers) && (await seesWomen(request, shopper))) {
+    return sendTo(HERS.home, request);
+  }
   const sees = async () => !OWN_PATHS.test(path) && !SIGN_IN_PATHS.test(path) && (await showsV2(request, shopper));
   // A missing page answers the real 404 page, in the new store's frame for a visitor who sees the new store.
   if (await isMissingPage(path, (p) => askApi(p, shopper))) return serve(request, new URL(MISSING_PATH, request.url), await sees());
@@ -222,7 +251,10 @@ export async function proxy(request: NextRequest) {
     const target = request.nextUrl.clone();
     target.pathname = path === "/" ? V2 : V2 + path;
     // Marked too: an address the new store has no page for ends at the same 404 page.
-    return serve(request, target, true);
+    const res = serve(request, target, true);
+    // While only the team sees her side, their own device is told so: the page itself is the same for everybody.
+    if ((await published()).women === "team" && !request.cookies.has(TEAM_SIDE_COOKIE) && (await isTeamDevice(request, shopper))) res.cookies.set(TEAM_SIDE_COOKIE, "1", { path: "/", sameSite: "lax" });
+    return res;
   }
   return NextResponse.next();
 }

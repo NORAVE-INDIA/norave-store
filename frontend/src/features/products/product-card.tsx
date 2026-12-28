@@ -6,7 +6,7 @@ import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { SaveHeart } from "@/features/account/save-heart";
 import type { ProductCard as Card } from "@/lib/api/products";
-import { formatPrice, formatSaving } from "@/lib/format/price";
+import { formatPrice, formatSaving, piecePrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 import { PieceNote } from "./piece-note";
@@ -62,7 +62,7 @@ function ProductCardView({
               <ProductImage
                 image={{ ...card.hover_image, alt: "" }}
                 sizes={CARD_SIZES}
-                className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-(--duration-slow) ease-(--ease-soft) group-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:group-hover:opacity-100"
+                className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-(--duration-slow) ease-(--ease-soft) group-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:none)]:hidden"
               />
             ) : null}
           </div>
@@ -71,7 +71,7 @@ function ProductCardView({
               {card.name}
             </h3>
             <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-sm text-foreground">
-              <span>{formatPrice(card.price_paise)}</span>
+              <span>{piecePrice(card.price_paise)}</span>
               {card.mrp_paise !== null && saving ? (
                 <>
                   <s className="whitespace-nowrap text-muted-foreground">

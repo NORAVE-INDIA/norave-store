@@ -1,11 +1,19 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { THEME_COOKIE } from "@/lib/theme/theme";
 import { setDeviceDark } from "@/test/setup";
 
 import { ThemeSwitch } from "./theme-switch";
+
+const put = vi.hoisted(() => ({ away: false }));
+vi.mock("@/lib/theme/theme", async (real) => ({
+  ...(await real<object>()),
+  get THEME_SWITCH() {
+    return !put.away;
+  },
+}));
 
 function reset() {
   setDeviceDark(false);
@@ -23,6 +31,13 @@ async function open() {
 
 describe("ThemeSwitch", () => {
   beforeEach(reset);
+
+  it("is nowhere on the page while it is put away", () => {
+    put.away = true;
+    const { container } = render(<ThemeSwitch />);
+    put.away = false;
+    expect(container).toBeEmptyDOMElement();
+  });
 
   it("shows only a button until it is pressed, then a small switch", async () => {
     render(<ThemeSwitch />);

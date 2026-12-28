@@ -1,4 +1,4 @@
-import { formatPrice } from "@/lib/format/price";
+import { formatPrice, piecePrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 
 /** The whole percent off the MRP, rounded down so it never promises more than the saving, or null when there is none. */
@@ -19,7 +19,7 @@ export function Price({ paise, mrp, onPhoto = false, className }: Props) {
   const off = percentOff(paise, mrp);
   return (
     <p className={cn("flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums", className)}>
-      <span className="font-semibold">{formatPrice(paise)}</span>
+      <span className="font-semibold">{piecePrice(paise)}</span>
       {off !== null && mrp !== null ? (
         <>
           <s className={onPhoto ? "opacity-70" : "text-muted-foreground"}>

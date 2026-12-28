@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { RetryButton } from "@/components/layout/retry-button";
 import { NOTE, PART_LABEL, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MessageChoice } from "@/features/account/message-choices";
 import { callAccount, hasSessionCookie } from "@/lib/account-server";
 import { ORDER_NUMBER, orderPageSchema } from "@/lib/api/checkout";
 import { loadSite } from "@/lib/api/site";
 
 import { FinishProfile } from "./finish-profile";
-import { profileEmpty } from "./profile-empty";
+import { orderAsks } from "./order-asks";
 import { OrderLive } from "./order-live";
 import { OrderReceipt } from "./order-receipt";
 import { OrderStatus, OrderView } from "./order-view";
@@ -71,8 +72,8 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
   const o = order.data;
   const confirmed = placed && !o.refund;
   // The brand's name for Order confirmed's receipt, and the contact email for Help with this order, from Mission Control.
-  // Order confirmed in the new store also asks whether the profile is still empty (U1), read beside the site.
-  const [site, offerProfile] = await Promise.all([loadSite(), v2 && confirmed ? profileEmpty() : false]);
+  // Order confirmed in the new store also offers what the account still lacks (U1, G2), read beside the site.
+  const [site, asks] = await Promise.all([loadSite(), v2 && confirmed ? orderAsks() : null]);
   const brand = confirmed && site.state === "ready" ? site.site.brand.name.trim() : "";
   const helpEmail = site.state === "ready" ? (site.site.contact.email ?? "") : "";
   const tagline = site.state === "ready" ? site.site.brand.tagline : "";
@@ -102,14 +103,19 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
           </p>
         ) : null}
       </div>
-      {offerProfile ? <FinishProfile /> : null}
+      {asks?.profile ? <FinishProfile /> : null}
       {confirmed && brand ? (
         // Order confirmed on a wide screen: where the order is on the left, the receipt printer on the right, so both
         // sides are used. Narrower, the receipt comes first, so its question is in sight the moment the page opens and
         // the printer prints in view (it only prints while on screen), and where the order is follows under it.
         <div className="mt-8 grid items-start gap-10 md:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16">
-          <div className="lg:sticky lg:top-32">
+          <div className="under-header lg:sticky">
             <OrderStatus order={o} v2={v2} actions={false} />
+            {asks?.offers ? (
+              <div className={`${NOTE} mt-8`}>
+                <MessageChoice channel="offers_emails" start={false} place="order" here={here} />
+              </div>
+            ) : null}
           </div>
           <div className="order-first mx-auto w-full max-w-md lg:order-none">
             <OrderReceipt order={o} brand={brand} tagline={tagline} />

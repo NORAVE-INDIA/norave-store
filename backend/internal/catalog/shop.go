@@ -44,6 +44,6 @@ func (s *Service) loadShop(ctx context.Context) (*collectionData, error) {
 		slog.WarnContext(ctx, "shop page is full, later pieces left out", "cap", shopCap)
 	}
 	// CanJoin says no piece can be bought yet (so the store hides "In stock only"); the shop has no list to join.
-	d := &collectionData{head: CollectionHead{Slug: "shop", Name: "Shop", CanJoin: true}}
+	d := &collectionData{head: CollectionHead{Slug: "shop", Name: "Shop"}}
 	return d, s.fill(ctx, d, members)
 }

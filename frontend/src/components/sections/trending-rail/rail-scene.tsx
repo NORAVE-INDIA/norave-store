@@ -10,7 +10,8 @@ import { canvasURL, nameStamp, priceTag } from "@/lib/three/rail-bits";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { Studio, useLeather } from "@/lib/three/studio";
 import type { TrendingItem } from "@/lib/api/trending";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
+import { RailGarland, type GarlandLook, useGarlandLook } from "@/v2/season/rail-garland";
 
 import { HOOK_LEN, layout, NAME_H, PHOTO_H, PHOTO_W, PIECE_H, PIECE_W } from "./rail-layout";
 import { newMotion, newParts, register, stepRail, type PieceParts, type RailState } from "./rail-physics";
@@ -76,7 +77,7 @@ type PieceProps = {
 const Piece = memo(function Piece({ item, index, colours, board, onPart }: PieceProps) {
   const skin = useLeather(3, 3.6);
   const url = photoURL(item);
-  const tag = useMemo(() => priceTag(formatPrice(item.price_paise), colours.paper, colours.ink), [item.price_paise, colours.paper, colours.ink]);
+  const tag = useMemo(() => priceTag(piecePrice(item.price_paise), colours.paper, colours.ink), [item.price_paise, colours.paper, colours.ink]);
   useEffect(() => () => tag.dispose(), [tag]);
   // The page's ground colour: light foil on the dark leather of the light theme, a dark stamp on the tan of the dark one.
   const stamp = useMemo(() => nameStamp(item.name, colours.paper), [item.name, colours.paper]);
@@ -94,15 +95,16 @@ const Piece = memo(function Piece({ item, index, colours, board, onPart }: Piece
           <cylinderGeometry args={[0.008, 0.008, HOOK_LEN - 0.06, 8]} />
           {metal}
         </mesh>
-        {/* The price tag on a thread from the hook. */}
-        <group ref={(g) => onPart("tag", index, g)} position={[0.03, -0.05, 0.03]}>
+        {/* The price tag on a thread from the hook, far enough forward that a swinging board never covers the price. */}
+        <group ref={(g) => onPart("tag", index, g)} position={[0.03, -0.05, 0.1]}>
           <mesh position={[0, -0.05, 0]}>
             <cylinderGeometry args={[0.003, 0.003, 0.1, 6]} />
             <meshStandardMaterial color={colours.metal} roughness={0.8} />
           </mesh>
           <mesh position={[0.1, -0.13, 0]} rotation={[0, 0, -0.12]}>
             <planeGeometry args={[0.26, 0.114]} />
-            <meshStandardMaterial map={tag} roughness={0.9} side={2} />
+            {/* Unlit, like the photo: the lights washed the ink out to a pale grey in the light theme (owner, 27 Dec 2026). */}
+            <meshBasicMaterial map={tag} toneMapped={false} side={2} />
           </mesh>
         </group>
         <group ref={(g) => onPart("turn", index, g)} position={[0, -HOOK_LEN, 0]}>
@@ -133,7 +135,7 @@ const Piece = memo(function Piece({ item, index, colours, board, onPart }: Piece
 });
 
 /** The rod, the pieces, and the springs that move them. */
-function Rail({ items, state, colours, onLayout }: { items: TrendingItem[]; state: React.RefObject<RailState>; colours: Colours; onLayout: (carousel: boolean) => void }) {
+function Rail({ items, state, colours, garland, onLayout }: { items: TrendingItem[]; state: React.RefObject<RailState>; colours: Colours; garland: GarlandLook; onLayout: (carousel: boolean) => void }) {
   const { viewport, size } = useThree();
   const board = useMemo(() => boardGeometry(), []);
   useEffect(() => () => board.dispose(), [board]);
@@ -156,6 +158,10 @@ function Rail({ items, state, colours, onLayout }: { items: TrendingItem[]; stat
         <cylinderGeometry args={[ROD_R * lay.scale, ROD_R * lay.scale, rodLen, 24]} />
         <meshStandardMaterial color={colours.metal} roughness={0.25} metalness={0.95} envMapIntensity={1.3} />
       </mesh>
+      {/* The season's lights, wound round the rod and swung by the pieces' own springs. */}
+      <group position={[0, rodY, 0]}>
+        <RailGarland {...garland} length={viewport.width * 1.1} radius={ROD_R * lay.scale} pieces={n} at={(i) => motion.current.x[i] ?? 0} swing={(i) => motion.current.swing[i] ?? 0} />
+      </group>
       {items.map((item, i) => (
         <Piece key={item.slug} item={item} index={i} colours={colours} board={board} onPart={onPart} />
       ))}
@@ -177,6 +183,7 @@ export function RailScene({ items, state, onLayout, className }: { items: Trendi
     paper: tokens["--background"] || "#ffffff",
     ink: tokens["--ink"] || "#000000",
   };
+  const garland = useGarlandLook();
   const wrap = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
   useEffect(() => {
@@ -195,7 +202,7 @@ export function RailScene({ items, state, onLayout, className }: { items: Trendi
         <Studio />
         <LoadBoundary fallback={null}>
           <Suspense fallback={null}>
-            <Rail items={items} state={state} colours={colours} onLayout={onLayout} />
+            <Rail items={items} state={state} colours={colours} garland={garland} onLayout={onLayout} />
           </Suspense>
         </LoadBoundary>
       </Canvas>

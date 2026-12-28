@@ -11,6 +11,7 @@ let path = "/";
 vi.mock("next/navigation", async (real) => ({ ...(await real<typeof import("next/navigation")>()), usePathname: () => path }));
 
 // next/font only runs inside a Next.js build; each loader hands back its variable class.
+vi.mock("next/font/local", () => ({ default: (opts: { variable: string }) => ({ variable: opts.variable, className: "", style: { fontFamily: "" } }) }));
 vi.mock("next/font/google", () => {
   const loader = (opts: { variable: string }) => ({
     variable: opts.variable,
@@ -86,5 +87,17 @@ describe("SiteFrame", () => {
     render(<SiteFrame site={s}>{null}</SiteFrame>);
     expect(screen.getByRole("navigation", { name: "Shop" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Instagram/ })).toBeInTheDocument();
+  });
+
+  it("marks the season on the new store only, and nothing when it is off", () => {
+    const mark = (extra: Record<string, unknown>, v2: boolean) => {
+      const { container, unmount } = render(<SiteFrame site={site(extra)} v2={v2}><p>Page</p></SiteFrame>);
+      const look = container.querySelector("[data-season]")?.getAttribute("data-season");
+      unmount();
+      return look;
+    };
+    expect(mark({ season: { look: "christmas" } }, true)).toBe("christmas");
+    expect(mark({ season: { look: "christmas" } }, false)).toBeUndefined();
+    expect(mark({}, true)).toBeUndefined();
   });
 });

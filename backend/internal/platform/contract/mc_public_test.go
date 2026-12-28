@@ -50,6 +50,11 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "looks_v1",
 		"id", "uuid", "position", "integer", "title", "text", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb", "pieces", "jsonb")
+	// Women's side: looks of either side, whole scenes and the closer photos beside them, and a rail for each side.
+	add("catalog_public", "looks_v2",
+		"id", "uuid", "position", "integer", "side", "text", "kind", "text", "title", "text", "line", "text",
+		"focus_x", "integer", "focus_y", "integer", "asset_id", "uuid", "alt_text", "text",
+		"width", "integer", "height", "integer", "variants", "jsonb", "pieces", "jsonb", "shots", "jsonb")
 	add("catalog_public", "product_looks_v1",
 		"product_id", "uuid", "position", "integer", "asset_id", "uuid", "alt_text", "text",
 		"width", "integer", "height", "integer", "variants", "jsonb", "piece_product_ids", "uuid[]")
@@ -57,9 +62,11 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "product_seo_v1", "id", "uuid", "seo_title", "text", "seo_description", "text")
 	add("catalog_public", "product_story_v1", "id", "uuid", "details", "jsonb", "questions", "jsonb")
 	add("catalog_public", "product_audience_v1", "id", "uuid", "made_for", "text")
+	add("catalog_public", "product_cutouts_v1", "product_id", "uuid", "variants", "jsonb", "width", "integer", "height", "integer", "subject_box", "integer[]")
 	add("catalog_public", "product_fit_v1", "id", "uuid", "fit_note", "text", "chart_kind", "text", "chart_columns", "jsonb",
 		"chart_rows", "jsonb", "chart_note", "text")
 	add("catalog_public", "trending_v1", "product_id", "uuid", "position", "integer")
+	add("catalog_public", "trending_v2", "side", "text", "product_id", "uuid", "position", "integer", "made_for", "text")
 	add("content_public", "delivery_v1", "version", "integer", "ready_min_days", "integer", "ready_max_days", "integer", "courier_min_days", "integer", "courier_max_days", "integer")
 	add("content_public", "order_invoices_v1", "order_number", "text", "number", "text", "pdf", "bytea")
 	add("content_public", "seller_v1",
@@ -71,7 +78,7 @@ func mcPublicColumns() []Column {
 	add("catalog_public", "discount_codes_v1",
 		"id", "uuid", "code", "text", "kind", "text", "value", "integer", "applies_to", "text", "min_order_paise", "bigint",
 		"max_uses", "integer", "max_per_person", "integer", "starts_at", "timestamp with time zone",
-		"ends_at", "timestamp with time zone", "first_order_only", "boolean", "for_customer_id", "uuid")
+		"ends_at", "timestamp with time zone", "first_order_only", "boolean", "for_customer_id", "uuid", "offered", "boolean")
 	// Share links (Phase 17b): only a live link's key hash, never the key.
 	add("catalog_public", "share_links_v1",
 		"id", "uuid", "key_hash", "bytea", "kind", "text", "collection_id", "uuid", "gate", "boolean", "ends_at", "timestamp with time zone")
@@ -80,6 +87,7 @@ func mcPublicColumns() []Column {
 		"version", "integer", "payload", "jsonb", "published_at", "timestamp with time zone")
 	add("content_public", "trending_rail_v1", "enabled", "boolean", "eyebrow", "text", "heading", "text")
 	add("content_public", "trending_rail_v2", "enabled", "boolean", "eyebrow", "text", "heading", "text", "style", "text")
+	add("content_public", "trending_rail_v3", "side", "text", "enabled", "boolean", "eyebrow", "text", "heading", "text", "style", "text")
 	add("vault", "store_secrets",
 		"id", "uuid", "name", "text", "ciphertext", "bytea", "nonce", "bytea",
 		"key_version", "integer", "updated_by", "uuid",

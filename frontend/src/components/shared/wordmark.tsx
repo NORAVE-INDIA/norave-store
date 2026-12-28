@@ -24,7 +24,7 @@ export function Wordmark({ name, tagline, size = "md", className, href = "/" }: 
   const s = sizes[size];
   const inner = (
     <>
-      <span aria-hidden className={cn("rotate-45 bg-ink", s.mark)} />
+      <span aria-hidden className={cn("season-diamond rotate-45 bg-ink", s.mark)} />
       <span className={cn("tracking-wordmark font-wordmark uppercase leading-none", s.name)}>
         {name}
       </span>

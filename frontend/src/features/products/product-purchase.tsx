@@ -8,10 +8,12 @@ import { SaveError, SaveHeart } from "@/features/account/save-heart";
 import { useMySizes } from "@/features/account/use-my-sizes";
 import { AddToBag } from "@/features/bag/add-to-bag";
 import { useCodePrices } from "@/features/bag/use-code-prices";
+import type { SizeWait } from "@/features/notify/notify-block";
+import { NotifyJoin } from "@/features/notify/notify-join";
 import type { Batch } from "@/lib/api/batch";
 import { track } from "@/lib/analytics/track";
 import type { Product } from "@/lib/api/products";
-import { formatPrice, formatSaving } from "@/lib/format/price";
+import { formatPrice, formatSaving, piecePrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
 
 import { BatchBlock, batchPause } from "./batch-block";
@@ -40,14 +42,15 @@ function lowest(prices: number[]): number | undefined {
 }
 
 /** The price with the shopper's code, under the plain price, said plainly: what it is, with which code, and when. */
-function CodePriceLine({ paise, from, code, minimum }: { paise: number; from: boolean; code: string; minimum: number }) {
+function CodePriceLine({ paise, from, code, minimum, first }: { paise: number; from: boolean; code: string; minimum: number; first: boolean }) {
   return (
-    <p className="-mt-5 flex flex-wrap items-baseline gap-x-2 text-sm text-foreground">
+    <p className="-mt-5 flex items-baseline gap-x-2 text-sm text-pretty text-foreground">
       <span aria-hidden className="size-1.5 shrink-0 translate-y-[-1px] rotate-45 bg-ink" />
       <span>
         {from ? "From " : ""}
         <span className="tabular-nums">{formatPrice(paise)}</span> with the code <span className="font-medium tracking-wide">{code}</span>
-        {minimum > 0 ? ` on a bag of ${formatPrice(minimum)} or more` : ""}
+        {first ? " on your first order" : ""}
+        {minimum > 0 ? `${first ? "," : ""} on a bag of ${formatPrice(minimum)} or more` : ""}
       </span>
     </p>
   );
@@ -58,7 +61,7 @@ function TodayPrice({ paise, mrp }: { paise: number; mrp: number | null }) {
   const saving = formatSaving(paise, mrp);
   return (
     <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
-      <span>{formatPrice(paise)}</span>
+      <span>{piecePrice(paise)}</span>
       {mrp !== null && saving ? (
         <>
           <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
@@ -92,6 +95,8 @@ type Props = {
   preorderGuide?: boolean;
   /** The Notify me join, drawn on the server. Shown only while the product is in Notify me. */
   notifySlot?: React.ReactNode;
+  /** The words to hear when a sold out size is back (G3). Without them a sold out size cannot be picked. */
+  sizeWait?: SizeWait;
   /** What buyers say about the fit (U5), after Mission Control's fit note; "" for nothing. */
   buyersFit?: string;
   dress?: PurchaseDress;
@@ -101,9 +106,9 @@ type Props = {
  * Price, size choice and what can be done with the piece. The price follows the chosen size, and the choice is kept
  * in the page address, so a shared link opens on it. By selling state: Notify me shows the join and no stock line,
  * Pre-order its batch and Reserve yours while the batch takes reservations (and the join for the next batch when it
- * does not), Ready to ship the stock line and Add to bag.
+ * does not), Ready to ship the stock line and Add to bag, or the join to hear when a sold out size is back.
  */
-export function ProductPurchase({ product, choice, sizeGuide = false, preorderGuide = false, notifySlot = null, buyersFit = "", dress = TODAY_PURCHASE }: Props) {
+export function ProductPurchase({ product, choice, sizeGuide = false, preorderGuide = false, notifySlot = null, sizeWait, buyersFit = "", dress = TODAY_PURCHASE }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => startVariant(product.variants, choice?.size, choice?.colour) ?? (product.sell_state === "ready" ? null : (product.variants[0]?.id ?? null)),
   );
@@ -121,8 +126,8 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
   const kind = product.size_chart?.kind ?? "";
   const my = useMySizes(kind !== "" && kind !== "other");
   const yourSize = kind ? (my.sizes.mine[kind] ?? "") : "";
-  // Sizes the size guide may pick: every size, except sold out ones when the piece is bought from stock.
-  const pickableSizes = [...new Set(product.variants.filter((v) => v.size && (state !== "ready" || v.stock !== "sold_out")).map((v) => v.size))];
+  // Sizes the size guide may pick: every size the picker lets the shopper pick.
+  const pickableSizes = [...new Set(product.variants.filter((v) => v.size && (state !== "ready" || sizeWait || v.stock !== "sold_out")).map((v) => v.size))];
 
   const pick = (id: string) => {
     setSelectedId(id);
@@ -134,7 +139,8 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    // data-gone: a sold out size is chosen, so the page's arrival dates fold away.
+    <div className="flex flex-col gap-8" data-gone={(state === "ready" && stock === "sold_out") || undefined}>
       <div className="flex items-start justify-between gap-4">
         <dress.Price paise={price} mrp={mrp} />
         {dress.heart ? <SaveHeart slug={product.slug} name={product.name} variant="page" className="-mt-2 -mr-2.5" /> : null}
@@ -147,9 +153,9 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         sellState={state}
         className="-mt-5 tracking-label text-[0.7rem] uppercase text-foreground"
       />
-      {codePrice !== undefined && withCode.code ? (
-        <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} />
-      ) : withCode.code && selected ? (
+      {price === 0 ? null : codePrice !== undefined && withCode.code ? (
+        <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} first={withCode.first_order} />
+      ) : withCode.code && selected && !withCode.offered ? (
         // The code covers other sizes of this piece, not this one: said quietly, so the price going back makes sense.
         <p className="-mt-5 text-sm text-muted-foreground">
           The code <span className="font-medium tracking-wide">{withCode.code}</span> is for other sizes of this piece.
@@ -159,7 +165,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
       {hasChoice(product.variants) || product.size_chart || product.fit_note || buyersFit ? (
         <div className="flex flex-col gap-3">
           {hasChoice(product.variants) ? (
-            <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} yourSize={yourSize} />
+            <SizePicker variants={product.variants} selectedId={selectedId} onSelect={pick} ignoreStock={state !== "ready"} pickSoldOut={sizeWait !== undefined} yourSize={yourSize} />
           ) : null}
           {product.fit_note ? <p className="text-sm text-muted-foreground">{product.fit_note}</p> : null}
           {buyersFit ? <p className="text-sm text-muted-foreground">{buyersFit}</p> : null}
@@ -191,7 +197,13 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
           <p aria-live="polite" className="tracking-label text-[0.7rem] uppercase text-muted-foreground">
             {line}
           </p>
-          <AddToBag variantId={selected?.id ?? null} soldOut={stock === "sold_out"} />
+          <ReadyAction
+            variantId={(selected ?? (product.variants.length === 1 ? product.variants[0] : null))?.id ?? null}
+            soldOut={stock === "sold_out"}
+            words={sizeWait}
+          >
+            <AddToBag variantId={selected?.id ?? null} soldOut={stock === "sold_out"} />
+          </ReadyAction>
         </div>
       ) : state === "preorder" ? (
         <div className="flex flex-col gap-2">
@@ -202,6 +214,37 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         notifySlot
       )}
     </div>
+  );
+}
+
+/**
+ * What a Ready to ship piece offers: Add to bag (children), or once the chosen size, or the only one, has sold out, the
+ * join to hear when it is back (G3). With every size gone and none chosen it asks for the size first. One fades into the
+ * other, and each sold out size starts a form of its own.
+ */
+function ReadyAction({ variantId, soldOut, words, children }: { variantId: string | null; soldOut: boolean; words?: SizeWait; children: React.ReactNode }) {
+  const waiting = soldOut && words;
+  return (
+    <LazyMotion features={domAnimation}>
+      <AnimatePresence mode="wait" initial={false}>
+        <m.div
+          key={waiting ? (variantId ?? "none") : "buy"}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: duration.base, ease } }}
+          exit={{ opacity: 0, transition: { duration: duration.fast } }}
+        >
+          {!waiting ? (
+            children
+          ) : variantId ? (
+            <NotifyJoin list={{ kind: "variant", slug: variantId }} button={words.button} done={words.done}>
+              {words.line}
+            </NotifyJoin>
+          ) : (
+            <p className="text-sm text-foreground">Choose your size to hear when it is back.</p>
+          )}
+        </m.div>
+      </AnimatePresence>
+    </LazyMotion>
   );
 }
 

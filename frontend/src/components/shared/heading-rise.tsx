@@ -25,7 +25,9 @@ type Props = {
  * A display heading whose words rise out of a soft blur one after another, the slow opening of a headline. This is
  * the look the owner chose (2026-11-15), brought back after the redesign had tried a clip mask. It plays once, the
  * first time it is seen. The words are never transparent, so the server sends a headline the browser can paint at
- * once, and the text stays whole for screen readers. Still for people who ask for less motion.
+ * once, and the text stays whole for screen readers. Still for people who ask for less motion, and in the new store,
+ * where the page's own styles keep it sharp from the first paint: waiting for the script left it blurred for seconds on
+ * a slow connection.
  */
 export function HeadingRise({ text, as: Tag = "h2", className, id, immediate = false, delay = 0 }: Props) {
   const { ref, hidden, still } = useEnter<HTMLElement>(immediate);
@@ -37,7 +39,7 @@ export function HeadingRise({ text, as: Tag = "h2", className, id, immediate = f
         {words.map((word, i) => (
           <Fragment key={i}>
             <m.span
-              className="inline-block will-change-[transform,filter]"
+              className="inline-block will-change-[transform,filter] v2:transform-none! v2:filter-none! v2:will-change-auto"
               initial={false}
               animate={hidden ? { y: "0.45em", filter: "blur(8px)" } : { y: 0, filter: "blur(0px)" }}
               transition={hidden || still ? { duration: 0 } : { duration: duration.reveal, ease, delay: delay + i * stagger.word }}

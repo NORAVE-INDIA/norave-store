@@ -141,6 +141,36 @@ func (q *Queries) GetProductBatchBySlug(ctx context.Context, slug string) (GetPr
 	return i, err
 }
 
+const getProductCutout = `-- name: GetProductCutout :one
+SELECT p.name, c.variants, c.width, c.height, c.subject_box
+FROM catalog_public.product_cutouts_v1 c
+JOIN catalog_public.products_v1 p ON p.id = c.product_id
+WHERE p.slug = $1::text
+  AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id)
+`
+
+type GetProductCutoutRow struct {
+	Name       *string `json:"name"`
+	Variants   []byte  `json:"variants"`
+	Width      *int32  `json:"width"`
+	Height     *int32  `json:"height"`
+	SubjectBox []int32 `json:"subject_box"`
+}
+
+// A live product's see-through picture, for the season's window on the home page (W3), as long as a size of it shows.
+func (q *Queries) GetProductCutout(ctx context.Context, slug string) (GetProductCutoutRow, error) {
+	row := q.db.QueryRow(ctx, getProductCutout, slug)
+	var i GetProductCutoutRow
+	err := row.Scan(
+		&i.Name,
+		&i.Variants,
+		&i.Width,
+		&i.Height,
+		&i.SubjectBox,
+	)
+	return i, err
+}
+
 const getSearchBot = `-- name: GetSearchBot :one
 SELECT prompt, enabled, model FROM content_public.search_bot_v1 LIMIT 1
 `
@@ -153,14 +183,33 @@ func (q *Queries) GetSearchBot(ctx context.Context) (ContentPublicSearchBotV1, e
 	return i, err
 }
 
-const getTrendingRail = `-- name: GetTrendingRail :one
-SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v2
+const getSearchNames = `-- name: GetSearchNames :one
+SELECT coalesce(payload->'frame'->>'search_names', '')::text AS names FROM content_public.site_v1 LIMIT 1
 `
 
-// The trending rail's switch, words and style (one row).
-func (q *Queries) GetTrendingRail(ctx context.Context) (ContentPublicTrendingRailV2, error) {
-	row := q.db.QueryRow(ctx, getTrendingRail)
-	var i ContentPublicTrendingRailV2
+// What shoppers call a piece when the store calls it something else, from the published site's New store words.
+func (q *Queries) GetSearchNames(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, getSearchNames)
+	var names string
+	err := row.Scan(&names)
+	return names, err
+}
+
+const getTrendingRail = `-- name: GetTrendingRail :one
+SELECT enabled, eyebrow, heading, style FROM content_public.trending_rail_v3 WHERE side = $1::text
+`
+
+type GetTrendingRailRow struct {
+	Enabled *bool   `json:"enabled"`
+	Eyebrow *string `json:"eyebrow"`
+	Heading *string `json:"heading"`
+	Style   *string `json:"style"`
+}
+
+// One side's trending rail: its switch, words and style.
+func (q *Queries) GetTrendingRail(ctx context.Context, side string) (GetTrendingRailRow, error) {
+	row := q.db.QueryRow(ctx, getTrendingRail, side)
+	var i GetTrendingRailRow
 	err := row.Scan(
 		&i.Enabled,
 		&i.Eyebrow,
@@ -413,33 +462,40 @@ func (q *Queries) ListClothingRail(ctx context.Context) ([]CatalogPublicClothing
 }
 
 const listLooks = `-- name: ListLooks :many
-SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
-FROM catalog_public.looks_v1
+SELECT id, position, side, kind, title, line, focus_x, focus_y, asset_id, alt_text, width, height, variants, pieces, shots
+FROM catalog_public.looks_v2
+WHERE side IN ($1::text, 'both')
 ORDER BY position, id
 `
 
-// Every look the owner has switched on, in runway order. The view already holds back looks without a ready photo
-// and pieces of products that are not live, and has no look left with no piece. pieces is a list of
-// {product_id, x, y} in pin order.
-func (q *Queries) ListLooks(ctx context.Context) ([]CatalogPublicLooksV1, error) {
-	rows, err := q.db.Query(ctx, listLooks)
+// Every look the owner has switched on for a side, in runway order, looks for both sides among them. The view already
+// holds back looks without a ready photo and pieces of products that are not live. pieces is a list of
+// {product_id, x, y} in pin order, shots the closer photos beside a scene.
+func (q *Queries) ListLooks(ctx context.Context, side string) ([]CatalogPublicLooksV2, error) {
+	rows, err := q.db.Query(ctx, listLooks, side)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CatalogPublicLooksV1{}
+	items := []CatalogPublicLooksV2{}
 	for rows.Next() {
-		var i CatalogPublicLooksV1
+		var i CatalogPublicLooksV2
 		if err := rows.Scan(
 			&i.ID,
 			&i.Position,
+			&i.Side,
+			&i.Kind,
 			&i.Title,
+			&i.Line,
+			&i.FocusX,
+			&i.FocusY,
 			&i.AssetID,
 			&i.AltText,
 			&i.Width,
 			&i.Height,
 			&i.Variants,
 			&i.Pieces,
+			&i.Shots,
 		); err != nil {
 			return nil, err
 		}
@@ -452,33 +508,64 @@ func (q *Queries) ListLooks(ctx context.Context) ([]CatalogPublicLooksV1, error)
 }
 
 const listLooksWithProduct = `-- name: ListLooksWithProduct :many
-SELECT id, position, title, asset_id, alt_text, width, height, variants, pieces
-FROM catalog_public.looks_v1
+SELECT id, position, side, kind, title, line, focus_x, focus_y, asset_id, alt_text, width, height, variants, pieces, shots
+FROM catalog_public.looks_v2
 WHERE pieces @> jsonb_build_array(jsonb_build_object('product_id', $1::uuid))
 ORDER BY position, id
 `
 
-// The looks a product is tagged in, in runway order, for its product page.
-func (q *Queries) ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]CatalogPublicLooksV1, error) {
+// The looks a product is tagged in, of either side, in runway order, for its product page.
+func (q *Queries) ListLooksWithProduct(ctx context.Context, productID pgtype.UUID) ([]CatalogPublicLooksV2, error) {
 	rows, err := q.db.Query(ctx, listLooksWithProduct, productID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CatalogPublicLooksV1{}
+	items := []CatalogPublicLooksV2{}
 	for rows.Next() {
-		var i CatalogPublicLooksV1
+		var i CatalogPublicLooksV2
 		if err := rows.Scan(
 			&i.ID,
 			&i.Position,
+			&i.Side,
+			&i.Kind,
 			&i.Title,
+			&i.Line,
+			&i.FocusX,
+			&i.FocusY,
 			&i.AssetID,
 			&i.AltText,
 			&i.Width,
 			&i.Height,
 			&i.Variants,
 			&i.Pieces,
+			&i.Shots,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductAudiences = `-- name: ListProductAudiences :many
+SELECT id, made_for FROM catalog_public.product_audience_v1
+`
+
+// Who each live product is made for: men, women or everyone.
+func (q *Queries) ListProductAudiences(ctx context.Context) ([]CatalogPublicProductAudienceV1, error) {
+	rows, err := q.db.Query(ctx, listProductAudiences)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogPublicProductAudienceV1{}
+	for rows.Next() {
+		var i CatalogPublicProductAudienceV1
+		if err := rows.Scan(&i.ID, &i.MadeFor); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -515,12 +602,12 @@ func (q *Queries) ListProductPairs(ctx context.Context, productID pgtype.UUID) (
 }
 
 const listTrendingIDs = `-- name: ListTrendingIDs :many
-SELECT product_id FROM catalog_public.trending_v1 ORDER BY position
+SELECT product_id FROM catalog_public.trending_v2 WHERE side = $1::text ORDER BY position
 `
 
-// Starred live products in rail order. Empty while the rail is switched off.
-func (q *Queries) ListTrendingIDs(ctx context.Context) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, listTrendingIDs)
+// One side's starred live products in rail order. Empty while that rail is switched off.
+func (q *Queries) ListTrendingIDs(ctx context.Context, side string) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listTrendingIDs, side)
 	if err != nil {
 		return nil, err
 	}

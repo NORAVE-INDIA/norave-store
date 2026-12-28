@@ -38,7 +38,7 @@ export function useLanded(slug: string): Pick<Lift, "photo" | "src"> | null {
 }
 
 /** The card's link (Phase 19f4c): the photo inside it grows into the product page's photo when tapped. */
-export function CardLink({ slug, className, photo, children }: { slug: string; className: string; photo: ReactNode; children: ReactNode }) {
+export function CardLink({ slug, className, photo, tabIndex, children }: { slug: string; className: string; photo: ReactNode; tabIndex?: number; children: ReactNode }) {
   const id = useId();
   const mine = useSyncExternalStore(
     subscribe,
@@ -55,7 +55,7 @@ export function CardLink({ slug, className, photo, children }: { slug: string; c
     lift({ id, slug, photo: second ? 1 : 0, src: shown?.currentSrc ?? "" });
   };
   return (
-    <Link href={`/products/${slug}`} className={className} onClick={tap}>
+    <Link href={`/products/${slug}`} className={className} tabIndex={tabIndex} onClick={tap}>
       <ViewTransition name={mine ? photoMorph(slug) : undefined} share="morph" default="none">
         {photo}
       </ViewTransition>

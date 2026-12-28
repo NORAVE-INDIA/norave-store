@@ -5,12 +5,14 @@ import { useEffect, useMemo } from "react";
 import { PMREMGenerator, RepeatWrapping, type Texture, TextureLoader } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { LEATHER } from "./leather";
+
 /** Shared pieces of the 3D still lifes (the hero hat and the trending rail): light, leather and canvas type. */
 
-/** The family the display token resolves to, as a real name the canvas can use. */
-export function displayFontFamily(): string {
+/** The family the display token (or the headline one) resolves to, as a real name the canvas can use. */
+export function displayFontFamily(token: "--font-display" | "--font-headline" = "--font-display"): string {
   const probe = document.createElement("span");
-  probe.style.fontFamily = "var(--font-display)";
+  probe.style.fontFamily = `var(${token})`;
   document.body.appendChild(probe);
   const family = getComputedStyle(probe).fontFamily;
   probe.remove();
@@ -30,10 +32,7 @@ export function Studio() {
   return <primitive attach="environment" object={env} />;
 }
 
-// Real pebbled leather, scanned (Poly Haven, CC0, see public/textures/leather/LICENCE.txt): relief only, the colour is the theme's.
-const LEATHER = ["/textures/leather/nor_gl.jpg", "/textures/leather/rough.jpg", "/textures/leather/ao.jpg"];
-
-/** The scanned leather maps, tiled the given number of times across a surface. */
+/** The scanned leather maps (relief only, the colour is the theme's), tiled the given number of times across a surface. */
 export function useLeather(repeatU: number, repeatV: number) {
   const [normal, rough, ao] = useLoader(TextureLoader, LEATHER);
   const maps = useMemo(() => {

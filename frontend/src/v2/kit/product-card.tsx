@@ -45,10 +45,10 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
           image={{ ...card.hover_image, alt: "" }}
           sizes={CARD_SIZES}
           second
-          // A sold-out piece stays dimmed on its second photo too.
+          // A sold-out piece stays dimmed on its second photo too. A touch screen never shows it, so it is not loaded there.
           className={cn(
-            "absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 ease-out motion-reduce:transition-none",
-            stock === "sold_out" ? "group-focus-visible:opacity-60 [@media(hover:hover)]:group-hover:opacity-60" : "group-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
+            "absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 ease-out motion-reduce:transition-none [@media(hover:none)]:hidden",
+            stock === "sold_out" ? "[@media(hover:hover)]:group-focus-visible:opacity-60 [@media(hover:hover)]:group-hover:opacity-60" : "[@media(hover:hover)]:group-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
           )}
         />
       ) : null}
@@ -61,7 +61,7 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
     </div>
   );
   return (
-    <li className={cn("relative", rising && RISE)}>
+    <li className={cn("season-pool relative", rising && RISE)}>
       <CardLink
         slug={card.slug}
         className="group block rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"

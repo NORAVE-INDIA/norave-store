@@ -6,12 +6,13 @@ import { HeadingRise } from "@/components/shared/heading-rise";
 import { Magnetic } from "@/components/shared/magnetic";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard as Card } from "@/lib/api/products";
-import { formatPrice, formatSaving } from "@/lib/format/price";
+import { formatPrice, formatSaving, piecePrice } from "@/lib/format/price";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 
 import { PieceNote } from "../products/piece-note";
 import { stockToShow } from "../products/stock-label";
 
-export const FEATURED_SIZES = "(min-width: 1024px) 55vw, 100vw";
+export const FEATURED_SIZES = `(min-width: 1024px) 55vw, ${FULL_WIDTH}`;
 /** The button's words when Mission Control sets none. */
 export const FEATURED_BUTTON = "View the piece";
 
@@ -40,7 +41,7 @@ export function FeaturedProduct({ card, headingId = "featured-heading", button =
           <HeadingRise as="h2" id={headingId} text={card.name} className="font-luxe text-[clamp(2.5rem,5.6vw,5.25rem)] leading-[0.98] font-light text-balance text-ink" />
           <div aria-hidden className="h-px w-16 bg-border-strong" />
           <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-lg tabular-nums text-foreground">
-            <span>{formatPrice(card.price_paise)}</span>
+            <span>{piecePrice(card.price_paise)}</span>
             {card.mrp_paise !== null && saving ? (
               <>
                 <s className="text-base text-muted-foreground">{formatPrice(card.mrp_paise)}</s>

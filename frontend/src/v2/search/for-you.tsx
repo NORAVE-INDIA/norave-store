@@ -6,6 +6,8 @@ import { useSyncExternalStore } from "react";
 
 import { readRecent, rememberSearch } from "@/features/search/recent-searches";
 import { useSearch } from "@/features/search/use-search";
+import { withSide } from "@/lib/side/side";
+import { useAskSide } from "@/lib/side/side-store";
 import { cn } from "@/lib/utils";
 
 import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
@@ -30,6 +32,7 @@ export function ForYou() {
   const recent = joined ? joined.split("\n") : [];
   const last = recent[0] ?? "";
   const search = useSearch(last);
+  const side = useAskSide();
   if (recent.length === 0) return null;
   const pieces = search.result?.products.slice(0, LAST) ?? [];
   // A failed or empty answer simply leaves the row out; the recent searches still help.
@@ -43,7 +46,7 @@ export function ForYou() {
         <ul className="flex list-none flex-wrap gap-2">
           {recent.map((term) => (
             <li key={term}>
-              <Link href={`/search?q=${encodeURIComponent(term)}`} onClick={() => rememberSearch(term)} className={CHIP}>
+              <Link href={withSide(`/search?q=${encodeURIComponent(term)}`, side)} onClick={() => rememberSearch(term)} className={CHIP}>
                 <Clock aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" />
                 {term}
               </Link>

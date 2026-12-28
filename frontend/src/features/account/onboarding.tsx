@@ -12,23 +12,23 @@ import { NAME_MAX, nameOk, type Shopper, type Sizes, sizesSchema, tidyName } fro
 import { duration, ease } from "@/lib/motion";
 
 import { AboutFields, type AboutValues, cleanAbout, sameAbout } from "./about-fields";
+import { messageWords } from "./message-choices";
 import { PicturePicker } from "./picture-picker";
 import { goSignInAgain, leaveForHome, sendAccount } from "./send";
 import { SizesSection } from "./sizes-section";
 
 type Step = "you" | "about" | "sizes" | "letters";
 
-const TITLES: Record<Step, string> = { you: "Your picture and name", about: "A little about you", sizes: "Your sizes", letters: "New batches" };
+const TITLES: Record<Step, string> = { you: "Your picture and name", about: "A little about you", sizes: "Your sizes", letters: "Emails from us" };
 const LINES: Record<Step, string> = {
   you: "Your name is the one thing we need. It goes on your orders and on every note we send you.",
-  about: "All of it is optional. It helps us suggest the right pieces and send a note on your birthday. It is never shown to anyone.",
+  about: "All of it is optional. It tells us who we make for, and we send a short note on your birthday. It is never shown on the store.",
   sizes: "Optional, and you can change them in your account at any time.",
-  letters: "One last choice, and you can change it in your account later.",
+  letters: "One last thing. Both are off unless you turn them on.",
 };
 
-
-const BOX_LABEL = "Email me when a new batch opens";
-const BOX_HINT = "Only about new batches, never anything else. You can turn it off in your account at any time.";
+const BATCH = messageWords("batch_emails", "welcome");
+const OFFERS = messageWords("offers_emails", "welcome");
 
 /** checkout: the welcome on the way to checkout (U1), the name alone, then straight on to the address. */
 type Props = { me: Shopper; mark: string; next: string; checkout?: boolean };
@@ -36,7 +36,7 @@ type Props = { me: Shopper; mark: string; next: string; checkout?: boolean };
 /**
  * The welcome (onboarding): every account passes it until it has a name, and the store's pages send an account without
  * one back here. Four short steps: the picture and the name (the one thing asked for, never skipped), about you, sizes
- * and the batch emails choice (each optional). Every answer is kept the moment its step is left, so a refresh or a
+ * and the emails about new batches and offers (each optional). Every answer is kept the moment its step is left, so a refresh or a
  * second tab starts from what was already saved. On the way to checkout it asks for the name alone, the picture and the
  * rest wait for Your account, and the page above shows checkout's steps instead of this count (U1).
  */
@@ -51,6 +51,7 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
   const [about, setAbout] = useState<AboutValues>(() => cleanAbout(start.profile));
   const [sizes, setSizes] = useState<Sizes | null | undefined>(undefined);
   const [batch, setBatch] = useState(start.batch_emails);
+  const [offers, setOffers] = useState(start.offers_emails);
   const [saving, setSaving] = useState(false);
   // Held while the next page opens, and let go again if it never does, so a second tap sends nothing twice.
   const [leaving, startLeaving] = useTransition();
@@ -126,7 +127,15 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
   };
 
   const finish = async () => {
-    if (batch !== me.batch_emails && !(await send("PATCH", "/api/account", { batch_emails: batch, place: "welcome", words: `${BOX_LABEL}. ${BOX_HINT}` }))) return;
+    // One at a time, each kept with its own words. What was saved is remembered, so a second try sends only the rest.
+    if (batch !== me.batch_emails) {
+      if (!(await send("PATCH", "/api/account", { batch_emails: batch, place: "welcome", words: BATCH.words }))) return;
+      setMe((m) => ({ ...m, batch_emails: batch }));
+    }
+    if (offers !== me.offers_emails) {
+      if (!(await send("PATCH", "/api/account", { offers_emails: offers, place: "welcome", words: OFFERS.words }))) return;
+      setMe((m) => ({ ...m, offers_emails: offers }));
+    }
     startLeaving(() => router.replace(next));
   };
 
@@ -210,7 +219,12 @@ export function Onboarding({ me: start, mark, next, checkout = false }: Props) {
               ) : null}
               {step === "about" ? <AboutFields value={about} onChange={setAbout} disabled={pending} /> : null}
               {step === "sizes" ? sizes === undefined ? <SizesSkeleton /> : <SizesSection initial={sizes} /> : null}
-              {step === "letters" ? <BatchEmailsBox checked={batch} onChange={setBatch} label={BOX_LABEL} hint={BOX_HINT} /> : null}
+              {step === "letters" ? (
+                <>
+                  <BatchEmailsBox checked={batch} onChange={setBatch} label={BATCH.label} hint={BATCH.hint} />
+                  <BatchEmailsBox name="offers_emails" checked={offers} onChange={setOffers} label={OFFERS.label} hint={OFFERS.hint} />
+                </>
+              ) : null}
             </m.div>
           </AnimatePresence>
           <Reveal show={error !== ""}>

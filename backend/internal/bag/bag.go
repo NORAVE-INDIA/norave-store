@@ -69,12 +69,14 @@ type LineBatch struct {
 
 // Line is one piece in the bag as the shopper sees it today.
 type Line struct {
-	ID              string         `json:"id"`
-	ProductID       string         `json:"-"`
-	VariantID       string         `json:"-"`
-	Slug            string         `json:"slug"`
-	Name            string         `json:"name"`
-	Size            string         `json:"size"`
+	ID        string `json:"id"`
+	ProductID string `json:"-"`
+	VariantID string `json:"-"`
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	Size      string `json:"size"`
+	// OtherSizes says the piece comes in another size too, so a size exchange means something (G4).
+	OtherSizes      bool           `json:"other_sizes"`
 	Colour          string         `json:"colour"`
 	Quantity        int            `json:"quantity"`
 	Max             int            `json:"max"`
@@ -107,6 +109,10 @@ type Bag struct {
 	CodeTried     string `json:"code_tried,omitempty"`
 	CodeProblem   string `json:"code_problem,omitempty"`
 	CodeKeep      bool   `json:"code_keep,omitempty"`
+	// Offers are the codes the bag shows by itself (G2), the one that saves the most first.
+	Offers []Offer `json:"offers,omitempty"`
+	// customer is the account the bag belongs to, "" for a guest: whose uses of a code count.
+	customer string
 }
 
 // Row is a stored line joined with today's catalog. SellState is "gone" when the size or product is not on the store.
@@ -120,6 +126,7 @@ type Row struct {
 	Name       string
 	SellState  string
 	Size       string
+	OtherSizes bool
 	Colour     string
 	Price      int64
 	MRP        *int64
@@ -241,7 +248,7 @@ func (l Line) counted() bool {
 // ShowLine turns a stored line into what the shopper sees today, and says what changed.
 func ShowLine(r Row) Line {
 	l := Line{
-		ID: r.ID, ProductID: r.ProductID, VariantID: r.VariantID, Slug: r.Slug, Name: r.Name, Size: r.Size, Colour: r.Colour, Quantity: r.Quantity, Max: MaxQuantity,
+		ID: r.ID, ProductID: r.ProductID, VariantID: r.VariantID, Slug: r.Slug, Name: r.Name, Size: r.Size, OtherSizes: r.OtherSizes, Colour: r.Colour, Quantity: r.Quantity, Max: MaxQuantity,
 		PricePaise: r.Price, MRPPaise: r.MRP, PriceAddedPaise: r.PriceAdded, Image: r.Image, Batch: r.Batch,
 	}
 	switch {
@@ -540,15 +547,16 @@ func (s *Service) record(ctx context.Context, ev *event) {
 }
 
 // found is the bag a request works on: its id ("" when there is none yet and none was asked for), the new guest
-// key when one was made, whether it belongs to an account, and whether a merge left pieces out.
+// key when one was made, the account it belongs to ("" for a guest), and whether a merge left pieces out.
 type found struct {
-	id, made           string
-	account, mergeFull bool
+	id, made, customer string
+	mergeFull          bool
 }
 
 // wrap puts what the website must know about the bag on its answer.
 func (f found) wrap(b Bag) Bag {
-	b.Key, b.Account, b.MergeFull = f.made, f.account, f.mergeFull
+	b.Key, b.Account, b.MergeFull = f.made, f.customer != "", f.mergeFull
+	b.customer = f.customer
 	return b
 }
 
@@ -619,13 +627,13 @@ func (s *Service) find(ctx context.Context, tx Tx, key, customer, visit string, 
 	}
 	own, ok, err := tx.AccountBag(ctx, customer)
 	if err != nil || ok || !create {
-		return found{id: own, account: true}, err
+		return found{id: own, customer: customer}, err
 	}
 	if err := tx.DropExpiredAccountBag(ctx, customer); err != nil {
 		return found{}, err
 	}
 	own, err = tx.NewAccountBag(ctx, customer, visit, now.Add(KeepFor))
-	return found{id: own, account: true}, err
+	return found{id: own, customer: customer}, err
 }
 
 // merge moves a guest bag's pieces into the account's bag and removes the guest bag. The same piece in both keeps the

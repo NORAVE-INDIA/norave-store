@@ -2,22 +2,30 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { InstagramMark, isInstagram } from "@/components/brand/instagram-mark";
-import { Markdown } from "@/components/shared/markdown";
+import { Markdown, MarkdownLine } from "@/components/shared/markdown";
 import { AppButton } from "@/features/app-card/app-button";
 import type { Site } from "@/lib/api/site";
 import { linkEmails } from "@/lib/markdown";
+import { looksOf, seasonFor } from "@/lib/season";
+import { HERS, type Side, SIDE_NAME } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
-import { LABEL } from "../look";
+import { CHIP, LABEL } from "../look";
+import { FootLight } from "../season/foot-light";
+
+const FOOT_LINK = "inline-flex min-h-11 items-center text-sm text-foreground underline-offset-4 hover:underline sm:min-h-9";
 
 /**
  * The new store's footer (Phase 19c, design 5), all from Mission Control: the closing note, the social links as round
  * chips (Instagram with its glyph) and the link columns. No lockup at the foot (owner, 8 Dec 2026): the header already carries it.
  */
 export function V2Footer({ site }: { site: Site }) {
-  const { footer } = site;
+  const { footer, season } = site;
+  const looks = looksOf(season);
+  const closing = (side: Side) => Object.fromEntries(looks.map((look) => [look, <MarkdownLine key={look} text={seasonFor(season, side).words[look].closing} />]));
   return (
     <footer className="mt-auto overflow-hidden px-(--gutter) pt-14 pb-10 md:pt-20 [body:has([data-loading-screen])_&]:hidden">
+      {looks.length > 0 ? <FootLight season={season} words={{ men: closing("men"), women: closing("women") }} /> : null}
       <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
         <div className="flex flex-col items-start gap-6">
           {/* The note carries the email and the copyright, so it reads as a quiet line, not a headline (owner, 8 Dec 2026). */}
@@ -31,7 +39,7 @@ export function V2Footer({ site }: { site: Site }) {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${s.label} (opens in a new tab)`}
-                    className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm text-foreground transition-[border-color,transform] duration-200 ease-snap hover:border-foreground/40 active:scale-[0.97]"
+                    className={cn(CHIP, "group inline-flex")}
                   >
                     {isInstagram(s.href) ? <InstagramMark className="size-4" /> : null}
                     {s.label}
@@ -50,13 +58,23 @@ export function V2Footer({ site }: { site: Site }) {
         </div>
         {footer.columns.length > 0 ? (
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
-            {footer.columns.map((col) => (
+            {footer.columns.map((col, n) => (
               <nav key={col.title} aria-label={col.title}>
                 <p className={cn(LABEL, "mb-3 text-muted-foreground")}>{col.title}</p>
                 <ul className="list-none">
+                  {/* Both sides lead the first column, for whoever may see both. */}
+                  {n === 0 && site.women.state !== "off"
+                    ? (["men", "women"] as const).map((side) => (
+                        <li key={side} className="hidden [[data-women]_&]:list-item">
+                          <Link href={side === "women" ? HERS.home : "/"} className={FOOT_LINK}>
+                            {SIDE_NAME[side]}
+                          </Link>
+                        </li>
+                      ))
+                    : null}
                   {col.links.map((l, i) => (
                     <li key={`${i}-${l.href}`}>
-                      <Link href={l.href} className="inline-flex min-h-11 items-center text-sm text-foreground underline-offset-4 hover:underline sm:min-h-9">
+                      <Link href={l.href} className={FOOT_LINK}>
                         {l.label}
                       </Link>
                     </li>

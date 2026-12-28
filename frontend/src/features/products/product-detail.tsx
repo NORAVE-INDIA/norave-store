@@ -1,14 +1,16 @@
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { Breadcrumb } from "@/components/shared/breadcrumb";
+import { Markdown } from "@/components/shared/markdown";
 import { Ornament } from "@/components/shared/ornament";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
-import { NotifyBlock } from "@/features/notify/notify-block";
+import { NotifyBlock, sizeWait } from "@/features/notify/notify-block";
 import type { Arrival } from "@/lib/api/delivery-load";
-import type { CollectionLink, Product, ProductCard, ProductImage } from "@/lib/api/products";
+import type { CollectionLink, Look, Product, ProductCard, ProductImage } from "@/lib/api/products";
 import type { PageSummary } from "@/lib/api/sections";
 import type { FrameWords } from "@/lib/frame-words";
 import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
+import { HERS, type Side, withSide } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { Lookbook, type LookbookDress } from "./lookbook";
@@ -29,17 +31,19 @@ export type ProductDress = {
   ornament: boolean;
   Gallery: ComponentType<{ images: ProductImage[]; name: string; slug: string; start?: number }>;
   Purchase: ComponentType<ComponentProps<typeof ProductPurchase>>;
-  Promise?: ComponentType<{ words: FrameWords }>;
+  Promise?: ComponentType<{ words: FrameWords; sizes: boolean }>;
   /** Under the purchase: when the piece arrives and the shopper's pin code; when set, the page loads the days. */
   Delivery?: ComponentType<{ product: Product; arrival: Arrival | null }>;
   /** Below the description: the details and the questions (the new store makes them tabs with delivery and returns). */
   Extras: ComponentType<{ product: Product; pages: PageSummary[]; words?: FrameWords }>;
   /** The runway of the looks the piece is worn in. */
   lookbook?: LookbookDress;
+  /** The women's looks it is worn in, told as in her Lookbook. */
+  HerLooks?: ComponentType<{ looks: Look[]; hers: boolean }>;
   /** The pieces the team picked to wear with this one (U4), under the looks and above More from. */
-  Pairs?: ComponentType<{ cards: ProductCard[] }>;
+  Pairs?: ComponentType<{ cards: ProductCard[]; side: Side | null }>;
   /** More pieces from the piece's first collection, under the looks; when set, the page loads them. */
-  More?: ComponentType<{ collection: CollectionLink; cards: ProductCard[] }>;
+  More?: ComponentType<{ collection: CollectionLink; cards: ProductCard[]; side: Side | null }>;
   /** The pieces looked at lately on this device (U3), under More from; it remembers this piece. */
   Recent?: ComponentType<{ current: string }>;
 };
@@ -86,18 +90,20 @@ type Props = {
   reviews?: ReactNode;
   /** What buyers say about the fit, from the reviews (U5), "" until enough said it. */
   buyersFit?: string;
+  /** The side a piece made for men or for women belongs to, once the store has two; its ways onwards stay there. */
+  side?: Side | null;
   dress?: ProductDress;
 };
 
 /** The product page body: gallery on one side, the details on the other. */
-export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, buyersFit = "", dress = TODAY_PRODUCT }: Props) {
-  const paragraphs = product.description.split(/\n{2,}/).filter((p) => p.trim());
+export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, buyersFit = "", side = null, dress = TODAY_PRODUCT }: Props) {
   const home = product.collections[0];
+  // Looks made for the women's Lookbook are told in her way and never join the runway, whatever kind they are.
+  const herLooks = product.lookbook.filter((l) => l.side === "women");
   return (
     <>
       <ProductBody
         product={product}
-        paragraphs={paragraphs}
         choice={choice}
         start={start}
         sizeGuide={sizeGuide}
@@ -107,26 +113,28 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
         pages={pages}
         arrival={arrival}
         buyersFit={buyersFit}
+        side={side}
         dress={dress}
       />
       {reviews}
-      <Lookbook looks={product.lookbook} name={product.name} dress={dress.lookbook} />
-      {dress.Pairs && product.pairs.length > 0 ? <dress.Pairs cards={product.pairs} /> : null}
-      {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} /> : null}
+      <Lookbook looks={product.lookbook.filter((l) => l.side !== "women")} name={product.name} dress={dress.lookbook} />
+      {dress.HerLooks && herLooks.length > 0 ? <dress.HerLooks looks={herLooks} hers={side === "women"} /> : null}
+      {dress.Pairs && product.pairs.length > 0 ? <dress.Pairs cards={product.pairs} side={side} /> : null}
+      {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} side={side} /> : null}
       {dress.Recent ? <dress.Recent current={product.slug} /> : null}
     </>
   );
 }
 
-function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, buyersFit = "", dress = TODAY_PRODUCT }: Props & { paragraphs: string[] }) {
+function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, notify = NOTIFY_DEFAULTS, frame, pages = [], arrival = null, buyersFit = "", side = null, dress = TODAY_PRODUCT }: Props) {
   // The breadcrumb goes back through the product's first collection when it is in one.
   const home = product.collections?.[0];
-  const trail = [{ label: "Home", href: "/" }, ...(home ? [{ label: home.name, href: `/collections/${home.slug}` }] : [])];
+  const trail = [{ label: "Home", href: side === "women" ? HERS.home : "/" }, ...(home ? [{ label: home.name, href: withSide(`/collections/${home.slug}`, side) }] : [])];
   return (
     <article className={dress.layout}>
       {/* Keyed by the photo, so a new ?photo= on the same page opens on it. */}
       <dress.Gallery key={start} images={product.images} name={product.name} slug={product.slug} start={start} />
-      <div className="flex flex-col gap-8 lg:sticky lg:top-24 lg:self-start">
+      <div className="group/buy flex flex-col gap-8 under-header lg:sticky lg:self-start">
         <Breadcrumb trail={trail} />
         <h1 className={dress.title}>{product.name}</h1>
         {dress.ornament ? <Ornament className="justify-start" /> : null}
@@ -137,15 +145,18 @@ function ProductBody({ product, paragraphs, choice, start = 0, sizeGuide, preord
           preorderGuide={preorderGuide}
           buyersFit={buyersFit}
           notifySlot={<NotifyBlock list={{ kind: "product", slug: product.slug }} words={notify} />}
+          sizeWait={sizeWait(notify)}
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}
-        {dress.Promise && frame ? <dress.Promise words={frame} /> : null}
-        {paragraphs.length > 0 ? (
-          <section aria-labelledby="description-heading" className="flex max-w-prose flex-col gap-4 text-base leading-relaxed text-pretty text-muted-foreground">
+        {dress.Promise && frame ? <dress.Promise words={frame} sizes={new Set(product.variants.map((v) => v.size).filter(Boolean)).size > 1} /> : null}
+        {product.description.trim() ? (
+          <section aria-labelledby="description-heading">
             <h2 id="description-heading" className="sr-only">Description</h2>
-            {paragraphs.map((p, i) => (
-              <p key={i} className="whitespace-pre-line">{p}</p>
-            ))}
+            {/* A single line break typed in Mission Control stays one: Markdown keeps it only after two spaces. */}
+            <Markdown
+              text={product.description.replace(/([^\n])\n(?!\n)/g, "$1  \n")}
+              className="max-w-prose text-base leading-relaxed text-pretty text-muted-foreground [&_strong]:text-foreground"
+            />
           </section>
         ) : null}
         <dress.Extras product={product} pages={pages} words={frame} />

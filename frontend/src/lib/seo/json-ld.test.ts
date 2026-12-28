@@ -188,7 +188,7 @@ const site = (over: Partial<Site> = {}): Site =>
     announcement: null,
     nav: [],
     footer: { columns: [], social: [{ network: "instagram", label: "Instagram", href: "https://instagram.com/x" }, { network: "x", label: "Local", href: "/local" }], note: "" },
-    contact: { email: "care@x.co", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } },
+    contact: { email: "care@x.co", phone: "", hours: "", questions: [] },
     fonts: { heading: "", body: "" },
     theme: { greys: "" },
     home: { eyebrow: "", headline: "h", body: "", cta: null },
@@ -262,7 +262,7 @@ describe("details and questions in structured data", () => {
     const p = product({ details: [{ label: "Material", value: "Wool felt" }], questions: [{ question: "Does it run small?", answer: "Order **your usual** size." }] });
     const ld = productJsonLd(p, { brand: "NORAVÉ", siteUrl: SITE }) as Record<string, unknown>;
     expect(ld.additionalProperty).toEqual([{ "@type": "PropertyValue", name: "Material", value: "Wool felt" }]);
-    expect(questionsJsonLd(p, SITE)).toMatchObject({
+    expect(questionsJsonLd(p.questions, `${SITE}/products/${p.slug}`)).toMatchObject({
       "@type": "FAQPage",
       mainEntity: [{ "@type": "Question", name: "Does it run small?", acceptedAnswer: { "@type": "Answer", text: "Order your usual size." } }],
     });
@@ -271,7 +271,7 @@ describe("details and questions in structured data", () => {
   it("adds nothing when the product has no details or questions", () => {
     const p = product();
     expect(productJsonLd(p, { brand: "NORAVÉ", siteUrl: SITE })).not.toHaveProperty("additionalProperty");
-    expect(questionsJsonLd(p, SITE)).toBeNull();
+    expect(questionsJsonLd(p.questions, SITE)).toBeNull();
   });
 });
 

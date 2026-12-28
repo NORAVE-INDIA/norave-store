@@ -8,6 +8,7 @@ import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
 import type { ProductCard, ProductImage as Photo } from "@/lib/api/products";
 import { loadProduct } from "@/lib/api/products-load";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { Price } from "../kit/price";
@@ -30,7 +31,7 @@ export function FeaturedSection({ card, id, button, grid = [] }: { card: Product
         href={`/products/${card.slug}`}
         className="group grid gap-6 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-center md:gap-14"
       >
-        <div className="relative aspect-[4/5] overflow-hidden rounded-card bg-surface shadow-lift">
+        <div className="season-halo relative aspect-[4/5] overflow-hidden rounded-card bg-surface shadow-lift">
           <ProductImage
             image={{ ...card.image, alt: card.image.alt || card.name }}
             sizes={SIZES}
@@ -54,7 +55,7 @@ export function FeaturedSection({ card, id, button, grid = [] }: { card: Product
 }
 
 /** The photo is about half the page wide from 768px, where the split starts, and the whole width below. */
-const SIZES = "(min-width: 768px) 52vw, 100vw";
+const SIZES = `(min-width: 768px) 52vw, ${FULL_WIDTH}`;
 
 /** The photos the lens shows: whole rows of three, at most nine. Fewer than three keeps the one photo. */
 export function gridPhotos(photos: readonly Photo[]): Photo[] {

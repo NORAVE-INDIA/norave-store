@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
+import { askSide, type Side } from "@/lib/side/side";
+
 import { apiGet } from "./client";
 import { lookSchema as productLookSchema, pieceSchema } from "./products";
 
@@ -16,13 +18,13 @@ const looksSchema = z.object({ looks: z.array(lookSchema) });
 
 /**
  * Every visible look in runway order, cached for 30 seconds like the API and tagged so a change in Mission Control
- * clears it. A failure is never kept and the page simply shows no lookbook (an empty list).
+ * clears it. A failure is never kept and the page simply shows no lookbook (an empty list). Without a side it is his runway.
  */
-export async function getLooks(): Promise<Look[]> {
+export async function getLooks(side?: Side): Promise<Look[]> {
   "use cache";
   cacheTag("looks", "products");
   try {
-    const { looks } = await apiGet("/v1/looks", looksSchema);
+    const { looks } = await apiGet(askSide("/v1/looks", side), looksSchema);
     cacheLife({ stale: 30, revalidate: 30, expire: 600 });
     return looks;
   } catch {

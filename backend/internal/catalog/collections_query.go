@@ -3,6 +3,7 @@ package catalog
 import (
 	"encoding/base64"
 	"encoding/json"
+	"math"
 	"net/url"
 	"regexp"
 	"slices"
@@ -41,13 +42,15 @@ type CollectionQuery struct {
 	States []string
 	// Discount keeps only pieces at least this many percent below their MRP; 0 keeps all.
 	Discount int
-	Cursor   string
-	Limit    int
+	// For is the side of the store asked for; empty is the whole store.
+	For    Side
+	Cursor string
+	Limit  int
 }
 
 // ParseCollectionQuery checks the query text. The map holds one message per bad field, empty when all is well.
 func ParseCollectionQuery(v url.Values) (CollectionQuery, map[string]string) {
-	q := CollectionQuery{Sort: SortFeatured, Limit: defaultLimit, Cursor: v.Get("cursor")}
+	q := CollectionQuery{Sort: SortFeatured, Limit: defaultLimit, For: ParseSide(v), Cursor: v.Get("cursor")}
 	bad := map[string]string{}
 	switch s := v.Get("sort"); s {
 	case "", SortFeatured:
@@ -159,7 +162,7 @@ func filterValues(in []string) ([]string, bool) {
 // one of its variants fits the size set, the colour set and the stock switch.
 func (it item) matches(q CollectionQuery) bool {
 	p := it.card.PricePaise
-	if (q.Offers && it.card.MRPPaise == nil) || (q.MinPaise > 0 && p < q.MinPaise) || (q.MaxPaise > 0 && p > q.MaxPaise) ||
+	if (q.Offers && it.card.MRPPaise == nil) || (q.MinPaise > 0 && p < q.MinPaise) || (q.MaxPaise > 0 && (p > q.MaxPaise || p == 0)) ||
 		(len(q.States) > 0 && !slices.Contains(q.States, it.card.SellState)) || discountOf(it.card) < q.Discount {
 		return false
 	}
@@ -216,6 +219,9 @@ func keyOf(sortBy string, it item) sortKey {
 	k := sortKey{v: int64(it.pos), name: it.card.Name, id: it.id}
 	if sortBy != SortFeatured {
 		k.v = it.card.PricePaise
+		if k.v == 0 && sortBy == SortPriceAsc {
+			k.v = math.MaxInt64 // no price yet (Coming soon): after the priced pieces, whichever way they run
+		}
 	}
 	return k
 }
@@ -245,7 +251,7 @@ func decodeCollectionCursor(s, sortBy string) (sortKey, error) {
 	return sortKey{v: c.V, name: c.Name, id: c.ID}, nil
 }
 
-// page filters, sorts and cuts one page out of the collection. It never changes d.
+// page keeps the side asked for, filters, sorts and cuts one page out of the collection. It never changes d.
 func (d *collectionData) page(q CollectionQuery) (CollectionPage, error) {
 	var start sortKey
 	if q.Cursor != "" {
@@ -255,6 +261,7 @@ func (d *collectionData) page(q CollectionQuery) (CollectionPage, error) {
 		}
 		start = k
 	}
+	d, theirs := d.forSide(q.For)
 	kept := make([]item, 0, len(d.items))
 	for _, it := range d.items {
 		if it.matches(q) {
@@ -275,6 +282,11 @@ func (d *collectionData) page(q CollectionQuery) (CollectionPage, error) {
 	}
 	out := CollectionPage{Collection: d.head, Products: make([]Card, 0, end-from), NextCursor: next, Total: len(kept),
 		Sizes: d.sizes, Colours: d.colours, PriceMinPaise: d.priceMin, PriceMaxPaise: d.priceMax, States: d.states, Discounts: d.discounts}
+	for _, it := range theirs {
+		if it.matches(q) {
+			out.OtherSide++
+		}
+	}
 	for _, it := range kept[from:end] {
 		out.Products = append(out.Products, it.card)
 	}
@@ -306,9 +318,9 @@ func spanOf(items []item) (lo, hi int64, states []string, discounts []int) {
 	states, discounts = []string{}, []int{}
 	seen := map[string]bool{}
 	top := 0
-	for i, it := range items {
+	for _, it := range items {
 		p := it.card.PricePaise
-		if i == 0 || p < lo {
+		if p > 0 && (lo == 0 || p < lo) { // a piece with no price yet has no place on the scale
 			lo = p
 		}
 		hi = max(hi, p)

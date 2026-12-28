@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { profileEmpty } from "./profile-empty";
+import { orderAsks } from "./order-asks";
 
 type Read = { ok: boolean; status: number; body: unknown };
 const reads = vi.hoisted(() => ({ me: null as unknown as Read, sizes: null as unknown as Read }));
@@ -15,7 +15,9 @@ beforeEach(() => {
   reads.sizes = ok({ mine: {}, choices: { hats: ["7"] } });
 });
 
-describe("profileEmpty (U1)", () => {
+const profileEmpty = async () => (await orderAsks()).profile;
+
+describe("the profile offer on Order confirmed (U1)", () => {
   it("is true only while nothing of the profile is kept", async () => {
     expect(await profileEmpty()).toBe(true);
   });
@@ -42,5 +44,16 @@ describe("profileEmpty (U1)", () => {
     reads.sizes = ok({ mine: {}, choices: {} });
     reads.me = { ok: false, status: 401, body: {} };
     expect(await profileEmpty()).toBe(false);
+  });
+});
+
+describe("the offers box on Order confirmed (G2)", () => {
+  it("asks only a shopper who has not said yes, whatever their sizes answered", async () => {
+    reads.sizes = { ok: false, status: 503, body: {} };
+    expect((await orderAsks()).offers).toBe(true);
+    reads.me = ok({ ...(me().body as object), offers_emails: true });
+    expect((await orderAsks()).offers).toBe(false);
+    reads.me = { ok: false, status: 503, body: {} };
+    expect((await orderAsks()).offers).toBe(false);
   });
 });

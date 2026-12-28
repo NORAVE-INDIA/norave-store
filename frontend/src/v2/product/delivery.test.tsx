@@ -69,6 +69,25 @@ describe("when the piece arrives", () => {
     expect(await screen.findByRole("button", { name: "Check your pin code" })).toBeInTheDocument();
   });
 
+  it("still closes with Esc after a slow check, as the Check button keeps the keyboard's place", async () => {
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => (answer = r))));
+    render(<DeliveryDates product={fixtureProduct({ sell_state: "ready" })} arrival={arrival} />);
+    await userEvent.click(screen.getByRole("button", { name: "Check your pin code" }));
+    await userEvent.type(screen.getByLabelText("Pin code"), "141001");
+    const check = screen.getByRole("button", { name: "Check" });
+    await userEvent.click(check);
+    await waitFor(() => expect(check).toHaveAttribute("aria-busy", "true"));
+    await userEvent.click(check); // a second tap meanwhile asks nothing more
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(check).toBeEnabled();
+    expect(check).toHaveFocus();
+    answer(new Response("{}", { status: 503 }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please try again");
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: "Check your pin code" })).toBeInTheDocument();
+  });
+
   it("shows the pin code checked before on this device", async () => {
     window.localStorage.setItem("norave.pin", JSON.stringify({ pin: "141001", city: "Hyderabad" }));
     const fetch = pinRoute({ city: "Hyderabad" });

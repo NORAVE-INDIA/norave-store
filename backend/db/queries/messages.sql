@@ -23,12 +23,13 @@ WHERE NOT EXISTS (SELECT 1 FROM commerce.message_sends s WHERE s.email_id = EXCL
 
 -- name: QueueCampaignPeople :execrows
 -- Queues the people Mission Control chose for an email, each with the time they said yes to what it is for, so
--- the earliest joiners go first. Only people with an email are queued; the send checks their choice again. A
+-- the earliest joiners go first. A birthday note goes before everyone, as tomorrow is too late for it. Only people with an email are queued; the send checks their choice again. A
 -- person already queued for the email is left as they are.
 INSERT INTO commerce.message_sends (email_id, customer_id, joined_at, not_before)
 SELECT e.id, c.id,
        CASE e.channel WHEN 'offers' THEN coalesce(c.offers_ok_at, c.created_at)
                       WHEN 'new_batches' THEN coalesce(c.contact_ok_at, c.signup_at, c.created_at)
+                      WHEN 'birthday' THEN to_timestamp(0)
                       ELSE coalesce(j.joined_at, c.created_at) END,
        e.send_after
 FROM commerce.campaign_emails e
@@ -78,12 +79,19 @@ SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.sub
        (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS batches_ok,
        EXISTS (SELECT 1 FROM commerce.list_joins j WHERE j.customer_id = c.id AND j.list_kind = e.list_kind
                AND j.list_id = e.list_id AND (c.contact_ok OR j.told_ok))::boolean AS list_ok,
+       (b.birth_day IS NOT NULL)::boolean AS birthday_given,
+       -- A birthday on 29 February is kept on the 28th in a year without one. since is midnight IST.
+       coalesce(to_char(sqlc.arg(since)::timestamptz AT TIME ZONE 'Asia/Kolkata', 'MMDD') = to_char(make_date(
+           extract(year FROM sqlc.arg(since)::timestamptz AT TIME ZONE 'Asia/Kolkata')::int, b.birth_month, 1)
+           + least(b.birth_day::int, extract(day FROM make_date(extract(year FROM sqlc.arg(since)::timestamptz AT TIME ZONE 'Asia/Kolkata')::int, b.birth_month, 1)
+                   + interval '1 month - 1 day')::int) - 1, 'MMDD'), false)::boolean AS birthday_today,
        EXISTS (SELECT 1 FROM commerce.message_sends o WHERE o.customer_id = c.id AND o.id <> s.id
                AND (o.sent_at >= sqlc.arg(since)::timestamptz
                     OR (o.status = 'unknown' AND o.claimed_at >= sqlc.arg(since)::timestamptz)))::boolean AS sent_today
 FROM commerce.message_sends s
 JOIN commerce.campaign_emails e ON e.id = s.email_id
 JOIN commerce.customers c ON c.id = s.customer_id
+LEFT JOIN commerce.customer_profiles b ON b.customer_id = c.id
 WHERE s.id = sqlc.arg(send_id);
 
 -- name: FinishSend :exec

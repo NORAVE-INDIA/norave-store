@@ -1,13 +1,17 @@
 "use client";
 
 import { House, type LucideIcon, Search, ShoppingBag, Tag } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState } from "react";
 
+import { BagCount } from "@/features/bag/bag-count";
 import { useBag } from "@/features/bag/bag-provider";
 import type { FrameWords } from "@/lib/frame-words";
+import { isPlainTap } from "@/lib/plain-tap";
+import { HERS, type Side } from "@/lib/side/side";
+import { useAskSide, useSide } from "@/lib/side/side-store";
 import { useTyping } from "@/lib/use-typing";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +20,8 @@ import { useDockDrag } from "./use-dock-drag";
 
 /** Where Offers leads: the shop with only pieces below their MRP. */
 export const OFFERS_HREF = "/shop?offers=1";
+/** The same two on the women's side. */
+const PLACES: Record<Side, { home: string; offers: string }> = { men: { home: "/", offers: OFFERS_HREF }, women: { home: HERS.home, offers: `${HERS.shop}?offers=1` } };
 /** How long a tapped page may take to open before the pill goes back to the page still on screen. */
 const GOING_MS = 8000;
 
@@ -25,29 +31,33 @@ const ITEM =
 type Item = "home" | "search" | "offers" | "bag";
 
 /**
- * The one dock item lit for a page (owner, 10 Dec 2026: Home went dark on a product page). Offers on the shop's offers,
- * Search on the results, the bag on its page, Home everywhere else. `offers` is null while the address's picks are
- * not read yet, and then nothing is lit on the shop rather than the wrong item for a moment.
+ * The one dock item lit for a page, only on the page it opens (owner, 27 Dec 2026: Home stayed lit on the shop, a
+ * product and most other pages). A page the dock does not open lights nothing; the header names it. `offers` is null
+ * while the address's picks are not read yet.
  */
 export function litItem(path: string, offers: boolean | null): Item | null {
-  if (path === "/shop") return offers === null ? null : offers ? "offers" : "home";
+  if (path === "/" || path === HERS.home) return "home";
+  if ((path === "/shop" || path === HERS.shop) && offers) return "offers";
   if (path === "/search") return "search";
   if (path === "/bag") return "bag";
-  return "home";
+  return null;
 }
 
 // The icon over the lit pill; its colour comes in as slowly as the pill slides under it.
 const LIT = "text-background";
 
-/** The lit item's dark pill: one for the whole dock, so it slides to the item lit next (owner, 10 Dec 2026). */
+/** The lit item's dark pill: one for the whole dock, so it slides to the item lit next (owner, 10 Dec 2026), and fades on a page the dock does not open. */
 function LitPill() {
   const reduce = useReducedMotion();
   return (
     <motion.span
       aria-hidden
       layoutId="dock-lit"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
       transition={reduce ? { duration: 0 } : spring.dock}
-      className="absolute inset-0 -z-10 rounded-full bg-foreground"
+      className="absolute inset-0 -z-10 rounded-full bg-foreground transition-shadow duration-300 season-edge"
     />
   );
 }
@@ -65,6 +75,9 @@ export function Dock({ words }: { words: FrameWords }) {
   const { data } = useBag();
   const count = data?.count ?? 0;
   const drag = useDockDrag();
+  const side = useSide();
+  const places = PLACES[side];
+  const search = useAskSide() === null ? "/search" : `/search?for=${side}`;
   // The page a dock link is opening: the pill moves there at the tap, not when the page has loaded.
   const [going, setGoing] = useState<Item | null>(null);
   // A page that never opens (lost connection, the shopper went Back) gives the pill back to the page still open.
@@ -76,7 +89,6 @@ export function Dock({ words }: { words: FrameWords }) {
   if (path.startsWith("/checkout")) return null;
   const route = litItem(path, null);
   const lit = (item: Item) => (going ? going === item : route === item);
-  const link = { going, onGo: setGoing };
   return (
     <>
       {/* Room under the footer on a phone, so the dock never covers its last line. */}
@@ -97,26 +109,21 @@ export function Dock({ words }: { words: FrameWords }) {
           typing && "pointer-events-none",
         )}
       >
-        {/* Home and Offers wait on the address's picks (the shop's offers), each in its own Suspense, so nothing else remounts. */}
-        <Suspense fallback={<DockLink item="home" href="/" label={words.dock_home} on={route === "home"} lit={lit("home")} onGo={setGoing} Icon={House} />}>
-          <ReadDockLink item="home" href="/" label={words.dock_home} path={path} Icon={House} {...link} />
-        </Suspense>
+        <DockLink item="home" href={places.home} label={words.dock_home} on={route === "home"} lit={lit("home")} onGo={setGoing} Icon={House} />
         {/* Search and the bag open their own pages (owner, 10 Dec 2026): a sheet over the page took the dock away with it. */}
-        <DockLink item="search" href="/search" label={words.search_label} on={route === "search"} lit={lit("search")} onGo={setGoing} Icon={Search} />
-        <Suspense fallback={<DockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} on={route === "offers"} lit={lit("offers")} onGo={setGoing} Icon={Tag} />}>
-          <ReadDockLink item="offers" href={OFFERS_HREF} label={words.dock_offers} path={path} Icon={Tag} {...link} />
+        <DockLink item="search" href={search} label={words.search_label} on={route === "search"} lit={lit("search")} onGo={setGoing} Icon={Search} />
+        {/* Offers waits on the address's picks (the shop's offers), in its own Suspense, so nothing else remounts. */}
+        <Suspense fallback={<DockLink item="offers" href={places.offers} label={words.dock_offers} on={route === "offers"} lit={lit("offers")} onGo={setGoing} Icon={Tag} />}>
+          <ReadDockLink item="offers" href={places.offers} label={words.dock_offers} path={path} Icon={Tag} going={going} onGo={setGoing} />
         </Suspense>
         <DockLink item="bag" href="/bag" label={`${words.dock_bag}, ${count} ${count === 1 ? "piece" : "pieces"}`} on={route === "bag"} lit={lit("bag")} onGo={setGoing} Icon={ShoppingBag}>
-          {count > 0 ? (
-            <span aria-hidden className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums">
-              {count}
-            </span>
-          ) : null}
+          <BagCount count={count} className="absolute top-1.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-highlight-fill px-1 text-[0.6rem] leading-4 text-on-highlight tabular-nums" />
         </DockLink>
         {/* The lens over the item under a dragging finger; it never takes a tap. */}
         <motion.span
           aria-hidden
-          initial={false}
+          // Its real start, not `false`: the server cannot know a shopper asked for less motion, and would draw another size.
+          initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: drag.dragging ? 1 : 0, scale: drag.dragging ? 1.1 : reduce ? 1.1 : 0.9 }}
           transition={{ duration: duration.press, ease: ease.out }}
           style={{ x: drag.x }}
@@ -145,13 +152,15 @@ function DockLink({ item, href, label, on, lit, onGo, Icon, children }: LinkProp
       href={href}
       aria-label={label}
       aria-current={on ? "page" : undefined}
+      // Where the season's light from Add to bag lands.
+      data-bag-target={item === "bag" || undefined}
       onClick={(e) => {
         // Only a plain tap that opens the page here moves the light; a new tab or a held key leaves this page as it is.
-        if (!e.defaultPrevented && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) onGo(item);
+        if (isPlainTap(e)) onGo(item);
       }}
       className={cn(ITEM, lit && LIT)}
     >
-      {lit ? <LitPill /> : null}
+      <AnimatePresence initial={false}>{lit ? <LitPill /> : null}</AnimatePresence>
       <Icon aria-hidden strokeWidth={1.5} className="size-5" />
       {children}
     </Link>

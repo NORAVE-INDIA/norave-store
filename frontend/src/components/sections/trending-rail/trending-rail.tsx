@@ -9,22 +9,23 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
 import { useCanDraw3D } from "@/lib/three/can-draw-3d";
 import { LoadBoundary } from "@/lib/three/load-boundary";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
 import { RailDetail } from "./rail-detail";
 import { RailHead, type RailDress, TODAY_RAIL } from "./rail-head";
 import { RailStill } from "./rail-still";
-import { nearest } from "./rail-layout";
+import { nearest, stageHeight } from "./rail-layout";
 import { newRailState } from "./rail-physics";
 import { RailDots } from "./rail-dots";
 
 // WebGL only runs in the browser, and only after the page has painted.
-const RailScene = dynamic(() => import("./rail-scene").then((m) => m.RailScene), {
-  ssr: false,
-  loading: () => <Skeleton className="size-full opacity-40" />,
-});
+const loading = () => <Skeleton className="size-full opacity-40" />;
+const HisScene = dynamic(() => import("./rail-scene").then((m) => m.RailScene), { ssr: false, loading });
+// The women's side hangs its pieces its own way; only what is drawn differs, and only the one on show is loaded.
+const HerScene = dynamic(() => import("@/v2/women/rail/rail-scene").then((m) => m.RailScene), { ssr: false, loading });
+const HerStill = dynamic(() => import("@/v2/women/rail/rail-still").then((m) => m.RailStill));
 
 /** How long each piece faces you while the rail turns them by itself. */
 const AUTOPLAY_MS = 2600;
@@ -37,7 +38,8 @@ const AUTOPLAY_MS = 2600;
  * swipe, a first tap faces a piece and a second opens it. Keyboard: Tab to the
  * rail, arrows to move, Enter to open, Escape to put it back.
  */
-export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dress?: RailDress }) {
+export function TrendingRail({ rail, dress = TODAY_RAIL, hers = false }: { rail: Trending; dress?: RailDress; hers?: boolean }) {
+  const [RailScene, Still] = hers ? [HerScene, HerStill] : [HisScene, RailStill];
   const items = rail.items;
   const count = items.length;
   const still = useReducedMotion() ?? false;
@@ -232,16 +234,17 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
             if (e.pointerType === "mouse" && pointer.current.id < 0 && !state.current.layout.carousel) choose(null);
           }}
           className={cn(
-            "relative h-[clamp(30rem,68vw,52rem)] w-full md:h-[clamp(22rem,40vw,50rem)] cursor-pointer touch-pan-y select-none outline-none",
+            "relative h-[clamp(25rem,110vw,max(30rem,68vw))] w-full md:h-[clamp(20rem,var(--stage),50rem)] cursor-pointer touch-pan-y select-none outline-none",
             "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-foreground",
           )}
+          style={{ "--stage": `${(stageHeight(count) * 100).toFixed(2)}vw` } as React.CSSProperties} // follows how many pieces Mission Control stars, which no class can hold
         >
           <LoadBoundary fallback={null} onError={() => setFailed3D(true)}>
             {near ? <RailScene items={items} state={state} onLayout={setCarousel} className="absolute inset-0" /> : null}
           </LoadBoundary>
         </div>
       ) : (
-        <RailStill items={items} />
+        <Still items={items} />
       )}
       {carousel && count > 1 ? (
         <RailDots names={items.map((it) => it.name)} current={active ?? centre} onPick={(i) => { stop(); choose(i); }} dress={dress} className="mt-2" />
@@ -252,7 +255,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
         {current ? (
           <>
             <p>{current.name}</p>
-            <p>{formatPrice(current.price_paise)}</p>
+            <p>{piecePrice(current.price_paise)}</p>
           </>
         ) : show3D ? (
           <p>Point at a piece to turn it, then open it to see it closer.</p>
@@ -263,7 +266,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL }: { rail: Trending; dre
         {items.map((it) => (
           <li key={it.slug}>
             <Link href={`/products/${it.slug}`} tabIndex={-1}>
-              {it.name}, {formatPrice(it.price_paise)}
+              {it.name}, {piecePrice(it.price_paise)}
             </Link>
           </li>
         ))}

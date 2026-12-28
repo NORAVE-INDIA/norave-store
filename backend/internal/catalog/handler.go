@@ -21,13 +21,14 @@ const (
 	cacheControl = "public, max-age=5"
 )
 
-// Routes registers GET /products, GET /products/{slug}, GET /trending, GET /looks, the collection and search pages,
+// Routes registers GET /products, GET /products/{slug} with its batch and cutout, GET /trending, GET /looks, the collection and search pages,
 // and a product's reviews.
 func Routes(r chi.Router, svc *Service) {
 	trendingRoutes(r, svc)
 	looksRoutes(r, svc)
 	pageRoutes(r, svc)
 	batchRoute(r, svc)
+	cutoutRoute(r, svc)
 	reviewRoutes(r, svc)
 	r.Get("/products", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Has("slugs") {

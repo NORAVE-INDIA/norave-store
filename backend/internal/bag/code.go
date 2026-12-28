@@ -1,10 +1,12 @@
 package bag
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +25,22 @@ const CodeHeader = "X-Norave-Code"
 type CodeStore interface {
 	FindCode(ctx context.Context, text string) (codes.Code, bool, error)
 	PieceSizes(ctx context.Context, slug string) ([]codes.Piece, error)
+	// Offered is the codes the bag shows this shopper by itself ("" for a guest), each still theirs to use.
+	Offered(ctx context.Context, customer string) ([]codes.Code, error)
+	// UseRefused is why this account may not use the code, in its words, "" when it may.
+	UseRefused(ctx context.Context, c codes.Code, customer string) (string, error)
 }
+
+// Offer is a code the bag shows by itself: what it saves on this bag, or how much more the bag needs for it.
+type Offer struct {
+	Code       string `json:"code"`
+	SavesPaise int64  `json:"saves_paise"`
+	ShortPaise int64  `json:"short_paise"`
+	FirstOrder bool   `json:"first_order"`
+}
+
+// maxOffers is the most codes a bag shows by itself.
+const maxOffers = 3
 
 // shopperCtx marks the request with the shopper's network, so every code read for it counts wrong tries: a kept code
 // comes from the browser's cookie, which it can set to anything.
@@ -40,6 +57,81 @@ func rupees(p int64) string {
 	return "₹" + s
 }
 
+// pieces are the lines that can still be bought, as a code sees them, and where each sits in the bag.
+func (b Bag) pieces() ([]int, []codes.Piece) {
+	var idx []int
+	var pieces []codes.Piece
+	for i, l := range b.Lines {
+		if l.counted() {
+			idx = append(idx, i)
+			pieces = append(pieces, codes.Piece{ProductID: l.ProductID, VariantID: l.VariantID, UnitPaise: l.PricePaise, Quantity: l.Quantity})
+		}
+	}
+	return idx, pieces
+}
+
+// offersFor is what the bag shows of the codes a shopper may use, best saving first: with a code in use only one that
+// saves more, else each one that works here, then one the bag is close to (at least two thirds of its minimum).
+func offersFor(b Bag, list []codes.Code, now time.Time) []Offer {
+	_, pieces := b.pieces()
+	if len(pieces) == 0 {
+		return nil
+	}
+	var out []Offer
+	for _, c := range list {
+		if c.Text == b.CodeTried {
+			continue // in use, or its own line already says why it gives nothing
+		}
+		o := Offer{Code: c.Text, FirstOrder: c.FirstOrderOnly}
+		if short := c.MinOrderPaise - b.SubtotalPaise; short > 0 {
+			c.MinOrderPaise = 0
+			if _, total, _ := codes.Apply(c, pieces, now, rupees); total > 0 && b.Code == "" && short*3 <= b.SubtotalPaise+short {
+				o.ShortPaise = short
+				out = append(out, o)
+			}
+			continue
+		}
+		if _, total, _ := codes.Apply(c, pieces, now, rupees); total > b.DiscountPaise {
+			o.SavesPaise = total
+			out = append(out, o)
+		}
+	}
+	slices.SortStableFunc(out, func(x, y Offer) int {
+		return cmp.Or(cmp.Compare(y.SavesPaise, x.SavesPaise), cmp.Compare(x.ShortPaise, y.ShortPaise))
+	})
+	return out[:min(len(out), maxOffers)]
+}
+
+// use puts a code that was read on the bag, unless this account may not use it (used already, or for a first order):
+// said here, not first at checkout. One that can never work for them is not kept.
+func (h *Handler) use(ctx context.Context, b *Bag, text string, c codes.Code, found bool) {
+	if found && b.customer != "" {
+		why, err := h.Codes.UseRefused(ctx, c, b.customer)
+		if err != nil {
+			slog.WarnContext(ctx, "The uses of a code could not be read, checkout checks them again", "code", c.Text, "error", err)
+		}
+		if why != "" {
+			b.CodeTried, b.CodeProblem, b.CodeKeep = text, why, why == codes.WordsUsedUp
+			return
+		}
+	}
+	ApplyCode(b, text, c, found, time.Now())
+}
+
+// withOffers adds the codes the bag shows by itself. When they cannot be read the bag shows none.
+func (h *Handler) withOffers(ctx context.Context, b Bag) Bag {
+	if h.Codes == nil || b.Count == 0 {
+		return b
+	}
+	list, err := h.Codes.Offered(ctx, b.customer)
+	if err != nil {
+		slog.WarnContext(ctx, "Bag shown without its codes to choose from, they could not be read", "error", err)
+		return b
+	}
+	b.Offers = offersFor(b, list, time.Now())
+	return b
+}
+
 // ApplyCode takes the shopper's code off the bag the same way checkout does: whole rupees on the pieces it covers,
 // never below ₹1 a piece, only on lines that can still be bought. A code that gives nothing here says why; one that
 // exists is kept by the website (CodeKeep) so it applies once the bag reaches it.
@@ -54,14 +146,7 @@ func ApplyCode(b *Bag, typed string, c codes.Code, found bool, now time.Time) {
 		return
 	}
 	b.CodeKeep = true
-	var idx []int
-	var pieces []codes.Piece
-	for i, l := range b.Lines {
-		if l.counted() {
-			idx = append(idx, i)
-			pieces = append(pieces, codes.Piece{ProductID: l.ProductID, VariantID: l.VariantID, UnitPaise: l.PricePaise, Quantity: l.Quantity})
-		}
-	}
+	idx, pieces := b.pieces()
 	if len(pieces) == 0 {
 		return
 	}
@@ -76,8 +161,13 @@ func ApplyCode(b *Bag, typed string, c codes.Code, found bool, now time.Time) {
 	b.DiscountPaise, b.TotalPaise, b.Code = total, b.SubtotalPaise-total, c.Text
 }
 
-// withCode applies the code the website sent to a bag answer. A code that cannot be read leaves the bag whole.
+// withCode applies the code the website sent to a bag answer, and adds the codes it shows by itself.
 func (h *Handler) withCode(r *http.Request, b Bag) Bag {
+	return h.withOffers(r.Context(), h.kept(r, b))
+}
+
+// kept applies the code the website sent. A code that cannot be read leaves the bag whole.
+func (h *Handler) kept(r *http.Request, b Bag) Bag {
 	b.TotalPaise = b.SubtotalPaise
 	typed := strings.TrimSpace(r.Header.Get(CodeHeader))
 	if typed == "" || h.Codes == nil {
@@ -98,7 +188,7 @@ func (h *Handler) withCode(r *http.Request, b Bag) Bag {
 		slog.WarnContext(r.Context(), "Bag shown without its redeem code, the code could not be read", "error", err)
 		return b // the bag still shows at its full price; checkout reads the code again
 	}
-	ApplyCode(&b, text, c, found, time.Now())
+	h.use(r.Context(), &b, text, c, found)
 	return b
 }
 
@@ -135,29 +225,85 @@ func (h *Handler) tryCode(w http.ResponseWriter, r *http.Request) {
 		httpapi.Internal(w, r, err)
 		return
 	}
-	ApplyCode(&b, text, c, found, time.Now())
+	h.use(r.Context(), &b, text, c, found)
 	if text == "" {
 		b.CodeProblem = codes.WordsUnknown
 	}
-	answer(w, r, b, nil)
+	answer(w, r, h.withOffers(r.Context(), b), nil)
 }
 
 // pieceCode is the shopper's code on one product page (7b2): for each size the code covers, the price with it alone,
-// whole rupees as the bag takes it. The page stays the same for everyone and asks this from the browser, only while
-// it holds a code. Nothing when there is no code, it is not on, or it covers no size here.
+// whole rupees as the bag takes it. Without a code of their own it is the best of the codes the bag shows by itself.
+// The page stays the same for everyone and asks this from the browser. Nothing when there is no code, it is not on,
+// or it covers no size here.
 type pieceAnswer struct {
 	// Known is false when the kept code is not a code (switched off, or never one), so the website forgets it.
 	Known         bool             `json:"known"`
 	Code          string           `json:"code"`
 	MinOrderPaise int64            `json:"min_order_paise"`
 	Prices        map[string]int64 `json:"prices"`
+	// Offered is true when the shopper has not put this code on yet; FirstOrder that it is for a first order only.
+	Offered    bool `json:"offered"`
+	FirstOrder bool `json:"first_order"`
+}
+
+// with fills the answer with a code's price on each size it covers; false when it lowers none.
+func (a *pieceAnswer) with(c codes.Code, pieces []codes.Piece) bool {
+	prices := map[string]int64{}
+	for _, p := range pieces {
+		if _, saving := codes.Savings(c, []codes.Piece{p}); saving > 0 {
+			prices[p.VariantID] = p.UnitPaise - saving
+		}
+	}
+	if len(prices) == 0 {
+		return false
+	}
+	a.Prices, a.Code, a.MinOrderPaise, a.FirstOrder = prices, c.Text, c.MinOrderPaise, c.FirstOrderOnly
+	return true
+}
+
+// offeredPiece is pieceCode for a shopper with no code of their own: the code the bag shows by itself that saves the
+// most on this piece alone.
+func (h *Handler) offeredPiece(r *http.Request, slug string, out *pieceAnswer) error {
+	customer, err := h.Service.account(r.Context(), Change{Session: r.Header.Get(SessionHeader)})
+	if err != nil {
+		return err
+	}
+	list, err := h.Codes.Offered(r.Context(), customer)
+	if err != nil || len(list) == 0 {
+		return err
+	}
+	pieces, err := h.Codes.PieceSizes(r.Context(), slug)
+	if err != nil {
+		return err
+	}
+	var most int64
+	for _, c := range list {
+		var saves int64
+		for _, p := range pieces {
+			_, s, _ := codes.Apply(c, []codes.Piece{p}, time.Now(), rupees)
+			saves = max(saves, s)
+		}
+		if saves > most && out.with(c, pieces) {
+			most, out.Offered = saves, true
+		}
+	}
+	return nil
 }
 
 func (h *Handler) pieceCode(w http.ResponseWriter, r *http.Request) {
 	out := pieceAnswer{Prices: map[string]int64{}}
 	text := codes.Clean(r.Header.Get(CodeHeader))
 	slug := chi.URLParam(r, "slug")
-	if text == "" || h.Codes == nil || len(slug) > 200 {
+	if h.Codes == nil || len(slug) > 200 {
+		httpapi.JSON(w, http.StatusOK, out)
+		return
+	}
+	if text == "" {
+		if err := h.offeredPiece(r, slug, &out); err != nil {
+			httpapi.Internal(w, r, err)
+			return
+		}
 		httpapi.JSON(w, http.StatusOK, out)
 		return
 	}
@@ -181,13 +327,6 @@ func (h *Handler) pieceCode(w http.ResponseWriter, r *http.Request) {
 		httpapi.Internal(w, r, err)
 		return
 	}
-	for _, p := range pieces {
-		if _, saving := codes.Savings(c, []codes.Piece{p}); saving > 0 {
-			out.Prices[p.VariantID] = p.UnitPaise - saving
-		}
-	}
-	if len(out.Prices) > 0 {
-		out.Code, out.MinOrderPaise = c.Text, c.MinOrderPaise
-	}
+	out.with(c, pieces)
 	httpapi.JSON(w, http.StatusOK, out)
 }

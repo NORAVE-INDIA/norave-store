@@ -11,6 +11,8 @@ import { GRID_BESIDE_FILTERS } from "@/features/products/product-grid";
 import type { CollectionQuery } from "@/lib/api/collection-query";
 import type { CollectionPage } from "@/lib/api/collections";
 import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
+import { otherSide, type Side } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { type BrowserProps, CollectionBrowser } from "./collection-browser";
@@ -60,11 +62,15 @@ type Props = {
   source?: string;
   notify?: NotifyWords;
   dress?: CollectionDress;
+  /** The half of the store on show, and the page of the same pieces on the other side. */
+  side?: Side;
+  otherHref?: string;
 };
 
 /** A collection page: where it sits, its name, words and cover, then its pieces with their filters. */
-export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEFAULTS, dress = TODAY_COLLECTION }: Props) {
+export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEFAULTS, dress = TODAY_COLLECTION, side, otherHref }: Props) {
   const { collection } = page;
+  const other = side && otherHref && page.other_side > 0 ? { side: otherSide(side), count: page.other_side, href: otherHref, more: page.total > 0 } : undefined;
   return (
     <>
       <header className={dress.head}>
@@ -87,14 +93,14 @@ export function CollectionView({ page, query, trail, source, notify = NOTIFY_DEF
           <div className={dress.cover}>
             <ProductImage
               image={{ ...collection.cover, alt: collection.cover.alt || collection.name }}
-              sizes="(min-width: 1024px) 42vw, 100vw"
+              sizes={`(min-width: 1024px) 42vw, ${FULL_WIDTH}`}
               priority
               className="size-full object-cover"
             />
           </div>
         ) : null}
       </header>
-      <dress.Browser slug={collection.slug} source={source} initial={page} query={query} layout={{ body: dress.body, columns: dress.columns }} />
+      <dress.Browser slug={collection.slug} source={source} initial={page} query={query} layout={{ body: dress.body, columns: dress.columns }} side={side} other={other} />
     </>
   );
 }

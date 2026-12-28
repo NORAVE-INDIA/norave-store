@@ -11,7 +11,7 @@ const updateSchema = z
     offers_emails: z.boolean().optional(),
     review_emails: z.boolean().optional(),
     // Where a message choice was made and the words shown beside it, kept in the choice record.
-    place: z.enum(["account", "welcome"]).optional(),
+    place: z.enum(["account", "welcome", "order"]).optional(),
     words: z.string().max(1000).optional(),
   })
   .strict()

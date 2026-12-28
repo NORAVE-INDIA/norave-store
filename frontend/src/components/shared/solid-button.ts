@@ -26,7 +26,7 @@ export const V2_OUTLINE = `${V2_PILL} v2:border-border-strong`;
  * The store's one solid action button: full width, ink on paper, small spaced capitals. Notify me and Add to bag
  * both use it, so the two actions a piece can have always look the same.
  */
-export const SOLID_BUTTON = `tracking-label inline-flex h-12 w-full items-center justify-center gap-2 bg-foreground px-6 text-[0.7rem] uppercase text-background transition-[opacity,scale] duration-(--duration-base) hover:opacity-90 active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring v2:h-13 ${V2_PILL}`;
+export const SOLID_BUTTON = `tracking-label inline-flex h-12 w-full items-center justify-center gap-2 bg-foreground px-6 text-[0.7rem] uppercase text-background transition-[opacity,scale,box-shadow] duration-(--duration-base) hover:opacity-90 active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none season-edge focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring v2:h-13 ${V2_PILL}`;
 
 /** The outlined partner of the solid button, for the second action beside it (Copy link, Sign out). */
 export const OUTLINE_BUTTON = `tracking-label inline-flex min-h-12 w-full items-center justify-center gap-2 border border-foreground px-6 text-[0.7rem] uppercase text-foreground transition-[color,background-color,scale] duration-(--duration-base) hover:bg-foreground hover:text-background active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${V2_OUTLINE}`;

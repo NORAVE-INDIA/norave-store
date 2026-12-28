@@ -140,6 +140,9 @@ func TestCleanEvents(t *testing.T) {
 		{Name: "shop_view", Path: "/shop", Props: map[string]any{"slug": "x"}},
 		{Name: "load_more", Path: "/shop", Props: map[string]any{"slug": "shop", "shown": 48.0}},
 		{Name: "tile_open", Path: "/", Props: map[string]any{"slug": "hats"}},
+		{Name: "lights", Path: "/shop", Props: map[string]any{"on": false}},
+		{Name: "midnight", Path: "/", Props: map[string]any{"step": "skipped"}},
+		{Name: "midnight", Path: "/", Props: map[string]any{"step": "other"}},
 	}
 	got := CleanEvents(raw, now)
 	type want struct {
@@ -160,6 +163,9 @@ func TestCleanEvents(t *testing.T) {
 		{"shop_view", "/shop", `{}`, now},
 		{"load_more", "/shop", `{"shown":48,"slug":"shop"}`, now},
 		{"tile_open", "/", `{"slug":"hats"}`, now},
+		{"lights", "/shop", `{"on":false}`, now},
+		{"midnight", "/", `{"step":"skipped"}`, now},
+		{"midnight", "/", `{}`, now},
 	}
 	if len(got) != len(wants) {
 		t.Fatalf("kept %d events, want %d: %+v", len(got), len(wants), got)

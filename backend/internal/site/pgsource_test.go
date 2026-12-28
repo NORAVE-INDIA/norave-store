@@ -198,15 +198,15 @@ func TestPublishedSiteHeaderAndCache(t *testing.T) {
 }
 
 func TestDecodeContact(t *testing.T) {
-	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":"ESTD 2026"},"contact":{"email":"care@example.com","phone":"","hours":"","grievance":{"name":"Asha Rao","designation":"Proprietor","email":"g@example.com","phone":""}}}`))
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":"ESTD 2026"},"contact":{"email":"care@example.com","phone":"","hours":"","grievance":{"name":"Asha Rao"},"questions":[{"question":"When?","answer":"Soon."}]}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Contact.Email != "care@example.com" || s.Contact.Grievance.Name != "Asha Rao" || s.Brand.Tagline != "ESTD 2026" {
+	if s.Contact.Email != "care@example.com" || len(s.Contact.Questions) != 1 || s.Contact.Questions[0].Answer != "Soon." || s.Brand.Tagline != "ESTD 2026" {
 		t.Errorf("decoded %+v", s)
 	}
 	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
-	if err != nil || old.Contact != (Contact{}) {
+	if err != nil || old.Contact.Email != "" || old.Contact.Questions != nil {
 		t.Errorf("a site published before contact details should read as empty: %+v %v", old.Contact, err)
 	}
 }
@@ -219,6 +219,24 @@ func TestDecodeFonts(t *testing.T) {
 	old, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
 	if err != nil || old.Fonts != (Fonts{}) {
 		t.Errorf("a site published before fonts should read as empty: %+v %v", old.Fonts, err)
+	}
+}
+
+// The website shows its own questions while none were saved, and none when the team took every one off, so the answer
+// must keep the two apart.
+func TestContactQuestionsKeepNeverSetApartFromNone(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"brand":{"name":"NORAVE","tagline":""},"contact":{"email":"care@example.com"}}`:                `"hours":""}`,
+		`{"brand":{"name":"NORAVE","tagline":""},"contact":{"email":"care@example.com","questions":[]}}`: `"questions":[]`,
+	} {
+		s, err := Decode([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := json.Marshal(s.Contact)
+		if err != nil || !strings.Contains(string(out), want) {
+			t.Errorf("%s: got %s %v, want %s", body, out, err, want)
+		}
 	}
 }
 
@@ -362,5 +380,22 @@ func TestDecodeApp(t *testing.T) {
 	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
 	if err != nil || s.App.On || len(s.App.Words) != 0 {
 		t.Errorf("missing app = %+v, err %v", s.App, err)
+	}
+}
+
+func TestDecodeSeason(t *testing.T) {
+	s, err := Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""},"season":{"look":"dates","christmas":{"from":"2026-12-19T18:30:00Z","to":"2026-12-31T18:29:00Z"},"where":{"home":true,"rail":false},"midnight":{"on":true,"product":"a-hat"},"words":{"new_year":{"button":"Step in","closing":"Good night.","ribbon":"Cheers / Welcome in"}},"men_only":true,"words_women":{"christmas":{"line":"For her."}}}}`))
+	if err != nil || s.Season.Look != "dates" || s.Season.Christmas.To != "2026-12-31T18:29:00Z" || !s.Season.Where["home"] || s.Season.Where["rail"] || s.Season.Midnight.Product != "a-hat" || s.Season.Words.NewYear != (SeasonWords{Button: "Step in", Closing: "Good night.", Ribbon: "Cheers / Welcome in"}) || !s.Season.MenOnly || s.Season.WordsWomen.Christmas.Line != "For her." {
+		t.Errorf("season = %+v, err %v", s.Season, err)
+	}
+	// Published before the season existed: the everyday store.
+	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":""}}`))
+	if err != nil || s.Season.Look != SeasonOff {
+		t.Errorf("missing season = %+v, err %v", s.Season, err)
+	}
+	// A value of the wrong kind costs the look, never the store.
+	s, err = Decode([]byte(`{"brand":{"name":"NORAVE","tagline":"Kept"},"season":{"look":"christmas","evening":"on"}}`))
+	if err != nil || s.Season.Look != SeasonOff || s.Brand.Tagline != "Kept" {
+		t.Errorf("odd season = %+v, err %v", s, err)
 	}
 }

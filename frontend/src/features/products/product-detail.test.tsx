@@ -19,6 +19,13 @@ describe("ProductDetail outline", () => {
     expect(screen.getByText("Hand finished.")).toBeInTheDocument();
   });
 
+  it("shows the description's bold words and lists as Mission Control's Markdown, and keeps single line breaks", () => {
+    renderBag(<ProductDetail product={fixtureProduct({ description: "**Please read first**\n\nOne line\nthe next\n\n- Steel frame\n- Real keys" })} />);
+    expect(screen.getByText("Please read first").tagName).toBe("STRONG");
+    expect(screen.getByText(/One line/).querySelectorAll("br")).toHaveLength(1);
+    expect(screen.getByText("Steel frame").tagName).toBe("LI");
+  });
+
   it("has no description heading when there is no description", () => {
     renderBag(<ProductDetail product={fixtureProduct({ description: "" })} />);
     expect(screen.queryByRole("heading", { level: 2, name: "Description" })).toBeNull();

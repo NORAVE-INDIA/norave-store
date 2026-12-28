@@ -2,12 +2,14 @@ import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
 import { APP_WORD_MAX, APP_WORDS, type AppWords } from "@/lib/app-words";
+import { CONTACT_QUESTIONS } from "@/lib/contact-questions";
 import { CHECKOUT_WORDS, type CheckoutWords } from "@/lib/checkout-words";
 import { FRAME_WORDS, frameWordMax, type FrameWords } from "@/lib/frame-words";
-import { NOTIFY_DEFAULTS } from "@/lib/notify-defaults";
+import { NOTIFY_DEFAULTS, type NotifyWords } from "@/lib/notify-defaults";
 import { UNSUBSCRIBE_WORDS, type UnsubscribeWords } from "@/lib/unsubscribe";
 
 import { ApiError, apiGet } from "./client";
+import { seasonSchema } from "./season";
 
 /** A group of words from Mission Control: each missing, empty or odd one is the store's own default; max cuts a long one. */
 const wordsOr = <T extends Record<string, string>>(defaults: T, max: (key: string) => number = () => Infinity) =>
@@ -39,15 +41,19 @@ export const siteSchema = z.object({
     social: z.array(z.object({ network: z.string(), label: z.string(), href })),
     note: z.string(),
   }),
-  // Customer care and the grievance officer, for the contact page. Empty until Mission Control publishes them.
+  // Customer care and the common questions, for the contact page. The email is empty until Mission Control publishes
+  // it; questions never written there are the store's own, and an emptied list shows none.
   contact: z
     .object({
       email: z.string(),
       phone: z.string(),
       hours: z.string(),
-      grievance: z.object({ name: z.string(), designation: z.string(), email: z.string(), phone: z.string() }),
+      questions: z
+        .array(z.object({ question: z.string(), answer: z.string() }))
+        .nullish()
+        .transform((q) => q ?? CONTACT_QUESTIONS),
     })
-    .default({ email: "", phone: "", hours: "", grievance: { name: "", designation: "", email: "", phone: "" } }),
+    .default({ email: "", phone: "", hours: "", questions: CONTACT_QUESTIONS }),
   // The heading and body fonts picked in Mission Control, by key (lib/fonts.ts). Empty means the house fonts.
   fonts: z.object({ heading: z.string(), body: z.string() }).default({ heading: "", body: "" }),
   // The greys picked in Mission Control, by key (lib/greys.ts). Empty or unknown means today's neutral greys.
@@ -57,16 +63,9 @@ export const siteSchema = z.object({
   notice: z
     .object({ text: z.string().default(""), allow: z.string().default(""), day: z.string().default("") })
     .default({ text: "", allow: "", day: "" }),
-  // The Notify me words: the button, the line on how the details are used (Markdown) and the thank you line. Any
-  // missing or empty one is the store's own plain words.
-  notify: z
-    .object({ button: z.string().nullish(), line: z.string().nullish(), done: z.string().nullish() })
-    .nullish()
-    .transform((n) => ({
-      button: n?.button?.trim() || NOTIFY_DEFAULTS.button,
-      line: n?.line?.trim() || NOTIFY_DEFAULTS.line,
-      done: n?.done?.trim() || NOTIFY_DEFAULTS.done,
-    })),
+  // The Notify me words: the button, the line on how the details are used (Markdown) and the thank you line, and the
+  // same three for a sold out size. Any missing or empty one is the store's own plain words.
+  notify: wordsOr<NotifyWords>(NOTIFY_DEFAULTS),
   // The checkout words: the line under the title, the three reassurances beside Pay (lines in Markdown) and the
   // closing line. Any missing or empty one is the store's own words.
   checkout: wordsOr<CheckoutWords>(CHECKOUT_WORDS),
@@ -81,6 +80,21 @@ export const siteSchema = z.object({
     .nullish()
     .catch(null)
     .transform((a) => a ?? { on: false, words: APP_WORDS as AppWords }),
+  // The Christmas and New Year look. The everyday store unless Mission Control says otherwise.
+  season: seasonSchema,
+  // The women's side (WOMENS-STORE-PLAN.md): closed unless Mission Control says otherwise. A bad menu row is dropped,
+  // never the whole menu; no title or description means the house's own.
+  women: z
+    .object({
+      state: z.enum(["off", "team", "everyone"]).catch("off"),
+      wall: z.enum(["moving", "still"]).catch("moving"),
+      nav: z.array(z.unknown()).catch([]).transform((rows) => rows.flatMap((r) => link.safeParse(r).data ?? [])),
+      title: z.string().catch(""),
+      description: z.string().catch(""),
+    })
+    .nullish()
+    .catch(null)
+    .transform((w) => w ?? { state: "off" as const, wall: "moving" as const, nav: [], title: "", description: "" }),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

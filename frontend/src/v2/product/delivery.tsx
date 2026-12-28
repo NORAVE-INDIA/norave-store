@@ -79,11 +79,18 @@ async function arrivalTo(pin: string): Promise<ArrivalTo | null> {
  * When the piece arrives, under the purchase on the new product page (Phase 19f3): the days from the store's
  * delivery window, and the shopper's pin code with its town once checked. With a pin code known, the day comes from
  * the courier that reaches it (5a4). Only for a piece ready to ship; a
- * pre-order shows its batch instead, and nothing shows when the store cannot say.
+ * pre-order shows its batch instead, and nothing shows when the store cannot say. While a sold out size is chosen
+ * (data-gone in the page's buying column) it folds away, as nothing arrives.
  */
 export function DeliveryDates({ product, arrival }: { product: Product; arrival: Arrival | null }) {
   if (!arrival || product.sell_state !== "ready" || product.stock === "sold_out") return null;
-  return <Dates arrival={arrival} />;
+  return (
+    <div className="grid grid-rows-[1fr] transition-[grid-template-rows,margin,opacity,visibility] duration-(--duration-base) group-has-data-gone/buy:invisible group-has-data-gone/buy:-mt-8 group-has-data-gone/buy:grid-rows-[0fr] group-has-data-gone/buy:opacity-0 motion-reduce:transition-none">
+      <div className="min-h-0 group-has-data-gone/buy:overflow-hidden">
+        <Dates arrival={arrival} />
+      </div>
+    </div>
+  );
 }
 
 function Dates({ arrival }: { arrival: Arrival }) {
@@ -171,7 +178,8 @@ function Dates({ arrival }: { arrival: Arrival }) {
               aria-describedby={problem ? problemId : undefined}
               className={cn(FIELD, "min-w-0 flex-1")}
             />
-            <button type="submit" disabled={busy} aria-busy={busy || undefined} className={cn(PILL, "shrink-0 disabled:opacity-60")}>
+            {/* Never disabled while it asks: that drops the keyboard's place, and Esc then closed nothing. check() ignores a second tap. */}
+            <button type="submit" aria-disabled={busy || undefined} aria-busy={busy || undefined} className={cn(PILL, "shrink-0 aria-disabled:opacity-60")}>
               Check
               <ArrowRight aria-hidden strokeWidth={1.75} className="size-4" />
             </button>

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { askSide, type Side } from "@/lib/side/side";
+
 import { ApiError, apiGet } from "./client";
 import { cardSchema, collectionLinkSchema, imageSchema, sellStateSchema } from "./products";
 
@@ -50,6 +52,8 @@ export const collectionPageSchema = z.object({
   price_max_paise: z.number().int().nonnegative().catch(0).default(0),
   states: z.array(sellStateSchema).catch([]).default([]),
   discounts: z.array(z.number().int().positive()).catch([]).default([]),
+  // How many of its pieces are only on the other side of the store.
+  other_side: z.number().int().nonnegative().catch(0).default(0),
 });
 export type CollectionPage = z.infer<typeof collectionPageSchema>;
 
@@ -94,45 +98,51 @@ export const searchSchema = z.object({
   total: z.number().int().nonnegative(),
   // Added by the website (features/search/search-all.ts), not the API.
   stories: z.array(storyHitSchema).catch([]).default([]),
+  // The words the answer is for when the shopper's own found nothing: a slip mended, or the store's name for a piece.
+  corrected: text,
+  // The side it was read for ("boots for women" is hers wherever it was asked), and the other side's pieces that match.
+  for: z.enum(["men", "women"]).nullish().catch(null),
+  other_side: z.number().int().nonnegative().catch(0).default(0),
+  other_products: z.array(cardSchema).catch([]).default([]),
   understood: understoodSchema.optional(),
 });
 export type SearchResult = z.infer<typeof searchSchema>;
 
 const SLUG = /^[a-z0-9-]{1,120}$/;
 
-/** Every live collection in the owner's order. Throws ApiError on failure. */
-export async function listCollections(): Promise<CollectionCard[]> {
-  return (await apiGet("/v1/collections", collectionListSchema)).collections;
+/** Every live collection in the owner's order, with one side's cover and count when a side is named. Throws ApiError on failure. */
+export async function listCollections(side?: Side): Promise<CollectionCard[]> {
+  return (await apiGet(askSide("/v1/collections", side), collectionListSchema)).collections;
 }
 
 /** One page of the shop: every live piece, with the same picks as a collection page. */
-export async function getShop(query: string, headers?: Record<string, string>): Promise<CollectionPage> {
-  return apiGet(`/v1/shop${query ? `?${query}` : ""}`, collectionPageSchema, headers);
+export async function getShop(query: string, side?: Side, headers?: Record<string, string>): Promise<CollectionPage> {
+  return apiGet(askSide(`/v1/shop${query ? `?${query}` : ""}`, side), collectionPageSchema, headers);
 }
 
 /** One page of a live collection for a query string from queryString, or null when it does not exist. */
 
-export async function getCollection(slug: string, query: string, headers?: Record<string, string>): Promise<CollectionPage | null> {
+export async function getCollection(slug: string, query: string, side?: Side, headers?: Record<string, string>): Promise<CollectionPage | null> {
   if (!SLUG.test(slug)) return null;
   try {
-    return await apiGet(`/v1/collections/${slug}${query ? `?${query}` : ""}`, collectionPageSchema, headers);
+    return await apiGet(askSide(`/v1/collections/${slug}${query ? `?${query}` : ""}`, side), collectionPageSchema, headers);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
   }
 }
 
-type SearchOptions = { headers?: Record<string, string>; offers?: boolean; ai?: boolean; drop?: SearchPart[] };
+type SearchOptions = { side?: Side; headers?: Record<string, string>; offers?: boolean; ai?: boolean; drop?: SearchPart[] };
 
 /**
- * Live products and collections whose names hold the words; with offers, only the pieces on sale. A search of three
- * words or more is read into filters instead: ai lets Groq read it (only when a search is sent, never per key), and
- * drop takes away parts the shopper closed. Throws ApiError on failure.
+ * Live products and collections for the words, in any order and with slips mended; with offers, only the pieces on
+ * sale. A search of three words or more is read into filters: ai says the search was sent, never typed, so Groq may
+ * read it and Mission Control's log keeps it, and drop takes away parts the shopper closed. Throws ApiError on failure.
  */
-export async function searchStore(q: string, limit: number, { headers, offers = false, ai = false, drop = [] }: SearchOptions = {}): Promise<SearchResult> {
+export async function searchStore(q: string, limit: number, { side, headers, offers = false, ai = false, drop = [] }: SearchOptions = {}): Promise<SearchResult> {
   const params = new URLSearchParams({ q, limit: String(limit) });
   if (offers) params.set("offers", "1");
   if (ai) params.set("ai", "1");
   for (const part of drop) params.append("drop", part);
-  return apiGet(`/v1/search?${params}`, searchSchema, headers);
+  return apiGet(askSide(`/v1/search?${params}`, side), searchSchema, headers);
 }

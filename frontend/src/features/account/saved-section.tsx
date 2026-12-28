@@ -7,8 +7,9 @@ import { Ornament } from "@/components/shared/ornament";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import type { SavedPiece } from "@/lib/api/account";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
+import { QuickAdd } from "@/v2/kit/quick-add";
 
 import { FRAME_WORDS } from "@/lib/frame-words";
 
@@ -26,7 +27,8 @@ export function savedLine(p: Pick<SavedPiece, "sell_state" | "stock">, words: No
 
 /**
  * Saved pieces (Phase 4, step 4c): the pieces the shopper saved with the heart, newest first, with where each stands
- * today. The heart lets one go. Pieces no longer on the store are kept but not shown.
+ * today and the card's own button to buy it, reserve it or hear when it is back (G3). The heart lets one go. Pieces no
+ * longer on the store are kept but not shown.
  */
 export function SavedSection() {
   const saved = useSaved();
@@ -46,6 +48,13 @@ export function SavedSection() {
           <SavedRow key={p.slug} piece={p} />
         ))}
       </ul>
+      <p className="mt-3 text-sm text-pretty text-muted-foreground">
+        With offers on in your{" "}
+        <a href="#messages" className="text-foreground underline decoration-current/40 underline-offset-4 hover:decoration-current">
+          message choices
+        </a>
+        , we also write when a piece you saved costs less.
+      </p>
     </>
   );
 }
@@ -66,11 +75,12 @@ const SavedRow = memo(function SavedRow({ piece }: { piece: SavedPiece }) {
         </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span className="name font-luxe text-lg leading-snug break-words text-ink">{piece.name}</span>
-          <span className="text-sm text-foreground">{formatPrice(piece.price_paise)}</span>
+          <span className="text-sm text-foreground">{piecePrice(piece.price_paise)}</span>
           {line ? <span className="tracking-label text-[0.7rem] uppercase text-muted-foreground">{line}</span> : null}
         </span>
       </Link>
-      <SaveHeart slug={piece.slug} name={piece.name} variant="card" />
+      <QuickAdd card={piece} />
+      <SaveHeart slug={piece.slug} name={piece.name} variant="card" className="rounded-full" />
     </li>
   );
 });

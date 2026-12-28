@@ -8,6 +8,8 @@ import { siteSchema, type Site } from "./site";
 const previewSchema = z.object({
   site: siteSchema,
   home: homeSchema.transform((h) => h.sections),
+  // The front page of the women's side.
+  women: homeSchema.nullish().transform((h) => h?.sections ?? []),
   pages: z.array(z.unknown()).transform((rows): Page[] =>
     rows.flatMap((row) => {
       const r = pageSchema.safeParse(row);
@@ -15,10 +17,12 @@ const previewSchema = z.object({
     }),
   ),
   back: z.string().default(""),
+  // The published site in a season's look: no draft, so nothing to publish.
+  published: z.boolean().default(false),
 });
 
 export type PreviewResult =
-  | { state: "ready"; site: Site; home: Section[]; pages: Page[]; back: string }
+  | { state: "ready"; site: Site; home: Section[]; women: Section[]; pages: Page[]; back: string; published: boolean }
   // The link is missing, wrong, past its time, or the draft was saved again since: all the same to the viewer.
   | { state: "ended" }
   | { state: "unavailable" };

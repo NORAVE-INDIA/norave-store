@@ -129,6 +129,7 @@ type CatalogPublicDiscountCodesV1 struct {
 	EndsAt         pgtype.Timestamptz `json:"ends_at"`
 	FirstOrderOnly *bool              `json:"first_order_only"`
 	ForCustomerID  pgtype.UUID        `json:"for_customer_id"`
+	Offered        *bool              `json:"offered"`
 }
 
 type CatalogPublicLooksV1 struct {
@@ -143,9 +144,35 @@ type CatalogPublicLooksV1 struct {
 	Pieces   []byte      `json:"pieces"`
 }
 
+type CatalogPublicLooksV2 struct {
+	ID       pgtype.UUID `json:"id"`
+	Position *int32      `json:"position"`
+	Side     *string     `json:"side"`
+	Kind     *string     `json:"kind"`
+	Title    *string     `json:"title"`
+	Line     *string     `json:"line"`
+	FocusX   *int32      `json:"focus_x"`
+	FocusY   *int32      `json:"focus_y"`
+	AssetID  pgtype.UUID `json:"asset_id"`
+	AltText  *string     `json:"alt_text"`
+	Width    *int32      `json:"width"`
+	Height   *int32      `json:"height"`
+	Variants []byte      `json:"variants"`
+	Pieces   []byte      `json:"pieces"`
+	Shots    []byte      `json:"shots"`
+}
+
 type CatalogPublicProductAudienceV1 struct {
 	ID      pgtype.UUID `json:"id"`
 	MadeFor *string     `json:"made_for"`
+}
+
+type CatalogPublicProductCutoutsV1 struct {
+	ProductID  pgtype.UUID `json:"product_id"`
+	Variants   []byte      `json:"variants"`
+	Width      *int32      `json:"width"`
+	Height     *int32      `json:"height"`
+	SubjectBox []int32     `json:"subject_box"`
 }
 
 type CatalogPublicProductFitV1 struct {
@@ -232,6 +259,13 @@ type CatalogPublicShareLinksV1 struct {
 type CatalogPublicTrendingV1 struct {
 	ProductID pgtype.UUID `json:"product_id"`
 	Position  *int32      `json:"position"`
+}
+
+type CatalogPublicTrendingV2 struct {
+	Side      *string     `json:"side"`
+	ProductID pgtype.UUID `json:"product_id"`
+	Position  *int32      `json:"position"`
+	MadeFor   *string     `json:"made_for"`
 }
 
 type CatalogPublicVariantsV1 struct {
@@ -599,6 +633,8 @@ type CommerceOrderTicket struct {
 	AnsweredAt pgtype.Timestamptz `json:"answered_at"`
 	ClosedAt   pgtype.Timestamptz `json:"closed_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	Name       string             `json:"name"`
+	Email      interface{}        `json:"email"`
 }
 
 type CommerceParcel struct {
@@ -865,6 +901,14 @@ type ContentPublicTrendingRailV1 struct {
 }
 
 type ContentPublicTrendingRailV2 struct {
+	Enabled *bool   `json:"enabled"`
+	Eyebrow *string `json:"eyebrow"`
+	Heading *string `json:"heading"`
+	Style   *string `json:"style"`
+}
+
+type ContentPublicTrendingRailV3 struct {
+	Side    *string `json:"side"`
 	Enabled *bool   `json:"enabled"`
 	Eyebrow *string `json:"eyebrow"`
 	Heading *string `json:"heading"`

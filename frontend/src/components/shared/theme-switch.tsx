@@ -10,8 +10,8 @@ import { dropdownSurface } from "@/components/shared/dropdown/surface";
 import { GlowRocker, prewarmRocker } from "@/components/shared/glow-rocker/glow-rocker";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import type { ResolvedTheme, ThemePreference } from "@/lib/theme/theme";
-import { getDeviceDark, getResolvedTheme, getThemePreference, setThemePreference, subscribeResolvedTheme, subscribeTheme } from "@/lib/theme/theme-store";
+import { THEME_SWITCH, type ThemePreference } from "@/lib/theme/theme";
+import { getDeviceDark, getThemePreference, setThemePreference, subscribeTheme, useResolvedTheme } from "@/lib/theme/theme-store";
 
 const LABELS: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "Device" };
 
@@ -36,17 +36,18 @@ function usePreference(): ThemePreference {
   return useSyncExternalStore(subscribeTheme, getThemePreference, () => "system" as const);
 }
 
-function useResolvedTheme(): ResolvedTheme {
-  return useSyncExternalStore(subscribeResolvedTheme, getResolvedTheme, () => "light" as const);
-}
-
 /**
  * The theme button. Pressed, it grows into a small switch (and folds back into
  * the button when closed): rock it for Light or Dark and it stays open, or tap
  * Match device to let the theme follow the phone or computer, which rocks over,
- * changes the page as it lands and closes the switch. Saved in a cookie.
+ * changes the page as it lands and closes the switch. Saved in a cookie. Not drawn
+ * while the switch is put away (THEME_SWITCH).
  */
-export function ThemeSwitch({ withLabels = false, stretch = false, side = "bottom", align = "end", className }: ThemeSwitchProps) {
+export function ThemeSwitch(props: ThemeSwitchProps) {
+  return THEME_SWITCH ? <Switch {...props} /> : null;
+}
+
+function Switch({ withLabels = false, stretch = false, side = "bottom", align = "end", className }: ThemeSwitchProps) {
   const pref = usePreference();
   const label = LABELS[pref];
   const [open, setOpen] = useState(false);

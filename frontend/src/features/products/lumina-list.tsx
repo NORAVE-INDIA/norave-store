@@ -8,14 +8,15 @@ import { HeadingRise } from "@/components/shared/heading-rise";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductCard } from "@/lib/api/products";
 import { keyboardFocus } from "@/lib/focus";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
+import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { PieceNote } from "./piece-note";
 import { stockToShow } from "./stock-label";
 
-const SIZES = "(min-width: 768px) 45vw, 100vw";
+const SIZES = `(min-width: 768px) 45vw, ${FULL_WIDTH}`;
 
 /** Two digit number of a row: 01, 02, ... */
 export function rowNumber(i: number): string {
@@ -51,7 +52,7 @@ export function LuminaList({ products, heading, headingId, more }: { products: P
       ) : null}
       <LazyMotion features={domAnimation}>
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-14">
-          <div className="sticky top-16 z-10 aspect-[3/2] overflow-hidden bg-surface md:top-24 md:order-2 md:aspect-[4/5] md:self-start">
+          <div className="sticky under-header z-10 aspect-[3/2] overflow-hidden bg-surface max-md:top-(--header-shown) md:order-2 md:aspect-[4/5] md:self-start">
             <AnimatePresence initial={false} mode="popLayout">
               <m.div
                 key={shown.slug}
@@ -89,7 +90,7 @@ export function LuminaList({ products, heading, headingId, more }: { products: P
                       {p.name}
                     </span>
                     <span className="flex flex-col items-end gap-0.5 text-sm tabular-nums">
-                      <span className={on ? "text-foreground" : "text-muted-foreground"}>{formatPrice(p.price_paise)}</span>
+                      <span className={on ? "text-foreground" : "text-muted-foreground"}>{piecePrice(p.price_paise)}</span>
                       <PieceNote stock={stockToShow(p.sell_state, p.stock)} offerEndsAt={p.offer_ends_at} sellState={p.sell_state} className="text-xs text-muted-foreground" />
                     </span>
                   </Link>

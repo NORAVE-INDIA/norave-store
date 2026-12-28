@@ -45,7 +45,7 @@ export function Step({
           className={
             tab
               ? "sr-only"
-              : `tracking-label flex scroll-mt-32 items-center gap-3 text-xs uppercase text-muted-foreground focus:outline-none ${V2_LABEL}`
+              : `tracking-label flex clear-header items-center gap-3 text-xs uppercase text-muted-foreground focus:outline-none ${V2_LABEL}`
           }
         >
           <span aria-hidden className="h-px w-7 bg-ink" />

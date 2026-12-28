@@ -6,7 +6,7 @@ import type { MouseEvent } from "react";
 
 import type { LookPiece } from "@/lib/api/products";
 import { keyboardFocus } from "@/lib/focus";
-import { formatPrice } from "@/lib/format/price";
+import { formatPrice, piecePrice } from "@/lib/format/price";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +57,7 @@ export function LookPin({ piece, still, open, onOpen, card }: Props) {
         onFocus={(e) => keyboardFocus(e.currentTarget) && onOpen(true)}
         onBlur={() => onOpen(false)}
         onClick={onClick}
-        aria-label={`${piece.name}, ${formatPrice(piece.price_paise)}`}
+        aria-label={`${piece.name}, ${piecePrice(piece.price_paise)}`}
         className="group relative flex size-11 items-center justify-center rounded-full outline-offset-2"
       >
         {!still ? <span aria-hidden className="absolute size-7 rounded-full border border-background/70 opacity-60" /> : null}
@@ -85,7 +85,7 @@ export function LookPin({ piece, still, open, onOpen, card }: Props) {
             >
               <span className="text-sm leading-snug text-balance text-foreground">{piece.name}</span>
               <span className="text-xs tabular-nums text-muted-foreground">
-                {formatPrice(piece.price_paise)}
+                {piecePrice(piece.price_paise)}
                 {piece.mrp_paise !== null && piece.mrp_paise > piece.price_paise ? <s className="ml-2">{formatPrice(piece.mrp_paise)}</s> : null}
               </span>
             </m.span>

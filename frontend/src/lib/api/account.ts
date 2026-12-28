@@ -86,7 +86,8 @@ export const devicesSchema = z.object({ devices: z.array(deviceSchema) });
 /** One Notify me list the shopper is on. slug is "" when the piece or collection is no longer on the store. */
 const listJoinSchema = z.object({
   id: z.string(),
-  kind: z.enum(["product", "collection"]),
+  /** variant: a sold out size, whose slug is its piece's (G3). */
+  kind: z.enum(["product", "collection", "variant"]),
   slug: z.string(),
   name: z.string(),
   joined_at: z.string(),

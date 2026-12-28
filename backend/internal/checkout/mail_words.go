@@ -27,6 +27,8 @@ type emailWords struct {
 	// The house's name and line from Brand and site in Mission Control, for the lockup and the closing.
 	Brand   string `json:"-"`
 	Tagline string `json:"-"`
+	// CareEmail is customer care's email from Brand and site: where an answer to the email goes.
+	CareEmail string `json:"-"`
 	// Seller is who the receipt and refund vouchers name (13c-4), from Seller details; nil leaves the block out.
 	Seller *Seller `json:"-"`
 }
@@ -86,6 +88,9 @@ func publishedWords(sitePayload []byte, kind string) emailWords {
 			Name    string `json:"name"`
 			Tagline string `json:"tagline"`
 		} `json:"brand"`
+		Contact struct {
+			Email string `json:"email"`
+		} `json:"contact"`
 	}
 	if len(sitePayload) == 0 || json.Unmarshal(sitePayload, &site) != nil {
 		return w
@@ -96,6 +101,7 @@ func publishedWords(sitePayload []byte, kind string) emailWords {
 	if t := strings.TrimSpace(site.Brand.Tagline); t != "" {
 		w.Tagline = t
 	}
+	w.CareEmail = strings.TrimSpace(site.Contact.Email)
 	if e, ok := site.Emails["order_"+kind]; ok {
 		if strings.TrimSpace(e.Subject) != "" {
 			w.Subject = e.Subject

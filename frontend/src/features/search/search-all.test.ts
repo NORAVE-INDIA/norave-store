@@ -10,7 +10,7 @@ vi.mock("@/lib/api/collections", async (original) => ({ ...(await original<typeo
 vi.mock("@/lib/api/pages-load", () => ({ loadStories }));
 
 const story = (slug: string, title: string, excerpt = "", description = ""): Story => ({
-  id: slug, slug, title, seo: { title: "", description }, changed: "", story: { date: "2027-01-02", excerpt, image: `/media/${slug}.webp`, alt: "", focus: "50% 50%" },
+  id: slug, slug, title, seo: { title: "", description }, changed: "", story: { date: "2027-01-02", excerpt, image: `/media/${slug}.webp`, alt: "", focus: "50% 50%", side: null },
 });
 const STORIES = [story("hat", "Care for a felt hat", "Rain, dust and a tired brim."), story("belt", "The care of a buckle"), story("boots", "Boots in winter", "", "Keep leather warm and dry.")];
 const slugs = (q: string) => matchStories(q, STORIES).map((s) => s.slug);

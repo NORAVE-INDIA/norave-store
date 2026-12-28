@@ -33,6 +33,8 @@ const (
 	paysPerMinute   = 20
 	readsPerMinute  = 60
 	tracksPerMinute = 10
+	// questionsPerMinute is per connection; one email is also held to QuestionsPerDay.
+	questionsPerMinute = 5
 )
 
 // Handler answers checkout under /v1 and Mission Control's refunds under /internal/v1.
@@ -75,6 +77,8 @@ func Routes(r chi.Router, h *Handler) {
 			r.Delete("/{id}", h.deleteAddress)
 		})
 	})
+	// Ask us a question (G4): anyone, from the contact page.
+	r.With(httpapi.RateLimitNetwork(questionsPerMinute)).Post("/questions", h.ask)
 	// A review of a piece from its page, by anyone signed in (00053): the shopper's own, written, changed or removed.
 	r.With(httpapi.RateLimitNetwork(readsPerMinute)).Get("/products/{slug}/my-review", h.openReview)
 	r.With(httpapi.RateLimitNetwork(paysPerMinute)).Put("/products/{slug}/my-review", h.writeOpenReview)
@@ -166,6 +170,25 @@ func (h *Handler) openTicket(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.Book.OpenTicket(r.Context(), token(r), chi.URLParam(r, "number"), in)
 	answer(w, r, out, err)
+}
+
+// ask is Ask us a question on the contact page. A robot's form (202) keeps nothing.
+func (h *Handler) ask(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	var in QuestionRequest
+	if !httpapi.Decode(w, r, &in) {
+		return
+	}
+	number, err := h.Book.Ask(r.Context(), in)
+	var fields QuestionFields
+	switch {
+	case errors.As(err, &fields):
+		httpapi.Error(w, r, http.StatusBadRequest, "VALIDATION", "Please check the highlighted fields.", fields)
+	case err == nil && number == "":
+		httpapi.JSON(w, http.StatusAccepted, map[string]string{})
+	default:
+		answer(w, r, map[string]string{"ticket": number}, err)
+	}
 }
 
 // replyTicket adds the shopper's answer to one of their open tickets.
@@ -564,6 +587,8 @@ func answer(w http.ResponseWriter, r *http.Request, v any, err error) {
 		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_OPEN", msg, fields)
 	case errors.Is(err, ErrTooManyTickets):
 		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_TICKETS", "You have asked for help 5 times today. We answer each one, so please wait for our reply.", nil)
+	case errors.Is(err, ErrTooManyQuestions):
+		httpapi.Error(w, r, http.StatusTooManyRequests, "TOO_MANY_QUESTIONS", "You have asked 5 questions today. We answer each one, so please wait for our reply.", nil)
 	case errors.Is(err, ErrTicketClosed):
 		httpapi.Error(w, r, http.StatusConflict, "TICKET_CLOSED", "This conversation is closed. Choose Help with this order to ask again.", nil)
 	case errors.Is(err, ErrCannotCancel):

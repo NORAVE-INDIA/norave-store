@@ -6,6 +6,7 @@ import { track } from "@/lib/analytics/track";
 import { type CollectionQuery, PAGE_SIZE, queryString } from "@/lib/api/collection-query";
 import { type CollectionPage, morePageSchema } from "@/lib/api/collections";
 import type { ProductCard } from "@/lib/api/products";
+import { askSide, type Side } from "@/lib/side/side";
 
 export type MoreState = {
   products: ProductCard[];
@@ -28,7 +29,7 @@ const AHEAD = "800px 0px";
  * Show more. New picks bring a new first page from the server, and the list starts again from it. Every state here
  * belongs to one first page, so an answer for the old picks never blocks or changes the new list.
  */
-export function useMoreProducts(source: string, initial: CollectionPage, query: CollectionQuery): MoreState {
+export function useMoreProducts(source: string, initial: CollectionPage, query: CollectionQuery, side?: Side): MoreState {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingFor, setLoadingFor] = useState<CollectionPage | null>(null);
   const [failedFor, setFailedFor] = useState<CollectionPage | null>(null);
@@ -52,7 +53,7 @@ export function useMoreProducts(source: string, initial: CollectionPage, query: 
     busy.current = from;
     setLoadingFor(from);
     try {
-      const res = await fetch(`${source}?${queryString(query, { cursor: after, limit: PAGE_SIZE })}`, {
+      const res = await fetch(askSide(`${source}?${queryString(query, { cursor: after, limit: PAGE_SIZE })}`, side), {
         headers: { accept: "application/json" },
       });
       if (!res.ok) throw new Error(`The next page answered ${res.status}`);
@@ -71,7 +72,7 @@ export function useMoreProducts(source: string, initial: CollectionPage, query: 
       if (busy.current === from) busy.current = null;
       setLoadingFor((now) => (now === from ? null : now));
     }
-  }, [source, query]);
+  }, [source, query, side]);
 
   const loadRef = useRef(loadMore);
   useEffect(() => {

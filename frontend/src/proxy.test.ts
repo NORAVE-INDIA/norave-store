@@ -151,6 +151,38 @@ describe("proxy and the store design switch (Phase 19a)", () => {
     }
   });
 
+  it("waits for an API that is waking up, so the first visitor after a quiet spell sees the design that is on", async () => {
+    const WAKES_IN = 6000; // seen on staging, 26 Dec 2026: today's store was shown, and kept for everyone for a minute
+    const patience = new WeakMap<AbortSignal, number>();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const { signal } = new AbortController();
+      patience.set(signal, ms);
+      return signal;
+    });
+    fetchMock.mockImplementation(async (_url: URL | string, init?: RequestInit) => {
+      if ((patience.get(init!.signal!) ?? 0) < WAKES_IN) throw new DOMException("timed out", "TimeoutError");
+      return new Response(JSON.stringify({ redirects: [{ from: "/old", to: "/shop" }], design: "everyone" }), { status: 200 });
+    });
+    expect((await visit("/old")).headers.get("location")).toBe("https://store.example/shop");
+    expect(rewrite(await visit("/"))).toBe("https://store.example/v2");
+    timeout.mockRestore();
+  });
+
+  it("an API that never answers shows the new store's own pause page, never today's store", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    expect(rewrite(await visit("/"))).toBe("https://store.example/v2");
+  });
+
+  it("an outage later on keeps the design that was last answered", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    api("current");
+    expect(rewrite(await visit("/"))).toBeNull();
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(rewrite(await visit("/"))).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("everyone: every page moves to the new screens on the same address, its query kept", async () => {
     api("everyone");
     expect(rewrite(await visit("/shop?sort=price"))).toBe("https://store.example/v2/shop?sort=price");
@@ -242,6 +274,73 @@ describe("proxy and the store design switch (Phase 19a)", () => {
     for (const path of ["/api/bag", "/media/a.jpg", "/robots.txt", "/feeds/google.xml", "/auth/google", "/preview?t=x"]) {
       expect(rewrite(await visit(path)), path).toBeNull();
     }
+  });
+});
+
+describe("proxy and the women's side", () => {
+  const TEAM = "nv_t=Simran%20phone.abcdefghijklmnopqrstuvwxyz012345";
+  const OUTSIDE = { "sec-fetch-site": "none", "sec-fetch-dest": "document" };
+
+  function api(state: unknown, { design = "everyone", team = 204 }: { design?: string; team?: number } = {}) {
+    fetchMock.mockImplementation(async (url: URL | string) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/v1/site") return new Response(JSON.stringify({ redirects: [], design, women: state && { state } }), { status: 200 });
+      if (path === "/v1/team-devices/check") return new Response(null, { status: team });
+      return new Response("{}", { status: 200 });
+    });
+  }
+  async function visit(path: string, cookie = "", more: Record<string, string> = {}) {
+    const { proxy } = await import("./proxy");
+    return proxy(new NextRequest(new URL(path, "https://store.example"), { headers: new Headers({ "x-norave-origin": "s3cret", ...(cookie && { cookie }), ...more }) }));
+  }
+  const rewrite = (res: Response) => res.headers.get("x-middleware-rewrite");
+  const movedTo = (res: Response) => res.headers.get("location");
+  beforeEach(() => vi.resetModules());
+
+  it("open to everyone: her pages answer under their own addresses", async () => {
+    api("everyone");
+    expect(rewrite(await visit("/women"))).toBe("https://store.example/v2/women");
+    expect(rewrite(await visit("/women/shop?sort=price_asc"))).toBe("https://store.example/v2/women/shop?sort=price_asc");
+    expect(rewrite(await visit("/womens-hats"))).toBe("https://store.example/v2/womens-hats"); // no page of hers
+  });
+
+  it("closed, unknown or never saved: her addresses lead to the front page for now, never an error, never kept", async () => {
+    for (const state of ["off", "soon", undefined]) {
+      vi.resetModules();
+      api(state);
+      const res = await visit("/women/shop?utm_source=instagram");
+      expect([res.status, movedTo(res), res.headers.get("cache-control")]).toEqual([307, "https://store.example/?utm_source=instagram", "no-store"]);
+    }
+  });
+
+  it("closed: someone who picked Women is never bounced between the two front pages", async () => {
+    api("off");
+    expect(rewrite(await visit("/", "norave-side=women", OUTSIDE))).toBe("https://store.example/v2");
+  });
+
+  it("someone who picked Women comes back from outside to hers; a tap on Men, or a browser that does not say, stays", async () => {
+    api("everyone");
+    expect(movedTo(await visit("/?utm_source=ig", "norave-side=women", OUTSIDE))).toBe("https://store.example/women?utm_source=ig");
+    expect(movedTo(await visit("/", "norave-side=women", { ...OUTSIDE, "sec-fetch-site": "cross-site" }))).toBe("https://store.example/women");
+    for (const stays of [{ ...OUTSIDE, "sec-fetch-site": "same-origin" }, { "sec-fetch-site": "none", "sec-fetch-dest": "empty" }, {}]) expect(movedTo(await visit("/", "norave-side=women", stays))).toBeNull();
+    expect(movedTo(await visit("/", "norave-side=men", OUTSIDE))).toBeNull();
+    expect(movedTo(await visit("/shop", "norave-side=women", OUTSIDE))).toBeNull();
+  });
+
+  it("team only: a team device opens it and is told so once; a shopper is led home", async () => {
+    api("team");
+    const mine = await visit("/women", TEAM);
+    expect(rewrite(mine)).toBe("https://store.example/v2/women");
+    expect(mine.cookies.get("norave-side-team")?.value).toBe("1");
+    expect((await visit("/", `${TEAM}; norave-side-team=1`)).headers.has("set-cookie")).toBe(false);
+    // The mark by itself opens nothing.
+    expect(movedTo(await visit("/women", "norave-side-team=1"))).toBe("https://store.example/");
+    expect((await visit("/")).headers.has("set-cookie")).toBe(false);
+  });
+
+  it("needs the new store: with today's store on, her side is not there", async () => {
+    api("everyone", { design: "current" });
+    expect(movedTo(await visit("/women"))).toBe("https://store.example/");
   });
 });
 

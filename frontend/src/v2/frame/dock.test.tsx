@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameWords } from "@/lib/frame-words";
 
@@ -49,11 +49,6 @@ describe("Dock, Offers", () => {
 describe("Dock, the one item lit", () => {
   it.each([
     ["/", "", "Home"],
-    ["/products/classic-leather-belt", "", "Home"],
-    ["/collections/belts", "offers=1", "Home"],
-    ["/shop", "", "Home"],
-    ["/pages/shipping", "", "Home"],
-    ["/account", "", "Home"],
     ["/shop", "offers=1", "Offers"],
     ["/bag", "", "Bag, 0 pieces"],
     ["/search", "q=belt", "Search"],
@@ -65,7 +60,20 @@ describe("Dock, the one item lit", () => {
   });
 
   it.each([
-    ["/products/x", "Home"],
+    ["/products/classic-leather-belt", ""],
+    ["/collections/belts", "offers=1"],
+    ["/shop", ""],
+    ["/pages/shipping", ""],
+    ["/account", ""],
+  ])("on %s?%s, a page the dock does not open, lights nothing", (path, search) => {
+    Object.assign(at, { path, search });
+    render(<Dock words={words} />);
+    const nav = screen.getByRole("navigation", { name: "Store" });
+    expect(nav.querySelectorAll(".text-background, [aria-current=page]")).toHaveLength(0);
+  });
+
+  it.each([
+    ["/", "Home"],
     ["/search", "Search"],
     ["/bag", "Bag, 0 pieces"],
   ])("names the link to %s the current page, and only that one", (path, name) => {
@@ -84,7 +92,7 @@ describe("Dock, the one item lit", () => {
   });
 
   it("moves the light at the tap, while the page open now stays the one named current", () => {
-    Object.assign(at, { path: "/products/x", search: "" });
+    Object.assign(at, { path: "/", search: "" });
     const { rerender } = render(<Dock words={words} />);
     fireEvent.click(screen.getByRole("link", { name: "Offers" }), { metaKey: true });
     expect(screen.getByRole("link", { name: "Home" })).toHaveClass("text-background");
@@ -99,7 +107,7 @@ describe("Dock, the one item lit", () => {
   });
 
   it("gives the light back to the page still open when the tapped page never opens", () => {
-    Object.assign(at, { path: "/products/x", search: "" });
+    Object.assign(at, { path: "/", search: "" });
     render(<Dock words={words} />);
     // The clock is held only from the tap, so the dock's own first effects have run as on a real page.
     // Timers only: a held performance clock would read as a drag's lift a moment ago.
@@ -116,7 +124,7 @@ describe("Dock, the one item lit", () => {
 
   it("lights nothing on the shop until the address's picks are read", () => {
     expect(litItem("/shop", null)).toBeNull();
-    expect(litItem("/products/x", null)).toBe("home");
+    expect(litItem("/", null)).toBe("home");
   });
 });
 
@@ -248,5 +256,42 @@ describe("Dock, dragged along by a finger", () => {
     const followed = drag({ x: 34, y: 730 });
     expect(go).not.toHaveBeenCalledWith("/bag");
     expect(followed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Dock, on the women's side", () => {
+  const hers = (path: string, search = "") => {
+    document.documentElement.setAttribute("data-women", "");
+    document.documentElement.setAttribute("data-side", "women");
+    Object.assign(at, { path, search });
+    render(<Dock words={words} />);
+    return screen.getByRole("navigation", { name: "Store" });
+  };
+  afterEach(() => ["data-women", "data-side"].forEach((a) => document.documentElement.removeAttribute(a)));
+
+  it("every item stays on her side, and the bag is the one bag", () => {
+    const links = [...hers("/bag").querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(links).toEqual(["/women", "/search?for=women", "/women/shop?offers=1", "/bag"]);
+  });
+
+  it.each([
+    ["/women", "", ["Home"]],
+    ["/women/shop", "offers=1", ["Offers"]],
+    ["/women/shop", "", []],
+    ["/women/lookbook", "", []],
+    ["/search", "for=women", ["Search"]],
+  ])("on %s?%s lights %j and nothing else", (path, search, names) => {
+    const nav = hers(path, search);
+    expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(names);
+    expect([...nav.querySelectorAll("[aria-current=page]")].map((el) => el.getAttribute("aria-label"))).toEqual(names);
+  });
+
+  it("on the men's side, once there are two, search keeps to his", () => {
+    document.documentElement.setAttribute("data-women", "");
+    document.documentElement.setAttribute("data-side", "men");
+    Object.assign(at, { path: "/", search: "" });
+    render(<Dock words={words} />);
+    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("href", "/search?for=men");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
   });
 });

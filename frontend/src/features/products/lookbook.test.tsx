@@ -2,14 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it } from "vitest";
 
 import type { Look } from "@/lib/api/products";
-import { fixtureImage } from "@/test/fixtures";
+import { fixtureImage, fixtureLook } from "@/test/fixtures";
 
 import { Lookbook } from "./lookbook";
 
 const looks: Look[] = [
-  { id: "look-1", title: "", image: fixtureImage({ alt: "Model in the hat" }), pieces: [] },
-  { id: "look-2", title: "", image: fixtureImage({ alt: "Model in the hat and belt" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: 199900, image: fixtureImage(), x: 0.5, y: 0.5 }] },
-  { id: "look-3", title: "", image: fixtureImage({ alt: "Model walking" }), pieces: [] },
+  fixtureLook({ id: "look-1", image: fixtureImage({ alt: "Model in the hat" }) }),
+  fixtureLook({ id: "look-2", image: fixtureImage({ alt: "Model in the hat and belt" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: 199900, image: fixtureImage(), x: 0.5, y: 0.5 }] }),
+  fixtureLook({ id: "look-3", image: fixtureImage({ alt: "Model walking" }) }),
 ];
 
 describe("Lookbook", () => {

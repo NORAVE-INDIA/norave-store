@@ -64,9 +64,6 @@ func Decode(payload []byte) (Site, error) {
 	if string(extra.Pages) != "null" {
 		s.Pages = extra.Pages
 	}
-	if s.Nav == nil {
-		s.Nav = []Link{}
-	}
 	if s.Redirects == nil {
 		s.Redirects = []Redirect{}
 	}
@@ -77,20 +74,22 @@ func Decode(payload []byte) (Site, error) {
 	if s.Theme.Accent != AccentInk {
 		s.Theme.Accent = AccentRed
 	}
+	if s.Season.Look == "" {
+		s.Season.Look = SeasonOff
+	}
 	if s.Footer.Columns == nil {
 		s.Footer.Columns = []FooterColumn{}
 	}
 	if s.Footer.Social == nil {
 		s.Footer.Social = []SocialLink{}
 	}
-	// Menu links switched off in Mission Control are left out.
-	nav := make([]Link, 0, len(s.Nav))
-	for _, l := range s.Nav {
-		if !l.Hidden {
-			nav = append(nav, l)
-		}
+	if s.Women.State != WomenTeam && s.Women.State != WomenEveryone {
+		s.Women.State = WomenOff
 	}
-	s.Nav = nav
+	if s.Women.Wall != WallStill {
+		s.Women.Wall = WallMoving
+	}
+	s.Nav, s.Women.Nav = shown(s.Nav), shown(s.Women.Nav)
 	// A bar switched off in Mission Control, or one with no words, is left out.
 	if a := s.Announcement; a != nil && (a.Hidden || strings.TrimSpace(a.Text) == "") {
 		s.Announcement = nil
@@ -98,12 +97,7 @@ func Decode(payload []byte) (Site, error) {
 	// Links switched off in Mission Control are left out, and so is a column whose links are all switched off.
 	columns := make([]FooterColumn, 0, len(s.Footer.Columns))
 	for _, c := range s.Footer.Columns {
-		links := make([]Link, 0, len(c.Links))
-		for _, l := range c.Links {
-			if !l.Hidden {
-				links = append(links, l)
-			}
-		}
+		links := shown(c.Links)
 		if len(links) == 0 && len(c.Links) > 0 {
 			continue
 		}
@@ -112,6 +106,17 @@ func Decode(payload []byte) (Site, error) {
 	}
 	s.Footer.Columns = columns
 	return s, nil
+}
+
+// shown leaves out the links switched off in Mission Control. Never null.
+func shown(links []Link) []Link {
+	out := make([]Link, 0, len(links))
+	for _, l := range links {
+		if !l.Hidden {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // Fallback serves First, and Second only when First has nothing published. Used in development so local work

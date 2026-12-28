@@ -59,6 +59,8 @@ func MailKindOf(event string) string {
 type Letter struct {
 	To, Subject, Text, HTML string
 	Invoice                 *InvoiceFile
+	// ReplyTo is where an answer goes: customer care's email from Brand and site, or "" for the sender's own.
+	ReplyTo string
 }
 
 // OrderMail writes and sends the order emails. Send is nil when no sender is set up.
@@ -137,12 +139,7 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 		return fmt.Errorf("read order for email: %w", err)
 	}
 	// The words Mission Control published; the defaults when the site cannot be read, so an email is never held up.
-	var site []byte
-	if row, err := m.Store.q().GetPublishedSite(ctx); err == nil {
-		site = row.Payload
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
-	}
+	site := m.site(ctx, kind)
 	if kind == MailShipped || kind == MailTracking {
 		// The button opens the parcel on NORAVÉ's own page without signing in; without a key, the order page.
 		if key, err := m.Store.TrackKey(ctx, orderID); err == nil {
@@ -174,6 +171,18 @@ func (m OrderMail) send(ctx context.Context, orderID, kind string) error {
 	}
 	slog.InfoContext(ctx, "Order email sent", "order", o.Number, "kind", kind)
 	return nil
+}
+
+// site is the published site the words come from, or nil when there is none or it cannot be read.
+func (m OrderMail) site(ctx context.Context, kind string) []byte {
+	row, err := m.Store.q().GetPublishedSite(ctx)
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			slog.WarnContext(ctx, "Order email wording could not be read, using the default", "kind", kind, "error", err)
+		}
+		return nil
+	}
+	return row.Payload
 }
 
 // seller is who the voucher names, or nil. Seller details that cannot be read never hold the email up: it goes with
@@ -374,12 +383,7 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 	// The head, the page, the card and the lockup (mail_shell.go); the first words a mail app shows are the title.
 	writeMailOpen(&b, subject, words.Title, brand)
 
-	if words.TitleHTML != "" {
-		// A div that reads as a heading, not an h1: some web mail pages restyle every h1 in a message with their own
-		// font (a temporary mail site showed it in a typewriter face), and an inline style cannot win against that.
-		b.WriteString(`<div class="nv-title" role="heading" aria-level="1" style="margin:0 0 18px;text-align:center;` + serif + `font-size:32px;line-height:1.2;font-weight:400;` + ink + `">` + words.TitleHTML + `</div>`)
-	}
-	b.WriteString(`<div style="margin:0 auto 44px;max-width:440px;text-align:center;` + sans + `font-size:15px;line-height:1.75;` + grey + `">` + words.BodyHTML + `</div>`)
+	writeMailWords(&b, words)
 
 	// The facts.
 	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 40px">`)
@@ -437,7 +441,7 @@ func letterFrom(ctx context.Context, to string, o OrderPage, kind, storeURL stri
 		b.WriteString(`</table>`)
 	}
 	b.WriteString(mailClose)
-	return Letter{To: to, Subject: subject, Text: text, HTML: b.String()}
+	return Letter{To: to, Subject: subject, Text: text, HTML: b.String(), ReplyTo: w.CareEmail}
 }
 
 // voucherRows is the receipt voucher on Order confirmed, or the refund voucher on the cancelled email, with what CGST

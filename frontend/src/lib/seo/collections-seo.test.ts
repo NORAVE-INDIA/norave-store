@@ -65,6 +65,7 @@ describe("collectionJsonLd", () => {
     price_max_paise: 349900,
     states: ["ready"],
     discounts: [],
+    other_side: 0,
   };
   it("builds a collection page holding its list of pieces", () => {
     expect(collectionJsonLd(page, "https://shop.example/")).toEqual({

@@ -14,7 +14,7 @@ import (
 // pageRoutes registers GET /collections, GET /collections/{slug}, GET /shop and GET /search.
 func pageRoutes(r chi.Router, svc *Service) {
 	r.Get("/collections", func(w http.ResponseWriter, r *http.Request) {
-		res, err := svc.Collections(r.Context())
+		res, err := svc.Collections(r.Context(), ParseSide(r.URL.Query()))
 		if err != nil {
 			httpapi.Internal(w, r, err)
 			return
@@ -93,7 +93,7 @@ func pageRoutes(r chi.Router, svc *Service) {
 		if !ok {
 			bad["offers"] = "Use 1 or true."
 		}
-		// ai lets Groq read a long search: the store asks for it when a search is sent, never while it is typed.
+		// ai says the search was sent, not typed: Groq may read a long one, and every one is written down.
 		ai, ok := switchOn(r.URL.Query().Get("ai"))
 		if !ok {
 			bad["ai"] = "Use 1 or true."
@@ -110,12 +110,17 @@ func pageRoutes(r chi.Router, svc *Service) {
 		}
 		var res SearchResponse
 		var err error
+		side := ParseSide(r.URL.Query())
 		if LongSearch(q) {
-			res, err = svc.Find(r.Context(), q, limit, offers, ai, drop)
+			res, err = svc.Find(r.Context(), q, side, limit, offers, ai, drop)
 			w.Header().Set("Cache-Control", "no-store") // a reading may change with Groq's mood; the store keeps its own
 		} else {
-			res, err = svc.Search(r.Context(), q, limit, offers)
-			w.Header().Set("Cache-Control", cacheControl)
+			res, err = svc.Search(r.Context(), q, side, limit, offers, ai)
+			if ai {
+				w.Header().Set("Cache-Control", "no-store") // a sent search is written down each time
+			} else {
+				w.Header().Set("Cache-Control", cacheControl)
+			}
 		}
 		if err != nil {
 			httpapi.Internal(w, r, err)

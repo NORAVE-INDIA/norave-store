@@ -3,8 +3,11 @@ import { z } from "zod";
 import { HONEYPOT } from "@/lib/analytics/ids-people";
 import { settle } from "@/lib/analytics/track";
 
-/** The list a shopper joins: a product or a collection by its address word, or a signup for every new batch by the page's. */
-export type ListRef = { kind: "product" | "collection" | "signup"; slug: string };
+/**
+ * The list a shopper joins: a product or a collection by its address word, a sold out size by its id (variant), or a
+ * signup for every new batch by the page's.
+ */
+export type ListRef = { kind: "product" | "collection" | "variant" | "signup"; slug: string };
 
 /**
  * What a join ends in, as the page shows it. Every join reads the same: the answer never says whether the details

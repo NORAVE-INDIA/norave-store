@@ -40,6 +40,27 @@ FOR UPDATE;
 -- One new ticket at a time per shopper, across all their orders, so the daily limit holds under quick taps.
 SELECT pg_advisory_xact_lock(hashtextextended('tickets:' || sqlc.arg(customer_id)::uuid::text, 0));
 
+-- name: LockAskerTickets :exec
+-- One new question at a time per email, so the daily limit holds under quick taps.
+SELECT pg_advisory_xact_lock(hashtextextended('questions:' || lower(sqlc.arg(email)::text), 0));
+
+-- name: QuestionsAskedSince :one
+-- How many questions one email asked since a moment, for the daily limit.
+SELECT count(*)::int FROM commerce.order_tickets
+WHERE order_id IS NULL AND email = sqlc.arg(email)::text::public.citext AND opened_at > sqlc.arg(since)::timestamptz;
+
+-- name: OpenQuestion :one
+-- A question from the contact page: a ticket with the asker's name and email and no order.
+INSERT INTO commerce.order_tickets (topic, name, email)
+VALUES ('question', sqlc.arg(name)::text, sqlc.arg(email)::text::public.citext)
+RETURNING id, number;
+
+-- name: QuestionForMail :one
+-- A question for its email: the asker, the outcome and the team's latest reply.
+SELECT t.number, t.name, COALESCE(t.email::text, '')::text AS email, t.outcome,
+       COALESCE((SELECT m.body FROM commerce.ticket_messages m WHERE m.ticket_id = t.id AND m.author = 'team' ORDER BY m.id DESC LIMIT 1), '')::text AS reply
+FROM commerce.order_tickets t WHERE t.id = sqlc.arg(id)::uuid AND t.order_id IS NULL;
+
 -- name: SetTicketState :exec
 -- open after the shopper writes, answered after the team replies, closed with its outcome.
 UPDATE commerce.order_tickets

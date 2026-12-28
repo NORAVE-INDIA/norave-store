@@ -114,13 +114,13 @@ const DOCUMENT_COMPONENTS: Components = {
   ),
   li: ({ children }) => <li className="ps-[0.2em]">{children}</li>,
   h2: ({ children, id, node }) => (
-    <h2 id={id} className="group scroll-mt-28 font-luxe text-[1.75em] leading-[1.15] font-light text-balance text-ink">
+    <h2 id={id} className="group clear-header font-luxe text-[1.75em] leading-[1.15] font-light text-balance text-ink">
       {children}
       <HeadingAnchor id={id} words={wordsOf(node?.children)} />
     </h2>
   ),
   h3: ({ children, id, node }) => (
-    <h3 id={id} className="group scroll-mt-28 text-[1.05em] leading-snug font-medium text-balance text-foreground">
+    <h3 id={id} className="group clear-header text-[1.05em] leading-snug font-medium text-balance text-foreground">
       {children}
       <HeadingAnchor id={id} words={wordsOf(node?.children)} />
     </h3>

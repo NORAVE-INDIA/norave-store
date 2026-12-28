@@ -5,6 +5,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 
 import { settle } from "@/lib/analytics/track";
 import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
+import { useGlow } from "@/lib/season-look";
+import { flyToBag } from "@/v2/season/fly-to-bag";
 
 import { CODE_PRICES } from "./use-code-prices";
 
@@ -59,7 +61,8 @@ export function useBagUi(): BagUi {
   return ui;
 }
 
-function hasBag(): boolean {
+/** Whether this browser may hold a bag, from the readable mark beside the private bag cookie. */
+export function hasBag(): boolean {
   return typeof document !== "undefined" && document.cookie.split(";").some((c) => c.trim() === `${BAG_MARK}=1`);
 }
 
@@ -118,6 +121,11 @@ export function useBag(freshFor = 30_000) {
   });
 }
 
+/** The bag could not be read, or waits for a lost connection to come back: never shown as empty, or as loading forever. */
+export function bagUnread(read: ReturnType<typeof useBag>): boolean {
+  return read.data === undefined && (read.isError || read.fetchStatus === "paused");
+}
+
 /**
  * Adding, changing and removing. A change shows at once and the store's answer wins. Changes go to the store one
  * after another (one scope), so quick taps on the stepper never race, and while more are on the way only the last
@@ -127,6 +135,7 @@ export function useBag(freshFor = 30_000) {
 export function useBagActions() {
   const client = useQueryClient();
   const { setOpen, setProblem, rememberFocus } = useBagUi();
+  const glow = useGlow("buttons");
   // This change is still counted while its own answer is handled, so 1 means no other change is waiting.
   const last = () => client.isMutating({ mutationKey: BAG_CHANGE }) <= 1;
 
@@ -151,13 +160,18 @@ export function useBagActions() {
   const add = useMutation({
     ...inTurn,
     // The visit is made known first (as a Notify me join does), so even an add in the first seconds lands on it.
-    mutationFn: async ({ variant, quantity }: { variant: string; quantity: number }) => {
+    mutationFn: async ({ variant, quantity }: { variant: string; quantity: number; from?: Element | null }) => {
       await settle();
       return send("POST", "/api/bag", { variant, quantity });
     },
     // Add to bag is switched off while it works, which takes the focus away: remember it first, for the drawer's close.
-    onMutate: rememberFocus,
-    onSuccess: async (bag) => {
+    onMutate: ({ from }) => {
+      rememberFocus();
+      // `from` is the button tapped: the season's light leaves it now, and the bag opens as it lands.
+      return { landed: from && glow && !glow.quiet ? flyToBag(from) : undefined };
+    },
+    onSuccess: async (bag, _, { landed }) => {
+      await landed;
       await done(bag);
       setOpen(true);
     },
