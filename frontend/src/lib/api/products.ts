@@ -32,6 +32,8 @@ export const cardSchema = z.object({
   stock: stockSchema,
   sell_state: sellStateSchema,
   offer_ends_at: offerEndsAt,
+  /** Who it is made for, in the lists that know the store's two sides. */
+  made_for: z.enum(["men", "women", "everyone"]).nullish().catch(null),
   /** When the product last changed; only the product list sends it (for the sitemap). */
   updated_at: z.string().optional(),
 });
@@ -64,11 +66,26 @@ export const pieceSchema = z.object({
 });
 export type LookPiece = z.infer<typeof pieceSchema>;
 
-/** One look of the lookbook: a photo and the pieces tagged on it. Older data has no id or title. */
+/** The point of a photo that stays in frame, a CSS object-position. */
+const focus = z
+  .string()
+  .regex(/^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%$/)
+  .catch("50% 50%")
+  .default("50% 50%");
+
+/**
+ * One look of the lookbook: a photo and the pieces tagged on it. Older data has no id or title, and is his cut-out.
+ * A `scene` is a whole photo of the women's Lookbook, with a line under its title and closer photos beside it.
+ */
 export const lookSchema = z.object({
   id: z.string().default(""),
   title: z.string().default(""),
+  side: z.enum(["men", "women", "both"]).catch("men").default("men"),
+  kind: z.enum(["cut_out", "scene"]).catch("cut_out").default("cut_out"),
+  line: z.string().catch("").default(""),
   image: imageSchema,
+  focus,
+  shots: z.array(z.object({ image: imageSchema, focus, piece: pieceSchema.nullable().catch(null).default(null) })).catch([]).default([]),
   pieces: z.array(pieceSchema),
 });
 export type Look = z.infer<typeof lookSchema>;

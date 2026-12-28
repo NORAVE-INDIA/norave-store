@@ -50,7 +50,7 @@ func TestSearchForgivesTheWords(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			res, err := svc.Search(context.Background(), c.q, 8, false, false)
+			res, err := svc.Search(context.Background(), c.q, SideAll, 8, false, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,14 +73,14 @@ func TestSearchForgivesTheWords(t *testing.T) {
 // A name that starts with the words comes before one that only comes in that colour or collection.
 func TestSearchRanksTheNameFirst(t *testing.T) {
 	svc := NewService(shelfStore{}, "https://cdn.test")
-	res, err := svc.Search(context.Background(), "cowboy boot", 8, false, false)
+	res, err := svc.Search(context.Background(), "cowboy boot", SideAll, 8, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := cardSlugs(res.Products); len(got) != 1 || got[0] != "cowboy-boot" {
 		t.Fatalf("found %v", got)
 	}
-	res, _ = svc.Search(context.Background(), "boots", 1, false, false)
+	res, _ = svc.Search(context.Background(), "boots", SideAll, 1, false, false)
 	if len(res.Products) != 1 || res.Total != 3 || len(res.Collections) != 1 || res.Collections[0].Slug != "boots" {
 		t.Fatalf("limit: %v of %d, collections %v", cardSlugs(res.Products), res.Total, res.Collections)
 	}
@@ -107,7 +107,7 @@ func TestSearchPutsTheKindFirst(t *testing.T) {
 func TestFindSpellsLongSearches(t *testing.T) {
 	log := make(fakeLog, 1)
 	svc := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log)
-	res, err := svc.Find(context.Background(), "a blak chelsee boot please", 8, false, true, nil)
+	res, err := svc.Find(context.Background(), "a blak chelsee boot please", SideAll, 8, false, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestSearchWritesDownSentSearches(t *testing.T) {
 	log := make(fakeLog, 2)
 	svc := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log)
 	for _, sent := range []bool{false, true} { // typed, then sent
-		if _, err := svc.Search(context.Background(), "blet", 8, false, sent); err != nil {
+		if _, err := svc.Search(context.Background(), "blet", SideAll, 8, false, sent); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -145,7 +145,7 @@ func (namedStore) GetSearchNames(context.Context) (string, error) { return "belt
 func TestSearchUsesTheTeamsNames(t *testing.T) {
 	svc := NewService(namedStore{}, "https://cdn.test")
 	for q, want := range map[string][]string{"kamarbandh": {"leather-belt"}, "topi": {}} { // their list replaces the built-in one
-		res, err := svc.Search(context.Background(), q, 8, false, false)
+		res, err := svc.Search(context.Background(), q, SideAll, 8, false, false)
 		if err != nil || !reflect.DeepEqual(cardSlugs(res.Products), want) {
 			t.Errorf("%q: %v %v, want %v", q, cardSlugs(res.Products), err, want)
 		}

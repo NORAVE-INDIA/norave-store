@@ -16,14 +16,16 @@ export type PageToCheck =
   | { kind: "page"; slug: string }
   | { kind: "collection"; slug: string }
   | { kind: "collections" }
-  | { kind: "journal" }
+  | { kind: "journal"; side: "men" | "women" }
+  | { kind: "her looks" }
   | { kind: "contact" };
 
 export function pageToCheck(pathname: string): PageToCheck | null {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   if (path === "/contact") return { kind: "contact" };
   if (path === "/collections") return { kind: "collections" };
-  if (path === "/journal") return { kind: "journal" };
+  if (path === "/journal" || path === "/women/journal") return { kind: "journal", side: path === "/journal" ? "men" : "women" };
+  if (path === "/women/lookbook") return { kind: "her looks" };
   const page = /^\/pages\/([^/]+)$/.exec(path);
   if (page) return { kind: "page", slug: page[1] };
   const collection = /^\/collections\/([^/]+)$/.exec(path);
@@ -67,10 +69,21 @@ export async function isMissingPage(pathname: string, ask: ApiAsk): Promise<bool
     return res?.status === 200 && Array.isArray(list) && list.length === 0;
   }
   if (page.kind === "journal") {
-    // The Journal is missing only while no page on the store is a story.
+    // The Journal is missing only while no page on the store is a story for that side.
     const res = await ask("/v1/pages");
     const list = asRecord(res?.body)?.pages;
-    return res?.status === 200 && Array.isArray(list) && !list.some((p) => asRecord(p)?.story);
+    if (res?.status !== 200 || !Array.isArray(list)) return false;
+    const stories = list.map((p) => asRecord(asRecord(p)?.story)).filter((s) => s !== null);
+    const other = page.side === "men" ? "women" : "men";
+    if (stories.some((s) => s.side !== other)) return false;
+    if (stories.length === 0 || page.side === "women") return true;
+    // Only women's stories: his Journal shows them until her side is open to everyone.
+    return asRecord(asRecord((await ask("/v1/site"))?.body)?.women)?.state === "everyone";
+  }
+  if (page.kind === "her looks") {
+    const res = await ask("/v1/looks?for=women");
+    const list = asRecord(res?.body)?.looks;
+    return res?.status === 200 && Array.isArray(list) && list.length === 0;
   }
   const res = await ask("/v1/site");
   if (!res) return false;

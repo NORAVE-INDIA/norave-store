@@ -11,6 +11,6 @@ export { generateMetadata } from "@/app/(site)/search/page";
  */
 export default async function SearchPage({ searchParams }: PageProps<"/v2/search">) {
   const data = await loadSearch(searchParams, true);
-  const trending = data.q && !(data.result && foundNothing(data.result)) ? null : await loadTrending();
+  const trending = data.q && !(data.result && foundNothing(data.result)) ? null : await loadTrending(data.side);
   return <V2SearchPage data={data} shown={SEARCH_RESULTS} trending={trending} />;
 }

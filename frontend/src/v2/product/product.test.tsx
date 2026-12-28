@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BagProvider } from "@/features/bag/bag-provider";
 import { ProductDetail } from "@/features/products/product-detail";
 import { FRAME_WORDS } from "@/lib/frame-words";
-import { fixtureCard, fixtureImage, fixtureProduct } from "@/test/fixtures";
+import { fixtureCard, fixtureImage, fixtureLook, fixtureProduct } from "@/test/fixtures";
 
 import { V2_PRODUCT } from "./dress";
 import { V2Extras } from "./extras";
@@ -216,5 +216,23 @@ describe("wear it with (U4)", () => {
     unmount();
     renderBag(<ProductDetail product={withPairs} />);
     expect(screen.queryByRole("heading", { name: "Wear it with" })).toBeNull();
+  });
+});
+
+describe("a piece worn in looks of both sides", () => {
+  const looks = [fixtureLook({ id: "his", title: "His look" }), fixtureLook({ id: "cut", side: "women", title: "Her cut-out" }), fixtureLook({ id: "scene", side: "women", kind: "scene", title: "Her scene" })];
+  const open = (side: "women" | null) => renderBag(<ProductDetail product={fixtureProduct({ made_for: side ?? "everyone", lookbook: looks })} dress={V2_PRODUCT} side={side} />);
+
+  it("keeps every women's look, cut-out or scene, off the men's page of a piece for everyone", () => {
+    open(null);
+    const hers = screen.getByRole("heading", { name: "Worn in the Lookbook" }).closest("section");
+    expect(hers).toHaveClass("hidden", "women:block");
+    for (const title of ["Her cut-out", "Her scene"]) expect(within(hers as HTMLElement).getByRole("article", { name: title })).toBeInTheDocument();
+    expect(screen.getAllByRole("article", { name: /^Her/ })).toHaveLength(2);
+  });
+
+  it("shows them at once on a women's piece", () => {
+    open("women");
+    expect(screen.getByRole("heading", { name: "Worn in the Lookbook" }).closest("section")).not.toHaveClass("hidden");
   });
 });

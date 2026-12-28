@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { safeHref } from "@/lib/markdown";
+import type { Side } from "@/lib/side/side";
 
 /**
  * The sections of a page as the store API sends them (backend internal/pages). The API already cleans them; this
@@ -101,6 +102,10 @@ export const sectionSchema = z.discriminatedUnion("type", [
     updated: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).catch("").default(""),
     body: z.string().trim().min(1),
   }),
+  // The way to the women's side, on his front page only. The API sends it only while everyone may go there.
+  z.object({ type: z.literal("door"), id, eyebrow: text, heading: text, button_label: z.string().trim().max(30).catch("").default(""), image: mediaImage.catch("").default(""), alt: text, focus }),
+  // The newest stories of her Journal, on her front page.
+  z.object({ type: z.literal("journal"), id, heading: text, view_all: z.string().trim().max(30).catch("").default("") }),
 ]);
 
 export type Section = z.infer<typeof sectionSchema>;
@@ -124,7 +129,9 @@ export type HomeSections = z.infer<typeof homeSchema>;
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** A page's place on the Journal (R5). One that does not read well is null: the page stays, without being a story. */
-const story = z.object({ date: day, excerpt: text, image: mediaImage, alt: text, focus }).nullable().catch(null).default(null);
+const story = z
+  .object({ date: day, excerpt: text, image: mediaImage, alt: text, focus, side: z.enum(["men", "women"]).nullish().catch(null).transform((v) => v ?? null) })
+  .nullable().catch(null).default(null);
 
 const pageHead = { id: z.string().min(1), slug: z.string().min(1), title: z.string().min(1), seo, story };
 
@@ -150,7 +157,7 @@ export type PageList = z.infer<typeof pageListSchema>;
 
 export type Story = PageSummary & { story: NonNullable<PageSummary["story"]> };
 
-/** The Journal: the pages that are stories, newest first. Stories of one day keep Mission Control's order. */
-export function storiesOf(pages: PageSummary[]): Story[] {
-  return pages.filter((p): p is Story => Boolean(p.story)).sort((a, b) => b.story.date.localeCompare(a.story.date));
+/** The Journal: the pages that are stories, newest first. Stories of one day keep Mission Control's order. A story for either side is in both. */
+export function storiesOf(pages: PageSummary[], side?: Side): Story[] {
+  return pages.filter((p): p is Story => Boolean(p.story) && (!side || !p.story?.side || p.story.side === side)).sort((a, b) => b.story.date.localeCompare(a.story.date));
 }

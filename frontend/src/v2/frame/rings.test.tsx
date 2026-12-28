@@ -30,6 +30,9 @@ describe("the collection rings show on the browsing pages only", () => {
     ["/shop/", true],
     ["/collections", true],
     ["/collections/hats", true],
+    ["/women/shop", true],
+    ["/women", false],
+    ["/women/lookbook", false],
     ["/products/ranch-hat", false],
     ["/shopping", false],
     ["/checkout", false],
@@ -95,5 +98,32 @@ describe("CategoryRings", () => {
     render(<CategoryRings collections={[HATS, BELTS]} />);
     fireEvent.click(screen.getByRole("link", { name: "Leather belts" }), { metaKey: true });
     expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("data-lit");
+  });
+});
+
+describe("the rings by side", () => {
+  const sides = { men: [HATS, BELTS], women: [HATS] };
+  const shown = () => screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+
+  it("on her shop, All is her shop and every ring stays on her side", () => {
+    path = "/women/shop";
+    render(<CategoryRings collections={[HATS, BELTS]} sides={sides} />);
+    expect(shown()).toEqual([["All", "/women/shop"], ["Cowboy hats", "/collections/hats?for=women"]]);
+    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("on a collection the address says whose rings they are", () => {
+    path = "/collections/hats";
+    query = "for=women";
+    render(<CategoryRings collections={[HATS, BELTS]} sides={sides} />);
+    expect(shown()).toEqual([["All", "/women/shop"], ["Cowboy hats", "/collections/hats?for=women"]]);
+    expect(screen.getByRole("link", { name: "Cowboy hats" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("while the store has one side, a leftover for=women changes nothing", () => {
+    path = "/collections/hats";
+    query = "for=women";
+    render(<CategoryRings collections={[HATS, BELTS]} />);
+    expect(shown()).toEqual([["All", "/shop"], ["Cowboy hats", "/collections/hats"], ["Leather belts", "/collections/belts"]]);
   });
 });

@@ -82,6 +82,19 @@ export const siteSchema = z.object({
     .transform((a) => a ?? { on: false, words: APP_WORDS as AppWords }),
   // The Christmas and New Year look. The everyday store unless Mission Control says otherwise.
   season: seasonSchema,
+  // The women's side (WOMENS-STORE-PLAN.md): closed unless Mission Control says otherwise. A bad menu row is dropped,
+  // never the whole menu; no title or description means the house's own.
+  women: z
+    .object({
+      state: z.enum(["off", "team", "everyone"]).catch("off"),
+      wall: z.enum(["moving", "still"]).catch("moving"),
+      nav: z.array(z.unknown()).catch([]).transform((rows) => rows.flatMap((r) => link.safeParse(r).data ?? [])),
+      title: z.string().catch(""),
+      description: z.string().catch(""),
+    })
+    .nullish()
+    .catch(null)
+    .transform((w) => w ?? { state: "off" as const, wall: "moving" as const, nav: [], title: "", description: "" }),
   // Whether shoppers see the store, and the page shown on every address while it is not open. Empty means open.
   mode: z
     .object({ state: z.string(), title: z.string(), body: z.string() })

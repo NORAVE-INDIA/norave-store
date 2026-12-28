@@ -95,7 +95,7 @@ var (
 		best great size sized sizes color colour colors colours coloured colored price priced rate cost costs rs inr rupee
 		rupees under below above over between within less more than max min upto tak se kam ke ki ka ko liye lie mujhe
 		chahiye chaiye hai hain ek de do dikhao dikha wala wale wali waala waale waali mere mera meri apne apna koi kuch
-		bhi aur ya men mens man women womens woman ladies gents boys girls kids mine number no item items product products
+		bhi aur ya men mens man women womens woman lady ladies gents boys girl girls kids mine number no item items product products
 		piece pieces stuff thing things store shop most least
 		hello hi hii hey heya hlo helo namaste sat sri akal ji bro sir madam ok okay okk yes yeah yep nope thanks thank thx
 		welcome sorry listen listening hear hearing say said tell talk speak speaking understand testing mic bye`)

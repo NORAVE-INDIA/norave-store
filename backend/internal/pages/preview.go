@@ -114,11 +114,12 @@ func previewPayload(ctx context.Context, q DraftReader, c previewClaims) ([]byte
 	return q.GetSiteDraft(ctx, dbq.GetSiteDraftParams{Version: c.Version, Revision: c.Revision})
 }
 
-// PreviewAnswer is the payload of GET /v1/preview: the draft site, its home sections and its pages, plus the
+// PreviewAnswer is the payload of GET /v1/preview: the draft site, the front page of each side and its pages, plus the
 // address to go back to (https only, may be empty).
 type PreviewAnswer struct {
 	Site  site.Site `json:"site"`
 	Home  Home      `json:"home"`
+	Women Home      `json:"women"`
 	Pages []Page    `json:"pages"`
 	Back  string    `json:"back"`
 	// Published is true for a link that names no draft: there is nothing to publish from it.
@@ -170,6 +171,6 @@ func PreviewRoutes(r chi.Router, keys internalcall.Keys, q DraftReader, mediaBas
 		}
 		s.Preview = true
 		d := Decode(s.Pages, mediaBase)
-		httpapi.JSON(w, http.StatusOK, PreviewAnswer{Site: s, Home: d.Home, Pages: d.List, Back: httpsBack(claims.Back), Published: claims.published()})
+		httpapi.JSON(w, http.StatusOK, PreviewAnswer{Site: s, Home: d.Home, Women: d.Women, Pages: d.List, Back: httpsBack(claims.Back), Published: claims.published()})
 	})
 }

@@ -65,6 +65,8 @@ type Card struct {
 	SellState string `json:"sell_state"`
 	// OfferEndsAt is when the sale on the price shown ends, null when no dated sale runs (store issue #2).
 	OfferEndsAt *time.Time `json:"offer_ends_at"`
+	// MadeFor is men, women or everyone, in the lists that know the store's two sides (shop, collections, search).
+	MadeFor string `json:"made_for,omitempty"`
 	// UpdatedAt is when the product last changed, for the sitemap; only the product list sends it.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
@@ -98,10 +100,27 @@ type Piece struct {
 
 // Look is one look of the lookbook: a photo and the pieces tagged on it.
 type Look struct {
-	ID     string  `json:"id"`
-	Title  string  `json:"title"`
-	Image  Image   `json:"image"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Side is whose Lookbook it is in: men, women or both. Kind is cut_out for a model on his runway, scene for a whole
+	// photo in hers.
+	Side string `json:"side"`
+	Kind string `json:"kind"`
+	// Line is the few words under a scene's title.
+	Line  string `json:"line"`
+	Image Image  `json:"image"`
+	// Focus is the point of the photo that stays in frame, a CSS object-position.
+	Focus  string  `json:"focus"`
 	Pieces []Piece `json:"pieces"`
+	// Shots are the closer photos beside a scene. Never null.
+	Shots []Shot `json:"shots"`
+}
+
+// Shot is a closer photo beside a scene, with the piece it shows, or none.
+type Shot struct {
+	Image Image  `json:"image"`
+	Focus string `json:"focus"`
+	Piece *Piece `json:"piece"`
 }
 
 // LooksResponse is the payload of GET /v1/looks.

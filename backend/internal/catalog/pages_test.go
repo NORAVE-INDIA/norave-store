@@ -52,8 +52,8 @@ func (fakeStore) ListCollectionProducts(_ context.Context, id pgtype.UUID) ([]db
 
 func (fakeStore) GetSearchNames(context.Context) (string, error) { return "", nil }
 
-func (fakeStore) CountCollectionProducts(context.Context) ([]dbq.CountCollectionProductsRow, error) {
-	return []dbq.CountCollectionProductsRow{{CollectionID: westernID, Products: 2}}, nil
+func (fakeStore) CountCollectionProducts(context.Context, string) ([]dbq.CountCollectionProductsRow, error) {
+	return []dbq.CountCollectionProductsRow{{CollectionID: westernID, Products: 2, FirstProduct: uid(2)}}, nil
 }
 
 // Beta has an open batch with 3 of 10 reserved; Gamma's batch is full.
@@ -189,6 +189,10 @@ func (coverless) ListCollections(context.Context) ([]dbq.ListCollectionsRow, err
 	return []dbq.ListCollectionsRow{{ID: uid(22), Slug: sp("boots"), Name: sp("Boots")}}, nil
 }
 
+func (coverless) CountCollectionProducts(context.Context, string) ([]dbq.CountCollectionProductsRow, error) {
+	return []dbq.CountCollectionProductsRow{{CollectionID: uid(22), Products: 2, FirstProduct: uid(2)}}, nil
+}
+
 func TestCollectionsListCoverFallsBackToFirstPiece(t *testing.T) {
 	var res CollectionsResponse
 	_ = json.Unmarshal(getFrom(t, routerFor(coverless{}, nil), "/v1/collections").Body.Bytes(), &res)
@@ -200,7 +204,7 @@ func TestCollectionsListCoverFallsBackToFirstPiece(t *testing.T) {
 
 type coverlessDown struct{ coverless }
 
-func (coverlessDown) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.ListCollectionProductsRow, error) {
+func (coverlessDown) ListCatalogImages(context.Context, []pgtype.UUID) ([]dbq.ListCatalogImagesRow, error) {
 	return nil, errors.New("down")
 }
 

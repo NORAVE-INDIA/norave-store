@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
+import { useSide } from "@/lib/side/side-store";
 import { useResolvedTheme } from "@/lib/theme/theme-store";
 
 /**
@@ -11,10 +12,11 @@ import { useResolvedTheme } from "@/lib/theme/theme-store";
  */
 export function BrowserBar() {
   const theme = useResolvedTheme();
+  const side = useSide();
   const page = usePathname(); // the new page may bring the head's own colours back
   useEffect(() => {
     const colour = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
     if (colour) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", colour));
-  }, [theme, page]);
+  }, [theme, side, page]);
   return null;
 }

@@ -4,6 +4,8 @@ import type { SearchPageData } from "@/features/search/load-search";
 import { StoryRows } from "@/features/search/story-rows";
 import type { SearchPart } from "@/lib/api/collections";
 import type { Trending } from "@/lib/api/trending";
+import { OtherSide } from "@/components/shared/other-side";
+import { otherSide, type Side, SIDE_NAME, withSide } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
@@ -30,7 +32,7 @@ const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
  * opens it empty, where the shopper's recent searches and Mission Control's trending pieces fill it (owner, 10 Dec 2026).
  */
 export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; shown: number; trending: Trending | null }) {
-  const { q, offers, drop, result, failed } = data;
+  const { q, offers, drop, side, result, failed } = data;
   return (
     <section className={PAGE}>
       <h1 className={TITLE}>{titleOf(q, result)}</h1>
@@ -40,7 +42,7 @@ export function V2SearchPage({ data, shown, trending }: { data: SearchPageData; 
             Search could not load. Please try again in a moment.
           </p>
         ) : null}
-        {result ? <Found result={result} q={q} offers={offers} drop={drop} shown={shown} /> : null}
+        {result ? <Found result={result} q={q} offers={offers} drop={drop} side={side} shown={shown} /> : null}
         {!q ? (
           <>
             <ForYou />
@@ -85,19 +87,49 @@ function titleOf(q: string, result: SearchPageData["result"]): string {
   return `Results for “${result?.corrected || q}”`;
 }
 
-/** The same search without one more part: the address a chip's close opens. */
-function without(q: string, offers: boolean, drop: SearchPart[], part: SearchPart): string {
+/** This search's address: without one more part (a chip's close), or on the other side of the store. */
+function address(q: string, offers: boolean, drop: SearchPart[], side: Side | undefined): string {
   const params = new URLSearchParams({ q });
   if (offers) params.set("offers", "1");
-  for (const p of [...drop, part]) params.append("drop", p);
-  return `/search?${params}`;
+  for (const p of drop) params.append("drop", p);
+  return withSide(`/search?${params}`, side ?? null);
 }
 
-type FoundProps = { result: NonNullable<SearchPageData["result"]>; q: string; offers: boolean; drop: SearchPart[]; shown: number };
+/** The pieces found on the other side of the store, shown when this one has none. */
+function Across({ side, result, shown }: { side: Side; result: NonNullable<SearchPageData["result"]>; shown: number }) {
+  return (
+    <section aria-labelledby="search-across" className="flex flex-col gap-6">
+      <h2 id="search-across" className="font-luxe text-3xl leading-tight font-light text-balance text-foreground md:text-4xl">
+        In {SIDE_NAME[side]}
+      </h2>
+      <ul className={SEARCH_GRID}>
+        {result.other_products.map((card) => (
+          <ProductCard key={card.slug} card={card} />
+        ))}
+      </ul>
+      {result.other_side > shown ? <p className={cn(NOTE, "text-sm")}>These are the first {shown}. Add a word to narrow the search.</p> : null}
+    </section>
+  );
+}
 
-function Found({ result, q, offers, drop, shown }: FoundProps) {
+type FoundProps = { result: NonNullable<SearchPageData["result"]>; q: string; offers: boolean; drop: SearchPart[]; side?: Side; shown: number };
+
+function Found({ result, q, offers, drop, side, shown }: FoundProps) {
   const understood = result.understood;
-  const chips = understood ? <UnderstoodChips understood={understood} dropHref={(part) => without(q, offers, drop, part)} /> : null;
+  const chips = understood ? <UnderstoodChips understood={understood} dropHref={(part) => address(q, offers, [...drop, part], side)} /> : null;
+  // The side the answer is for: the one asked, or the one the words name ("boots for men").
+  const here = result.for ?? undefined;
+  if (here && result.products.length === 0 && result.other_products.length > 0) {
+    return (
+      <div className="mt-10 flex flex-col gap-8">
+        <Corrected result={result} />
+        {chips}
+        <p className={NOTE}>Nothing in {SIDE_NAME[here]} matches these words.</p>
+        <Across side={otherSide(here)} result={result} shown={shown} />
+        <StoryRows stories={result.stories} className="max-w-xl" />
+      </div>
+    );
+  }
   if (understood && result.products.length === 0) {
     return (
       <div className="mt-10 flex flex-col gap-6">
@@ -122,8 +154,8 @@ function Found({ result, q, offers, drop, shown }: FoundProps) {
       <Corrected result={result} />
       {/* The heading the result cards sit under, so the page reads h1, h2, then each card. */}
       {chips}
-      {result.total > 0 || result.stories.length === 0 ? <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}</h2> : null}
-      {understood ? null : <Chips collections={result.collections} />}
+      {result.total > 0 || result.stories.length === 0 ? <h2 className={cn(LABEL, "text-muted-foreground")}>{pieces(result.total)}{here ? ` in ${SIDE_NAME[here]}` : ""}</h2> : null}
+      {understood ? null : <Chips collections={result.collections} side={here} />}
       {result.products.length > 0 ? (
         <ul className={SEARCH_GRID}>
           {result.products.map((card, i) => (
@@ -132,6 +164,8 @@ function Found({ result, q, offers, drop, shown }: FoundProps) {
         </ul>
       ) : null}
       {result.total > shown ? <p className={cn(NOTE, "text-sm")}>These are the first {shown}. Add a word to narrow the search.</p> : null}
+      {/* Words that name a side ("boots for men") would name it there too, so only the side asked for has the line. */}
+      {here && here === side && result.other_side > 0 ? <OtherSide side={otherSide(here)} count={result.other_side} href={address(q, offers, drop, otherSide(here))} /> : null}
       <StoryRows stories={result.stories} className="max-w-xl" />
     </div>
   );

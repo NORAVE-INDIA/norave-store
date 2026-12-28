@@ -7,7 +7,7 @@ import { Results } from "./results";
 
 vi.mock("@/components/shared/product-image", () => ({ ProductImage: () => <span /> }));
 
-const empty = { query: "I want to buy a", products: [], collections: [], stories: [], total: 0, corrected: "" };
+const empty = { query: "I want to buy a", products: [], collections: [], stories: [], total: 0, corrected: "", other_side: 0, other_products: [] };
 const show = (search: SearchState, listening = false) =>
   render(<Results search={search} query="I want to buy a cowboy hat" onOpen={vi.fn()} onSeeAll={vi.fn()} listening={listening} />);
 
@@ -28,7 +28,7 @@ describe("Results", () => {
   });
 
   it("says what the search is doing while a finished voice search is read, never what half the sentence found", () => {
-    const half = { query: "I want to buy a", products: [{ slug: "belt", name: "Classic Leather Belt", image: null, price_paise: 149900, mrp_paise: null, sell_state: "ready", stock: 3 }], collections: [], total: 1 };
+    const half = { query: "I want to buy a", products: [{ slug: "belt", name: "Classic Leather Belt", image: null, price_paise: 149900, mrp_paise: null, sell_state: "ready", stock: 3 }], collections: [], total: 1, other_side: 0, other_products: [] };
     render(<Results search={{ status: "loading", result: half } as unknown as SearchState} query="I want to buy a cowboy hat" onOpen={vi.fn()} onSeeAll={vi.fn()} reading />);
     expect(screen.queryByText("Classic Leather Belt")).toBeNull();
     expect(screen.getByText("Reading your words")).toBeInTheDocument();

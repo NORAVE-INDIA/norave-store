@@ -88,3 +88,18 @@ describe("the card's one button", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/products/test-belt"), { timeout: 4000 });
   });
 });
+
+describe("the button with its words, on the women's cards", () => {
+  it.each([
+    [{ sell_state: "ready", stock: "in_stock" }, "Add to bag"],
+    [{ sell_state: "preorder", stock: "in_stock" }, "Reserve"],
+    [{ sell_state: "notify", stock: "in_stock" }, "Notify me"],
+    [{ sell_state: "ready", stock: "sold_out" }, "Tell me"],
+  ] as const)("%j shows %s, and is told in full", (card, words) => {
+    renderBag(<QuickAdd card={fixtureCard(card)} words />);
+    const button = screen.getByRole("button");
+    expect(button).toHaveTextContent(words);
+    // Said to voice control by the words on it (label in name).
+    expect(button.getAttribute("aria-label")).toMatch(new RegExp(`^${words}.*, Test Belt$`));
+  });
+});

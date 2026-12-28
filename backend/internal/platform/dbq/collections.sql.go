@@ -12,20 +12,26 @@ import (
 )
 
 const countCollectionProducts = `-- name: CountCollectionProducts :many
-SELECT cp.collection_id, count(*)::int AS products
+SELECT cp.collection_id, count(*)::int AS products,
+       ((array_agg(cp.product_id ORDER BY ($1::text = 'men' AND m.made_for IS DISTINCT FROM 'women'), cp.position, cp.product_id))[1])::uuid AS first_product
 FROM catalog_public.collection_products_v1 cp
+LEFT JOIN catalog_public.product_audience_v1 m ON m.id = cp.product_id
 WHERE EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = cp.product_id)
+  AND NOT EXISTS (SELECT 1 FROM catalog_public.product_audience_v1 a WHERE a.id = cp.product_id AND a.made_for = $1::text)
 GROUP BY cp.collection_id
 `
 
 type CountCollectionProductsRow struct {
 	CollectionID pgtype.UUID `json:"collection_id"`
 	Products     int32       `json:"products"`
+	FirstProduct pgtype.UUID `json:"first_product"`
 }
 
-// How many buyable live products each collection holds (collections with none are absent).
-func (q *Queries) CountCollectionProducts(ctx context.Context) ([]CountCollectionProductsRow, error) {
-	rows, err := q.db.Query(ctx, countCollectionProducts)
+// How many buyable live products each collection holds, and the first of them in the owner's order (collections with
+// none are absent). hidden is the side whose own pieces are left out (men or women), empty for the whole store. With
+// his hidden, hers come before the ones for everyone, as her pages show them.
+func (q *Queries) CountCollectionProducts(ctx context.Context, hidden string) ([]CountCollectionProductsRow, error) {
+	rows, err := q.db.Query(ctx, countCollectionProducts, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +39,7 @@ func (q *Queries) CountCollectionProducts(ctx context.Context) ([]CountCollectio
 	items := []CountCollectionProductsRow{}
 	for rows.Next() {
 		var i CountCollectionProductsRow
-		if err := rows.Scan(&i.CollectionID, &i.Products); err != nil {
+		if err := rows.Scan(&i.CollectionID, &i.Products, &i.FirstProduct); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

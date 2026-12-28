@@ -41,13 +41,15 @@ type CollectionQuery struct {
 	States []string
 	// Discount keeps only pieces at least this many percent below their MRP; 0 keeps all.
 	Discount int
-	Cursor   string
-	Limit    int
+	// For is the side of the store asked for; empty is the whole store.
+	For    Side
+	Cursor string
+	Limit  int
 }
 
 // ParseCollectionQuery checks the query text. The map holds one message per bad field, empty when all is well.
 func ParseCollectionQuery(v url.Values) (CollectionQuery, map[string]string) {
-	q := CollectionQuery{Sort: SortFeatured, Limit: defaultLimit, Cursor: v.Get("cursor")}
+	q := CollectionQuery{Sort: SortFeatured, Limit: defaultLimit, For: ParseSide(v), Cursor: v.Get("cursor")}
 	bad := map[string]string{}
 	switch s := v.Get("sort"); s {
 	case "", SortFeatured:
@@ -245,7 +247,7 @@ func decodeCollectionCursor(s, sortBy string) (sortKey, error) {
 	return sortKey{v: c.V, name: c.Name, id: c.ID}, nil
 }
 
-// page filters, sorts and cuts one page out of the collection. It never changes d.
+// page keeps the side asked for, filters, sorts and cuts one page out of the collection. It never changes d.
 func (d *collectionData) page(q CollectionQuery) (CollectionPage, error) {
 	var start sortKey
 	if q.Cursor != "" {
@@ -255,6 +257,7 @@ func (d *collectionData) page(q CollectionQuery) (CollectionPage, error) {
 		}
 		start = k
 	}
+	d, theirs := d.forSide(q.For)
 	kept := make([]item, 0, len(d.items))
 	for _, it := range d.items {
 		if it.matches(q) {
@@ -275,6 +278,11 @@ func (d *collectionData) page(q CollectionQuery) (CollectionPage, error) {
 	}
 	out := CollectionPage{Collection: d.head, Products: make([]Card, 0, end-from), NextCursor: next, Total: len(kept),
 		Sizes: d.sizes, Colours: d.colours, PriceMinPaise: d.priceMin, PriceMaxPaise: d.priceMax, States: d.states, Discounts: d.discounts}
+	for _, it := range theirs {
+		if it.matches(q) {
+			out.OtherSide++
+		}
+	}
 	for _, it := range kept[from:end] {
 		out.Products = append(out.Products, it.card)
 	}

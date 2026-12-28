@@ -7,13 +7,14 @@ import { useEffect, useState } from "react";
 import type { SeasonLook } from "@/lib/season";
 import { useGlow } from "@/lib/season-look";
 import { useWide } from "@/lib/use-wide";
+import { cn } from "@/lib/utils";
 
 import { ease } from "../motion";
 
 /** How long each of the ribbon's words stays. */
 const STAYS_MS = 3400;
-/** The letters that fit on the ribbon before its bow, on a phone and on a computer. */
-const FITS = { phone: 15, computer: 24 };
+/** The letters that fit on the ribbon before its bow, on a phone, on a computer, and there beside Men and Women. */
+const FITS = { phone: 15, computer: 24, beside: 15 };
 
 /** The ribbon's greetings (with / between them) as it shows them, one after another: one too long for it is told a few words at a time. */
 export function ribbonWords(lines: string, fits: number): string[] {
@@ -42,21 +43,22 @@ const GLINTS = [
  * The season's ribbon on every page (W4, owner 26 Dec 2026): red satin laid across the header's top left corner and
  * tied in the bow of the house's films. Its words change, light runs along it, gold comes off the bow, and the bow
  * swings when the page is scrolled. It lies under the header's buttons and words, so it is never in the way. Quiet, or a
- * shopper who asked for less movement, keeps the ribbon and its changing words and nothing else moves.
+ * shopper who asked for less movement, keeps the ribbon and its changing words and nothing else moves. `beside`: Men and
+ * Women stand on its lower end, so on a computer its words and bow sit further up.
  */
-export function SeasonRibbon({ words }: { words: Partial<Record<SeasonLook, string>> }) {
+export function SeasonRibbon({ words, beside = false }: { words: Partial<Record<SeasonLook, string>>; beside?: boolean }) {
   const glow = useGlow("header");
   return (
     <LazyMotion features={domAnimation}>
-      <AnimatePresence>{glow ? <Ribbon key="ribbon" lines={words[glow.look] ?? ""} quiet={glow.quiet} /> : null}</AnimatePresence>
+      <AnimatePresence>{glow ? <Ribbon key="ribbon" lines={words[glow.look] ?? ""} quiet={glow.quiet} beside={beside} /> : null}</AnimatePresence>
     </LazyMotion>
   );
 }
 
-function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
+function Ribbon({ lines, quiet, beside }: { lines: string; quiet: boolean; beside: boolean }) {
   const wide = useWide();
   const still = (useReducedMotion() ?? false) || quiet;
-  const says = ribbonWords(lines, wide ? FITS.computer : FITS.phone);
+  const says = ribbonWords(lines, wide ? (beside ? FITS.beside : FITS.computer) : FITS.phone);
   const [turn, setTurn] = useState(0);
   const many = says.length > 1;
   useEffect(() => {
@@ -93,7 +95,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
               transition={{ duration: 2.4, ease: "easeInOut", repeat: Infinity, repeatDelay: 4.6, delay: 1.2 }}
             />
           )}
-          <span className="season-satin-words absolute inset-y-0 left-2 flex items-center font-body text-[0.5rem] font-semibold tracking-[0.1em] whitespace-nowrap uppercase md:left-15 md:text-[0.625rem] md:tracking-[0.22em]">
+          <span className={cn("season-satin-words absolute inset-y-0 left-2 flex items-center font-body text-[0.5rem] font-semibold tracking-[0.1em] whitespace-nowrap uppercase md:text-[0.625rem]", beside ? "md:left-41 md:tracking-[0.16em]" : "md:left-15 md:tracking-[0.22em]")}>
             <AnimatePresence mode="wait" initial={false}>
               <m.span
                 key={`${at} ${says[at]}`} // the words too, so a new look's greeting arrives like any other
@@ -107,7 +109,7 @@ function Ribbon({ lines, quiet }: { lines: string; quiet: boolean }) {
           </span>
         </m.div>
         {/* The knot's place on the ribbon. The bow hangs upright from it, whatever way the ribbon runs. */}
-        <div className="absolute top-0 left-[7.375rem] size-0 md:left-[14.75rem] md:rotate-[20deg]">
+        <div className={cn("absolute top-0 left-[7.375rem] size-0 md:rotate-[20deg]", beside ? "md:left-[17.75rem]" : "md:left-[14.75rem]")}>
           <m.div
             className="size-0"
             style={still ? undefined : { rotate: lean }} // the page's own speed, which no class can hold

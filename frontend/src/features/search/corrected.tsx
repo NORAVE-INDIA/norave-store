@@ -12,4 +12,4 @@ export function Corrected({ result, className }: { result: SearchResult; classNa
 }
 
 /** Nothing at all was found: no piece, no collection and no story. */
-export const foundNothing = (r: SearchResult) => r.products.length === 0 && r.collections.length === 0 && r.stories.length === 0;
+export const foundNothing = (r: SearchResult) => r.products.length + r.other_products.length === 0 && r.collections.length === 0 && r.stories.length === 0;

@@ -3,6 +3,7 @@ package pages
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 
@@ -52,11 +53,21 @@ func Routes(r chi.Router, src site.Source, cache *readcache.Cache, mediaBase str
 		} else {
 			w.Header().Set("Cache-Control", site.PublishedCacheControl)
 		}
-		return Decode(s.Pages, mediaBase), true
+		d := Decode(s.Pages, mediaBase)
+		// No door to a side that is not open to everyone.
+		if s.Women.State != site.WomenEveryone {
+			d.Home.Sections = slices.DeleteFunc(d.Home.Sections, func(s Section) bool { return s.Type == sectionDoor })
+		}
+		return d, true
 	}
+	// The front page of either side: ?for=women is hers, anything else his.
 	r.Get("/home", func(w http.ResponseWriter, r *http.Request) {
 		if d, ok := load(w, r); ok {
-			httpapi.JSON(w, http.StatusOK, d.Home)
+			home := d.Home
+			if r.URL.Query().Get("for") == "women" {
+				home = d.Women
+			}
+			httpapi.JSON(w, http.StatusOK, home)
 		}
 	})
 	r.Get("/pages", func(w http.ResponseWriter, r *http.Request) {

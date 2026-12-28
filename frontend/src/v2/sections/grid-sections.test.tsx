@@ -9,7 +9,7 @@ import type { ProductCard } from "@/lib/api/products";
 import type { SectionOf } from "@/lib/api/sections";
 
 import type { Person } from "@/lib/sections/people";
-import { fixtureImage } from "@/test/fixtures";
+import { fixtureImage, fixtureLook } from "@/test/fixtures";
 
 import { CollectionTile } from "../collections/collection-tile";
 import { BandSection } from "./band-section";
@@ -189,7 +189,7 @@ describe("the new store's team", () => {
 });
 
 describe("the new store's lookbook", () => {
-  const looks: Look[] = [{ id: "l1", title: "", image: fixtureImage({ alt: "Model in the hat" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: null, image: fixtureImage(), x: 0.5, y: 0.5 }] }];
+  const looks: Look[] = [fixtureLook({ id: "l1", image: fixtureImage({ alt: "Model in the hat" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: null, image: fixtureImage(), x: 0.5, y: 0.5 }] })];
 
   it("dresses the runway with the rounded stage and pieces, spaced labels and round buttons, keeping its behaviour", () => {
     render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "The lookbook" }} looks={looks} />);

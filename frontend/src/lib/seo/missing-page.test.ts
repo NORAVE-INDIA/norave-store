@@ -70,3 +70,33 @@ describe("isMissingPage", () => {
     expect(await isMissingPage("/", answer(404))).toBe(false);
   });
 });
+
+describe("isMissingPage for the women's pages", () => {
+  const stories = (...sides: string[]) => answer(200, { pages: [{ slug: "help" }, ...sides.map((side) => ({ slug: side, story: { side } }))] });
+
+  it.each([
+    ["/women/journal", ["men"], true],
+    ["/women/journal", ["men", "women"], false],
+    ["/women/journal", ["everyone"], false],
+    ["/journal", ["everyone"], false],
+    ["/journal", [], true],
+  ])("%s with stories for %j is missing: %s", async (path, sides, missing) => {
+    expect(await isMissingPage(path, stories(...sides))).toBe(missing);
+  });
+
+  it.each([
+    ["everyone", true],
+    ["team", false],
+    ["off", false],
+  ])("with women's stories only and her side open to %s, his Journal is missing: %s", async (state, missing) => {
+    const ask = async (path: string) => (path === "/v1/site" ? { status: 200, body: { women: { state } } } : { status: 200, body: { pages: [{ slug: "a", story: { side: "women" } }] } });
+    expect(await isMissingPage("/journal", ask)).toBe(missing);
+    expect(await isMissingPage("/journal", async (path) => (path === "/v1/site" ? null : ask(path)))).toBe(false);
+  });
+
+  it("her Lookbook is missing only with no look of hers, never in an outage", async () => {
+    expect(await isMissingPage("/women/lookbook", answer(200, { looks: [] }))).toBe(true);
+    expect(await isMissingPage("/women/lookbook", answer(200, { looks: [{ id: "a" }] }))).toBe(false);
+    expect(await isMissingPage("/women/lookbook", answer(503))).toBe(false);
+  });
+});

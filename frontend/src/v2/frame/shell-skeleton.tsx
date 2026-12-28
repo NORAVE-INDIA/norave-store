@@ -1,7 +1,10 @@
 import { PageSkeleton } from "@/components/layout/page-skeleton";
+import { InlineScript } from "@/components/shared/inline-script";
 import { Skeleton } from "@/components/ui/skeleton";
+import { herAddressScript } from "@/lib/side/side";
 
 import { type Accent, v2CSS } from "../palette";
+import { WALL } from "../women/wall/rest";
 
 const ROUND = "size-11.5 rounded-full";
 
@@ -15,6 +18,9 @@ export function V2ShellSkeleton({ intro = true, accent = "red" }: { intro?: bool
   return (
     <div data-store="v2" role="status" aria-busy aria-label="Loading" className="flex min-h-dvh flex-col">
       <style>{v2CSS(accent)}</style>
+      {/* An address on the women's side opens in her colours before the store has answered; the rest waits for the site. */}
+      <InlineScript html={herAddressScript} />
+      <div aria-hidden className={WALL} />
       <div className="border-b border-border">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-(--gutter) pt-3.5 pb-2 md:pt-5 md:pb-3">
           <Skeleton className={ROUND} />

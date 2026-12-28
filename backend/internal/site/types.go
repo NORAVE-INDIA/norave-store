@@ -33,6 +33,7 @@ type Site struct {
 	Frame        Frame         `json:"frame"`
 	App          App           `json:"app"`
 	Season       Season        `json:"season"`
+	Women        Women         `json:"women"`
 	Preview      bool          `json:"preview"`
 	// Pages is the raw pages document of the published payload. It is not part of GET /v1/site; the pages package
 	// reads it for /v1/home and /v1/pages. Empty for a site published before pages existed.
@@ -158,6 +159,28 @@ type SeasonWords struct {
 	Closing  string `json:"closing"`
 	Ribbon   string `json:"ribbon"`
 }
+
+// Women is the women's side of the store (WOMENS-STORE-PLAN.md): who sees it, whether its colours move, its own menu and
+// the title and description of its front page. Her front page's sections come from GET /v1/home?for=women.
+type Women struct {
+	// State is off, team (only devices marked as the team's) or everyone.
+	State string `json:"state"`
+	// Wall is moving or still.
+	Wall        string `json:"wall"`
+	Nav         []Link `json:"nav"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+// The switch of the women's side. Anything else, a site published before it existed included, is off.
+const (
+	WomenOff      = "off"
+	WomenTeam     = "team"
+	WomenEveryone = "everyone"
+
+	WallMoving = "moving"
+	WallStill  = "still"
+)
 
 // Checkout is the words of the checkout page: the line under the title and the three reassurances beside Pay (lines
 // in Markdown), the line under Pay, and the closing line under the order. Empty strings when Mission Control has not published them, and

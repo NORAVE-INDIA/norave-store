@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ComponentType, useLayoutEffect, useRef, useState, useTransition } from "react";
 
+import { OtherSide, type OtherSideProps } from "@/components/shared/other-side";
 import { PxSelect } from "@/components/shared/px-select";
 import { ProductCard, ProductCardSkeleton } from "@/features/products/product-card";
 import { GRID_BESIDE_FILTERS } from "@/features/products/product-grid";
@@ -14,6 +15,7 @@ import { type CollectionQuery, DEFAULT_QUERY, filterCount, hasFilters, queryStri
 import type { CollectionPage } from "@/lib/api/collections";
 import type { ProductCard as Card } from "@/lib/api/products";
 import { duration, ease } from "@/lib/motion";
+import { type Side, withSide } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { type Places, placesOf, shuffle } from "./card-shuffle";
@@ -25,7 +27,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
 /** The filter column's hold and its own scroll; room on the sides for the focus rings. */
-export const ASIDE = "sticky -mx-2";
+export const ASIDE = "sticky -mx-2 flex flex-col";
 
 /**
  * The browser's dress: the new store passes its own cards, row, buttons and filters; the picks, the address and
@@ -83,10 +85,14 @@ export type BrowserProps = {
   query: CollectionQuery;
   /** The page's own spacing, shared with its loading placeholder. */
   layout: { body: string; columns: string };
+  /** The half of the store on show; the picks keep it in the address and the next pages ask for it. */
+  side?: Side;
+  /** The other side's pieces for the same picks, one line away at the end. */
+  other?: OtherSideProps;
 };
 
 /** The pieces of a collection with their filters and order. The picks live in the page address, so a shared link keeps them. */
-export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, initial, query, layout, dress = TODAY_BROWSER }: BrowserProps & { dress?: BrowserDress }) {
+export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, initial, query, layout, side, other, dress = TODAY_BROWSER }: BrowserProps & { dress?: BrowserDress }) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -94,7 +100,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
   // The button that opened the filters (the row's or the foot bar's), where focus goes back when they close.
   const opener = useRef<HTMLElement | null>(null);
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
-  const more = useMoreProducts(source, initial, query);
+  const more = useMoreProducts(source, initial, query, side);
   const facets: Facets = initial;
   // Where the cards stood when the picks changed, so the new list can move them like the pieces of a puzzle.
   const grid = useRef<HTMLUListElement>(null);
@@ -147,7 +153,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
       });
     const qs = queryString(next);
     if (!sheetOpen) places.current = placesOf(grid.current, slugs);
-    startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
+    startTransition(() => router.replace(withSide(qs ? `${pathname}?${qs}` : pathname, side ?? null), { scroll: false }));
   };
   // The panel's Clear all leaves Offers where it has its own chip; the empty page's clears every choice.
   const clear = () => apply({ ...DEFAULT_QUERY, sort: query.sort, offers: dress.offers && query.offers });
@@ -178,13 +184,16 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
       </div>
       <div className={layout.columns}>
         <aside aria-label="Filters" className="hidden lg:block">
-          <ScrollArea className={dress.aside} viewportClassName="px-2 pb-6">
-            <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} showInStock={showInStock} dress={dress.panel} picked={picked} />
-          </ScrollArea>
+          {/* Its own box: the scroll area sets its position itself, so sticky on it never held. */}
+          <div className={dress.aside}>
+            <ScrollArea viewportClassName="px-2 pb-6">
+              <FilterPanel facets={facets} query={query} onChange={apply} onClear={clear} showInStock={showInStock} dress={dress.panel} picked={picked} />
+            </ScrollArea>
+          </div>
         </aside>
         <div aria-busy={pending || more.loading} className={cn("transition-opacity duration-(--duration-base) motion-reduce:transition-none", pending && "opacity-50")}>
           {more.products.length === 0 ? (
-            <Empty filtered={hasFilters(query)} onClear={clearAll} dress={dress} />
+            <Empty filtered={hasFilters(query)} onClear={clearAll} dress={dress} other={Boolean(other)} />
           ) : (
             <ul ref={grid} className={dress.grid}>
               {more.products.map((card, i) => (
@@ -194,6 +203,7 @@ export function CollectionBrowser({ slug, source = `/api/collections/${slug}`, i
             </ul>
           )}
           <More cursor={more.cursor} loading={more.loading} failed={more.failed} sentinel={more.sentinel} onMore={more.loadMore} button={dress.lineButton} />
+          {other && !more.cursor ? <OtherSide {...other} className={more.products.length > 0 ? "mt-14" : undefined} /> : null}
         </div>
       </div>
       {dress.footBar ? <SortFilterBar toolbar={toolbar} sort={query.sort} picked={picked} onSort={(sort) => apply({ ...query, sort })} onFilter={openFilters} /> : null}
@@ -231,7 +241,7 @@ function Count({ total, className }: { total: number; className: string }) {
   );
 }
 
-function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () => void; dress: BrowserDress }) {
+function Empty({ filtered, onClear, dress, other }: { filtered: boolean; onClear: () => void; dress: BrowserDress; other: boolean }) {
   const still = useReducedMotion() ?? false;
   return (
     <LazyMotion features={domAnimation}>
@@ -249,7 +259,7 @@ function Empty({ filtered, onClear, dress }: { filtered: boolean; onClear: () =>
           <ButtonIcon label="Clear all" />
           Clear all
         </button>
-      ) : (
+      ) : other ? null : (
         <Link href="/shop" className={dress.lineButton}>
           <ButtonIcon label="See every piece" />
           See every piece

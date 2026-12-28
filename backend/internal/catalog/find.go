@@ -92,8 +92,8 @@ func (s *Service) findData(ctx context.Context) (*findData, error) {
 }
 
 // Find reads a long search, drops the parts the shopper took away, and returns up to limit pieces. offers is the
-// search page's own Offers chip; ai lets Groq read the words.
-func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool, drop []string) (SearchResponse, error) {
+// search page's own Offers chip; ai lets Groq read the words. side is the half of the store the shopper is on.
+func (s *Service) Find(ctx context.Context, q string, side Side, limit int, offers, ai bool, drop []string) (SearchResponse, error) {
 	d, err := s.findData(ctx)
 	if err != nil {
 		return SearchResponse{}, err
@@ -111,12 +111,9 @@ func (s *Service) Find(ctx context.Context, q string, limit int, offers, ai bool
 	a := d.ownWord(d.known(without(rd.Ask, drop)))
 	a.Offers = a.Offers || offers
 
-	out := SearchResponse{Query: q, Products: []Card{}, Collections: []CollectionRef{}}
+	out := SearchResponse{Query: q, Collections: []CollectionRef{}}
 	kept, dropped := d.find(a)
-	out.Total = len(kept)
-	for _, it := range kept[:min(limit, len(kept))] {
-		out.Products = append(out.Products, it.card)
-	}
+	out.give(kept, saidSide(q, side), limit)
 	u := d.understood(a, rd.By, dropped)
 	out.Collections = u.Collections
 	out.Understood = u
@@ -449,7 +446,7 @@ func (s *Service) loadFind(ctx context.Context) (*findData, error) {
 	if err != nil {
 		return nil, err
 	}
-	colls, err := s.Collections(ctx)
+	colls, err := s.Collections(ctx, SideAll)
 	if err != nil {
 		return nil, err
 	}

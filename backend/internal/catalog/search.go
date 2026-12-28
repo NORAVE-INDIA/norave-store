@@ -28,6 +28,30 @@ type SearchResponse struct {
 	Corrected string `json:"corrected,omitempty"`
 	// Understood is what a search was read as; absent when a short one matched the pieces' own words.
 	Understood *Understood `json:"understood,omitempty"`
+	// For is the side the answer is for: the one asked for, or the one the shopper's words name. Empty for the whole store.
+	For Side `json:"for,omitempty"`
+	// OtherSide is how many pieces of the other side fit as well, and OtherProducts are they, only when this side has none.
+	OtherSide     int    `json:"other_side"`
+	OtherProducts []Card `json:"other_products"`
+}
+
+// give fills the answer from the pieces found, best first: this side's up to limit, and the other side's when this
+// one has nothing, so a search is never an empty page while the store does have the piece.
+func (r *SearchResponse) give(found []item, side Side, limit int) {
+	mine, theirs := side.split(found)
+	r.For, r.Total, r.OtherSide = side, len(mine), len(theirs)
+	r.Products, r.OtherProducts = cardsOf(mine, limit), []Card{}
+	if len(mine) == 0 {
+		r.OtherProducts = cardsOf(theirs, limit)
+	}
+}
+
+func cardsOf(items []item, limit int) []Card {
+	out := make([]Card, 0, min(limit, len(items)))
+	for _, it := range items[:min(limit, len(items))] {
+		out = append(out, it.card)
+	}
+	return out
 }
 
 // NormaliseSearch trims the text and collapses inner spaces. ok is false when it is not 2 to 160 characters.
@@ -40,7 +64,7 @@ func NormaliseSearch(q string) (string, bool) {
 // Search answers a short search (already normalised): by the pieces' own words first (short), in any order and with
 // slips mended, then as the wishes a long search is read into ("red belt", "boots sale", "deals"). With offers, only
 // the pieces on sale. sent writes the search down for Mission Control, as Find does.
-func (s *Service) Search(ctx context.Context, q string, limit int, offers, sent bool) (SearchResponse, error) {
+func (s *Service) Search(ctx context.Context, q string, side Side, limit int, offers, sent bool) (SearchResponse, error) {
 	d, err := s.findData(ctx)
 	if err != nil {
 		return SearchResponse{}, err
@@ -53,7 +77,7 @@ func (s *Service) Search(ctx context.Context, q string, limit int, offers, sent 
 			kept, colls = d.short(mended)
 		}
 	}
-	out := SearchResponse{Query: q, Products: []Card{}, Collections: colls}
+	out := SearchResponse{Query: q, Collections: colls}
 	u := &Understood{By: understand.ByWords, Words: wordsOf(asked), Collections: []CollectionRef{}, Colours: []string{}, Sizes: []string{}, Dropped: []string{}}
 	if len(kept)+len(colls) == 0 {
 		ask := d.known(understand.Words(asked, d.vocab))
@@ -68,11 +92,8 @@ func (s *Service) Search(ctx context.Context, q string, limit int, offers, sent 
 	} else if offers {
 		kept = slices.DeleteFunc(kept, func(it item) bool { return it.card.MRPPaise == nil })
 	}
-	out.Total = len(kept)
-	for _, it := range kept[:min(limit, len(kept))] {
-		out.Products = append(out.Products, it.card)
-	}
-	if out.Total+len(out.Collections) > 0 {
+	out.give(kept, saidSide(q, side), limit)
+	if len(kept)+len(out.Collections) > 0 {
 		out.Corrected = mended
 	}
 	if sent {

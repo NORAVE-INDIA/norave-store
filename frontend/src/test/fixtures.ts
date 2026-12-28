@@ -1,4 +1,4 @@
-import type { Product, ProductCard, ProductImage, ProductVariant } from "@/lib/api/products";
+import type { Look, Product, ProductCard, ProductImage, ProductVariant } from "@/lib/api/products";
 
 export function fixtureImage(over: Partial<ProductImage> = {}): ProductImage {
   return {
@@ -26,6 +26,11 @@ export function fixtureCard(over: Partial<ProductCard> = {}): ProductCard {
     sell_state: "ready",
     ...over,
   };
+}
+
+/** A look of the men's runway: a cut-out, as every look was before the women's side. */
+export function fixtureLook(over: Partial<Look> = {}): Look {
+  return { id: "look-1", title: "", side: "men", kind: "cut_out", line: "", image: fixtureImage(), focus: "50% 50%", shots: [], pieces: [], ...over };
 }
 
 export function fixtureVariant(over: Partial<ProductVariant> = {}): ProductVariant {

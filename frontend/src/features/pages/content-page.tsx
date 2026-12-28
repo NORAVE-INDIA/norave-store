@@ -3,14 +3,18 @@ import { notFound } from "next/navigation";
 import { RetryButton } from "@/components/layout/retry-button";
 import { SectionList } from "@/components/sections/section-list";
 import { JsonLd } from "@/components/shared/json-ld";
-import { journalLabel } from "@/lib/api/collection-query";
+import { herLabel, journalLabel } from "@/lib/api/collection-query";
 import { loadPage, loadStories } from "@/lib/api/pages-load";
 import type { Page, Story } from "@/lib/api/sections";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, storyJsonLd } from "@/lib/seo/json-ld";
 import { sectionPlaces } from "@/lib/sections/places";
+import { PageSide } from "@/lib/side/page-side";
+import { HERS, hisSide, SIDE_NAME } from "@/lib/side/side";
 import { V2_DRAW } from "@/v2/sections/draw";
+import { HER_DRAW } from "@/v2/women/home-sections";
+import { HerStory } from "@/v2/women/journal/her-story";
 
 import { StoryArticle } from "./story-article";
 
@@ -24,7 +28,8 @@ export function nextStory(slug: string, stories: Story[]): Story | null {
 
 /**
  * A page built in Mission Control, for today's store and the new one. The new store (`look` "v2") draws its own
- * sections and leaves the trending rail out: its rail is on the home page only (owner, 8 Dec 2026).
+ * sections and leaves the trending rail out: its rail is on the home page only (owner, 8 Dec 2026). A women's story opens
+ * on her side, once that is open.
  */
 export async function contentPage(slug: string, look: "today" | "v2") {
   const v2 = look === "v2";
@@ -48,14 +53,24 @@ export async function contentPage(slug: string, look: "today" | "v2") {
     <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, ...steps, { name: page.title, path: `/pages/${page.slug}` }], env.NEXT_PUBLIC_SITE_URL)} />
   );
   if (isStory(page)) {
-    const journal = journalLabel(ready);
+    const state = ready?.women.state ?? "off";
+    const hers = v2 && state !== "off" && page.story.side === "women";
+    const journal = hers ? herLabel(ready, HERS.journal, "Journal") : journalLabel(ready);
     const post = storyJsonLd(page, ready?.brand.name ?? "", env.NEXT_PUBLIC_SITE_URL);
-    const all = await loadStories();
+    const all = await loadStories(hers ? "women" : hisSide(state));
+    const story = { page, sections, journal, next: all.state === "ready" ? nextStory(page.slug, all.stories) : null, notify: ready?.notify };
     return (
       <>
-        {trail([{ name: journal, path: "/journal" }])}
+        {trail(hers ? [{ name: SIDE_NAME.women, path: HERS.home }, { name: journal, path: HERS.journal }] : [{ name: journal, path: "/journal" }])}
         {post && ready ? <JsonLd data={post} /> : null}
-        <StoryArticle page={page} sections={sections} journal={journal} next={all.state === "ready" ? nextStory(page.slug, all.stories) : null} notify={ready?.notify} draw={draw} />
+        {hers ? (
+          <>
+            <PageSide side="women" />
+            <HerStory {...story} draw={HER_DRAW} />
+          </>
+        ) : (
+          <StoryArticle {...story} draw={draw} />
+        )}
       </>
     );
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, Plus } from "lucide-react";
+import { Bell, Clock, Plus, ShoppingBag } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +12,7 @@ import type { Product, ProductCard as Card } from "@/lib/api/products";
 import type { NotifyWords } from "@/lib/notify-defaults";
 import { cn } from "@/lib/utils";
 
-import { ROUND } from "../look";
+import { CARD_PILL, ROUND } from "../look";
 import { useSheetHistory } from "../sheet-history";
 
 export type Quick = { product: Product; notify: NotifyWords };
@@ -37,6 +37,10 @@ export const quickQuery = (slug: string) => ({
 const WORDS = { ready: "Add to bag", preorder: "Reserve yours", notify: "Notify me" } as const;
 /** A sold out ready piece: its sheet takes the join to hear when a size is back (G3). */
 const BACK = "Tell me when it is back";
+/** The same on a card that shows the words, short enough for two cards across a phone. Each is part of the full words, which are read aloud. */
+const SHORT = { ready: "Add to bag", preorder: "Reserve", notify: "Notify me" } as const;
+const SHORT_BACK = "Tell me";
+const SHORT_ICON = { ready: ShoppingBag, preorder: Clock, notify: Bell } as const;
 
 /** The one size a ready piece has, when it is in stock, so the tap can add it at once. */
 function onlySize(p: Product): string | null {
@@ -50,8 +54,9 @@ function onlySize(p: Product): string | null {
  * with the product page's own purchase block (sizes, the batch, the join), up from the bottom on a phone and from the
  * right on a computer. Back, Esc, the cross or a tap outside close it, and it closes by itself when the bag opens.
  * When the piece cannot load, the tap opens its page instead. A sold out piece shows the bell, to hear when it is back.
+ * `words` draws it as a pill with its words, for the women's cards, which hold it under the price.
  */
-export function QuickAdd({ card }: { card: Pick<Card, "slug" | "name" | "sell_state" | "stock"> }) {
+export function QuickAdd({ card, words: said = false, className }: { card: Pick<Card, "slug" | "name" | "sell_state" | "stock">; words?: boolean; className?: string }) {
   const client = useQueryClient();
   const router = useRouter();
   const { add } = useBagActions();
@@ -101,7 +106,7 @@ export function QuickAdd({ card }: { card: Pick<Card, "slug" | "name" | "sell_st
     }
   };
 
-  const Icon = gone || card.sell_state === "notify" ? Bell : Plus;
+  const Icon = gone ? Bell : said ? SHORT_ICON[card.sell_state] : card.sell_state === "notify" ? Bell : Plus;
   return (
     <>
       <button
@@ -112,9 +117,10 @@ export function QuickAdd({ card }: { card: Pick<Card, "slug" | "name" | "sell_st
         onPointerEnter={warm}
         onFocus={warm}
         onClick={tap}
-        className={cn(ROUND, "size-11 aria-busy:animate-pulse")}
+        className={cn(said ? CARD_PILL : cn(ROUND, "size-11"), "aria-busy:animate-pulse", className)}
       >
-        <Icon aria-hidden strokeWidth={1.75} className="size-4.5" />
+        <Icon aria-hidden strokeWidth={1.75} className={said ? "size-4" : "size-4.5"} />
+        {said ? (gone ? SHORT_BACK : SHORT[card.sell_state]) : null}
       </button>
       {quick ? (
         <QuickSheet

@@ -131,7 +131,7 @@ func TestDBCollectionListsAndPages(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	list, err := r.svc.Collections(ctx)
+	list, err := r.svc.Collections(ctx, SideAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestDBSearchLegalAndCollectionsOfAProduct(t *testing.T) {
 
 	// Search by a word from a product name finds it, in any letter case; names that start with it come first.
 	word := strings.ToUpper(strings.Fields(m.name)[0])
-	res, err := r.svc.Search(ctx, word, 24, false, false)
+	res, err := r.svc.Search(ctx, word, SideAll, 24, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,20 +269,20 @@ func TestDBSearchLegalAndCollectionsOfAProduct(t *testing.T) {
 		t.Errorf("search %q missed %s", word, m.slug)
 	}
 	// The limit cuts the cards but not the total.
-	one, err := r.svc.Search(ctx, word, 1, false, false)
+	one, err := r.svc.Search(ctx, word, SideAll, 1, false, false)
 	if err != nil || len(one.Products) > 1 || one.Total != res.Total {
 		t.Errorf("limit 1: %d cards, total %d (want %d), %v", len(one.Products), one.Total, res.Total, err)
 	}
 	// A search finds a live collection by name, and a wildcard is not a wildcard.
-	cres, err := r.svc.Search(ctx, "test e2e collection", 8, false, false)
+	cres, err := r.svc.Search(ctx, "test e2e collection", SideAll, 8, false, false)
 	if err != nil || len(cres.Collections) != 1 || cres.Collections[0].Slug != testCollectionSlug {
 		t.Errorf("collection search: %+v %v", cres, err)
 	}
-	wild, err := r.svc.Search(ctx, "%%", 8, false, false)
+	wild, err := r.svc.Search(ctx, "%%", SideAll, 8, false, false)
 	if err != nil || wild.Total != 0 || len(wild.Collections) != 0 {
 		t.Errorf("a percent sign matched everything: %+v %v", wild, err)
 	}
-	empty, err := r.svc.Search(ctx, "zzzz-nothing-like-this", 8, false, false)
+	empty, err := r.svc.Search(ctx, "zzzz-nothing-like-this", SideAll, 8, false, false)
 	if err != nil || empty.Total != 0 || empty.Products == nil || empty.Collections == nil {
 		t.Errorf("no results must be empty lists, not null: %+v %v", empty, err)
 	}

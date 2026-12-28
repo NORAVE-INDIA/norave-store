@@ -50,7 +50,7 @@ export function isBlockedPath(pathname) {
  * tracking, search, sign in, share links and previews.
  */
 export const EDGE_TTL_S = 60;
-const KEPT_PAGES = [/^\/$/, /^\/shop$/, /^\/contact$/, /^\/journal$/, /^\/collections(\/[a-z0-9-]{1,120})?$/, /^\/products\/[a-z0-9-]{1,120}$/, /^\/pages\/[a-z0-9-]{1,120}$/];
+const KEPT_PAGES = [/^\/$/, /^\/women(\/(shop|lookbook|journal))?$/, /^\/shop$/, /^\/contact$/, /^\/journal$/, /^\/collections(\/[a-z0-9-]{1,120})?$/, /^\/products\/[a-z0-9-]{1,120}$/, /^\/pages\/[a-z0-9-]{1,120}$/];
 // Campaign and click tags Instagram, Meta and Google add; the page is the same with or without them.
 const TRACKING_PARAM = /^(utm_[a-z_]+|igsh|igshid|fbclid|gclid|gbraid|wbraid|ttclid|mc_[a-z]+)$/i;
 
@@ -73,6 +73,8 @@ export function pageKey(request) {
   if (/(?:^|;\s*)nv_t=/.test(h.get("cookie") ?? "")) return null;
   const url = new URL(request.url);
   if (!KEPT_PAGES.some((p) => p.test(url.pathname))) return null;
+  // Someone who picked the women's side and comes back from outside is sent to hers, which the website decides.
+  if (url.pathname === "/" && /(?:^|;\s*)norave-side=women(?:;|$)/.test(h.get("cookie") ?? "") && /^(none|cross-site)$/.test(h.get("sec-fetch-site") ?? "")) return null;
   for (const name of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);
   // A redeem code link must reach the website, which keeps the code in a cookie.
   if (url.searchParams.has("_rsc") || url.searchParams.has("code")) return null;
