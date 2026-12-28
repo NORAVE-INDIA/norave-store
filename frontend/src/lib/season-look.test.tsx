@@ -1,14 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { setFestiveLights } from "@/lib/season-lights";
 import { showLook, useGlow } from "@/lib/season-look";
 
 afterEach(() => {
-  act(() => {
-    showLook(null);
-    setFestiveLights(true);
-  });
+  act(() => showLook(null));
 });
 
 describe("useGlow (W4)", () => {
@@ -25,15 +21,10 @@ describe("useGlow (W4)", () => {
     expect(document.documentElement).toHaveAttribute("data-glow", "christmas home buttons quiet");
   });
 
-  it("goes dark with the shopper's own switch and when the look ends, leaving no mark behind", () => {
+  it("goes dark when the look ends, leaving no mark behind", () => {
     const home = renderHook(() => useGlow("home"));
     act(() => showLook("new_year", "new_year home"));
     expect(home.result.current).toEqual({ look: "new_year", quiet: false });
-
-    act(() => setFestiveLights(false));
-    expect(home.result.current).toBeNull();
-    act(() => setFestiveLights(true));
-    expect(home.result.current).not.toBeNull();
 
     act(() => showLook("off"));
     expect(home.result.current).toBeNull();

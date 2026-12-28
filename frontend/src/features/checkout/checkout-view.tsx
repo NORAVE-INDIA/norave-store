@@ -446,7 +446,7 @@ export function CheckoutView({
 
         <aside
           aria-labelledby="summary-title"
-          className="hidden md:sticky md:top-28 md:block md:self-start v2:md:top-32"
+          className="hidden under-header md:sticky md:block md:self-start"
         >
           <OrderCard
             plan={plan}

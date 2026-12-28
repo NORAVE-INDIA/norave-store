@@ -1,22 +1,16 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { Monitor, Moon, Sparkles, Sun, Waves } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { ExpandingPopup } from "@/components/shared/dropdown/expanding-popup";
 import { dropdownSurface } from "@/components/shared/dropdown/surface";
 import { GlowRocker, prewarmRocker } from "@/components/shared/glow-rocker/glow-rocker";
-import { SwitchRow } from "@/components/shared/switch-row";
-import { track } from "@/lib/analytics/track";
 import { duration, ease } from "@/lib/motion";
-import { setFestiveLights, useFestiveLights } from "@/lib/season-lights";
-import { useSeasonLook } from "@/lib/season-look";
-import { holdColours, useColoursHeld } from "@/lib/side/hold-colours";
-import { useSide } from "@/lib/side/side-store";
 import { cn } from "@/lib/utils";
-import type { ThemePreference } from "@/lib/theme/theme";
+import { THEME_SWITCH, type ThemePreference } from "@/lib/theme/theme";
 import { getDeviceDark, getThemePreference, setThemePreference, subscribeTheme, useResolvedTheme } from "@/lib/theme/theme-store";
 
 const LABELS: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "Device" };
@@ -46,9 +40,14 @@ function usePreference(): ThemePreference {
  * The theme button. Pressed, it grows into a small switch (and folds back into
  * the button when closed): rock it for Light or Dark and it stays open, or tap
  * Match device to let the theme follow the phone or computer, which rocks over,
- * changes the page as it lands and closes the switch. Saved in a cookie.
+ * changes the page as it lands and closes the switch. Saved in a cookie. Not drawn
+ * while the switch is put away (THEME_SWITCH).
  */
-export function ThemeSwitch({ withLabels = false, stretch = false, side = "bottom", align = "end", className }: ThemeSwitchProps) {
+export function ThemeSwitch(props: ThemeSwitchProps) {
+  return THEME_SWITCH ? <Switch {...props} /> : null;
+}
+
+function Switch({ withLabels = false, stretch = false, side = "bottom", align = "end", className }: ThemeSwitchProps) {
   const pref = usePreference();
   const label = LABELS[pref];
   const [open, setOpen] = useState(false);
@@ -115,8 +114,6 @@ export function ThemeSwitch({ withLabels = false, stretch = false, side = "botto
   );
 }
 
-const ROW = "w-full border-t border-border px-3 text-sm focus-visible:-outline-offset-2";
-
 type RockerLook = { glow: string; day: string; night: string; label: string; font: string; tracking: string };
 
 /** Reads the scene colours and the brand serif (the wordmark font) from the element's styles. */
@@ -135,11 +132,6 @@ function readLook(el: HTMLElement): RockerLook {
 function ThemePanel({ onClose }: { onClose: () => void }) {
   const pref = usePreference();
   const resolved = useResolvedTheme();
-  const season = useSeasonLook("off") !== "off";
-  const lights = useFestiveLights();
-  const held = useColoursHeld();
-  // The panel is mounted only while open, in the browser, so the page can simply be asked.
-  const moves = useSide() === "women" && document.querySelector('[data-wall="moving"]') !== null;
   const sceneRef = useRef<HTMLDivElement>(null);
   const [look, setLook] = useState<RockerLook | null>(null);
   const [drawn, setDrawn] = useState(false);
@@ -229,19 +221,6 @@ function ThemePanel({ onClose }: { onClose: () => void }) {
           Match device
         </button>
       </div>
-      {season ? (
-        <SwitchRow
-          icon={Sparkles}
-          label="Festive lights"
-          on={lights}
-          onChange={(on) => {
-            setFestiveLights(on);
-            track("lights", { on });
-          }}
-          className={ROW}
-        />
-      ) : null}
-      {moves ? <SwitchRow icon={Waves} label="Moving colours" on={!held} onChange={(on) => holdColours(!on)} className={cn(ROW, "motion-reduce:hidden")} /> : null}
     </div>
   );
 }

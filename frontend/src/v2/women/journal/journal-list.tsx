@@ -20,7 +20,7 @@ export function JournalLead({ page, level: Title = "h2", priority }: { page: Sto
   return (
     <Link href={`/pages/${page.slug}`} className="group relative block rounded-[2rem] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-transparent">
       <div className="drop-shadow-(--her-shadow)">
-        <div className="relative aspect-[4/5] overflow-hidden bg-surface [clip-path:url(#her-curve)] md:aspect-[16/9] md:[clip-path:url(#her-curve-wide)]">
+        <div className="relative aspect-square overflow-hidden bg-surface [clip-path:url(#her-curve)] md:aspect-[16/9] md:[clip-path:url(#her-curve-wide)]">
           <Image
             src={story.image}
             alt={story.alt}

@@ -7,7 +7,9 @@ import { Markdown } from "@/components/shared/markdown";
 import type { SectionCta, SectionOf } from "@/lib/api/sections";
 import { lineWords, type Word } from "@/lib/markdown";
 import { looksOf, type Season } from "@/lib/season";
+import type { Side } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
+import { PearlOpening } from "@/v2/women/season/pearl-opening";
 
 import { PILL } from "../look";
 import { SeasonSwitch } from "../season/season-switch";
@@ -73,11 +75,13 @@ export const hasWindow = (section: SectionOf<"hero">, season: Season) => section
  * standing free on the sky as in today's store (owner, 8 Dec 2026). On a phone the hat comes first, above the words.
  * Without the hat the words stand centred, as design 18 sets them. No arrow down to the rail (owner, 10 Dec 2026).
  * The hat draws wider than its box, so the section clips it sideways, as today's store does. In season the hat stands in
- * a lit window behind the whole opening (W3), or the piece picked for its ledge does.
+ * a lit window behind the whole opening (W3), or the piece picked for its ledge does. On her front page strands of
+ * pearls hang over the whole opening instead, with her hat or without it.
  */
-export function AuroraOpening({ section, season, piece, first }: { section: SectionOf<"hero">; season: Season; piece?: LedgePiece | null; first?: string | null }) {
+export function AuroraOpening({ section, season, side = "men", piece, first }: { section: SectionOf<"hero">; season: Season; side?: Side; piece?: LedgePiece | null; first?: string | null }) {
   const { headline, body, cta, hat } = section;
-  const lit = hasWindow(section, season);
+  const hers = side === "women";
+  const lit = !hers && hasWindow(section, season);
   const opening = (
     <section className={cn(AURORA_GRID, hat && AURORA_WITH_HAT)}>
       <OpeningWords
@@ -92,5 +96,6 @@ export function AuroraOpening({ section, season, piece, first }: { section: Sect
       {lit ? <SeasonHat season={season} /> : hat ? <HatHero className={HAT_BOX} /> : null}
     </section>
   );
+  if (hers && season.where.home && looksOf(season).length > 0) return <PearlOpening season={season} hat={hat}>{opening}</PearlOpening>;
   return lit ? <SeasonWindow season={season} piece={piece}>{opening}</SeasonWindow> : opening;
 }

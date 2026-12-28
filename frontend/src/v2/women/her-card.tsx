@@ -63,7 +63,7 @@ function HerCardView({ card, priority, rising, className }: { card: Card; priori
     </div>
   );
   return (
-    <li className={cn("relative drop-shadow-(--her-shadow) has-[>div_a:focus-visible]:[filter:var(--her-focus)]", rising && RISE, className)}>
+    <li className={cn("season-pool relative drop-shadow-(--her-shadow) has-[>div_a:focus-visible]:[filter:var(--her-focus)]", rising && RISE, className)}>
       <div className={PLATE}>
         <CardLink slug={card.slug} className="group flex w-full flex-1 flex-col text-center outline-none" photo={photo}>
           <div className="mt-4 flex flex-1 flex-col items-center gap-1 px-1">

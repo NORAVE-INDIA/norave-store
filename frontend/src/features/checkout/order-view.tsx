@@ -91,7 +91,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
           ))}
         </ul>
         {owner && !v2 && order.status === "delivered" ? (
-          <div id="buy-again" className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-6">
+          <div id="buy-again" className="flex clear-header flex-col gap-3 border-t border-border pt-6">
             <p className={PART_LABEL}>Buy again</p>
             <BuyAgain lines={order.lines} />
           </div>
@@ -113,7 +113,7 @@ export function OrderView({ order, helpEmail = "", v2 = false, withStatus = true
         ) : null}
       </div>
       {/* One rounded card in the new store, its first part without the rule above it. */}
-      <aside className="flex flex-col gap-8 md:sticky md:top-28 md:self-start v2:gap-6 v2:md:top-32 v2:rounded-card v2:bg-card v2:p-6 v2:max-md:order-1">
+      <aside className="flex flex-col gap-8 under-header md:sticky md:self-start v2:gap-6 v2:rounded-card v2:bg-card v2:p-6 v2:max-md:order-1">
         <div className="flex flex-col gap-2 border-t border-border pt-6 text-sm v2:border-t-0 v2:pt-0">
           {v2 ? (
             <>
@@ -243,7 +243,7 @@ export function OrderStatus({ order, v2 = false, actions = true }: { order: Orde
       {step >= 0 ? <OrderSteps step={step} times={stepTimes(order)} className="mt-6" /> : null}
       {v2 && owner && actions ? (
         // Buy again works right here once the order has arrived; help is further down the page, so a plain in page link.
-        <div id="buy-again" className="mt-6 flex scroll-mt-28 flex-col gap-3 sm:flex-row sm:items-start">
+        <div id="buy-again" className="mt-6 flex clear-header flex-col gap-3 sm:flex-row sm:items-start">
           {order.status === "delivered" ? <BuyAgain lines={order.lines} /> : null}
           <a href="#help" className={`${OUTLINE_BUTTON} sm:w-auto`}>
             <ButtonIcon label="Get help with this order" />

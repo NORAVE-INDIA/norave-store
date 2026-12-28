@@ -1,6 +1,7 @@
 /**
  * The new store's motion (Phase 19b, STORE-V2-PLAN.md section 3). Motion answers what the shopper did, or shows
- * where something went; nothing moves because a page scrolled. The curves are mirrored for CSS transitions in
+ * where something went; nothing moves because a page scrolled, except the header, which steps out of the way
+ * (components/layout/header-bar.tsx, owner 28 Dec 2026). The curves are mirrored for CSS transitions in
  * globals.css (ease-snap, ease-move, ease-drawer). Today's store keeps lib/motion.ts.
  */
 

@@ -7,19 +7,18 @@ import { preload } from "react-dom";
 import { HatHero } from "@/components/brand/hat-hero";
 import { track } from "@/lib/analytics/track";
 import { lookAt, type Season, type SeasonLook } from "@/lib/season";
-import { useFestiveLights } from "@/lib/season-lights";
-import { lookSince, useSeasonLook } from "@/lib/season-look";
+import { useSeasonLook } from "@/lib/season-look";
 import type { ResolvedTheme } from "@/lib/theme/theme";
 import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { canDraw3D } from "@/lib/three/can-draw-3d";
 import { useAfterPageLoad } from "@/lib/use-after-paint";
-import { useHydrated } from "@/lib/use-hydrated";
 import { useWide } from "@/lib/use-wide";
 import { cn } from "@/lib/utils";
 
 import { HAT_BOX } from "../home/opening-skeleton";
 import { duration, ease } from "../motion";
 import { type LedgePiece, LedgePieceLink } from "./ledge-piece";
+import { justTurned, keepStill, onceStill, savesData, STILL_KEY } from "./moves";
 import { HeldLook } from "./season-switch";
 import type { WindowScene } from "./window-scene";
 import type { Turn } from "./window-turn";
@@ -35,16 +34,6 @@ function stills(look: SeasonLook, strength: Season["strength"], hat: boolean) {
   const url = (theme: ResolvedTheme, screen: "phone" | "computer") => `url(${still(look, strength, hat, theme, screen)})`;
   return { "--day-phone": url("light", "phone"), "--day-computer": url("light", "computer"), "--night-phone": url("dark", "phone"), "--night-computer": url("dark", "computer") } as CSSProperties;
 }
-
-/** Remembered for the visit once this device could not keep up, so it is not asked to try again on every page. */
-const STILL_KEY = "norave-window-still";
-const onceStill = () => {
-  try {
-    return window.sessionStorage.getItem(STILL_KEY) === "1";
-  } catch {
-    return false; // Storage can be blocked; the window then simply tries again.
-  }
-};
 
 /** The short turn a later visitor sees is remembered here, by the year it was for, so it plays once (W5). */
 const TURN_KEY = "norave-new-year";
@@ -67,41 +56,28 @@ const markTurn = (year: string) => {
   }
 };
 
-/** Phones asked to use less data keep the picture. */
-const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 /** Whether this window may move at all: Full strength, a shopper who allows movement, a device that can draw it. */
-const canMove = (strength: Season["strength"], reduced: boolean | null) => strength === "full" && !reduced && !savesData() && !onceStill() && canDraw3D();
-
-/** How long after the year turned a page still counts as here for it: a page kept for an hour, or a phone that slept, does not. */
-const HERE = 60_000;
-/** Whether the look on show changed just now, by the dates, in front of someone. */
-const justTurned = (season: Season) => {
-  const from = season.runs.find((r) => r.look === "new_year")?.from;
-  return from !== undefined && lookSince() - from < HERE && document.visibilityState === "visible";
-};
+const canMove = (strength: Season["strength"], reduced: boolean | null) => strength === "full" && !reduced && !savesData() && !onceStill(STILL_KEY.window) && canDraw3D();
 
 /**
- * Names the night picture at the top of the page. Left to the styles it is asked for after them, behind all the code,
- * and on a slow phone it came at 5.8 seconds instead of 1.5 (27 Dec 2026).
- * shortcut: only the night one, which every new visitor opens in; someone who picked the light theme fetches it for
- * nothing. Name theirs too if the page ever knows the shopper's theme on the server.
+ * Names the picture at the top of the page, for the theme and screen of the device. Left to the styles it is asked for
+ * after them, behind all the code, and on a slow phone it came at 5.8 seconds instead of 1.5 (27 Dec 2026).
+ * shortcut: goes by the device's theme; with THEME_SWITCH back, name only the night one while the evening theme is on.
  */
-function nameNight(look: SeasonLook, strength: Season["strength"], hat: boolean) {
-  for (const [screen, media] of [["phone", "(width < 48rem)"], ["computer", "(width >= 48rem)"]] as const)
-    preload(still(look, strength, hat, "dark", screen), { as: "image", fetchPriority: "high", media });
+function namePicture(look: SeasonLook, strength: Season["strength"], hat: boolean) {
+  for (const theme of ["light", "dark"] as const)
+    for (const [screen, media] of [["phone", "(width < 48rem)"], ["computer", "(width >= 48rem)"]] as const)
+      preload(still(look, strength, hat, theme, screen), { as: "image", fetchPriority: "high", media: `${media} and (prefers-color-scheme: ${theme})` });
 }
 
-/** The look whose window is lit now, or null: the everyday store, or a shopper who switched the lights off. */
+/** The look whose window is lit now, or null on the everyday store. */
 function useLit(season: Season): SeasonLook | null {
   const look = useSeasonLook(lookAt(season, season.at));
-  const on = useFestiveLights();
-  return look !== "off" && on ? look : null;
+  return look === "off" ? null : look;
 }
 
 /** The window's place: up to the top of the page and gone before the rail. The piece on the ledge shares it. */
 const FRAME = "pointer-events-none absolute inset-x-0 -top-28 h-[43.75rem] sm:h-[58rem] md:-top-30 md:h-[min(56.25rem,100svh,62.5vw)] print:hidden";
-/** Until this script runs, the mark on <html> keeps the window away from a shopper who switched the lights off. */
-const UNTIL_READY = "[[data-lights=off]_&]:hidden";
 /** By day the warm light sits behind the small grey words, so they take a darker ink while it shows. */
 const DAY_INK = "not-dark:[--muted-foreground:color-mix(in_srgb,var(--foreground)_78%,var(--background))]";
 const COMES = { duration: 0.7, ease: ease.out };
@@ -112,10 +88,9 @@ type WindowProps = { season: Season; /** the piece from the store on the ledge; 
 /** The home page's opening with the season's lit window behind it. */
 export function SeasonWindow({ season, piece, children }: WindowProps) {
   const lit = useLit(season);
-  const hydrated = useHydrated();
   const [broken, setBroken] = useState(false);
   const stands = piece && !broken ? piece : null;
-  if (typeof window === "undefined" && lit && season.evening) nameNight(lit, season.strength, !stands);
+  if (typeof window === "undefined" && lit) namePicture(lit, season.strength, !stands);
   const reduced = useReducedMotion();
   // Midnight (W5): for someone here as Christmas turns to the New Year, the new window arrives by turning, and the
   // opening's words wait for its lights. Anyone whose window cannot move keeps the plain change.
@@ -140,7 +115,7 @@ export function SeasonWindow({ season, piece, children }: WindowProps) {
             {lit ? (
               <m.div
                 key={lit}
-                className={cn("absolute inset-0", !hydrated && UNTIL_READY)}
+                className="absolute inset-0"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: COMES }}
                 exit={{ opacity: 0, transition: LEAVES }}
@@ -155,7 +130,7 @@ export function SeasonWindow({ season, piece, children }: WindowProps) {
           {lit && stands ? (
             <m.div
               key="piece"
-              className={cn(FRAME, "[container-type:size]", !hydrated && UNTIL_READY)}
+              className={cn(FRAME, "[container-type:size]")}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: COMES }}
               exit={{ opacity: 0, transition: LEAVES }}
@@ -257,11 +232,7 @@ function Lit({ look, strength, hat, midnight, year, onWords }: LitProps) {
             onGone={() => setCovered((now) => (now === scene ? null : now))}
             onTired={() => {
               setTired(true);
-              try {
-                window.sessionStorage.setItem(STILL_KEY, "1");
-              } catch {
-                // Nothing to remember with, nothing lost.
-              }
+              keepStill(STILL_KEY.window);
             }}
           />
         ) : null}

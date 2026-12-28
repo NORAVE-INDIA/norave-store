@@ -132,22 +132,54 @@
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7), 0 2px 6px rgb(20 10 20 / 0.45);
 }
 
-/* A look's pearl and the row that names its piece light up together, whichever one is touched. A look holds at most eight pieces (Mission Control's own limit). */
-[data-look] .pearl {
-  transition: scale 200ms var(--ease-snap);
+/*
+ * A look's pearl and the row that names its piece light up together, whichever one is touched, and stay lit while the
+ * piece's card is open: the pearl swells slowly and a soft light grows round it, like a lamp warming up (owner, 28 Dec
+ * 2026). It goes a little quicker than it came. A look holds at most eight pieces (Mission Control's own limit).
+ */
+@utility pearl-spot {
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -0.125rem;
+    @variant md {
+      inset: -0.75rem;
+    }
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgb(255 255 255 / 0.95) 0 16%, rgb(255 214 228 / 0.72) 32%, rgb(255 170 200 / 0.3) 50%, transparent 70%);
+    opacity: 0;
+    scale: 0.5;
+    transition: opacity 420ms ease-in-out, scale 420ms ease-in-out;
+  }
 }
-[data-look]:has([data-piece="0"]:is(:hover, :focus-visible)) [data-piece="0"] .pearl,
-[data-look]:has([data-piece="1"]:is(:hover, :focus-visible)) [data-piece="1"] .pearl,
-[data-look]:has([data-piece="2"]:is(:hover, :focus-visible)) [data-piece="2"] .pearl,
-[data-look]:has([data-piece="3"]:is(:hover, :focus-visible)) [data-piece="3"] .pearl,
-[data-look]:has([data-piece="4"]:is(:hover, :focus-visible)) [data-piece="4"] .pearl,
-[data-look]:has([data-piece="5"]:is(:hover, :focus-visible)) [data-piece="5"] .pearl,
-[data-look]:has([data-piece="6"]:is(:hover, :focus-visible)) [data-piece="6"] .pearl,
-[data-look]:has([data-piece="7"]:is(:hover, :focus-visible)) [data-piece="7"] .pearl {
-  scale: 1.4;
+[data-look] .pearl {
+  transition: scale 420ms ease-in-out;
+}
+[data-look]:has([data-piece="0"]:is(:hover, :focus-visible)) [data-piece="0"],
+[data-look]:has([data-piece="1"]:is(:hover, :focus-visible)) [data-piece="1"],
+[data-look]:has([data-piece="2"]:is(:hover, :focus-visible)) [data-piece="2"],
+[data-look]:has([data-piece="3"]:is(:hover, :focus-visible)) [data-piece="3"],
+[data-look]:has([data-piece="4"]:is(:hover, :focus-visible)) [data-piece="4"],
+[data-look]:has([data-piece="5"]:is(:hover, :focus-visible)) [data-piece="5"],
+[data-look]:has([data-piece="6"]:is(:hover, :focus-visible)) [data-piece="6"],
+[data-look]:has([data-piece="7"]:is(:hover, :focus-visible)) [data-piece="7"],
+[data-look] [data-piece][data-open] {
+  & .pearl {
+    scale: 1.35;
+    transition-duration: 700ms;
+  }
+  &::before {
+    opacity: 1;
+    scale: 1;
+    transition-duration: 800ms;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-look] .pearl {
     transition: none;
+  }
+  .pearl-spot::before {
+    scale: 1;
   }
 }

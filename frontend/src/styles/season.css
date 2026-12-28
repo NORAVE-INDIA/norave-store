@@ -1,8 +1,7 @@
 /*
  * The season's light on the whole store (FESTIVE-WINDOW-PLAN.md, W4). One warm lamp hangs above the shop, so every
  * light starts at the top edge and falls down. SeasonMark writes on <html> what is lit (lib/season-look.ts); without
- * that mark not one rule here applies. With the shopper's own lights switch off nothing is lit: only the fades stay, so
- * the light leaves softly.
+ * that mark not one rule here applies.
  */
 /* By day light cannot glow on paper, so it is gold; at night amber for Christmas, champagne for New Year. */
 :root[data-glow~="christmas"] {
@@ -17,6 +16,19 @@
 :root[data-theme="dark"][data-glow~="new_year"] {
   --season-light: #ffe2b8;
 }
+/* On her side the light is rose: blush for Christmas, champagne rose for the New Year. */
+:root[data-side="women"][data-side][data-glow~="christmas"] {
+  --season-light: #d9668f;
+}
+:root[data-side="women"][data-side][data-glow~="new_year"] {
+  --season-light: #cf8a80;
+}
+:root[data-side="women"][data-theme="dark"][data-glow~="christmas"] {
+  --season-light: #ffbfd2;
+}
+:root[data-side="women"][data-theme="dark"][data-glow~="new_year"] {
+  --season-light: #ffd9c8;
+}
 
 /* The reading line under the header. */
 @utility season-line {
@@ -29,8 +41,8 @@
   :root[data-glow] & {
     transition: background-color var(--duration-slow) var(--ease-snap), box-shadow var(--duration-slow) var(--ease-snap);
   }
-  :root[data-glow~="header"]:not([data-lights="off"]) header[data-arrived] &,
-  :root[data-glow~="header"]:not([data-lights="off"]) &[data-lit] {
+  :root[data-glow~="header"] header[data-arrived] &,
+  :root[data-glow~="header"] &[data-lit] {
     background-color: var(--season-light);
     box-shadow: 0 0 12px 3px color-mix(in srgb, var(--season-light) 70%, transparent);
   }
@@ -41,7 +53,7 @@
  * focus ring stays. Give the button's transition "box-shadow", so the light comes and goes softly.
  */
 @utility season-edge {
-  :root[data-glow~="buttons"]:not([data-lights="off"]) &:not(:disabled) {
+  :root[data-glow~="buttons"] &:not(:disabled) {
     --tw-inset-shadow: inset 0 1px 0 0 var(--season-light);
     --tw-shadow: 0 10px 26px -8px color-mix(in srgb, var(--season-light) 62%, transparent);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -96,8 +108,6 @@
         display: none;
       }
     }
-  }
-  :root[data-glow~="product"]:not([data-lights="off"]) & {
     &:has(:focus-visible)::before,
     &[data-lit]::before {
       opacity: 1;
@@ -119,14 +129,38 @@
       }
     }
   }
+  /* Her plate is frosted and cut in the house curve, so a box of light behind it would show through: hers follows the curve itself. */
+  :root[data-side="women"][data-glow~="product"] & {
+    --her-light: drop-shadow(var(--her-shadow)) drop-shadow(0 -0.25rem 1.1rem color-mix(in srgb, var(--season-light) 85%, transparent));
+    --her-lamp: 200ms var(--ease-snap);
+    /* A card that arrives while the page scrolls still rises (RISE in features/products/product-card.tsx). */
+    transition: filter var(--her-lamp), opacity var(--duration-slow) var(--ease-soft), translate var(--duration-slow) var(--ease-soft);
+    &::before {
+      content: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: filter var(--her-lamp);
+    }
+    @media (hover: none) {
+      --her-lamp: 520ms ease-in-out;
+      &[data-lit] {
+        --her-lamp: 760ms ease-out;
+        filter: var(--her-light);
+      }
+    }
+    @media (hover: hover) {
+      &:hover:not(:has(a:focus-visible)) {
+        --her-lamp: 420ms var(--ease-snap);
+        filter: var(--her-light);
+      }
+    }
+  }
 }
 
 /* The lamp above one large photo (the story reel, the featured piece): always on, around the lift it already has. */
 @utility season-halo {
   :root[data-glow~="home"] & {
     transition: box-shadow var(--duration-slow) var(--ease-snap);
-  }
-  :root[data-glow~="home"]:not([data-lights="off"]) & {
     box-shadow: var(--lift), 0 -6px 90px -10px color-mix(in srgb, var(--season-light) 55%, transparent);
   }
 }
@@ -142,6 +176,22 @@
   background-image: linear-gradient(90deg, transparent, var(--season-light) 22%, var(--season-light) 78%, transparent);
 }
 
+/* A string of small pearls: her reading line, and the strand at the foot of her store. */
+@utility season-pearls {
+  height: 0.375rem;
+  background: radial-gradient(circle at 36% 30%, #ffffff 0 14%, #fbe9ee 34%, #dcc3cf 62%, #a78fa2 88%, transparent 92%) 0 0 / 0.375rem 100% repeat-x;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--season-light) 70%, transparent));
+}
+
+/* One pearl on its own, at the foot of her store. */
+@utility season-pearl {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 16%, #fbeef1 38%, #e3cfd8 66%, #b9a5b4 100%);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--season-light) 55%, transparent);
+}
+
 /* The light that travels from Add to bag to the bag (v2/season/fly-to-bag.ts). */
 @utility season-spark {
   position: fixed;
@@ -153,6 +203,10 @@
   background-color: var(--season-light);
   box-shadow: 0 0 22px 8px color-mix(in srgb, var(--season-light) 70%, transparent);
   pointer-events: none;
+  /* Hers is a pearl. */
+  :root[data-side="women"] & {
+    background: radial-gradient(circle at 34% 30%, #ffffff 0 20%, #fbeef1 44%, #e3cfd8 100%);
+  }
 }
 
 /*
@@ -165,12 +219,24 @@
     repeating-linear-gradient(90deg, #dcb873 0 3px, transparent 3px 4px) 0 calc(100% - 2px) / 100% 1px no-repeat,
     linear-gradient(180deg, #7a1820 0%, #a52a33 28%, #b9373d 44%, #94222b 68%, #6c141c 100%);
   box-shadow: 0 3px 8px -2px rgb(0 0 0 / 0.4);
+  /* Hers runs from turquoise to blush, the same soft fold over both, with a row of tiny pearls sewn along each edge. */
+  :root[data-side="women"] & {
+    background:
+      radial-gradient(circle, #fff6f4 0 0.8px, rgb(120 70 100 / 0.35) 1.2px, transparent 1.6px) 0 1px / 4px 3px repeat-x,
+      radial-gradient(circle, #fff6f4 0 0.8px, rgb(120 70 100 / 0.35) 1.2px, transparent 1.6px) 0 calc(100% - 1px) / 4px 3px repeat-x,
+      linear-gradient(180deg, rgb(40 10 40 / 0.3) 0%, transparent 28%, rgb(255 255 255 / 0.34) 45%, transparent 66%, rgb(40 10 40 / 0.32) 100%),
+      linear-gradient(90deg, #35b3c4 0%, #8cc3d3 30%, #e2aac4 62%, #dd86a4 100%);
+  }
 }
 
 /* The words woven into it, and the light that runs along it. */
 @utility season-satin-words {
   color: #f6e2b6;
   text-shadow: 0 1px 0 rgb(60 6 10 / 0.6);
+  :root[data-side="women"] & {
+    color: #35102b;
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.4);
+  }
 }
 @utility season-satin-sheen {
   background: linear-gradient(100deg, transparent, rgb(255 236 214 / 0.38) 50%, transparent);
@@ -180,4 +246,8 @@
 @utility season-glint {
   background-color: #f2cf85;
   box-shadow: 0 0 6px 1px rgb(242 207 133 / 0.7);
+  :root[data-side="women"] & {
+    background-color: #fff3f4;
+    box-shadow: 0 0 6px 1px rgb(255 190 212 / 0.85);
+  }
 }

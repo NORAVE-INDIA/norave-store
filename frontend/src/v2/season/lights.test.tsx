@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BagCount } from "@/features/bag/bag-count";
 import { seasonSchema } from "@/lib/api/season";
-import { setFestiveLights } from "@/lib/season-lights";
 import { showLook } from "@/lib/season-look";
 import { fixtureImage } from "@/test/fixtures";
 
@@ -24,10 +23,7 @@ beforeEach(() => {
   device({});
 });
 afterEach(() => {
-  act(() => {
-    showLook(null);
-    setFestiveLights(true);
-  });
+  act(() => showLook(null));
   vi.unstubAllGlobals();
 });
 
@@ -72,21 +68,21 @@ describe("the foot of the page (W4)", () => {
   const season = { ...seasonSchema.parse({ look: "christmas" }), at: Date.parse("2026-12-26T06:00:00Z") };
 
   it("says the look's closing words, and folds away where a shopper is doing something", async () => {
-    const { rerender } = render(<FootLight season={season} words={{ christmas: "Good night." }} />);
+    const { rerender } = render(<FootLight season={season} words={{ men: { christmas: "Good night." }, women: {} }} />);
     expect(screen.getByText("Good night.")).toBeInTheDocument();
     at.path = "/account/orders";
-    rerender(<FootLight season={season} words={{ christmas: "Good night." }} />);
+    rerender(<FootLight season={season} words={{ men: { christmas: "Good night." }, women: {} }} />);
     await waitFor(() => expect(screen.queryByText("Good night.")).toBeNull());
   });
 
   it("says nothing for a look without closing words", () => {
-    const { container } = render(<FootLight season={season} words={{ new_year: "To the year ahead." }} />);
+    const { container } = render(<FootLight season={season} words={{ men: { new_year: "To the year ahead." }, women: {} }} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
 
 describe("the light behind a card on a phone (W4)", () => {
-  it("lights the card at reading height when the page moves, and puts it out with the shopper's switch", () => {
+  it("lights the card at reading height when the page moves, and puts it out when the look ends", () => {
     device({ "(hover: none)": true });
     vi.stubGlobal("requestAnimationFrame", (run: () => void) => (run(), 1));
     render(
@@ -103,7 +99,7 @@ describe("the light behind a card on a phone (W4)", () => {
     expect(card).toHaveAttribute("data-lit");
     expect(screen.getByTestId("far")).not.toHaveAttribute("data-lit");
 
-    act(() => setFestiveLights(false));
+    act(() => showLook("off"));
     expect(card).not.toHaveAttribute("data-lit");
   });
 });

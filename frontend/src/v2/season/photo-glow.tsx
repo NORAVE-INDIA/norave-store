@@ -57,7 +57,8 @@ function Lamp({ src }: { src: string }) {
       className="pointer-events-none absolute inset-x-0 top-0 -z-10 aspect-[4/5] opacity-90 blur-2xl print:hidden"
     >
       <canvas ref={canvas} width={W} height={H} className="size-full rounded-card" />
-      <div className="absolute inset-0 rounded-card bg-(--season-light) mix-blend-multiply" />
+      {/* Her photos are blush and turquoise already: by day the light brightens them, where multiplied it would muddy them. */}
+      <div className="absolute inset-0 rounded-card bg-(--season-light) mix-blend-multiply [[data-side=women][data-theme=light]_&]:mix-blend-screen" />
     </m.div>
   );
 }

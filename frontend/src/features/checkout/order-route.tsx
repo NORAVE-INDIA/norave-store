@@ -109,7 +109,7 @@ async function OrderBody({ params, searchParams, v2 = false }: Props) {
         // sides are used. Narrower, the receipt comes first, so its question is in sight the moment the page opens and
         // the printer prints in view (it only prints while on screen), and where the order is follows under it.
         <div className="mt-8 grid items-start gap-10 md:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16">
-          <div className="lg:sticky lg:top-32">
+          <div className="under-header lg:sticky">
             <OrderStatus order={o} v2={v2} actions={false} />
             {asks?.offers ? (
               <div className={`${NOTE} mt-8`}>

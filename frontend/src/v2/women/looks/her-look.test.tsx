@@ -28,7 +28,7 @@ describe("HerLook", () => {
     expect(hat.map((e) => e.getAttribute("href"))).toEqual(Array(3).fill("/products/pearl-band-hat"));
     const [pearl] = hat;
     expect(pearl).toHaveClass("max-md:hidden");
-    expect(container.querySelector('a[aria-hidden][data-piece="1"]')).not.toHaveClass("max-md:hidden");
+    expect(container.querySelector('[aria-hidden] a[data-piece="1"]')).not.toHaveClass("max-md:hidden");
   });
 
   it("a look with no title, no line and nothing tagged is still a named picture", () => {

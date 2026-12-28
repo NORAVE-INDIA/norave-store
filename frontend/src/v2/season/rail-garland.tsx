@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CanvasTexture, Color, CustomBlending, CylinderGeometry, DstAlphaFactor, type Group, type InstancedMesh, type Material, type Mesh, Object3D, OneFactor, ZeroFactor } from "three";
+import { CanvasTexture, Color, CustomBlending, CylinderGeometry, DstAlphaFactor, type Group, type InstancedMesh, type Material, type Mesh, Object3D, OneFactor, QuadraticBezierCurve3, TubeGeometry, Vector3, ZeroFactor } from "three";
 
 import type { SeasonLook } from "@/lib/season";
 import { useGlow } from "@/lib/season-look";
@@ -11,7 +11,7 @@ import { useResolvedTheme } from "@/lib/theme/theme-store";
 
 import { ornaments, sprayGeometry, sprays, sprayTexture, starGeometry } from "./garland-fir";
 import { leanAt, newGarland, stepGarland } from "./garland-physics";
-import { GARLAND, LIGHTS, seeded } from "./window-lights";
+import { GARLAND, HER_GARLAND, LIGHTS, seeded } from "./window-lights";
 
 /** A soft round glow, drawn once: light on black, since it is only ever added to what is behind it. */
 function haloTexture(): CanvasTexture {
@@ -49,9 +49,9 @@ const REACH = 3.5;
  * it, where each lamp sits in it with its own colour and beat and the light it throws on the fir beside it, and the
  * ornaments set in its front.
  */
-function build(look: SeasonLook, dark: boolean, length: number) {
+function build(look: SeasonLook, dark: boolean, length: number, hers: boolean, bend: number) {
   const next = seeded(look === "christmas" ? 2412 : 3112);
-  const paint = GARLAND[look];
+  const paint = (hers ? HER_GARLAND : GARLAND)[look];
   // The window's own lights: warm white, and for the New Year a few cool ones among them.
   const street = LIGHTS[look].street;
   const glows = (look === "new_year" ? [...street, ...street, ...LIGHTS[look].spark] : [...street]).map((hex) => new Color(hex));
@@ -75,10 +75,21 @@ function build(look: SeasonLook, dark: boolean, length: number) {
     spray.colour.multiplyScalar(dark ? 0.6 : 1).lerp(warm, lit * (dark ? 0.55 : 0.25)).multiplyScalar(1 + lit * (dark ? 1.2 : 0.35));
   });
   const set = ornaments(length, ORNAMENT_GAP, next);
+  // On a rod that arches, everything comes down with it towards the ends.
+  if (bend) {
+    fir.forEach((spray, k) => (base[k * 16 + 13] -= bend * spray.matrix.elements[12] ** 2));
+    lamps.forEach((lamp) => (lamp.y -= bend * lamp.x ** 2));
+    set.forEach((one) => (one.at.y -= bend * one.at.x ** 2));
+  }
+  const drop = bend * (length / 2) ** 2;
+  const sleeve = bend
+    ? new TubeGeometry(new QuadraticBezierCurve3(new Vector3(-length / 2, -drop, 0), new Vector3(0, drop, 0), new Vector3(length / 2, -drop, 0)), 48, 1.3, 12)
+    : new CylinderGeometry(1.3, 1.3, length, 12, 1, true).rotateZ(Math.PI / 2);
   const parts = Array.from({ length: Math.ceil(length / PART) + 1 }, (_, j) => -length / 2 + j * PART);
-  const made = { sleeve: new CylinderGeometry(1.3, 1.3, length, 12, 1, true).rotateZ(Math.PI / 2), halo: haloTexture(), needles: sprayTexture(paint.needle), spray: sprayGeometry(), star: starGeometry() };
+  const made = { sleeve, halo: haloTexture(), needles: sprayTexture(paint.needle), spray: sprayGeometry(), star: starGeometry() };
   return {
     ...made,
+    paint,
     length,
     lamps,
     fir,
@@ -100,6 +111,9 @@ type Props = {
   /** The garland's length along the rod and the rod's radius, in the scene's units. */
   length: number;
   radius: number;
+  /** Her own fir and glass (WOMENS-STORE-PLAN.md), and how far the rod comes down for the square of the way from its middle, in the scene's units. */
+  hers?: boolean;
+  arch?: number;
   /** The rail's own pieces: how many, where each hangs along the rod (0 is its middle) and how far it swings now, in radians. */
   pieces: number;
   at: (i: number) => number;
@@ -151,11 +165,11 @@ function seeThrough(root: Group, shows: number) {
   });
 }
 
-function Fir({ look, leaving, onGone, calm, dark, length, radius: R, pieces, at, swing }: Omit<Props, "look"> & { look: SeasonLook; leaving: boolean; onGone: () => void }) {
+function Fir({ look, leaving, onGone, calm, dark, length, radius: R, hers = false, arch = 0, pieces, at, swing }: Omit<Props, "look"> & { look: SeasonLook; leaving: boolean; onGone: () => void }) {
   const stretches = Math.max(2, Math.ceil(length / R / STRETCH));
-  const made = useMemo(() => build(look, dark, stretches * STRETCH), [look, dark, stretches]);
+  const made = useMemo(() => build(look, dark, stretches * STRETCH, hers, arch * R), [look, dark, stretches, hers, arch, R]);
   useEffect(() => () => made.dispose(), [made]);
-  const paint = GARLAND[look];
+  const { paint } = made;
   const root = useRef<Group>(null);
   const needles = useRef<InstancedMesh>(null);
   const bulbs = useRef<InstancedMesh>(null);
@@ -174,10 +188,10 @@ function Fir({ look, leaving, onGone, calm, dark, length, radius: R, pieces, at,
       firs.instanceMatrix.needsUpdate = true;
       if (firs.instanceColor) firs.instanceColor.needsUpdate = true;
     }
-    made.balls.forEach((ball, i) => balls.current?.setColorAt(i, made.glass[ball.tone]));
+    made.balls.forEach((ball, i) => balls.current?.setColorAt(i, made.glass[hers ? i % made.glass.length : ball.tone]));
     if (balls.current?.instanceColor) balls.current.instanceColor.needsUpdate = true;
     live.current.placed = false;
-  }, [made]);
+  }, [made, hers]);
 
   useFrame((_, delta) => {
     const l = live.current;
@@ -188,10 +202,12 @@ function Fir({ look, leaving, onGone, calm, dark, length, radius: R, pieces, at,
     l.grow += (to - l.grow) * Math.min(1, dt * (leaving ? 7 : 3.5));
     if (!leaving && l.grow > 0.995) l.grow = 1;
     if (leaving && l.grow < 0.02) return onGone();
-    // Calm, nothing grows: it comes into view where it stands and fades away again.
-    const thick = calm ? R : R * l.grow;
+    // Calm, nothing grows: it comes into view where it stands and fades away again. So does one on an arch, which would
+    // otherwise begin as a straight line.
+    const fades = calm || arch !== 0;
+    const thick = fades ? R : R * l.grow;
     root.current?.scale.set(R, thick, thick);
-    const fade = calm ? l.grow : 1;
+    const fade = fades ? l.grow : 1;
     if (root.current && fade !== l.fade) seeThrough(root.current, (l.fade = fade));
 
     // The first moments the rail is still finding its places: nothing has moved through the fir yet.
@@ -291,7 +307,7 @@ function Fir({ look, leaving, onGone, calm, dark, length, radius: R, pieces, at,
       </instancedMesh>
       <instancedMesh key={`o${made.balls.length}`} ref={balls} args={[undefined, undefined, made.balls.length]} frustumCulled={false}>
         <sphereGeometry args={[1, 20, 14]} />
-        <meshPhysicalMaterial roughness={0.16} metalness={0.85} clearcoat={1} clearcoatRoughness={0.1} envMapIntensity={1.5} />
+        <meshPhysicalMaterial roughness={0.16} metalness={hers ? 0.3 : 0.85} clearcoat={1} clearcoatRoughness={0.1} envMapIntensity={1.5} />
       </instancedMesh>
       <instancedMesh key={`s${made.stars.length}`} ref={stars} args={[made.star, undefined, made.stars.length]} frustumCulled={false}>
         <meshStandardMaterial color={paint.brass} roughness={0.28} metalness={0.95} envMapIntensity={1.4} />

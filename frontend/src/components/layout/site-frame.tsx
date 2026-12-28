@@ -9,8 +9,7 @@ import { InlineScript } from "@/components/shared/inline-script";
 import type { Site } from "@/lib/api/site";
 import { offerScript } from "@/lib/app-card";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
-import { lookAt, looksOf } from "@/lib/season";
-import { lightsScript } from "@/lib/season-lights";
+import { lookAt } from "@/lib/season";
 import { sideScript } from "@/lib/side/side";
 import { SideKeeper } from "@/lib/side/side-keeper";
 import { eveningScript } from "@/lib/theme/theme";
@@ -65,10 +64,9 @@ export function SiteFrame({
       {fonts ? <style>{fonts}</style> : null}
       {v2 ? <style>{v2CSS(site.theme.accent)}</style> : null}
       {v2 ? <SeasonMark season={season} /> : null}
-      {/* These run before the first paint, so neither the other side, the light store nor the lights flash by. The side
-          first: the evening asks it. */}
+      {/* These run before the first paint, so neither the other side nor the light store flashes by. The side first: the
+          evening asks it. */}
       {women ? <InlineScript html={sideScript(women.state)} /> : null}
-      {v2 && looksOf(season).length > 0 ? <InlineScript html={lightsScript} /> : null}
       {v2 && season.evening && lookAt(season, season.at) !== "off" ? <InlineScript html={eveningScript} /> : null}
       {women ? (
         <>

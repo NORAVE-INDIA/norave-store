@@ -52,7 +52,7 @@ export function HerStory({ page, sections, journal, next, notify, draw }: Articl
         </p>
       </header>
       <div className="drop-shadow-(--her-shadow)">
-        <div className="relative aspect-[4/5] overflow-hidden bg-surface [clip-path:url(#her-curve)] md:aspect-[2/1] md:[clip-path:url(#her-curve-wide)]">
+        <div className="relative aspect-[6/5] overflow-hidden bg-surface [clip-path:url(#her-curve)] md:aspect-[2/1] md:[clip-path:url(#her-curve-wide)]">
           <Image src={story.image} alt={story.alt} fill priority unoptimized sizes="100vw" className="object-cover" style={{ objectPosition: story.focus }} /> {/* the point Mission Control keeps in view */}
         </div>
       </div>

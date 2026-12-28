@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { lookAt, nextChange, PLACES, type Season } from "@/lib/season";
+import { lookAt, nextChange, PLACES, type Season, seasonFor } from "@/lib/season";
 import { showLook } from "@/lib/season-look";
 import { sideNow, useSide } from "@/lib/side/side-store";
 import { setEvening } from "@/lib/theme/theme-store";
@@ -29,8 +29,8 @@ export function glowOn(path: string, look: ReturnType<typeof lookAt>, { where, s
 /**
  * Marks the page with the season's look, which everything festive reads, and with nothing on the everyday store. By
  * dates it changes by itself on the minute: an hour ahead it asks the server for the time and waits from there. The
- * words, the window, the lights and the evening theme follow what it says here, so everything changes together. The
- * women's side has colours of its own, so nothing festive is lit there.
+ * words, the window, the lights and the evening theme follow what it says here, so everything changes together. Her side
+ * lights in her own way (v2/women/season, styles/season.css), or not at all when Mission Control keeps the season off it.
  */
 export function SeasonMark({ season }: { season: Season }) {
   const [now, setNow] = useState(season.at);
@@ -91,9 +91,9 @@ export function SeasonMark({ season }: { season: Season }) {
   // The later of the two: a page kept from before a change never brings the old look back.
   const at = Math.max(now, season.at);
   const side = useSide();
-  const look = side === "women" ? "off" : lookAt(season, at);
+  const look = lookAt(seasonFor(season, side), at);
   const lit = glowOn(usePathname() ?? "/", look, season);
-  // The page starts as the men's in React and turns a moment later; until then nothing is lit for her either.
+  // The page starts as the men's in React and turns a moment later; until then nothing is said for her.
   useEffect(() => {
     if (sideNow() === side) showLook(look, lit, at);
   }, [side, look, lit, at]);
