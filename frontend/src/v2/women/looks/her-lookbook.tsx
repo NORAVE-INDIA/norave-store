@@ -23,7 +23,7 @@ export async function HerLookbook({ title }: { title: string }) {
         <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-balance text-foreground">Press a pearl to see the piece.</p>
       </header>
       {looks.map((l, i) => (
-        <HerLook key={l.id} look={l} flip={flips[i]} priority={i === 0} />
+        <HerLook key={l.id} look={l} flip={flips[i]} priority={i === 0} festive={i === 0} />
       ))}
       <div className="flex justify-center">
         <SeeAll label="Shop every piece" href={HERS.shop} />

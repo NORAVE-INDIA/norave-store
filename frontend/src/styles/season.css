@@ -157,6 +157,61 @@
   }
 }
 
+/*
+ * A charm on a short string of pearls, hung from a shoulder of a few of her cards and never all of them (W8, owner 29 Dec
+ * 2026): a star at Christmas, cut glass for the New Year. It swings a little when its card is pointed at.
+ */
+@utility season-charm {
+  :root[data-side="women"] &:nth-child(5n + 1),
+  :root[data-side="women"] &:nth-child(5n + 4) {
+    &::after {
+      content: "";
+      display: none; /* and its picture never asked for on the everyday store */
+      position: absolute;
+      top: 0.125rem;
+      left: 9%;
+      width: 1.5rem;
+      aspect-ratio: 1 / 3;
+      background: url("/brand/women/charm-new-year.webp") center / contain no-repeat;
+      opacity: 0;
+      transform-origin: 50% 0;
+      pointer-events: none;
+      transition: opacity var(--duration-fast) var(--ease-move), rotate 700ms var(--ease-snap), display var(--duration-fast) allow-discrete;
+    }
+    @media (width >= 48rem) {
+      &::after {
+        width: 1.75rem;
+      }
+    }
+    @media print {
+      &::after {
+        display: none !important;
+      }
+    }
+  }
+  :root[data-side="women"] &:nth-child(5n + 4)::after {
+    right: 9%;
+    left: auto;
+  }
+  :root[data-side="women"][data-glow~="product"] &:nth-child(5n + 1)::after,
+  :root[data-side="women"][data-glow~="product"] &:nth-child(5n + 4)::after {
+    display: block;
+    opacity: 1;
+    transition-duration: var(--duration-slow), 700ms, var(--duration-slow);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  :root[data-side="women"][data-glow~="christmas"] &::after {
+    background-image: url("/brand/women/charm-christmas.webp");
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :root:not([data-glow~="quiet"]) &:hover::after {
+      rotate: 9deg;
+    }
+  }
+}
+
 /* The lamp above one large photo (the story reel, the featured piece): always on, around the lift it already has. */
 @utility season-halo {
   :root[data-glow~="home"] & {

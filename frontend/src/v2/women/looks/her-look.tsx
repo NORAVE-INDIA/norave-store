@@ -10,11 +10,12 @@ import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
 import { HER_ARROW, HER_ZOOM } from "../kit";
+import { PearlTrim, PlateBow } from "../season/trim";
 import { LookPearls } from "./look-pearls";
 import { closeOnLeft, isWide, pinOnPhone } from "./pins";
 
 type Level = "h2" | "h3";
-type Props = { look: Look; level?: Level; /** The words on the left and the photo on the right, for every second tall look. */ flip?: boolean; /** The first photo of its page. */ priority?: boolean };
+type Props = { look: Look; level?: Level; /** The words on the left and the photo on the right, for every second tall look. */ flip?: boolean; /** The first photo of its page. */ priority?: boolean; /** Dressed for the season: pearls along its photo and a bow on its list. One look of a page. */ festive?: boolean };
 type Shot = Look["shots"][number];
 
 const pieceHref = (p: LookPiece) => `/products/${p.slug}`;
@@ -25,9 +26,9 @@ function Pins({ look }: { look: Look }) {
   return <LookPearls pearls={look.pieces.map((piece) => ({ piece, x: piece.x, y: piece.y, phone: wide ? pinOnPhone(piece.x, look.image, look.focus) : piece.x }))} />;
 }
 
-function PieceRows({ pieces }: { pieces: LookPiece[] }) {
+function PieceRows({ pieces, festive }: { pieces: LookPiece[]; festive?: boolean }) {
   if (pieces.length === 0) return null;
-  return (
+  const rows = (
     <ul className="mt-6 list-none rounded-[1.4rem] bg-(--plate) px-4 py-1.5">
       {pieces.map((p, i) => (
         <li key={p.slug} className="border-b border-border last:border-0">
@@ -41,14 +42,21 @@ function PieceRows({ pieces }: { pieces: LookPiece[] }) {
       ))}
     </ul>
   );
+  if (!festive) return rows;
+  return (
+    <div className="relative mt-6 *:mt-0">
+      {rows}
+      <PlateBow />
+    </div>
+  );
 }
 
-function LookWords({ look, level }: { look: Look; level: Level }) {
+function LookWords({ look, level, festive }: { look: Look; level: Level; festive?: boolean }) {
   return (
     <>
       {look.title ? <HeadingRise as={level} id={`look-${look.id}`} text={look.title} className="font-luxe text-[clamp(2.4rem,4.6vw,4.25rem)] leading-[0.94] font-light text-balance text-foreground italic" /> : null}
       {look.line ? <Markdown text={look.line} className="mt-3 text-base leading-relaxed text-pretty text-foreground" /> : null}
-      <PieceRows pieces={look.pieces} />
+      <PieceRows pieces={look.pieces} festive={festive} />
     </>
   );
 }
@@ -95,7 +103,7 @@ const LAID = "relative z-20 -mt-24 w-[46%] drop-shadow-(--her-shadow)";
 const named = (look: Look) => (look.title ? { "aria-labelledby": `look-${look.id}` } : { "aria-label": "A look" });
 
 /** A tall photo with a pearl on every piece, a close one laid over its edge, the words and the pieces beside it. */
-function TallLook({ look, level = "h2", flip = false, priority }: Props) {
+function TallLook({ look, level = "h2", flip = false, priority, festive }: Props) {
   const [close, ...more] = look.shots;
   const cut = look.kind === "cut_out";
   return (
@@ -107,6 +115,7 @@ function TallLook({ look, level = "h2", flip = false, priority }: Props) {
             <ProductImage image={{ ...look.image, alt: look.image.alt || look.title }} sizes={`(min-width: 768px) 50vw, ${FULL_WIDTH}`} priority={priority} className="h-auto w-full" />
           </div>
         </div>
+        {festive ? <PearlTrim cut={{ computer: "tall", phone: "tall" }} /> : null}
         <Pins look={look} />
       </div>
       <div className={cn("relative flex flex-col gap-7 md:col-span-6 md:row-start-1", flip ? "md:col-start-1 md:items-end" : "md:col-start-7")}>
@@ -118,7 +127,7 @@ function TallLook({ look, level = "h2", flip = false, priority }: Props) {
           </div>
         ) : null}
         <div className={cn("w-full md:max-w-md", flip ? "md:pr-6" : "md:pl-6")}>
-          <LookWords look={look} level={level} />
+          <LookWords look={look} level={level} festive={festive} />
           {more.length > 0 ? <div className="mt-7"><ShotTiles shots={more} pieces={look.pieces} /></div> : null}
         </div>
       </div>
@@ -127,7 +136,7 @@ function TallLook({ look, level = "h2", flip = false, priority }: Props) {
 }
 
 /** A look told in several photos, like one afternoon: wide across the page, then closer, then what was on the table. */
-function WideLook({ look, level = "h2", priority }: Props) {
+function WideLook({ look, level = "h2", priority, festive }: Props) {
   const [close, ...more] = look.shots;
   const shape = { "--shape": look.image.width / look.image.height, "--focus": look.focus } as React.CSSProperties;
   return (
@@ -143,6 +152,7 @@ function WideLook({ look, level = "h2", priority }: Props) {
             className="aspect-[6/5] w-full object-cover object-(--focus) [clip-path:url(#her-curve)] md:aspect-(--shape) md:[clip-path:url(#her-curve-wide)]"
           />
         </div>
+        {festive ? <PearlTrim cut={{ computer: "wide", phone: "curve" }} /> : null}
         <Pins look={look} />
       </div>
       {close ? (
@@ -154,7 +164,7 @@ function WideLook({ look, level = "h2", priority }: Props) {
       ) : null}
       <div className={cn("flex flex-col justify-between gap-8", close ? "md:col-span-7 md:col-start-6 md:row-start-2 md:pl-6" : "md:col-span-8 md:col-start-3")}>
         <div className={close ? "md:max-w-lg" : undefined}>
-          <LookWords look={look} level={level} />
+          <LookWords look={look} level={level} festive={festive} />
         </div>
         <ShotTiles shots={more} pieces={look.pieces} />
       </div>
