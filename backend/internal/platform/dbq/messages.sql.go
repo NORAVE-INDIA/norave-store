@@ -210,6 +210,7 @@ INSERT INTO commerce.message_sends (email_id, customer_id, joined_at, not_before
 SELECT e.id, c.id,
        CASE e.channel WHEN 'offers' THEN coalesce(c.offers_ok_at, c.created_at)
                       WHEN 'new_batches' THEN coalesce(c.contact_ok_at, c.signup_at, c.created_at)
+                      WHEN 'birthday' THEN to_timestamp(0)
                       ELSE coalesce(j.joined_at, c.created_at) END,
        e.send_after
 FROM commerce.campaign_emails e
@@ -227,7 +228,7 @@ type QueueCampaignPeopleParams struct {
 }
 
 // Queues the people Mission Control chose for an email, each with the time they said yes to what it is for, so
-// the earliest joiners go first. Only people with an email are queued; the send checks their choice again. A
+// the earliest joiners go first. A birthday note goes before everyone, as tomorrow is too late for it. Only people with an email are queued; the send checks their choice again. A
 // person already queued for the email is left as they are.
 func (q *Queries) QueueCampaignPeople(ctx context.Context, arg QueueCampaignPeopleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, queueCampaignPeople, arg.People, arg.EmailID)
@@ -258,12 +259,19 @@ SELECT e.channel, coalesce(e.list_kind, '')::text AS list_kind, e.list_id, e.sub
        (c.contact_ok AND (c.signup_page IS NOT NULL OR (c.signed_up_at IS NOT NULL AND c.contact_ok_at IS NOT NULL)))::boolean AS batches_ok,
        EXISTS (SELECT 1 FROM commerce.list_joins j WHERE j.customer_id = c.id AND j.list_kind = e.list_kind
                AND j.list_id = e.list_id AND (c.contact_ok OR j.told_ok))::boolean AS list_ok,
+       (b.birth_day IS NOT NULL)::boolean AS birthday_given,
+       -- A birthday on 29 February is kept on the 28th in a year without one. since is midnight IST.
+       coalesce(to_char($1::timestamptz AT TIME ZONE 'Asia/Kolkata', 'MMDD') = to_char(make_date(
+           extract(year FROM $1::timestamptz AT TIME ZONE 'Asia/Kolkata')::int, b.birth_month, 1)
+           + least(b.birth_day::int, extract(day FROM make_date(extract(year FROM $1::timestamptz AT TIME ZONE 'Asia/Kolkata')::int, b.birth_month, 1)
+                   + interval '1 month - 1 day')::int) - 1, 'MMDD'), false)::boolean AS birthday_today,
        EXISTS (SELECT 1 FROM commerce.message_sends o WHERE o.customer_id = c.id AND o.id <> s.id
                AND (o.sent_at >= $1::timestamptz
                     OR (o.status = 'unknown' AND o.claimed_at >= $1::timestamptz)))::boolean AS sent_today
 FROM commerce.message_sends s
 JOIN commerce.campaign_emails e ON e.id = s.email_id
 JOIN commerce.customers c ON c.id = s.customer_id
+LEFT JOIN commerce.customer_profiles b ON b.customer_id = c.id
 WHERE s.id = $2
 `
 
@@ -273,25 +281,27 @@ type SendFactsParams struct {
 }
 
 type SendFactsRow struct {
-	Channel     string      `json:"channel"`
-	ListKind    string      `json:"list_kind"`
-	ListID      pgtype.UUID `json:"list_id"`
-	Subject     string      `json:"subject"`
-	Body        string      `json:"body"`
-	ButtonLabel string      `json:"button_label"`
-	ButtonPath  string      `json:"button_path"`
-	Code        string      `json:"code"`
-	ImageKey    string      `json:"image_key"`
-	ImageAlt    string      `json:"image_alt"`
-	CalledOff   bool        `json:"called_off"`
-	Email       string      `json:"email"`
-	FullName    string      `json:"full_name"`
-	Anonymised  bool        `json:"anonymised"`
-	OffersOk    bool        `json:"offers_ok"`
-	ReviewsOk   bool        `json:"reviews_ok"`
-	BatchesOk   bool        `json:"batches_ok"`
-	ListOk      bool        `json:"list_ok"`
-	SentToday   bool        `json:"sent_today"`
+	Channel       string      `json:"channel"`
+	ListKind      string      `json:"list_kind"`
+	ListID        pgtype.UUID `json:"list_id"`
+	Subject       string      `json:"subject"`
+	Body          string      `json:"body"`
+	ButtonLabel   string      `json:"button_label"`
+	ButtonPath    string      `json:"button_path"`
+	Code          string      `json:"code"`
+	ImageKey      string      `json:"image_key"`
+	ImageAlt      string      `json:"image_alt"`
+	CalledOff     bool        `json:"called_off"`
+	Email         string      `json:"email"`
+	FullName      string      `json:"full_name"`
+	Anonymised    bool        `json:"anonymised"`
+	OffersOk      bool        `json:"offers_ok"`
+	ReviewsOk     bool        `json:"reviews_ok"`
+	BatchesOk     bool        `json:"batches_ok"`
+	ListOk        bool        `json:"list_ok"`
+	BirthdayGiven bool        `json:"birthday_given"`
+	BirthdayToday bool        `json:"birthday_today"`
+	SentToday     bool        `json:"sent_today"`
 }
 
 // What a claimed email needs: the words, and the person as they are now (their choice, whether they may get email,
@@ -318,6 +328,8 @@ func (q *Queries) SendFacts(ctx context.Context, arg SendFactsParams) (SendFacts
 		&i.ReviewsOk,
 		&i.BatchesOk,
 		&i.ListOk,
+		&i.BirthdayGiven,
+		&i.BirthdayToday,
 		&i.SentToday,
 	)
 	return i, err

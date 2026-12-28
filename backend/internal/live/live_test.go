@@ -118,7 +118,7 @@ func TestTheAnswerIsSentBeforeTheNote(t *testing.T) {
 func TestOnlyChangesPeopleSeeAreTold(t *testing.T) {
 	for path, want := range map[string]string{
 		"/hooks/v1/razorpay": "orders", "/hooks/v1/parcels": "orders", "/v1/checkout/confirm": "orders", "/v1/checkout/simulate": "orders",
-		"/v1/checkout/pay": "", "/v1/orders/NRV-1/cancel": "orders", "/v1/orders/NRV-1/tickets/t/messages": "complaints",
+		"/v1/checkout/pay": "", "/v1/orders/NRV-1/cancel": "orders", "/v1/orders/NRV-1/tickets/t/messages": "complaints", "/v1/questions": "complaints",
 		"/internal/v1/orders/x/refund": "", "/v1/bag/lines": "",
 	} {
 		if got := topicOf(path); got != want {

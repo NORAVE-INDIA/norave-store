@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"time"
 )
@@ -38,18 +39,18 @@ var ErrMailOff = errors.New("email sending is not set up")
 // ErrMailFailed means the email could not be sent just now. The log says why; the shopper is asked to try again.
 var ErrMailFailed = errors.New("email could not be sent")
 
-// How Resend said no, for campaign emails, which wait or stop by it. Each wraps ErrMailFailed, so every other caller
-// treats them as a failed send.
+// How the email sender (Resend or Gmail) said no, for campaign emails, which wait or stop by it. Each wraps
+// ErrMailFailed, so every other caller treats them as a failed send.
 var (
 	// ErrMailBusy: too many emails a second (429 rate_limit_exceeded); try again in a moment.
-	ErrMailBusy = fmt.Errorf("%w: resend asked to slow down", ErrMailFailed)
-	// ErrMailQuota: the day's or month's emails are used up (429 daily_quota_exceeded or monthly_quota_exceeded).
-	ErrMailQuota = fmt.Errorf("%w: resend's emails for the day are used up", ErrMailFailed)
-	// ErrMailDown: Resend had a problem of its own (5xx), or the key or domain was refused (401, 403); it took
-	// nothing, so try again later.
-	ErrMailDown = fmt.Errorf("%w: resend is having trouble", ErrMailFailed)
-	// ErrMailRefused: Resend refused this email (any other 4xx, for example a bad address); trying again will not help.
-	ErrMailRefused = fmt.Errorf("%w: resend refused the email", ErrMailFailed)
+	ErrMailBusy = fmt.Errorf("%w: the sender asked to slow down", ErrMailFailed)
+	// ErrMailQuota: the day's or month's emails are used up (429 daily_quota_exceeded or monthly_quota_exceeded, Gmail's 5.4.5).
+	ErrMailQuota = fmt.Errorf("%w: the sender's emails for the day are used up", ErrMailFailed)
+	// ErrMailDown: the sender had a problem of its own (5xx), could not be reached, or refused the key, domain or
+	// password (401, 403, Gmail's 535); it took nothing, so try again later.
+	ErrMailDown = fmt.Errorf("%w: the sender is having trouble", ErrMailFailed)
+	// ErrMailRefused: the sender refused this email (for example a bad address); trying again will not help.
+	ErrMailRefused = fmt.Errorf("%w: the sender refused the email", ErrMailFailed)
 )
 
 // Mail is one email to one person, with files attached when there are any (the invoice on the On its way email).
@@ -59,6 +60,17 @@ type Mail struct {
 	// Unsubscribe is the one click unsubscribe address of a marketing email (https), sent as the List-Unsubscribe
 	// and List-Unsubscribe-Post headers (RFC 8058). Empty for every other email.
 	Unsubscribe string
+	// ReplyTo is where an answer goes, or "" for the sender's own address.
+	ReplyTo string
+}
+
+// replyTo is the Reply-To address, or "" when there is none or it is not one plain address.
+func replyTo(m Mail) string {
+	a, err := mail.ParseAddress(m.ReplyTo)
+	if err != nil || strings.ContainsAny(a.Address, "\r\n") {
+		return ""
+	}
+	return a.Address
 }
 
 // unsubscribeHeaders are the two headers of a marketing email, or nil. An address that is not plain https, or
@@ -139,6 +151,9 @@ func (r Resend) Send(ctx context.Context, m Mail) error {
 	if h := unsubscribeHeaders(m.Unsubscribe); h != nil {
 		msg["headers"] = h
 	}
+	if a := replyTo(m); a != "" {
+		msg["reply_to"] = a
+	}
 	if len(m.Files) > 0 {
 		files := make([]map[string]string, 0, len(m.Files))
 		for _, f := range m.Files {
@@ -209,13 +224,29 @@ func (s SMTP) Send(ctx context.Context, m Mail) error {
 	return sendSMTP(ctx, s.Addr, host, nil, s.From, envelope, m, false)
 }
 
+// notTaken is a no that came before the mail server took the email, so it surely did not go: refused for good (a bad
+// address), the day's emails used up (Gmail's 5.4.5), or a trouble of the server's own, its password included.
+func notTaken(step string, err error, thisEmail bool) error {
+	kind := ErrMailDown
+	var said *textproto.Error
+	if errors.As(err, &said) && said.Code >= 500 {
+		switch {
+		case strings.Contains(said.Msg, "5.4.5"):
+			kind = ErrMailQuota
+		case thisEmail:
+			kind = ErrMailRefused
+		}
+	}
+	return fmt.Errorf("%w: %s: %w", kind, step, err)
+}
+
 // sendSMTP sends one email within the mail timeout. With needTLS the server must offer STARTTLS.
 func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from, envelopeFrom string, m Mail, needTLS bool) error {
 	ctx, cancel := context.WithTimeout(ctx, mailTimeout)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return fmt.Errorf("%w: dial: %w", ErrMailFailed, err)
+		return notTaken("dial", err, false)
 	}
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
@@ -223,19 +254,19 @@ func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from, enve
 	c, err := smtp.NewClient(conn, host)
 	if err != nil {
 		_ = conn.Close()
-		return fmt.Errorf("%w: hello: %w", ErrMailFailed, err)
+		return notTaken("hello", err, false)
 	}
 	defer func() { _ = c.Close() }()
 	if ok, _ := c.Extension("STARTTLS"); ok {
 		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
-			return fmt.Errorf("%w: tls: %w", ErrMailFailed, err)
+			return notTaken("tls", err, false)
 		}
 	} else if needTLS {
-		return fmt.Errorf("%w: the server offers no TLS", ErrMailFailed)
+		return fmt.Errorf("%w: the server offers no TLS", ErrMailDown)
 	}
 	if auth != nil {
 		if err := c.Auth(auth); err != nil {
-			return fmt.Errorf("%w: sign in to the mail server: %w", ErrMailFailed, err)
+			return notTaken("sign in to the mail server", err, false)
 		}
 	}
 	msg, err := buildMessage(from, m)
@@ -243,19 +274,23 @@ func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from, enve
 		return err
 	}
 	if err := c.Mail(envelopeFrom); err != nil {
-		return fmt.Errorf("%w: from: %w", ErrMailFailed, err)
+		return notTaken("from", err, false)
 	}
 	if err := c.Rcpt(m.To); err != nil {
-		return fmt.Errorf("%w: to: %w", ErrMailFailed, err)
+		return notTaken("to", err, true)
 	}
 	w, err := c.Data()
 	if err != nil {
-		return fmt.Errorf("%w: data: %w", ErrMailFailed, err)
+		return notTaken("data", err, true)
 	}
 	if _, err := w.Write(msg); err != nil {
 		return fmt.Errorf("%w: write: %w", ErrMailFailed, err)
 	}
 	if err := w.Close(); err != nil {
+		// An answer is a clear no. No answer is not: the email may have gone.
+		if said := (*textproto.Error)(nil); errors.As(err, &said) {
+			return notTaken("send", err, true)
+		}
 		return fmt.Errorf("%w: send: %w", ErrMailFailed, err)
 	}
 	// The message was accepted when Close returned. A connection that drops while saying goodbye changes nothing.
@@ -287,6 +322,9 @@ func buildMessage(from string, m Mail) ([]byte, error) {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
 		from, m.To, mime.QEncoding.Encode("utf-8", m.Subject), time.Now().Format(time.RFC1123Z))
+	if a := replyTo(m); a != "" {
+		fmt.Fprintf(&buf, "Reply-To: %s\r\n", a)
+	}
 	if h := unsubscribeHeaders(m.Unsubscribe); h != nil {
 		fmt.Fprintf(&buf, "List-Unsubscribe: %s\r\nList-Unsubscribe-Post: %s\r\n", h["List-Unsubscribe"], h["List-Unsubscribe-Post"])
 	}

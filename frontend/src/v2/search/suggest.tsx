@@ -9,6 +9,8 @@ import { ProductImage } from "@/components/shared/product-image";
 import { forgetSearch, readRecent, rememberSearch } from "@/features/search/recent-searches";
 import { useSearch } from "@/features/search/use-search";
 import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
+import { withSide } from "@/lib/side/side";
+import { useAskSide } from "@/lib/side/side-store";
 import { cn } from "@/lib/utils";
 
 import { ResultsSkeleton } from "./results";
@@ -81,9 +83,11 @@ export function Suggest({ text, onSearch, onFill, listening = false }: SuggestPr
   const typed = cleanSearch(text);
   const [recent, setRecent] = useState(readRecent);
   const search = useSearch(text);
+  const side = useAskSide();
   const mine = recent.filter((t) => t.toLowerCase().includes(typed.toLowerCase())).slice(0, RECENT_MAX);
   const collections = search.result?.collections ?? [];
-  const products = search.result?.products ?? [];
+  // With nothing on this side, the other side's pieces, each marked by its own colours when opened.
+  const products = (search.result?.products.length ? search.result.products : search.result?.other_products) ?? [];
   const stories = search.result?.stories ?? [];
   const shown = mine.length + collections.length + products.length + stories.length;
   // Opening a suggestion keeps the words typed for next time, as a search would.
@@ -119,7 +123,7 @@ export function Suggest({ text, onSearch, onFill, listening = false }: SuggestPr
             />
           ))}
           {collections.map((c) => (
-            <Row key={`c-${c.slug}`} icon={<LayoutGrid strokeWidth={1.5} className="size-4" />} text={c.name} typed={typed} href={`/collections/${c.slug}`} onGo={kept} side={fill(c.name)} />
+            <Row key={`c-${c.slug}`} icon={<LayoutGrid strokeWidth={1.5} className="size-4" />} text={c.name} typed={typed} href={withSide(`/collections/${c.slug}`, side)} onGo={kept} side={fill(c.name)} />
           ))}
           {products.map((p) => (
             <Row
@@ -154,7 +158,7 @@ export function Suggest({ text, onSearch, onFill, listening = false }: SuggestPr
       ) : null}
       {search.status === "done" && shown === 0 && !listening ? (
         <p role="status" className="px-1 text-muted-foreground">
-          Nothing matches “{typed}”. Try a shorter word.
+          Nothing matches “{typed}”. Try another word for it.
         </p>
       ) : null}
     </div>

@@ -13,6 +13,7 @@ import { updatedLabel } from "@/lib/document";
 import { env } from "@/lib/env";
 import { FRAME_WORDS } from "@/lib/frame-words";
 import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { hisSide } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { JOURNAL } from "./journal-look";
@@ -48,10 +49,12 @@ function StoryTile({ page, priority }: { page: Story; priority: boolean }) {
   );
 }
 
-/** Every story on the store, newest first, in the frame of whichever store the shopper sees. */
+/** The Journal's stories, newest first, in the frame of whichever store the shopper sees. */
 export async function JournalBody() {
-  const [result, site] = await Promise.all([loadStories(), loadSite()]);
+  const site = await loadSite();
   const ready = site.state === "ready" ? site.site : null;
+  // Once her side is open to everyone each Journal holds its own stories, and the ones for either.
+  const result = await loadStories(hisSide(ready?.women.state ?? "off"));
   const label = journalLabel(ready);
   if (result.state === "unavailable") return <LoadFailed title="These stories could not load." />;
   // With no story there is no Journal (the proxy answers the 404 status first).

@@ -15,6 +15,7 @@ const line = (over: Partial<BagLine> = {}): BagLine => ({
   slug: "ranch-hat",
   name: "Ranch Felt Cowboy Hat",
   size: "M",
+  other_sizes: false,
   colour: "",
   quantity: 1,
   max: 10,
@@ -312,6 +313,39 @@ describe("a redeem code in the bag", () => {
     expect(screen.getByText("BIG500")).toBeInTheDocument();
     expect(screen.getByText("Add ₹1,501 more to use this code.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove the code BIG500" })).toBeInTheDocument();
+  });
+
+  // G2: the codes a shopper may use, shown by the bag itself.
+  const offer = (code: string, saves: number, over = {}) => ({ code, saves_paise: saves, short_paise: 0, first_order: false, ...over });
+
+  it("shows the best code by itself, uses it in one tap, and keeps the rest folded", async () => {
+    document.cookie = "nv_bh=1";
+    const plain = { ...bagOf([line()]), offers: [offer("WELCOME10", 34900, { first_order: true }), offer("HAT200", 20000), offer("BIG500", 0, { short_paise: 100000 })] };
+    const f = vi.fn().mockResolvedValueOnce(answer(plain)).mockResolvedValueOnce(answer(withCode(plain, "WELCOME10", 34900)));
+    vi.stubGlobal("fetch", f);
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    const codes = screen.getByRole("list", { name: "Codes for this bag" });
+    expect(within(codes).getAllByRole("listitem")).toHaveLength(1);
+    expect(codes).toHaveTextContent("WELCOME10 saves you ₹349 on your first order");
+    await userEvent.click(screen.getByRole("button", { name: "Show 2 more codes" }));
+    expect(within(codes).getAllByRole("listitem")).toHaveLength(3);
+    // One the bag is short of says how much more, and cannot be used yet.
+    expect(codes).toHaveTextContent("Add ₹1,000 more to use BIG500");
+    expect(screen.queryByRole("button", { name: "Use the code BIG500" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Use the code WELCOME10" }));
+    expect(f).toHaveBeenLastCalledWith("/api/bag/code", expect.objectContaining({ method: "POST", body: JSON.stringify({ code: "WELCOME10" }) }));
+    expect(await screen.findByRole("button", { name: "Remove the code WELCOME10" })).toHaveFocus();
+  });
+
+  it("offers a better code to use instead of the one in use, never both", async () => {
+    document.cookie = "nv_bh=1";
+    const held = { ...withCode(bagOf([line()]), "HAT200", 20000), offers: [offer("WELCOME10", 34900)] };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(answer(held)));
+    render(<Page />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Bag, 1 piece" }))[0]);
+    expect(screen.getByRole("button", { name: "Remove the code HAT200" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use instead the code WELCOME10" })).toHaveTextContent("Use instead");
   });
 
   it("moves the saving with the pieces at once, before the store answers", () => {

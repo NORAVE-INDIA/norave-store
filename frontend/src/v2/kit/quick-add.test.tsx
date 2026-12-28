@@ -29,13 +29,16 @@ afterEach(() => vi.unstubAllGlobals());
 beforeAll(() => import("./quick-sheet"));
 
 describe("the card's one button", () => {
-  it("names what it does by how the piece is sold, and is left out for a sold out piece", () => {
+  it("names what it does by how the piece is sold, and offers to tell the shopper when a sold out one is back", () => {
     const { rerender } = renderBag(<QuickAdd card={fixtureCard({ sell_state: "preorder" })} />);
     expect(screen.getByRole("button", { name: "Reserve yours, Test Belt" })).toBeInTheDocument();
     rerender(<QuickAdd card={fixtureCard({ sell_state: "notify" })} />);
     expect(screen.getByRole("button", { name: "Notify me, Test Belt" })).toBeInTheDocument();
     rerender(<QuickAdd card={fixtureCard({ stock: "sold_out" })} />);
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tell me when it is back, Test Belt" })).toBeInTheDocument();
+    // Notify me holds no stock, so it never reads as sold out.
+    rerender(<QuickAdd card={fixtureCard({ stock: "sold_out", sell_state: "notify" })} />);
+    expect(screen.getByRole("button", { name: "Notify me, Test Belt" })).toBeInTheDocument();
   });
 
   it("opens the page's purchase block in a sheet, and choosing a size leaves the page address alone", async () => {
@@ -69,11 +72,34 @@ describe("the card's one button", () => {
     await waitFor(() => expect(f).toHaveBeenCalledWith("/api/bag", expect.objectContaining({ method: "POST", body: JSON.stringify({ variant: "only", quantity: 1 }) })));
   });
 
+  it("opens the join, not the bag, for a sold out piece of one size", async () => {
+    routes(fixtureProduct({ stock: "sold_out", variants: [fixtureVariant({ id: "only", stock: "sold_out" })] }));
+    renderBag(<QuickAdd card={fixtureCard({ stock: "sold_out" })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Tell me when it is back, Test Belt" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("button", { name: NOTIFY_DEFAULTS.size_button })).toBeInTheDocument();
+  });
+
   it("opens the piece's page when it cannot load", async () => {
     routes(fixtureProduct(), 503);
     renderBag(<QuickAdd card={fixtureCard()} />);
     await userEvent.click(screen.getByRole("button", { name: "Add to bag, Test Belt" }));
     // The sheet's code loads alongside the failed call, which can pass a second on a busy machine.
     await waitFor(() => expect(push).toHaveBeenCalledWith("/products/test-belt"), { timeout: 4000 });
+  });
+});
+
+describe("the button with its words, on the women's cards", () => {
+  it.each([
+    [{ sell_state: "ready", stock: "in_stock" }, "Add to bag"],
+    [{ sell_state: "preorder", stock: "in_stock" }, "Reserve"],
+    [{ sell_state: "notify", stock: "in_stock" }, "Notify me"],
+    [{ sell_state: "ready", stock: "sold_out" }, "Tell me"],
+  ] as const)("%j shows %s, and is told in full", (card, words) => {
+    renderBag(<QuickAdd card={fixtureCard(card)} words />);
+    const button = screen.getByRole("button");
+    expect(button).toHaveTextContent(words);
+    // Said to voice control by the words on it (label in name).
+    expect(button.getAttribute("aria-label")).toMatch(new RegExp(`^${words}.*, Test Belt$`));
   });
 });

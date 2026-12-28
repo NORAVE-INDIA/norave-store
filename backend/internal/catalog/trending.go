@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -59,16 +60,16 @@ type Trending struct {
 // (price, photo, stock) clears "products".
 const trendingKey = "trending"
 
-// Trending returns the rail, from the cache when it can.
-func (s *Service) Trending(ctx context.Context) (Trending, error) {
-	return readcache.Load(ctx, s.cache, trendingKey, readcache.Fixed[Trending]("trending", readcache.ProductListTag),
-		readcache.DefaultTTL, s.trending)
+// Trending returns one side's rail, from the cache when it can. The whole store shows his, with every piece on it.
+func (s *Service) Trending(ctx context.Context, side Side) (Trending, error) {
+	return readcache.Load(ctx, s.cache, side.key(trendingKey), readcache.Fixed[Trending]("trending", readcache.ProductListTag),
+		readcache.DefaultTTL, func(ctx context.Context) (Trending, error) { return s.trending(ctx, side) })
 }
 
-func (s *Service) trending(ctx context.Context) (Trending, error) {
+func (s *Service) trending(ctx context.Context, side Side) (Trending, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	rail, err := s.store.GetTrendingRail(ctx)
+	rail, err := s.store.GetTrendingRail(ctx, side.rail())
 	if err != nil {
 		return Trending{}, fmt.Errorf("get trending rail: %w", err)
 	}
@@ -76,18 +77,27 @@ func (s *Service) trending(ctx context.Context) (Trending, error) {
 	if !out.Enabled {
 		return out, nil
 	}
-	// Each rail has its own products: the starred ones on the hanging rail, the clothing rail's own list on it.
+	// Each rail has its own products: the starred ones on the hanging rail, the clothing rail's own list on it. The
+	// clothing rail is his alone.
 	var ids []pgtype.UUID
 	var clothing []dbq.CatalogPublicClothingRailV1
-	if out.Style == "clothing" {
+	if out.Style == "clothing" && side != SideWomen {
 		if clothing, err = s.store.ListClothingRail(ctx); err != nil {
 			return Trending{}, fmt.Errorf("list clothing rail: %w", err)
 		}
 		for _, r := range clothing {
 			ids = append(ids, r.ProductID)
 		}
-	} else if ids, err = s.store.ListTrendingIDs(ctx); err != nil {
+	} else if ids, err = s.store.ListTrendingIDs(ctx, side.rail()); err != nil {
 		return Trending{}, fmt.Errorf("list trending: %w", err)
+	}
+	// A piece whose side was changed after it was starred stays in Mission Control's list and leaves the rail.
+	if side != SideAll && len(ids) > 0 {
+		made, err := s.audiences(ctx)
+		if err != nil {
+			return Trending{}, err
+		}
+		ids = slices.DeleteFunc(ids, func(id pgtype.UUID) bool { return !side.shows(made[id]) })
 	}
 	if len(ids) == 0 {
 		return out, nil
@@ -189,7 +199,7 @@ func containsString(list []string, v string) bool {
 // trendingRoutes registers GET /trending.
 func trendingRoutes(r chi.Router, svc *Service) {
 	r.Get("/trending", func(w http.ResponseWriter, r *http.Request) {
-		t, err := svc.Trending(r.Context())
+		t, err := svc.Trending(r.Context(), ParseSide(r.URL.Query()))
 		if err != nil {
 			httpapi.Internal(w, r, err)
 			return

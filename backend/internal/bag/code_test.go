@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,18 @@ type fakeCodes struct {
 	tries int
 	over  bool
 	asked []string // the slugs whose sizes were read
+	shown []codes.Code
+	// refused is why the account may not use a code, and for whom the shown codes were read.
+	refused  string
+	askedFor []string
+}
+
+func (f *fakeCodes) Offered(_ context.Context, customer string) ([]codes.Code, error) {
+	f.askedFor = append(f.askedFor, customer)
+	return f.shown, nil
+}
+func (f *fakeCodes) UseRefused(context.Context, codes.Code, string) (string, error) {
+	return f.refused, nil
 }
 
 // FindCode acts as codes.Lookup: refused once the day is used, a miss counted as a wrong try.
@@ -172,5 +185,87 @@ func TestKeptCodeCountsWrongTries(t *testing.T) {
 	req.Header.Set(CodeHeader, "WELCOME10")
 	if b := h.withCode(req, Bag{SubtotalPaise: 100}); b.CodeProblem != codes.WordsTooMany || !b.CodeKeep || b.CodeTried != "WELCOME10" || b.TotalPaise != 100 {
 		t.Errorf("over the day: %+v", b)
+	}
+}
+
+func percentOff(text string, bp, min int64) codes.Code {
+	return codes.Code{ID: text, Text: text, Kind: "percent", Value: bp, AppliesTo: "all", MinOrderPaise: min, MaxPerPerson: 1}
+}
+
+// The codes the bag shows by itself: several for the same shopper are ranked by what each saves on this bag, one an
+// order takes is never joined by a lesser one, and one just short of its minimum says how much more it needs.
+func TestOffersForABag(t *testing.T) {
+	now := time.Now()
+	bag := Bag{Count: 1, SubtotalPaise: 249900, Lines: []Line{{ID: "a", ProductID: "hat", VariantID: "h7", PricePaise: 249900, Quantity: 1}}}
+	flat := codes.Code{ID: "f", Text: "FLAT300", Kind: "flat", Value: 30000, AppliesTo: "all"}
+	belts := codes.Code{ID: "b", Text: "BELTS50", Kind: "percent", Value: 5000, AppliesTo: "chosen", Products: map[string]bool{"belt": true}}
+	first := percentOff("WELCOME10", 1000, 0)
+	first.FirstOrderOnly = true
+	list := []codes.Code{first, percentOff("FIVE5", 500, 0), flat, belts, percentOff("NEAR20", 2000, 300000), percentOff("FAR20", 2000, 900000)}
+
+	got := offersFor(bag, list, now)
+	want := []Offer{{Code: "FLAT300", SavesPaise: 30000}, {Code: "WELCOME10", SavesPaise: 24900, FirstOrder: true}, {Code: "FIVE5", SavesPaise: 12400}}
+	if !slices.Equal(got, want) {
+		t.Errorf("three that work = %+v", got)
+	}
+	if got := offersFor(bag, list[4:], now); !slices.Equal(got, []Offer{{Code: "NEAR20", ShortPaise: 50100}}) {
+		t.Errorf("near and far of a minimum = %+v", got)
+	}
+	// With WELCOME10 in use only the code that saves more is worth a swap.
+	used := bag
+	used.Lines = slices.Clone(bag.Lines)
+	ApplyCode(&used, "WELCOME10", first, true, now)
+	if got := offersFor(used, list, now); !slices.Equal(got, []Offer{{Code: "FLAT300", SavesPaise: 30000}}) {
+		t.Errorf("with a code in use = %+v", got)
+	}
+	// A code tried whose own line says it needs a bigger bag is not said twice.
+	tried := bag
+	ApplyCode(&tried, "NEAR20", list[4], true, now)
+	if got := offersFor(tried, list[4:], now); len(got) != 0 {
+		t.Errorf("a tried code again = %+v", got)
+	}
+	if got := offersFor(Bag{}, list, now); got != nil {
+		t.Errorf("an empty bag = %+v", got)
+	}
+}
+
+// A signed in shopper hears in the bag, not first at checkout, that a code is not theirs to use; a guest is not asked.
+func TestBagSaysACodeIsUsed(t *testing.T) {
+	f := &fakeCodes{codes: map[string]codes.Code{"WELCOME10": percentOff("WELCOME10", 1000, 0)}, refused: codes.WordsFirstOnly}
+	h := &Handler{Codes: f}
+	ask := func(customer string) Bag {
+		req := httptest.NewRequest(http.MethodGet, "/v1/bag", nil)
+		req.Header.Set(CodeHeader, "WELCOME10")
+		return h.withCode(req, Bag{customer: customer, Count: 1, SubtotalPaise: 249900, Lines: []Line{{ID: "a", PricePaise: 249900, Quantity: 1}}})
+	}
+	if b := ask("c1"); b.CodeProblem != codes.WordsFirstOnly || b.CodeKeep || b.TotalPaise != 249900 || b.Code != "" {
+		t.Errorf("signed in: %+v", b)
+	}
+	f.refused = codes.WordsUsedUp
+	if b := ask("c1"); b.CodeProblem != codes.WordsUsedUp || !b.CodeKeep {
+		t.Errorf("used up for now, so kept: %+v", b)
+	}
+	if b := ask(""); b.Code != "WELCOME10" || b.TotalPaise != 225000 {
+		t.Errorf("a guest: %+v", b)
+	}
+	if !slices.Equal(f.askedFor, []string{"c1", "c1", ""}) {
+		t.Errorf("shown codes read for %q", f.askedFor)
+	}
+}
+
+// With no code of their own the product page says the best code the bag would show for this piece alone.
+func TestPieceCodeOffered(t *testing.T) {
+	first := percentOff("WELCOME10", 1000, 0)
+	first.FirstOrderOnly = true
+	f := &fakeCodes{
+		codes: map[string]codes.Code{"MINE5": percentOff("MINE5", 500, 0)},
+		shown: []codes.Code{percentOff("FIVE5", 500, 0), first, percentOff("BIG50", 5000, 900000)},
+		sizes: []codes.Piece{{ProductID: "hat", VariantID: "h7", UnitPaise: 249900, Quantity: 1}},
+	}
+	if a := pieceOn(t, f, ""); a.Code != "WELCOME10" || !a.Offered || !a.FirstOrder || a.Prices["h7"] != 225000 || a.Known {
+		t.Errorf("no code held: %+v", a)
+	}
+	if a := pieceOn(t, f, "MINE5"); a.Code != "MINE5" || a.Offered {
+		t.Errorf("a held code comes first: %+v", a)
 	}
 }

@@ -69,7 +69,7 @@ func topicOf(path string) string {
 	case strings.HasPrefix(path, "/hooks/v1/razorpay"), strings.HasPrefix(path, "/hooks/v1/parcels"),
 		path == "/v1/checkout/confirm", path == "/v1/checkout/simulate":
 		return "orders"
-	case strings.HasPrefix(path, "/v1/orders/") && strings.Contains(path, "/tickets"):
+	case path == "/v1/questions", strings.HasPrefix(path, "/v1/orders/") && strings.Contains(path, "/tickets"):
 		return "complaints"
 	case strings.HasPrefix(path, "/v1/orders/") && (strings.HasSuffix(path, "/cancel") || strings.HasSuffix(path, "/keep")):
 		return "orders"

@@ -9,10 +9,10 @@ import { LEATHER } from "./leather";
 
 /** Shared pieces of the 3D still lifes (the hero hat and the trending rail): light, leather and canvas type. */
 
-/** The family the display token resolves to, as a real name the canvas can use. */
-export function displayFontFamily(): string {
+/** The family the display token (or the headline one) resolves to, as a real name the canvas can use. */
+export function displayFontFamily(token: "--font-display" | "--font-headline" = "--font-display"): string {
   const probe = document.createElement("span");
-  probe.style.fontFamily = "var(--font-display)";
+  probe.style.fontFamily = `var(${token})`;
   document.body.appendChild(probe);
   const family = getComputedStyle(probe).fontFamily;
   probe.remove();

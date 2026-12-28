@@ -42,6 +42,7 @@ export const EVENING = "data-evening";
 
 /**
  * While a season's look runs (W3): someone who never picked a theme opens in the dark one, before the first paint.
- * Nothing is saved, so the store is as it was when the season ends. Runs after the script above, in step with setEvening.
+ * Nothing is saved, so the store is as it was when the season ends. The women's side keeps its own colours, so it is left
+ * alone. Runs after the script above and the side's (lib/side), in step with setEvening.
  */
-export const eveningScript = `(function(){try{if(/(?:^|;)\\s*${THEME_COOKIE}=(?:light|dark|system)\\s*(?:;|$)/.test(document.cookie))return;var d=document.documentElement;d.setAttribute("${EVENING}","");d.setAttribute("data-theme","dark");d.setAttribute("data-theme-pref","dark")}catch(e){}})();`;
+export const eveningScript = `(function(){try{if(/(?:^|;)\\s*${THEME_COOKIE}=(?:light|dark|system)\\s*(?:;|$)/.test(document.cookie))return;var d=document.documentElement;if(d.getAttribute("data-side")==="women")return;d.setAttribute("${EVENING}","");d.setAttribute("data-theme","dark");d.setAttribute("data-theme-pref","dark")}catch(e){}})();`;

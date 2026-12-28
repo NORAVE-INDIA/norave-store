@@ -6,7 +6,9 @@ import type { Site } from "@/lib/api/site";
 import { lineWords, plainLine } from "@/lib/markdown";
 import { looksOf, type Season } from "@/lib/season";
 import { shownFeatured } from "@/lib/sections/needs";
+import { hisSide, type Side } from "@/lib/side/side";
 import { V2_DRAW } from "@/v2/sections/draw";
+import { HER_DRAW } from "@/v2/women/home-sections";
 
 import type { LedgePiece } from "../season/ledge-piece";
 import { AuroraOpening, hasWindow, OpeningWords } from "./aurora-opening";
@@ -57,20 +59,23 @@ async function firstPiece(season: Season): Promise<string | null> {
  * on the page's own colour, the hat free on the words' right; the promise row is not on the home page (owner, 8 Dec 2026). The hat opening's arrow
  * glides down to the rail. Drawn by the home page and by
  * the draft preview when the draft's design switch shows the new store. `page` as SectionList takes it (empty in a preview).
+ * Her front page (`side` women) has the same opening with her own sections after it; the season's look stays on his.
  */
-export async function V2Home({ site, sections, page }: { site: Site; sections: Section[]; page: string }) {
+export async function V2Home({ site, sections, page, side = "men" }: { site: Site; sections: Section[]; page: string; side?: Side }) {
+  const hers = side === "women";
+  const season: Season = hers ? { ...site.season, look: "off" } : site.season;
   const { reel, size } = openingOf(sections);
   const ordered = railAfterOpening(sections, size);
   const pieces = reel ? await storyPieces(reel) : [];
-  const list = { sections: ordered, page, notify: site.notify, draw: V2_DRAW };
+  const list = { sections: ordered, page, notify: site.notify, draw: hers ? HER_DRAW : V2_DRAW, side: hers ? side : hisSide(site.women.state) };
   const hero = !reel && size === 1 && ordered[0].type === "hero" ? ordered[0] : null;
-  const [piece, first] = await Promise.all([hero && hasWindow(hero, site.season) ? ledgePiece(site.season.ledge) : null, reel?.hero || hero ? firstPiece(site.season) : null]);
+  const [piece, first] = await Promise.all([hero && hasWindow(hero, season) ? ledgePiece(season.ledge) : null, reel?.hero || hero ? firstPiece(season) : null]);
 
   return (
     <>
       {reel && pieces.length > 0 ? (
         <div className={OPENING_GRID}>
-          {reel.hero ? <OpeningWords season={site.season} first={first} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
+          {reel.hero ? <OpeningWords season={season} first={first} heading={reel.hero.headline} body={reel.hero.body} cta={reel.hero.cta} /> : null}
           <StoryReel
             pieces={pieces}
             label={reel.hero ? plainLine(lineWords(reel.hero.headline)) : pieces[0].name}
@@ -79,7 +84,7 @@ export async function V2Home({ site, sections, page }: { site: Site; sections: S
           />
         </div>
       ) : hero ? (
-        <AuroraOpening section={hero} season={site.season} piece={piece} first={first} />
+        <AuroraOpening section={hero} season={season} piece={piece} first={first} />
       ) : (
         <SectionList {...list} to={size} />
       )}

@@ -87,12 +87,12 @@ func uidText(b byte) string {
 // fakeLooks is what the view would hold, in runway order. Look 1 tags Alpha, Beta and a product the store no
 // longer shows; look 2 tags only that product (so it has no live piece); look 3 has a photo with no usable size;
 // look 4 tags Beta alone and has no title.
-func fakeLooks() []dbq.CatalogPublicLooksV1 {
-	row := func(id byte, pos int32, title, variants string, pieces ...string) dbq.CatalogPublicLooksV1 {
-		return dbq.CatalogPublicLooksV1{ID: uid(id), Position: ip(pos), Title: sp(title), AltText: sp("Model wearing the look"), Width: ip(1600), Height: ip(2400),
-			Variants: []byte(variants), Pieces: []byte("[" + strings.Join(pieces, ",") + "]")}
+func fakeLooks() []dbq.CatalogPublicLooksV2 {
+	row := func(id byte, pos int32, title, variants string, pieces ...string) dbq.CatalogPublicLooksV2 {
+		return dbq.CatalogPublicLooksV2{ID: uid(id), Position: ip(pos), Title: sp(title), AltText: sp("Model wearing the look"), Width: ip(1600), Height: ip(2400),
+			Variants: []byte(variants), Pieces: []byte("[" + strings.Join(pieces, ",") + "]"), Shots: []byte("[]")}
 	}
-	return []dbq.CatalogPublicLooksV1{
+	return []dbq.CatalogPublicLooksV2{
 		row(0xa1, 0, "Desert dusk", lookPhoto, pin(1, "0.5", "0.4"), pin(2, "0.85", "0.2"), pin(7, "0.3", "0.3")),
 		row(0xa2, 1, "Ghost", lookPhoto, pin(7, "0.5", "0.5")),
 		row(0xa3, 2, "No photo", `[]`, pin(1, "0.5", "0.5")),
@@ -100,12 +100,12 @@ func fakeLooks() []dbq.CatalogPublicLooksV1 {
 	}
 }
 
-func (fakeStore) ListLooks(context.Context) ([]dbq.CatalogPublicLooksV1, error) {
+func (fakeStore) ListLooks(context.Context, string) ([]dbq.CatalogPublicLooksV2, error) {
 	return fakeLooks(), nil
 }
 
-func (fakeStore) ListLooksWithProduct(_ context.Context, id pgtype.UUID) ([]dbq.CatalogPublicLooksV1, error) {
-	var out []dbq.CatalogPublicLooksV1
+func (fakeStore) ListLooksWithProduct(_ context.Context, id pgtype.UUID) ([]dbq.CatalogPublicLooksV2, error) {
+	var out []dbq.CatalogPublicLooksV2
 	for _, l := range fakeLooks() {
 		if strings.Contains(string(l.Pieces), uidText(id.Bytes[15])) {
 			out = append(out, l)
@@ -154,9 +154,9 @@ func (fakeStore) ListCatalogProductIDsBySlugs(_ context.Context, slugs []string)
 // fakeRailStyle is the style the fake rail is saved with; a test may change it and put it back.
 var fakeRailStyle = "hanging"
 
-func (fakeStore) GetTrendingRail(context.Context) (dbq.ContentPublicTrendingRailV2, error) {
+func (fakeStore) GetTrendingRail(context.Context, string) (dbq.GetTrendingRailRow, error) {
 	on := true
-	return dbq.ContentPublicTrendingRailV2{Enabled: &on, Eyebrow: sp("Trending"), Heading: sp("On the rail"), Style: sp(fakeRailStyle)}, nil
+	return dbq.GetTrendingRailRow{Enabled: &on, Eyebrow: sp("Trending"), Heading: sp("On the rail"), Style: sp(fakeRailStyle)}, nil
 }
 
 // The clothing rail has its own products: gamma with cut-outs on a hanger, then beta framed on a strap.
@@ -170,7 +170,7 @@ func (fakeStore) ListClothingRail(context.Context) ([]dbq.CatalogPublicClothingR
 	}, nil
 }
 
-func (fakeStore) ListTrendingIDs(context.Context) ([]pgtype.UUID, error) {
+func (fakeStore) ListTrendingIDs(context.Context, string) ([]pgtype.UUID, error) {
 	return []pgtype.UUID{uid(7), uid(2)}, nil
 }
 
@@ -373,7 +373,7 @@ func TestLooks(t *testing.T) {
 
 func TestLooksEmptyIsAListNotNull(t *testing.T) {
 	svc := NewService(emptyLooksStore{fakeStore{}}, "https://cdn.test")
-	res, err := svc.Looks(context.Background())
+	res, err := svc.Looks(context.Background(), SideAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,15 +386,15 @@ func TestLooksEmptyIsAListNotNull(t *testing.T) {
 func TestBuildLooksTable(t *testing.T) {
 	svc := NewService(fakeStore{}, "https://cdn.test")
 	noBase := NewService(fakeStore{}, "")
-	one := func(pieces string) []dbq.CatalogPublicLooksV1 {
+	one := func(pieces string) []dbq.CatalogPublicLooksV2 {
 		r := fakeLooks()[0]
 		r.Pieces = []byte(pieces)
-		return []dbq.CatalogPublicLooksV1{r}
+		return []dbq.CatalogPublicLooksV2{r}
 	}
 	tests := []struct {
 		name string
 		svc  *Service
-		rows []dbq.CatalogPublicLooksV1
+		rows []dbq.CatalogPublicLooksV2
 		want int // looks kept
 	}{
 		{"no rows", svc, nil, 0},
@@ -407,7 +407,7 @@ func TestBuildLooksTable(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.svc.buildLooks(context.Background(), tt.rows)
+			got, err := tt.svc.buildLooks(context.Background(), tt.rows, SideAll)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -421,7 +421,7 @@ func TestBuildLooksTable(t *testing.T) {
 // emptyLooksStore has no looks at all.
 type emptyLooksStore struct{ fakeStore }
 
-func (emptyLooksStore) ListLooks(context.Context) ([]dbq.CatalogPublicLooksV1, error) {
+func (emptyLooksStore) ListLooks(context.Context, string) ([]dbq.CatalogPublicLooksV2, error) {
 	return nil, nil
 }
 
@@ -438,7 +438,7 @@ func TestLooksTagClearsLookbookAndProductPages(t *testing.T) {
 	cache := readcache.New(true, nil)
 	svc := NewService(fakeStore{}, "https://cdn.test").WithCache(cache)
 	ctx := context.Background()
-	if _, err := svc.Looks(ctx); err != nil {
+	if _, err := svc.Looks(ctx, SideAll); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.Get(ctx, "alpha"); err != nil {

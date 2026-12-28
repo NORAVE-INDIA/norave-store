@@ -14,7 +14,7 @@ const trending: Section = { id: "tr", type: "trending" };
 
 describe("sectionNeeds", () => {
   it("needs nothing for words and pictures only", () => {
-    expect(sectionNeeds([hero, text])).toEqual({ products: false, trending: false, looks: false, collections: false });
+    expect(sectionNeeds([hero, text])).toEqual({ products: false, trending: false, looks: false, collections: false, stories: false });
   });
   it("needs products for a band, featured or products section", () => {
     expect(sectionNeeds([band]).products).toBe(true);
@@ -22,9 +22,16 @@ describe("sectionNeeds", () => {
     expect(sectionNeeds([products]).products).toBe(true);
   });
   it("needs the rail only for a trending section", () => {
-    expect(sectionNeeds([trending])).toEqual({ products: false, trending: true, looks: false, collections: false });
+    expect(sectionNeeds([trending])).toEqual({ products: false, trending: true, looks: false, collections: false, stories: false });
     // The categories load only for a category tiles section.
     expect(sectionNeeds([{ id: "t", type: "tiles", heading: "", view_all: "" }]).collections).toBe(true);
+  });
+});
+
+describe("the women's sections", () => {
+  it("need the stories for a journal, and nothing for the door, which carries its own photo", () => {
+    expect(sectionNeeds([{ id: "j", type: "journal", heading: "", view_all: "" }]).stories).toBe(true);
+    expect(sectionNeeds([{ id: "d", type: "door", eyebrow: "", heading: "", button_label: "", image: "/media/a.webp", alt: "", focus: "50% 50%" } as Section])).toEqual(sectionNeeds([]));
   });
 });
 

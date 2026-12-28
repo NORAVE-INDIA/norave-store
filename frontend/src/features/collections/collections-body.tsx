@@ -10,6 +10,8 @@ import { loadCollections } from "@/lib/api/collections-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { pageAsks } from "@/lib/side/page-asks";
+import type { Side } from "@/lib/side/side";
 
 import { CollectionTile } from "./collection-tile";
 
@@ -18,7 +20,7 @@ export type CollectionsDress = {
   page: string;
   title: string;
   grid: string;
-  Tile: ComponentType<{ collection: CollectionCard; priority?: boolean }>;
+  Tile: ComponentType<{ collection: CollectionCard; priority?: boolean; side?: Side }>;
 };
 export const TODAY_COLLECTIONS: CollectionsDress = {
   page: "container-page py-12 md:py-20",
@@ -27,9 +29,11 @@ export const TODAY_COLLECTIONS: CollectionsDress = {
   Tile: CollectionTile,
 };
 
-/** Every live collection in the owner's order, each with its cover; today's or the new store's by its dress. */
-export async function CollectionsBody({ dress = TODAY_COLLECTIONS }: { dress?: CollectionsDress }) {
-  const [result, site] = await Promise.all([loadCollections(), loadSite()]);
+/** Every live collection in the owner's order, each with its cover; today's or the new store's by its dress. for=women shows each one's women's half. */
+export async function CollectionsBody({ dress = TODAY_COLLECTIONS, said }: { dress?: CollectionsDress; said?: string | string[] }) {
+  const site = await loadSite();
+  const side = await pageAsks(said, site.state === "ready" ? site.site.women.state : "off");
+  const result = await loadCollections(side);
   if (result.state === "unavailable") return <LoadFailed title="The collections could not load." />;
   // With no collection on the store there is no page (the proxy answers the 404 status first).
   if (result.collections.length === 0) notFound();
@@ -41,7 +45,7 @@ export async function CollectionsBody({ dress = TODAY_COLLECTIONS }: { dress?: C
         <HeadingRise as="h1" text={label} immediate className={dress.title} />
         <ul className={dress.grid}>
           {result.collections.map((collection, i) => (
-            <dress.Tile key={collection.slug} collection={collection} priority={i < 2} />
+            <dress.Tile key={collection.slug} collection={collection} priority={i < 2} side={side} />
           ))}
         </ul>
       </section>

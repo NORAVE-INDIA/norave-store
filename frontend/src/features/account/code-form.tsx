@@ -44,6 +44,8 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
   const fieldId = useId();
   const errorId = useId();
   const busy = useRef(false);
+  /** What the field holds now, for a code corrected while an earlier one is still being checked. */
+  const latest = useRef("");
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -61,6 +63,7 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
     busy.current = false;
     setPending(false);
     if (!res.ok) {
+      if (latest.current.length === 6 && latest.current !== value) return void check(latest.current);
       setError(res.message);
       return;
     }
@@ -80,6 +83,7 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
     setError("");
     setNotice("");
     setCode("");
+    latest.current = "";
     const res = await resend();
     if (!res.ok) {
       setError(res.message);
@@ -119,6 +123,7 @@ export function CodeForm({ email, resend, onDone, onOtherEmail, resendAfter = RE
           onChange={(e) => {
             const v = e.target.value.replace(/\D/g, "").slice(0, 6);
             setCode(v);
+            latest.current = v;
             setError("");
             if (v.length === 6) void check(v);
           }}

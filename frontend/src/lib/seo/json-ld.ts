@@ -218,17 +218,17 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
 }
 
 /**
- * The product's questions and answers as FAQPage data, or null when there are none. Google shows FAQ results only
+ * The questions and answers of a page (a piece, the contact page) as FAQPage data, or null when there are none. Google shows FAQ results only
  * for a few kinds of sites, but AI assistants read the questions and quote the answers.
  */
-export function questionsJsonLd(product: Product, siteUrl: string): Json | null {
+export function questionsJsonLd(questions: Product["questions"], url: string): Json | null {
   // Answers are at most 800 characters, so the plain text is never cut; one that says nothing in words is left out.
-  const items = product.questions.map((q) => ({ name: q.question, text: plainDescription(q.answer, 2000) })).filter((q) => q.text);
+  const items = questions.map((q) => ({ name: q.question, text: plainDescription(q.answer, 2000) })).filter((q) => q.text);
   if (items.length === 0) return null;
   return {
     "@context": CONTEXT,
     "@type": "FAQPage",
-    url: `${trimSlash(siteUrl)}/products/${product.slug}`,
+    url,
     mainEntity: items.map((q) => ({ "@type": "Question", name: q.name, acceptedAnswer: { "@type": "Answer", text: q.text } })),
   };
 }

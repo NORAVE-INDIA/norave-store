@@ -1,5 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 
+import { askSide, type Side } from "@/lib/side/side";
+
 import { ApiError, apiGet } from "./client";
 import { homeSchema, pageListSchema, pageSchema, storiesOf, type Page, type PageSummary, type Section, type Story } from "./sections";
 
@@ -10,13 +12,13 @@ const DROP = { stale: 0, revalidate: 0, expire: 0 } as const;
 /**
  * The home page's sections, cached for a minute and tagged "site" like loadSite so a publish refreshes them. An
  * empty list means none are published (or the API is down, which is never kept): the home page then shows the
- * old home, see lib/sections/legacy.ts.
+ * old home, see lib/sections/legacy.ts. "women" is the front page of the women's side.
  */
-export async function loadHome(): Promise<Section[]> {
+export async function loadHome(side?: Side): Promise<Section[]> {
   "use cache";
   cacheTag("site");
   try {
-    const { sections } = await apiGet("/v1/home", homeSchema);
+    const { sections } = await apiGet(askSide("/v1/home", side), homeSchema);
     cacheLife(KEEP);
     return sections;
   } catch {
@@ -65,14 +67,17 @@ export async function loadPageList(): Promise<PageSummary[]> {
 
 export type StoriesResult = { state: "ready"; stories: Story[] } | { state: "unavailable" };
 
-/** The Journal's stories, newest first. An outage says so and is never kept, so it is never taken for an empty Journal. */
-export async function loadStories(): Promise<StoriesResult> {
+/**
+ * The Journal's stories, newest first: every one, or one side's (a story for either is in both). An outage says so and
+ * is never kept, so it is never taken for an empty Journal.
+ */
+export async function loadStories(side?: Side): Promise<StoriesResult> {
   "use cache";
   cacheTag("site");
   try {
     const { pages } = await apiGet("/v1/pages", pageListSchema);
     cacheLife(KEEP);
-    return { state: "ready", stories: storiesOf(pages) };
+    return { state: "ready", stories: storiesOf(pages, side) };
   } catch {
     cacheLife(DROP);
     return { state: "unavailable" };

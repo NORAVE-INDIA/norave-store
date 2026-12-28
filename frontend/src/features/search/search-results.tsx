@@ -13,6 +13,7 @@ import { formatPrice } from "@/lib/format/price";
 import { cn } from "@/lib/utils";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
+import { Corrected, foundNothing } from "./corrected";
 import { StoryRows } from "./story-rows";
 
 const LABEL = "tracking-label text-[0.7rem] uppercase text-muted-foreground";
@@ -72,15 +73,16 @@ export function PanelResults({ search, query, onOpen, onSeeAll }: PanelProps) {
   }
   const { result } = search;
   if (!result) return <PanelSkeleton />;
-  if (result.products.length === 0 && result.collections.length === 0 && result.stories.length === 0) {
+  if (foundNothing(result)) {
     return (
       <p role="status" className="text-muted-foreground">
-        Nothing matches “{query}”. Try a shorter word.
+        Nothing matches “{query}”. Try another word for it.
       </p>
     );
   }
   return (
     <div aria-busy={search.status === "loading"} className={cn("flex flex-col gap-6 transition-opacity duration-(--duration-fast)", search.status === "loading" && "opacity-60")}>
+      <Corrected result={result} />
       <CollectionLinks collections={result.collections} onOpen={onOpen} />
       {result.products.length > 0 ? (
         <ul aria-label="Pieces" className="grid list-none gap-x-10 md:grid-cols-2">
@@ -150,16 +152,17 @@ export function RecentList({ items, onPick, onForget }: RecentProps) {
 
 /** The search page's results: how many, the matching collections, then the pieces as cards. */
 export function SearchPageResults({ result, shown }: { result: SearchResult; shown: number }) {
-  if (result.products.length === 0 && result.collections.length === 0 && result.stories.length === 0) {
+  if (foundNothing(result)) {
     return (
       <div className="mt-14 flex flex-col gap-3">
         <p className="font-luxe text-3xl text-ink">Nothing matches these words.</p>
-        <p className="text-muted-foreground">Try a shorter word, or the name of a collection.</p>
+        <p className="text-muted-foreground">Try another word for it, or fewer words.</p>
       </div>
     );
   }
   return (
     <div className="mt-12 flex flex-col gap-10">
+      <Corrected result={result} />
       {/* The heading the result cards (h3) sit under, so the page reads h1, h2, h3 (14e). */}
       {result.total > 0 || result.stories.length === 0 ? <h2 className={LABEL}>{pieces(result.total)}</h2> : null}
       <CollectionLinks collections={result.collections} />

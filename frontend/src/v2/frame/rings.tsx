@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CollectionCard } from "@/lib/api/collections";
+import { HERS, type Side, sideOfAddress, withSide } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { duration, spring } from "../motion";
@@ -18,24 +19,31 @@ import { isHere } from "./categories";
  * The shop and the category pages, where the rings help; elsewhere (home, a piece, the bag, the account) they would only
  * push the page down (owner, 17 Dec 2026: not on the home page).
  */
-export const onBrowsingPage = (path: string) => /^\/(shop|collections)(\/|$)/.test(path);
+export const onBrowsingPage = (path: string) => /^\/(shop|collections|women\/shop)(\/|$)/.test(path);
 
 const RING = "relative grid size-16 place-items-center rounded-full bg-border p-[3px] transition-transform duration-200 ease-snap group-active:scale-[0.94]";
 const INSIDE = "relative grid size-full place-items-center overflow-hidden rounded-full border-[3px] border-background bg-card";
 // A page that never opens (lost connection, the shopper went Back) gives the light back to the page still open.
 const GOING_MS = 8000;
 
+type Ring = Pick<CollectionCard, "slug" | "name" | "cover">;
+
 /**
  * The categories as story rings (Phase 19c, design 5), on phones and computers alike (owner, 17 Dec 2026): All, then each
  * collection's cover from Mission Control.
  * The one the shopper is in is ringed in the highlight. A tap glides the ring to the one tapped at once, and a light runs
  * round it until its page opens, so a slow page never looks like a missed tap (owner, 17 Dec 2026). Only on the browsing
- * pages, and only when there are collections.
+ * pages, and only when there are collections. `sides` holds each open side's own list (its covers, and only what it
+ * has); the address says whose is shown, and every ring keeps to it.
  */
-export function CategoryRings({ collections }: { collections: Pick<CollectionCard, "slug" | "name" | "cover">[] }) {
+export function CategoryRings({ collections: all, sides }: { collections: Ring[]; sides?: Partial<Record<Side, Ring[]>> }) {
   const path = usePathname() ?? "/";
+  const params = useSearchParams();
   // On Deals (the dock's /shop?offers=1) no ring is the shopper's page, not even All.
-  const offers = useSearchParams()?.has("offers") ?? false;
+  const offers = params?.has("offers") ?? false;
+  const asked = sideOfAddress(path, params?.get("for") ?? null);
+  const side = asked && sides?.[asked] ? asked : null;
+  const collections = (side && sides?.[side]) || all;
   const reduce = useReducedMotion();
   // The page a ring is opening: the light moves there at the tap, not when the page has loaded.
   const [going, setGoing] = useState<string | null>(null);
@@ -47,7 +55,7 @@ export function CategoryRings({ collections }: { collections: Pick<CollectionCar
   // A page put away to come back to (Back, or tapping its ring again) forgets the tap that left it.
   useEffect(() => () => setGoing(null), []);
   if (collections.length === 0 || !onBrowsingPage(path)) return null;
-  const items = [{ href: "/shop", name: "All", cover: null }, ...collections.map((c) => ({ href: `/collections/${c.slug}`, name: c.name, cover: c.cover }))];
+  const items = [{ href: side === "women" ? HERS.shop : "/shop", name: "All", cover: null }, ...collections.map((c) => ({ href: withSide(`/collections/${c.slug}`, side), name: c.name, cover: c.cover }))];
   return (
     <nav aria-label="Collections">
       <ul className="-mx-(--gutter) flex list-none gap-4 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

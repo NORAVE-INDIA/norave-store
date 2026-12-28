@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameWords } from "@/lib/frame-words";
 
@@ -256,5 +256,42 @@ describe("Dock, dragged along by a finger", () => {
     const followed = drag({ x: 34, y: 730 });
     expect(go).not.toHaveBeenCalledWith("/bag");
     expect(followed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Dock, on the women's side", () => {
+  const hers = (path: string, search = "") => {
+    document.documentElement.setAttribute("data-women", "");
+    document.documentElement.setAttribute("data-side", "women");
+    Object.assign(at, { path, search });
+    render(<Dock words={words} />);
+    return screen.getByRole("navigation", { name: "Store" });
+  };
+  afterEach(() => ["data-women", "data-side"].forEach((a) => document.documentElement.removeAttribute(a)));
+
+  it("every item stays on her side, and the bag is the one bag", () => {
+    const links = [...hers("/bag").querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(links).toEqual(["/women", "/search?for=women", "/women/shop?offers=1", "/bag"]);
+  });
+
+  it.each([
+    ["/women", "", ["Home"]],
+    ["/women/shop", "offers=1", ["Offers"]],
+    ["/women/shop", "", []],
+    ["/women/lookbook", "", []],
+    ["/search", "for=women", ["Search"]],
+  ])("on %s?%s lights %j and nothing else", (path, search, names) => {
+    const nav = hers(path, search);
+    expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(names);
+    expect([...nav.querySelectorAll("[aria-current=page]")].map((el) => el.getAttribute("aria-label"))).toEqual(names);
+  });
+
+  it("on the men's side, once there are two, search keeps to his", () => {
+    document.documentElement.setAttribute("data-women", "");
+    document.documentElement.setAttribute("data-side", "men");
+    Object.assign(at, { path: "/", search: "" });
+    render(<Dock words={words} />);
+    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("href", "/search?for=men");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
   });
 });

@@ -6,6 +6,8 @@ import { useState } from "react";
 import { track } from "@/lib/analytics/track";
 import { cleanSearch, SEARCH_MIN, searchLength } from "@/lib/api/collection-query";
 import type { SearchPart } from "@/lib/api/collections";
+import { withSide } from "@/lib/side/side";
+import { useAskSide } from "@/lib/side/side-store";
 
 import { forgetSearch, readRecent, rememberSearch } from "./recent-searches";
 import { useSearch } from "./use-search";
@@ -22,6 +24,7 @@ export function useSearchPanel(
   { replace = false, ai = false, drop = [] }: { replace?: boolean; ai?: boolean; drop?: SearchPart[] } = {},
 ) {
   const router = useRouter();
+  const side = useAskSide();
   const [recent, setRecent] = useState<string[]>(readRecent);
   const search = useSearch(text, { ai, drop });
   const term = cleanSearch(text);
@@ -36,7 +39,7 @@ export function useSearchPanel(
     onClose();
     const params = new URLSearchParams({ q: term });
     for (const part of drop) params.append("drop", part);
-    const to = `/search?${params}`;
+    const to = withSide(`/search?${params}`, side);
     if (replace) router.replace(to);
     else router.push(to);
   };

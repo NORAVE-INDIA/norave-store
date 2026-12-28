@@ -11,6 +11,8 @@ import { offerScript } from "@/lib/app-card";
 import { fontCSS, fontWaitScript } from "@/lib/fonts";
 import { lookAt, looksOf } from "@/lib/season";
 import { lightsScript } from "@/lib/season-lights";
+import { sideScript } from "@/lib/side/side";
+import { SideKeeper } from "@/lib/side/side-keeper";
 import { eveningScript } from "@/lib/theme/theme";
 import { greyCSS } from "@/lib/greys";
 import { ArrivalNote } from "@/v2/frame/arrival-note";
@@ -20,6 +22,8 @@ import { V2Header } from "@/v2/frame/header";
 import { V2ShellSkeleton } from "@/v2/frame/shell-skeleton";
 import { v2CSS } from "@/v2/palette";
 import { SeasonMark } from "@/v2/season/season-mark";
+import { Curves } from "@/v2/women/curves";
+import { Wall } from "@/v2/women/wall/wall";
 
 import { AnnouncementBar } from "./announcement-bar";
 import { BrowserBar } from "./browser-bar";
@@ -54,14 +58,27 @@ export function SiteFrame({
   const fonts = siteStyleCSS(site);
   const wait = fontWaitScript(site.fonts);
   const { season } = site;
+  // The women's side lives in the new store only.
+  const women = v2 && site.women.state !== "off" ? site.women : null;
   return (
     <BagProvider>
       {fonts ? <style>{fonts}</style> : null}
       {v2 ? <style>{v2CSS(site.theme.accent)}</style> : null}
       {v2 ? <SeasonMark season={season} /> : null}
-      {/* Both run before the first paint, so neither the light store nor the lights flash by. */}
+      {/* These run before the first paint, so neither the other side, the light store nor the lights flash by. The side
+          first: the evening asks it. */}
+      {women ? <InlineScript html={sideScript(women.state)} /> : null}
       {v2 && looksOf(season).length > 0 ? <InlineScript html={lightsScript} /> : null}
       {v2 && season.evening && lookAt(season, season.at) !== "off" ? <InlineScript html={eveningScript} /> : null}
+      {women ? (
+        <>
+          <Suspense fallback={null}>
+            <SideKeeper state={women.state} />
+          </Suspense>
+          <Wall moving={women.wall === "moving"} />
+          <Curves />
+        </>
+      ) : null}
       <BrowserBar />
       {wait ? <InlineScript html={wait} /> : null}
       {/* Shown only while the script above waits for the picked fonts, so text never jumps from a stand in font. */}

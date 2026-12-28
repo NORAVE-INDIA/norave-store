@@ -42,5 +42,6 @@
     "title_template": "%s · NORAVÉ",
     "description": "Development preview of the NORAVÉ store."
   },
-  "preview": true
+  "preview": true,
+  "women": { "state": "off", "wall": "moving", "nav": [], "title": "", "description": "" }
 }

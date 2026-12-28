@@ -66,6 +66,20 @@ func (t pgTx) FindList(ctx context.Context, kind, slug string) (List, bool, erro
 		}
 		return List{ID: visits.FormatUUID(row.ID), Open: row.Open}, true, nil
 	}
+	if kind == KindSize {
+		id, ok := visits.ParseUUID(slug)
+		if !ok {
+			return List{}, false, nil
+		}
+		row, err := t.q.FindJoinableSize(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return List{}, false, nil
+		}
+		if err != nil {
+			return List{}, false, fmt.Errorf("find size: %w", err)
+		}
+		return List{ID: visits.FormatUUID(row.ID), Open: row.Open, Page: row.Slug}, true, nil
+	}
 	row, err := t.q.FindJoinableProduct(ctx, slug)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return List{}, false, nil

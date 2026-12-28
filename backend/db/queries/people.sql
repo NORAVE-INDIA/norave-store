@@ -7,6 +7,14 @@ FROM catalog_public.products_v1 p
 WHERE p.slug = sqlc.arg(slug)::text
   AND EXISTS (SELECT 1 FROM catalog_public.variants_v3 v WHERE v.product_id = p.id);
 
+-- name: FindJoinableSize :one
+-- One size of a live Ready to ship piece, by its variant id (G3): its list is open while that size is sold out. slug is
+-- the piece's page, which the join's event names.
+SELECT v.id, p.slug::text AS slug, (p.sell_state = 'ready' AND v.available <= 0)::boolean AS open
+FROM catalog_public.variants_v3 v
+JOIN catalog_public.products_v1 p ON p.id = v.product_id
+WHERE v.id = sqlc.arg(id)::uuid;
+
 -- name: FindJoinableCollection :one
 -- A live collection and whether its own list is open: it is open while no product in it that has something to buy
 -- is Pre-order or Ready to ship.
@@ -69,11 +77,14 @@ ON CONFLICT DO NOTHING
 RETURNING id, phone, coalesce(email::text, '')::text AS email;
 
 -- name: InsertListJoin :execrows
--- One row per person and list: a second join changes nothing and returns 0.
+-- One row per person and list: a second join changes nothing and returns 0, unless they were told since the first,
+-- when asking again starts a new wait.
 -- told_ok: a signed in shopper said yes to being told about this list (S8b-3).
 INSERT INTO commerce.list_joins (customer_id, list_kind, list_id, visit_id, told_ok)
 VALUES (sqlc.arg(customer_id), sqlc.arg(list_kind), sqlc.arg(list_id), sqlc.narg(visit_id), sqlc.arg(told_ok))
-ON CONFLICT (customer_id, list_kind, list_id) DO NOTHING;
+ON CONFLICT (customer_id, list_kind, list_id) DO UPDATE
+SET joined_at = now(), told_at = NULL, visit_id = EXCLUDED.visit_id, told_ok = commerce.list_joins.told_ok OR EXCLUDED.told_ok
+WHERE commerce.list_joins.told_at IS NOT NULL;
 
 -- name: MarkJoinToldOK :exec
 -- S8b-3. A signed in shopper tapping Notify me on a list they were already on says yes to being told about it.

@@ -145,11 +145,14 @@ describe("a kept redeem code", () => {
     expect(jar.has("nv_rm")).toBe(false);
   });
 
-  it("asks the store nothing on the product page while no code is kept", async () => {
-    const f = api(200, {});
+  it("asks for the best code of the signed in shopper while none is kept, and forgets nothing (G2)", async () => {
+    jar.set("nv_a", "S".repeat(43));
+    const best = { known: false, code: "WELCOME10", min_order_paise: 0, prices: {}, offered: true, first_order: true };
+    const f = api(200, best);
     const res = await PIECE(req("GET", "/api/bag/code/piece/ranch-hat"), { params: Promise.resolve({ slug: "ranch-hat" }) });
-    expect(f).not.toHaveBeenCalled();
-    expect(await res.json()).toEqual({ code: "", min_order_paise: 0, prices: {} });
+    expect(sentHeaders(f)).toMatchObject({ "x-norave-session": "S".repeat(43) });
+    expect(sentHeaders(f)).not.toHaveProperty("x-norave-code");
+    expect(await res.json()).toEqual(best);
   });
 
   it("says the minute's limit on codes as a limit on codes", async () => {

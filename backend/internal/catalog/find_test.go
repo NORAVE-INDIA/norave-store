@@ -66,7 +66,7 @@ func (shelfStore) ListCollectionProducts(context.Context, pgtype.UUID) ([]dbq.Li
 	return nil, nil
 }
 
-func (shelfStore) CountCollectionProducts(context.Context) ([]dbq.CountCollectionProductsRow, error) {
+func (shelfStore) CountCollectionProducts(context.Context, string) ([]dbq.CountCollectionProductsRow, error) {
 	return []dbq.CountCollectionProductsRow{{CollectionID: bootsID, Products: 3}, {CollectionID: hatsID, Products: 1}, {CollectionID: beltsID, Products: 1}}, nil
 }
 
@@ -133,7 +133,7 @@ func TestFindReadsLongSearches(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			res, err := svc.Find(context.Background(), c.said, 8, c.offers, false, c.drop)
+			res, err := svc.Find(context.Background(), c.said, SideAll, 8, c.offers, false, c.drop)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -154,7 +154,7 @@ func TestFindReadsLongSearches(t *testing.T) {
 // What the owner's example is read as, as the store shows it.
 func TestFindSaysWhatItRead(t *testing.T) {
 	svc := NewService(shelfStore{}, "https://cdn.test")
-	res, err := svc.Find(context.Background(), "black boots for a wedding size 32 under 5000", 1, false, false, nil)
+	res, err := svc.Find(context.Background(), "black boots for a wedding size 32 under 5000", SideAll, 1, false, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 	log := make(fakeLog, 4)
 	svc := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log).
 		WithReader(fakeReader{ask: understand.Ask{Collections: []string{"boots"}, Colours: []string{"Tan"}, Sizes: []string{"99"}}, ai: &ai})
-	if _, err := svc.Find(context.Background(), "tan riding boots size 99", 8, false, true, []string{"price"}); err != nil {
+	if _, err := svc.Find(context.Background(), "tan riding boots size 99", SideAll, 8, false, true, []string{"price"}); err != nil {
 		t.Fatal(err)
 	}
 	got := <-log
@@ -205,19 +205,19 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 		t.Fatalf("written %+v understood %s", got, got.Understood)
 	}
 
-	if _, err := svc.Find(context.Background(), "boots for my number 98765 43210", 8, false, true, nil); err != nil {
+	if _, err := svc.Find(context.Background(), "boots for my number 98765 43210", SideAll, 8, false, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := <-log; got.Words != "" || strings.Contains(string(got.Understood), "98765") {
 		t.Fatalf("personal words were kept: %q %s", got.Words, got.Understood)
 	}
 
-	if _, err := svc.Find(context.Background(), "tan riding boots", 8, false, false, nil); err != nil {
+	if _, err := svc.Find(context.Background(), "tan riding boots", SideAll, 8, false, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	// With no reader, a sent search says Groq had no key.
 	plain := NewService(shelfStore{}, "https://cdn.test").WithSearchLog(log)
-	if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, nil); err != nil {
+	if _, err := plain.Find(context.Background(), "tan riding boots", SideAll, 8, false, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := <-log; got.ReadBy != understand.ByWords || got.FellBack != understand.NoKey || got.Words != "tan riding boots" {
@@ -226,7 +226,7 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 
 	// The same search sent again at once (a double tap) is the one search; with a chip closed it is a new one.
 	for _, drop := range [][]string{nil, {"price"}} {
-		if _, err := plain.Find(context.Background(), "tan riding boots", 8, false, true, drop); err != nil {
+		if _, err := plain.Find(context.Background(), "tan riding boots", SideAll, 8, false, true, drop); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -236,7 +236,7 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 
 	// Past the minute's share nothing more is written.
 	plain.logCap.minute, plain.logCap.used = time.Now().Unix()/60, readingsPerMinute
-	if _, err := plain.Find(context.Background(), "tan riding boots for work", 8, false, true, nil); err != nil {
+	if _, err := plain.Find(context.Background(), "tan riding boots for work", SideAll, 8, false, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -250,7 +250,7 @@ func TestFindWritesDownSentSearches(t *testing.T) {
 func TestFindUsesTheReader(t *testing.T) {
 	var ai bool
 	svc := NewService(shelfStore{}, "https://cdn.test").WithReader(fakeReader{ask: understand.Ask{Collections: []string{"boots"}, Colours: []string{"Tan"}}, ai: &ai})
-	res, err := svc.Find(context.Background(), "the sandy coloured riding boots", 8, false, true, nil)
+	res, err := svc.Find(context.Background(), "the sandy coloured riding boots", SideAll, 8, false, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestFindUsesTheReader(t *testing.T) {
 func TestFindKeepsTheShoppersOwnPiece(t *testing.T) {
 	var ai bool
 	svc := NewService(shelfStore{}, "https://cdn.test").WithReader(fakeReader{ask: understand.Ask{Collections: []string{"boots"}, Words: []string{"hat"}}, ai: &ai})
-	res, err := svc.Find(context.Background(), "kaala hat shaadi ke liye", 8, false, true, nil)
+	res, err := svc.Find(context.Background(), "kaala hat shaadi ke liye", SideAll, 8, false, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

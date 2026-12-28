@@ -75,7 +75,8 @@ CREATE TABLE catalog_public.discount_codes_v1 (
   starts_at timestamp with time zone,
   ends_at timestamp with time zone,
   first_order_only boolean,
-  for_customer_id uuid
+  for_customer_id uuid,
+  offered boolean
 );
 
 CREATE TABLE catalog_public.looks_v1 (
@@ -88,6 +89,24 @@ CREATE TABLE catalog_public.looks_v1 (
   height integer,
   variants jsonb,
   pieces jsonb
+);
+
+CREATE TABLE catalog_public.looks_v2 (
+  id uuid,
+  position integer,
+  side text,
+  kind text,
+  title text,
+  line text,
+  focus_x integer,
+  focus_y integer,
+  asset_id uuid,
+  alt_text text,
+  width integer,
+  height integer,
+  variants jsonb,
+  pieces jsonb,
+  shots jsonb
 );
 
 CREATE TABLE catalog_public.product_audience_v1 (
@@ -189,6 +208,13 @@ CREATE TABLE catalog_public.trending_v1 (
   position integer
 );
 
+CREATE TABLE catalog_public.trending_v2 (
+  side text,
+  product_id uuid,
+  position integer,
+  made_for text
+);
+
 CREATE TABLE catalog_public.variants_v1 (
   id uuid,
   product_id uuid,
@@ -275,6 +301,14 @@ CREATE TABLE content_public.trending_rail_v1 (
 );
 
 CREATE TABLE content_public.trending_rail_v2 (
+  enabled boolean,
+  eyebrow text,
+  heading text,
+  style text
+);
+
+CREATE TABLE content_public.trending_rail_v3 (
+  side text,
   enabled boolean,
   eyebrow text,
   heading text,

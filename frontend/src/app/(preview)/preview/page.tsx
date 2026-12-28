@@ -10,8 +10,10 @@ import { loadProducts } from "@/lib/api/products-load";
 import { loadSite } from "@/lib/api/site";
 import { legacyHomeSections } from "@/lib/sections/legacy";
 import { previewSeason } from "@/lib/season";
+import { askedSide } from "@/lib/side/side";
 import { localDesign } from "@/lib/store-design";
 import { V2Home } from "@/v2/home/v2-home";
+import { herFirstSections } from "@/v2/women/first-sections";
 
 // Never in search results, never shown as a link preview, whatever the token says.
 export const metadata: Metadata = {
@@ -29,12 +31,13 @@ export const instant = false;
  * The draft of the store, for someone holding a link from Mission Control (/preview?t=...). The link is read on
  * each visit and checked by the API, nothing here is cached. The draft's own site is shown even when the store is
  * closed to shoppers. Shows the draft's home page, as it would look once published: in the new store's look when the
- * draft's design switch shows it to the team or to everyone (only the team holds preview links).
+ * draft's design switch shows it to the team or to everyone (only the team holds preview links). With for=women it is the
+ * draft of her front page, even while her side is off, so it can be seen before it opens.
  */
 export default async function PreviewPage({ searchParams }: PageProps<"/preview">) {
   // Read on every visit: the season notes the time it was read, which no page built ahead may do.
   await connection();
-  const { t, look } = await searchParams;
+  const { t, look, for: said } = await searchParams;
   const result = await loadPreview(typeof t === "string" ? t : null);
 
   if (result.state !== "ready") {
@@ -55,9 +58,10 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
     );
   }
 
-  const { home, back, published } = result;
+  const { home, women, back, published } = result;
   // Mission Control's Season part opens the draft in either look, whatever its dates say, or plays midnight.
-  const site = { ...result.site, season: previewSeason(result.site.season, look) };
+  const { season, women: hers } = result.site;
+  const site = { ...result.site, season: previewSeason(season, look), women: said === "women" && hers.state === "off" ? { ...hers, state: "team" as const } : hers };
   let sections = home;
   if (sections.length === 0) {
     // Same as the store's home page: no sections yet means the old home, built from the old home fields.
@@ -65,12 +69,14 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
     sections = legacyHomeSections(site.home, first?.image ? first.slug : undefined, site.brand.name);
   }
   const v2 = localDesign(site.design) !== "current";
+  const side = askedSide(said, site.women.state);
+  if (v2 && side === "women") sections = women.length > 0 ? women : herFirstSections(site);
   return (
     <>
       <PreviewBar back={back} published={published} />
       {/* A draft preview is never counted as a visit. */}
       <SiteFrame site={site} counted={false} v2={v2}>
-        {v2 ? <V2Home site={site} sections={sections} page="" /> : <SectionList sections={sections} page="" notify={site.notify} />}
+        {v2 ? <V2Home site={site} sections={sections} page="" side={side} /> : <SectionList sections={sections} page="" notify={site.notify} />}
       </SiteFrame>
     </>
   );

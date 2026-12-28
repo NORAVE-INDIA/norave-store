@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -6,6 +7,7 @@ import { LoadingScreen } from "@/components/layout/loading-screen";
 import { RetryButton } from "@/components/layout/retry-button";
 import { OUTLINE_BUTTON, TEXT_BUTTON } from "@/components/shared/solid-button";
 import { hasSessionCookie, readCheckout } from "@/lib/account-server";
+import { BAG_MARK } from "@/lib/api/bag";
 import { summarySchema } from "@/lib/api/checkout";
 import { loadSite } from "@/lib/api/site";
 import { CHECKOUT_WORDS } from "@/lib/checkout-words";
@@ -58,7 +60,8 @@ export function CheckoutRoute({ stepped = false }: { stepped?: boolean }) {
 
 /** The part read fresh: who is signed in, the bag as it will be charged and the saved addresses. */
 async function CheckoutBody({ stepped }: { stepped: boolean }) {
-  if (!(await hasSessionCookie())) redirect("/sign-in?next=%2Fcheckout");
+  // Nobody signs in to be told their bag is empty: with no bag on this device, the bag page says so first.
+  if (!(await hasSessionCookie())) redirect((await cookies()).has(BAG_MARK) ? "/sign-in?next=%2Fcheckout" : "/bag");
   const [{ res, mergeFull }, site] = await Promise.all([readCheckout(), loadSite()]);
   if (!res.ok) {
     if (res.status === 401) redirect("/auth/ended?next=%2Fcheckout");

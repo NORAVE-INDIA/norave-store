@@ -2,12 +2,13 @@ import type { Product, ProductCard } from "@/lib/api/products";
 import type { Section } from "@/lib/api/sections";
 
 /** What a page's sections need loaded, so nothing is fetched that no section shows. */
-export function sectionNeeds(sections: Section[]): { products: boolean; trending: boolean; looks: boolean; collections: boolean } {
+export function sectionNeeds(sections: Section[]): { products: boolean; trending: boolean; looks: boolean; collections: boolean; stories: boolean } {
   return {
     products: sections.some((s) => s.type === "band" || s.type === "featured" || s.type === "products"),
     trending: sections.some((s) => s.type === "trending"),
     looks: sections.some((s) => s.type === "lookbook"),
     collections: sections.some((s) => s.type === "tiles"),
+    stories: sections.some((s) => s.type === "journal"),
   };
 }
 

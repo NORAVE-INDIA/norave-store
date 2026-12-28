@@ -4,6 +4,7 @@ import { loadSignInOn } from "@/lib/api/account-load";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { homeJsonLd } from "@/lib/seo/json-ld";
+import { herMenu } from "@/lib/side/her-menu";
 
 import { RetryButton } from "./retry-button";
 import { SiteFrame } from "./site-frame";
@@ -59,8 +60,9 @@ export async function SiteShell({ children, v2 = false }: { children: React.Reac
       </>
     );
   }
+  const women = v2 && site.women.state !== "off" ? { ...site.women, nav: await herMenu(site.women.nav) } : site.women;
   return (
-    <SiteFrame site={site} signInOn={await loadSignInOn()} v2={v2}>
+    <SiteFrame site={{ ...site, women }} signInOn={await loadSignInOn()} v2={v2}>
       {children}
     </SiteFrame>
   );

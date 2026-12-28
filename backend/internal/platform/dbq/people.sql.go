@@ -80,6 +80,28 @@ func (q *Queries) FindJoinableProduct(ctx context.Context, slug string) (FindJoi
 	return i, err
 }
 
+const findJoinableSize = `-- name: FindJoinableSize :one
+SELECT v.id, p.slug::text AS slug, (p.sell_state = 'ready' AND v.available <= 0)::boolean AS open
+FROM catalog_public.variants_v3 v
+JOIN catalog_public.products_v1 p ON p.id = v.product_id
+WHERE v.id = $1::uuid
+`
+
+type FindJoinableSizeRow struct {
+	ID   pgtype.UUID `json:"id"`
+	Slug string      `json:"slug"`
+	Open bool        `json:"open"`
+}
+
+// One size of a live Ready to ship piece, by its variant id (G3): its list is open while that size is sold out. slug is
+// the piece's page, which the join's event names.
+func (q *Queries) FindJoinableSize(ctx context.Context, id pgtype.UUID) (FindJoinableSizeRow, error) {
+	row := q.db.QueryRow(ctx, findJoinableSize, id)
+	var i FindJoinableSizeRow
+	err := row.Scan(&i.ID, &i.Slug, &i.Open)
+	return i, err
+}
+
 const findSignupPage = `-- name: FindSignupPage :one
 SELECT ($1::text = 'home' OR EXISTS (
     SELECT 1 FROM content_public.site_v1 s, jsonb_array_elements(COALESCE(s.payload->'pages'->'list', '[]'::jsonb)) p
@@ -260,7 +282,9 @@ func (q *Queries) InsertCustomerToken(ctx context.Context, arg InsertCustomerTok
 const insertListJoin = `-- name: InsertListJoin :execrows
 INSERT INTO commerce.list_joins (customer_id, list_kind, list_id, visit_id, told_ok)
 VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (customer_id, list_kind, list_id) DO NOTHING
+ON CONFLICT (customer_id, list_kind, list_id) DO UPDATE
+SET joined_at = now(), told_at = NULL, visit_id = EXCLUDED.visit_id, told_ok = commerce.list_joins.told_ok OR EXCLUDED.told_ok
+WHERE commerce.list_joins.told_at IS NOT NULL
 `
 
 type InsertListJoinParams struct {
@@ -271,7 +295,8 @@ type InsertListJoinParams struct {
 	ToldOk     bool        `json:"told_ok"`
 }
 
-// One row per person and list: a second join changes nothing and returns 0.
+// One row per person and list: a second join changes nothing and returns 0, unless they were told since the first,
+// when asking again starts a new wait.
 // told_ok: a signed in shopper said yes to being told about this list (S8b-3).
 func (q *Queries) InsertListJoin(ctx context.Context, arg InsertListJoinParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertListJoin,

@@ -78,6 +78,8 @@ type Page struct {
 
 // Story is a page's place on the Journal (R5): present only when it can show there.
 type Story struct {
+	// Side is whose Journal it is in, men or women; empty is both.
+	Side    string `json:"side,omitempty"`
 	Date    string `json:"date"` // YYYY-MM-DD
 	Excerpt string `json:"excerpt"`
 	Image   string `json:"image"`
@@ -93,8 +95,13 @@ type Home struct {
 // Doc is the pages the shopper can see: hidden pages and sections are already gone.
 type Doc struct {
 	Home Home
-	List []Page
+	// Women is the front page of the women's side.
+	Women Home
+	List  []Page
 }
+
+// sectionDoor is the way to the women's side, on his front page only.
+const sectionDoor = "door"
 
 var (
 	slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -125,27 +132,33 @@ type rawDoc struct {
 	Home struct {
 		Sections []json.RawMessage `json:"sections"`
 	} `json:"home"`
+	Women struct {
+		Sections []json.RawMessage `json:"sections"`
+	} `json:"women"`
 	List []json.RawMessage `json:"list"`
 }
 
 // Decode reads the raw pages document. Anything missing, broken or unknown is left out; the result is always
 // usable and its lists are never nil. mediaBase is the media host photo images must come from.
 func Decode(raw []byte, mediaBase string) Doc {
-	out := Doc{Home: Home{Sections: []Section{}}, List: []Page{}}
+	out := Doc{Home: Home{Sections: []Section{}}, Women: Home{Sections: []Section{}}, List: []Page{}}
 	var d rawDoc
 	if len(raw) == 0 || json.Unmarshal(raw, &d) != nil {
 		// A wrong shape at the top (for example "home":5) loses only what could not be read.
 		var loose struct {
-			Home json.RawMessage `json:"home"`
-			List json.RawMessage `json:"list"`
+			Home  json.RawMessage `json:"home"`
+			Women json.RawMessage `json:"women"`
+			List  json.RawMessage `json:"list"`
 		}
 		if len(raw) == 0 || json.Unmarshal(raw, &loose) != nil {
 			return out
 		}
 		_ = json.Unmarshal(loose.Home, &d.Home)
+		_ = json.Unmarshal(loose.Women, &d.Women)
 		_ = json.Unmarshal(loose.List, &d.List)
 	}
 	out.Home.Sections = cleanSections(d.Home.Sections, mediaBase)
+	out.Women.Sections = cleanSections(d.Women.Sections, mediaBase)
 	seen := map[string]bool{}
 	for _, item := range d.List {
 		var p struct {
@@ -171,6 +184,7 @@ func Decode(raw []byte, mediaBase string) Doc {
 func cleanStory(raw json.RawMessage, mediaBase string) *Story {
 	var s struct {
 		On      bool       `json:"on"`
+		Side    string     `json:"side"`
 		Date    string     `json:"date"`
 		Excerpt string     `json:"excerpt"`
 		Cover   rawSection `json:"cover"`
@@ -181,6 +195,9 @@ func cleanStory(raw json.RawMessage, mediaBase string) *Story {
 	out := &Story{Date: s.Date, Excerpt: strings.TrimSpace(s.Excerpt), Image: s.Cover.Image, Alt: s.Cover.Alt, Focus: focusCSS(s.Cover)}
 	if utf8.RuneCountInString(out.Excerpt) > maxExcerpt {
 		out.Excerpt = ""
+	}
+	if s.Side == "men" || s.Side == "women" {
+		out.Side = s.Side
 	}
 	return out
 }
@@ -230,6 +247,19 @@ func cleanSection(s Section, mediaBase string) (Section, bool) {
 	case "lookbook":
 		// A heading only: the section loads the visible looks.
 		out.Heading = s.Heading
+	case sectionDoor:
+		// It always leads to the women's side, so it needs no address. A door with no heading and no photo is nothing.
+		if strings.TrimSpace(s.Heading) == "" && !mediaImage(s.Image, mediaBase) {
+			return out, false
+		}
+		out.Eyebrow, out.Heading, out.ButtonLabel = s.Eyebrow, s.Heading, buttonWords(s.ButtonLabel)
+		if mediaImage(s.Image, mediaBase) {
+			out.Image, out.Alt, out.Focus = s.Image, s.Alt, s.Focus
+		}
+	case "journal":
+		// Her front page's stories: a heading and the link's words; the newest stories are the store's own list.
+		out.Heading = s.Heading
+		out.ViewAll = buttonWords(s.ViewAll)
 	case "tiles":
 		// The heading and the shop page link's words: the tiles themselves are the categories on the store.
 		out.Heading = s.Heading

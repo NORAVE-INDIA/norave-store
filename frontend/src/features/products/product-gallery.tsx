@@ -112,6 +112,8 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         <ul
           ref={swipes}
           aria-label={`${name} photos`}
+          // Nothing in the row takes focus, so a keyboard scrolls it from the row itself.
+          tabIndex={withAlt.length > 1 ? 0 : undefined}
           onScroll={onSwipe}
           // A finger on the photos takes over from a glide the dots started.
           onPointerDown={() => {

@@ -439,3 +439,59 @@ func TestReviewRequestSendAndUnsubscribe(t *testing.T) {
 		t.Fatalf("after unsubscribe: reviews %v, offers %v, recorded noes %d", reviews, offers, noes)
 	}
 }
+
+// TestBirthdayNoteSendAndUnsubscribe: the note (G3) goes on the day and never after it, and its link takes the birthday
+// off the account and leaves the rest of the profile, recorded once.
+func TestBirthdayNoteSendAndUnsubscribe(t *testing.T) {
+	r := newMsgRig(t)
+	ctx := context.Background()
+	born := func(name, day string) string {
+		id := r.person(t, name, false, false)
+		if _, err := r.pool.Exec(ctx, `INSERT INTO commerce.customer_profiles (customer_id, birth_day, birth_month, gender)
+			SELECT $1::uuid, extract(day FROM d), extract(month FROM d), 'woman' FROM (SELECT ($2)::date AS d) x`, id, day); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	send := func(day string, people ...string) string {
+		noon, err := time.ParseInLocation("2006-01-02 15", day+" 12", ist)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.svc.Now = func() time.Time { return noon }
+		id := r.uuid(t)
+		if _, err := r.svc.Accept(ctx, Email{ID: id, CampaignID: r.uuid(t), Channel: "birthday", Subject: "Happy birthday, {first_name}",
+			Body: "Have a good year.", ButtonLabel: "Visit us", ButtonPath: "/shop", Code: "test-msg", SendAfter: time.Now().Add(-time.Minute), People: people}); err != nil {
+			t.Fatal(err)
+		}
+		// One step is enough for the clock that stands still here: the run ends when nothing is due.
+		if _, err := r.svc.Run(ctx, time.Second); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	today, late, leap := born("a", "1990-06-15"), born("b", "1990-06-14"), born("c", "1992-02-29")
+	id := send("2027-06-15", today, late)
+	if s, _ := r.status(t, id, today); s != "sent" {
+		t.Fatalf("on the day: %s", s)
+	}
+	if s, why := r.status(t, id, late); s != "skipped" || why != "too_late" {
+		t.Fatalf("the day after: %s/%s", s, why)
+	}
+	id = send("2027-02-28", leap)
+	if s, why := r.status(t, id, leap); s != "sent" {
+		t.Fatalf("29 February in a year without one: %s/%s", s, why)
+	}
+	token := strings.TrimPrefix(r.out.mail[0].Unsubscribe, "https://norave.in/v1/unsubscribe/")
+	for i := 0; i < 2; i++ {
+		if out, err := r.svc.Unsubscribe(ctx, token); err != nil || out.Channel != "birthday" {
+			t.Fatalf("unsubscribe %d: %+v %v", i, out, err)
+		}
+	}
+	var got string
+	if err := r.pool.QueryRow(ctx, `SELECT (p.birth_day IS NULL AND p.birth_month IS NULL)::text || ' ' || p.gender || ' ' ||
+		(SELECT count(*) FROM commerce.consents k WHERE k.customer_id = p.customer_id AND k.channel = 'birthday' AND NOT k.yes)
+		FROM commerce.customer_profiles p WHERE p.customer_id = $1`, today).Scan(&got); err != nil || got != "true woman 1" {
+		t.Fatalf("after unsubscribe: %q %v", got, err)
+	}
+}
