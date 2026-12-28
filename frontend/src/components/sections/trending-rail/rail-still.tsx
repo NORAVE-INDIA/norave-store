@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ProductImage } from "@/components/shared/product-image";
 import type { TrendingItem } from "@/lib/api/trending";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 
 /**
  * The trending pieces as a plain row, for a browser that cannot draw the 3D rail: each piece's cut-out (or photo),
@@ -20,7 +20,7 @@ export function RailStill({ items }: { items: TrendingItem[] }) {
                 {img ? <ProductImage image={{ ...img, alt: img.alt || it.name }} sizes="(min-width: 768px) 25vw, 45vw" className="size-full object-contain transition-transform duration-(--duration-slow) ease-(--ease-soft) group-hover:-translate-y-1 motion-reduce:transition-none" /> : null}
               </div>
               <p className="tracking-label mt-3 text-[0.65rem] uppercase text-foreground">{it.name}</p>
-              <p className="text-sm tabular-nums text-muted-foreground">{formatPrice(it.price_paise)}</p>
+              <p className="text-sm tabular-nums text-muted-foreground">{piecePrice(it.price_paise)}</p>
             </Link>
           </li>
         );

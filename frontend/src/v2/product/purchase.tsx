@@ -11,7 +11,7 @@ function V2Price({ paise, mrp }: { paise: number; mrp: number | null }) {
   return (
     <div className="grid gap-1">
       <Price paise={paise} mrp={mrp} className="text-2xl" />
-      <p className="text-xs text-muted-foreground">Inclusive of all taxes</p>
+      {paise > 0 ? <p className="text-xs text-muted-foreground">Inclusive of all taxes</p> : null}
     </div>
   );
 }

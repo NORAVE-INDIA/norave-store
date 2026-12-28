@@ -3,6 +3,7 @@ package catalog
 import (
 	"encoding/base64"
 	"encoding/json"
+	"math"
 	"net/url"
 	"regexp"
 	"slices"
@@ -161,7 +162,7 @@ func filterValues(in []string) ([]string, bool) {
 // one of its variants fits the size set, the colour set and the stock switch.
 func (it item) matches(q CollectionQuery) bool {
 	p := it.card.PricePaise
-	if (q.Offers && it.card.MRPPaise == nil) || (q.MinPaise > 0 && p < q.MinPaise) || (q.MaxPaise > 0 && p > q.MaxPaise) ||
+	if (q.Offers && it.card.MRPPaise == nil) || (q.MinPaise > 0 && p < q.MinPaise) || (q.MaxPaise > 0 && (p > q.MaxPaise || p == 0)) ||
 		(len(q.States) > 0 && !slices.Contains(q.States, it.card.SellState)) || discountOf(it.card) < q.Discount {
 		return false
 	}
@@ -218,6 +219,9 @@ func keyOf(sortBy string, it item) sortKey {
 	k := sortKey{v: int64(it.pos), name: it.card.Name, id: it.id}
 	if sortBy != SortFeatured {
 		k.v = it.card.PricePaise
+		if k.v == 0 && sortBy == SortPriceAsc {
+			k.v = math.MaxInt64 // no price yet (Coming soon): after the priced pieces, whichever way they run
+		}
 	}
 	return k
 }
@@ -314,9 +318,9 @@ func spanOf(items []item) (lo, hi int64, states []string, discounts []int) {
 	states, discounts = []string{}, []int{}
 	seen := map[string]bool{}
 	top := 0
-	for i, it := range items {
+	for _, it := range items {
 		p := it.card.PricePaise
-		if i == 0 || p < lo {
+		if p > 0 && (lo == 0 || p < lo) { // a piece with no price yet has no place on the scale
 			lo = p
 		}
 		hi = max(hi, p)

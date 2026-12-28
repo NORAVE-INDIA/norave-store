@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Trending } from "@/lib/api/trending";
 import { useCanDraw3D } from "@/lib/three/can-draw-3d";
 import { LoadBoundary } from "@/lib/three/load-boundary";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { useNearView } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 
@@ -255,7 +255,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL, hers = false }: { rail:
         {current ? (
           <>
             <p>{current.name}</p>
-            <p>{formatPrice(current.price_paise)}</p>
+            <p>{piecePrice(current.price_paise)}</p>
           </>
         ) : show3D ? (
           <p>Point at a piece to turn it, then open it to see it closer.</p>
@@ -266,7 +266,7 @@ export function TrendingRail({ rail, dress = TODAY_RAIL, hers = false }: { rail:
         {items.map((it) => (
           <li key={it.slug}>
             <Link href={`/products/${it.slug}`} tabIndex={-1}>
-              {it.name}, {formatPrice(it.price_paise)}
+              {it.name}, {piecePrice(it.price_paise)}
             </Link>
           </li>
         ))}

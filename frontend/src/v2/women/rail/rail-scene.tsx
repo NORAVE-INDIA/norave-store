@@ -8,7 +8,7 @@ import { type BufferGeometry, ExtrudeGeometry, type Group, type InstancedMesh, M
 import { HOOK_LEN, layout, PIECE_H, PIECE_W } from "@/components/sections/trending-rail/rail-layout";
 import { newMotion, newParts, type PieceParts, type RailState, register, stepRail } from "@/components/sections/trending-rail/rail-physics";
 import type { TrendingItem } from "@/lib/api/trending";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { canvasURL } from "@/lib/three/rail-bits";
@@ -123,7 +123,7 @@ const Piece = memo(function Piece({ item, index, colours, shared, onPart }: Piec
   const satin = index % 2 ? "blue" : "pink";
   const url = canvasURL(item.image);
   const stamp = colours["--her-stamp"];
-  const label = useMemo(() => footLabel(item.name, formatPrice(item.price_paise), stamp), [item.name, item.price_paise, stamp]);
+  const label = useMemo(() => footLabel(item.name, piecePrice(item.price_paise), stamp), [item.name, item.price_paise, stamp]);
   useEffect(() => () => label.dispose(), [label]);
   const ribbon = <meshStandardMaterial color={colours[`--her-satin-${satin}`]} roughness={0.55} envMapIntensity={0.45} side={2} />;
   return (

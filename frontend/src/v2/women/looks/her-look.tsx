@@ -5,7 +5,7 @@ import { HeadingRise } from "@/components/shared/heading-rise";
 import { Markdown } from "@/components/shared/markdown";
 import { ProductImage } from "@/components/shared/product-image";
 import type { Look, LookPiece } from "@/lib/api/products";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,7 @@ function PieceRows({ pieces }: { pieces: LookPiece[] }) {
           <Link href={pieceHref(p)} data-piece={i} className="group flex min-h-14 w-full items-center gap-3 rounded-lg py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span aria-hidden className="pearl size-3 flex-none rounded-full" />
             <span className="min-w-0 flex-1 font-luxe text-xl leading-tight font-medium text-foreground">{p.name}</span>
-            <span className="text-sm font-semibold text-foreground tabular-nums">{formatPrice(p.price_paise)}</span>
+            <span className="text-sm font-semibold text-foreground tabular-nums">{piecePrice(p.price_paise)}</span>
             <ArrowRight aria-hidden strokeWidth={1.75} className={HER_ARROW} />
           </Link>
         </li>

@@ -10,7 +10,7 @@ import { canvasURL, nameStamp, priceTag } from "@/lib/three/rail-bits";
 import { LoadBoundary } from "@/lib/three/load-boundary";
 import { Studio, useLeather } from "@/lib/three/studio";
 import type { TrendingItem } from "@/lib/api/trending";
-import { formatPrice } from "@/lib/format/price";
+import { piecePrice } from "@/lib/format/price";
 import { RailGarland, type GarlandLook, useGarlandLook } from "@/v2/season/rail-garland";
 
 import { HOOK_LEN, layout, NAME_H, PHOTO_H, PHOTO_W, PIECE_H, PIECE_W } from "./rail-layout";
@@ -77,7 +77,7 @@ type PieceProps = {
 const Piece = memo(function Piece({ item, index, colours, board, onPart }: PieceProps) {
   const skin = useLeather(3, 3.6);
   const url = photoURL(item);
-  const tag = useMemo(() => priceTag(formatPrice(item.price_paise), colours.paper, colours.ink), [item.price_paise, colours.paper, colours.ink]);
+  const tag = useMemo(() => priceTag(piecePrice(item.price_paise), colours.paper, colours.ink), [item.price_paise, colours.paper, colours.ink]);
   useEffect(() => () => tag.dispose(), [tag]);
   // The page's ground colour: light foil on the dark leather of the light theme, a dark stamp on the tan of the dark one.
   const stamp = useMemo(() => nameStamp(item.name, colours.paper), [item.name, colours.paper]);

@@ -13,7 +13,7 @@ import { NotifyJoin } from "@/features/notify/notify-join";
 import type { Batch } from "@/lib/api/batch";
 import { track } from "@/lib/analytics/track";
 import type { Product } from "@/lib/api/products";
-import { formatPrice, formatSaving } from "@/lib/format/price";
+import { formatPrice, formatSaving, piecePrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
 
 import { BatchBlock, batchPause } from "./batch-block";
@@ -61,7 +61,7 @@ function TodayPrice({ paise, mrp }: { paise: number; mrp: number | null }) {
   const saving = formatSaving(paise, mrp);
   return (
     <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl text-foreground">
-      <span>{formatPrice(paise)}</span>
+      <span>{piecePrice(paise)}</span>
       {mrp !== null && saving ? (
         <>
           <s className="text-base text-muted-foreground">{formatPrice(mrp)}</s>
@@ -153,7 +153,7 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
         sellState={state}
         className="-mt-5 tracking-label text-[0.7rem] uppercase text-foreground"
       />
-      {codePrice !== undefined && withCode.code ? (
+      {price === 0 ? null : codePrice !== undefined && withCode.code ? (
         <CodePriceLine paise={codePrice} from={!selected} code={withCode.code} minimum={withCode.min_order_paise} first={withCode.first_order} />
       ) : withCode.code && selected && !withCode.offered ? (
         // The code covers other sizes of this piece, not this one: said quietly, so the price going back makes sense.

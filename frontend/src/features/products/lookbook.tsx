@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ProductImage } from "@/components/shared/product-image";
 import { productSlugHere, track } from "@/lib/analytics/track";
 import type { Look, LookPiece } from "@/lib/api/products";
-import { formatPrice } from "@/lib/format/price";
+import { formatPrice, piecePrice } from "@/lib/format/price";
 import { duration, ease } from "@/lib/motion";
 import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,7 @@ function Piece({ piece, marked, onMark, corners, label }: PieceProps & { corners
         </div>
         <p className={cn("text-[0.65rem]", label, "mt-2 text-foreground underline-offset-4", marked && "underline")}>{piece.name}</p>
         <p className="text-sm text-muted-foreground">
-          {formatPrice(piece.price_paise)}
+          {piecePrice(piece.price_paise)}
           {piece.mrp_paise !== null && piece.mrp_paise > piece.price_paise ? <s className="ml-2 text-xs">{formatPrice(piece.mrp_paise)}</s> : null}
         </p>
       </Link>
