@@ -2,10 +2,10 @@
 
 <p align="center"><img src="docs/images/banner.svg" alt="NORAVE, the official store. Western wear. ESTD 2026." width="100%"></p>
 
-<h3 align="center">The shop window of a western wear house.</h3>
+<h3 align="center">The shop window of the House of Western Couture.</h3>
 
 <p align="center">
-  <sub>Hats, belts, boots and wallets, shown exactly as the team publishes them. Nothing on the page is typed into the code.</sub>
+  <sub>Luxurious leather and accessories, shown exactly as the team publishes them. Nothing on the page is typed into the code.</sub>
 </p>
 
 <p align="center">

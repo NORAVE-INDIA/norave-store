@@ -4,6 +4,7 @@ import { InlineScript } from "@/components/shared/inline-script";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { fontVariables } from "@/lib/fonts";
+import { houseShare } from "@/lib/seo/house";
 import { siteDescription, socialMetadata } from "@/lib/seo/meta";
 import { themeScript } from "@/lib/theme/theme";
 
@@ -21,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ...base,
     title: { default: seo.title, template: seo.title_template },
     description,
-    ...socialMetadata({ siteName: result.site.brand.name, title: seo.title, description, url: "/", images: [] }),
+    ...socialMetadata({ siteName: result.site.brand.name, title: seo.title, description, url: "/", images: await houseShare() }),
     // A store closed from Mission Control (opening soon or back shortly) is kept out of search results too.
     robots: preview || result.site.mode.state === "coming_soon" || result.site.mode.state === "maintenance" ? { index: false, follow: false } : undefined,
   };

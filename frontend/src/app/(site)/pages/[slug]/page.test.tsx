@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const loadPage = vi.fn();
 const loadSite = vi.fn();
 vi.mock("@/lib/api/pages-load", () => ({ loadPage: (...a: unknown[]) => loadPage(...a) }));
+vi.mock("@/lib/seo/house", () => ({ houseShare: () => Promise.resolve([{ url: "https://i/belt.webp", alt: "The belt" }]) }));
 vi.mock("@/lib/api/site", () => ({ loadSite: (...a: unknown[]) => loadSite(...a) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://shop.example" } }));
 vi.mock("@/components/sections/section-list", () => ({ SectionList: () => null }));
@@ -40,8 +41,8 @@ describe("content page metadata", () => {
     expect(m.title).toBe("Our story");
     expect(m.description).toBe("Made slowly.");
     expect(m.alternates?.canonical).toBe("/pages/our-story");
-    expect(m.openGraph).toMatchObject({ title: "Our story", url: "/pages/our-story", siteName: "NORAVE" });
-    expect(m.twitter).toMatchObject({ card: "summary", title: "Our story" });
+    expect(m.openGraph).toMatchObject({ title: "Our story", url: "/pages/our-story", siteName: "NORAVE", images: [{ url: "https://i/belt.webp" }] });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", title: "Our story" });
   });
   it("prefers the page's own search settings", async () => {
     loadPage.mockResolvedValue({ state: "ready", page: { ...page, seo: { title: "About", description: "Hello." } } });
