@@ -2,7 +2,7 @@
 
 import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import Link from "next/link";
-import { type ComponentProps, type ComponentType, type ReactNode, type RefObject, useState } from "react";
+import { type ComponentProps, type ComponentType, type ReactNode, useState } from "react";
 
 import { SaveError, SaveHeart } from "@/features/account/save-heart";
 import { useMySizes } from "@/features/account/use-my-sizes";
@@ -81,8 +81,10 @@ export type PurchaseDress = {
   heart: boolean;
   /** The chosen size goes in the page address; off where the block is not the page's own (the new store's quick sheet). */
   address: boolean;
+  /** Buy now beside Add to bag, on a piece ready to ship. */
+  buyNow?: boolean;
   /** The bar that holds the name, the price and the button once the page's own button has scrolled away; none in the quick sheet. */
-  Bar?: ComponentType<{ own: RefObject<HTMLDivElement | null>; name: string; paise: number; choice: string; children: ReactNode }>;
+  Bar?: ComponentType<{ own: HTMLDivElement | null; name: string; paise: number; choice: string; children: ReactNode }>;
 };
 export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, address: true };
 
@@ -210,7 +212,12 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
             soldOut={stock === "sold_out"}
             words={sizeWait}
           >
-            <AddToBag bar={bar} variantId={selected?.id ?? null} soldOut={stock === "sold_out"} />
+            <AddToBag
+              bar={bar}
+              buyNow={dress.buyNow && selected ? { slug: product.slug, size: selected.size, colour: selected.colour ?? "" } : undefined}
+              variantId={selected?.id ?? null}
+              soldOut={stock === "sold_out"}
+            />
           </ReadyAction>
         </div>
       ) : state === "preorder" ? (

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 
 import { settle } from "@/lib/analytics/track";
-import { BAG_MARK, type Bag, bagSchema, EMPTY_BAG, withoutLine, withQuantity } from "@/lib/api/bag";
+import { BAG_MARK, type Bag, type BagLine, bagSchema, EMPTY_BAG, isOut, withoutLine, withQuantity } from "@/lib/api/bag";
 import { useGlow } from "@/lib/season-look";
 import { flyToBag } from "@/v2/season/fly-to-bag";
 
@@ -23,6 +23,18 @@ type BagUi = {
   returnFocusRef: React.RefObject<HTMLElement | null>;
   /** Keeps what has focus now as where the bag's close returns to. */
   rememberFocus: () => void;
+};
+
+/** Which piece a line of the bag is, as a product page knows it. */
+export type BagPiece = Pick<BagLine, "slug" | "size" | "colour">;
+
+type Adding = {
+  variant: string;
+  quantity: number;
+  /** The button tapped, where the season's light starts. */
+  from?: Element | null;
+  /** Buy now: the piece is on its way to checkout, so the bag stays closed and a piece already in it is not added again. */
+  buy?: BagPiece;
 };
 
 const BagUiContext = createContext<BagUi | null>(null);
@@ -159,21 +171,27 @@ export function useBagActions() {
 
   const add = useMutation({
     ...inTurn,
+    // Offline, the tap is answered at once: never a jump to checkout minutes later, when the connection is back.
+    networkMode: "always",
     // The visit is made known first (as a Notify me join does), so even an add in the first seconds lands on it.
-    mutationFn: async ({ variant, quantity }: { variant: string; quantity: number; from?: Element | null }) => {
+    mutationFn: async ({ variant, quantity, buy }: Adding) => {
       await settle();
+      if (buy && hasBag()) {
+        const bag = await send("GET", "/api/bag");
+        if (bag.lines.some((l) => l.slug === buy.slug && l.size === buy.size && l.colour === buy.colour && !isOut(l))) return bag;
+      }
       return send("POST", "/api/bag", { variant, quantity });
     },
     // Add to bag is switched off while it works, which takes the focus away: remember it first, for the drawer's close.
     onMutate: ({ from }) => {
       rememberFocus();
-      // `from` is the button tapped: the season's light leaves it now, and the bag opens as it lands.
+      // The season's light leaves the button now, and the bag opens as it lands.
       return { landed: from && glow && !glow.quiet ? flyToBag(from) : undefined };
     },
-    onSuccess: async (bag, _, { landed }) => {
+    onSuccess: async (bag, { buy }, { landed }) => {
       await landed;
       await done(bag);
-      setOpen(true);
+      if (!buy) setOpen(true);
     },
   });
   const setQuantity = useMutation({

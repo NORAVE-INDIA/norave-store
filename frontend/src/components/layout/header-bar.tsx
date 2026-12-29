@@ -5,11 +5,11 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { useBag } from "@/features/bag/bag-provider";
 import { useHeaderSteps } from "@/features/checkout/header-steps";
-import { headerAway, setHeaderAway } from "@/lib/header-away";
+import { followScroll, headerGone, setHeaderAway } from "@/lib/header-away";
 import { cn } from "@/lib/utils";
 
-/** How far the page must move one way before the header answers, in pixels, so a resting thumb never makes it flicker. */
-const TURN = 12;
+/** How long the page rests before a header left half way goes to the nearer side, in milliseconds. */
+const REST = 180;
 
 /** How far down the page is, without the bounce past its ends on an iPhone, which would read as a change of mind. */
 const place = () => Math.min(Math.max(window.scrollY, 0), Math.max(document.documentElement.scrollHeight - window.innerHeight, 0));
@@ -18,9 +18,9 @@ const place = () => Math.min(Math.max(window.scrollY, 0), Math.max(document.docu
 const inUse = (bar: HTMLElement) => bar.querySelector('[aria-expanded="true"], :focus-visible') !== null;
 
 /**
- * The bar both headers stand in (owner, 28 Dec 2026): it steps up out of the way as the shopper moves down the page and
- * is back the moment they move up, so the pieces get the whole screen and the menu, search and bag are one small scroll
- * away. It stays at the top of a page, while it is in use, and on checkout, whose steps are always in sight.
+ * The bar both headers stand in (owner, 28 Dec 2026): it moves up out of the way as the shopper moves down the page and
+ * comes back as they move up, always at the speed of their own scroll (owner, 29 Dec 2026), so the pieces get the whole
+ * screen and the menu, search and bag are one small scroll away. It stays at the top of a page, while it is in use, and on checkout, whose steps are always in sight.
  */
 export function HeaderBar({ className, children }: { className?: string; children: ReactNode }) {
   const bar = useRef<HTMLElement>(null);
@@ -42,21 +42,31 @@ export function HeaderBar({ className, children }: { className?: string; childre
     setHeaderAway(false);
     const el = bar.current;
     if (!el || held) return;
-    // Where the shopper last turned round. The first move may be the page itself, put where Back or a link to one part of
-    // it opens, so it only says where the shopper starts.
-    let turn: number | null = null;
+    let last = place();
+    // A leap as the first move is the page itself, put where Back or a link to one part of it opens.
+    let opening = true;
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => setHeaderAway(headerGone() > 0.5 && place() >= el.offsetHeight && !inUse(el));
     const onScroll = () => {
       const now = place();
-      const away = headerAway();
-      turn = turn === null ? now : away ? Math.max(turn, now) : Math.min(turn, now);
-      const next = now > el.offsetHeight && (away ? turn - now < TURN : now - turn > TURN && !inUse(el));
-      if (next === away) return;
-      setHeaderAway(next);
-      turn = now;
+      const moved = now - last;
+      const first = opening;
+      last = now;
+      opening = false;
+      if (moved === 0 || (moved > 0 && inUse(el))) return;
+      clearTimeout(rest);
+      const tall = el.offsetHeight;
+      // A leap (a jump down the page, a hard flick) is too much for one frame, so the header takes its own moment.
+      if (Math.abs(moved) >= tall) return first ? undefined : setHeaderAway(moved > 0);
+      // From where it is seen now, as it may be on its way; never further gone than the page has moved.
+      const gone = Math.max(Math.min(moved - el.getBoundingClientRect().top, tall, now), 0) / tall;
+      followScroll(gone);
+      if (gone > 0 && gone < 1) rest = setTimeout(settle, REST);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
+      clearTimeout(rest);
       setHeaderAway(false);
     };
   }, [path, held]);
@@ -78,9 +88,8 @@ export function HeaderBar({ className, children }: { className?: string; childre
       }}
       className={cn(
         "sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80",
-        // Leaving is quicker than arriving. Less movement asked for: it fades where it stands. On paper it is always there.
-        "transition-[translate,opacity] duration-300 ease-snap header-away:duration-200 header-away:ease-move",
-        "motion-safe:not-print:header-away:-translate-y-full motion-reduce:not-print:header-away:opacity-0 motion-reduce:header-away:pointer-events-none",
+        // On paper it is always there.
+        "transition-[translate] duration-(--header-pace) ease-snap motion-reduce:transition-none not-print:-translate-y-[calc(var(--header-gone)*100%)]",
         className,
       )}
     >

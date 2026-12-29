@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BagProvider } from "@/features/bag/bag-provider";
 import { ProductDetail } from "@/features/products/product-detail";
 import type { Product } from "@/lib/api/products";
+import { type BagLine, totals } from "@/lib/api/bag";
 import { FRAME_WORDS } from "@/lib/frame-words";
 import { fixtureCard, fixtureImage, fixtureLook, fixtureProduct } from "@/test/fixtures";
 
@@ -14,7 +15,8 @@ import { V2Gallery } from "./gallery";
 import { QuickPurchase, V2ProductPurchase } from "./purchase";
 
 // The card's button opens its page through the router when the piece cannot load.
-vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {} }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push }) }));
 
 const renderBag = (ui: React.ReactElement) => render(ui, { wrapper: BagProvider });
 
@@ -94,7 +96,7 @@ describe("the slim bar at the top once the page's own button has scrolled away",
 
   it("is one action with the page's button: a piece on its way cannot be added again from either", async () => {
     const report = watchable();
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    vi.stubGlobal("fetch", vi.fn((path: string) => (path === "/api/bag" ? new Promise(() => {}) : Promise.resolve(new Response("{}")))));
     renderBag(<V2ProductPurchase product={fixtureProduct()} />);
     report(false);
     await userEvent.click(within(bar()!).getByRole("button", { name: "Add to bag" }));
@@ -117,6 +119,67 @@ describe("the slim bar at the top once the page's own button has scrolled away",
     renderBag(<QuickPurchase product={fixtureProduct()} />);
     report(false);
     expect(bar()).toBeNull();
+  });
+});
+
+describe("Buy now", () => {
+  const held = (over: Partial<BagLine> = {}): BagLine => ({
+    id: "l1", slug: fixtureProduct().slug, name: "Test Belt", size: "34", other_sizes: true, colour: "", quantity: 1, max: 10, price_paise: 359900,
+    mrp_paise: null, batch: null, price_added_paise: 359900, image: null, note: "", discount_paise: 0, ...over,
+  });
+  const store = (lines: BagLine[], refuse = "") => {
+    const f = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path !== "/api/bag") return new Response("{}", { status: 404 });
+      if (init?.method === "POST" && refuse) return new Response(JSON.stringify({ error: { message: refuse } }), { status: 409 });
+      return new Response(JSON.stringify(totals(init?.method === "POST" ? [...lines, held()] : lines)));
+    });
+    vi.stubGlobal("fetch", f);
+    return () => f.mock.calls.filter(([path, init]) => path === "/api/bag" && init?.method === "POST").length;
+  };
+  const buy = () => userEvent.click(screen.getByRole("button", { name: "Buy now" }));
+  afterEach(() => {
+    push.mockClear();
+    document.cookie = "nv_bh=; max-age=0";
+  });
+
+  it("puts the chosen size in the bag and opens checkout, with the bag left closed", async () => {
+    const added = store([]);
+    renderBag(<V2ProductPurchase product={fixtureProduct()} choice={{ size: "34" }} />);
+    await buy();
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/checkout"));
+    expect(added()).toBe(1);
+  });
+
+  it("never adds a second of a piece the bag already holds, but does add another size or one that had gone", async () => {
+    document.cookie = "nv_bh=1";
+    for (const [line, times] of [[held(), 0], [held({ size: "32" }), 1], [held({ note: "gone" }), 1]] as const) {
+      const added = store([line]);
+      const { unmount } = renderBag(<V2ProductPurchase product={fixtureProduct()} choice={{ size: "34" }} />);
+      await buy();
+      await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+      expect(added()).toBe(times);
+      push.mockClear();
+      unmount();
+    }
+  });
+
+  it("stays on the page and says why when the store refuses", async () => {
+    store([], "This size has just sold out.");
+    renderBag(<V2ProductPurchase product={fixtureProduct()} />);
+    await buy();
+    expect(await screen.findByRole("alert")).toHaveTextContent("This size has just sold out.");
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Buy now" })).toBeEnabled();
+  });
+
+  it("is only for a piece ready to ship, on its own page", () => {
+    const batch = { state: "taking", seats: 10, left: 4 } as unknown as Product["batch"];
+    const pre = renderBag(<V2ProductPurchase product={fixtureProduct({ sell_state: "preorder", batch })} />);
+    expect(screen.queryByRole("button", { name: "Buy now" })).toBeNull();
+    pre.unmount();
+    renderBag(<QuickPurchase product={fixtureProduct()} />);
+    expect(screen.getByRole("button", { name: "Add to bag" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buy now" })).toBeNull();
   });
 });
 
