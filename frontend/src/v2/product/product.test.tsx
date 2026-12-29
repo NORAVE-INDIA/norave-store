@@ -4,13 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BagProvider } from "@/features/bag/bag-provider";
 import { ProductDetail } from "@/features/products/product-detail";
+import type { Product } from "@/lib/api/products";
 import { FRAME_WORDS } from "@/lib/frame-words";
 import { fixtureCard, fixtureImage, fixtureLook, fixtureProduct } from "@/test/fixtures";
 
 import { V2_PRODUCT } from "./dress";
 import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
-import { V2ProductPurchase } from "./purchase";
+import { QuickPurchase, V2ProductPurchase } from "./purchase";
 
 // The card's button opens its page through the router when the piece cannot load.
 vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {} }) }));
@@ -41,17 +42,81 @@ describe("the new store's purchase block", () => {
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
   });
 
-  it("never holds a bar at the foot of the screen over the piece's details, for any way of buying", () => {
+  it("never holds anything at the foot of the screen, for any way of buying", () => {
     const report = watchable();
-    const { container, unmount } = renderBag(<V2ProductPurchase product={fixtureProduct()} />);
+    const { unmount } = renderBag(<V2ProductPurchase product={fixtureProduct()} />);
     report(false);
-    expect(screen.getAllByRole("button", { name: "Add to bag" })).toHaveLength(1);
-    expect(container.querySelector(".fixed")).toBeNull();
+    for (const el of document.querySelectorAll(".fixed")) expect(el.className).not.toMatch(/bottom-/);
     unmount();
-    const notify = renderBag(<V2ProductPurchase product={fixtureProduct({ sell_state: "notify" })} notifySlot={<input aria-label="Mobile number or email" />} />);
+    renderBag(<V2ProductPurchase product={fixtureProduct({ sell_state: "notify" })} notifySlot={<input aria-label="Mobile number or email" />} />);
     report(false);
     expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
-    expect(notify.container.querySelector(".fixed")).toBeNull();
+    expect(document.querySelector(".fixed")).toBeNull();
+  });
+});
+
+describe("the slim bar at the top once the page's own button has scrolled away", () => {
+  const bar = () => screen.queryByRole("region", { name: "Test Belt" });
+
+  it("holds the name, the price of the chosen size and the button, and rests when the page's own is back", async () => {
+    const report = watchable();
+    renderBag(<V2ProductPurchase product={fixtureProduct()} />);
+    report(true);
+    expect(bar()).toBeNull();
+    report(false);
+    expect(bar()).toHaveTextContent("Test Belt₹3,499 · Size 32Add to bag");
+    expect(bar()).not.toHaveAttribute("inert");
+    await userEvent.click(screen.getByRole("radio", { name: "34" }));
+    expect(bar()).toHaveTextContent("₹3,599 · Size 34");
+    report(true);
+    expect(bar()).toHaveAttribute("inert");
+  });
+
+  it("puts the chosen size in the bag, and says a refusal in the bar", async () => {
+    const report = watchable();
+    const f = vi.fn(async (path: string, init?: RequestInit) =>
+      path === "/api/bag" && init?.method === "POST"
+        ? new Response(JSON.stringify({ error: { message: "Only 2 are left in this size." } }), { status: 409 })
+        : new Response("{}", { status: 404 }),
+    );
+    vi.stubGlobal("fetch", f);
+    renderBag(<V2ProductPurchase product={fixtureProduct()} choice={{ size: "34" }} />);
+    report(false);
+    await userEvent.click(within(bar()!).getByRole("button", { name: "Add to bag" }));
+    expect(await within(bar()!).findByText("Only 2 are left in this size.")).toBeInTheDocument();
+    // Said aloud once, by the page's own button.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(f.mock.calls.filter(([path]) => path === "/api/bag").map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ variant: "v2", quantity: 1 }]);
+    // The refusal was for that size only.
+    await userEvent.click(screen.getByRole("radio", { name: "32" }));
+    expect(screen.queryByText("Only 2 are left in this size.")).toBeNull();
+  });
+
+  it("is one action with the page's button: a piece on its way cannot be added again from either", async () => {
+    const report = watchable();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    renderBag(<V2ProductPurchase product={fixtureProduct()} />);
+    report(false);
+    await userEvent.click(within(bar()!).getByRole("button", { name: "Add to bag" }));
+    expect(screen.getAllByRole("button", { name: "Adding" })).toHaveLength(2);
+    for (const b of screen.getAllByRole("button", { name: "Adding" })) expect(b).toBeDisabled();
+  });
+
+  it("holds Reserve yours while a batch takes orders, and nothing for a sold out piece or in the quick sheet", () => {
+    const report = watchable();
+    const batch = { state: "taking", seats: 10, left: 4 } as unknown as Product["batch"];
+    const pre = renderBag(<V2ProductPurchase product={fixtureProduct({ sell_state: "preorder", batch })} />);
+    report(false);
+    expect(within(bar()!).getByRole("button", { name: "Reserve yours" })).toBeEnabled();
+    pre.unmount();
+    const gone = fixtureProduct().variants.map((v) => ({ ...v, stock: "sold_out" as const }));
+    const sold = renderBag(<V2ProductPurchase product={fixtureProduct({ stock: "sold_out", variants: gone })} />);
+    report(false);
+    expect(bar()).toBeNull();
+    sold.unmount();
+    renderBag(<QuickPurchase product={fixtureProduct()} />);
+    report(false);
+    expect(bar()).toBeNull();
   });
 });
 

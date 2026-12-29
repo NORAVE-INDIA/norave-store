@@ -2,7 +2,7 @@
 
 import { AnimatePresence, domAnimation, LazyMotion, m } from "motion/react";
 import Link from "next/link";
-import { type ComponentType, useState } from "react";
+import { type ComponentProps, type ComponentType, type ReactNode, type RefObject, useState } from "react";
 
 import { SaveError, SaveHeart } from "@/features/account/save-heart";
 import { useMySizes } from "@/features/account/use-my-sizes";
@@ -81,8 +81,12 @@ export type PurchaseDress = {
   heart: boolean;
   /** The chosen size goes in the page address; off where the block is not the page's own (the new store's quick sheet). */
   address: boolean;
+  /** The bar that holds the name, the price and the button once the page's own button has scrolled away; none in the quick sheet. */
+  Bar?: ComponentType<{ own: RefObject<HTMLDivElement | null>; name: string; paise: number; choice: string; children: ReactNode }>;
 };
 export const TODAY_PURCHASE: PurchaseDress = { Price: TodayPrice, heart: true, address: true };
+
+type BagBar = ComponentProps<typeof AddToBag>["bar"];
 
 /** The size and colour named in the page address. */
 export type ProductChoice = { size?: string; colour?: string };
@@ -128,6 +132,10 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
   const yourSize = kind ? (my.sizes.mine[kind] ?? "") : "";
   // Sizes the size guide may pick: every size the picker lets the shopper pick.
   const pickableSizes = [...new Set(product.variants.filter((v) => v.size && (state !== "ready" || sizeWait || v.stock !== "sold_out")).map((v) => v.size))];
+
+  const { Bar } = dress;
+  const choiceWords = selected && product.variants.length > 1 ? [selected.size && `Size ${selected.size}`, selected.colour].filter(Boolean).join(", ") : "";
+  const bar: BagBar = Bar && ((own, button) => <Bar own={own} name={product.name} paise={price} choice={choiceWords}>{button}</Bar>);
 
   const pick = (id: string) => {
     setSelectedId(id);
@@ -202,12 +210,12 @@ export function ProductPurchase({ product, choice, sizeGuide = false, preorderGu
             soldOut={stock === "sold_out"}
             words={sizeWait}
           >
-            <AddToBag variantId={selected?.id ?? null} soldOut={stock === "sold_out"} />
+            <AddToBag bar={bar} variantId={selected?.id ?? null} soldOut={stock === "sold_out"} />
           </ReadyAction>
         </div>
       ) : state === "preorder" ? (
         <div className="flex flex-col gap-2">
-          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} />
+          <PreOrder slug={product.slug} initial={product.batch} variantId={selected?.id ?? null} notifySlot={notifySlot} bar={bar} />
           {preorderGuide ? <GuideLink href="/pages/pre-orders">How pre-orders work</GuideLink> : null}
         </div>
       ) : (
@@ -253,6 +261,7 @@ type PreOrderProps = {
   initial: Batch | null;
   variantId: string | null;
   notifySlot: React.ReactNode;
+  bar: BagBar;
 };
 
 /**
@@ -260,7 +269,7 @@ type PreOrderProps = {
  * bag; its number is given when the payment is confirmed). When the batch is full, closed or not open yet, the
  * reason in words and the Notify me join, to hear when the next batch opens.
  */
-function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
+function PreOrder({ slug, initial, variantId, notifySlot, bar }: PreOrderProps) {
   const batch = useLiveBatch(slug, initial);
   const taking = batch?.state === "taking";
   // A batch that fills or closes while the page is open trades Reserve yours for the reason with a fade, not a jump.
@@ -278,7 +287,7 @@ function PreOrder({ slug, initial, variantId, notifySlot }: PreOrderProps) {
             <>
               <BatchBlock batch={batch} />
               <div className="flex flex-col gap-3">
-                <AddToBag variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
+                <AddToBag bar={bar} variantId={variantId} soldOut={false} label="Reserve yours" pending="Reserving" />
                 <PreorderPromise />
               </div>
             </>
