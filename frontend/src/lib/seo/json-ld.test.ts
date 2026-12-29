@@ -120,6 +120,11 @@ describe("productJsonLd", () => {
       sku: "SKU1",
     });
   });
+  it("never calls a piece new when its details tell a condition of its own", () => {
+    const ld = productJsonLd(product({ details: [{ label: " Condition", value: "Assembled" }] }), { brand: "B", siteUrl: SITE });
+    expect(ld.offers).not.toHaveProperty("itemCondition");
+    expect(productJsonLd(product({ details: [{ label: "Condition", value: "New" }] }), { brand: "B", siteUrl: SITE }).offers).toHaveProperty("itemCondition");
+  });
   it("keeps paise in the decimal", () => {
     const ld = productJsonLd(product({ variants: [variant({ price_paise: 149950 })] }), { brand: "B", siteUrl: SITE });
     expect((ld.offers as { price: string }).price).toBe("1499.50");

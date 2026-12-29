@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { contentPage } from "@/features/pages/content-page";
 import { loadPage } from "@/lib/api/pages-load";
 import { loadSite } from "@/lib/api/site";
+import { houseShare } from "@/lib/seo/house";
 import { pageSearch, socialMetadata } from "@/lib/seo/meta";
 
 export async function generateMetadata({ params }: PageProps<"/pages/[slug]">): Promise<Metadata> {
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/pages/[slug]">): 
     title,
     description: description || undefined,
     alternates: { canonical: url },
-    ...socialMetadata({ siteName: site.state === "ready" ? site.site.brand.name : page.title, title, description, url, images: page.story ? [{ url: page.story.image, alt: page.story.alt }] : [], published: page.story?.date }),
+    ...socialMetadata({ siteName: site.state === "ready" ? site.site.brand.name : page.title, title, description, url, images: page.story ? [{ url: page.story.image, alt: page.story.alt }] : await houseShare(), published: page.story?.date }),
   };
 }
 
