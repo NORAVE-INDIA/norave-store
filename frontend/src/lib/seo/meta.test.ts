@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { closedHomeRobots, pageSearch, plainDescription, productSearch, shareImages, siteDescription, socialMetadata } from "./meta";
+import { closedHomeRobots, listDescription, pageSearch, plainDescription, productSearch, shareImages, siteDescription, socialMetadata } from "./meta";
 
 describe("plainDescription", () => {
   it("turns Markdown into plain words", () => {
@@ -100,6 +100,13 @@ describe("siteDescription", () => {
     expect(out.startsWith("NORAVE. word word")).toBe(true);
     expect(out.length).toBeLessThanOrEqual(155);
     expect(out.endsWith("…")).toBe(true);
+  });
+});
+
+describe("listDescription", () => {
+  it("names the collections, or only the lead when there are none", () => {
+    expect(listDescription("Every piece from NORAVÉ", [{ name: "Belts" }, { name: "Bags and wallets" }])).toBe("Every piece from NORAVÉ: Belts, Bags and wallets.");
+    expect(listDescription("Every piece from NORAVÉ", [])).toBe("Every piece from NORAVÉ.");
   });
 });
 

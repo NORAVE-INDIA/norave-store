@@ -9,6 +9,7 @@ import { QuestionList } from "@/features/products/product-questions";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, questionsJsonLd } from "@/lib/seo/json-ld";
+import { houseShare } from "@/lib/seo/house";
 import { socialMetadata } from "@/lib/seo/meta";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const brand = result.state === "ready" ? result.site.brand.name : "";
   const title = "Contact";
   const description = brand ? `Write to ${brand} customer care, or read the answers to common questions about delivery, sizes and returns.` : "Write to customer care, or read the answers to common questions about delivery, sizes and returns.";
-  return { title, description, alternates: { canonical: "/contact" }, ...socialMetadata({ siteName: brand || title, title, description, url: "/contact", images: [] }) };
+  return { title, description, alternates: { canonical: "/contact" }, ...socialMetadata({ siteName: brand || title, title, description, url: "/contact", images: await houseShare() }) };
 }
 
 /** A phone number as a link the phone can dial: digits and a leading plus only. */
