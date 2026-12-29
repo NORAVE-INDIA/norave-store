@@ -70,7 +70,7 @@ describe("ProductGallery loading", () => {
     const scrollTo = vi.spyOn(Element.prototype, "scrollTo");
     render(<ProductGallery strip start={6} name="Belt" images={Array.from({ length: 7 }, () => fixtureImage())} />);
     // 316 along, less the room left of a 44 wide photo in the middle of 320.
-    expect(scrollTo).toHaveBeenCalledWith({ left: 178, behavior: "auto" });
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 178, behavior: "auto" }));
     for (const spy of [width, left, room, scrollTo]) spy.mockRestore();
   });
 

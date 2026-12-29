@@ -15,16 +15,20 @@ import { useLarge } from "@/lib/use-wide";
 const MAIN = `(min-width: 1024px) 50vw, ${FULL_WIDTH}`;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Slides the row of small photos, never the page, until this one stands in the middle. */
+/** Slides the row or column of small photos, never the page, until this one stands in the middle. */
 function centre(row: HTMLElement | null, i: number, glide: boolean) {
   const thumb = row?.children[i];
-  if (row && thumb instanceof HTMLElement) row.scrollTo({ left: thumb.offsetLeft - (row.clientWidth - thumb.offsetWidth) / 2, behavior: glide && !calm() ? "smooth" : "auto" });
+  if (row && thumb instanceof HTMLElement) row.scrollTo({ left: thumb.offsetLeft - (row.clientWidth - thumb.offsetWidth) / 2, top: thumb.offsetTop - (row.clientHeight - thumb.offsetHeight) / 2, behavior: glide && !calm() ? "smooth" : "auto" });
 }
 
 type Props = {
   images: Img[];
   name: string;
-  /** The new store's look: a class for every photo's frame, full width swipes with small photos under them, and buttons over the photo. */
+  /**
+   * The new store's look: a class for every photo's frame, full width swipes, and buttons over the photo. With the strip
+   * the small photos stand under the swipes on a phone and beside the photo on a computer, where all of it stays in view
+   * while the details scroll past; the page's layout sets --stage, the widest photo that still fits the window.
+   */
   photo?: string;
   slide?: string;
   strip?: boolean;
@@ -72,7 +76,7 @@ function Thumb({ image, label, current, onPick, sizes, className, waits }: Thumb
   );
 }
 
-/** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
+/** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below or beside it. */
 export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", strip = false, overlay = null, morph, start = 0, ready, behind }: Props) {
   const [active, setActive] = useState(start);
   // One photo only carries the name, the one it opened on: that swipe on a phone, that stage on a computer.
@@ -98,6 +102,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
   const shown = useRef(start);
   const swipes = useRef<HTMLUListElement>(null);
   const small = useRef<HTMLUListElement>(null);
+  const column = useRef<HTMLUListElement>(null);
   // Opened on a later photo, or turned to this layout: the swipes stand on the photo in view, before the paint.
   const now = useRef(start);
   const turned = useRef(false);
@@ -107,10 +112,12 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
     // On the first photo there is nothing to do, and a swipe made before the page woke is left alone.
     if ((now.current > 0 || turned.current) && swipes.current && first instanceof HTMLElement) swipes.current.scrollLeft = now.current * (first.offsetWidth + 8);
     centre(small.current, now.current, false);
+    centre(column.current, now.current, false);
   }, [large]);
   useEffect(() => {
     now.current = swiped;
     centre(small.current, swiped, true);
+    centre(column.current, swiped, true);
   }, [swiped]);
   // The photos to swipe to wait for the first one, so on a slow line it has the line to itself. A touch brings them at once.
   const [rest, setRest] = useState(false);
@@ -160,7 +167,8 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
 
   return (
     // Never as wide as the row of small photos: the row scrolls, not the page.
-    <div className="min-w-0">
+    // On a computer the photo is held under the header, or under the slim bar that takes its place, with room to float.
+    <div className={cn("min-w-0", strip && "under-header lg:sticky lg:top-[calc(max(var(--header-shown),3.85rem)+1.5rem)] lg:self-start")}>
       <div className={cn("relative lg:hidden", behind && "isolate")}>
         {behind?.(withAlt[Math.min(swiped, withAlt.length - 1)])}
         <ul
@@ -219,28 +227,33 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           </ul>
         ) : null}
       </div>
-      <div className={cn("relative hidden lg:block", behind && "isolate")}>
-        {behind?.(current)}
-        {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} />, active === start && large === true)}
-        {over}
+      <div className={cn("hidden", strip && withAlt.length > 1 ? "lg:grid lg:grid-cols-[4rem_minmax(0,var(--stage))] lg:gap-3" : "lg:block")}>
+        <div className={cn("relative", behind && "isolate", strip && "max-w-(--stage)", strip && withAlt.length > 1 && "col-start-2 row-start-1")}>
+          {behind?.(current)}
+          {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} />, active === start && large === true)}
+          {over}
+        </div>
         {withAlt.length > 1 ? (
-          <ul className="mt-3 flex list-none flex-wrap gap-3">
-            {withAlt.map((img, i) => (
-              <li key={i}>
-                <Thumb
-                  image={img}
-                  label={`Show photo ${i + 1} of ${withAlt.length}`}
-                  current={i === active}
-                  onPick={() => {
-                    setActive(i);
-                    saw(i);
-                  }}
-                  sizes="96px"
-                  className="size-24"
-                />
-              </li>
-            ))}
-          </ul>
+          // Beside the photo the column is only as tall as the photo, and scrolls past that.
+          <div className={strip ? "relative col-start-1 row-start-1" : undefined}>
+            <ul ref={column} className={cn("flex list-none", strip ? "absolute -inset-x-1 top-0 max-h-[90%] flex-col gap-2 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-3 flex-wrap gap-3")}>
+              {withAlt.map((img, i) => (
+                <li key={i} className={strip ? "shrink-0" : undefined}>
+                  <Thumb
+                    image={img}
+                    label={`Show photo ${i + 1} of ${withAlt.length}`}
+                    current={i === active}
+                    onPick={() => {
+                      setActive(i);
+                      saw(i);
+                    }}
+                    sizes={strip ? "64px" : "96px"}
+                    className={strip ? "size-16" : "size-24"}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </div>
     </div>
