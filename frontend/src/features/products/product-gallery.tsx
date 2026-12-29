@@ -1,10 +1,9 @@
 "use client";
 
-import { type ReactNode, useLayoutEffect, useRef, useState, ViewTransition } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 import { preload } from "react-dom";
 
 import { productSlugHere, track } from "@/lib/analytics/track";
-import { useScrub } from "@/lib/use-scrub";
 
 import { FloatingStage } from "@/components/shared/floating-stage";
 import { ProductImage } from "@/components/shared/product-image";
@@ -14,15 +13,21 @@ import { cn } from "@/lib/utils";
 import { useLarge } from "@/lib/use-wide";
 
 const MAIN = `(min-width: 1024px) 50vw, ${FULL_WIDTH}`;
-const THUMB = "96px";
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Slides the row of small photos, never the page, until this one stands in the middle. */
+function centre(row: HTMLElement | null, i: number, glide: boolean) {
+  const thumb = row?.children[i];
+  if (row && thumb instanceof HTMLElement) row.scrollTo({ left: thumb.offsetLeft - (row.clientWidth - thumb.offsetWidth) / 2, behavior: glide && !calm() ? "smooth" : "auto" });
+}
 
 type Props = {
   images: Img[];
   name: string;
-  /** The new store's look: a class for every photo's frame, full width swipes with dots, and buttons over the photo. */
+  /** The new store's look: a class for every photo's frame, full width swipes with small photos under them, and buttons over the photo. */
   photo?: string;
   slide?: string;
-  dots?: boolean;
+  strip?: boolean;
   overlay?: React.ReactNode;
   /** The new store's photo move: the name the first photo shares with the card it grew from. */
   morph?: string;
@@ -34,8 +39,41 @@ type Props = {
   behind?: (image: Img) => ReactNode;
 };
 
+type ThumbProps = { image: Img; label: string; current: boolean; onPick: () => void; sizes: string; /** Its size on the page. */ className: string; /** Set on a phone: true holds only its place, false brings the photo, which fades in. */ waits?: boolean };
+
+/** A small photo that brings its large one into view. */
+function Thumb({ image, label, current, onPick, sizes, className, waits }: ThumbProps) {
+  const [here, setHere] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-current={current}
+      onClick={onPick}
+      className={cn(
+        "group/thumb block touch-manipulation overflow-hidden border bg-card transition-[border-color] duration-(--duration-base) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none v2:rounded-inner",
+        className,
+        current ? "border-foreground" : "border-transparent",
+      )}
+    >
+      {/* The photo fades over a solid card, so the page's moving colours never tint the piece. */}
+      <ProductImage
+        image={{ ...image, alt: "" }}
+        sizes={sizes}
+        onReady={waits === undefined ? undefined : () => setHere(true)}
+        className={cn(
+          "size-full object-cover transition-opacity duration-(--duration-base) motion-reduce:transition-none",
+          !current && "opacity-70 group-hover/thumb:opacity-100",
+          waits && "hidden",
+          waits !== undefined && !here && "opacity-0",
+        )}
+      />
+    </button>
+  );
+}
+
 /** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below. */
-export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", dots = false, overlay = null, morph, start = 0, ready, behind }: Props) {
+export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", strip = false, overlay = null, morph, start = 0, ready, behind }: Props) {
   const [active, setActive] = useState(start);
   // One photo only carries the name, the one it opened on: that swipe on a phone, that stage on a computer.
   // None until the page wakes, so the name is never moved from one photo to the other.
@@ -48,34 +86,49 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
     ) : (
       node
     );
-  // The photo in view on a phone, for the dots: set once per move, not per scroll frame.
+  // The photo in view on a phone, for the small photos: set once per move, not per scroll frame.
   const [swiped, setSwiped] = useState(start);
+  // A tablet turned between the two layouts keeps its photo: the stage takes the one swiped to, the swipes the one picked.
+  const [was, setWas] = useState(large);
+  if (was !== large) {
+    setWas(large);
+    if (large) setActive(swiped);
+  }
   // Each photo the shopper moves to counts once per move: by swiping on phones, by thumbnail on desktop.
   const shown = useRef(start);
   const swipes = useRef<HTMLUListElement>(null);
-  // Opened on a later photo: the swipes start there too, before the first paint.
+  const small = useRef<HTMLUListElement>(null);
+  // Opened on a later photo, or turned to this layout: the swipes stand on the photo in view, before the paint.
+  const now = useRef(start);
+  const turned = useRef(false);
   useLayoutEffect(() => {
+    if (large) turned.current = true;
     const first = swipes.current?.firstElementChild;
-    if (start > 0 && swipes.current && first instanceof HTMLElement) swipes.current.scrollLeft = start * (first.offsetWidth + 8);
-  }, [start]);
+    // On the first photo there is nothing to do, and a swipe made before the page woke is left alone.
+    if ((now.current > 0 || turned.current) && swipes.current && first instanceof HTMLElement) swipes.current.scrollLeft = now.current * (first.offsetWidth + 8);
+    centre(small.current, now.current, false);
+  }, [large]);
+  useEffect(() => {
+    now.current = swiped;
+    centre(small.current, swiped, true);
+  }, [swiped]);
   // The photos to swipe to wait for the first one, so on a slow line it has the line to itself. A touch brings them at once.
   const [rest, setRest] = useState(false);
   const frame = useRef(0);
   const aim = useRef(-1);
-  // A finger slid along the dots (as along the rails' dots on the home page) takes the photos with it.
-  const scrub = useScrub<HTMLDivElement>((i) => {
+  const pick = (i: number) => {
     const list = swipes.current;
     const first = list?.firstElementChild;
-    if (!list || !(first instanceof HTMLElement)) return;
+    if (i === swiped || !list || !(first instanceof HTMLElement)) return;
     aim.current = i;
+    setRest(true);
     setSwiped(i);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    list.scrollTo({ left: i * (first.offsetWidth + 8), behavior: still ? "auto" : "smooth" });
-  });
+    list.scrollTo({ left: i * (first.offsetWidth + 8), behavior: calm() ? "auto" : "smooth" });
+  };
   const saw = (i: number) => {
+    setSwiped(i);
     if (i === shown.current) return;
     shown.current = i;
-    setSwiped(i);
     track("photo_swipe", { slug: productSlugHere(), index: i });
   };
   const onSwipe = (e: React.UIEvent<HTMLUListElement>) => {
@@ -87,7 +140,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
       const first = list.firstElementChild;
       const step = first instanceof HTMLElement ? first.offsetWidth + 8 : list.clientWidth;
       const at = Math.round(list.scrollLeft / Math.max(1, step));
-      // While the photos glide to a scrubbed dot, the dots stay on that dot instead of stepping back through the ones passed.
+      // While the photos glide to the one picked, it stays lit instead of the ones passed on the way.
       if (aim.current >= 0) {
         if (at !== aim.current) return;
         aim.current = -1;
@@ -101,12 +154,13 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
   if (withAlt.length === 0) return <div className={cn("relative aspect-[4/5] w-full", photo)}>{over}</div>;
   const current = withAlt[Math.min(active, withAlt.length - 1)];
   // Opened from a link, nothing of the photo is here yet: its small copy shows first, well before the sharp one on a slow line.
-  const small = withAlt[start]?.sources[0].src;
-  if (!ready && small) preload(small, { as: "image", fetchPriority: "high" });
-  const under = ready ?? small;
+  const copy = withAlt[start]?.sources[0].src;
+  if (!ready && copy) preload(copy, { as: "image", fetchPriority: "high" });
+  const under = ready ?? copy;
 
   return (
-    <div>
+    // Never as wide as the row of small photos: the row scrolls, not the page.
+    <div className="min-w-0">
       <div className={cn("relative lg:hidden", behind && "isolate")}>
         {behind?.(withAlt[Math.min(swiped, withAlt.length - 1)])}
         <ul
@@ -115,12 +169,12 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           // Nothing in the row takes focus, so a keyboard scrolls it from the row itself.
           tabIndex={withAlt.length > 1 ? 0 : undefined}
           onScroll={onSwipe}
-          // A finger on the photos takes over from a glide the dots started.
+          // A finger on the photos takes over from a glide a small photo started.
           onPointerDown={() => {
             aim.current = -1;
             setRest(true);
           }}
-          // Wherever the glide stops (the last photo may not reach its spot), the dots follow the photos again.
+          // Wherever the glide stops (the last photo may not reach its spot), the small photos follow the photos again.
           onScrollEnd={(e) => {
             if (aim.current < 0) return;
             aim.current = -1;
@@ -130,8 +184,8 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           onErrorCapture={() => setRest(true)}
           className={cn(
             "-mx-(--gutter) flex snap-x snap-mandatory list-none gap-2 overflow-x-auto px-(--gutter)",
-            // With dots to show the place, the scroll bar is only a line under the photo.
-            dots && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            // With the small photos to show the place, the scroll bar is only a line under the photo.
+            strip && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           )}
         >
           {withAlt.map((img, i) => (
@@ -142,7 +196,8 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
                     image={img}
                     sizes={MAIN}
                     eager={i === start}
-                    ready={i === start ? under : undefined}
+                    // The file of its small photo below is here first, so a swipe never lands on an empty frame.
+                    ready={i === start ? under : strip ? img.sources[0].src : undefined}
                     onReady={i === start ? () => setRest(true) : undefined}
                     // A lazy photo that takes no room is not loaded. Without scripts nothing would ever show it, so there it stays.
                     className={cn("size-full object-cover", i !== start && !rest && "hidden noscript:block")}
@@ -154,16 +209,14 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           ))}
         </ul>
         {over}
-        {/* Which photo is in view: shown, not read aloud, as each photo already says its number. */}
-        {dots && withAlt.length > 1 ? (
-          <div {...scrub} aria-hidden className="mt-1 flex cursor-grab touch-pan-y justify-center select-none active:cursor-grabbing">
-            {withAlt.map((_, i) => (
-              // A finger wide slot around each dot, so the row is easy to catch and slide along.
-              <span key={i} className="flex h-11 w-7 items-center justify-center">
-                <span className={cn("h-1.5 rounded-full transition-[width,background-color] duration-(--duration-base) motion-reduce:transition-none", i === swiped ? "w-5 bg-foreground" : "w-1.5 bg-border-strong")} />
-              </span>
+        {strip && withAlt.length > 1 ? (
+          <ul ref={small} className="relative -mx-(--gutter) mt-1 -mb-2 flex noscript:hidden list-none gap-1.5 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {withAlt.map((img, i) => (
+              <li key={i} className="shrink-0">
+                <Thumb image={img} label={`Show photo ${i + 1} of ${withAlt.length}`} current={i === swiped} onPick={() => pick(i)} sizes="44px" className="size-11" waits={!rest} />
+              </li>
             ))}
-          </div>
+          </ul>
         ) : null}
       </div>
       <div className={cn("relative hidden lg:block", behind && "isolate")}>
@@ -174,21 +227,17 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           <ul className="mt-3 flex list-none flex-wrap gap-3">
             {withAlt.map((img, i) => (
               <li key={i}>
-                <button
-                  type="button"
-                  aria-label={`Show photo ${i + 1} of ${withAlt.length}`}
-                  aria-current={i === active}
-                  onClick={() => {
+                <Thumb
+                  image={img}
+                  label={`Show photo ${i + 1} of ${withAlt.length}`}
+                  current={i === active}
+                  onPick={() => {
                     setActive(i);
                     saw(i);
                   }}
-                  className={cn(
-                    "block size-24 overflow-hidden border bg-surface transition-opacity duration-(--duration-base) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none v2:rounded-inner",
-                    i === active ? "border-foreground" : "border-transparent opacity-70 hover:opacity-100",
-                  )}
-                >
-                  <ProductImage image={{ ...img, alt: "" }} sizes={THUMB} className="size-full object-cover" />
-                </button>
+                  sizes="96px"
+                  className="size-24"
+                />
               </li>
             ))}
           </ul>

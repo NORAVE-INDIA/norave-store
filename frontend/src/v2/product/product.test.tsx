@@ -212,17 +212,20 @@ describe("the promises under the purchase", () => {
 });
 
 describe("the new store's photos", () => {
-  it("puts the heart and Share on the photo and a dot for each photo", () => {
-    const { container } = renderBag(<V2Gallery slug="test-belt" name="Test Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
+  it("puts the heart and Share on the photo and a small photo for each photo, none for a lone one", () => {
+    const { unmount } = renderBag(<V2Gallery slug="test-belt" name="Test Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
     expect(screen.getAllByRole("button", { name: "Share Test Belt" }).length).toBeGreaterThan(0);
-    // One dot row on a phone, a dot per photo, each in a slot a finger can slide along.
-    expect(container.querySelectorAll(".touch-pan-y[aria-hidden] > span > span.rounded-full")).toHaveLength(2);
+    // One row on a phone, one on a computer; only one of them is ever on show.
+    expect(screen.getAllByRole("button", { name: /^Show photo/ })).toHaveLength(4);
+    unmount();
+    renderBag(<V2Gallery slug="test-belt" name="Test Belt" images={[fixtureImage()]} />);
+    expect(screen.queryByRole("button", { name: /^Show photo/ })).toBeNull();
   });
 
   it("opens on the photo the page address names", () => {
     renderBag(<V2Gallery slug="test-belt" name="Test Belt" start={1} images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
-    expect(screen.getByRole("button", { name: "Show photo 2 of 2" })).toHaveAttribute("aria-current", "true");
-    expect(screen.getByRole("button", { name: "Show photo 1 of 2" })).toHaveAttribute("aria-current", "false");
+    for (const small of screen.getAllByRole("button", { name: "Show photo 2 of 2" })) expect(small).toHaveAttribute("aria-current", "true");
+    for (const small of screen.getAllByRole("button", { name: "Show photo 1 of 2" })) expect(small).toHaveAttribute("aria-current", "false");
   });
 
   it("starts the phone's swipes on that photo too", () => {
@@ -236,37 +239,38 @@ describe("the new store's photos", () => {
     scroll.mockRestore();
   });
 
-  it("follows a finger slid along the dots, and holds the dot while the photos glide there", async () => {
+  it("glides to the small photo tapped, keeps it lit on the way, and follows a finger on the photos again", async () => {
     const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300);
-    const { container } = renderBag(<V2Gallery slug="test-belt" name="Test Belt" images={[fixtureImage(), fixtureImage(), fixtureImage()]} />);
-    const row = container.querySelector<HTMLElement>(".touch-pan-y[aria-hidden]")!;
+    renderBag(<V2Gallery slug="test-belt" name="Test Belt" images={[fixtureImage(), fixtureImage(), fixtureImage()]} />);
     const list = screen.getAllByRole("list", { name: "Test Belt photos" })[0];
-    // jsdom lays nothing out: each dot's slot is 28 wide from 0, and the photos' scroll is held by hand.
-    [...row.children].forEach((d, i) => ((d as HTMLElement).getBoundingClientRect = () => ({ left: i * 28, width: 28 }) as DOMRect));
-    let held = false;
-    Object.assign(row, { setPointerCapture: () => (held = true), releasePointerCapture: () => (held = false), hasPointerCapture: () => held });
+    // The phone's row comes first in the page. jsdom lays nothing out, so the photos' scroll is held by hand.
+    const small = (n: number) => screen.getAllByRole("button", { name: `Show photo ${n} of 3` })[0];
+    const lit = () => [1, 2, 3].filter((n) => small(n).getAttribute("aria-current") === "true");
     const scrollTo = vi.fn();
     list.scrollTo = scrollTo as unknown as typeof list.scrollTo;
     const at = (left: number) => Object.defineProperty(list, "scrollLeft", { value: left, configurable: true });
-    const lit = () => [...row.querySelectorAll("span.rounded-full")].findIndex((d) => d.className.includes("w-5"));
     const frame = () => act(() => new Promise((r) => setTimeout(r, 40)));
 
-    fireEvent.pointerDown(row, { pointerId: 1, button: 0, clientX: 10 });
-    fireEvent.pointerMove(row, { pointerId: 1, clientX: 70 });
-    fireEvent.pointerUp(row, { pointerId: 1 });
+    fireEvent.click(small(3));
     // The last photo: two along, 300 wide with 8 between.
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ left: 616 }));
-    expect(lit()).toBe(2);
-    // Halfway through the glide the photos pass the middle one; the dot stays where the finger left it.
+    expect(lit()).toEqual([3]);
+    // Halfway through the glide the photos pass the middle one; the one tapped stays lit.
     at(308);
     fireEvent.scroll(list);
     await frame();
-    expect(lit()).toBe(2);
-    // A finger on the photos takes over: the dot follows the photos again.
+    expect(lit()).toEqual([3]);
+    // A finger on the photos takes over: the small photos follow them again.
     fireEvent.pointerDown(list);
     fireEvent.scroll(list);
     await frame();
-    expect(lit()).toBe(1);
+    expect(lit()).toEqual([2]);
+    // Tapped away and pulled straight back before it arrived: the photo in view is lit, not the one tapped.
+    fireEvent.click(small(3));
+    fireEvent.pointerDown(list);
+    fireEvent.scroll(list);
+    await frame();
+    expect(lit()).toEqual([2]);
     width.mockRestore();
   });
 
