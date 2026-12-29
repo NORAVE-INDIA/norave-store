@@ -16,7 +16,7 @@ import { useState } from "react";
 const ICONS: Record<string, LucideIcon> = {
   // Bag and paying
   "add to bag": ShoppingBag, adding: ShoppingBag, "buy again": Repeat, "view bag": ShoppingBag, "back to your bag": ArrowLeft,
-  checkout: Lock, pay: CreditCard, paying: CreditCard, "opening payment": CreditCard, "fail the payment": CircleX,
+  checkout: Lock, "buy now": CreditCard, pay: CreditCard, paying: CreditCard, "opening payment": CreditCard, "fail the payment": CircleX,
   "have a code": Ticket, apply: Check, applying: Check, use: Ticket,
   // Going on and going back
   continue: ArrowRight, checking: ArrowRight, "skip for now": ArrowRight, skip: ArrowRight, back: ArrowLeft, "back to": ArrowLeft, done: Check, "home page": House,

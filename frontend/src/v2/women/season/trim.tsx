@@ -118,7 +118,7 @@ function Sewn({ cut }: { cut: Record<"computer" | "phone", Cut> }) {
 export function PlateBow() {
   return (
     <InSeason place="home">
-      <Bow ribbon="blush" className="-top-1.5 -right-5 w-10 md:-right-6 md:w-12" />
+      <Bow ribbon="blush" className="-top-1.5 -right-4 w-10 md:-right-6 md:w-12" />
     </InSeason>
   );
 }
