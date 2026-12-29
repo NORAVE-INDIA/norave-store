@@ -17,11 +17,11 @@ function V2Price({ paise, mrp }: { paise: number; mrp: number | null }) {
   );
 }
 
-const V2_PURCHASE: PurchaseDress = { Price: V2Price, heart: false, address: true, Bar: BuyBar };
+const V2_PURCHASE: PurchaseDress = { Price: V2Price, heart: false, address: true, buyNow: true, Bar: BuyBar };
 // In the card's quick sheet (19f4): the collection page's address is left alone.
 const QUICK_PURCHASE: PurchaseDress = { Price: V2Price, heart: false, address: false };
 
-/** The purchase block in the new store (Phase 19f1): the kit price, the heart on the photo, the slim bar at the top once its button is passed. */
+/** The purchase block in the new store (Phase 19f1): the kit price, the heart on the photo, Buy now beside Add to bag, the slim bar at the top once they are passed. */
 export function V2ProductPurchase(props: ComponentProps<typeof ProductPurchase>) {
   return <ProductPurchase {...props} dress={V2_PURCHASE} />;
 }

@@ -1,11 +1,13 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { fixtureProduct } from "@/test/fixtures";
 
 import { ProductDetail } from "./product-detail";
 
 import { BagProvider } from "@/features/bag/bag-provider";
+
+vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {} }) }));
 
 /** Renders inside the bag, as the page frame does. */
 const renderBag = (ui: React.ReactElement) => render(ui, { wrapper: BagProvider });
