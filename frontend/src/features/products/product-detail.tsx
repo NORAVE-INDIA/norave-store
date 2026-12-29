@@ -34,6 +34,8 @@ export type ProductDress = {
   Promise?: ComponentType<{ words: FrameWords; sizes: boolean }>;
   /** Under the purchase: when the piece arrives and the shopper's pin code; when set, the page loads the days. */
   Delivery?: ComponentType<{ product: Product; arrival: Arrival | null }>;
+  /** Above the description: the first details, large. */
+  Facts?: ComponentType<{ details: Product["details"] }>;
   /** Below the description: the details and the questions (the new store makes them tabs with delivery and returns). */
   Extras: ComponentType<{ product: Product; pages: PageSummary[]; words?: FrameWords }>;
   /** The runway of the looks the piece is worn in. */
@@ -149,6 +151,7 @@ function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, not
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}
         {dress.Promise && frame ? <dress.Promise words={frame} sizes={new Set(product.variants.map((v) => v.size).filter(Boolean)).size > 1} /> : null}
+        {dress.Facts ? <dress.Facts details={product.details} /> : null}
         {product.description.trim() ? (
           <section aria-labelledby="description-heading">
             <h2 id="description-heading" className="sr-only">Description</h2>

@@ -12,6 +12,7 @@ import { fixtureCard, fixtureImage, fixtureLook, fixtureProduct } from "@/test/f
 import { V2_PRODUCT } from "./dress";
 import { V2Extras } from "./extras";
 import { V2Gallery } from "./gallery";
+import { KeyFacts } from "./key-facts";
 import { QuickPurchase, V2ProductPurchase } from "./purchase";
 
 // The card's button opens its page through the router when the piece cannot load.
@@ -279,12 +280,39 @@ describe("the new store's photos", () => {
   });
 });
 
+const facts = (n: number) => ["Leather", "Width", "Buckle", "Fit", "Care"].slice(0, n).map((label) => ({ label, value: `${label} words` }));
+
+describe("the key facts", () => {
+  it("are the first four details, in Mission Control's order; the Details tab holds only the rest", () => {
+    const product = fixtureProduct({ details: facts(5), questions: [] });
+    render(<KeyFacts details={product.details} />);
+    expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["Leather", "Width", "Buckle", "Fit"]);
+    render(<V2Extras product={product} pages={[]} />);
+    expect(screen.getAllByText("Care words")).toHaveLength(1);
+    expect(screen.getAllByText("Leather words")).toHaveLength(1);
+  });
+
+  it("leave a long one, like a care note, to the Details tab", () => {
+    const care = { label: "Care", value: "Wipe with a dry cloth, keep away from water and store it rolled, never folded." };
+    const product = fixtureProduct({ details: [care, ...facts(2)], questions: [] });
+    render(<KeyFacts details={product.details} />);
+    expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["Leather", "Width"]);
+    render(<V2Extras product={product} pages={[]} />);
+    expect(screen.getAllByText(care.value)).toHaveLength(1);
+  });
+
+  it("leave nothing behind on a piece with no details", () => {
+    const { container } = render(<KeyFacts details={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
 describe("the new store's tabs under the purchase", () => {
   const page = (slug: string, title: string) => ({ id: slug, slug, title, seo: { title: "", description: "" }, story: null, changed: "" });
   const pages = [page("refunds", "Refund and cancellation"), page("shipping", "Shipping and delivery"), page("about", "About")];
 
   it("shows Details, Delivery and returns and Questions, every panel kept in the page for search engines", async () => {
-    const product = fixtureProduct({ details: [{ label: "Material", value: "Full grain leather" }], questions: [{ question: "Does it stretch?", answer: "A little." }] });
+    const product = fixtureProduct({ details: facts(5), questions: [{ question: "Does it stretch?", answer: "A little." }] });
     render(<V2Extras product={product} pages={pages} />);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Details", "Delivery and returns", "Questions"]);
     expect(screen.getByText("Does it stretch?")).toBeInTheDocument();
@@ -298,7 +326,7 @@ describe("the new store's tabs under the purchase", () => {
   });
 
   it("leaves out a tab with nothing to say, and shows a lone one as a plain section", () => {
-    render(<V2Extras product={fixtureProduct({ details: [{ label: "Material", value: "Full grain leather" }], questions: [] })} pages={[]} />);
+    render(<V2Extras product={fixtureProduct({ details: facts(5), questions: [] })} pages={[]} />);
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByRole("heading", { name: "Details" })).toBeInTheDocument();
   });
