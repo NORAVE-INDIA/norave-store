@@ -32,6 +32,11 @@ describe("Merchant Center feed", () => {
     expect(feedItems(fixtureProduct({ sell_state: "notify", variants: [fixtureVariant()] }), opts)[0]).toContain("<g:availability>out_of_stock</g:availability>");
   });
 
+  it("leaves out a piece that tells its own condition, as every item here is called new", () => {
+    const xml = feedXml([fixtureProduct({ variants: [fixtureVariant()], details: [{ label: "Condition", value: "Assembled" }] })], opts);
+    expect(xml).not.toContain("<item>");
+  });
+
   it("escapes text so a product name can never break the file", () => {
     const xml = feedXml([fixtureProduct({ name: "Belt & <Buckle>", variants: [fixtureVariant()] })], opts);
     expect(xml).toContain("<g:title>Belt &amp; &lt;Buckle&gt;</g:title>");

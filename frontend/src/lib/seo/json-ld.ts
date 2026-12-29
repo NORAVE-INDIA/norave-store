@@ -124,6 +124,12 @@ type ProductOpts = {
 };
 
 /**
+ * Whether the piece tells a condition other than new in its details (an assembled phone). Search is then never told it is new.
+ * shortcut: the condition is left out, not translated; send refurbished or used when such a piece goes on sale.
+ */
+export const saysCondition = (p: Pick<Product, "details">): boolean => p.details.some((d) => d.label.trim().toLowerCase() === "condition" && !/^(brand )?new$/i.test(d.value.trim()));
+
+/**
  * Product data for search engines. One size (or none): a Product with its Offer. Several sizes: a ProductGroup that
  * varies by size (and colour when there are colours), with each size as its own Product, SKU, address and Offer, the
  * way Google reads clothing and footwear sizes. The details from Mission Control go in as properties either way.
@@ -143,7 +149,7 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
     availability: availability(o.stock, product.sell_state, taking),
     // A reserved piece is dispatched by this day.
     ...(taking && product.batch ? { availabilityStarts: product.batch.dispatch_by } : {}),
-    itemCondition: "https://schema.org/NewCondition",
+    ...(saysCondition(product) ? {} : { itemCondition: "https://schema.org/NewCondition" }),
     ...(o.sku ? { sku: o.sku } : {}),
     // A dated sale's last day (store issue #2), so search shows the price only as long as it holds.
     ...(o.ends && validUntil(o.ends) ? { priceValidUntil: validUntil(o.ends) } : {}),

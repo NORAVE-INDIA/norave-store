@@ -16,7 +16,7 @@ The official NORAVE store: the only place NORAVE sells (store first, decided 202
 
 ## Positioning
 
-A western wear house (cowboy hats, leather belts, cowboy and Chelsea boots, leather wallets) that presents itself as truly premium, above the usual Instagram brands (owner, 2026-11-15). Prices themselves are set in Mission Control. Pieces are made in small numbered batches only once enough people have reserved them, so each piece has a batch and a number.
+The House of Western Couture: luxurious leather and accessories (the words never list the pieces; owner, 2026-12-29), that presents itself as truly premium, above the usual Instagram brands (owner, 2026-11-15). Prices themselves are set in Mission Control. Pieces are made in small numbered batches only once enough people have reserved them, so each piece has a batch and a number.
 
 ## Operating Context
 

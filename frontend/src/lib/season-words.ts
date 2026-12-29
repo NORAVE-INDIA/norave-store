@@ -27,7 +27,7 @@ export const HIS_WORDS: Record<SeasonLook, SeasonWords> = {
 export const HER_WORDS: Record<SeasonLook, SeasonWords> = {
   christmas: {
     headline: "The Night Wears *Pearls*",
-    line: "Boots, hats and a little sparkle, open through the holidays.",
+    line: "Fine leather and a little sparkle, open through the holidays.",
     button: "Step inside",
     closing: "Keep a little of it for January.",
     ribbon: "Merry Christmas / Happy New Year",

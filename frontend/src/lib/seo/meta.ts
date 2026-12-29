@@ -121,6 +121,10 @@ export function siteDescription(site: { seo: { description: string }; home: { he
   return site.seo.description.trim() || plainDescription(`${joined}\n\n${site.home.body}`);
 }
 
+/** A list page's description: what it holds, then its collections by name as Mission Control has them. */
+export const listDescription = (lead: string, collections: { name: string }[]): string =>
+  plainDescription(collections.length ? `${lead}: ${collections.map((c) => c.name).join(", ")}.` : `${lead}.`);
+
 /**
  * A content page's title and description for search results and shared links: what the owner wrote in the
  * page's search settings, else the page title and a story's excerpt or a plain text cut of the first text section.
