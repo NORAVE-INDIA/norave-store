@@ -1,14 +1,14 @@
 "use client";
 
 import { useIsPresent } from "motion/react";
-import { type ReactNode, type RefObject, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { formatPrice } from "@/lib/format/price";
 
 type Props = {
   /** Around the page's own button: the bar comes once it has gone off the top of the screen. */
-  own: RefObject<HTMLDivElement | null>;
+  own: HTMLDivElement | null;
   name: string;
   paise: number;
   /** The chosen size and colour, "" when the piece comes in only one. */
@@ -18,10 +18,9 @@ type Props = {
 };
 
 /** Whether the element has gone off the top of the screen; null until it first does, so a page never scrolled holds no bar. */
-function usePassed(own: RefObject<HTMLDivElement | null>): boolean | null {
+function usePassed(el: HTMLDivElement | null): boolean | null {
   const [passed, setPassed] = useState<boolean | null>(null);
   useEffect(() => {
-    const el = own.current;
     if (!el) return;
     const watch = new IntersectionObserver(
       (entries) => {
@@ -33,7 +32,7 @@ function usePassed(own: RefObject<HTMLDivElement | null>): boolean | null {
     );
     watch.observe(el);
     return () => watch.disconnect();
-  }, [own]);
+  }, [el]);
   return passed;
 }
 
@@ -59,12 +58,12 @@ export function BuyBar({ own, name, paise, choice, children }: Props) {
       className={[
         // More solid than the header: a photo passes right behind these words.
         "fixed inset-x-0 top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md print:hidden",
-        // Leaving is quicker than arriving. Less movement asked for: it fades where it stands.
-        "transition-[translate,opacity] duration-200 ease-move data-passed:header-away:duration-300 data-passed:header-away:ease-snap",
-        "motion-safe:-translate-y-full motion-safe:data-passed:header-away:translate-y-0 motion-safe:starting:-translate-y-full!",
-        "data-passed:has-[:focus-visible,[aria-busy=true]]:translate-y-(--header-shown)",
-        "motion-reduce:transition-opacity motion-reduce:opacity-0 motion-reduce:pointer-events-none motion-reduce:starting:opacity-0!",
-        "motion-reduce:data-passed:header-away:pointer-events-auto motion-reduce:data-passed:header-away:opacity-100 motion-reduce:data-passed:has-[:focus-visible,[aria-busy=true]]:opacity-100",
+        // Two moves of its own: `translate` once the page's button is passed (a fade where less movement is asked for;
+        // leaving is quicker), and `transform` with the header, at the speed of the scroll.
+        "[transform:translateY(calc((var(--header-gone)-1)*100%))] data-passed:has-[:focus-visible,[aria-busy=true]]:[transform:translateY(var(--header-shown))]",
+        "transition-[translate,opacity,transform] [transition-duration:200ms,200ms,var(--header-pace)] ease-move data-passed:[transition-duration:300ms,300ms,var(--header-pace)] data-passed:ease-snap motion-reduce:transition-opacity",
+        "motion-safe:-translate-y-full motion-safe:data-passed:translate-y-0 motion-safe:starting:-translate-y-full!",
+        "motion-reduce:opacity-0 motion-reduce:data-passed:opacity-100 motion-reduce:starting:opacity-0!",
       ].join(" ")}
     >
       <div className="container-page flex items-start justify-between gap-4 py-2">
