@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fixtureImage } from "@/test/fixtures";
 
@@ -32,6 +32,19 @@ describe("a photo shown over a file already here", () => {
     expect(img.style.backgroundImage).toContain("/small.webp");
     fireEvent.load(img);
     await waitFor(() => expect(img.style.backgroundImage).toBe(""));
+  });
+});
+
+describe("a photo that changes into another", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("comes from the store's own address, and from the photo host when that fails", () => {
+    vi.stubEnv("NEXT_PUBLIC_MEDIA_BASE_URL", "https://photos.test");
+    const image = { ...fixtureImage(), sources: [320, 640].map((width) => ({ width, src: `https://photos.test/media/a/${width}.webp` })) };
+    render(<ProductImage image={image} sizes="50vw" own />);
+    const img = screen.getByAltText("A belt");
+    expect(img.getAttribute("src")).toContain("/media/media/a/");
+    fireEvent.error(img);
+    expect(img.getAttribute("src")).toMatch(/^https:\/\/photos\.test\/media\/a\//);
   });
 });
 

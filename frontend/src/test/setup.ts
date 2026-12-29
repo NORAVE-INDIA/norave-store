@@ -29,6 +29,9 @@ Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { writable: tru
 // jsdom lays nothing out, so there is nothing to scroll.
 Element.prototype.scrollTo = () => undefined;
 
+// jsdom fetches no photos, so every one can be painted at once.
+HTMLImageElement.prototype.decode = () => Promise.resolve();
+
 // Entrances (motion's useInView) watch the viewport; jsdom has no such observer.
 if (typeof globalThis.IntersectionObserver === "undefined") {
   class StillObserver {

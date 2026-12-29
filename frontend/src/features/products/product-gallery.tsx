@@ -4,16 +4,18 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, ViewTrans
 import { preload } from "react-dom";
 
 import { productSlugHere, track } from "@/lib/analytics/track";
+import { type Burn, calm, changePhoto, createBurn } from "@/lib/photo-burn/burn";
 
+import { BURN_CANVAS } from "@/components/shared/changing-photo";
 import { FloatingStage } from "@/components/shared/floating-stage";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
+import { ownCopy } from "@/lib/media-url";
 import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 import { useLarge } from "@/lib/use-wide";
 
 const MAIN = `(min-width: 1024px) 50vw, ${FULL_WIDTH}`;
-const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Slides the row or column of small photos, never the page, until this one stands in the middle. */
 function centre(row: HTMLElement | null, i: number, glide: boolean) {
@@ -63,6 +65,7 @@ function Thumb({ image, label, current, onPick, sizes, className, waits }: Thumb
       {/* The photo fades over a solid card, so the page's moving colours never tint the piece. */}
       <ProductImage
         image={{ ...image, alt: "" }}
+        own
         sizes={sizes}
         onReady={waits === undefined ? undefined : () => setHere(true)}
         className={cn(
@@ -79,6 +82,7 @@ function Thumb({ image, label, current, onPick, sizes, className, waits }: Thumb
 /** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below or beside it. */
 export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", strip = false, overlay = null, morph, start = 0, ready, behind }: Props) {
   const [active, setActive] = useState(start);
+  const [back, setBack] = useState(false);
   // One photo only carries the name, the one it opened on: that swipe on a phone, that stage on a computer.
   // None until the page wakes, so the name is never moved from one photo to the other.
   const large = useLarge();
@@ -123,14 +127,38 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
   const [rest, setRest] = useState(false);
   const frame = useRef(0);
   const aim = useRef(-1);
+  const cover = useRef<HTMLCanvasElement>(null);
+  const burn = useRef<Burn | null>(null);
+  const change = useRef<{ drop: () => void } | null>(null);
+  useEffect(() => () => burn.current?.clear(), []);
+  // The photo the swipes stand on, whatever is lit.
+  const standing = () => {
+    const list = swipes.current;
+    const first = list?.firstElementChild;
+    return list && first instanceof HTMLElement ? Math.round(list.scrollLeft / Math.max(1, first.offsetWidth + 8)) : 0;
+  };
+  // Tapping a small photo burns its large one through the one on show, and the swipes move along underneath.
   const pick = (i: number) => {
     const list = swipes.current;
     const first = list?.firstElementChild;
-    if (i === swiped || !list || !(first instanceof HTMLElement)) return;
-    aim.current = i;
+    if (i === swiped || !list || !cover.current || !(first instanceof HTMLElement)) return;
+    change.current?.drop();
     setRest(true);
     setSwiped(i);
-    list.scrollTo({ left: i * (first.offsetWidth + 8), behavior: calm() ? "auto" : "smooth" });
+    const at = standing();
+    aim.current = at === i ? -1 : i;
+    // Back to the photo the swipes already stand on: it burns on to it.
+    if (at === i) return burn.current?.land();
+    const photo = (k: number) => () => list.children[k]?.querySelector("img") ?? null;
+    burn.current ??= createBurn(cover.current);
+    change.current = changePhoto(burn.current, {
+      old: photo(at),
+      oldSmall: withAlt[at].sources[0].src,
+      small: withAlt[i].sources[0].src,
+      back: i < at,
+      covered: () => list.scrollTo({ left: i * (first.offsetWidth + 8), behavior: "auto" }),
+      next: photo(i),
+    });
   };
   const saw = (i: number) => {
     setSwiped(i);
@@ -147,7 +175,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
       const first = list.firstElementChild;
       const step = first instanceof HTMLElement ? first.offsetWidth + 8 : list.clientWidth;
       const at = Math.round(list.scrollLeft / Math.max(1, step));
-      // While the photos glide to the one picked, it stays lit instead of the ones passed on the way.
+      // Until the swipes stand on the one picked, it stays lit.
       if (aim.current >= 0) {
         if (at !== aim.current) return;
         aim.current = -1;
@@ -161,7 +189,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
   if (withAlt.length === 0) return <div className={cn("relative aspect-[4/5] w-full", photo)}>{over}</div>;
   const current = withAlt[Math.min(active, withAlt.length - 1)];
   // Opened from a link, nothing of the photo is here yet: its small copy shows first, well before the sharp one on a slow line.
-  const copy = withAlt[start]?.sources[0].src;
+  const copy = withAlt[start] && ownCopy(withAlt[start]);
   if (!ready && copy) preload(copy, { as: "image", fetchPriority: "high" });
   const under = ready ?? copy;
 
@@ -177,12 +205,16 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
           // Nothing in the row takes focus, so a keyboard scrolls it from the row itself.
           tabIndex={withAlt.length > 1 ? 0 : undefined}
           onScroll={onSwipe}
-          // A finger on the photos takes over from a glide a small photo started.
+          // A finger on the photos takes over from a change a small photo started.
           onPointerDown={() => {
-            aim.current = -1;
             setRest(true);
+            if (aim.current < 0 && !burn.current?.running()) return;
+            aim.current = -1;
+            change.current?.drop();
+            burn.current?.clear();
+            saw(standing());
           }}
-          // Wherever the glide stops (the last photo may not reach its spot), the small photos follow the photos again.
+          // Wherever the swipes stop (the last photo may not reach its spot), the small photos follow them again.
           onScrollEnd={(e) => {
             if (aim.current < 0) return;
             aim.current = -1;
@@ -202,10 +234,11 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
                 <div className={cn("aspect-[4/5] overflow-hidden", photo)}>
                   <ProductImage
                     image={img}
+                    own
                     sizes={MAIN}
                     eager={i === start}
                     // The file of its small photo below is here first, so a swipe never lands on an empty frame.
-                    ready={i === start ? under : strip ? img.sources[0].src : undefined}
+                    ready={i === start ? under : strip ? ownCopy(img) : undefined}
                     onReady={i === start ? () => setRest(true) : undefined}
                     // A lazy photo that takes no room is not loaded. Without scripts nothing would ever show it, so there it stays.
                     className={cn("size-full object-cover", i !== start && !rest && "hidden noscript:block")}
@@ -216,6 +249,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
             </li>
           ))}
         </ul>
+        {strip ? <canvas ref={cover} hidden aria-hidden className={cn(BURN_CANVAS, "bottom-auto aspect-[4/5] h-auto rounded-card")} /> : null}
         {over}
         {strip && withAlt.length > 1 ? (
           <ul ref={small} className="relative -mx-(--gutter) mt-1 -mb-2 flex noscript:hidden list-none gap-1.5 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -230,7 +264,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
       <div className={cn("hidden", strip && withAlt.length > 1 ? "lg:grid lg:grid-cols-[4rem_minmax(0,var(--stage))] lg:gap-3" : "lg:block")}>
         <div className={cn("relative", behind && "isolate", strip && "max-w-(--stage)", strip && withAlt.length > 1 && "col-start-2 row-start-1")}>
           {behind?.(current)}
-          {lead(<FloatingStage key={active} image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} />, active === start && large === true)}
+          {lead(<FloatingStage image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} back={back} />, active === start && large === true)}
           {over}
         </div>
         {withAlt.length > 1 ? (
@@ -244,6 +278,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
                     label={`Show photo ${i + 1} of ${withAlt.length}`}
                     current={i === active}
                     onPick={() => {
+                      setBack(i < active);
                       setActive(i);
                       saw(i);
                     }}
