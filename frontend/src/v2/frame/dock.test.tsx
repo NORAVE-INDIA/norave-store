@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameWords } from "@/lib/frame-words";
@@ -55,7 +55,7 @@ describe("Dock, the one item lit", () => {
   ])("on %s?%s lights %s and nothing else", (path, search, name) => {
     Object.assign(at, { path, search });
     render(<Dock words={words} />);
-    const lit = [...screen.getByRole("navigation", { name: "Store" }).querySelectorAll(".text-background")];
+    const lit = [...screen.getByRole("navigation", { name: "Store" }).querySelectorAll("[data-lit]")];
     expect(lit.map((el) => el.getAttribute("aria-label"))).toEqual([name]);
   });
 
@@ -69,7 +69,7 @@ describe("Dock, the one item lit", () => {
     Object.assign(at, { path, search });
     render(<Dock words={words} />);
     const nav = screen.getByRole("navigation", { name: "Store" });
-    expect(nav.querySelectorAll(".text-background, [aria-current=page]")).toHaveLength(0);
+    expect(nav.querySelectorAll("[data-lit], [aria-current=page]")).toHaveLength(0);
   });
 
   it.each([
@@ -95,15 +95,15 @@ describe("Dock, the one item lit", () => {
     Object.assign(at, { path: "/", search: "" });
     const { rerender } = render(<Dock words={words} />);
     fireEvent.click(screen.getByRole("link", { name: "Offers" }), { metaKey: true });
-    expect(screen.getByRole("link", { name: "Home" })).toHaveClass("text-background");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("data-lit");
     fireEvent.click(screen.getByRole("link", { name: "Offers" }));
     const nav = screen.getByRole("navigation", { name: "Store" });
-    expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(["Offers"]);
+    expect([...nav.querySelectorAll("[data-lit]")].map((el) => el.getAttribute("aria-label"))).toEqual(["Offers"]);
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     Object.assign(at, { path: "/shop", search: "offers=1" });
     rerender(<Dock words={words} />);
     expect(screen.getByRole("link", { name: "Offers" })).toHaveAttribute("aria-current", "page");
-    expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(["Offers"]);
+    expect([...nav.querySelectorAll("[data-lit]")].map((el) => el.getAttribute("aria-label"))).toEqual(["Offers"]);
   });
 
   it("gives the light back to the page still open when the tapped page never opens", () => {
@@ -114,9 +114,9 @@ describe("Dock, the one item lit", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       fireEvent.click(screen.getByRole("link", { name: "Offers" }));
-      expect(screen.getByRole("link", { name: "Offers" })).toHaveClass("text-background");
+      expect(screen.getByRole("link", { name: "Offers" })).toHaveAttribute("data-lit");
       act(() => vi.advanceTimersByTime(8000));
-      expect(screen.getByRole("link", { name: "Home" })).toHaveClass("text-background");
+      expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("data-lit");
     } finally {
       vi.useRealTimers();
     }
@@ -129,13 +129,16 @@ describe("Dock, the one item lit", () => {
 });
 
 describe("Dock, dragged along by a finger", () => {
-  // Home, Search, Offers and the bag side by side, 56 wide with 4 between, the dock's top at 700.
+  // Home, Search, Offers and the bag side by side, 56 wide with 4 between, the dock's top at 700. As on a phone, the
+  // open item is 56 wider and the dock stays centred, so it grows 28 to each side.
   const lay = () => {
     const nav = screen.getByRole("navigation", { name: "Store" });
     const box = (left: number, width: number) => ({ left, width, top: 700, bottom: 760, right: left + width, height: 60 }) as DOMRect;
-    nav.getBoundingClientRect = () => box(0, 248);
-    [...nav.querySelectorAll<HTMLElement>(":scope > a")].forEach((el, i) => {
-      el.getBoundingClientRect = () => box(6 + i * 60, 56);
+    const links = [...nav.querySelectorAll<HTMLElement>(":scope > a")];
+    const open = () => links.findIndex((el) => el.hasAttribute("data-lit"));
+    nav.getBoundingClientRect = () => (open() < 0 ? box(0, 248) : box(-28, 304));
+    links.forEach((el, i) => {
+      el.getBoundingClientRect = () => box(6 + i * 60 + (open() < 0 ? 0 : i > open() ? 28 : -28), open() === i ? 112 : 56);
     });
     return nav;
   };
@@ -167,22 +170,54 @@ describe("Dock, dragged along by a finger", () => {
     expect(followed).not.toHaveBeenCalled();
   });
 
-  it("keeps the lens under the finger, between items too, within the first and last, and settles it on lift", async () => {
+  it("opens the item under the finger as it slides, one at a time, and hands over to the page on lift", () => {
+    Object.assign(at, { path: "/", search: "" });
+    render(<Dock words={words} />);
+    const nav = lay();
+    const open = () => [...nav.querySelectorAll("[data-lit]")].map((el) => el.textContent);
+    expect(open()).toEqual(["Home"]);
+    fireEvent.pointerDown(nav, { pointerId: 1, button: 0, clientX: 30, clientY: 730 });
+    for (const [x, name] of [[80, "Home"], [100, "Search"], [160, "Offers"], [400, "Bag"], [130, "Offers"], [60, "Search"]] as const) {
+      fireEvent.pointerMove(nav, { pointerId: 1, clientX: x, clientY: 730 });
+      expect(open()).toEqual([name]);
+    }
+    // Well above the dock nothing is chosen, so the page still open is lit again.
+    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 100, clientY: 600 });
+    expect(open()).toEqual(["Home"]);
+    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 230, clientY: 730 });
+    fireEvent.pointerUp(nav, { pointerId: 1, clientX: 230, clientY: 730 });
+    expect(go).toHaveBeenCalledWith("/bag");
+    expect(open()).toEqual(["Bag"]);
+  });
+
+  it.each([
+    ["Search", 122, "/search"],
+    ["Offers", 182, "/shop?offers=1"],
+    ["Bag, 0 pieces", 242, "/bag"],
+  ])("a shaky tap on %s while Home is open opens it, not its neighbour", (name, middle, href) => {
+    for (const wobble of [-10, 10]) {
+      Object.assign(at, { path: "/", search: "" });
+      const { unmount } = render(<Dock words={words} />);
+      const nav = lay();
+      go.mockClear();
+      fireEvent.pointerDown(screen.getByRole("link", { name }), { pointerId: 1, button: 0, clientX: middle, clientY: 730 });
+      fireEvent.pointerMove(nav, { pointerId: 1, clientX: middle + wobble, clientY: 730 });
+      fireEvent.pointerUp(nav, { pointerId: 1, clientX: middle + wobble, clientY: 730 });
+      expect(go.mock.calls).toEqual([[href]]);
+      unmount();
+    }
+  });
+
+  it("opens the item it lit when the dock grew under a still finger, on a page that lights nothing", () => {
     Object.assign(at, { path: "/products/x", search: "" });
     render(<Dock words={words} />);
     const nav = lay();
-    const lens = nav.querySelector(":scope > span[aria-hidden]") as HTMLElement;
-    fireEvent.pointerDown(nav, { pointerId: 1, button: 0, clientX: 30, clientY: 730 });
-    // Halfway between Home (6 to 62) and Search (66 to 122): the lens is centred on the finger.
-    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 64, clientY: 730 });
-    await waitFor(() => expect(lens.style.transform).toContain("36px"));
-    // Past the bag's middle it stops at the bag.
-    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 245, clientY: 730 });
-    await waitFor(() => expect(lens.style.transform).toContain("186px"));
-    // Lifted between Offers and the bag, nearer the bag: it settles on the bag it opens.
-    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 190, clientY: 730 });
-    fireEvent.pointerUp(nav, { pointerId: 1, clientX: 190, clientY: 730 });
-    await waitFor(() => expect(lens.style.transform).toContain("186px"));
+    go.mockClear();
+    fireEvent.pointerDown(nav, { pointerId: 1, button: 0, clientX: 150, clientY: 730 });
+    fireEvent.pointerMove(nav, { pointerId: 1, clientX: 188, clientY: 730 });
+    expect(nav.querySelector("[data-lit]")).toHaveTextContent("Bag");
+    fireEvent.pointerUp(nav, { pointerId: 1, clientX: 188, clientY: 730 });
+    expect(go).toHaveBeenCalledTimes(1);
     expect(go).toHaveBeenCalledWith("/bag");
   });
 
@@ -282,7 +317,7 @@ describe("Dock, on the women's side", () => {
     ["/search", "for=women", ["Search"]],
   ])("on %s?%s lights %j and nothing else", (path, search, names) => {
     const nav = hers(path, search);
-    expect([...nav.querySelectorAll(".text-background")].map((el) => el.getAttribute("aria-label"))).toEqual(names);
+    expect([...nav.querySelectorAll("[data-lit]")].map((el) => el.getAttribute("aria-label"))).toEqual(names);
     expect([...nav.querySelectorAll("[aria-current=page]")].map((el) => el.getAttribute("aria-label"))).toEqual(names);
   });
 
