@@ -91,7 +91,7 @@ func (t pgTx) InsertEvent(ctx context.Context, visitID string, e Event) error {
 func (t pgTx) TouchVisit(ctx context.Context, visitID string, tc Touch) error {
 	u, _ := ParseUUID(visitID)
 	if err := t.q.TouchVisit(ctx, dbq.TouchVisitParams{
-		ID: u, LastAt: ts(tc.LastAt), LastPath: optional(tc.LastPath), Pages: int32(tc.Pages), //nolint:gosec // at most 50
+		ID: u, LastAt: ts(tc.LastAt), LastPath: optional(tc.LastPath), Pages: int32(tc.Pages), Side: optional(tc.Side), //nolint:gosec // at most 50
 	}); err != nil {
 		return fmt.Errorf("update visit: %w", err)
 	}

@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { type EventProps, flush, track } from "@/lib/analytics/track";
+import { HERS } from "@/lib/side/side";
 
 /** The pages whose opening is an event of its own, read from the address. */
 export function pageEvents(pathname: string, q: string): { name: string; props: EventProps }[] {
@@ -11,7 +12,8 @@ export function pageEvents(pathname: string, q: string): { name: string; props: 
   if (product) return [{ name: "product_view", props: { slug: product[1] } }];
   const collection = /^\/collections\/([a-z0-9-]{1,120})$/.exec(pathname);
   if (collection) return [{ name: "collection_view", props: { slug: collection[1] } }];
-  if (pathname === "/shop") return [{ name: "shop_view", props: {} }];
+  // Both shops are the same step of the funnel; which side it was is on the visit.
+  if (pathname === "/shop" || pathname === HERS.shop) return [{ name: "shop_view", props: {} }];
   if (pathname === "/search" && q.trim()) return [{ name: "search", props: { q: q.trim().slice(0, 60) } }];
   return [];
 }

@@ -186,7 +186,7 @@ export async function createPearls(host: HTMLElement, { area, look: first, theme
     turning();
   };
 
-  const watch = qualityWatch(true);
+  const watch = qualityWatch();
   const loop = (now: number) => {
     frame = 0;
     if (gone || !seen) return;

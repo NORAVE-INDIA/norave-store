@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { acrossHref, askedSide, askSide, hisSide, pageSideScript, SIDE_KEY, sideOfAddress, sideScript, TEAM_SIDE_COOKIE, withSide, type WomenState } from "./side";
-import { chooseSide, sayPageSide, settleSide, sideNow } from "./side-store";
+import * as tracker from "@/lib/analytics/track";
+
+import { chooseSide, countSide, sayPageSide, settleSide, sideNow } from "./side-store";
 
 const root = document.documentElement;
 const clear = (name: string) => (document.cookie = `${name}=; Path=/; Max-Age=0`);
@@ -113,6 +115,24 @@ describe("which side a page opens on", () => {
     expect(open("/women", "team")).toBe("women");
     settleSide("off", "/women", null); // closed while the page was open
     expect(side()).toBeNull();
+  });
+
+  it("counts a page by what it is, never by the choice kept in the browser", () => {
+    const counted = vi.spyOn(tracker, "track").mockImplementation(() => {});
+    document.cookie = "norave-side=women; Path=/";
+    settleSide("everyone", "/bag", null);
+    settleSide("everyone", "/products/ranch-belt", null); // for everyone, in her colours
+    expect(sideNow()).toBe("women");
+    expect(counted).not.toHaveBeenCalled();
+    settleSide("everyone", "/shop", null);
+    settleSide("everyone", "/collections/hats", "women");
+    countSide("men");
+    expect(counted.mock.calls).toEqual([["side", { side: "men" }], ["side", { side: "women" }], ["side", { side: "men" }]]);
+    counted.mockClear();
+    settleSide("off", "/shop", null); // one store again, so no page is anybody's side
+    countSide("men");
+    expect(counted).not.toHaveBeenCalled();
+    counted.mockRestore();
   });
 
   it("works where the browser keeps nothing", () => {

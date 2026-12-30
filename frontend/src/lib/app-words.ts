@@ -7,14 +7,14 @@ export const APP_WORDS = {
   // The card and the footer link.
   title: "Keep NORAVÉ close",
   line_phone: "Add the store to your Home Screen and open it in one tap.",
-  line_computer: "Add the store to your computer and open it in one click.",
+  line_computer: "Place the house on your desktop and step in with one click.",
   show: "Show me how",
   add: "Add",
   later: "Not now",
   added: "I have added it",
   close: "Close",
   link_phone: "Add to your Home Screen",
-  link_computer: "Add to your computer",
+  link_computer: "Keep NORAVÉ on your desktop",
   // The steps on an iPhone or iPad. They name the phone's own buttons.
   steps_phone: "Add NORAVÉ in a few taps",
   recall_menu: "Menu, Share, Add to Home Screen",

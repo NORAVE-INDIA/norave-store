@@ -3,23 +3,8 @@ import { lookSince } from "@/lib/season-look";
 
 /** Whether a season's drawing may move on this device, and whether someone saw the year turn. Read by his window and by her pearls. */
 
-/** Remembered for the visit once this device could not keep up, so it is not asked to try again on every page. */
-const STILL_KEY = "norave-window-still";
-
-export const onceStill = () => {
-  try {
-    return window.sessionStorage.getItem(STILL_KEY) === "1";
-  } catch {
-    return false; // Storage can be blocked; the drawing then simply tries again.
-  }
-};
-export const keepStill = () => {
-  try {
-    window.sessionStorage.setItem(STILL_KEY, "1");
-  } catch {
-    // Nothing to remember with, nothing lost.
-  }
-};
+/** Whether this device could not keep up with his window. Forgotten when the page is loaded anew: one that was only busy gets its window back. */
+export const device = { tooSlow: false };
 
 /** Phones asked to use less data keep the picture. */
 export const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;

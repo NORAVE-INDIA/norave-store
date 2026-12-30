@@ -8,6 +8,7 @@ import { seasonSchema } from "@/lib/api/season";
 import { showLook } from "@/lib/season-look";
 import { setThemePreference } from "@/lib/theme/theme-store";
 
+import { device } from "./moves";
 import { SeasonSwitch } from "./season-switch";
 import { SeasonHat, SeasonWindow } from "./window";
 
@@ -38,6 +39,7 @@ beforeEach(() => {
   Object.assign(can, { draw: true, reduced: false });
   scene.create.mockReset().mockResolvedValue({ play: vi.fn(), dispose: vi.fn() });
   sessionStorage.clear();
+  device.tooSlow = false;
   localStorage.clear();
   showLook(null);
   setThemePreference("light");
@@ -71,7 +73,7 @@ describe("the season's window (W3)", () => {
     ["less motion asked for", () => (can.reduced = true), {}],
     ["no 3D on this device", () => (can.draw = false), {}],
     ["Quiet picked in Mission Control", () => {}, { strength: "quiet" }],
-    ["a device that could not keep up before", () => sessionStorage.setItem("norave-window-still", "1"), {}],
+    ["a device that could not keep up before", () => (device.tooSlow = true), {}],
   ])("keeps to the picture with %s", async (_, set, over) => {
     set();
     open(season(over));
@@ -110,7 +112,7 @@ describe("the season's window (W3)", () => {
   it("keeps the picture, and remembers, when the 3D fails", async () => {
     scene.create.mockRejectedValue(new Error("no context"));
     open();
-    await waitFor(() => expect(sessionStorage.getItem("norave-window-still")).toBe("1"));
+    await waitFor(() => expect(device.tooSlow).toBe(true));
     expect(picture()).toBeInTheDocument();
   });
 

@@ -14,6 +14,8 @@ const SIZES = [
   { name: "phone", phone: true, w: 960, h: 700, scale: 2 },
 ];
 const PAGE = "http://stills.test/";
+// The house font, for the mark on the hat's band.
+const FONT = "https://fonts.googleapis.com/css2?family=Gelasio:wght@500&display=block";
 
 const bundle = await rolldown({ input: "src/v2/season/window-scene.ts", resolve: { alias: { "@": `${process.cwd()}/src` } } });
 const { output } = await bundle.generate({ format: "iife", name: "season", minify: true });
@@ -24,12 +26,14 @@ for (const { name, phone, w, h, scale } of SIZES) {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error(e.message));
   await page.route("**/*", async (route) => {
-    const { pathname } = new URL(route.request().url());
-    if (pathname === "/") return route.fulfill({ contentType: "text/html", body: "<body style='margin:0'></body>" });
+    const { origin, pathname } = new URL(route.request().url());
+    if (!PAGE.startsWith(origin)) return route.continue();
+    if (pathname === "/") return route.fulfill({ contentType: "text/html", body: `<link rel="stylesheet" href="${FONT}"><body style="margin:0;--font-display:Gelasio"></body>` });
     return route.fulfill({ body: await readFile(`public${pathname}`), contentType: "image/jpeg" });
   });
   await page.goto(PAGE);
   await page.addScriptTag({ content: output[0].code });
+  if (!(await page.evaluate(async () => (await document.fonts.load("500 86px Gelasio", "NORAVÉ")).length))) throw new Error("The house font did not load.");
   for (const look of ["christmas", "new_year"]) {
     for (const [theme, quiet, hat] of ["dark", "light"].flatMap((t) => [false, true].flatMap((q) => [[t, q, true], [t, q, false]]))) {
       await page.evaluate(

@@ -29,11 +29,9 @@ describe("the watch over the frames", () => {
     expect(feed(qualityWatch(), 60, 100)).toEqual(["soft", "plain", "still"]);
   });
 
-  it("forgives a computer that was busy for a moment, when asked to, and still ends at the still picture when it never gets better", () => {
+  it("forgives a computer that was busy for a moment, and still ends at the still picture when it never gets better", () => {
     const busy = (watch: ReturnType<typeof qualityWatch>) => [1, 2, 3, 4].flatMap(() => [...feed(watch, 60, 34), ...feed(watch, 16, 130)]);
-    expect(busy(qualityWatch(true))).not.toContain("still");
-    expect(busy(qualityWatch())).toContain("still");
-    expect(feed(qualityWatch(true), 60, 100)).toContain("still");
+    expect(busy(qualityWatch())).not.toContain("still");
   });
 
   it("leaves a phone saving battery alone, and never counts a tab that was away", () => {
