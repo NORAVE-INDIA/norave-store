@@ -4,51 +4,18 @@ import { ContactShadows } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import "@/lib/three/quiet-clock";
 import { type RefObject, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CanvasTexture, Color, type Group, type Material, type MeshPhysicalMaterial, SRGBColorSpace } from "three";
+import { Color, type Group, type Material, type MeshPhysicalMaterial } from "three";
 
 import { buildHat, disposeHat, HAT_TURN } from "@/lib/three/hat-geometry";
 import { makeInk, setInk } from "@/lib/three/ink-line";
+import { houseMark } from "@/lib/three/lettering";
 import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
-import { displayFontFamily, Studio, useLeather } from "@/lib/three/studio";
+import { Studio, useLeather } from "@/lib/three/studio";
 
 const TOKENS = ["--ink", "--hat-felt", "--hat-band", "--brand-grey", "--background", "--hat-shadow", "--hat-paper"] as const;
 
 type Props = { still: boolean; className?: string; onReady?: () => void; /** The page's drawing has finished: fill the hat. */ begin?: boolean };
-
-/** The house mark, diamond over the wordmark, drawn for the plate on the band. Transparent around the letters. */
-function houseMark(colour: string): CanvasTexture {
-  const w = 1024;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = colour;
-  const family = displayFontFamily();
-  ctx.font = "500 86px " + family;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const word = "NORAVÉ";
-  const tracking = 36;
-  const widths = [...word].map((c) => ctx.measureText(c).width);
-  const total = widths.reduce((a, b) => a + b, 0) + tracking * (word.length - 1);
-  let x = w / 2 - total / 2;
-  [...word].forEach((c, i) => {
-    ctx.fillText(c, x + widths[i] / 2, h * 0.62);
-    x += widths[i] + tracking;
-  });
-  ctx.save();
-  ctx.translate(w / 2, h * 0.2);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillRect(-9, -9, 18, 18);
-  ctx.restore();
-  const tex = new CanvasTexture(canvas);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));

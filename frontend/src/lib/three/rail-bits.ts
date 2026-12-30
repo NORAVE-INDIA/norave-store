@@ -2,7 +2,7 @@ import { CanvasTexture, SRGBColorSpace } from "three";
 
 import type { ProductImage } from "@/lib/api/products";
 
-import { displayFontFamily } from "./studio";
+import { displayFontFamily } from "./lettering";
 
 /** Shared by the two trending rails in 3D: the price tag and how a photo reaches the canvas. */
 

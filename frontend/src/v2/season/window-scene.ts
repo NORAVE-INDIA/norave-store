@@ -32,6 +32,7 @@ import type { SeasonLook } from "@/lib/season";
 import type { ResolvedTheme } from "@/lib/theme/theme";
 import { buildHat, disposeHat, HAT_TURN } from "@/lib/three/hat-geometry";
 import { LEATHER } from "@/lib/three/leather";
+import { houseMark } from "@/lib/three/lettering";
 
 import { leafMesh } from "./window-leaf";
 import { LIGHTS, lightsFor, qualityWatch } from "./window-lights";
@@ -69,6 +70,7 @@ const PAINT = {
   band: "#6b4a2b",
   satin: "#7d0d0c",
   sheen: "#d8402c",
+  silver: "#e6e1d8",
   ledge: "#0d0a08",
   lamp: "#ffd2a0",
   street: "#6f9bff",
@@ -146,6 +148,14 @@ function hatOn(look: SeasonLook, [normal, rough, ao]: Texture[], spent: { dispos
     spent.push(paint);
     hat.add(mesh);
   }
+  // The house mark on the front of the band, as on the everyday hat but larger, to be read from this far. Less of a metal
+  // than there: the street is dark, and a true metal would only mirror it.
+  const mark = houseMark(PAINT.silver);
+  mark.repeat.set(0.74, 0.74);
+  mark.offset.set(0.13, 0.145);
+  const silver = new MeshPhysicalMaterial({ map: mark, roughness: 0.35, metalness: 0.5, transparent: true, alphaTest: 0.2 });
+  spent.push(mark, silver);
+  hat.add(new Mesh(shape.plate, silver));
   // Closes the hair of a gap where the crown meets the brim, which shows the paper through by day.
   const inside = new Mesh(new CircleGeometry(0.66, 64), new MeshBasicMaterial({ color: PAINT.felt }));
   inside.rotation.x = -Math.PI / 2;
@@ -174,6 +184,7 @@ const HURRY = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"] as cons
 export async function createWindow(host: HTMLElement, o: Options): Promise<WindowScene> {
   const loader = new TextureLoader();
   const leather = o.hat ? await Promise.all(LEATHER.map((src) => loader.loadAsync(src))) : [];
+  if (o.hat) await document.fonts.ready; // the mark on its band is written in the store's own font
   const night = o.theme === "dark";
   const place = o.phone ? PLACE.phone : PLACE.computer;
   const spent: { dispose: () => void }[] = [...leather];
