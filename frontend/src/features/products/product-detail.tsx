@@ -40,8 +40,8 @@ export type ProductDress = {
   Extras: ComponentType<{ product: Product; pages: PageSummary[]; words?: FrameWords }>;
   /** The runway of the looks the piece is worn in. */
   lookbook?: LookbookDress;
-  /** The women's looks it is worn in, told as in her Lookbook. */
-  HerLooks?: ComponentType<{ looks: Look[]; hers: boolean }>;
+  /** The looks it is worn in that are told as in a Lookbook: every women's look and the men's whole photos. */
+  Worn?: ComponentType<{ looks: Look[]; side: Side | null }>;
   /** The pieces the team picked to wear with this one (U4), under the looks and above More from. */
   Pairs?: ComponentType<{ cards: ProductCard[]; side: Side | null }>;
   /** More pieces from the piece's first collection, under the looks; when set, the page loads them. */
@@ -100,8 +100,9 @@ type Props = {
 /** The product page body: gallery on one side, the details on the other. */
 export function ProductDetail({ product, choice, start = 0, sizeGuide = false, preorderGuide = false, notify = NOTIFY_DEFAULTS, frame, pages = [], more = [], arrival = null, reviews = null, buyersFit = "", side = null, dress = TODAY_PRODUCT }: Props) {
   const home = product.collections[0];
-  // Looks made for the women's Lookbook are told in her way and never join the runway, whatever kind they are.
-  const herLooks = product.lookbook.filter((l) => l.side === "women");
+  // The runway takes the men's cut-outs only. A women's look or a whole photo is told as in its Lookbook.
+  const runway = product.lookbook.filter((l) => l.side !== "women" && l.kind !== "scene");
+  const worn = product.lookbook.filter((l) => !runway.includes(l));
   return (
     <>
       <ProductBody
@@ -119,8 +120,8 @@ export function ProductDetail({ product, choice, start = 0, sizeGuide = false, p
         dress={dress}
       />
       {reviews}
-      <Lookbook looks={product.lookbook.filter((l) => l.side !== "women")} name={product.name} dress={dress.lookbook} />
-      {dress.HerLooks && herLooks.length > 0 ? <dress.HerLooks looks={herLooks} hers={side === "women"} /> : null}
+      <Lookbook looks={runway} name={product.name} dress={dress.lookbook} />
+      {dress.Worn && worn.length > 0 ? <dress.Worn looks={worn} side={side} /> : null}
       {dress.Pairs && product.pairs.length > 0 ? <dress.Pairs cards={product.pairs} side={side} /> : null}
       {dress.More && home && more.length > 0 ? <dress.More collection={home} cards={more} side={side} /> : null}
       {dress.Recent ? <dress.Recent current={product.slug} /> : null}

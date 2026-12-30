@@ -36,14 +36,14 @@ const link = (name: string) => screen.getByRole("link", { name });
 describe("the Men and Women switch", () => {
   it("says which side is open, and leads each way from where the shopper is", () => {
     Object.assign(at, { path: "/search", search: "q=belt" });
-    render(<SideSwitch herJournal />);
+    render(<SideSwitch menus={["/women/journal"]} />);
     expect(link("Men")).toHaveAttribute("aria-current", "true");
     expect(link("Women")).not.toHaveAttribute("aria-current");
     expect(link("Women")).toHaveAttribute("href", "/search?q=belt&for=women");
   });
 
   it("turns the page at the tap and keeps the choice, before the other page has loaded", async () => {
-    render(<SideSwitch herJournal />);
+    render(<SideSwitch menus={["/women/journal"]} />);
     fireEvent.click(link("Women"));
     expect(root).toHaveAttribute("data-side", "women");
     await waitFor(() => expect(link("Women")).toHaveAttribute("aria-current", "true"));
@@ -51,14 +51,14 @@ describe("the Men and Women switch", () => {
   });
 
   it("a tap that opens a new tab leaves this page and the choice as they are", () => {
-    render(<SideSwitch herJournal />);
+    render(<SideSwitch menus={["/women/journal"]} />);
     fireEvent.click(link("Women"), { metaKey: true });
     expect(root).toHaveAttribute("data-side", "men");
     expect(document.cookie).not.toContain(SIDE_KEY);
   });
 
   it("tapped fast from side to side, it ends on the last one tapped", () => {
-    render(<SideSwitch herJournal={false} />);
+    render(<SideSwitch menus={[]} />);
     for (const name of ["Women", "Men", "Women", "Men"]) fireEvent.click(link(name));
     expect(root).toHaveAttribute("data-side", "men");
     expect(document.cookie).toContain(`${SIDE_KEY}=men`);

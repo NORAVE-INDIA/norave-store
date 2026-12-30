@@ -12,7 +12,9 @@ The lookbook shows photos of pieces worn together. Each photo carries **pins** o
 Where it shows:
 
 - **The runway lookbook**: a Lookbook section on any page (the heading is optional). The Lookbook page itself is `/pages/lookbook`, a page in the page builder with one Lookbook section, linked from the menu and the footer. It shows every visible look, one at a time. The chosen look stands sharp in the middle; the next one appears in place when you move on, and the look before stays a little to the left, smaller and blurred but visible, so clicking or tapping it brings it back. Nothing waits on the right. The pieces of the look sit beside the stage (under it on a phone): pointing at or focusing one opens its pin on the model, pointing at a pin marks it in the list, and clicking either opens the product. Arrows, arrow keys and a swipe move too. With reduced motion the looks simply crossfade and nothing is blurred.
-- **A product page**: the looks that product is tagged in, in runway order, in the same runway. A product in no look shows nothing.
+- **The Lookbook of each side** (31 Dec 2026): `/lookbook` for men and `/women/lookbook` for women. Every look is told whole: its photo with a mark on each piece (a silver concho on the men's side, a pearl on the women's), its name, one line, the pieces with their prices, and closer photos. Both pages share one set of parts (`frontend/src/v2/looks/`), only the dress differs. While the men's side has no look its address is not found, and Lookbook leaves the menu and the footer by itself. A shared lookbook link (`/s/…`) opens the same men's Lookbook. The season's pearls and bows dress the women's page only.
+- **The men's front page**: its Lookbook section tells the first whole photo and leads to the rest. While there is none it stays the runway of cut-outs. The shop above it ends in a See them worn photo when it would otherwise leave one piece alone on its row.
+- **A product page**: the cut-out looks that product is tagged in, in the runway. Whole photos are told under Worn in the Lookbook, two at most, each side its own. A product in no look shows nothing.
 - **Products list layout**: a Products section can be set to **List** in the page builder. It shows the products as a quiet numbered list (01, 02 and so on). Pointing at or focusing a name brings its photo up beside the list. On a phone the first tap shows the photo and the second opens the product. **Grid** stays the default, so older pages do not change.
 
 If the lookbook cannot be loaded, the page simply shows no lookbook, it never breaks.
@@ -25,7 +27,7 @@ The runway is made for cut-outs: the model on a see-through background, floating
 
 ### `GET /v1/looks`
 
-Returns every visible look in runway order:
+Returns every visible look in Mission Control's order. `?for=men` and `?for=women` give one side's Lookbook, whole photos included; without it the answer is the runway, the men's cut-outs only:
 
 ```json
 { "looks": [ { "id": "uuid", "title": "", "image": { },
@@ -46,6 +48,7 @@ The backend reads `catalog_public.looks_v1` (built by Mission Control, see its L
 |---|---|
 | API read and schema | `frontend/src/lib/api/looks.ts` |
 | Runway with pins | `frontend/src/features/products/lookbook.tsx` |
+| The two Lookbook pages, a look told whole, its marks, the See them worn tile | `frontend/src/v2/looks/` (`lookbook-page.tsx`, `look-story.tsx`, `look-pins.tsx`, `worn-tile.tsx`), dressed by `his-look.tsx` and `v2/women/looks/her-look.tsx` |
 | Pin and its card (hover on a mouse, first tap on a touch screen, then the link) | `frontend/src/features/products/look-pin.tsx` |
 | Lookbook section renderer (renders nothing when there are no looks, heading used as the name) | `frontend/src/components/sections/lookbook-section.tsx` |
 | Products list layout (Lumina list) | `frontend/src/features/products/lumina-list.tsx`, chosen in `components/sections/products-section.tsx` when `layout` is `list` |

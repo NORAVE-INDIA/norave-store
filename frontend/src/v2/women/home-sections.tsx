@@ -1,11 +1,8 @@
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 
 import { DEFAULT_SHOWN } from "@/components/sections/products-section";
 import type { SectionDraw } from "@/components/sections/section-list";
 import type { RailDress } from "@/components/sections/trending-rail/rail-head";
 import { TrendingSection } from "@/components/sections/trending-section";
-import { ProductImage } from "@/components/shared/product-image";
 import { CARD_SIZES } from "@/features/products/product-card";
 import { getLooks, type Look } from "@/lib/api/looks";
 import type { ProductCard } from "@/lib/api/products";
@@ -15,12 +12,13 @@ import { HERS } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { LABEL } from "../look";
+import { isWide } from "../looks/pins";
+import { WornTile } from "../looks/worn-tile";
 import { V2_DRAW } from "../sections/draw";
 import { HerCard } from "./her-card";
 import { JournalIndex, JournalLead } from "./journal/journal-list";
-import { HER_ARROW, HER_ZOOM, HerHead } from "./kit";
+import { HerHead } from "./kit";
 import { HerLook } from "./looks/her-look";
-import { isWide } from "./looks/pins";
 import { DipBow } from "./season/trim";
 
 const SECTION = "container-page py-14 md:py-24";
@@ -37,23 +35,6 @@ const HER_RAIL: RailDress = {
 /** Her rail: the pieces starred for the women's side, in pearl frames tied with satin. */
 function HerTrending({ trending }: { trending: Trending | null }) {
   return <TrendingSection trending={trending} dress={HER_RAIL} hers />;
-}
-
-/** The way from the shop to the Lookbook, the size of one card. */
-function WornTile({ look, className }: { look: Look; className: string }) {
-  return (
-    <li className={cn("group relative drop-shadow-(--her-shadow) has-focus-visible:[filter:var(--her-focus)]", className)}>
-      <Link href={HERS.lookbook} className="relative block h-full min-h-72 overflow-hidden bg-surface outline-none [clip-path:url(#her-curve)]">
-        {/* The link says where it leads, so the photo adds nothing aloud. */}
-        <ProductImage image={{ ...look.image, alt: "" }} sizes={CARD_SIZES} className={cn("absolute inset-0 size-full object-cover [@media(hover:hover)]:group-hover:scale-[1.035]", HER_ZOOM)} />
-        <span className="absolute inset-x-3 bottom-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-(--plate-solid) px-2 text-center text-sm font-medium whitespace-nowrap text-foreground">
-          See them worn
-          <ArrowRight aria-hidden strokeWidth={1.75} className={HER_ARROW} />
-        </span>
-      </Link>
-      <DipBow />
-    </li>
-  );
 }
 
 /** The women's shop on her front page, in her own cards, ending in the way to the Lookbook. */
@@ -73,7 +54,11 @@ async function HerProducts({ section, products, fullPage = false }: { section: S
         {shown.map((card, i) => (
           <HerCard key={card.slug} card={card} className={i % 2 ? LOW : undefined} />
         ))}
-        {worn ? <WornTile look={worn} className={shown.length % 2 ? LOW : ""} /> : null}
+        {worn ? (
+          <WornTile look={worn} href={HERS.lookbook} shape="[clip-path:url(#her-curve)]" sizes={CARD_SIZES} className={shown.length % 2 ? LOW : ""}>
+            <DipBow />
+          </WornTile>
+        ) : null}
       </ul>
     </section>
   );

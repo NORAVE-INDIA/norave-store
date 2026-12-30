@@ -15,6 +15,8 @@ export const TEAM_SIDE_COOKIE = "norave-side-team";
 
 /** Her four pages. Anything else under /women is no page of ours. */
 export const HERS = { home: "/women", shop: "/women/shop", lookbook: "/women/lookbook", journal: "/women/journal" } as const;
+/** His Lookbook. His other pages are the store's own: /, /shop and /journal. */
+export const HIS_LOOKBOOK = "/lookbook";
 
 /** What each side is called on screen. */
 export const SIDE_NAME: Record<Side, string> = { men: "Men", women: "Women" };
@@ -29,7 +31,7 @@ export function underWomen(path: string): boolean {
 /** The side an address says by itself, or null when it is for either (a product, the bag, a page). */
 export function sideOfAddress(path: string, said: string | null): Side | null {
   if (underWomen(path)) return "women";
-  if (path === "/" || path === "/shop" || path === "/journal") return "men";
+  if (path === "/" || path === "/shop" || path === "/journal" || path === HIS_LOOKBOOK) return "men";
   return isSide(said) && /^\/(search|collections|preview)(\/|$)/.test(path) ? said : null;
 }
 
@@ -55,17 +57,21 @@ export function withSide(href: string, side: Side | null): string {
 
 /**
  * Where the switch leads: the same page on the other side when it has one, else that side's front page. On the side
- * already open it stays, so a second tap changes nothing. `search` is the address's own, without its question mark.
+ * already open it stays, so a second tap changes nothing. `search` is the address's own, without its question mark, and
+ * `menus` the pages both menus lead to, as a Lookbook or Journal with nothing on it is in neither (lib/side/menus.ts).
  */
-export function acrossHref(to: Side, path: string, search: string, herJournal: boolean): string {
+export function acrossHref(to: Side, path: string, search: string, menus: readonly string[]): string {
   if (/^\/(search|collections)(\/|$)/.test(path)) {
     const q = new URLSearchParams(search);
     q.set("for", to);
     return `${path}?${q}`;
   }
   if (path === "/shop" || path === HERS.shop) return to === "women" ? HERS.shop : "/shop";
-  if (path === "/journal" || path === HERS.journal) return to === "men" ? "/journal" : herJournal ? HERS.journal : HERS.home;
-  if (path === HERS.lookbook && to === "women") return path;
+  if (path === "/journal" || path === HERS.journal) return to === "men" ? "/journal" : menus.includes(HERS.journal) ? HERS.journal : HERS.home;
+  if (path === HIS_LOOKBOOK || path === HERS.lookbook) {
+    const there = to === "women" ? HERS.lookbook : HIS_LOOKBOOK;
+    if (path === there || menus.includes(there)) return there;
+  }
   return to === "women" ? HERS.home : "/";
 }
 
@@ -74,7 +80,7 @@ export function acrossHref(to: Side, path: string, search: string, herJournal: b
  * the server is the same for everybody. In step with sideOfAddress and settleSide (side.test.ts runs both).
  */
 export const sideScript = (state: WomenState) =>
-  `(function(){try{var d=document.documentElement;if(${JSON.stringify(state)}==="team"&&!/(?:^|;\\s*)${TEAM_SIDE_COOKIE}=1(?:;|$)/.test(document.cookie))return;d.setAttribute("data-women","");var p=location.pathname,f=new URLSearchParams(location.search).get("for"),s=/^\\/women(\\/|$)/.test(p)?"women":/^\\/(shop|journal)?$/.test(p)?"men":(f==="men"||f==="women")&&/^\\/(search|collections|preview)(\\/|$)/.test(p)?f:null;if(!s){try{s=sessionStorage.getItem("${SIDE_KEY}")}catch(e){}s=s||(/(?:^|;\\s*)${SIDE_KEY}=(men|women)(?:;|$)/.exec(document.cookie)||[])[1]}d.setAttribute("data-side",s==="women"?"women":"men")}catch(e){}})();`;
+  `(function(){try{var d=document.documentElement;if(${JSON.stringify(state)}==="team"&&!/(?:^|;\\s*)${TEAM_SIDE_COOKIE}=1(?:;|$)/.test(document.cookie))return;d.setAttribute("data-women","");var p=location.pathname,f=new URLSearchParams(location.search).get("for"),s=/^\\/women(\\/|$)/.test(p)?"women":/^\\/(shop|journal|lookbook)?$/.test(p)?"men":(f==="men"||f==="women")&&/^\\/(search|collections|preview)(\\/|$)/.test(p)?f:null;if(!s){try{s=sessionStorage.getItem("${SIDE_KEY}")}catch(e){}s=s||(/(?:^|;\\s*)${SIDE_KEY}=(men|women)(?:;|$)/.exec(document.cookie)||[])[1]}d.setAttribute("data-side",s==="women"?"women":"men")}catch(e){}})();`;
 
 /** For a page about one side (a women's piece, a women's story): runs where the page is drawn, after the script above. */
 export const pageSideScript = (side: Side) => `(function(){var d=document.documentElement;if(d.hasAttribute("data-women"))d.setAttribute("data-side","${side}")})();`;
