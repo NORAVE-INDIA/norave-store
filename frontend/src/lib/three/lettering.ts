@@ -34,9 +34,9 @@ export function houseMark(colour: string): CanvasTexture {
     x += widths[i] + tracking;
   });
   ctx.save();
-  ctx.translate(w / 2, h * 0.2);
+  ctx.translate(w / 2, h * 0.285);
   ctx.rotate(Math.PI / 4);
-  ctx.fillRect(-9, -9, 18, 18);
+  ctx.fillRect(-17, -17, 34, 34);
   ctx.restore();
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;

@@ -151,8 +151,8 @@ function hatOn(look: SeasonLook, [normal, rough, ao]: Texture[], spent: { dispos
   // The house mark on the front of the band, as on the everyday hat but larger, to be read from this far. Less of a metal
   // than there: the street is dark, and a true metal would only mirror it.
   const mark = houseMark(PAINT.silver);
-  mark.repeat.set(0.74, 0.74);
-  mark.offset.set(0.13, 0.145);
+  mark.repeat.set(0.68, 0.68);
+  mark.offset.set(0.16, 0.17);
   const silver = new MeshPhysicalMaterial({ map: mark, roughness: 0.35, metalness: 0.5, transparent: true, alphaTest: 0.2 });
   spent.push(mark, silver);
   hat.add(new Mesh(shape.plate, silver));
