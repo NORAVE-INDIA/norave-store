@@ -11,13 +11,15 @@ import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { useAfterPageLoad } from "@/lib/use-after-paint";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/v2/motion";
-import { justTurned, keepStill, onceStill, savesData, STILL_KEY } from "@/v2/season/moves";
+import { justTurned, savesData } from "@/v2/season/moves";
 import { HeldLook } from "@/v2/season/season-switch";
 
 import type { PearlScene } from "./pearl-scene";
 
+/** This device could not keep up. Forgotten when the page is loaded anew: a computer that was only busy gets its pearls back. */
+let slow = false;
 /** Whether her pearls may move: Full strength, a shopper who allows movement, a device that keeps up. */
-const canMove = (strength: Season["strength"], reduced: boolean | null) => strength === "full" && !reduced && !savesData() && !onceStill(STILL_KEY.pearls);
+const canMove = (strength: Season["strength"], reduced: boolean | null) => strength === "full" && !reduced && !savesData() && !slow;
 
 /**
  * Her front page's opening in season: strands of real pearls tied with satin bows hang from the top of the page, with
@@ -48,7 +50,7 @@ export function PearlOpening({ season, hat, children }: { season: Season; /** th
   // A device that cannot keep up gets the same pearls hanging still, faded in over the slow ones.
   const [tired, setTired] = useState(false);
   const giveUp = useCallback(() => {
-    keepStill(STILL_KEY.pearls);
+    slow = true;
     setTired(true);
     setHeld(false);
   }, []);
