@@ -1,7 +1,8 @@
 import type { SeasonLook } from "@/lib/season";
 import type { ResolvedTheme } from "@/lib/theme/theme";
 
-import { type Bow, type Jewel, lean, type Strand } from "./strand";
+import type { Bow, Jewel } from "./pearl-plan";
+import type { Strand } from "./strand";
 
 /**
  * Draws her strands: real pearls, bows and jewels cut from photographs, darker or lighter by the lamps next to them.
@@ -100,7 +101,7 @@ export function painter(pics: Pictures, theme: ResolvedTheme, look: SeasonLook, 
     pen.save();
     pen.globalAlpha = alpha;
     pen.translate(b.x, b.y);
-    pen.rotate(lean(s));
+    pen.rotate(s.tip.a);
     pen.drawImage(img, -w / 2, b.r * 0.5, w, h);
     pen.restore();
   };
@@ -126,7 +127,7 @@ export function painter(pics: Pictures, theme: ResolvedTheme, look: SeasonLook, 
       if (s.plan.jewel !== "lamp") continue;
       const b = s.pearls[s.pearls.length - 1];
       const beat = 1 + 0.07 * Math.sin(f.time * 1.1 + s.seed * 3);
-      lamps.push({ x: b.x - Math.sin(lean(s)) * s.plan.size!, y: b.y + s.plan.size! * 0.85, on: (f.lit[n++] ?? 1) * beat });
+      lamps.push({ x: b.x - Math.sin(s.tip.a) * s.plan.size!, y: b.y + Math.cos(s.tip.a) * s.plan.size! * 0.85, on: (f.lit[n++] ?? 1) * beat });
     }
     const light = (x: number, y: number) => {
       let sum = 0;

@@ -4,19 +4,18 @@ import { lookSince } from "@/lib/season-look";
 /** Whether a season's drawing may move on this device, and whether someone saw the year turn. Read by his window and by her pearls. */
 
 /** Remembered for the visit once this device could not keep up, so it is not asked to try again on every page. */
-export const STILL_KEY = { window: "norave-window-still", pearls: "norave-pearls-still" } as const;
-type StillKey = (typeof STILL_KEY)[keyof typeof STILL_KEY];
+const STILL_KEY = "norave-window-still";
 
-export const onceStill = (key: StillKey) => {
+export const onceStill = () => {
   try {
-    return window.sessionStorage.getItem(key) === "1";
+    return window.sessionStorage.getItem(STILL_KEY) === "1";
   } catch {
     return false; // Storage can be blocked; the drawing then simply tries again.
   }
 };
-export const keepStill = (key: StillKey) => {
+export const keepStill = () => {
   try {
-    window.sessionStorage.setItem(key, "1");
+    window.sessionStorage.setItem(STILL_KEY, "1");
   } catch {
     // Nothing to remember with, nothing lost.
   }

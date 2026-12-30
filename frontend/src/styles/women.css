@@ -46,6 +46,12 @@
   --plate-solid: rgb(255 250 251 / 0.94);
   --lift: 0 22px 44px -24px rgb(24 40 60 / 0.5);
 
+  /* The phone dock's open button, from the bottle's rose and turquoise. */
+  --dock-home: linear-gradient(45deg, #94244f, #bf4a78);
+  --dock-search: linear-gradient(45deg, #0b5566, #107a90);
+  --dock-offers: linear-gradient(45deg, #8f0f3d, #c23a68);
+  --dock-bag: linear-gradient(45deg, #b03d70, #0f7288);
+
   /* Her rail: pearl frames on a pearl rod, tied with satin in the two colours. */
   --her-plate: #ffdfe8;
   --her-stamp: #2a1420;

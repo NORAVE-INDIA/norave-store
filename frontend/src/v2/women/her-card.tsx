@@ -2,6 +2,7 @@ import { Users } from "lucide-react";
 import { memo } from "react";
 
 import { Ornament } from "@/components/shared/ornament";
+import { HoverBurn } from "@/components/shared/hover-burn";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { SaveHeart } from "@/features/account/save-heart";
@@ -35,8 +36,9 @@ function HerCardView({ card, priority, rising, className }: { card: Card; priori
         <ProductImage
           image={{ ...card.image, alt: card.image.alt || card.name }}
           sizes={CARD_SIZES}
+          own={card.hover_image !== null}
           priority={priority}
-          className={cn("size-full object-cover [@media(hover:hover)]:group-hover:scale-[1.035]", HER_ZOOM, gone && "opacity-60")}
+          className={cn("size-full object-cover", !card.hover_image && ["[@media(hover:hover)]:group-hover:scale-[1.035]", HER_ZOOM], gone && "opacity-60")}
         />
       ) : (
         <div aria-hidden className="flex size-full items-center justify-center">
@@ -47,6 +49,7 @@ function HerCardView({ card, priority, rising, className }: { card: Card; priori
         <ProductImage
           image={{ ...card.hover_image, alt: "" }}
           sizes={CARD_SIZES}
+          own
           second
           className={cn(
             "absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 ease-out motion-reduce:transition-none [@media(hover:none)]:hidden",
@@ -54,6 +57,8 @@ function HerCardView({ card, priority, rising, className }: { card: Card; priori
           )}
         />
       ) : null}
+      {/* A sold-out piece keeps the plain fade, dimmed as it is. */}
+      {card.image && card.hover_image && !gone ? <HoverBurn /> : null}
       <PieceNote
         stock={stock}
         offerEndsAt={card.offer_ends_at}

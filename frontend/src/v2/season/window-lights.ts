@@ -146,8 +146,8 @@ const SLOW_MS = 40;
 /** A longer gap is a hidden tab or a busy page, not a slow phone. */
 const GAP_MS = 250;
 
-/** Watches how long the frames take: hand it each one, and it answers with the next step down when they are too slow. */
-export function qualityWatch() {
+/** Watches how long the frames take: hand it each one, and it answers with the next step down when they are too slow. `forgives` starts over after a good second, for a drawing whose only step is to hold still. */
+export function qualityWatch(forgives = false) {
   let step = 0;
   let spent = 0;
   let frames = 0;
@@ -158,6 +158,7 @@ export function qualityWatch() {
     if (spent < 1000) return null;
     const slow = spent / frames > SLOW_MS;
     spent = frames = 0;
+    if (forgives && !slow) step = 0;
     return slow && step < STEPS.length - 1 ? STEPS[++step] : null;
   };
 }

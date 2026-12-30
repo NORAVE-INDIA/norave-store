@@ -1,8 +1,10 @@
 "use client";
 
 import Image, { type ImageLoaderProps } from "next/image";
+import { useState } from "react";
 
 import type { ProductImage as ProductImageData } from "@/lib/api/products";
+import { throughStore } from "@/lib/media-url";
 
 type Source = ProductImageData["sources"][number];
 
@@ -20,9 +22,12 @@ export function pageSources(sources: Source[]): Source[] {
   return fit.length > 0 ? fit : sources.slice(0, 1);
 }
 
-function makeLoader(sources: Source[]) {
+function makeLoader(sources: Source[], own: boolean) {
   const usable = pageSources(sources);
-  return ({ width }: ImageLoaderProps) => pickSource(usable, width).src;
+  return ({ width }: ImageLoaderProps) => {
+    const { src } = pickSource(usable, width);
+    return own ? (throughStore(src) ?? src) : src;
+  };
 }
 
 type Props = {
@@ -37,20 +42,24 @@ type Props = {
   second?: boolean;
   /** A file of this photo already in the browser (a card's), painted under it until its own file is in. */
   ready?: string;
+  /** Loaded from the store's own address, for a photo that changes into another: only those may be drawn (photo-burn). */
+  own?: boolean;
   /** Told once the photo's own file is in. */
   onReady?: () => void;
 };
 
 /** A photo from the API: the real size, the alt text from Mission Control, and the closest ready made file. */
-export function ProductImage({ image, sizes, priority, eager, className, second, ready, onReady }: Props) {
+export function ProductImage({ image, sizes, priority, eager, className, second, ready, own = false, onReady }: Props) {
+  const [failed, setFailed] = useState(false);
+  const through = own && !failed;
   return (
     <Image
       // The loader picks the file; src is only its key. The smallest file, so Next's check that the loader answers to
       // width never mistakes the widest file (the loader's answer at full width) for an ignored width.
       src={image.sources[0].src}
-      loader={makeLoader(image.sources)}
+      loader={makeLoader(image.sources, through)}
       // One usable file leaves nothing to choose by width: it is used as it is.
-      unoptimized={pageSources(image.sources).length < 2}
+      unoptimized={!through && pageSources(image.sources).length < 2}
       alt={image.alt}
       width={image.width}
       height={image.height}
@@ -60,6 +69,8 @@ export function ProductImage({ image, sizes, priority, eager, className, second,
       fetchPriority={priority || eager ? "high" : undefined}
       className={className}
       data-second={second || undefined}
+      // The store's own address has a bad moment: the photo host still has the photo.
+      onError={through ? () => setFailed(true) : undefined}
       // The file comes from Mission Control, so no class can hold it. It goes once the photo's own file is in, so it
       // never shows round the edge of a see through photo.
       onLoad={

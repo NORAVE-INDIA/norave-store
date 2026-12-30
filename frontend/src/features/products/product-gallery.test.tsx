@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { fixtureImage } from "@/test/fixtures";
 
@@ -45,6 +45,33 @@ describe("ProductGallery loading", () => {
     expect(strip(container, "two")).toHaveClass("hidden", "noscript:block");
     fireEvent.load(strip(container, "one"));
     await waitFor(() => expect(strip(container, "two")).not.toHaveClass("hidden"));
+  });
+
+  it("shows a later photo's small copy under it while its own file is on the way", async () => {
+    const { container } = render(<ProductGallery strip name="Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
+    const two = strip(container, "two");
+    expect(two.style.backgroundImage).toContain(fixtureImage().sources[0].src);
+    fireEvent.load(two);
+    await waitFor(() => expect(two.style.backgroundImage).toBe(""));
+  });
+
+  it("holds the place of the small photos until the first photo is in", async () => {
+    const { container } = render(<ProductGallery strip name="Belt" images={[fixtureImage({ alt: "one" }), fixtureImage({ alt: "two" })]} />);
+    const small = container.querySelector('button[aria-label="Show photo 2 of 2"] img');
+    expect(small).toHaveClass("hidden");
+    fireEvent.load(strip(container, "one"));
+    await waitFor(() => expect(small).not.toHaveClass("hidden"));
+  });
+
+  it("slides the row of small photos, not the page, so the one opened on stands in the middle", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
+    const left = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(316);
+    const room = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(320);
+    const scrollTo = vi.spyOn(Element.prototype, "scrollTo");
+    render(<ProductGallery strip start={6} name="Belt" images={Array.from({ length: 7 }, () => fixtureImage())} />);
+    // 316 along, less the room left of a 44 wide photo in the middle of 320.
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 178, behavior: "auto" }));
+    for (const spy of [width, left, room, scrollTo]) spy.mockRestore();
   });
 
   it("brings them at a touch, at a swipe, or when the first photo never arrives", () => {

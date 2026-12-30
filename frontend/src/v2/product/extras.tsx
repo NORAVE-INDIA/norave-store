@@ -8,6 +8,7 @@ import { FRAME_WORDS, type FrameWords } from "@/lib/frame-words";
 import { RETURNS_PAGE } from "@/lib/seo/json-ld";
 import { LABEL } from "@/v2/look";
 
+import { splitFacts } from "./key-facts";
 import { ProductTabs, type Tab } from "./tabs";
 import { Info, MessageCircleQuestion, Truck } from "lucide-react";
 
@@ -25,7 +26,8 @@ const DELIVERY_PAGES = ["shipping", RETURNS_PAGE];
  * then both pages in full, underlined, by their own titles.
  */
 export function V2Extras({ product, pages, words = FRAME_WORDS }: { product: Product; pages: PageSummary[]; words?: FrameWords }) {
-  const rows = detailRows(product.legal ?? null, product.details);
+  // The key facts stand large above, so they are not said twice.
+  const rows = detailRows(product.legal ?? null, splitFacts(product.details).rest);
   const reading = DELIVERY_PAGES.flatMap((slug) => pages.filter((p) => p.slug === slug));
   const tabs: Tab[] = [];
   if (rows.length) tabs.push({ value: "details", label: "Details", icon: <Info {...ICON} />, content: <DetailList rows={rows} /> });

@@ -1,6 +1,7 @@
 import { memo } from "react";
 
 import { Ornament } from "@/components/shared/ornament";
+import { HoverBurn } from "@/components/shared/hover-burn";
 import { ProductImage } from "@/components/shared/product-image";
 import { Skeleton, skeletonWidth } from "@/components/ui/skeleton";
 import { SaveHeart } from "@/features/account/save-heart";
@@ -18,7 +19,7 @@ import { QuickAdd } from "./quick-add";
 /**
  * A piece in the new store's grids (Phase 19d2, used again by the shop in 19e): a rounded 4:5 photo that shows its
  * second photo on hover, the stock word on the photo, then the name in the display face and the kit price. The heart
- * sits over the photo beside the link, never inside it. CSS only, as a grid can hold many cards.
+ * sits over the photo beside the link, never inside it. No script moves a card but the change of its photo, drawn only while a pointer or the keyboard is on it.
  */
 function ProductCardView({ card, priority, rising }: { card: Card; priority?: boolean; rising?: boolean }) {
   const stock = stockToShow(card.sell_state, card.stock);
@@ -28,9 +29,12 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
         <ProductImage
           image={{ ...card.image, alt: card.image.alt || card.name }}
           sizes={CARD_SIZES}
+          own={card.hover_image !== null}
           priority={priority}
           className={cn(
-            "size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-[1.04]",
+            "size-full object-cover",
+            // Only a lone photo comes closer: with a second one, the change is the answer.
+            !card.hover_image && "transition-transform duration-700 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-[1.04]",
             stock === "sold_out" && "opacity-60",
           )}
         />
@@ -44,6 +48,7 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
         <ProductImage
           image={{ ...card.hover_image, alt: "" }}
           sizes={CARD_SIZES}
+          own
           second
           // A sold-out piece stays dimmed on its second photo too. A touch screen never shows it, so it is not loaded there.
           className={cn(
@@ -52,6 +57,8 @@ function ProductCardView({ card, priority, rising }: { card: Card; priority?: bo
           )}
         />
       ) : null}
+      {/* A sold-out piece keeps the plain fade, dimmed as it is. */}
+      {card.image && card.hover_image && stock !== "sold_out" ? <HoverBurn /> : null}
       <PieceNote
         stock={stock}
         offerEndsAt={card.offer_ends_at}
