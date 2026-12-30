@@ -323,3 +323,38 @@ func TestDBRollupAndPruneGiveRightTotalsAndOnlyPruneOldRows(t *testing.T) {
 		t.Errorf("daily total after prune: %d, want 3", got)
 	}
 }
+
+func TestDBASideIsKeptAndTheOtherOneMakesItBoth(t *testing.T) {
+	r := newVisitRig(t)
+	day := testDay("side")
+	side := func(s string) RawEvent { return RawEvent{Name: "side", Path: "/", Props: map[string]any{"side": s}} }
+	v := VisitInfo{Day: day, UserAgent: phoneUA, Landing: "/products/x"}
+	// Each batch joins the visit: a page of neither side, his, neither again, his again, then hers, then his.
+	for i, step := range []struct {
+		events []RawEvent
+		want   string
+	}{
+		{[]RawEvent{view("/products/x")}, ""},
+		{[]RawEvent{view("/"), side("men")}, "men"},
+		{[]RawEvent{view("/bag")}, "men"},
+		{[]RawEvent{view("/shop"), side("men")}, "men"},
+		{[]RawEvent{view("/women"), side("women")}, "both"},
+		{[]RawEvent{view("/"), side("men")}, "both"},
+	} {
+		code, id := r.post(t, v, step.events...)
+		if code != 200 || id == "" {
+			t.Fatalf("batch %d: %d", i, code)
+		}
+		v.ID = id
+		var got string
+		if err := r.pool.QueryRow(context.Background(), `SELECT COALESCE(side, '') FROM analytics.visits WHERE id = $1`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != step.want {
+			t.Fatalf("after batch %d the side is %q, want %q", i, got, step.want)
+		}
+	}
+	if n := r.count(t, `SELECT count(*) FROM analytics.events WHERE visit_id = $1 AND name = 'side'`, v.ID); n != 0 {
+		t.Fatalf("%d side rows kept, want none", n)
+	}
+}

@@ -36,7 +36,9 @@ func intProp(max int) propRule { return propRule{kind: kindInt, max: max} }
 
 // allowed is the whole list of events the store accepts, with the props each may carry. Anything else is dropped.
 var allowed = map[string]map[string]propRule{
-	"page_view":       {},
+	"page_view": {},
+	// Which side of the store the page belongs to (H7b). It marks the visit and is never kept as a step of its own.
+	"side":            {"side": {kind: kindChoice, choices: []string{"men", "women"}}},
 	"page_leave":      {"ms": intProp(3600000), "depth": intProp(100)},
 	"product_view":    {"slug": slugProp},
 	"collection_view": {"slug": slugProp},

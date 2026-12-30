@@ -351,23 +351,28 @@ const touchVisit = `-- name: TouchVisit :exec
 UPDATE analytics.visits
 SET last_at = GREATEST(last_at, $1::timestamptz),
     last_path = COALESCE($2::text, last_path),
-    pages = pages + $3::int
-WHERE id = $4
+    pages = pages + $3::int,
+    side = CASE WHEN $4::text IS NULL THEN side
+                WHEN side IS NULL OR side = $4::text THEN $4::text
+                ELSE 'both' END
+WHERE id = $5
 `
 
 type TouchVisitParams struct {
 	LastAt   pgtype.Timestamptz `json:"last_at"`
 	LastPath *string            `json:"last_path"`
 	Pages    int32              `json:"pages"`
+	Side     *string            `json:"side"`
 	ID       pgtype.UUID        `json:"id"`
 }
 
-// Moves the visit's clock and last page forward and adds the new page views.
+// Moves the visit's clock and last page forward and adds the new page views. A visit that opens the other side too is both.
 func (q *Queries) TouchVisit(ctx context.Context, arg TouchVisitParams) error {
 	_, err := q.db.Exec(ctx, touchVisit,
 		arg.LastAt,
 		arg.LastPath,
 		arg.Pages,
+		arg.Side,
 		arg.ID,
 	)
 	return err

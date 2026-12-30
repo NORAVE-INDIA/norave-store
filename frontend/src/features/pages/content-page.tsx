@@ -10,7 +10,7 @@ import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, storyJsonLd } from "@/lib/seo/json-ld";
 import { sectionPlaces } from "@/lib/sections/places";
-import { PageSide } from "@/lib/side/page-side";
+import { CountSide, PageSide } from "@/lib/side/page-side";
 import { HERS, hisSide, SIDE_NAME } from "@/lib/side/side";
 import { V2_DRAW } from "@/v2/sections/draw";
 import { HER_DRAW } from "@/v2/women/home-sections";
@@ -69,7 +69,10 @@ export async function contentPage(slug: string, look: "today" | "v2") {
             <HerStory {...story} draw={HER_DRAW} />
           </>
         ) : (
-          <StoryArticle {...story} draw={draw} />
+          <>
+            {page.story.side === "men" ? <CountSide side="men" /> : null}
+            <StoryArticle {...story} draw={draw} />
+          </>
         )}
       </>
     );
