@@ -9,6 +9,9 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
  */
 export type HatGeometry = { crown: BufferGeometry; brim: BufferGeometry; binding: BufferGeometry; band: BufferGeometry; buckle: BufferGeometry; plate: BufferGeometry };
 
+/** How fast the house hat turns, in radians a second: all the way round in about 40 seconds, on every page it stands on. */
+export const HAT_TURN = 0.16;
+
 /** Hats are oval: a touch longer front to back than side to side. */
 const OVAL = 1.1;
 

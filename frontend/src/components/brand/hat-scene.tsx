@@ -6,7 +6,7 @@ import "@/lib/three/quiet-clock";
 import { type RefObject, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasTexture, Color, type Group, type Material, type MeshPhysicalMaterial, SRGBColorSpace } from "three";
 
-import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
+import { buildHat, disposeHat, HAT_TURN } from "@/lib/three/hat-geometry";
 import { makeInk, setInk } from "@/lib/three/ink-line";
 import { useResolvedTheme } from "@/lib/theme/theme-store";
 import { useThemeTokens } from "@/lib/theme/use-theme-tokens";
@@ -187,7 +187,7 @@ function Hat({ felt, band, grey, mark, ink, paper, dark, still, begin, shadow, o
     if (!drawn.current) drawStep(since);
     const live = smooth(clamp01((since - DRAW_END) / 0.9));
     const scroll = typeof window === "undefined" ? 0 : Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.9));
-    s.rotation.y += step * 0.16 * live;
+    s.rotation.y += step * HAT_TURN * live;
     const targetX = POSE.tilt + (pointer.current.y * 0.14 - scroll * 0.4) * live;
     const targetZ = pointer.current.x * 0.1 * live;
     t.rotation.x = lerp(t.rotation.x, targetX, 0.04);

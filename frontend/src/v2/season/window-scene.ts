@@ -30,7 +30,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { isHandheld } from "@/lib/is-handheld";
 import type { SeasonLook } from "@/lib/season";
 import type { ResolvedTheme } from "@/lib/theme/theme";
-import { buildHat, disposeHat } from "@/lib/three/hat-geometry";
+import { buildHat, disposeHat, HAT_TURN } from "@/lib/three/hat-geometry";
 import { LEATHER } from "@/lib/three/leather";
 
 import { leafMesh } from "./window-leaf";
@@ -87,6 +87,8 @@ const PLACE: Record<"phone" | "computer", Place> = {
 
 /** Frames drawn out of sight before the scene is shown, so its slow first ones are never seen. */
 const WARM_FRAMES = 4;
+/** On a device that struggles the hat's shadow is drawn anew only once in so many frames, so it still follows the turning hat. */
+const SHADOW_EVERY = 8;
 /** The most points drawn each frame on a computer, so a very large screen stays smooth. */
 const MOST_POINTS = 3_000_000;
 
@@ -316,6 +318,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   stand(turnAt(turn, 0));
 
   let time = 0;
+  let spun = 0;
   const draw = (step: number) => {
     time += step;
     if (turning.on) {
@@ -338,7 +341,8 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     const follow = 1 - Math.exp(-step * 3);
     lean.x += (lean.toX - lean.x) * follow;
     lean.y += (lean.toY - lean.y) * follow;
-    hat.rotation.set(-0.02 + lean.y * 0.05 * live, place.turn + (Math.sin(time * 0.25) * 0.12 + lean.x * 0.12) * live, 0);
+    spun += step * HAT_TURN * live;
+    hat.rotation.set(-0.02 + lean.y * 0.05 * live, place.turn + spun + lean.x * 0.12 * live, 0);
     lamp.position.x = place.x + 0.9 + lean.x * 0.9 * live;
     sky.time.value = time;
     air.push *= Math.exp(-step * 1.6);
@@ -359,6 +363,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
   let shown = true;
   let warm = 0;
   let last = 0;
+  let drawn = 0;
   const watch = qualityWatch();
 
   const stop = () => {
@@ -375,6 +380,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     frame = requestAnimationFrame(tick);
     const ms = last ? now - last : 0;
     last = now;
+    if (++drawn % SHADOW_EVERY === 0) renderer.shadowMap.needsUpdate = true; // only matters once it no longer updates by itself
     draw(playing ? Math.min(ms, 50) / 1000 : 0);
     if (!playing) {
       if (++warm === WARM_FRAMES) o.onReady?.();
@@ -383,7 +389,7 @@ export async function createWindow(host: HTMLElement, o: Options): Promise<Windo
     }
     const next = watch(ms);
     if (next === "still") giveUp();
-    else if (next === "plain") renderer.shadowMap.autoUpdate = false; // the hat's shadow stays where it lies
+    else if (next === "plain") renderer.shadowMap.autoUpdate = false;
     else if (next === "soft") {
       sharp = 1;
       fit();
