@@ -2,8 +2,11 @@ import type { SeasonLook } from "@/lib/season";
 import type { ResolvedTheme } from "@/lib/theme/theme";
 import { qualityWatch, seeded } from "@/v2/season/window-lights";
 
+import { pearlHands } from "./pearl-hands";
 import { type Mote, painter, type Painter, type Pictures, pictures } from "./pearl-paint";
-import { hangAll, NO_PUSH, type Plan, plan, type Push, STEP, step, type Strand } from "./strand";
+import { type Plan, plan } from "./pearl-plan";
+import { pearlShake } from "./pearl-shake";
+import { grab, hangAll, NO_PUSH, type Push, STEP, step, type Strand, tie, type Tied } from "./strand";
 
 /** How long the strands take to come down, on the left and how much longer on the right, and when their lamps light, in seconds. */
 const DOWN = 1.25;
@@ -16,6 +19,8 @@ const DARK = 0.7;
 /** They start down once this many frames in a row came quickly, or after this long: while the hat is being made they would stick halfway. */
 const CALM_FRAMES = 6;
 const CALM_BY_MS = 4000;
+/** Nothing can be held before it hangs, in seconds. */
+const HANGS = DOWN + LATER;
 /** The glint crosses the opening every so often. */
 const SHEEN_EVERY = 7;
 const SHEEN_TAKES = 2.6;
@@ -25,7 +30,7 @@ export type PearlScene = {
   turn: (look: SeasonLook, midnight?: { onRise: () => void; onEnd: (early: boolean) => void }) => void;
   dispose: () => void;
 };
-type Options = { look: SeasonLook; theme: ResolvedTheme; /** the hat stands beside the words */ hat: boolean; /** hung at once and never moving */ still: boolean; onReady: () => void; onGiveUp: () => void };
+type Options = { /** the opening itself: where a hand can take hold */ area: HTMLElement; look: SeasonLook; theme: ResolvedTheme; /** the hat stands beside the words */ hat: boolean; /** hung at once and never moving */ still: boolean; onReady: () => void; onGiveUp: () => void };
 
 const smooth = (t: number) => {
   const v = Math.min(1, Math.max(0, t));
@@ -51,7 +56,7 @@ function air(phone: boolean, beside: boolean): { soft: Mote[]; dust: Mote[] } {
 }
 
 /** Draws her opening's pearls into this box and keeps them moving. Nothing runs while the box is out of sight. */
-export async function createPearls(host: HTMLElement, { look: first, theme, hat, still, onReady, onGiveUp }: Options): Promise<PearlScene> {
+export async function createPearls(host: HTMLElement, { area, look: first, theme, hat, still, onReady, onGiveUp }: Options): Promise<PearlScene> {
   const pics: Pictures = await pictures();
   const canvas = document.createElement("canvas");
   canvas.className = "absolute inset-0 size-full";
@@ -64,6 +69,7 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
   let height = 0;
   let ratio = 1;
   let hung: Plan = { bows: [], strands: [] };
+  let bows: Tied[] = [];
   let strands: Strand[] = [];
   let motes = air(true, false);
   let paint: Painter | null = null;
@@ -79,9 +85,9 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
   let gone = false;
   /** A change of look under way: when it began, the look that comes, and whether its light is in. */
   let change: { at: number; to: SeasonLook; swapped: boolean; tell?: { onRise: () => void; onEnd: (early: boolean) => void } } | null = null;
-  const swing = [0, 0, 0].map(() => ({ a: 0, v: 0 }));
   const push: Push = { ...NO_PUSH };
-  const pointer = { x: -9999, y: 0, at: 0 };
+  const hands = still ? null : pearlHands(area, canvas, push, (x, y, slop) => (time > HANGS ? grab(strands, bows, x, y, slop) : null));
+  const settle = still ? null : pearlShake(area, push);
   let scrolled = window.scrollY;
 
   // They are lowered like a curtain, slower and slower: never faster than they would fall, or the strings go slack and jump.
@@ -102,11 +108,13 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     hung = plan(width, height, first, !hat || width < 768);
+    bows = tie(hung.bows);
+    hands?.letGo();
     lamps = hung.strands.filter((s) => s.jewel === "lamp").length;
     motes = air(width < 768, hat && width >= 768);
     // A window resized later finds them already down.
     strands = still || time > 0 ? hangAll(hung) : hangAll(hung, lift, (x) => (2 * drop()) / takes(x));
-    if (still) for (let i = 0; i < 240; i++) step(strands, hung.bows, NO_PUSH);
+    if (still) for (let i = 0; i < 240; i++) step(strands, bows, NO_PUSH);
     dress();
     draw();
   };
@@ -129,9 +137,9 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
   };
 
   function draw() {
-    const bows = hung.bows.map((b, i) => ({ ...b, y: b.y - (still ? 0 : lift(b.x)), swing: swing[i].a }));
+    const down = still ? bows : bows.map((b) => ({ ...b, y: b.y - lift(b.x) }));
     const run = (time % SHEEN_EVERY) / SHEEN_TAKES;
-    paint?.(pen!, width, height, { strands, bows, lit: lit(), sheen: still || time < 2 || run > 1 ? -1 : -0.15 + run * 1.3, time, ...motes });
+    paint?.(pen!, width, height, { strands, bows: down, lit: lit(), sheen: still || time < 2 || run > 1 ? -1 : -0.15 + run * 1.3, time, ...motes });
   }
 
   /** The change of look, moment by moment. */
@@ -167,15 +175,11 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
     scrolled = now;
     spare = Math.min(spare + dt, 0.05);
     while (spare >= STEP) {
-      step(strands, hung.bows, push);
+      hands?.follow(STEP);
+      step(strands, bows, push);
       spare -= STEP;
     }
-    hung.bows.forEach((b, i) => {
-      const s = swing[i];
-      const near = Math.max(0, 1 - Math.hypot(push.x - b.x, push.y - b.y) / 160);
-      s.v += (-60 * s.a - 5 * s.v + push.scroll * 0.0022 + near * push.vx * 0.0006 + 0.05 * Math.sin(time * 0.8 + i * 2)) * dt;
-      s.a += s.v * dt;
-    });
+    hands?.point();
     const down = look === "christmas" ? 1 : -1;
     for (const m of motes.soft) m.y = (m.y + m.fall * dt) % 1;
     for (const m of motes.dust) m.y = (m.y + down * m.fall * dt + 1) % 1;
@@ -212,20 +216,6 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
     frame = requestAnimationFrame(loop);
   };
 
-  const onPointer = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return;
-    const box = canvas.getBoundingClientRect();
-    const [x, y] = [e.clientX - box.left, e.clientY - box.top];
-    const ms = e.timeStamp - pointer.at;
-    if (ms > 0 && ms < 120) {
-      push.vx = Math.max(-5200, Math.min(5200, ((x - pointer.x) / ms) * 3000));
-      push.vy = Math.max(-5200, Math.min(5200, ((y - pointer.y) / ms) * 3000));
-    }
-    push.x = pointer.x = x;
-    push.y = pointer.y = y;
-    pointer.at = e.timeStamp;
-  };
-
   fit();
   const sizes = new ResizeObserver(fit);
   sizes.observe(host);
@@ -234,10 +224,7 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
     run();
   });
   sight.observe(host);
-  if (!still) {
-    window.addEventListener("pointermove", onPointer, { passive: true });
-    document.addEventListener("visibilitychange", run);
-  }
+  if (!still) document.addEventListener("visibilitychange", run);
   onReady();
   run();
 
@@ -258,7 +245,8 @@ export async function createPearls(host: HTMLElement, { look: first, theme, hat,
       cancelAnimationFrame(frame);
       sizes.disconnect();
       sight.disconnect();
-      window.removeEventListener("pointermove", onPointer);
+      hands?.dispose();
+      settle?.();
       document.removeEventListener("visibilitychange", run);
       if (change?.tell) {
         change.tell.onRise();

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import { track } from "@/lib/analytics/track";
 import { lookAt, type Season, type SeasonLook } from "@/lib/season";
@@ -21,10 +21,11 @@ const canMove = (strength: Season["strength"], reduced: boolean | null) => stren
 
 /**
  * Her front page's opening in season: strands of real pearls tied with satin bows hang from the top of the page, with
- * lit lamps, stars and cut glass on their ends. They come down and light as the page opens, sway when the pointer goes
- * past or the page is scrolled, and at midnight the lamps go out one by one and come back champagne. It lies behind the
- * hat and the words and takes no room, so the page is the everyday one without it. Only words that stand alone in the
- * middle come down a little, clear of the strands across it.
+ * lit lamps, stars and cut glass on their ends. They come down and light as the page opens, sway when the page is
+ * scrolled, and move like real ones: brushed by the mouse or a finger, held, pulled and let go, or thrown about when the
+ * phone is shaken. At midnight the lamps go out one by one and come back champagne. It lies behind the hat and the words
+ * and takes no room, so the page is the everyday one without it. Only words that stand alone in the middle come down a
+ * little, clear of the strands across it.
  */
 export function PearlOpening({ season, hat, children }: { season: Season; /** the hat stands beside the words */ hat: boolean; children: ReactNode }) {
   const look = useSeasonLook(lookAt(season, season.at));
@@ -32,6 +33,7 @@ export function PearlOpening({ season, hat, children }: { season: Season; /** th
   const reduced = useReducedMotion();
   const theme = useResolvedTheme();
   const time = useAfterPageLoad();
+  const area = useRef<HTMLDivElement>(null);
   // The words wait for the new lights only when the pearls are there to turn, in front of someone (as his window does).
   const [was, setWas] = useState(lit);
   const [midnight, setMidnight] = useState(false);
@@ -53,12 +55,12 @@ export function PearlOpening({ season, hat, children }: { season: Season; /** th
   const still = time && (tired || !canMove(season.strength, reduced));
   return (
     <LazyMotion features={domAnimation}>
-      <div className="relative isolate overflow-x-clip">
+      <div ref={area} className="relative isolate overflow-x-clip">
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -bottom-10 -z-10 [mask-image:linear-gradient(#000_84%,transparent)] print:hidden">
           <AnimatePresence>
             {lit && time ? (
               // A new theme hangs them afresh over the old ones. Pearls that hold still cannot turn, so a new look fades in too.
-              <Pearls key={still ? `${theme}-${lit}` : theme} look={lit} theme={theme} hat={hat} still={still} midnight={midnight} onWords={letGo} onTired={giveUp} />
+              <Pearls key={still ? `${theme}-${lit}` : theme} area={area} look={lit} theme={theme} hat={hat} still={still} midnight={midnight} onWords={letGo} onTired={giveUp} />
             ) : null}
           </AnimatePresence>
         </div>
@@ -70,9 +72,9 @@ export function PearlOpening({ season, hat, children }: { season: Season; /** th
   );
 }
 
-type PearlsProps = { look: SeasonLook; theme: ResolvedTheme; hat: boolean; still: boolean; /** the look on show came as the year turned, in front of someone */ midnight: boolean; onWords: () => void; onTired: () => void };
+type PearlsProps = { area: RefObject<HTMLDivElement | null>; look: SeasonLook; theme: ResolvedTheme; hat: boolean; still: boolean; /** the look on show came as the year turned, in front of someone */ midnight: boolean; onWords: () => void; onTired: () => void };
 
-function Pearls({ look, theme, hat, still, midnight, onWords, onTired }: PearlsProps) {
+function Pearls({ area, look, theme, hat, still, midnight, onWords, onTired }: PearlsProps) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<PearlScene | null>(null);
   const [ready, setReady] = useState(false);
@@ -91,9 +93,9 @@ function Pearls({ look, theme, hat, still, midnight, onWords, onTired }: PearlsP
     let gone = false;
     import("./pearl-scene")
       .then(({ createPearls }) => {
-        if (gone || !host.current) return null;
+        if (gone || !host.current || !area.current) return null;
         const { look: opens } = now.current;
-        return createPearls(host.current, { look: opens, theme, hat, still, onReady: () => !gone && setReady(true), onGiveUp: onTired }).then((made) => {
+        return createPearls(host.current, { area: area.current, look: opens, theme, hat, still, onReady: () => !gone && setReady(true), onGiveUp: onTired }).then((made) => {
           if (gone) made.dispose();
           else {
             scene.current = made;
@@ -109,7 +111,7 @@ function Pearls({ look, theme, hat, still, midnight, onWords, onTired }: PearlsP
       scene.current = null;
       setReady(false);
     };
-  }, [theme, hat, still, onTired]);
+  }, [area, theme, hat, still, onTired]);
 
   return (
     <m.div
