@@ -210,6 +210,7 @@ func TestTeamSignature(t *testing.T) {
 // ---- fakes ----
 
 type fakeVisit struct {
+	side    string // the last batch's
 	ex      ExistingVisit
 	visitor string
 	pages   int
@@ -263,6 +264,7 @@ func (f *fakeStore) TouchVisit(_ context.Context, id string, t Touch) error {
 	v := f.visits[id]
 	v.pages += t.Pages
 	v.lastAt = t.LastAt
+	v.side = t.Side
 	if t.LastPath != "" {
 		v.last = t.LastPath
 	}
@@ -523,5 +525,35 @@ func TestTeamCheckHandler(t *testing.T) {
 		if c.code != "" && !strings.Contains(rec.Body.String(), `"`+c.code+`"`) {
 			t.Errorf("%s: body %s, want code %s", c.name, rec.Body, c.code)
 		}
+	}
+}
+
+func TestTheSideOfAVisitComesFromItsPagesAndKeepsNoRow(t *testing.T) {
+	side := func(v any) RawEvent { return RawEvent{Name: "side", Path: "/", Props: map[string]any{"side": v}} }
+	for _, c := range []struct {
+		name   string
+		events []RawEvent
+		want   string
+	}{
+		{"a page of neither side", nil, ""},
+		{"her side", []RawEvent{side("women")}, "women"},
+		{"his side twice", []RawEvent{side("men"), side("men")}, "men"},
+		{"one and then the other", []RawEvent{side("men"), side("women"), side("men")}, "both"},
+		{"a word that is no side", []RawEvent{side("both"), side("kids"), side(3.0), side(nil)}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			svc, st := rig(nil)
+			events := append([]RawEvent{{Name: "page_view", Path: "/"}}, c.events...)
+			id, _, err := svc.Record(context.Background(), Request{Visit: VisitInfo{Day: "d_0123456789abcdef", UserAgent: "Mozilla/5.0 (iPhone)"}, Events: events})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v := st.visits[id]; v == nil || v.side != c.want || v.pages != 1 {
+				t.Fatalf("visit %+v, want side %q and one page", v, c.want)
+			}
+			if len(st.events) != 1 {
+				t.Fatalf("%d steps kept, want only the page", len(st.events))
+			}
+		})
 	}
 }

@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
+import { track } from "@/lib/analytics/track";
+
 import { isSide, type Side, SIDE_DAYS, SIDE_KEY, sideOfAddress, TEAM_SIDE_COOKIE, type WomenState } from "./side";
 
 const root = () => document.documentElement;
@@ -44,6 +46,11 @@ function show(side: Side): void {
   if (root().getAttribute("data-side") !== side) root().setAttribute("data-side", side);
 }
 
+/** Counts the page as this side's, for Mission Control's visits: by what the page is, never by the choice kept in the browser. */
+export function countSide(side: Side): void {
+  if (root().hasAttribute("data-women")) track("side", { side });
+}
+
 /** What the page on screen is about (a women's piece), null when it is for either side. */
 let about: Side | null = null;
 let last: { state: WomenState; path: string; said: string | null } | null = null;
@@ -53,8 +60,10 @@ export function settleSide(state: WomenState, path: string, said: string | null)
   last = { state, path, said };
   const sees = state === "everyone" || (state === "team" && cookieHas(`${TEAM_SIDE_COOKIE}=1`));
   root().toggleAttribute("data-women", sees);
-  if (sees) show(sideOfAddress(path, said) ?? about ?? noted());
-  else root().removeAttribute("data-side");
+  if (!sees) return root().removeAttribute("data-side");
+  const own = sideOfAddress(path, said);
+  if (own) countSide(own);
+  show(own ?? about ?? noted());
 }
 
 /** Said by a page about one side while it is open. */

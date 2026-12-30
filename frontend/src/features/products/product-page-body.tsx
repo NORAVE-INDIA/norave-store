@@ -13,7 +13,7 @@ import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { breadcrumbJsonLd, productJsonLd, productTags, questionsJsonLd, RETURNS_PAGE } from "@/lib/seo/json-ld";
 
-import { PageSide } from "@/lib/side/page-side";
+import { CountSide, PageSide } from "@/lib/side/page-side";
 import { HERS, isSide, type Side } from "@/lib/side/side";
 
 import { type ProductDress, ProductDetail } from "./product-detail";
@@ -90,6 +90,7 @@ export async function ProductPageBody({ params, searchParams, dress }: Props) {
       <JsonLd data={breadcrumbJsonLd(trail, siteUrl)} />
       {faq ? <JsonLd data={faq} /> : null}
       {womenOpen && product.made_for === "women" ? <PageSide side="women" /> : null}
+      {product.made_for === "men" ? <CountSide side="men" /> : null}
       <ProductDetail
         product={product}
         choice={{ size: named(picks.size), colour: named(picks.colour) }}

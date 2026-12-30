@@ -59,6 +59,7 @@ type AnalyticsVisit struct {
 	ReturningVisitor bool               `json:"returning_visitor"`
 	Consent          bool               `json:"consent"`
 	Pages            int32              `json:"pages"`
+	Side             *string            `json:"side"`
 }
 
 type CatalogPublicBatchesV1 struct {
