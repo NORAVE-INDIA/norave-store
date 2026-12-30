@@ -26,11 +26,14 @@ INSERT INTO analytics.events (visit_id, name, path, props, occurred_at)
 VALUES (sqlc.arg(visit_id), sqlc.arg(name), sqlc.arg(path), sqlc.arg(props)::jsonb, sqlc.arg(occurred_at));
 
 -- name: TouchVisit :exec
--- Moves the visit's clock and last page forward and adds the new page views.
+-- Moves the visit's clock and last page forward and adds the new page views. A visit that opens the other side too is both.
 UPDATE analytics.visits
 SET last_at = GREATEST(last_at, sqlc.arg(last_at)::timestamptz),
     last_path = COALESCE(sqlc.narg(last_path)::text, last_path),
-    pages = pages + sqlc.arg(pages)::int
+    pages = pages + sqlc.arg(pages)::int,
+    side = CASE WHEN sqlc.narg(side)::text IS NULL THEN side
+                WHEN side IS NULL OR side = sqlc.narg(side)::text THEN sqlc.narg(side)::text
+                ELSE 'both' END
 WHERE id = sqlc.arg(id);
 
 -- name: DeleteOldEvents :execrows

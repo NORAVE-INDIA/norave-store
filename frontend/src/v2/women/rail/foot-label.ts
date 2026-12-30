@@ -1,6 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 
-import { displayFontFamily } from "@/lib/three/studio";
+import { displayFontFamily } from "@/lib/three/lettering";
 
 const W = 1024;
 const H = 236;

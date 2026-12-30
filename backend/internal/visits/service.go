@@ -2,6 +2,7 @@ package visits
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -62,6 +63,7 @@ type Touch struct {
 	LastAt   time.Time
 	LastPath string // empty keeps the old one
 	Pages    int
+	Side     string // men, women or both; empty when the batch opened neither side
 }
 
 // Tx is the visit work done inside one transaction.
@@ -174,11 +176,15 @@ func (s *Service) Record(ctx context.Context, req Request) (string, Status, erro
 		}
 		touch := Touch{}
 		for _, e := range events {
-			if err := tx.InsertEvent(ctx, visitID, e); err != nil {
-				return err
-			}
 			if e.At.After(touch.LastAt) {
 				touch.LastAt = e.At
+			}
+			if e.Name == "side" {
+				touch.Side = withSide(touch.Side, e.Props)
+				continue
+			}
+			if err := tx.InsertEvent(ctx, visitID, e); err != nil {
+				return err
 			}
 			if e.Name == "page_view" {
 				touch.Pages++
@@ -221,6 +227,18 @@ func (s *Service) newVisit(ctx context.Context, tx Tx, v VisitInfo, events []Eve
 		nv.ReturningVisitor = earlier
 	}
 	return nv, nil
+}
+
+// withSide adds the side one page belongs to: the other one than before makes it both.
+func withSide(had string, props json.RawMessage) string {
+	var p struct{ Side string }
+	if json.Unmarshal(props, &p) != nil || p.Side == "" || p.Side == had {
+		return had
+	}
+	if had == "" {
+		return p.Side
+	}
+	return "both"
 }
 
 // knownID returns id when it is a well formed uuid, else "".

@@ -137,7 +137,7 @@ export function lightsFor(look: SeasonLook, phone: boolean, quiet: boolean): Lig
   return quiet ? out.filter((_, i) => i % 2 === 0) : out;
 }
 
-/** What the window draws with, best first. Each step down is for good: a phone that struggled once stays easy. */
+/** What the window draws with, best first. What a step down took away stays away: a phone that struggled once stays easy. */
 export type Quality = "full" | "soft" | "plain" | "still";
 const STEPS: Quality[] = ["full", "soft", "plain", "still"];
 
@@ -146,8 +146,8 @@ const SLOW_MS = 40;
 /** A longer gap is a hidden tab or a busy page, not a slow phone. */
 const GAP_MS = 250;
 
-/** Watches how long the frames take: hand it each one, and it answers with the next step down when they are too slow. `forgives` starts over after a good second, for a drawing whose only step is to hold still. */
-export function qualityWatch(forgives = false) {
+/** Watches how long the frames take: hand it each one, and it answers with the next step down when they are too slow. A good second starts the count over, so a computer that was only busy for a moment never ends at the still picture. */
+export function qualityWatch() {
   let step = 0;
   let spent = 0;
   let frames = 0;
@@ -158,7 +158,7 @@ export function qualityWatch(forgives = false) {
     if (spent < 1000) return null;
     const slow = spent / frames > SLOW_MS;
     spent = frames = 0;
-    if (forgives && !slow) step = 0;
+    if (!slow) step = 0;
     return slow && step < STEPS.length - 1 ? STEPS[++step] : null;
   };
 }

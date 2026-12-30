@@ -7,17 +7,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { LEATHER } from "./leather";
 
-/** Shared pieces of the 3D still lifes (the hero hat and the trending rail): light, leather and canvas type. */
-
-/** The family the display token (or the headline one) resolves to, as a real name the canvas can use. */
-export function displayFontFamily(token: "--font-display" | "--font-headline" = "--font-display"): string {
-  const probe = document.createElement("span");
-  probe.style.fontFamily = `var(${token})`;
-  document.body.appendChild(probe);
-  const family = getComputedStyle(probe).fontFamily;
-  probe.remove();
-  return family || "serif";
-}
+/** Shared pieces of the 3D still lifes (the hero hat and the trending rail): light and leather. */
 
 /** Soft studio light from every side, built in memory, so felt, leather and metal shade like a real still life. */
 export function Studio() {
