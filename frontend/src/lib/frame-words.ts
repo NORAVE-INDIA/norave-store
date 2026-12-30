@@ -1,8 +1,8 @@
 /**
  * The new store frame's words shown when Mission Control has published none (Phase 19c, the same defaults Mission
- * Control shows faintly in its card). Only the new store reads them: the spoken names of the dock's Home, Offers and
- * bag buttons, the spoken name of the search button (dock and header), the search bar's placeholder, and the four
- * promise lines shown on a piece and in the bag (19d). Kept in a plain file, not a client one, so the server can
+ * Control shows faintly in its card). Only the new store reads them: the names of the dock's Home, Offers and bag
+ * buttons and of the search button (dock and header), shown on the dock's open button and spoken, the search bar's
+ * placeholder, and the four promise lines shown on a piece and in the bag (19d). Kept in a plain file, not a client one, so the server can
  * read them too. Both stores read the piece note words (stock_low, stock_left, offer_ends).
  */
 export const FRAME_WORDS = {

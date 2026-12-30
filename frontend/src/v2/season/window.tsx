@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { HAT_BOX } from "../home/opening-skeleton";
 import { duration, ease } from "../motion";
 import { type LedgePiece, LedgePieceLink } from "./ledge-piece";
-import { justTurned, keepStill, onceStill, savesData, STILL_KEY } from "./moves";
+import { justTurned, keepStill, onceStill, savesData } from "./moves";
 import { HeldLook } from "./season-switch";
 import type { WindowScene } from "./window-scene";
 import type { Turn } from "./window-turn";
@@ -57,7 +57,7 @@ const markTurn = (year: string) => {
 };
 
 /** Whether this window may move at all: Full strength, a shopper who allows movement, a device that can draw it. */
-const canMove = (strength: Season["strength"], reduced: boolean | null) => strength === "full" && !reduced && !savesData() && !onceStill(STILL_KEY.window) && canDraw3D();
+const canMove = (strength: Season["strength"], reduced: boolean | null) => strength === "full" && !reduced && !savesData() && !onceStill() && canDraw3D();
 
 /**
  * Names the picture at the top of the page, for the theme and screen of the device. Left to the styles it is asked for
@@ -232,7 +232,7 @@ function Lit({ look, strength, hat, midnight, year, onWords }: LitProps) {
             onGone={() => setCovered((now) => (now === scene ? null : now))}
             onTired={() => {
               setTired(true);
-              keepStill(STILL_KEY.window);
+              keepStill();
             }}
           />
         ) : null}

@@ -4,7 +4,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m, useInView, useReducedMoti
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { LoupeLens, preloadLoupePhoto } from "@/components/shared/loupe-lens";
-import { ProductImage } from "@/components/shared/product-image";
+import { ChangingPhoto } from "@/components/shared/changing-photo";
 import type { ProductImage as Img } from "@/lib/api/products";
 import { throughStore } from "@/lib/media-url";
 import { loupeZoom, type LoupeView } from "@/lib/upscale/loupe-upscaler";
@@ -40,13 +40,15 @@ type Props = {
   loupe?: boolean;
   /** A file of this photo already in the browser, shown until its own is in (ProductImage). */
   ready?: string;
+  /** The photo now asked for comes before the one on show. */
+  back?: boolean;
 };
 
 /**
  * A product photo that floats above the page on a soft shadow, with a faint reflection under it. Hold it (press,
  * or point with a mouse) and a round loupe follows the finger or cursor, showing the leather close up.
  */
-export function FloatingStage({ image, sizes, priority, className, loupe = true, ready }: Props) {
+export function FloatingStage({ image, sizes, priority, className, loupe = true, ready, back }: Props) {
   const still = useReducedMotion() ?? false;
   const box = useRef<HTMLDivElement>(null);
   const [lens, setLens] = useState<LoupeView | null>(null);
@@ -100,7 +102,7 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true,
               src && "touch-pan-y [@media(pointer:fine)]:cursor-zoom-in",
             )}
           >
-            <ProductImage image={image} sizes={sizes} priority={priority} ready={ready} className="size-full object-cover" />
+            <ChangingPhoto image={image} sizes={sizes} priority={priority} ready={ready} back={back} className="size-full object-cover" />
             <AnimatePresence>
               {lens && src && sharp === src ? (
                 <m.span
@@ -121,8 +123,8 @@ export function FloatingStage({ image, sizes, priority, className, loupe = true,
         </m.div>
         {/* The reflection: the same photo upside down, fading into the floor, and the soft floor shadow under it. */}
         <div aria-hidden className="pointer-events-none absolute inset-x-[6%] bottom-0 h-[14%] overflow-hidden opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent_85%)] dark:opacity-20">
-          <div className="aspect-[4/5] -scale-y-100 overflow-hidden blur-[2px] v2:rounded-card">
-            <ProductImage image={{ ...image, alt: "" }} sizes={sizes} className="size-full object-cover" />
+          <div className="relative aspect-[4/5] -scale-y-100 overflow-hidden blur-[2px] v2:rounded-card">
+            <ChangingPhoto image={{ ...image, alt: "" }} sizes={sizes} soft className="size-full object-cover" />
           </div>
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-x-[14%] bottom-[11%] -z-10 h-6 rounded-[50%] bg-ink/20 blur-xl" />

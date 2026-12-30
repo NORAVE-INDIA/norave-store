@@ -34,6 +34,8 @@ export type ProductDress = {
   Promise?: ComponentType<{ words: FrameWords; sizes: boolean }>;
   /** Under the purchase: when the piece arrives and the shopper's pin code; when set, the page loads the days. */
   Delivery?: ComponentType<{ product: Product; arrival: Arrival | null }>;
+  /** Above the description: the first details, large. */
+  Facts?: ComponentType<{ details: Product["details"] }>;
   /** Below the description: the details and the questions (the new store makes them tabs with delivery and returns). */
   Extras: ComponentType<{ product: Product; pages: PageSummary[]; words?: FrameWords }>;
   /** The runway of the looks the piece is worn in. */
@@ -149,6 +151,7 @@ function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, not
         />
         {dress.Delivery ? <dress.Delivery product={product} arrival={arrival} /> : null}
         {dress.Promise && frame ? <dress.Promise words={frame} sizes={new Set(product.variants.map((v) => v.size).filter(Boolean)).size > 1} /> : null}
+        {dress.Facts ? <dress.Facts details={product.details} /> : null}
         {product.description.trim() ? (
           <section aria-labelledby="description-heading">
             <h2 id="description-heading" className="sr-only">Description</h2>
@@ -169,7 +172,14 @@ function ProductBody({ product, choice, start = 0, sizeGuide, preorderGuide, not
 export function ProductDetailSkeleton({ layout = LAYOUT }: { layout?: string }) {
   return (
     <div aria-busy aria-label="Loading product" className={layout}>
-      <Skeleton className="aspect-[4/5] w-full v2:rounded-card" />
+      <div className="v2:lg:flex v2:lg:gap-3 v2:lg:self-start">
+        <div className="hidden w-16 shrink-0 flex-col gap-2 pt-1 v2:lg:flex">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="size-16 rounded-inner" />
+          ))}
+        </div>
+        <Skeleton className="aspect-[4/5] w-full v2:rounded-card v2:lg:max-w-(--stage)" />
+      </div>
       <div className="flex flex-col gap-6">
         <Skeleton className="h-3 w-40" />
         <Skeleton className={cn("h-12", skeletonWidth(1))} />

@@ -32,6 +32,14 @@
   --hat-felt: #161412;
   --hat-band: #6b4a2b;
 
+  /* The phone dock's open button: oxblood, saddle, the house red and bottle green, the same in both themes; hers are in
+     women.css. White reads on every step (4.7:1 or more). */
+  --dock-home: linear-gradient(45deg, #5a1a15, #93332a);
+  --dock-search: linear-gradient(45deg, #4a2c1c, #8f5a34);
+  --dock-offers: linear-gradient(45deg, #96170f, #cb382c);
+  --dock-bag: linear-gradient(45deg, #17332b, #326b59);
+  --on-dock: #ffffff;
+
   /* The receipt printer on Order confirmed: a graphite object, the same in both themes, so only set here. */
   --printer-body: #45494a;
   --printer-body-dark: #1b1f20;
