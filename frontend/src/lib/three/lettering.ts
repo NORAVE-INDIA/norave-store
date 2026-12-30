@@ -12,7 +12,7 @@ export function displayFontFamily(token: "--font-display" | "--font-headline" = 
 
 /** The house mark, diamond over the wordmark, drawn for the plate on the hat's band. Transparent around the letters. */
 export function houseMark(colour: string): CanvasTexture {
-  const w = 1024;
+  const w = 1246; // the plate's own shape (hat-geometry.ts), or the letters come out stretched
   const h = 256;
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -25,7 +25,7 @@ export function houseMark(colour: string): CanvasTexture {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const word = "NORAVÉ";
-  const tracking = 36;
+  const tracking = 17; // as the master logo, 25 to 130
   const widths = [...word].map((c) => ctx.measureText(c).width);
   const total = widths.reduce((a, b) => a + b, 0) + tracking * (word.length - 1);
   let x = w / 2 - total / 2;
