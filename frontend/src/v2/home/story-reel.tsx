@@ -3,12 +3,13 @@
 import { animate, type AnimationPlaybackControls, useInView, useReducedMotion } from "motion/react";
 import { ArrowRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
-import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ProductImage } from "@/components/shared/product-image";
+import { ChangingPhoto } from "@/components/shared/changing-photo";
 import { PieceNote } from "@/features/products/piece-note";
 import { stockToShow } from "@/features/products/stock-label";
 import type { ProductImage as ProductImageData, SellState, Stock } from "@/lib/api/products";
+import { ownCopy } from "@/lib/media-url";
 import { FULL_WIDTH } from "@/lib/photo-sizes";
 import { cn } from "@/lib/utils";
 
@@ -33,9 +34,10 @@ export type StoryPiece = {
 
 /** Seconds each story stays before the next, as in design 5. */
 const STORY = 5.5;
+const SIZES = `(min-width: 768px) 28rem, ${FULL_WIDTH}`;
 
-/** One story: the piece's photo, its stock word, name, price and button. Only the shown one can be reached. */
-function Slide({ piece, shown, first, index, count }: { piece: StoryPiece; shown: boolean; first: boolean; index: number; count: number }) {
+/** One story's words over the photo: its stock word, name, price and button. Only the shown one can be reached. */
+function Slide({ piece, shown, index, count }: { piece: StoryPiece; shown: boolean; index: number; count: number }) {
   return (
     <div
       role="group"
@@ -45,8 +47,6 @@ function Slide({ piece, shown, first, index, count }: { piece: StoryPiece; shown
       inert={!shown}
       className={cn("absolute inset-0 transition-opacity duration-300 ease-out", shown ? "opacity-100" : "opacity-0")}
     >
-      <ProductImage image={{ ...piece.image, alt: piece.image.alt || piece.name }} sizes={`(min-width: 768px) 28rem, ${FULL_WIDTH}`} priority={first} className="size-full object-cover" />
-      <div aria-hidden className="photo-scrim absolute inset-x-0 bottom-0 h-3/5" />
       <div className="pointer-events-none absolute inset-x-5 bottom-5 z-20 grid justify-items-start gap-2">
         <PieceNote stock={stockToShow(piece.sell_state, piece.stock)} offerEndsAt={piece.offer_ends_at} sellState={piece.sell_state} className={LABEL} />
         <h2 className="font-luxe font-light text-[clamp(1.9rem,7vw,2.6rem)] leading-none text-balance">{piece.name}</h2>
@@ -65,7 +65,7 @@ function Slide({ piece, shown, first, index, count }: { piece: StoryPiece; shown
 
 /**
  * The new store's opening (Phase 19d, design 5): the Featured pieces as stories in a tall rounded card. Each bar fills
- * with time and hands over to the next; tap the right of the photo for the next, the left for the one before, hold to
+ * with time and hands over to the next, whose photo burns through it; tap the right of the photo for the next, the left for the one before, hold to
  * pause, the arrow keys move too, and a pause button stops it for good (a reel that moves by itself needs one). It
  * rests while it is off the screen, and with reduced motion it never moves by itself.
  */
@@ -85,6 +85,12 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
   // A keyboard user inside the reel stops it, so the link they are on never slips away (a tap does not).
   const stopped = !moving || paused || held || keyed || !inView;
   const stoppedNow = useRef(stopped);
+
+  const photo = useMemo(() => ({ ...pieces[at].image, alt: pieces[at].image.alt || pieces[at].name }), [pieces, at]);
+  // The next story's small copy is here before the bar is full, so its change opens on the photo itself.
+  useEffect(() => {
+    if (inView && count > 1) new Image().src = ownCopy(pieces[(at + 1) % count].image);
+  }, [at, count, inView, pieces]);
 
   const go = useCallback((k: number) => setAt((k + count) % count), [count]);
 
@@ -139,6 +145,8 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
         // Words and marks on the photo are always light (on-photo), in both themes.
         className={cn(CARD_HEIGHT, "season-halo on-photo relative isolate touch-pan-y overflow-hidden rounded-card bg-surface shadow-lift select-none")}
       >
+        <ChangingPhoto image={photo} sizes={SIZES} priority className="size-full object-cover" />
+        <div aria-hidden className="photo-scrim absolute inset-x-0 bottom-0 h-3/5" />
         {count > 1 ? <div aria-hidden className="photo-scrim pointer-events-none absolute inset-x-0 top-0 z-20 h-24 rotate-180" /> : null}
         {count > 1 ? (
           <div aria-hidden className="absolute inset-x-3 top-3 z-30 flex gap-1">
@@ -157,7 +165,7 @@ export function StoryReel({ pieces, label, className }: { pieces: StoryPiece[]; 
         ) : null}
         <div aria-live={stopped ? "polite" : "off"}>
           {pieces.map((p, j) => (
-            <Slide key={p.slug} piece={p} shown={j === at} first={j === 0} index={j} count={count} />
+            <Slide key={p.slug} piece={p} shown={j === at} index={j} count={count} />
           ))}
         </div>
         {count > 1 ? (

@@ -28,7 +28,7 @@ export const duration = {
 export const spring = {
   /** the chosen chip's frame sliding to it, a price rolling */
   chip: { type: "spring", duration: 0.25, bounce: 0 },
-  /** the dock's lit pill */
+  /** the light on the open category ring, and the Men and Women switch */
   dock: { type: "spring", duration: 0.3, bounce: 0.1 },
   /** photos under the finger: keep the finger's speed, no wobble */
   gallery: { type: "spring", duration: 0.45, bounce: 0 },

@@ -111,7 +111,8 @@ export function EmailSignIn({ next, lead, before }: { next: string; lead: boolea
               name="email"
               type="email"
               inputMode="email"
-              autoComplete="username email"
+              // One hint only: "username email" together is not valid, and Safari then offers no email at all.
+              autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
               maxLength={254}

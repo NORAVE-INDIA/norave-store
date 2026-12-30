@@ -28,6 +28,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sign in with an email", () => {
+  it("asks the browser for the shopper's email with one valid hint", () => {
+    render(<EmailSignIn next="/" lead />);
+    expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
+  });
+
   it("checks the email, then sends a code, the same for every email", async () => {
     const f = replies({ status: 200, body: { sent: true } });
     render(<EmailSignIn next="/collections/hats" lead />);
