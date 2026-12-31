@@ -59,9 +59,9 @@ export function V2Gallery({ images, name, slug, start = 0 }: { images: ProductIm
     <ProductGallery
       images={images}
       name={name}
-      // Grown from a card, it opens on the photo the card showed, with the card's file under it until its own is in.
-      start={from !== null && from.photo < images.length ? from.photo : start}
-      ready={from?.src || undefined}
+      start={start}
+      // Grown from a card, the card's file of the first photo stays under it until its own is in.
+      ready={(start === 0 && from) || undefined}
       photo="rounded-card bg-surface"
       slide="w-full"
       strip

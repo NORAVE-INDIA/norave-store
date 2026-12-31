@@ -13,7 +13,7 @@ import { CardLink, useLanded } from "./card-link";
 
 function Page({ slug }: { slug: string }) {
   const from = useLanded(slug);
-  return <p>{from === null ? "plain" : `landed on photo ${from.photo + 1}${from.src ? ` from ${from.src}` : ""}`}</p>;
+  return <p>{from === null ? "plain" : `landed${from && ` from ${from}`}`}</p>;
 }
 
 function two() {
@@ -52,7 +52,7 @@ describe("CardLink", () => {
     fireEvent.click(second);
     expect(names()).toEqual(["", "photo-cognac-belt"]);
     render(<Page slug="cognac-belt" />);
-    expect(screen.getByText("landed on photo 1")).toBeInTheDocument();
+    expect(screen.getByText("landed")).toBeInTheDocument();
     expect(names()).toEqual(["", ""]);
   });
 
@@ -66,7 +66,7 @@ describe("CardLink", () => {
     expect(screen.getByText("plain")).toBeInTheDocument();
   });
 
-  it("opens on the second photo when the card was showing it (hover or keyboard), so the photo never swaps as it lands", () => {
+  it("opens on the first photo even while the second is on show, and the second gives way (hover or keyboard)", () => {
     render(
       <CardLink
         slug="croc-belt"
@@ -74,30 +74,32 @@ describe("CardLink", () => {
         photo={
           <>
             <img alt="" src="https://cdn.example/croc-1.webp" />
-            <img alt="" data-second src="https://cdn.example/croc-2.webp" style={{ opacity: 1 }} />
+            <img alt="" src="https://cdn.example/croc-2.webp" style={{ opacity: 1 }} />
           </>
         }
       >
         Croc belt
       </CardLink>,
     );
+    for (const img of document.querySelectorAll("img")) Object.defineProperty(img, "currentSrc", { value: img.src });
     const link = screen.getByRole("link");
     link.addEventListener("click", (e) => e.preventDefault());
+    expect(link).not.toHaveAttribute("data-tapped");
     fireEvent.click(link);
+    expect(link).toHaveAttribute("data-tapped");
     render(<Page slug="croc-belt" />);
-    expect(screen.getByText("landed on photo 2")).toBeInTheDocument();
+    expect(screen.getByText("landed from https://cdn.example/croc-1.webp")).toBeInTheDocument();
+    expect(link).not.toHaveAttribute("data-tapped");
   });
 
-  it("opens on the first photo when the second is hidden, as on a phone", () => {
-    render(
-      <CardLink slug="croc-belt" className="" photo={<img alt="" data-second src="https://cdn.example/croc-2.webp" style={{ opacity: 0 }} />}>
-        Croc belt
-      </CardLink>,
-    );
-    const link = screen.getByRole("link");
-    link.addEventListener("click", (e) => e.preventDefault());
-    fireEvent.click(link);
-    render(<Page slug="croc-belt" />);
-    expect(screen.getByText("landed on photo 1")).toBeInTheDocument();
+  it("is a plain card again when pointed at after the page never came", () => {
+    const names = two();
+    const [first] = screen.getAllByRole("link");
+    first.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(first);
+    expect(first).toHaveAttribute("data-tapped");
+    fireEvent.pointerEnter(first);
+    expect(first).not.toHaveAttribute("data-tapped");
+    expect(names()).toEqual(["", ""]);
   });
 });
