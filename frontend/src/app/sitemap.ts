@@ -9,7 +9,7 @@ import { pageListSchema, storiesOf } from "@/lib/api/sections";
 import { loadSite } from "@/lib/api/site";
 import { env } from "@/lib/env";
 import { buildSitemapEntries, collectSlugs } from "@/lib/seo/sitemap";
-import { HERS } from "@/lib/side/side";
+import { HERS, HIS_LOOKBOOK } from "@/lib/side/side";
 
 /** A product or page list failure throws on purpose, for the same reason. Built from the store API on each request, so a product published or removed in Mission Control shows up at once. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -31,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const stories = storiesOf(pages);
   const women = !closed && site.state === "ready" && site.site.women.state === "everyone";
   const herStories = women && storiesOf(pages, "women").length > 0;
+  const hisLooks = !closed && (await getLooks("men")).length > 0;
   const herLooks = women && (await getLooks("women")).length > 0;
   return buildSitemapEntries({
     siteUrl: env.NEXT_PUBLIC_SITE_URL,
@@ -42,7 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changed,
     pageChanged: new Map(pages.flatMap((p) => (p.changed ? [[p.slug, p.changed] as const] : []))),
     journal: closed ? undefined : storiesOf(pages, women ? "men" : undefined)[0]?.story.date,
-    womenPaths: women ? [HERS.home, HERS.shop, ...(herLooks ? [HERS.lookbook] : []), ...(herStories ? [HERS.journal] : [])] : [],
+    sidePaths: [...(hisLooks ? [HIS_LOOKBOOK] : []), ...(women ? [HERS.home, HERS.shop, ...(herLooks ? [HERS.lookbook] : []), ...(herStories ? [HERS.journal] : [])] : [])],
     covers: new Map(stories.map((p) => [p.slug, p.story.image])),
   });
 }

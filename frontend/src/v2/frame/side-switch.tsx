@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { LABEL } from "../look";
 import { spring } from "../motion";
 
-type Props = { /** her Journal has stories, so the men's Journal leads to it */ herJournal: boolean; className?: string };
+type Props = { /** every page the two menus lead to, so a Lookbook or Journal leads to the other side's only when it is there */ menus: readonly string[]; className?: string };
 
 /**
  * Men or Women, in the header on every page (WOMENS-STORE-PLAN.md, section 5), for whoever may see both. Two links, so
@@ -36,7 +36,7 @@ function WithAddress(props: Props) {
 
 const SIDES: readonly Side[] = ["men", "women"];
 
-function Pair({ herJournal, className, search }: Props & { search: string }) {
+function Pair({ menus, className, search }: Props & { search: string }) {
   const side = useSide();
   const path = usePathname() ?? "/";
   const reduce = useReducedMotion();
@@ -47,7 +47,7 @@ function Pair({ herJournal, className, search }: Props & { search: string }) {
         return (
           <Link
             key={s}
-            href={acrossHref(s, path, search, herJournal)}
+            href={acrossHref(s, path, search, menus)}
             aria-current={on ? "true" : undefined}
             onClick={(e) => {
               if (isPlainTap(e)) chooseSide(s, e.currentTarget.getBoundingClientRect());

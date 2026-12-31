@@ -56,6 +56,10 @@ describe("sitemap", () => {
     expect(await hers("everyone", "men")).toEqual(["/women", "/women/shop"]);
     getLooks.mockResolvedValue([{}]);
     expect(await hers("everyone", "women")).toEqual(["/women", "/women/shop", "/women/lookbook", "/women/journal"]);
+    // The men's Lookbook is there whenever it has a look.
+    expect((await sitemap()).map((e) => e.url)).toContain("https://shop.example/lookbook");
+    getLooks.mockImplementation(async (side) => (side === "women" ? [{}] : []));
+    expect((await sitemap()).map((e) => e.url)).not.toContain("https://shop.example/lookbook");
   });
   it("lists the live collections and the page of every collection", async () => {
     apiGet.mockResolvedValue({ pages: [] });

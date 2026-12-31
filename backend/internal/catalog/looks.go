@@ -38,10 +38,11 @@ type rawShot struct {
 	Variants  json.RawMessage `json:"variants"`
 }
 
-// sceneLook is a look that is a whole photo, drawn only in her Lookbook. His runway takes a model cut out.
+// sceneLook is a look that is a whole photo, told in one side's Lookbook. The runway takes a model cut out.
 const sceneLook = "scene"
 
-// Looks returns every visible look of one side in runway order, from the cache when it can. The whole store shows his.
+// Looks returns every visible look of one side in Mission Control's order, from the cache when it can. Asked for no
+// side it is the runway: the men's cut-outs only.
 func (s *Service) Looks(ctx context.Context, side Side) (LooksResponse, error) {
 	return readcache.Load(ctx, s.cache, side.key(readcache.LooksKey), readcache.Fixed[LooksResponse](readcache.LooksTag, readcache.ProductListTag),
 		readcache.DefaultTTL, func(ctx context.Context) (LooksResponse, error) { return s.looks(ctx, side) })
@@ -54,7 +55,7 @@ func (s *Service) looks(ctx context.Context, side Side) (LooksResponse, error) {
 	if err != nil {
 		return LooksResponse{}, fmt.Errorf("list looks: %w", err)
 	}
-	if side != SideWomen {
+	if side == SideAll {
 		rows = slices.DeleteFunc(rows, func(r dbq.CatalogPublicLooksV2) bool { return str(r.Kind) == sceneLook })
 	}
 	looks, err := s.buildLooks(ctx, rows, side)

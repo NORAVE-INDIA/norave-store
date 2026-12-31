@@ -217,17 +217,22 @@ func TestRailLooksAndCollectionsBySide(t *testing.T) {
 	if len(scene.Shots) != 2 || scene.Shots[0].Focus != "10% 20%" || scene.Shots[0].Piece == nil || scene.Shots[0].Piece.Slug != "beta" || scene.Shots[1].Piece != nil {
 		t.Errorf("closer photos: %+v", scene.Shots)
 	}
-	for _, side := range []Side{SideAll, SideMen} {
-		his, err := svc.Looks(ctx, side)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(his.Looks) != 1 || his.Looks[0].Kind != "cut_out" {
-			t.Errorf("his runway for %q takes only cut-outs: %+v", side, his.Looks)
-		}
-		if b, _ := json.Marshal(his.Looks[0].Shots); string(b) != "[]" {
-			t.Errorf("shots are %s, want an empty list", b)
-		}
+	his, err := svc.Looks(ctx, SideMen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(his.Looks) != 2 || his.Looks[1].Kind != "scene" || len(his.Looks[1].Pieces) != 1 || his.Looks[1].Pieces[0].Slug != "alpha" {
+		t.Errorf("his looks: %+v, want the cut-out and the scene with his own piece", his.Looks)
+	}
+	runway, err := svc.Looks(ctx, SideAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runway.Looks) != 1 || runway.Looks[0].Kind != "cut_out" {
+		t.Fatalf("the runway takes only cut-outs: %+v", runway.Looks)
+	}
+	if b, _ := json.Marshal(runway.Looks[0].Shots); string(b) != "[]" {
+		t.Errorf("shots are %s, want an empty list", b)
 	}
 
 	list, err := svc.Collections(ctx, SideWomen)

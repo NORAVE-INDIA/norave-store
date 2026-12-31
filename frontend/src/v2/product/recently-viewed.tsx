@@ -10,8 +10,7 @@ import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { ProductCard, ProductCardSkeleton } from "../kit/product-card";
-import { LABEL } from "../look";
-import { V2_GRID } from "../sections/products-section";
+import { LABEL, V2_GRID } from "../look";
 import { SectionHead } from "../sections/section-head";
 import { clearViewed, forgetViewed, rememberViewed, subscribeViewed, viewedList, viewedSnapshot } from "./recent";
 

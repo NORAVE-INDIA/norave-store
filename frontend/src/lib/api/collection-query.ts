@@ -146,6 +146,11 @@ export function journalLabel(site: Pick<Site, "nav" | "footer"> | null): string 
   return menuLabel(site, "/journal", "Journal");
 }
 
+/** The men's Lookbook's name: the label of its menu or footer link, else "Lookbook". */
+export function lookbookLabel(site: Pick<Site, "nav" | "footer"> | null): string {
+  return menuLabel(site, "/lookbook", "Lookbook");
+}
+
 /** The name of a page of the women's side: its label in her own menu, else the store's own. */
 export function herLabel(site: Pick<Site, "women"> | null, href: string, fallback: string): string {
   return site?.women.nav.find((l) => l.href === href)?.label ?? fallback;
