@@ -34,3 +34,6 @@ export const LABEL = "text-[0.66rem] font-semibold tracking-[0.16em] uppercase";
 export function inV2Store(): boolean {
   return typeof document !== "undefined" && document.querySelector('[data-store="v2"]') !== null;
 }
+
+/** The new store's grid: two across on a phone, three from a tablet, four on a wide screen. */
+export const V2_GRID = "grid list-none grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 md:gap-y-12 xl:grid-cols-4";

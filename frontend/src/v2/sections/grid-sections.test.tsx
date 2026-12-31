@@ -1,4 +1,4 @@
-import { fireEvent, render as plain, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as plain, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { RailHead, railDot, TODAY_RAIL } from "@/components/sections/trending-rail/rail-head";
@@ -20,7 +20,9 @@ import { TeamSection } from "./team-section";
 import { TilesSection } from "./tiles-section";
 import { V2_RAIL } from "./trending-section";
 
+const getLooks = vi.hoisted(() => vi.fn(async (): Promise<Look[]> => []));
 // The card's button opens its page through the router when the piece cannot load.
+vi.mock("@/lib/api/looks", () => ({ getLooks: () => getLooks() }));
 vi.mock("next/navigation", async (real) => ({ ...(await real<object>()), useRouter: () => ({ push: () => {} }) }));
 
 /** Cards carry the heart, which reads saved pieces through the page's query cache, as in the page frame. */
@@ -43,8 +45,8 @@ const cover = { alt: "", width: 800, height: 1000, sources: [{ width: 800, src: 
 const collection = (slug: string, name: string, count = 3): CollectionCard => ({ slug, name, description: "", cover, count });
 
 describe("the new store's products section", () => {
-  it("puts the heading and the way to every piece in one row above the grid", () => {
-    render(<ProductsSection section={products({ count: 2, view_all: "Every piece" })} products={cards(4)} />);
+  it("puts the heading and the way to every piece in one row above the grid", async () => {
+    render((await ProductsSection({ section: products({ count: 2, view_all: "Every piece" }), products: cards(4) }))!);
     const heading = screen.getByRole("heading", { level: 2, name: "Shop" });
     const link = screen.getByRole("link", { name: "Every piece" });
     expect(link).toHaveAttribute("href", "/shop");
@@ -52,34 +54,34 @@ describe("the new store's products section", () => {
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Piece 1", "Piece 2"]);
   });
 
-  it("leaves the link out when every piece is already shown", () => {
-    render(<ProductsSection section={products({ heading: "New in" })} products={cards(3)} />);
+  it("leaves the link out when every piece is already shown", async () => {
+    render((await ProductsSection({ section: products({ heading: "New in" }), products: cards(3) }))!);
     expect(screen.getByRole("heading", { level: 2, name: "New in" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View all" })).toBeNull();
   });
 
-  it("shows the price with the saving on the card, linked to the piece", () => {
-    render(<ProductsSection section={products()} products={[card(1, { price_paise: 71000, mrp_paise: 100000 })]} />);
+  it("shows the price with the saving on the card, linked to the piece", async () => {
+    render((await ProductsSection({ section: products(), products: [card(1, { price_paise: 71000, mrp_paise: 100000 })] }))!);
     const link = screen.getByRole("link", { name: /^Piece 1/ });
     expect(link).toHaveAttribute("href", "/products/piece-1");
     expect(link).toHaveTextContent("₹710");
     expect(link).toHaveTextContent("29%");
   });
 
-  it("keeps the link when a full page loaded, even if every piece loaded is shown", () => {
-    render(<ProductsSection section={products()} products={cards(3)} fullPage />);
+  it("keeps the link when a full page loaded, even if every piece loaded is shown", async () => {
+    render((await ProductsSection({ section: products(), products: cards(3), fullPage: true }))!);
     expect(screen.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/shop");
   });
 
-  it("draws the numbered list when Mission Control chose it", () => {
-    render(<ProductsSection section={products({ layout: "list", heading: "The list" })} products={cards(2)} />);
+  it("draws the numbered list when Mission Control chose it", async () => {
+    render((await ProductsSection({ section: products({ layout: "list", heading: "The list" }), products: cards(2) }))!);
     expect(screen.getByRole("heading", { level: 2, name: "The list" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 
-  it("dims a sold-out piece on both its photos and says so on the photo", () => {
+  it("dims a sold-out piece on both its photos and says so on the photo", async () => {
     const photo = { alt: "", width: 800, height: 1000, sources: [{ width: 800, src: "https://media.example.test/p.webp" }] };
-    render(<ProductsSection section={products()} products={[card(1, { image: photo, hover_image: photo, sell_state: "ready", stock: "sold_out" })]} />);
+    render((await ProductsSection({ section: products(), products: [card(1, { image: photo, hover_image: photo, sell_state: "ready", stock: "sold_out" })] }))!);
     const link = screen.getByRole("link", { name: /^Piece 1/ });
     expect(link).toHaveTextContent("Sold out");
     const [main, second] = link.querySelectorAll("img");
@@ -88,8 +90,23 @@ describe("the new store's products section", () => {
     expect(second.className).not.toContain("group-hover:opacity-100");
   });
 
-  it("shows nothing when there are no live pieces", () => {
-    const { container } = render(<ProductsSection section={products()} products={[]} />);
+  it("puts the way to the Lookbook beside an odd piece out, once he has a tall photo", async () => {
+    const tall = fixtureLook({ kind: "scene", image: fixtureImage({ width: 900, height: 1200 }) });
+    getLooks.mockResolvedValueOnce([tall]);
+    render((await ProductsSection({ section: products(), products: cards(1) }))!);
+    expect(screen.getByRole("link", { name: "See them worn" })).toHaveAttribute("href", "/lookbook");
+    cleanup();
+    getLooks.mockResolvedValueOnce([{ ...tall, image: fixtureImage({ width: 1600, height: 900 }) }]);
+    render((await ProductsSection({ section: products(), products: cards(1) }))!);
+    expect(screen.queryByRole("link", { name: "See them worn" })).toBeNull();
+    cleanup();
+    getLooks.mockClear();
+    render((await ProductsSection({ section: products(), products: cards(2) }))!);
+    expect(getLooks).not.toHaveBeenCalled(); // an even row is full already
+  });
+
+  it("shows nothing when there are no live pieces", async () => {
+    const { container } = render((await ProductsSection({ section: products(), products: [] })) ?? <></>);
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -191,8 +208,8 @@ describe("the new store's team", () => {
 describe("the new store's lookbook", () => {
   const looks: Look[] = [fixtureLook({ id: "l1", image: fixtureImage({ alt: "Model in the hat" }), pieces: [{ slug: "west-belt", name: "West Belt", price_paise: 149900, mrp_paise: null, image: fixtureImage(), x: 0.5, y: 0.5 }] })];
 
-  it("dresses the runway with the rounded stage and pieces, spaced labels and round buttons, keeping its behaviour", () => {
-    render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "The lookbook" }} looks={looks} />);
+  it("dresses the runway with the rounded stage and pieces, spaced labels and round buttons, keeping its behaviour", async () => {
+    render(await LookbookSection({ section: { id: "l", type: "lookbook", heading: "The lookbook" }, looks }));
     expect(screen.getByRole("heading", { level: 2, name: "The lookbook" })).toHaveClass("tracking-[0.16em]");
     expect(screen.getByRole("heading", { level: 3, name: "In this look" })).toHaveClass("text-[0.66rem]");
     expect(screen.getByRole("button", { name: "Next look" })).toHaveClass("rounded-full");
@@ -203,15 +220,23 @@ describe("the new store's lookbook", () => {
     expect(screen.getByRole("link", { name: "Shop the look" })).toHaveClass("tracking-[0.16em]");
   });
 
-  it("opens a pin's card with the rounded corners", () => {
-    render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "" }} looks={looks} />);
+  it("opens a pin's card with the rounded corners", async () => {
+    render(await LookbookSection({ section: { id: "l", type: "lookbook", heading: "" }, looks }));
     const pin = screen.getByRole("link", { name: "West Belt, ₹1,499" });
     fireEvent.pointerEnter(pin, { pointerType: "mouse" });
     expect(within(pin).getByText("West Belt").parentElement).toHaveClass("rounded-inner");
   });
 
-  it("shows nothing when there are no looks", () => {
-    const { container } = render(<LookbookSection section={{ id: "l", type: "lookbook", heading: "" }} looks={[]} />);
+  it("tells his first whole photo and leads to the rest", async () => {
+    getLooks.mockResolvedValueOnce([...looks, fixtureLook({ id: "s1", kind: "scene", title: "Last Song" })]);
+    render(await LookbookSection({ section: { id: "l", type: "lookbook", heading: "" }, looks }));
+    expect(screen.getByRole("article", { name: "Last Song" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See all 2 looks" })).toHaveAttribute("href", "/lookbook");
+    expect(screen.queryByRole("button", { name: "Next look" })).toBeNull();
+  });
+
+  it("shows nothing when there are no looks", async () => {
+    const { container } = render(await LookbookSection({ section: { id: "l", type: "lookbook", heading: "" }, looks: [] }));
     expect(container).toBeEmptyDOMElement();
   });
 });

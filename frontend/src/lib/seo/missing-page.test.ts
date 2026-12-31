@@ -94,7 +94,9 @@ describe("isMissingPage for the women's pages", () => {
     expect(await isMissingPage("/journal", async (path) => (path === "/v1/site" ? null : ask(path)))).toBe(false);
   });
 
-  it("her Lookbook is missing only with no look of hers, never in an outage", async () => {
+  it("a Lookbook is missing only with no look of its side, never in an outage", async () => {
+    const hersOnly = async (path: string) => ({ status: 200, body: { looks: path === "/v1/looks?for=women" ? [{ id: "a" }] : [] } });
+    expect([await isMissingPage("/lookbook", hersOnly), await isMissingPage("/women/lookbook", hersOnly)]).toEqual([true, false]);
     expect(await isMissingPage("/women/lookbook", answer(200, { looks: [] }))).toBe(true);
     expect(await isMissingPage("/women/lookbook", answer(200, { looks: [{ id: "a" }] }))).toBe(false);
     expect(await isMissingPage("/women/lookbook", answer(503))).toBe(false);

@@ -1,27 +1,27 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { type ComponentType, Suspense } from "react";
 
 import { LoadFailed } from "@/components/layout/load-failed";
 import { TEXT_BUTTON } from "@/components/shared/solid-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type CollectionDress, CollectionView } from "@/features/collections/collection-view";
-import { Lookbook, type LookbookDress } from "@/features/products/lookbook";
+import { Lookbook } from "@/features/products/lookbook";
 import { ShareGate } from "@/features/share/share-gate";
 import { SharePresence } from "@/features/share/share-presence";
 import { queryString, readQuery } from "@/lib/api/collection-query";
 import { loadCollection } from "@/lib/api/collections-load";
-import { getLooks } from "@/lib/api/looks";
+import { getLooks, type Look } from "@/lib/api/looks";
 import { loadSite } from "@/lib/api/site";
 import { loadShare } from "@/lib/share-server";
 import { ButtonIcon } from "@/components/shared/button-icon";
 
-/** The route's own props, plus the dress of what is shared: today's look when left out, the new store's when given. */
+/** The route's own props, plus how the new store draws what is shared: today's look when left out. */
 type Props = {
   params: Promise<{ key: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   collection?: CollectionDress;
-  lookbook?: LookbookDress;
+  lookbook?: ComponentType<{ looks: Look[] }>;
 };
 
 /** The quiet column the gate and the ended link sit in, under the store's own header. */
@@ -61,7 +61,7 @@ export function ShareRoute(props: Props) {
   );
 }
 
-async function ShareBody({ params, searchParams, collection: collectionDress, lookbook }: Props) {
+async function ShareBody({ params, searchParams, collection: collectionDress, lookbook: Whole }: Props) {
   // Read for every visit (this browser's opening), never built ahead, as the tracking page.
   await connection();
   const [{ key }, picks] = await Promise.all([params, searchParams]);
@@ -88,15 +88,17 @@ async function ShareBody({ params, searchParams, collection: collectionDress, lo
   }
   const presence = <SharePresence shareKey={key} email={share.email} look={share.kind === "lookbook" ? "lookbook" : share.collection_slug} />;
   if (share.kind === "lookbook") {
-    const [looks, site] = await Promise.all([getLooks(), loadSite()]);
+    const [looks, site] = await Promise.all([getLooks(Whole ? "men" : undefined), loadSite()]);
     return (
       <>
-        {looks.length > 0 ? (
-          <Lookbook looks={looks} name={site.state === "ready" ? site.site.brand.name : ""} dress={lookbook} lead />
-        ) : (
+        {looks.length === 0 ? (
           <Note title="The lookbook is being made">
             <p className="text-sm text-muted-foreground">New looks are on their way. Please look again soon.</p>
           </Note>
+        ) : Whole ? (
+          <Whole looks={looks} />
+        ) : (
+          <Lookbook looks={looks} name={site.state === "ready" ? site.site.brand.name : ""} lead />
         )}
         {presence}
       </>

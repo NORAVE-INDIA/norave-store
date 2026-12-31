@@ -3,9 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import V2SharePage from "@/app/(v2)/v2/s/[key]/page";
 import { CollectionView } from "@/features/collections/collection-view";
-import { Lookbook } from "@/features/products/lookbook";
 import { V2_COLLECTION } from "@/v2/collections/dress";
-import { V2_LOOKBOOK } from "@/v2/sections/lookbook-section";
+import { HisLookbook } from "@/v2/looks/his-lookbook";
 
 const share = vi.hoisted(() => ({ kind: "collection" as "collection" | "lookbook" }));
 
@@ -15,7 +14,7 @@ vi.mock("@/lib/share-server", () => ({
 }));
 vi.mock("@/lib/api/collections-load", () => ({ loadCollection: async () => ({ state: "ready", page: { collection: { slug: "boots" } } }) }));
 vi.mock("@/lib/api/site", () => ({ loadSite: async () => ({ state: "unavailable" }) }));
-vi.mock("@/lib/api/looks", () => ({ getLooks: async () => [{ id: "l1" }] }));
+vi.mock("@/lib/api/looks", () => ({ getLooks: async (side?: string) => [{ id: side ?? "runway" }] }));
 
 type Props = { children?: ReactNode };
 
@@ -35,9 +34,9 @@ describe("a share link in the new store", () => {
     expect((grid?.props as { dress?: unknown }).dress).toBe(V2_COLLECTION);
   });
 
-  it("draws the shared lookbook in the new store's dress", async () => {
+  it("draws the men's whole Lookbook, photos and all, for a shared lookbook", async () => {
     share.kind = "lookbook";
-    const runway = (await drawn()).find((e) => e.type === Lookbook);
-    expect((runway?.props as { dress?: unknown }).dress).toBe(V2_LOOKBOOK);
+    const book = (await drawn()).find((e) => e.type === HisLookbook);
+    expect((book?.props as { looks?: unknown }).looks).toEqual([{ id: "men" }]);
   });
 });

@@ -10,25 +10,28 @@ import { ProductImage } from "@/components/shared/product-image";
 import type { LookPiece } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
-import { CardLink } from "../../kit/card-link";
-import { Price } from "../../kit/price";
-import { duration, ease } from "../../motion";
-import { HER_ARROW } from "../kit";
+import { CardLink } from "../kit/card-link";
+import { Price } from "../kit/price";
+import { duration, ease } from "../motion";
+import { HER_ARROW } from "../women/kit";
 
-/** One pearl: its piece and where it stands on the whole photo and on the slice a phone shows, null where that leaves it out. */
-export type Pearl = { piece: LookPiece; x: number; y: number; phone: number | null };
+/** How a side dresses its looks: the cut of each photo, its mark on a piece (`spot` colours the mark's light) and its headings. */
+export type LookDress = { tall: string; wide: string; close: string; /** a photo inside a close one's frame */ inner: string; mark: string; spot: string; title: string };
+
+/** One pin: its piece and where it stands on the whole photo and on the slice a phone shows, null where that leaves it out. */
+export type Pin = { piece: LookPiece; x: number; y: number; phone: number | null };
 
 const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
 const hrefOf = (p: LookPiece) => `/products/${p.slug}`;
 
 /**
- * The pearls on a look's photo, one on each piece worn (owner, 28 Dec 2026). A first press opens the piece's card beside
- * its pearl; pressing the same pearl again, or the card, goes to the piece's page, the photo in the card growing into
+ * The marks on a look's photo, one on each piece worn (owner, 28 Dec 2026): pearls on her side, silver on his. A first press opens the piece's card beside
+ * its mark; pressing the same mark again, or the card, goes to the piece's page, the photo in the card growing into
  * the page's own. A press anywhere else, or Escape, puts the card away. The rows beside the photo name the same pieces
- * with their prices, so all of it is left out of the reading and Tab order. A pearl and its row light up together
+ * with their prices, so all of it is left out of the reading and Tab order. A mark and its row light up together
  * (`data-look` in women.css).
  */
-export function LookPearls({ pearls }: { pearls: Pearl[] }) {
+export function LookPins({ pins, dress }: { pins: Pin[]; dress: LookDress }) {
   const [open, setOpen] = useState<number | null>(null);
   const still = useReducedMotion() ?? false;
   const all = useRef<HTMLDivElement>(null);
@@ -52,15 +55,15 @@ export function LookPearls({ pearls }: { pearls: Pearl[] }) {
   const press = (e: MouseEvent, i: number) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab or window, as any link
     e.preventDefault();
-    // Found by its pearl: the card before it may still be on its way out.
+    // Found by its mark: the card before it may still be on its way out.
     if (open === i) all.current?.querySelector<HTMLElement>(`[data-card="${i}"] a`)?.click();
     else setOpen(i);
   };
 
-  const shown = open === null ? null : pearls[open];
+  const shown = open === null ? null : pins[open];
   return (
     <div ref={all} aria-hidden className="contents">
-      {pearls.map(({ piece, x, y, phone }, i) => (
+      {pins.map(({ piece, x, y, phone }, i) => (
         <Link
           key={piece.slug}
           href={hrefOf(piece)}
@@ -70,14 +73,14 @@ export function LookPearls({ pearls }: { pearls: Pearl[] }) {
           onClick={(e) => press(e, i)}
           // Where Mission Control put the pin, on the whole photo and on the slice a phone shows.
           style={{ "--x": percent(x), "--y": percent(y), "--phone": percent(phone ?? 0) } as CSSProperties}
-          className={cn("pearl-spot absolute top-(--y) left-(--phone) z-10 grid size-11 -translate-1/2 place-items-center rounded-full outline-none md:left-(--x)", phone === null && "max-md:hidden")}
+          className={cn("pin-spot absolute top-(--y) left-(--phone) z-10 grid size-11 -translate-1/2 place-items-center rounded-full outline-none md:left-(--x)", dress.spot, phone === null && "max-md:hidden")}
         >
-          <span className="pearl size-3 rounded-full md:size-4.5" />
+          <span className={cn(dress.mark, "size-3 rounded-full md:size-4.5")} />
         </Link>
       ))}
       <LazyMotion features={domAnimation}>
         <AnimatePresence>
-          {shown ? <PieceCard key={shown.piece.slug} pearl={shown} at={open} still={still} /> : null}
+          {shown ? <PieceCard key={shown.piece.slug} pin={shown} at={open} still={still} dress={dress} /> : null}
         </AnimatePresence>
       </LazyMotion>
     </div>
@@ -85,13 +88,13 @@ export function LookPearls({ pearls }: { pearls: Pearl[] }) {
 }
 
 /**
- * Where the card stands: beside its pearl, on the side with more room, so she and her other pearls stay in sight. Up and
- * down it slides by as much of itself as the pearl has come down the photo, so it never leaves it.
+ * Where the card stands: beside its mark, on the side with more room, so the person and the other marks stay in sight. Up and
+ * down it slides by as much of itself as the mark has come down the photo, so it never leaves it.
  */
 const PLACE = "absolute z-30 top-(--y) -translate-y-(--y)";
 
-function PieceCard({ pearl, at, still }: { pearl: Pearl; /** which pearl it is, among the look's */ at: number | null; still: boolean }) {
-  const { piece, x, y, phone } = pearl;
+function PieceCard({ pin, at, still, dress }: { pin: Pin; /** which one it is, among the look's */ at: number | null; still: boolean; dress: LookDress }) {
+  const { piece, x, y, phone } = pin;
   const [left, phoneLeft] = [x > 0.5, (phone ?? 0) > 0.5];
   const small = still ? 1 : 0.92;
   return (
@@ -109,15 +112,15 @@ function PieceCard({ pearl, at, still }: { pearl: Pearl; /** which pearl it is, 
         initial={{ opacity: 0, scale: small }}
         animate={{ opacity: 1, scale: 1, transition: { duration: duration.sheetIn, ease: ease.out } }}
         exit={{ opacity: 0, scale: small, transition: { duration: duration.popover, ease: ease.inOut } }}
-        // It opens out of its pearl.
+        // It opens out of its mark.
         className={cn("drop-shadow-(--her-shadow)", phoneLeft ? "max-md:origin-right" : "max-md:origin-left", left ? "md:origin-right" : "md:origin-left")}
       >
         <CardLink
           slug={piece.slug}
           tabIndex={-1}
-          className="group flex w-36 flex-col items-center bg-(--plate-solid) p-2 pb-4 text-center text-foreground [clip-path:url(#her-curve)] md:w-52 md:p-2.5 md:pb-5"
+          className={cn("group flex w-36 flex-col items-center bg-(--plate-solid) p-2 pb-4 text-center text-foreground md:w-52 md:p-2.5 md:pb-5", dress.close)}
           photo={
-            <div className="grid aspect-square w-full flex-none place-items-center overflow-hidden bg-surface [clip-path:url(#her-curve)] md:aspect-[3/4]">
+            <div className={cn("grid aspect-square w-full flex-none place-items-center overflow-hidden bg-surface md:aspect-[3/4]", dress.inner)}>
               {piece.image ? <ProductImage image={{ ...piece.image, alt: "" }} sizes="(min-width: 768px) 12rem, 11rem" className="size-full object-cover" /> : <Ornament />}
             </div>
           }

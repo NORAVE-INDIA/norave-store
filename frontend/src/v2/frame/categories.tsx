@@ -8,7 +8,6 @@ import { useEffect, useRef } from "react";
 
 import { HeaderStepRow, useHeaderSteps } from "@/features/checkout/header-steps";
 import type { SiteLink } from "@/lib/api/site";
-import { HERS } from "@/lib/side/side";
 import { cn } from "@/lib/utils";
 
 import { LABEL } from "../look";
@@ -39,7 +38,7 @@ export function Categories({ nav, hers }: { nav: SiteLink[]; /** the women's sid
         ) : hers ? (
           // Both menus are in the page, which is the same for everybody; the side on screen shows its own.
           <m.div key="sides" {...FADE} className="[[data-women]_&]:flex [[data-women]_&]:items-center [[data-women]_&]:gap-1.5 [[data-women]_&]:pb-2 md:[[data-women]_&]:grid md:[[data-women]_&]:grid-cols-[1fr_auto_1fr] md:[[data-women]_&]:gap-4">
-            <SideSwitch herJournal={hers.some((l) => l.href === HERS.journal)} className="ml-(--gutter) md:justify-self-start" />
+            <SideSwitch menus={[...nav, ...hers].map((l) => l.href)} className="ml-(--gutter) md:justify-self-start" />
             <Menu nav={nav} path={path} beside className="women:hidden" />
             <Menu nav={hers} path={path} beside className="hidden women:block" />
           </m.div>
