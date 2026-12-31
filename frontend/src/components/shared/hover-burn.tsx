@@ -3,8 +3,10 @@
 import { useEffect, useRef } from "react";
 
 import { BACK, BURN, calm, createBurn } from "@/lib/photo-burn/burn";
+import { cn } from "@/lib/utils";
 
 import { BURN_CANVAS } from "./changing-photo";
+import { TAPPED } from "./product-image";
 
 /**
  * On a card with two photos, inside the frame and after both: pointing at the card burns the second through the first,
@@ -59,5 +61,5 @@ export function HoverBurn() {
       burn.clear();
     };
   }, []);
-  return <canvas ref={ref} hidden aria-hidden className={BURN_CANVAS} />;
+  return <canvas ref={ref} hidden aria-hidden className={cn(BURN_CANVAS, "transition-opacity", TAPPED)} />;
 }

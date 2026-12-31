@@ -19,9 +19,9 @@ import { RecentOnProduct } from "./recently-viewed";
  */
 export const V2_PRODUCT: ProductDress = {
   // --stage is the widest a photo may be and still stand whole in the window, under the slim bar. Its column is that and
-  // the small photos beside it, and never more than its share of the page.
+  // the small photos beside it, and never more than its share of the page. Relative: the photo's colours spread over it.
   layout:
-    "container-page grid gap-6 pt-4 pb-8 [--stage:max(18rem,calc((100dvh-6.6rem)*0.8))] md:pt-8 lg:grid-cols-[min(calc(55%-1.9rem),calc(var(--stage)+4.75rem))_minmax(0,1fr)] lg:gap-14 lg:pt-10",
+    "relative container-page grid gap-6 pt-4 pb-8 [--stage:max(18rem,calc((100dvh-6.6rem)*0.8))] md:pt-8 lg:grid-cols-[min(calc(55%-1.9rem),calc(var(--stage)+4.75rem))_minmax(0,1fr)] lg:gap-14 lg:pt-10",
   title: "font-luxe font-light text-[clamp(2rem,5vw,3.25rem)] leading-[1.02] text-balance text-foreground",
   ornament: false,
   Gallery: V2Gallery,

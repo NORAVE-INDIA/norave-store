@@ -17,7 +17,7 @@ export const FEATURED_SIZES = `(min-width: 1024px) 55vw, ${FULL_WIDTH}`;
 export const FEATURED_BUTTON = "View the piece";
 
 /**
- * One product shown large: its photo floats above the page with a reflection, its second photo rests beside it
+ * One product shown large: its photo stands on the page with a reflection, its second photo rests beside it
  * and lifts when pointed at, the name rises into place with the price under a short rule.
  */
 export function FeaturedProduct({ card, headingId = "featured-heading", button = FEATURED_BUTTON }: { card: Card; headingId?: string; button?: string }) {
@@ -27,7 +27,7 @@ export function FeaturedProduct({ card, headingId = "featured-heading", button =
     <section aria-labelledby={headingId} className="container-page py-16 md:py-28">
       <Link href={`/products/${card.slug}`} className="group grid gap-10 outline-offset-8 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-20">
         <div className="relative">
-          <FloatingStage image={{ ...card.image, alt: card.image.alt || card.name }} sizes={FEATURED_SIZES} loupe={false} className="mx-auto w-full max-w-xl" />
+          <FloatingStage image={{ ...card.image, alt: card.image.alt || card.name }} sizes={FEATURED_SIZES} className="mx-auto w-full max-w-xl" />
           {card.hover_image ? (
             <div aria-hidden className="absolute -right-2 bottom-[18%] hidden w-[34%] overflow-hidden bg-surface shadow-[0_24px_40px_-16px_rgba(0,0,0,0.35)] transition-transform duration-(--duration-slow) ease-(--ease-soft) group-hover:-translate-y-2 motion-reduce:transition-none lg:block">
               <div className="aspect-[4/5]">

@@ -3,6 +3,7 @@
 Notes on how the website works: pages, components, data and deploy steps. One file per topic.
 
 - [Lookbook](LOOKBOOK.md): the looks read, pins on the runway and the Products list layout.
+- [Product page](PRODUCT-PAGE.md): the photo's colours over the page, and a photo that stands still.
 - [Codes](CODES.md): links with a code, the arrival line and Your codes.
 - [Delivery](DELIVERY.md): when a ready piece arrives, in general and for the shopper's pin code.
 - [Gifts](GIFTS.md): This is a gift at checkout, the note for the card and a tracking page with no prices (U7).

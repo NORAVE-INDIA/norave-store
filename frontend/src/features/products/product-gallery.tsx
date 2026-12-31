@@ -6,8 +6,7 @@ import { preload } from "react-dom";
 import { productSlugHere, track } from "@/lib/analytics/track";
 import { type Burn, calm, changePhoto, createBurn } from "@/lib/photo-burn/burn";
 
-import { BURN_CANVAS } from "@/components/shared/changing-photo";
-import { FloatingStage } from "@/components/shared/floating-stage";
+import { BURN_CANVAS, ChangingPhoto } from "@/components/shared/changing-photo";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
 import { ownCopy } from "@/lib/media-url";
@@ -41,8 +40,8 @@ type Props = {
   start?: number;
   /** A file of that photo already in the browser (the card's), shown under it until its own file is in; else its small copy. */
   ready?: string;
-  /** What lies behind the photo in view: the season's light. */
-  behind?: (image: Img) => ReactNode;
+  /** What the photo in view sets around the whole piece: its colours over the page. Once, for either layout. */
+  around?: (image: Img) => ReactNode;
 };
 
 type ThumbProps = { image: Img; label: string; current: boolean; onPick: () => void; sizes: string; /** Its size on the page. */ className: string; /** Set on a phone: true holds only its place, false brings the photo, which fades in. */ waits?: boolean };
@@ -79,13 +78,16 @@ function Thumb({ image, label, current, onPick, sizes, className, waits }: Thumb
   );
 }
 
-/** Phone: swipe through every photo. Desktop: one large photo floating above the page, with a loupe, and thumbnails below or beside it. */
-export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", strip = false, overlay = null, morph, start = 0, ready, behind }: Props) {
+/** Phone: swipe through every photo. Desktop: one large photo standing on the page, and thumbnails below or beside it. */
+export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-[88%]", strip = false, overlay = null, morph, start = 0, ready, around }: Props) {
   const [active, setActive] = useState(start);
   const [back, setBack] = useState(false);
   // One photo only carries the name, the one it opened on: that swipe on a phone, that stage on a computer.
   // None until the page wakes, so the name is never moved from one photo to the other.
   const large = useLarge();
+  // It is read only as the page arrives, so the layout the page woke in keeps it when the window changes width.
+  const [woke, setWoke] = useState(large);
+  if (woke === null && large !== null) setWoke(large);
   const lead = (node: ReactNode, here: boolean) =>
     morph ? (
       <ViewTransition name={here ? morph : undefined} share="morph" default="none">
@@ -195,10 +197,10 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
 
   return (
     // Never as wide as the row of small photos: the row scrolls, not the page.
-    // On a computer the photo is held under the header, or under the slim bar that takes its place, with room to float.
+    // On a computer the photo is held under the header, or under the slim bar that takes its place.
     <div className={cn("min-w-0", strip && "under-header lg:sticky lg:top-[calc(max(var(--header-shown),3.85rem)+1.5rem)] lg:self-start")}>
-      <div className={cn("relative lg:hidden", behind && "isolate")}>
-        {behind?.(withAlt[Math.min(swiped, withAlt.length - 1)])}
+      {around?.(large ? current : withAlt[Math.min(swiped, withAlt.length - 1)])}
+      <div className="relative lg:hidden">
         <ul
           ref={swipes}
           aria-label={`${name} photos`}
@@ -244,7 +246,7 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
                     className={cn("size-full object-cover", i !== start && !rest && "hidden noscript:block")}
                   />
                 </div>,
-                i === start && large === false,
+                i === start && woke === false,
               )}
             </li>
           ))}
@@ -262,15 +264,20 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
         ) : null}
       </div>
       <div className={cn("hidden", strip && withAlt.length > 1 ? "lg:grid lg:grid-cols-[4rem_minmax(0,var(--stage))] lg:gap-3" : "lg:block")}>
-        <div className={cn("relative", behind && "isolate", strip && "max-w-(--stage)", strip && withAlt.length > 1 && "col-start-2 row-start-1")}>
-          {behind?.(current)}
-          {lead(<FloatingStage image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} back={back} />, active === start && large === true)}
+        <div className={cn("relative", strip && "max-w-(--stage)", strip && withAlt.length > 1 && "col-start-2 row-start-1")}>
+          {lead(
+            // Flat on the page, with no shadow or reflection: its colours already lie behind it (owner, 1 Jan 2027).
+            <div className={cn("relative aspect-[4/5] overflow-hidden", photo)}>
+              <ChangingPhoto image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} back={back} className="size-full object-cover" />
+            </div>,
+            active === start && woke === true,
+          )}
           {over}
         </div>
         {withAlt.length > 1 ? (
           // Beside the photo the column is only as tall as the photo, and scrolls past that.
           <div className={strip ? "relative col-start-1 row-start-1" : undefined}>
-            <ul ref={column} className={cn("flex list-none", strip ? "absolute -inset-x-1 top-0 max-h-[90%] flex-col gap-2 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-3 flex-wrap gap-3")}>
+            <ul ref={column} className={cn("flex list-none", strip ? "absolute -inset-x-1 top-0 max-h-full flex-col gap-2 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-3 flex-wrap gap-3")}>
               {withAlt.map((img, i) => (
                 <li key={i} className={strip ? "shrink-0" : undefined}>
                   <Thumb
