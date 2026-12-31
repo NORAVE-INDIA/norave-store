@@ -6,8 +6,7 @@ import { preload } from "react-dom";
 import { productSlugHere, track } from "@/lib/analytics/track";
 import { type Burn, calm, changePhoto, createBurn } from "@/lib/photo-burn/burn";
 
-import { BURN_CANVAS } from "@/components/shared/changing-photo";
-import { FloatingStage } from "@/components/shared/floating-stage";
+import { BURN_CANVAS, ChangingPhoto } from "@/components/shared/changing-photo";
 import { ProductImage } from "@/components/shared/product-image";
 import type { ProductImage as Img } from "@/lib/api/products";
 import { ownCopy } from "@/lib/media-url";
@@ -266,13 +265,19 @@ export function ProductGallery({ images, name, photo = "bg-surface", slide = "w-
       </div>
       <div className={cn("hidden", strip && withAlt.length > 1 ? "lg:grid lg:grid-cols-[4rem_minmax(0,var(--stage))] lg:gap-3" : "lg:block")}>
         <div className={cn("relative", strip && "max-w-(--stage)", strip && withAlt.length > 1 && "col-start-2 row-start-1")}>
-          {lead(<FloatingStage image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} back={back} />, active === start && woke === true)}
+          {lead(
+            // Flat on the page, with no shadow or reflection: its colours already lie behind it (owner, 1 Jan 2027).
+            <div className={cn("relative aspect-[4/5] overflow-hidden", photo)}>
+              <ChangingPhoto image={current} sizes={MAIN} priority={active === start} ready={active === start ? under : undefined} back={back} className="size-full object-cover" />
+            </div>,
+            active === start && woke === true,
+          )}
           {over}
         </div>
         {withAlt.length > 1 ? (
           // Beside the photo the column is only as tall as the photo, and scrolls past that.
           <div className={strip ? "relative col-start-1 row-start-1" : undefined}>
-            <ul ref={column} className={cn("flex list-none", strip ? "absolute -inset-x-1 top-0 max-h-[90%] flex-col gap-2 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-3 flex-wrap gap-3")}>
+            <ul ref={column} className={cn("flex list-none", strip ? "absolute -inset-x-1 top-0 max-h-full flex-col gap-2 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-3 flex-wrap gap-3")}>
               {withAlt.map((img, i) => (
                 <li key={i} className={strip ? "shrink-0" : undefined}>
                   <Thumb
