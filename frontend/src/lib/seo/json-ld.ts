@@ -4,6 +4,7 @@ import type { Product, ProductImage, SellState, Stock } from "@/lib/api/products
 import type { ReviewsPage } from "@/lib/api/reviews";
 import type { Page } from "@/lib/api/sections";
 import type { Site } from "@/lib/api/site";
+import { searchAddress } from "@/lib/media-url";
 
 import { genderOf, materialOf } from "./facts";
 import { pageSearch, plainDescription } from "./meta";
@@ -50,8 +51,8 @@ export function productTags(product: Product): [property: string, content: strin
 }
 
 /** The largest photo size of each picture. */
-function imageUrls(images: ProductImage[]): string[] {
-  return images.map((i) => [...i.sources].sort((a, b) => b.width - a.width)[0]?.src).filter((s): s is string => !!s);
+function imageUrls(images: ProductImage[], siteUrl: string): string[] {
+  return images.map((i) => [...i.sources].sort((a, b) => b.width - a.width)[0]?.src).filter((s): s is string => !!s).map((s) => searchAddress(s, siteUrl));
 }
 
 type Offer = { price_paise: number; stock: Stock; sku: string; ends?: string | null };
@@ -158,7 +159,7 @@ export function productJsonLd(product: Product, opts: ProductOpts): Json {
   // No price yet (Coming soon): nothing is offered, so no offer is told, never one at ₹0.
   const priced = product.price_paise > 0;
   const description = plainDescription(product.description, DESCRIPTION_MAX);
-  const images = imageUrls(product.images);
+  const images = imageUrls(product.images, opts.siteUrl);
   const gender = genderOf(product);
   const material = materialOf(product);
   const shared: Json = {

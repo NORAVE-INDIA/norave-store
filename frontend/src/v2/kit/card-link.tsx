@@ -10,9 +10,8 @@ export function photoMorph(slug: string): string {
 
 // The card last tapped, by its place on the page: only that one carries the name, so a piece shown twice on a page
 // (two rails) never gives two photos one name. Browser Back swaps the page at once, as a phone's swipe back moves it.
-/** A card's tap: which card, its piece, the photo it showed (0 or 1) and that photo's file, already in the browser. */
-export type Lift = { id: string; slug: string; photo: number; src: string };
-let lifted: Lift | null = null;
+/** A card's tap: which card, its piece and its first photo's file, already in the browser. */
+let lifted: { id: string; slug: string; src: string } | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (on: () => void) => {
   listeners.add(on);
@@ -24,20 +23,22 @@ function lift(next: typeof lifted) {
 }
 
 /**
- * For the product page: the photo it has just grown from on a card for this piece (0 the first, 1 the second the card
- * showed on hover) and its file, so it opens on that same photo, shows the card's file until its own sharp one is in,
- * and fades in what the moving photo passed over; null when it did not come from a card. Once the page is there the
- * card lets go of the name, so no later page waits for nothing.
+ * For the product page: the file of the card's first photo it has just grown from, so it shows that until its own sharp
+ * one is in, and fades in what the moving photo passed over; null when it did not come from a card for this piece. Once
+ * the page is there the card lets go of the name, so no later page waits for nothing.
  */
-export function useLanded(slug: string): Pick<Lift, "photo" | "src"> | null {
-  const [flew] = useState(() => (lifted?.slug === slug ? { photo: lifted.photo, src: lifted.src } : null));
+export function useLanded(slug: string): string | null {
+  const [flew] = useState(() => (lifted?.slug === slug ? lifted.src : null));
   useEffect(() => {
     if (lifted) lift(null);
   }, []);
   return flew;
 }
 
-/** The card's link (Phase 19f4c): the photo inside it grows into the product page's photo when tapped. */
+/**
+ * The card's link (Phase 19f4c): the photo inside it grows into the product page's photo when tapped. Always the first
+ * photo: one shown on hover fades away at the tap (data-tapped), so the page never opens on a later photo (owner, 1 Jan 2027).
+ */
 export function CardLink({ slug, className, photo, tabIndex, children }: { slug: string; className: string; photo: ReactNode; tabIndex?: number; children: ReactNode }) {
   const id = useId();
   const mine = useSyncExternalStore(
@@ -45,17 +46,15 @@ export function CardLink({ slug, className, photo, tabIndex, children }: { slug:
     () => lifted?.id === id,
     () => false,
   );
-  // A new tab or window leaves this page where it is, so nothing grows here. The photo on show grows: the second one
-  // while the pointer or the keyboard is on the card, so the page never swaps it for the first as it lands (owner, 17 Dec 2026).
+  // A new tab or window leaves this page where it is, so nothing grows here.
   const tap = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const photos = [...e.currentTarget.querySelectorAll("img")];
-    const second = photos.find((img) => img.dataset.second !== undefined && Number(getComputedStyle(img).opacity) > 0.5);
-    const shown = second ?? photos.find((img) => img.dataset.second === undefined);
-    lift({ id, slug, photo: second ? 1 : 0, src: shown?.currentSrc ?? "" });
+    lift({ id, slug, src: e.currentTarget.querySelector("img")?.currentSrc ?? "" });
   };
+  // Back before the page came leaves the card tapped: pointed at again, it shows its second photo as before.
+  const back = mine ? () => lift(null) : undefined;
   return (
-    <Link href={`/products/${slug}`} className={className} tabIndex={tabIndex} onClick={tap}>
+    <Link href={`/products/${slug}`} className={className} tabIndex={tabIndex} onClick={tap} onPointerEnter={back} data-tapped={mine || undefined}>
       <ViewTransition name={mine ? photoMorph(slug) : undefined} share="morph" default="none">
         {photo}
       </ViewTransition>

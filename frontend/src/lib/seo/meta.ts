@@ -4,6 +4,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 
 import type { ProductImage } from "@/lib/api/products";
 import type { Page } from "@/lib/api/sections";
+import { throughStore } from "@/lib/media-url";
 
 /** A meta description stops near this many characters, the length Google usually shows. */
 const DESCRIPTION_MAX = 155;
@@ -75,6 +76,8 @@ export function shareImages(images: ProductImage[]): ShareImage[] {
  */
 export function socialMetadata(input: { siteName: string; title: string; description: string; url: string; images: ShareImage[]; published?: string; product?: boolean }): Pick<Metadata, "openGraph" | "twitter"> {
   const description = input.description || undefined;
+  // A product's photo is told at the address its page shows it at (media-url.ts, searchAddress).
+  const images = input.product ? input.images.map((i) => ({ ...i, url: throughStore(i.url) ?? i.url })) : input.images;
   return {
     openGraph: {
       siteName: input.siteName,
@@ -83,13 +86,13 @@ export function socialMetadata(input: { siteName: string; title: string; descrip
       title: input.title,
       description,
       url: input.url,
-      images: input.images.length ? input.images : undefined,
+      images: images.length ? images : undefined,
     },
     twitter: {
-      card: input.images.length ? "summary_large_image" : "summary",
+      card: images.length ? "summary_large_image" : "summary",
       title: input.title,
       description,
-      images: input.images.length ? input.images.map(({ url, alt }) => ({ url, ...(alt ? { alt } : {}) })) : undefined,
+      images: images.length ? images.map(({ url, alt }) => ({ url, ...(alt ? { alt } : {}) })) : undefined,
     },
   };
 }
