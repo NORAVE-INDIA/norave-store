@@ -12,6 +12,14 @@ export function throughStore(src: string): string | null {
   return key.includes("..") ? null : `/media/${key}`;
 }
 
+/**
+ * A product photo's full address for search engines, the same one the product page shows it at: Google keeps one image
+ * per address, so the sitemap, the product data and the feed must not name the media host's copy.
+ */
+export function searchAddress(src: string, siteUrl: string): string {
+  return new URL(throughStore(src) ?? src, siteUrl).toString();
+}
+
 /** The smallest file of a photo at the store's own address. */
 export function ownCopy(image: ProductImage): string {
   const { src } = image.sources[0];

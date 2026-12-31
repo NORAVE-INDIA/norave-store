@@ -8,6 +8,12 @@ How the store stays findable in Google, Bing and AI assistants. The plan behind 
 - `icon.svg` stays for browser tabs: it turns white on a dark tab.
 - On the women's side `BrowserBar` adds `public/brand/women/icon.svg` (blush to turquoise) as the last icon in the head. Browsers take the last one that fits, and Next puts its own back as pages arrive, so it is kept last.
 
+## Our photographs in Google Images (1 Jan 2027)
+
+- **Large previews:** every open page says `max-image-preview:large`, so Google may show a photograph large instead of small (`app/layout.tsx`). Pages kept out of search say so as before.
+- **One address per photo:** Google files an image under its address. A product page shows its photos at `norave.in/media/…`, so the sitemap, the product data, the share picture and the Shopping feed name that same address (`searchAddress` in `lib/media-url.ts`), never the media host's copy. Collection covers and Lookbook photos are shown and told at the media host's address, which is one address too.
+- Anything new that tells Google about a product photo uses `searchAddress`.
+
 ## While the store is closed (R1, 24 Dec 2026)
 
 Google removes a site whose every page says "noindex", and its guide asks a site closed for more than a day or two to keep a listable home page. So a closed store keeps its home page in search and hides the rest.

@@ -1,4 +1,5 @@
 import type { Product } from "@/lib/api/products";
+import { searchAddress } from "@/lib/media-url";
 
 import { genderOf, materialOf } from "./facts";
 import { saysCondition } from "./json-ld";
@@ -33,7 +34,7 @@ const photos = (p: Product) => p.images.map((i) => [...i.sources].sort((a, b) =>
 /** The feed items of one product: one per size, or one for a product without sizes. */
 export function feedItems(p: Product, opts: { siteUrl: string; brand: string }): string[] {
   const base = `${trimSlash(opts.siteUrl)}/products/${p.slug}`;
-  const images = photos(p);
+  const images = photos(p).map((src) => searchAddress(src, opts.siteUrl));
   const description = plainDescription(p.description, 5000) || p.name;
   const highlights = p.details.slice(0, 10).map((d) => tag("product_highlight", `${d.label}: ${d.value}`));
   const rows = p.variants.length

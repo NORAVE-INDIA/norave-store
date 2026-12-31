@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+import { searchAddress } from "@/lib/media-url";
+
 /** Most pages the sitemap will ever walk, so a misbehaving cursor can never loop forever. */
 const MAX_PAGES = 200;
 
@@ -63,7 +65,7 @@ export function buildSitemapEntries(input: {
   for (const slug of input.slugs) {
     const image = input.images?.get(slug);
     const at = input.changed?.get(slug);
-    entries.push({ url: `${base}/products/${slug}`, ...(at ? { lastModified: at } : {}), ...(image ? { images: [image] } : {}) });
+    entries.push({ url: `${base}/products/${slug}`, ...(at ? { lastModified: at } : {}), ...(image ? { images: [searchAddress(image, `${base}/`)] } : {}) });
   }
   if (input.journal) entries.push({ url: `${base}/journal`, lastModified: input.journal });
   for (const slug of input.pageSlugs ?? []) {

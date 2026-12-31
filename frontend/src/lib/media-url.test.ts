@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { throughStore } from "./media-url";
+import { searchAddress, throughStore } from "./media-url";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -18,5 +18,13 @@ describe("throughStore", () => {
     expect(throughStore("https://media.example.test/../a.webp")).toBeNull();
     vi.stubEnv("NEXT_PUBLIC_MEDIA_BASE_URL", "");
     expect(throughStore("https://media.example.test/a.webp")).toBeNull();
+  });
+});
+
+describe("searchAddress", () => {
+  it("names a photo at the store's own full address, as the product page shows it", () => {
+    vi.stubEnv("NEXT_PUBLIC_MEDIA_BASE_URL", "https://media.example.test");
+    expect(searchAddress("https://media.example.test/media/abc/v1-0a1b2c3d/4x5/1752.webp", "https://shop.example.test/")).toBe("https://shop.example.test/media/media/abc/v1-0a1b2c3d/4x5/1752.webp");
+    expect(searchAddress("https://elsewhere.test/a.webp", "https://shop.example.test")).toBe("https://elsewhere.test/a.webp");
   });
 });
