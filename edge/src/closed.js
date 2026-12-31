@@ -120,7 +120,7 @@ export function isClosed(env) {
 }
 
 /** Files the website serves without the database, so they pass through while closed: the robots rules keep living in one place (robots.ts). */
-const PASS_THROUGH = ["/robots.txt", "/indexnow.txt", "/apple-icon.png", "/icon.svg"];
+const PASS_THROUGH = ["/robots.txt", "/indexnow.txt", "/apple-icon.png", "/icon.svg", "/favicon.ico"];
 
 /** True for an address that still reaches the website while the store is closed. */
 export function passesWhileClosed(pathname) {

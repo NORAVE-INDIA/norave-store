@@ -413,12 +413,13 @@ describe("closed at the edge", () => {
   });
 
   it("passes the files that need no database to the website: robots rules, the IndexNow key and the icons", async () => {
-    for (const path of ["/robots.txt", "/indexnow.txt", "/apple-icon.png", "/icon.svg"]) await get(path);
+    for (const path of ["/robots.txt", "/indexnow.txt", "/apple-icon.png", "/icon.svg", "/favicon.ico"]) await get(path);
     assert.deepEqual(calls.map((c) => [new URL(c.url).origin, new URL(c.url).pathname]), [
       [env.WEB_ORIGIN, "/robots.txt"],
       [env.WEB_ORIGIN, "/indexnow.txt"],
       [env.WEB_ORIGIN, "/apple-icon.png"],
       [env.WEB_ORIGIN, "/icon.svg"],
+      [env.WEB_ORIGIN, "/favicon.ico"],
     ]);
   });
 

@@ -50,7 +50,7 @@ describe("a photo that changes into another", () => {
 
 describe("pageSources", () => {
   const s = (width: number) => ({ width, src: `/p-${width}.webp` });
-  it("keeps files up to 1920 for the page and leaves the larger one to the loupe", () => {
+  it("keeps files up to 1920 for the page and leaves the larger one alone", () => {
     expect(pageSources([s(640), s(1280), s(1920), s(2560)]).map((x) => x.width)).toEqual([640, 1280, 1920]);
   });
   it("still has a file when every one is larger", () => {
