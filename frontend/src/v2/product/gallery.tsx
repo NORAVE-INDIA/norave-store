@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { photoMorph, useLanded } from "../kit/card-link";
 import { duration, ease } from "../motion";
-import { PhotoGlow } from "../season/photo-glow";
+import { PhotoWash } from "./photo-wash";
 
 const ROUND = "rounded-full bg-card/80 backdrop-blur-md";
 
@@ -65,7 +65,7 @@ export function V2Gallery({ images, name, slug, start = 0 }: { images: ProductIm
       photo="rounded-card bg-surface"
       slide="w-full"
       strip
-      behind={(image) => <PhotoGlow image={image} />}
+      around={(image) => <PhotoWash image={image} />}
       morph={photoMorph(slug)}
       overlay={
         <LazyMotion features={domAnimation}>

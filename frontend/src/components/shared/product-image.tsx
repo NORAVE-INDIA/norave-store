@@ -13,7 +13,7 @@ export function pickSource(sources: Source[], width: number): Source {
   return sources.find((s) => s.width >= width) ?? sources[sources.length - 1];
 }
 
-/** The widest file a page photo uses. Larger files (2560) are kept for the loupe, so pages stay light. */
+/** The widest file a page photo uses. Larger files (2560) are left alone, so pages stay light. */
 export const PAGE_MAX_WIDTH = 1920;
 
 /** The files a page photo may use: none wider than PAGE_MAX_WIDTH, unless that is all there is. */
