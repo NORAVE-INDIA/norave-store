@@ -17,7 +17,7 @@ export type PageToCheck =
   | { kind: "collection"; slug: string }
   | { kind: "collections" }
   | { kind: "journal"; side: "men" | "women" }
-  | { kind: "her looks" }
+  | { kind: "looks"; side: "men" | "women" }
   | { kind: "contact" };
 
 export function pageToCheck(pathname: string): PageToCheck | null {
@@ -25,7 +25,7 @@ export function pageToCheck(pathname: string): PageToCheck | null {
   if (path === "/contact") return { kind: "contact" };
   if (path === "/collections") return { kind: "collections" };
   if (path === "/journal" || path === "/women/journal") return { kind: "journal", side: path === "/journal" ? "men" : "women" };
-  if (path === "/women/lookbook") return { kind: "her looks" };
+  if (path === "/lookbook" || path === "/women/lookbook") return { kind: "looks", side: path === "/lookbook" ? "men" : "women" };
   const page = /^\/pages\/([^/]+)$/.exec(path);
   if (page) return { kind: "page", slug: page[1] };
   const collection = /^\/collections\/([^/]+)$/.exec(path);
@@ -80,8 +80,8 @@ export async function isMissingPage(pathname: string, ask: ApiAsk): Promise<bool
     // Only women's stories: his Journal shows them until her side is open to everyone.
     return asRecord(asRecord((await ask("/v1/site"))?.body)?.women)?.state === "everyone";
   }
-  if (page.kind === "her looks") {
-    const res = await ask("/v1/looks?for=women");
+  if (page.kind === "looks") {
+    const res = await ask(`/v1/looks?for=${page.side}`);
     const list = asRecord(res?.body)?.looks;
     return res?.status === 200 && Array.isArray(list) && list.length === 0;
   }

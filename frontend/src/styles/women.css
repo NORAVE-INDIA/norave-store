@@ -8,6 +8,11 @@
 :root {
   /* What the women's side changes and the men's reads too: the hat's soft shadow and the header's glass. */
   --hat-shadow: var(--ink);
+  /* A look's plates and shadows (v2/looks), in the store's own colours until her side gives its own. */
+  --plate: var(--card);
+  --plate-solid: var(--card);
+  --her-shadow: 0 14px 18px rgb(0 0 0 / 0.14);
+  --her-focus: drop-shadow(0 0 0 var(--ring)) drop-shadow(0 0 1.5px var(--ring)) drop-shadow(0 0 1.5px var(--ring));
 }
 
 :root[data-side="women"][data-side]:has([data-store="v2"]),
@@ -132,6 +137,16 @@
   background-image: linear-gradient(to bottom right, #f7b6ca, #12afc6);
 }
 
+/* A silver concho, like the ones on a western belt: the mark on his photos. */
+@utility concho {
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 14%, #d9d8d4 34%, #8f8d88 62%, #45433f 100%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.75), 0 2px 6px rgb(0 0 0 / 0.5);
+}
+@utility concho-light {
+  --light-in: rgb(255 246 230 / 0.62);
+  --light-out: rgb(255 236 206 / 0.26);
+}
+
 /* A pearl: the pin on her photos and the mark beside each piece. */
 @utility pearl {
   background: radial-gradient(circle at 34% 30%, #ffffff 0 16%, #fbeef1 38%, #e3cfd8 66%, #b9a5b4 100%);
@@ -139,11 +154,11 @@
 }
 
 /*
- * A look's pearl and the row that names its piece light up together, whichever one is touched, and stay lit while the
- * piece's card is open: the pearl swells slowly and a soft light grows round it, like a lamp warming up (owner, 28 Dec
+ * A look's mark and the row that names its piece light up together, whichever one is touched, and stay lit while the
+ * piece's card is open: the mark swells slowly and a soft light grows round it, like a lamp warming up (owner, 28 Dec
  * 2026). It goes a little quicker than it came. A look holds at most eight pieces (Mission Control's own limit).
  */
-@utility pearl-spot {
+@utility pin-spot {
   &::before {
     content: "";
     position: absolute;
@@ -153,13 +168,13 @@
       inset: -0.75rem;
     }
     border-radius: 9999px;
-    background: radial-gradient(circle, rgb(255 255 255 / 0.95) 0 16%, rgb(255 214 228 / 0.72) 32%, rgb(255 170 200 / 0.3) 50%, transparent 70%);
+    background: radial-gradient(circle, rgb(255 255 255 / 0.95) 0 16%, var(--light-in, rgb(255 214 228 / 0.72)) 32%, var(--light-out, rgb(255 170 200 / 0.3)) 50%, transparent 70%);
     opacity: 0;
     scale: 0.5;
     transition: opacity 420ms ease-in-out, scale 420ms ease-in-out;
   }
 }
-[data-look] .pearl {
+[data-look] :is(.pearl, .concho) {
   transition: scale 420ms ease-in-out;
 }
 [data-look]:has([data-piece="0"]:is(:hover, :focus-visible)) [data-piece="0"],
@@ -171,7 +186,7 @@
 [data-look]:has([data-piece="6"]:is(:hover, :focus-visible)) [data-piece="6"],
 [data-look]:has([data-piece="7"]:is(:hover, :focus-visible)) [data-piece="7"],
 [data-look] [data-piece][data-open] {
-  & .pearl {
+  & :is(.pearl, .concho) {
     scale: 1.35;
     transition-duration: 700ms;
   }
@@ -182,10 +197,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-look] .pearl {
+  [data-look] :is(.pearl, .concho) {
     transition: none;
   }
-  .pearl-spot::before {
+  .pin-spot::before {
     scale: 1;
   }
 }

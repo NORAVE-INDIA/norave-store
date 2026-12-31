@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { fixtureImage } from "@/test/fixtures";
 
-import { LookPearls } from "./look-pearls";
+import { HER_LOOK } from "../women/looks/her-look";
+import { LookPins } from "./look-pins";
 
 const pearl = (slug: string, name: string) => ({ piece: { slug, name, price_paise: 449900, mrp_paise: null, image: fixtureImage(), x: 0.6, y: 0.4 }, x: 0.6, y: 0.4, phone: 0.5 });
 
 function show() {
-  const { container } = render(<LookPearls pearls={[pearl("pearl-band-hat", "Pearl Band Hat"), pearl("turquoise-stitch-boot", "Turquoise Stitch Boot")]} />);
+  const { container } = render(<LookPins dress={HER_LOOK} pins={[pearl("pearl-band-hat", "Pearl Band Hat"), pearl("turquoise-stitch-boot", "Turquoise Stitch Boot")]} />);
   const [hat, boot] = container.querySelectorAll<HTMLElement>("a[data-piece]");
   return { hat, boot };
 }

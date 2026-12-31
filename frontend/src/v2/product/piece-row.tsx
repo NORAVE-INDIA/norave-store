@@ -2,7 +2,7 @@ import type { ProductCard as Card } from "@/lib/api/products";
 import { cn } from "@/lib/utils";
 
 import { ProductCard } from "../kit/product-card";
-import { V2_GRID } from "../sections/products-section";
+import { V2_GRID } from "../look";
 import { SectionHead } from "../sections/section-head";
 import { HerCard } from "../women/her-card";
 import { HerHead } from "../women/kit";

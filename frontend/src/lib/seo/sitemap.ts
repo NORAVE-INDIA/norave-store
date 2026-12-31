@@ -46,8 +46,8 @@ export function buildSitemapEntries(input: {
   pageChanged?: Map<string, string>;
   /** The newest story's day, when the Journal has one. */
   journal?: string;
-  /** Her four pages, once everyone may open them. */
-  womenPaths?: string[];
+  /** The men's Lookbook, when it has a look, and her four pages, once everyone may open them. */
+  sidePaths?: string[];
   /** A story's cover by slug, listed with its page like a product's photo. */
   covers?: Map<string, string>;
 }): MetadataRoute.Sitemap {
@@ -58,7 +58,7 @@ export function buildSitemapEntries(input: {
   if (collections.length > 0) urls.push(`${base}/collections`);
   for (const slug of collections) urls.push(`${base}/collections/${slug}`);
   if (input.slugs.length > 0) urls.push(`${base}/shop`);
-  for (const path of input.womenPaths ?? []) urls.push(`${base}${path}`);
+  for (const path of input.sidePaths ?? []) urls.push(`${base}${path}`);
   const entries: MetadataRoute.Sitemap = urls.map((url) => ({ url }));
   for (const slug of input.slugs) {
     const image = input.images?.get(slug);

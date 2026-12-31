@@ -33,7 +33,7 @@ function open(address: string, state: WomenState = "everyone") {
 describe("which side a page opens on", () => {
   it("its own address first, whatever was picked before", () => {
     document.cookie = `${SIDE_KEY}=women; Path=/`;
-    for (const men of ["/", "/shop", "/journal", "/search?for=men", "/collections/hats?for=men"]) expect(open(men), men).toBe("men");
+    for (const men of ["/", "/shop", "/journal", "/lookbook", "/search?for=men", "/collections/hats?for=men"]) expect(open(men), men).toBe("men");
     document.cookie = `${SIDE_KEY}=men; Path=/`;
     for (const her of ["/women", "/women/shop", "/women/lookbook", "/women/journal", "/search?q=belt&for=women", "/collections/hats?for=women"]) expect(open(her), her).toBe("women");
   });
@@ -167,14 +167,18 @@ describe("where the switch leads", () => {
     ["men", "/women", "", "/"],
     ["men", "/women/shop", "", "/shop"],
     ["men", "/women/journal", "", "/journal"],
-    ["men", "/women/lookbook", "", "/"],
+    ["men", "/women/lookbook", "", "/lookbook"],
+    ["women", "/lookbook", "", "/women/lookbook"],
+    ["men", "/lookbook", "", "/lookbook"],
     ["men", "/collections/hats", "for=women", "/collections/hats?for=men"],
   ] as const)("to %s from %s?%s opens %s", (to, path, search, href) => {
-    expect(acrossHref(to, path, search, true)).toBe(href);
+    expect(acrossHref(to, path, search, ["/lookbook", "/women/lookbook", "/women/journal"])).toBe(href);
   });
 
-  it("never leads to a Journal of hers that has no story yet", () => {
-    expect(acrossHref("women", "/journal", "", false)).toBe("/women");
+  it("never leads to a Journal or a Lookbook with nothing on it yet", () => {
+    expect(acrossHref("women", "/journal", "", [])).toBe("/women");
+    expect(acrossHref("men", "/women/lookbook", "", ["/shop"])).toBe("/");
+    expect(acrossHref("women", "/lookbook", "", ["/shop"])).toBe("/women");
   });
 });
 

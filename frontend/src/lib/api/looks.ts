@@ -18,7 +18,7 @@ const looksSchema = z.object({ looks: z.array(lookSchema) });
 
 /**
  * Every visible look in runway order, cached for 30 seconds like the API and tagged so a change in Mission Control
- * clears it. A failure is never kept and the page simply shows no lookbook (an empty list). Without a side it is his runway.
+ * clears it. A failure is never kept and the page simply shows no lookbook (an empty list). Without a side it is the runway: the men's cut-outs only.
  */
 export async function getLooks(side?: Side): Promise<Look[]> {
   "use cache";

@@ -14,13 +14,13 @@ function Head() {
   );
 }
 
-/** Her Lookbook while it loads: the name and the first look across the page. */
-export function HerLookbookSkeleton() {
+/** A Lookbook while it loads: the name and the first look across the page. `photo` is the shape its photos are cut in, her curve unless told. */
+export function LookbookSkeleton({ photo = "[clip-path:url(#her-curve)] md:[clip-path:url(#her-curve-wide)]" }: { photo?: string }) {
   return (
     <div aria-busy aria-label="Loading the Lookbook" className={cn(HER_PAGE, "gap-20 md:gap-32")}>
       <Head />
       <div className="grid gap-y-8 md:grid-cols-12 md:gap-x-6">
-        <Skeleton className="aspect-[6/5] w-full [clip-path:url(#her-curve)] md:col-span-12 md:aspect-video md:[clip-path:url(#her-curve-wide)]" />
+        <Skeleton className={cn("aspect-[6/5] w-full md:col-span-12 md:aspect-video", photo)} />
         <div className="flex flex-col gap-4 md:col-span-5">
           <Skeleton className="h-12 w-3/4 rounded-full" />
           {[0, 1, 2].map((i) => (
