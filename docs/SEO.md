@@ -41,6 +41,8 @@ The Merchant Center feed (`/feeds/google.xml`, `frontend/src/lib/seo/feed.ts`) a
 | Who it is for | Made for | `gender` male, female or unisex | `audience.suggestedGender` |
 | Age | Always adult | `age_group` adult | `audience.suggestedMinAge` 13 (Google's adult), only when Made for is known |
 | Material | The first Details row named Material or Leather | `material` | `material` |
+| Colour (1 Jan 2027) | A size's own colour, else the Details row named Colour, up to its first comma. Google requires it for clothing and shoes | `color` | `color`, from the Details row |
+| Name (1 Jan 2027) | The search title, else the product's name | `title`, with the size | `name` is always the product's name |
 | Kind | The product's first category | `product_type` | Not sent, the breadcrumb says it |
 
 A fact Mission Control does not give is left out. `google_product_category` is left out on purpose: Google assigns it.
