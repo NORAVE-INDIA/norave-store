@@ -1,7 +1,7 @@
 import type { Product } from "@/lib/api/products";
 import { searchAddress } from "@/lib/media-url";
 
-import { genderOf, materialOf } from "./facts";
+import { colourOf, genderOf, materialOf } from "./facts";
 import { saysCondition } from "./json-ld";
 import { plainDescription } from "./meta";
 
@@ -48,7 +48,8 @@ export function feedItems(p: Product, opts: { siteUrl: string; brand: string }):
     const { value, date } = availability(p, v.stock);
     // A sale shows the MRP as the price and the selling price as the sale price.
     const onSale = v.mrp_paise !== null && v.mrp_paise > v.price_paise;
-    const title = [p.name, group ? v.size : "", group ? (v.colour ?? "") : ""].filter(Boolean).join(", ");
+    // The search title says the kind of piece and who it is for ("Western Boots for Men"), which the name alone does not.
+    const title = [p.seo_title.trim() || p.name, group ? v.size : "", group ? (v.colour ?? "") : ""].filter(Boolean).join(", ");
     return [
       "<item>",
       tag("id", v.sku || [p.slug, v.size, v.colour].filter(Boolean).join("-")),
@@ -66,7 +67,7 @@ export function feedItems(p: Product, opts: { siteUrl: string; brand: string }):
       tag("condition", "new"),
       tag("identifier_exists", "no"),
       tag("size", v.size),
-      tag("color", v.colour ?? ""),
+      tag("color", v.colour || colourOf(p)),
       tag("gender", genderOf(p)),
       tag("age_group", "adult"),
       tag("material", materialOf(p)),

@@ -369,8 +369,8 @@ describe("delivery and returns in the product data (U2)", () => {
 });
 
 describe("who a product is for and its material in structured data (R4)", () => {
-  const facts = { made_for: "women" as const, details: [{ label: "material", value: "Suede" }] };
-  const said = { audience: { "@type": "PeopleAudience", suggestedGender: "female", suggestedMinAge: 13 }, material: "Suede" };
+  const facts = { made_for: "women" as const, details: [{ label: "material", value: "Suede" }, { label: "Colour", value: "Navy, matte" }] };
+  const said = { audience: { "@type": "PeopleAudience", suggestedGender: "female", suggestedMinAge: 13 }, material: "Suede", color: "Navy" };
   it("says both on one product and on a group of sizes", () => {
     const opts = { brand: "NORAVÉ", siteUrl: SITE };
     expect(productJsonLd(product(facts), opts)).toMatchObject({ "@type": "Product", ...said });
@@ -381,5 +381,6 @@ describe("who a product is for and its material in structured data (R4)", () => 
     const ld = productJsonLd(product(), { brand: "NORAVÉ", siteUrl: SITE });
     expect(ld).not.toHaveProperty("audience");
     expect(ld).not.toHaveProperty("material");
+    expect(ld).not.toHaveProperty("color");
   });
 });
