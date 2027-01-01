@@ -9,3 +9,8 @@ export function genderOf(p: Product): string {
 export function materialOf(p: Product): string {
   return p.details.find((d) => ["material", "leather"].includes(d.label.trim().toLowerCase()))?.value.trim() ?? "";
 }
+
+/** Its main colour, which Google asks of all clothing and shoes: the Details row named Colour, up to the first comma. */
+export function colourOf(p: Product): string {
+  return p.details.find((d) => ["colour", "color"].includes(d.label.trim().toLowerCase()))?.value.split(",")[0].trim() ?? "";
+}
