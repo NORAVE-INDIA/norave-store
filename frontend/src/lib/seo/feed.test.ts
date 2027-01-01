@@ -73,5 +73,15 @@ describe("Merchant Center feed", () => {
     const [plain] = feedItems(fixtureProduct({ details: [{ label: "Lining", value: "Cotton" }] }), opts);
     expect(plain).not.toMatch(/g:(gender|material|product_type)>/);
     expect(plain).toContain("<g:age_group>adult</g:age_group>");
+    expect(plain).not.toContain("g:color>");
+  });
+
+  it("names the piece by its search title and says its main colour, a size's own colour first", () => {
+    const details = [{ label: "Colour", value: "Black, with a trace of midnight blue" }];
+    const sizes = [fixtureVariant({ sku: "B-7", size: "UK 7" }), fixtureVariant({ id: "v2", sku: "B-8", size: "UK 8", colour: "Tan" })];
+    const [a, b] = feedItems(fixtureProduct({ seo_title: "Black Western Boots for Men", variants: sizes, details }), opts);
+    expect(a).toContain("<g:title>Black Western Boots for Men, UK 7</g:title>");
+    expect(a).toContain("<g:color>Black</g:color>");
+    expect(b).toContain("<g:color>Tan</g:color>");
   });
 });
